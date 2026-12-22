@@ -1,13 +1,15 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import {
   authorSqlContractFromPsl,
   postgresFrameworkComponents,
@@ -47,6 +49,7 @@ async function apply(connectionString: string, contract: Contract<SqlStorage>) {
       throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
     }
     const { plan } = planResult;
+    await createPrismaTables(driver);
     return await postgres.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -55,7 +58,7 @@ async function apply(connectionString: string, contract: Contract<SqlStorage>) {
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),

@@ -73,6 +73,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Int64BigInt: { codecId: 'mongo/int64@1' },
       Int64Number: { codecId: 'mongo/int64Number@1' },
       Decimal128: { codecId: 'mongo/decimal128@1' },
+      Decimal128BigNumber: { codecId: 'mongo/decimal128-bignumber@1' },
       Binary: { codecId: 'mongo/binary@1' },
       PlainJson: { codecId: 'mongo/json@1' },
       Bson: { codecId: 'mongo/bson@1' },
@@ -80,12 +81,11 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Int: { codecId: 'mongo/int32@1' },
       BigInt: { codecId: 'mongo/int64@1' },
       Float: { codecId: 'mongo/double@1' },
-      Decimal: { codecId: 'mongo/decimal128@1' },
+      Decimal: { codecId: 'mongo/decimal128-bignumber@1' },
       Boolean: { codecId: 'mongo/bool@1' },
       Bytes: { codecId: 'mongo/binary@1' },
       String: { codecId: 'mongo/string@1' },
       Json: { codecId: 'mongo/json@1' },
-      Int64: { codecId: 'mongo/int64@1' },
       DateJsDate: { codecId: 'mongo/date@1' },
       DateInstant: { codecId: 'mongo/date-instant@1' },
       DateInstantString: { codecId: 'mongo/date-instant-string@1' },
@@ -119,13 +119,13 @@ describe('mongo scalar types derived from the unified namespace', () => {
       'DateTime',
       'Decimal',
       'Decimal128',
+      'Decimal128BigNumber',
       'Double',
       'Duration',
       'DurationString',
       'Float',
       'Int',
       'Int32',
-      'Int64',
       'Int64BigInt',
       'Int64Number',
       'Json',
@@ -149,7 +149,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.domain.namespaces['__unbound__']?.models['doc']?.fields).toMatchObject({
+    expect(result.value.domain.namespaces['unbound']?.models['doc']?.fields).toMatchObject({
       embedding: { type: { kind: 'scalar', codecId: 'mongo/vector@1', typeParams: { length: 3 } } },
       plain: { type: { kind: 'scalar', codecId: 'mongo/vector@1' } },
     });
@@ -163,7 +163,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               sample: {
                 fields: {
@@ -187,7 +187,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               post: {
                 fields: {
@@ -205,7 +205,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       },
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               collection: {
                 post: {
@@ -241,7 +241,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value.storage).toHaveProperty(
       [
         'namespaces',
-        '__unbound__',
+        'unbound',
         'entries',
         'collection',
         'post',
@@ -298,16 +298,5 @@ describe('Mongo scalar names through the PSL contract source', () => {
       explicit: [],
       convenience: [],
     });
-  });
-
-  it('emits the same contract.json for the deprecated Int64 and Int64BigInt, warning once', () => {
-    const current = interpretWith(BSON_SCALARS_SCHEMA);
-    const deprecated = interpretWith(BSON_SCALARS_SCHEMA.replace('Int64BigInt', 'Int64'));
-
-    expect(deprecated.json).toBe(current.json);
-    expect(current.warnings).toEqual([]);
-    expect(deprecated.warnings.map((warning) => [warning.code, warning.severity])).toEqual([
-      ['PSL_DEPRECATED_SCALAR_NAME', 'warning'],
-    ]);
   });
 });

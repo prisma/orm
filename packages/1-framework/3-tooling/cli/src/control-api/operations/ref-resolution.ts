@@ -3,10 +3,14 @@
  */
 
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import type { ContractRef, MigrationRef } from '@internal/migration-tools/ref-resolution';
+import type {
+  ContractRef,
+  MigrationDirResolution,
+  MigrationRef,
+} from '@internal/migration-tools/ref-resolution';
 import {
-  isLiveMarkerRef,
-  LIVE_MARKER_REF,
+  isLiveSignatureRef,
+  LIVE_SIGNATURE_REF,
   parseContractRef,
   parseMigrationRef,
 } from '@internal/migration-tools/ref-resolution';
@@ -22,6 +26,8 @@ export interface RefResolutionContext {
   readonly graph: MigrationGraph;
   readonly refs: Refs;
   readonly contractHash?: string;
+  /** What a path to a migration directory is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
 }
 
 export function resolveContractRef(
@@ -40,69 +46,43 @@ export function resolveMigrationRef(
   return result.ok ? ok(result.value) : notOk(mapRefResolutionError(result.failure));
 }
 
-export interface LiveMarkerUse {
-  readonly liveOrigin: boolean;
-  readonly liveTarget: boolean;
-  readonly needsDatabase: boolean;
-}
-
-/** Where `--from`/`--to` read the live marker: an omitted or `@db` origin, and an `@db` target. */
-export function liveMarkerUse(flags: {
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-}): LiveMarkerUse {
-  const liveOrigin = flags.from === undefined || isLiveMarkerRef(flags.from);
-  const liveTarget = isLiveMarkerRef(flags.to);
-  return { liveOrigin, liveTarget, needsDatabase: liveOrigin || liveTarget };
-}
-
-/** The command a missing-connection error suggests: the user's flags as given, plus what the retry needs to run. */
+/** The command a missing-connection error suggests: the user's flags as given, and `--db`. */
 export function retryCommandFor(args: {
   readonly commandName: string;
-  readonly from?: string | undefined;
   readonly to?: string | undefined;
   /** The other flags the user gave, which the retry repeats after `--to`. */
   readonly rerunArgs?: readonly string[] | undefined;
-  /** The command runs without a database when `--from` names a contract. */
-  readonly canRunOffline: boolean;
 }): string {
-  const namesLiveMarker = isLiveMarkerRef(args.from) || isLiveMarkerRef(args.to);
-  const suggestsOffline = args.canRunOffline && args.from === undefined && !namesLiveMarker;
-  const needsConnection = !args.canRunOffline || namesLiveMarker;
   return [
     `{bin} ${args.commandName}`,
-    ...(args.from === undefined ? [] : [`--from ${args.from}`]),
-    ...(suggestsOffline ? ['--from <contract>'] : []),
     ...(args.to === undefined ? [] : [`--to ${args.to}`]),
     ...(args.rerunArgs ?? []),
-    ...(needsConnection ? ['--db $DATABASE_URL'] : []),
+    '--db $DATABASE_URL',
   ].join(' ');
 }
 
-/** The missing-connection error for a command whose `--from`/`--to` read the live marker, or `null`. */
-export function requireDatabaseForLiveMarkerUse(args: {
-  readonly from: string | undefined;
+/** The missing-connection error for a command that reads where the database is, or `null` when it can connect. */
+export function requireDatabaseToRead(args: {
   readonly to: string | undefined;
   readonly dbConnection: unknown;
   readonly hasDriver: boolean;
   readonly commandName: string;
+  /** Why the command reads the database; a `--to @db` adds its own reason before it. */
+  readonly why: string;
+  /** The flags the retry repeats, `--to` included; without them it repeats only `to`. */
+  readonly rerunArgs?: readonly string[] | undefined;
 }): CliStructuredError | null {
-  if (!liveMarkerUse(args).needsDatabase) {
-    return null;
-  }
   return requireLiveDatabase({
     dbConnection: args.dbConnection,
     hasDriver: args.hasDriver,
-    why:
-      isLiveMarkerRef(args.from) || isLiveMarkerRef(args.to)
-        ? `${LIVE_MARKER_REF} resolves to the live database marker and requires a --db connection`
-        : `${args.commandName} needs a database connection to read the live marker (or pass --from <contract> to run offline)`,
+    why: isLiveSignatureRef(args.to)
+      ? `--to ${LIVE_SIGNATURE_REF} names the contract the database is at. ${args.why}`
+      : args.why,
     commandName: args.commandName,
-    retryCommand: retryCommandFor({
-      commandName: args.commandName,
-      from: args.from,
-      to: args.to,
-      canRunOffline: true,
-    }),
+    retryCommand: retryCommandFor(
+      args.rerunArgs === undefined
+        ? { commandName: args.commandName, to: args.to }
+        : { commandName: args.commandName, rerunArgs: args.rerunArgs },
+    ),
   });
 }

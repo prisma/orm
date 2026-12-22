@@ -1,3 +1,4 @@
+export type { FunctionCondition } from '@internal/sql-relational-core/functions';
 export { Collection } from '../collection';
 export type {
   CollectionMethodNameClash,
@@ -7,7 +8,6 @@ export type {
   ModelContributedMethodTable,
 } from '../collection-methods';
 export type { CollectionTables } from '../collection-tables';
-export { createCollectionTables } from '../collection-tables';
 export type {
   CollectionRowOf,
   CollectionTypeStateOf,
@@ -31,20 +31,20 @@ export {
   type DeclaredFieldsFragment,
   type DeclaredFieldsFragmentCallbackTools,
   type FragmentFacts,
+  type FragmentMember,
+  fragmentMember,
   orderByField,
 } from '../fragments';
 export { GroupedCollection } from '../grouped-collection';
-export { createModelAccessor } from '../model-accessor';
+export { type OptionalFilters, optionalFilters } from '../optional-filters';
 export type {
   CollectionClasses,
   NoCollectionClasses,
-  OrmClientRootMembers,
   OrmOptions,
 } from '../orm';
 export { checkCollectionClasses, orm } from '../orm';
 export type { PreparedCollection } from '../prepared-collection';
 export {
-  createPreparedRowQuery,
   type PreparedFrom,
   type PreparedRowQuery,
   type PrepareMember,
@@ -66,16 +66,15 @@ export type {
   ComparisonMethods,
   Condition,
   CreateInput,
+  CursorValues,
   DefaultCollectionTypeState,
   DefaultModelRow,
-  FunctionCondition,
   IncludeExpr,
   IncludeScalar,
   ModelAccessor,
   ModelCallbackTools,
   ModelIndexReferences,
   MutationUpdateInput,
-  NumericFieldNames,
   Orderable,
   OrderableFieldNames,
   OrderOptions,
@@ -92,11 +91,12 @@ export type {
   RelationsOf,
   RuntimeQueryable,
   ScalarUpdateInput,
+  ScalarUpdateValues,
   ShorthandWhereFilter,
   ToManyRelationAccessor,
   ToOneRelationAccessor,
   UniqueConstraintCriterion,
+  UniqueKeyFieldList,
   VariantRelationMutator,
   WhereCallbackResult,
 } from '../types';
-export { emptyState } from '../types';

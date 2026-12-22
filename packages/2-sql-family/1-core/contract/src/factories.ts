@@ -1,5 +1,8 @@
-import { asNamespaceId, type ScalarFieldType } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  asNamespaceId,
+  type ScalarFieldType,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import {

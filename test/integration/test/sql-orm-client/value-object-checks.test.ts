@@ -5,11 +5,12 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverControl from '@internal/driver-postgres/control';
 import postgresDriver from '@internal/driver-postgres/runtime';
-import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyControl from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
@@ -19,6 +20,7 @@ import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
 import { Client } from 'pg';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import { authorSqlContractFromPsl } from '../scalar-lists/psl-list-authoring';
 
 const schema = readFileSync(
@@ -68,6 +70,7 @@ async function pushAndVerify(contract: Contract<SqlStorage>, connectionString: s
       });
     if (planResult.kind !== 'success') throw new Error(JSON.stringify(planResult));
     const { plan } = planResult;
+    await createPrismaTables(driver);
     const applied = await postgresTargetControl.createRunner(family).execute({
       driver,
       perSpaceOptions: [
@@ -76,7 +79,7 @@ async function pushAndVerify(contract: Contract<SqlStorage>, connectionString: s
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -104,7 +107,7 @@ async function pushAndVerify(contract: Contract<SqlStorage>, connectionString: s
 async function withRuntime(
   contract: Contract<SqlStorage>,
   connectionString: string,
-  fn: (runtime: PostgresRuntimeImpl, client: Client) => Promise<void>,
+  fn: (runtime: Ea_PostgresRuntimeImpl, client: Client) => Promise<void>,
 ): Promise<void> {
   const client = new Client({ connectionString });
   await client.connect();
@@ -123,7 +126,7 @@ async function withRuntime(
     throw new Error('the Postgres execution stack has no adapter or driver');
   }
   await instance.driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
-  const runtime = new PostgresRuntimeImpl({
+  const runtime = new Ea_PostgresRuntimeImpl({
     closeRefusal: undefined,
     context: createExecutionContext({ contract, stack }),
     adapter: instance.adapter,

@@ -1,17 +1,20 @@
 import { ormConfigSection } from '@internal/config-loader';
+import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { positional } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type { RefSetResult } from '../../control-api/operations/ref';
 import { executeRefSetCommand } from '../../control-api/operations/ref';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationRefSetOutput } from '../output/ref';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { refOf } from '../output/shapes';
 
-function setPresentations(document: RefSetResult): Presentations {
+function setPresentations(document: RefSetResult, output: MigrationRefSetOutput): Presentations {
   return {
-    stdout: () => valueLines([document.hash]),
+    stdout: () => [[document.hash]],
     next: () => [],
     human: (): readonly Block[] => [
       {
@@ -24,8 +27,17 @@ function setPresentations(document: RefSetResult): Presentations {
           { text: document.hash, tone: 'identifier' },
         ],
       },
+      ...(document.fromRef === undefined || document.addedInvariants.length === 0
+        ? []
+        : [
+            {
+              kind: 'summary' as const,
+              status: 'info' as const,
+              text: `Added the invariants ${document.fromRef} requires: ${document.addedInvariants.join(', ')}.`,
+            },
+          ]),
     ],
-    json: () => document,
+    json: () => output,
   };
 }
 
@@ -36,15 +48,20 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       description:
         'Writes migrations/app/refs/<name>.json so a logical environment name\n' +
         'resolves to a contract hash. The contract is given as a hash or prefix,\n' +
-        'another ref name, a migration directory name, or <dir>^ for that\n' +
+        'another ref name, a migration directory name or path, or <dir>^ for that\n' +
         "migration's source contract. Offline — the contract must already be a\n" +
-        'node of the on-disk migration graph, with its snapshot present.',
+        'node of the on-disk migration graph, with its snapshot present.\n\n' +
+        "Given another ref, it promotes: the ref takes the other ref's contract and\n" +
+        'also requires every invariant the other ref requires, so no data change\n' +
+        'either ref requires is dropped. The ref keeps its own policies.',
       examples: [
         'migration ref set staging 4cb4256',
         'migration ref set production 20260101T1000_add_user',
+        'migration ref set production migrations/app/20260101T1000_add_user',
         'migration ref set staging production --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration ref set'),
     args: {
       positionals: {
         name: positional.string({
@@ -66,7 +83,12 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       if (!result.ok) {
         return notOk(normalizeError(result.failure));
       }
-      return ok(ctx.present({ data: result.value }, setPresentations(result.value)));
+      const { ref, hash, invariants, policies, addedInvariants } = result.value;
+      const output: MigrationRefSetOutput = {
+        ref: refOf({ name: ref, hash, invariants, ...ifDefined('policies', policies) }),
+        addedInvariants: [...addedInvariants],
+      };
+      return ok(ctx.present({ data: output }, setPresentations(result.value, output)));
     },
   });
 }

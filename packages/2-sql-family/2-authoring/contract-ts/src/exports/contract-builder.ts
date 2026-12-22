@@ -1,11 +1,10 @@
 export { type SqlExpression, sql } from '@internal/sql-contract/sql-expression';
 export { createComposedAuthoringHelpers } from '../composed-authoring-helpers';
-export { composedExtensionPackRefs } from '../composed-extension-pack-refs';
 export type {
+  AdapterContractContributions,
   ComposedAuthoringHelpers,
   ContractInput,
   ContractModelBuilder,
-  ManyOptions,
   MergeEnums,
   ModelLike,
   ScalarFieldBuilder,
@@ -14,17 +13,16 @@ export {
   buildBoundContract,
   buildSqlContractFromDefinition,
   check,
-  defineContract,
   extensionModel,
   field,
   model,
   rel,
+  sort,
 } from '../contract-builder';
 export type {
   AttachedEntities,
   AuthoredColumnDefault,
   AuthoredColumnDefaultLiteralValue,
-  CapabilityContributor,
   CheckNode,
   ColumnNode,
   ContractDefinition,
@@ -44,38 +42,23 @@ export type {
   ValueObjectMemberNode,
   ValueObjectNode,
 } from '../contract-definition';
-export { isValueObjectMember, storedAsListColumn } from '../contract-definition';
 export type {
   ColumnRef,
   DeferredIndexColumn,
   DeferredIndexExpression,
   DeferredIndexOptions,
+  IndexColumnOrdering,
   IndexConstraint,
   IndexExpressionInput,
+  IndexField,
+  IndexFieldRef,
   IndexOptionsFunction,
   IndexOptionsInput,
+  SortedColumnRef,
+  SortedIndexField,
   TargetFieldRef,
 } from '../contract-dsl';
-export { buildContractDefinition } from '../contract-lowering';
 export type { ExtractCodecTypesFromPack } from '../contract-types';
 export { autoincrement, now } from '../default-functions';
 export type { SqlNamespaceFactory } from '../derived-checks';
-export { applySqlSpecifierControlPolicy } from '../derived-checks';
-export type {
-  BoundEnumType,
-  CodecInput,
-  CodecTypeMap,
-  EnumMember,
-  EnumTypeHandle,
-} from '../enum-type';
-export { bindEnumType, enumType, member } from '../enum-type';
-export {
-  columnsPhrase,
-  mergeSharedTable,
-  type SharedForeignKeyView,
-  type SharedTableMerge,
-  type SharedTableRefusal,
-  type TableSharer,
-  type VariantTableSharer,
-} from '../shared-table-constraints';
 export { unbound } from '../unbound';

@@ -84,13 +84,13 @@ export interface MongoParamRefMutator<
 }
 
 /**
- * Internal-only view that exposes `currentDraft()` to the Mongo runtime.
+ * The Mongo runtime's view of the mutator, which exposes `currentDraft()`.
  * The runtime calls this after the `beforeEncode` chain; the result is the
  * original draft by reference if nothing was mutated, otherwise a new tree
  * with the mutations applied. `MongoMiddleware` consumers never see this
  * shape; they receive the public `MongoParamRefMutator` view.
  */
-export interface MongoParamRefMutatorInternal<
+export interface MongoRuntimeParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
 > extends MongoParamRefMutator<TCodecMap> {
   currentDraft(): MongoLoweredDraft;
@@ -128,7 +128,7 @@ function buildMutatedDraft(
 // ─── Factory ────────────────────────────────────────────────────────────────
 
 /**
- * Build a {@link MongoParamRefMutatorInternal} for the given lowered draft.
+ * Build a {@link MongoRuntimeParamRefMutator} for the given lowered draft.
  *
  * The mutator captures the draft by reference and uses `flattenMongoParamRefs`
  * on demand to produce `entries()`. Replacements are stored in a lazily-
@@ -137,7 +137,7 @@ function buildMutatedDraft(
  */
 export function createMongoParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
->(draft: MongoLoweredDraft): MongoParamRefMutatorInternal<TCodecMap> {
+>(draft: MongoLoweredDraft): MongoRuntimeParamRefMutator<TCodecMap> {
   const originalDraft = draft;
   let overrides: Map<MongoParamRef, unknown> | undefined;
 

@@ -4,7 +4,14 @@ import {
   plainJsonColumn,
   textColumn,
 } from '@prisma/orm-sqlite/adapter/column-types';
-import { defineContract, field, model, rel } from '@prisma/orm-sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver,
+} from '@prisma/orm-sqlite/contract-builder';
 
 const User = model('User', {
   fields: {
@@ -59,6 +66,7 @@ const Item = model('Item', {
 }).sql({ table: 'items' });
 
 export const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   models: {
     User: User.relations({
       posts: rel.hasMany(Post, { by: 'userId' }),

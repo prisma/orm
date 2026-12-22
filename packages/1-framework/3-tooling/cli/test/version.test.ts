@@ -14,11 +14,10 @@ describe('prisma --version', () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(0);
-    const lines = result.stdout.trim().split('\n');
-    const last = JSON.parse(lines.at(-1) ?? '{}');
-    expect(last).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, result: { version: packageJson.version }, exitCode: 0 },
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      result: { version: packageJson.version },
+      exitCode: 0,
     });
   });
 });

@@ -46,7 +46,7 @@ function callWithoutThrowing(member: () => PromiseLike<unknown>): PromiseLike<un
 }
 
 async function closedClient(options: { readonly usedBeforeClose: boolean }) {
-  const db = postgres({ contract, url, verifyMarker: false });
+  const db = postgres({ contract, url, verifyContractSignature: false });
   if (options.usedBeforeClose) {
     await db.query(db.sql.public.users.select('id').build()).toArray();
   }
@@ -62,7 +62,10 @@ const runtimeMembers: ReadonlyArray<readonly [string, (db: Client) => PromiseLik
   ['transaction', (db) => db.transaction(async () => undefined)],
   ['orm all', (db) => db.orm.public.User.all()],
   ['orm first', (db) => db.orm.public.User.first()],
-  ['orm create', (db) => db.orm.public.User.create({ email: 'ada@example.com', name: 'Ada' })],
+  [
+    'orm create',
+    (db) => db.orm.public.User.create({ id: 1, email: 'ada@example.com', name: 'Ada' }),
+  ],
 ];
 
 const members: ReadonlyArray<readonly [string, (db: Client) => PromiseLike<unknown>]> = [
@@ -91,7 +94,7 @@ describe('a postgres() client whose driver failed to connect', () => {
       vi.spyOn(driver, 'connect').mockRejectedValueOnce(new Error('connect failed'));
       return driver;
     });
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     await db.connect().catch(() => undefined);
     create.mockRestore();
 
@@ -103,7 +106,7 @@ describe('a postgres() client whose driver failed to connect', () => {
 
 describe('a closed serverless connection', () => {
   it.each(runtimeMembers)('%s rejects instead of throwing at the call', async (_member, call) => {
-    const serverless = postgresServerless({ contract, verifyMarker: false });
+    const serverless = postgresServerless({ contract, verifyContractSignature: false });
     const db = await serverless.connect({ url });
     await db.close();
 
@@ -123,7 +126,7 @@ describe('db.runtime() on a closed postgres() client', () => {
 
 describe('the moment a postgres() client looks up its runtime', () => {
   it('is the call, so a result created before close() and read after it fails with "Runtime is closed"', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     await db.query(db.sql.public.users.select('id').build()).toArray();
     const rows = db.query(db.sql.public.users.select('id').build());
     await db.close();
@@ -136,7 +139,7 @@ describe('the moment a postgres() client looks up its runtime', () => {
 
   it('creates the driver when the first member is called, before its result is read', () => {
     const create = vi.spyOn(postgresDriver, 'create');
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     db.query(db.sql.public.users.select('id').build());
 
@@ -147,7 +150,7 @@ describe('the moment a postgres() client looks up its runtime', () => {
 
 describe('tx.prepare on a postgres() transaction still open after close()', () => {
   it('rejects instead of throwing at the call', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     const outcome = await db.transaction(async (tx) => {
       const closing = db.close();

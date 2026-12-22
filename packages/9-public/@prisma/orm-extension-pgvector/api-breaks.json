@@ -1,0 +1,146 @@
+[
+  {
+    "path": "./control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./control",
+    "export": "pgvectorExtensionDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "47778b77724a114d",
+    "reason": "An extension pack declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d8475abde851b7db",
+    "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "pgvectorCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "13f3726b925fafa1",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./operation-types",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "85b997dbf608ec51",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./pack",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "85b997dbf608ec51",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "47778b77724a114d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d8475abde851b7db",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./control",
+    "export": "pgvectorExtensionDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./operation-types",
+    "export": "QueryOperationTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2da42adaf2847515",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
+  },
+  {
+    "path": "./operation-types",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "482d7307cb66881f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
+  },
+  {
+    "path": "./pack",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "482d7307cb66881f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
+  },
+  {
+    "path": "./pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "6129cd2c136d807b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`, and the pack's `types` gains `aggregateDescriptors`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d8475abde851b7db",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  }
+]

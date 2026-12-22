@@ -3,9 +3,11 @@ import { type SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
 import {
   coalesceSubtreeIssues,
+  conflictForDisallowedCall,
   mapNodeIssueToCall,
   planIssues,
 } from '../../src/core/migrations/issue-planner';
+import { DropTableCall } from '../../src/core/migrations/op-factory-call';
 import type { StrategyContext } from '../../src/core/migrations/planner-strategies';
 import { sqliteTestComponents, sqliteTestTypes } from '../sqlite-test-types';
 import {
@@ -65,12 +67,16 @@ describe('mapNodeIssueToCall — table', () => {
     ]);
   });
 
-  it('skips control tables (_prisma_marker) without emitting a drop or a conflict', () => {
-    const t = table({ name: '_prisma_marker', columns: {} });
-    const result = mapNodeIssueToCall(
-      issue({ path: ['database', '_prisma_marker'], actual: t }),
-      emptyCtx,
-    );
+  it.each([
+    'prisma_signatures',
+    'prisma_config',
+    'prisma_ledger',
+    '_prisma_marker',
+    '_prisma_ledger',
+    'PRISMA_LEDGER',
+  ])("skips Prisma's own table %s without emitting a drop or a conflict", (name) => {
+    const t = table({ name, columns: {} });
+    const result = mapNodeIssueToCall(issue({ path: ['database', name], actual: t }), emptyCtx);
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error('expected ok');
     expect(result.value).toHaveLength(0);
@@ -113,7 +119,7 @@ describe('mapNodeIssueToCall — column', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('typeMismatch');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 
   it('returns a nullabilityConflict for a not-equal column with only a nullability change', () => {
@@ -125,7 +131,7 @@ describe('mapNodeIssueToCall — column', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('nullabilityConflict');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 });
 
@@ -178,7 +184,7 @@ describe('mapNodeIssueToCall — index', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 });
 
@@ -193,7 +199,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 
   it('unique constraint: indexIncompatible', () => {
@@ -206,7 +212,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 
   it('foreign key: foreignKeyConflict', () => {
@@ -224,7 +230,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('foreignKeyConflict');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 
   it('column default: missingButNonAdditive', () => {
@@ -237,7 +243,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('missingButNonAdditive');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 });
 
@@ -255,7 +261,7 @@ describe('mapNodeIssueToCall — check constraint', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('unsupportedOperation');
+    expect(result.failure.kind).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 });
 
@@ -275,7 +281,7 @@ describe('the type a not-equal column issue compares', () => {
         expectedColumn({ name: 'age', typeText: 'INTEGER', nullable: false }),
         actualColumn({ name: 'age', typeText: 'integer', nullable: true }),
       ),
-    ).toBe('nullabilityConflict');
+    ).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 
   it('differs for a column no data type claims, even with the same type text', () => {
@@ -284,7 +290,7 @@ describe('the type a not-equal column issue compares', () => {
         expectedColumn({ name: 'age', typeText: 'numeric', nullable: false }),
         actualColumn({ name: 'age', typeText: 'numeric', nullable: true }),
       ),
-    ).toBe('typeMismatch');
+    ).toBe('MIGRATION.CHANGE_CANNOT_BE_PLANNED');
   });
 });
 
@@ -418,7 +424,7 @@ describe('planIssues — policy', () => {
 });
 
 const userField = (field: string) => ({
-  namespaceId: asNamespaceId('__unbound__'),
+  namespaceId: asNamespaceId('unbound'),
   model: 'User',
   field,
 });
@@ -428,7 +434,7 @@ describe('planIssues — statement columns', () => {
     const statementColumns = {
       convert: [
         {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           column: 'age',
           field: userField('age'),
@@ -437,7 +443,7 @@ describe('planIssues — statement columns', () => {
       ],
       backfill: [
         {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           column: 'email',
           field: userField('email'),
@@ -459,5 +465,14 @@ describe('planIssues — statement columns', () => {
     });
 
     expect(seen).toEqual([statementColumns]);
+  });
+});
+
+describe('conflictForDisallowedCall', () => {
+  it('is a policy violation that names the refused class', () => {
+    expect(conflictForDisallowedCall(new DropTableCall('user'), ['additive'])).toMatchObject({
+      kind: 'MIGRATION.POLICY_VIOLATION',
+      refusedOperationClass: 'destructive',
+    });
   });
 });

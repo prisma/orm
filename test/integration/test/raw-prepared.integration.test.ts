@@ -1,15 +1,15 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-} from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
-import { createRawSql } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+} from '@internal/framework-components/test/execution';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -26,7 +26,10 @@ import { contract } from './sql-builder/fixtures/contract';
 import type { Contract } from './sql-builder/fixtures/generated/contract';
 import { setupTestDatabase } from './utils';
 
-const sqlContract = new PostgresContractSerializer().deserializeContract(contract) as Contract;
+const serializer = new PostgresContractSerializer();
+const sqlContract = serializer.deserializeContract(
+  serializer.serializeContract(contract),
+) as Contract;
 
 type TestStackInstance = ExecutionStackInstance<
   'sql',
@@ -104,12 +107,12 @@ describe('integration: prepared whole-query raw statements', {
     driver = resolvedDriver as SqlRuntimeDriverInstance<'postgres'>;
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
 
-    runtime = new PostgresRuntimeImpl({
+    runtime = new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     closeFns.push(

@@ -4,18 +4,26 @@ import { integerNumberColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { Contract } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const controlStack = createControlStack({
   family: sql,
@@ -32,6 +40,7 @@ const sqlFloat = { codecId: 'sql/float@1' } as const;
 const sqliteReal = { codecId: 'sqlite/real@1' } as const;
 
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   models: {
     Reading: model('Reading', {
       fields: {
@@ -64,6 +73,7 @@ describe('an infinite float default on SQLite', () => {
       if (planResult.kind !== 'success') {
         throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
       }
+      await createSqlitePrismaTables(driver);
       const applied = await sqliteTarget.createRunner(familyInstance).execute({
         driver,
         perSpaceOptions: [
@@ -72,7 +82,7 @@ describe('an infinite float default on SQLite', () => {
             plan: planResult.plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+                currentSignatureStorageHash: planResult.plan.origin?.storageHash,
                 destinationStorageHash: planResult.plan.destination.storageHash,
                 operationCount: planResult.plan.operations.length,
               }),

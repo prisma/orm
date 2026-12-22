@@ -5,8 +5,8 @@
  * variant's own table are deleted with its base rows, as its foreign key's cascade would.
  */
 import type { Contract } from '@internal/contract/types';
-import { asNamespaceId, crossRef } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { asNamespaceId, crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -14,7 +14,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   buildSqlContractFromDefinition,
@@ -154,8 +153,8 @@ const bug = { namespaceId: app, model: 'Bug' };
 describe('SQLite planner, variant rows', { timeout: timeouts.databaseOperation }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

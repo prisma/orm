@@ -19,7 +19,7 @@
  * themselves.
  */
 
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { tsStringLiteral } from './ts-string-literal';
 
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | JsonObject;
@@ -48,7 +48,7 @@ export function jsonToTsSource(value: unknown): string {
         .map(([k, v]) => [k, jsonToTsSource(v)] as const),
     );
   }
-  throw new InternalError(`jsonToTsSource: unsupported value type "${typeof value}"`);
+  throw new InvariantError(`jsonToTsSource: unsupported value type "${typeof value}"`);
 }
 
 /** An object literal from entries whose values are already TypeScript source, laid out as `jsonToTsSource` lays out objects. */
@@ -71,6 +71,6 @@ export function tsArraySource(items: readonly string[]): string {
 }
 
 function renderKey(key: string): string {
-  if (key === '__proto__') return tsStringLiteral(key);
+  if (key === '__proto__') return `[${tsStringLiteral(key)}]`;
   return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : tsStringLiteral(key);
 }

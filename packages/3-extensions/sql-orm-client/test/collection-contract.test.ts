@@ -2,6 +2,7 @@ import type { ContractRelationThrough } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   assertDistinctOnCapability,
+  assertInsertConflictSkipCapability,
   assertReturningCapability,
   hasContractCapability,
   isToOneCardinality,
@@ -25,71 +26,52 @@ import {
 import { unboundTables } from './unbound-tables';
 
 describe('collection-contract capability detection', () => {
-  it('detects top-level capability flags', () => {
+  it('reads a capability from the database namespace only', () => {
     const contract = getTestContract();
-    const withTopLevelCapability = {
+    const withDatabaseCapability = {
       ...contract,
-      capabilities: { returning: true },
+      requiredCapabilities: ['db.returning'],
+    } as unknown as typeof contract;
+    const withConnectionCapability = {
+      ...contract,
+      requiredCapabilities: ['conn.returning'],
     } as unknown as typeof contract;
 
-    expect(hasContractCapability(withTopLevelCapability, 'returning')).toBe(true);
+    expect(hasContractCapability(withDatabaseCapability, 'db.returning')).toBe(true);
+    expect(hasContractCapability(withConnectionCapability, 'db.returning')).toBe(false);
   });
 
-  it('detects target-scoped capability flags from generated contracts', () => {
-    const contract = getTestContract();
-    const withTargetCapability = {
-      ...contract,
-      capabilities: {
-        postgres: {
-          returning: true,
-          lateral: true,
-        },
-      },
-    } as typeof contract;
-
-    expect(hasContractCapability(withTargetCapability, 'returning')).toBe(true);
-    expect(hasContractCapability(withTargetCapability, 'lateral')).toBe(true);
-  });
-
-  it('assertReturningCapability accepts target-scoped returning flags', () => {
-    const contract = getTestContract();
-    const withTargetCapability = {
-      ...contract,
-      capabilities: {
-        postgres: {
-          returning: true,
-        },
-      },
-    } as typeof contract;
-
-    expect(() => assertReturningCapability(withTargetCapability, 'create()')).not.toThrow();
-  });
-
-  it('assertReturningCapability throws when returning is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
-    expect(() => assertReturningCapability(contract, 'create()')).toThrow(
-      /requires contract capability "returning"/,
+  it('assertInsertConflictSkipCapability refuses a flag the contract lists under conn', () => {
+    const contract = {
+      ...getTestContract(),
+      requiredCapabilities: ['conn.insertOnConflictSkip', 'conn.insertOnConflictWithoutTarget'],
+    };
+    expect(() => assertInsertConflictSkipCapability(contract, 'createMany()', false)).toThrow(
+      /declares no dependency on `db\.insertOnConflictSkip`/,
     );
   });
 
-  it('assertDistinctOnCapability accepts postgres.distinctOn', () => {
+  it('assertReturningCapability throws when returning is unavailable', () => {
+    const contract = { ...getTestContract(), requiredCapabilities: [] };
+    expect(() => assertReturningCapability(contract, 'create()')).toThrow(
+      /declares no dependency on `db\.returning`/,
+    );
+  });
+
+  it('assertDistinctOnCapability accepts db.distinctOn', () => {
     const contract = getTestContract();
     const withDistinctOn = {
       ...contract,
-      capabilities: {
-        postgres: {
-          distinctOn: true,
-        },
-      },
-    } as typeof contract;
+      requiredCapabilities: ['db.distinctOn'],
+    } as unknown as typeof contract;
 
     expect(() => assertDistinctOnCapability(withDistinctOn, 'distinctOn')).not.toThrow();
   });
 
   it('assertDistinctOnCapability throws ORM.CAPABILITY_MISSING when distinctOn is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: [] };
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
-      'distinctOn() requires capability postgres.distinctOn',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
       expect.objectContaining({ code: 'ORM.CAPABILITY_MISSING' }),
@@ -130,7 +112,7 @@ describe('collection-contract capability detection', () => {
         ...(models['User'] as Record<string, unknown>),
         relations: {
           posts: {
-            to: { model: 'Post', namespace: '__unbound__' },
+            to: { model: 'Post', namespace: 'unbound' },
             on: { localFields: 'id', targetFields: ['userId'] },
           },
         },
@@ -149,7 +131,7 @@ describe('collection-contract capability detection', () => {
         ...(models['User'] as Record<string, unknown>),
         relations: {
           posts: {
-            to: { model: 'Post', namespace: '__unbound__' },
+            to: { model: 'Post', namespace: 'unbound' },
             cardinality: 'unsupported',
             on: {
               localFields: [],
@@ -165,25 +147,27 @@ describe('collection-contract capability detection', () => {
     );
   });
 
-  it('resolveUpsertConflictColumns() maps explicit criteria and falls back to primary key', () => {
+  it('resolveUpsertConflictColumns() maps the fields of a key to its columns and falls back to primary key', () => {
     const contract = getTestContract();
 
     expect(
-      resolveUpsertConflictColumns(contract, 'public', 'Post', { userId: 'x', title: 'y' }),
-    ).toEqual(['user_id', 'title']);
+      resolveUpsertConflictColumns(contract, 'public', 'UserRole', ['roleId', 'userId']),
+    ).toEqual(['role_id', 'user_id']);
     expect(resolveUpsertConflictColumns(contract, 'public', 'Post', undefined)).toEqual(['id']);
-    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', {})).toEqual(['id']);
+    expect(() => resolveUpsertConflictColumns(contract, 'public', 'Post', [])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'conflict-on-empty' }),
+      }),
+    );
   });
 
   it('resolveUpsertConflictColumns() refuses a name that is not a field', () => {
     const contract = getTestContract();
 
-    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', { userId: 1 })).toEqual([
-      'user_id',
-    ]);
-    expect(() =>
-      resolveUpsertConflictColumns(contract, 'public', 'Post', { user_id: 'x' }),
-    ).toThrow(columnPassedForField('Post', 'user_id', 'userId'));
+    expect(() => resolveUpsertConflictColumns(contract, 'public', 'Post', ['user_id'])).toThrow(
+      columnPassedForField('Post', 'user_id', 'userId'),
+    );
   });
 
   it('resolveModelTableName() resolves from storage.table and throws when missing', () => {
@@ -235,32 +219,14 @@ describe('collection-contract capability detection', () => {
     );
   });
 
-  it('hasContractCapability() checks nested object flags and invalid target entries', () => {
-    const contract = getTestContract();
-    const withNestedCapability = {
-      ...contract,
-      capabilities: {
-        postgres: {
-          returning: {
-            enabled: true,
-          },
-        },
-        sqlite: 'unsupported',
-      },
-    } as unknown as typeof contract;
-
-    expect(hasContractCapability(withNestedCapability, 'returning')).toBe(true);
-    expect(hasContractCapability(withNestedCapability, 'jsonAgg')).toBe(false);
-  });
-
   it('hasContractCapability() returns false when no capabilities are set', () => {
     const contract = getTestContract();
     const withEmptyCapabilities = {
       ...contract,
-      capabilities: {},
-    } as typeof contract;
+      requiredCapabilities: [],
+    } as unknown as typeof contract;
 
-    expect(hasContractCapability(withEmptyCapabilities, 'returning')).toBe(false);
+    expect(hasContractCapability(withEmptyCapabilities, 'db.returning')).toBe(false);
   });
 
   it('isToOneCardinality() identifies to-one relations', () => {
@@ -279,8 +245,8 @@ describe('collection-contract capability detection', () => {
       ({
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   t: {
@@ -298,7 +264,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['id'] } }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['id']);
@@ -308,7 +274,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['a', 'b'] } }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['a', 'b']);
@@ -318,7 +284,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ uniques: [{ columns: ['email'] }, { columns: ['handle'] }] }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['email']);
@@ -328,21 +294,21 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ uniques: [{ columns: ['tenant_id', 'slug'] }] }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['tenant_id', 'slug']);
     });
 
     it('returns empty array when neither primary key nor uniques are defined', () => {
-      expect(resolveRowIdentityColumns(buildContract({}), '__unbound__', 't')).toEqual([]);
+      expect(resolveRowIdentityColumns(buildContract({}), 'unbound', 't')).toEqual([]);
     });
 
     it('returns empty array for unknown tables', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['id'] } }),
-          '__unbound__',
+          'unbound',
           'missing',
         ),
       ).toEqual([]);

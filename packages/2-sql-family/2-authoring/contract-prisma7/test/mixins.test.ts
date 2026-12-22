@@ -66,4 +66,47 @@ describe('a Prisma 7 schema that uses a mixin', () => {
       },
     ]);
   });
+
+  it('rejects a capabilities block', async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), 'capabilities-block-'));
+    tempDirs.push(tempDir);
+    const schemaPath = join(tempDir, 'schema.prisma');
+    await writeFile(
+      schemaPath,
+      [
+        'datasource db {',
+        '  provider = "postgresql"',
+        '}',
+        '',
+        'capabilities {',
+        '  db.returning',
+        '}',
+        '',
+        'model User {',
+        '  id Int @id',
+        '}',
+        '',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const result = await prisma7Contract(schemaPath, {
+      binding: prisma7PostgresBinding,
+    }).source.load(postgresSourceContext([schemaPath]));
+
+    expect(
+      (result.ok ? [] : result.failure.diagnostics).map(({ code, message, span }) => ({
+        code,
+        message,
+        line: span?.start.line,
+      })),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.',
+        line: 5,
+      },
+    ]);
+  });
 });

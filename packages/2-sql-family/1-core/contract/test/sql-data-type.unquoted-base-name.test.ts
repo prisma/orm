@@ -1,6 +1,6 @@
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { unquotedSqlBaseName, unquotedSqlBaseNameOfCodec } from '../src/sql-data-type';
 import { enumType, geometry, int4, numeric, textArray, vector } from './sql-data-type-fixtures';
@@ -26,7 +26,7 @@ describe('unquotedSqlBaseName', () => {
   });
 
   it('does not exist for a type that is never written', () => {
-    expect(() => unquotedSqlBaseName(textArray, {})).toThrow(InternalError);
+    expect(() => unquotedSqlBaseName(textArray, {})).toThrow(InvariantError);
   });
 });
 

@@ -15,19 +15,27 @@ import {
   nativeEnum,
   now,
   pg,
+  postgres18,
+  postgresDriver,
 } from '@internal/postgres/contract-builder';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
-import postgresControl, { postgresScalarTypes } from '@internal/target-postgres/control';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
+import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
+import { postgresScalarTypes } from '@internal/target-postgres/test';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import sqliteControl, { sqliteScalarTypeConstructors } from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const int4Column = {
   codecId: 'pg/int4@1',
@@ -57,7 +65,7 @@ function interpretWithSqlitePacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -103,7 +111,7 @@ function typeHelperOf(type: unknown, name: string): TypeHelper {
 function interpretWithRealPacks(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'real-packs-parity.prisma',
-    context: contractSourceContextFromControlStack(stack),
+    context: postgresPslContext(stack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -111,7 +119,7 @@ function interpretWithRealPacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack],
       createNamespace: postgresCreateNamespace,
@@ -124,6 +132,7 @@ describe('TS and PSL authoring parity with real packs', () => {
   it('lowers alias constants to the output of PSL type aliases', () => {
     const tsContract = defineContract(
       {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         extensions: { pgvector: pgvectorPack },
       },
       ({ type, field, model }) => {
@@ -166,7 +175,10 @@ model Document {
 
   it('lowers an alias constant with generators to the output of a PSL alias with attributes', () => {
     const tsContract = defineContract(
-      { extensions: { pgvector: pgvectorPack } },
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { pgvector: pgvectorPack },
+      },
       ({ type, field, model, gen }) => {
         const UpdatedAt = field
           .column(type.TimestampString(3))
@@ -208,6 +220,7 @@ model Post {
   it('lowers inline field constructor expressions to the same output as direct TS column descriptors', () => {
     const tsContract = defineContract(
       {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         extensions: { pgvector: pgvectorPack },
       },
       ({ type, field, model }) => ({
@@ -244,6 +257,7 @@ model Post {
     const AalLevel = nativeEnum('AalLevel', 'aal1', 'aal2', 'aal3').map('aal_level');
 
     const tsContract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       extensions: { pgvector: pgvectorPack },
       models: {
         Session: model('Session', {
@@ -280,6 +294,7 @@ model Post {
     const AalLevel = nativeEnum('AalLevel', 'aal1', 'aal2', 'aal3').map('aal_level');
 
     const tsContract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       extensions: { pgvector: pgvectorPack },
       namespaces: ['auth'],
       models: {
@@ -319,7 +334,10 @@ describe('type.* helpers and PSL type constructors', () => {
   it('give the same column for every Postgres constructor and the same arguments', () => {
     const calls = constructorCalls(postgresScalarTypes);
     const tsContract = defineContract(
-      { extensions: { pgvector: pgvectorPack } },
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { pgvector: pgvectorPack },
+      },
       ({ type, field, model }) => ({
         models: {
           Sample: model('Sample', {
@@ -351,7 +369,10 @@ ${calls.map((call) => `  ${call.column} ${pslFieldType(call)}`).join('\n')}
 
   it('give the same column for each convenience date and time type and the same arguments', () => {
     const tsContract = defineContract(
-      { extensions: { pgvector: pgvectorPack } },
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { pgvector: pgvectorPack },
+      },
       ({ type, field, model }) => ({
         models: {
           Sample: model('Sample', {
@@ -398,21 +419,24 @@ ${calls.map((call) => `  ${call.column} ${pslFieldType(call)}`).join('\n')}
 
   it('give the same column for every SQLite constructor and the same arguments', () => {
     const calls = constructorCalls(sqliteScalarTypeConstructors);
-    const tsContract = defineSqliteContract({}, ({ type, field, model }) => ({
-      models: {
-        Sample: model('Sample', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            ...Object.fromEntries(
-              calls.map((call) => [
-                call.column,
-                field.column(typeHelperOf(type, call.name)(...call.args)),
-              ]),
-            ),
-          },
-        }).sql({ table: 'Sample' }),
-      },
-    }));
+    const tsContract = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ type, field, model }) => ({
+        models: {
+          Sample: model('Sample', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              ...Object.fromEntries(
+                calls.map((call) => [
+                  call.column,
+                  field.column(typeHelperOf(type, call.name)(...call.args)),
+                ]),
+              ),
+            },
+          }).sql({ table: 'Sample' }),
+        },
+      }),
+    );
 
     const interpreted = interpretWithSqlitePacks(`model Sample {
   id Int @id

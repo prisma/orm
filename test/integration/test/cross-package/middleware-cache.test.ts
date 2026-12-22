@@ -213,7 +213,7 @@ describe('integration: middleware-cache against real Postgres', {
      */
     interface ObservedEvent {
       readonly phase: 'beforeEncode' | 'activityEnded';
-      readonly source?: 'driver' | 'middleware';
+      readonly source?: string;
       readonly rowCount?: number;
       readonly latencyMs?: number;
       readonly outcome?: string;

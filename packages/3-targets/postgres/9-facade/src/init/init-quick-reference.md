@@ -40,12 +40,11 @@ If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this 
 
 ```typescript
 import 'dotenv/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig } from '{{configEntrypoint}}';
+{{configImports}}
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: './{{schemaPath}}',
+    contract: {{contractEntry}},
     db: {
       connection: process.env['DATABASE_URL']!,
     },
@@ -92,4 +91,4 @@ You can customize how your environment variables are loaded by changing or remov
 If this project lives inside a pnpm workspace, a few things are worth knowing:
 
 - **Catalogs.** When the workspace's `pnpm-workspace.yaml` defines a `catalogs` entry for `prisma` or `{{pkg}}`, pnpm uses the catalog version everywhere — `init` does too. If you wanted the published `latest` instead, update or remove the catalog entry, then re-run `pnpm install`.
-- **`pnpm dlx`.** `pnpm dlx prisma@latest orm init …` works in any directory. Inside a workspace, pnpm still resolves dependencies through the workspace's catalog/overrides rather than the registry; expect the installed Prisma ORM packages to reflect the workspace's catalog rather than `latest`.
+- **`pnpm dlx`.** `pnpm dlx prisma@latest orm init …` works in any directory. Inside a workspace, pnpm still resolves dependencies through the workspace's catalog/overrides rather than the registry; expect the installed Prisma ORM packages to reflect the workspace's catalog rather than the release that runs `init`.

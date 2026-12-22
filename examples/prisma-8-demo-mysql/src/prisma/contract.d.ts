@@ -10,20 +10,21 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as MysqlTargetQueryOps,
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@prisma/orm-mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5e81775de42c006fbb5fcc3d03a8f0ad5a11e28e7f9d382bf5ef4e676cd46fb9'>;
+  StorageHashBase<'aa21846e7063147cbdb5093792711879458b25b2bf344019c5c529f3b50d58a8'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'5212eb1a1220f2d24de13f4efadd4c703f3a1098a5f57e09da0dc26ebb7201d0'>;
+  ProfileHashBase<'fa02ff6fd37f48c633e2762275d6869d6e98b48f969c2f2fae582c8f170a7600'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = MysqlTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -70,6 +71,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -123,6 +128,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -162,6 +171,10 @@ export type AggregateTypes = {
         readonly output: 'mysql/bigintnumber@1';
         readonly nullable: true;
       };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/int@1': { readonly output: 'mysql/bigintnumber@1'; readonly nullable: true };
@@ -186,7 +199,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 type ParameterizedOutputTypeFunctions = never;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly User: {
         readonly role: { readonly output: 'USER' | 'ADMIN'; readonly input: 'USER' | 'ADMIN' };
@@ -211,7 +224,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly role: { readonly output: 'USER' | 'ADMIN'; readonly input: 'USER' | 'ADMIN' };
     };
@@ -234,37 +247,37 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Event = {
-    createdAt: FieldOutputTypes['__unbound__']['Event']['createdAt'];
-    day: FieldOutputTypes['__unbound__']['Event']['day'];
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
-    opensAt: FieldOutputTypes['__unbound__']['Event']['opensAt'];
-    startsAt: FieldOutputTypes['__unbound__']['Event']['startsAt'];
-    title: FieldOutputTypes['__unbound__']['Event']['title'];
+    createdAt: FieldOutputTypes['unbound']['Event']['createdAt'];
+    day: FieldOutputTypes['unbound']['Event']['day'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
+    opensAt: FieldOutputTypes['unbound']['Event']['opensAt'];
+    startsAt: FieldOutputTypes['unbound']['Event']['startsAt'];
+    title: FieldOutputTypes['unbound']['Event']['title'];
     readonly [RelationKeys]?: never;
   };
   export type Post = {
-    authorId: FieldOutputTypes['__unbound__']['Post']['authorId'];
-    id: FieldOutputTypes['__unbound__']['Post']['id'];
-    title: FieldOutputTypes['__unbound__']['Post']['title'];
+    authorId: FieldOutputTypes['unbound']['Post']['authorId'];
+    id: FieldOutputTypes['unbound']['Post']['id'];
+    title: FieldOutputTypes['unbound']['Post']['title'];
     author: User;
     readonly [RelationKeys]?: 'author';
   };
   export type Product = {
-    details: FieldOutputTypes['__unbound__']['Product']['details'];
-    id: FieldOutputTypes['__unbound__']['Product']['id'];
-    inStock: FieldOutputTypes['__unbound__']['Product']['inStock'];
-    name: FieldOutputTypes['__unbound__']['Product']['name'];
-    notes: FieldOutputTypes['__unbound__']['Product']['notes'];
-    price: FieldOutputTypes['__unbound__']['Product']['price'];
-    rating: FieldOutputTypes['__unbound__']['Product']['rating'];
-    sold: FieldOutputTypes['__unbound__']['Product']['sold'];
-    thumbnail: FieldOutputTypes['__unbound__']['Product']['thumbnail'];
+    details: FieldOutputTypes['unbound']['Product']['details'];
+    id: FieldOutputTypes['unbound']['Product']['id'];
+    inStock: FieldOutputTypes['unbound']['Product']['inStock'];
+    name: FieldOutputTypes['unbound']['Product']['name'];
+    notes: FieldOutputTypes['unbound']['Product']['notes'];
+    price: FieldOutputTypes['unbound']['Product']['price'];
+    rating: FieldOutputTypes['unbound']['Product']['rating'];
+    sold: FieldOutputTypes['unbound']['Product']['sold'];
+    thumbnail: FieldOutputTypes['unbound']['Product']['thumbnail'];
     readonly [RelationKeys]?: never;
   };
   export type User = {
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    role: FieldOutputTypes['__unbound__']['User']['role'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    role: FieldOutputTypes['unbound']['User']['role'];
     posts: Post[];
     readonly [RelationKeys]?: 'posts';
   };
@@ -290,8 +303,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mysql-namespace';
         readonly entries: {
           readonly table: {
@@ -387,12 +400,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Post';
                     readonly columns: readonly ['authorId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'User';
                     readonly columns: readonly ['id'];
                   };
@@ -524,17 +537,14 @@ type ContractBase = Omit<
   readonly target: 'mysql';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly Event: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Event' };
-    readonly Post: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
-    readonly Product: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Product';
-    };
-    readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly Event: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly Product: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Product' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Event: {
             readonly fields: {
@@ -582,7 +592,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Event';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly day: { readonly column: 'day' };
@@ -615,7 +625,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -628,7 +638,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Post';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly authorId: { readonly column: 'authorId' };
                 readonly id: { readonly column: 'id' };
@@ -689,7 +699,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Product';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly details: { readonly column: 'details' };
                 readonly id: { readonly column: 'id' };
@@ -725,7 +735,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly posts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Post';
                 };
                 readonly cardinality: '1:N';
@@ -737,7 +747,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'User';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
@@ -764,18 +774,14 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly defaultInInsert: true;
-      readonly enums: true;
-      readonly foreignKeys: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.defaultInInsert'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.rightJoin'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

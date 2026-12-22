@@ -1,20 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { ParamRef } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../../src/collection';
-import { requireVariantTable } from '../../src/collection-tables';
 import { parseMutationInput } from '../../src/relation-mutations';
-import {
-  createAllVariantGraph,
-  createGraph,
-  updateFirstGraph,
-} from '../../src/statement-graph/collection-graphs';
+import { createGraph, updateFirstGraph } from '../../src/statement-graph/collection-graphs';
 import type { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
-import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
 import type { Contract as PolyContract } from '../fixtures/polymorphism/generated/contract';
 import polyContractJson from '../fixtures/polymorphism/generated/contract.json' with {
   type: 'json',
@@ -27,8 +21,8 @@ interface FilteredMutator {
   where(filter: unknown): FilteredMutator;
   updateAll(data: object): unknown;
   deleteAll(): unknown;
-  update(data: object): unknown;
-  delete(): unknown;
+  updateFirst(data: object): unknown;
+  deleteFirst(): unknown;
 }
 
 interface VariantMutator {
@@ -59,12 +53,7 @@ const contextWithoutReturning = {
   ...context,
   contract: {
     ...polyContract,
-    capabilities: Object.fromEntries(
-      Object.entries(polyContract.capabilities).map(([target, flags]) => [
-        target,
-        Object.fromEntries(Object.entries(flags).filter(([flag]) => flag !== 'returning')),
-      ]),
-    ),
+    requiredCapabilities: polyContract.requiredCapabilities.filter((key) => key !== 'db.returning'),
   },
 };
 
@@ -158,6 +147,10 @@ interface CommentMutator {
   create(data: object): unknown;
 }
 
+interface ConnectMutator {
+  connect(criteria: object): unknown;
+}
+
 function thrownBy(run: () => unknown): { code?: unknown; message?: unknown; meta?: unknown } {
   try {
     run();
@@ -178,7 +171,7 @@ function topLevelBugCreate(data: Record<string, unknown>): Graph {
 }
 
 describe('a nested create of a variant stored in the base table with a relation callback in its row', () => {
-  it('inserts each row with the discriminator in its own Insert in update()', () => {
+  it('inserts each row with the discriminator in its own Insert in updateFirst()', () => {
     const graph = updateOf('Project', {
       tasks: (tasks: VariantMutator) =>
         tasks.variant('bug').create([
@@ -306,7 +299,7 @@ describe('a nested create of a variant stored in its own table', () => {
       );
     });
 
-    it('inserts the base and variant rows and links the base key in update()', () => {
+    it('inserts the base and variant rows and links the base key in updateFirst()', () => {
       const graph = updateOf('Label', {
         tasks: (tasks: VariantMutator) => tasks.variant('feature').create(darkMode),
       });
@@ -323,61 +316,103 @@ describe('a nested create of a variant stored in its own table', () => {
     });
   });
 
-  function topLevelFeatureCreate(row: Record<string, unknown>) {
+  function topLevelFeatureCreate(row: Record<string, unknown>): Graph {
     const features = new Collection({ runtime: createMockRuntime(), context }, 'Task', {
       namespaceId: 'public',
     }).variant('feature');
-    return thrownBy(() => {
-      parsed('Task', row);
-      const mti = mtiCreateContextOf({
-        context,
-        state: features.state,
-        modelName: 'Task',
-        namespaceId: 'public',
-      });
-      if (mti === undefined) {
-        throw new Error('feature is stored in its own table');
-      }
-      createAllVariantGraph(
-        { context, state: features.state, modelName: 'Task', namespaceId: 'public' },
-        requireVariantTable(features.state.tables, 'feature'),
-        mti,
-        [row],
-      );
-    });
-  }
-
-  function nestedFeatureCreate(row: Record<string, unknown>) {
-    return thrownBy(() =>
-      createOf('Project', {
-        id: 1,
-        name: 'Launch',
-        tasks: (tasks: VariantMutator) => tasks.variant('feature').create(row),
-      }),
+    return createGraph(
+      { context, state: features.state, modelName: 'Task', namespaceId: 'public' },
+      parsed('Task', row),
     );
   }
 
-  it('refuses a relation callback in the row with the error of the top-level variant create', () => {
-    const row = {
-      ...darkMode,
-      comments: (comments: CommentMutator) => comments.create({ body: 'Seen it' }),
-    };
-    const topLevel = topLevelFeatureCreate(row);
+  function nestedFeatureCreate(row: Record<string, unknown>): Graph {
+    return createOf('Project', {
+      id: 1,
+      name: 'Launch',
+      tasks: (tasks: VariantMutator) => tasks.variant('feature').create(row),
+    });
+  }
 
-    expect(topLevel).toMatchObject({ code: 'ORM.FIELD_UNKNOWN' });
-    expect(nestedFeatureCreate(row)).toMatchObject({
-      code: topLevel.code,
-      message: topLevel.message,
-      meta: topLevel.meta,
+  describe('with a relation callback in its row', () => {
+    it('writes the related rows of a relation the related rows hold the key for after the base row', () => {
+      const row = {
+        ...darkMode,
+        comments: (comments: CommentMutator) => comments.create({ body: 'Seen it' }),
+      };
+
+      expect({
+        topLevel: printGraph(topLevelFeatureCreate(row)),
+        nested: printGraph(nestedFeatureCreate(row)),
+      }).toEqual({
+        topLevel: [
+          'n1 Insert tasks',
+          'n2 Insert features <- PayloadData n1 (id->id)',
+          'n3 Insert task_comments <- PayloadData n1 (id->task_id)',
+          'n4 FindByKeys tasks by (id) for create <- Rows n1',
+          'result: n4',
+        ].join('\n'),
+        nested: [
+          'n1 Insert projects_tbl',
+          'n2 Insert tasks <- PayloadData n1 (id->project_id)',
+          'n3 Insert features <- PayloadData n2 (id->id)',
+          'n4 Insert task_comments <- PayloadData n2 (id->task_id)',
+          'result: n1',
+        ].join('\n'),
+      });
+    });
+
+    it('copies the key of a relation the row holds the key for into the base row', () => {
+      const row = {
+        ...darkMode,
+        project: (project: ConnectMutator) => project.connect({ id: 7 }),
+      };
+      const graph = topLevelFeatureCreate(row);
+
+      expect(printGraph(graph)).toBe(
+        [
+          'n1 Find projects_tbl where id = 7 limit 1',
+          'n2 Assert <- Rows n1',
+          'n3 Insert tasks <- PayloadData n1 (id->project_id)',
+          'n4 Insert features <- PayloadData n3 (id->id)',
+          'n5 FindByKeys tasks by (id) for create <- Rows n3',
+          'result: n5',
+        ].join('\n'),
+      );
+      expect({
+        tasks: insertedRows(graph, 'tasks'),
+        features: insertedRows(graph, 'features'),
+      }).toEqual({
+        tasks: [{ title: 'Dark mode', type: 'feature' }],
+        features: [{ priority: 1 }],
+      });
+    });
+
+    it('refuses an operation only updateFirst() takes', () => {
+      const row = {
+        ...darkMode,
+        comments: (comments: FilteredMutator) => comments.deleteAll(),
+      };
+      const topLevel = thrownBy(() => topLevelFeatureCreate(row));
+
+      expect(topLevel).toMatchObject({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        message: 'deleteAll() is only supported in updateFirst() nested mutations',
+      });
+      expect(thrownBy(() => nestedFeatureCreate(row))).toMatchObject({
+        code: topLevel.code,
+        message: topLevel.message,
+        meta: topLevel.meta,
+      });
     });
   });
 
   it('refuses a relation callback that returns no operation with the error of the top-level variant create', () => {
     const row = { ...darkMode, comments: () => 'not an operation' };
-    const topLevel = topLevelFeatureCreate(row);
+    const topLevel = thrownBy(() => topLevelFeatureCreate(row));
 
     expect(topLevel).toMatchObject({ code: 'ORM.ARGUMENT_INVALID' });
-    expect(nestedFeatureCreate(row)).toMatchObject({
+    expect(thrownBy(() => nestedFeatureCreate(row))).toMatchObject({
       code: topLevel.code,
       message: topLevel.message,
       meta: topLevel.meta,
@@ -399,7 +434,8 @@ describe('a nested create of a variant stored in its own table', () => {
       ),
     ).toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      message: 'create() requires contract capability "returning"',
+      message:
+        "`create()` is unavailable: your contract declares no dependency on `db.returning`. To enable it, add `db.returning` to your contract's required capabilities.",
       meta: { capability: 'returning', action: 'create()' },
     });
   });
@@ -707,14 +743,14 @@ describe('disconnect on a variant', () => {
 const featureExists = (condition: string) =>
   `exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature'${condition}))`;
 
-describe('update and delete on a variant', () => {
+describe('updateFirst and deleteFirst on a variant', () => {
   it('find the first row of the variant the filter matches among the children of the parent', () => {
     expect(
       printGraph(
         updateOf('Project', {
           tasks: (tasks: VariantMutator) => [
-            tasks.variant('bug').where({ title: 'Crash' }).update({ title: 'Seen' }),
-            tasks.variant('feature').where({ title: 'Search' }).delete(),
+            tasks.variant('bug').where({ title: 'Crash' }).updateFirst({ title: 'Seen' }),
+            tasks.variant('feature').where({ title: 'Search' }).deleteFirst(),
           ],
         }),
       ),
@@ -730,11 +766,11 @@ describe('update and delete on a variant', () => {
     );
   });
 
-  it('update the linked row of a relation the parent holds the key for only when it is of the variant', () => {
+  it('updateFirst the linked row of a relation the parent holds the key for only when it is of the variant', () => {
     expect(
       printGraph(
         updateOf('TaskComment', {
-          task: (task: VariantMutator) => task.variant('bug').update({ title: 'Seen' }),
+          task: (task: VariantMutator) => task.variant('bug').updateFirst({ title: 'Seen' }),
         }),
       ),
     ).toBe(
@@ -747,11 +783,11 @@ describe('update and delete on a variant', () => {
     );
   });
 
-  it('delete the linked row of a relation the parent holds the key for only when it is of the variant', () => {
+  it('deleteFirst the linked row of a relation the parent holds the key for only when it is of the variant', () => {
     expect(
       printGraph(
         updateOf('TaskComment', {
-          task: (task: VariantMutator) => task.variant('feature').delete(),
+          task: (task: VariantMutator) => task.variant('feature').deleteFirst(),
         }),
       ),
     ).toBe(
@@ -766,23 +802,38 @@ describe('update and delete on a variant', () => {
     );
   });
 
-  it('refuses update() without where() on a to-many relation', () => {
+  it('refuses updateFirst() without where() on a to-many relation', () => {
     expect(
       thrownBy(() =>
         updateOf('Project', {
-          tasks: (tasks: VariantMutator) => tasks.variant('bug').update({ title: 'Seen' }),
+          tasks: (tasks: VariantMutator) => tasks.variant('bug').updateFirst({ title: 'Seen' }),
         }),
       ),
     ).toMatchObject({
-      code: 'ORM.ARGUMENT_INVALID',
-      message:
-        'update() nested mutation for relation "tasks" requires where() on a to-many relation',
-      meta: { kind: 'update', relation: 'tasks', problem: 'missing-where' },
+      code: 'ORM.WHERE_MISSING',
+      message: 'Cannot updateFirst Task through the relation tasks: it has no filter',
+      why: 'tasks holds many rows, and updateFirst changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row. A variant names a kind of row, and does not count as a condition.',
+      meta: { model: 'Task', method: 'updateFirst', relation: 'tasks' },
     });
   });
 });
 
 describe('updateAll and deleteAll on a variant', () => {
+  it.each([
+    [
+      'updateAll',
+      (tasks: VariantMutator) => tasks.variant('bug').where({}).updateAll({ title: 'Seen' }),
+    ],
+    ['deleteAll', (tasks: VariantMutator) => tasks.variant('bug').where({}).deleteAll()],
+  ] as const)('refuses %s after variant() and a where with no conditions', (method, write) => {
+    expect(thrownBy(() => updateOf('Project', { tasks: write }))).toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+      message: `Cannot ${method} Task through the relation tasks: its where has no conditions`,
+      fix: 'Add a condition to the where. To change every related row, remove the where.',
+      meta: { model: 'Task', method, relation: 'tasks' },
+    });
+  });
+
   it('add the discriminator and filter by fields of a variant stored in the base table on 1:N', () => {
     expect(
       printGraph(
@@ -852,16 +903,16 @@ describe('updateAll and deleteAll on a variant', () => {
     );
   });
 
-  it('refuse a field of the variant in updateAll data with the error of the variant collection', () => {
+  it('refuse a field of another variant in updateAll data with the error of the variant collection', () => {
     const topLevel = thrownBy(() =>
       new Collection({ runtime: createMockRuntime(), context }, 'Task', { namespaceId: 'public' })
         .variant('bug')
         .where({ title: 'Crash' })
-        .updateAll({ severity: 'low' } as never),
+        .updateAll({ priority: 1 } as never),
     );
     const nested = thrownBy(() =>
       updateOf('Project', {
-        tasks: (tasks: VariantMutator) => tasks.variant('bug').updateAll({ severity: 'low' }),
+        tasks: (tasks: VariantMutator) => tasks.variant('bug').updateAll({ priority: 1 }),
       }),
     );
 
@@ -881,7 +932,7 @@ describe('the discriminator in update data', () => {
     const runtime = createMockRuntime();
     const tasks = new Collection({ runtime, context }, 'Task', { namespaceId: 'public' });
     const calls: (() => unknown)[] = [
-      () => tasks.where({ id: 1 }).update({ type: 'bug' } as never),
+      () => tasks.where({ id: 1 }).updateFirst({ type: 'bug' } as never),
       () => tasks.where({ id: 1 }).updateAll({ type: 'bug' } as never),
       () =>
         tasks
@@ -898,7 +949,7 @@ describe('the discriminator in update data', () => {
         tasks.variant('bug').upsert({
           create: { id: 1, title: 'Crash', projectId: 1, severity: 'high' } as never,
           update: { type: 'feature' } as never,
-          conflictOn: { id: 1 } as never,
+          conflictOn: ['id'] as never,
         }),
     ];
 
@@ -917,7 +968,7 @@ describe('the discriminator in update data', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  it('is refused in nested updateAll and update data, with and without variant()', () => {
+  it('is refused in nested updateAll and updateFirst data, with and without variant()', () => {
     const errors = [
       (tasks: VariantMutator & FilteredMutator) => tasks.updateAll({ type: 'bug' }),
       (tasks: VariantMutator & FilteredMutator) =>
@@ -926,7 +977,7 @@ describe('the discriminator in update data', () => {
       (tasks: VariantMutator) =>
         tasks.variant('bug').where({ title: 'Crash' }).updateAll({ type: 'feature' }),
       (tasks: VariantMutator) =>
-        tasks.variant('bug').where({ title: 'Crash' }).update({ type: 'feature' }),
+        tasks.variant('bug').where({ title: 'Crash' }).updateFirst({ type: 'feature' }),
     ].map((tasks) => thrownBy(() => updateOf('Project', { tasks })));
 
     expect(errors).toMatchObject(errors.map(() => refusal));

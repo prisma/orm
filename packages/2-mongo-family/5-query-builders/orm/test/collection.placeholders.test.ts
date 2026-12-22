@@ -62,7 +62,7 @@ describe('a prepared placeholder in the Mongo ORM', () => {
     const users = createMongoCollection(collectionContext(contract, executor), 'User');
     const name = placeholder as unknown as string;
 
-    await expect(users.where({ email: 'a@b.c' }).update({ name })).rejects.toMatchObject({
+    await expect(users.where({ email: 'a@b.c' }).updateFirst({ name })).rejects.toMatchObject({
       code: 'ORM.ARGUMENT_INVALID',
       meta: { name: 'value', field: 'name' },
     });
@@ -76,7 +76,7 @@ describe('a prepared placeholder in the Mongo ORM', () => {
     await expect(
       users
         .where({ email: 'a@b.c' })
-        .update((u) => [u.tags.push(placeholder as unknown as string)]),
+        .updateFirst((u) => [u.tags.push(placeholder as unknown as string)]),
     ).rejects.toMatchObject(refused);
     expect(plans).toEqual([]);
   });
@@ -99,9 +99,9 @@ describe('a prepared placeholder in the Mongo ORM', () => {
     const homeAddress = placeholder as unknown as { city: string; country: string };
 
     await expect(users.create({ ...newUser, homeAddress })).rejects.toMatchObject(refused);
-    await expect(users.where({ email: 'a@b.c' }).update({ homeAddress })).rejects.toMatchObject(
-      refused,
-    );
+    await expect(
+      users.where({ email: 'a@b.c' }).updateFirst({ homeAddress }),
+    ).rejects.toMatchObject(refused);
     expect(plans).toEqual([]);
   });
 
@@ -135,11 +135,11 @@ describe('a prepared placeholder in the Mongo ORM', () => {
       };
 
       await expect(users.create({ ...newUser, homeAddress })).rejects.toMatchObject(refused);
-      await expect(users.where({ email: 'a@b.c' }).update({ homeAddress })).rejects.toMatchObject(
-        refused,
-      );
       await expect(
-        users.where({ email: 'a@b.c' }).update((u) => [u.homeAddress.set(homeAddress)]),
+        users.where({ email: 'a@b.c' }).updateFirst({ homeAddress }),
+      ).rejects.toMatchObject(refused);
+      await expect(
+        users.where({ email: 'a@b.c' }).updateFirst((u) => [u.homeAddress.set(homeAddress)]),
       ).rejects.toMatchObject(refused);
       expect(plans).toEqual([]);
     },
@@ -152,7 +152,7 @@ describe('a prepared placeholder in the Mongo ORM', () => {
     await expect(
       users
         .where({ email: 'a@b.c' })
-        .update((u) => [u.loginCount.inc(placeholder as unknown as number)]),
+        .updateFirst((u) => [u.loginCount.inc(placeholder as unknown as number)]),
     ).rejects.toMatchObject(refused);
     expect(plans).toEqual([]);
   });
@@ -163,7 +163,11 @@ describe('a prepared placeholder in the Mongo ORM', () => {
       createMongoCollection(collectionContext(contract, executor), 'User');
 
     it.each<[string, string, (users: ReturnType<typeof usersOf>) => Promise<unknown>]>([
-      ['update', 'update', (users) => users.where({ name }).update({ loginCount: 1 })],
+      [
+        'updateFirst',
+        'updateFirst',
+        (users) => users.where({ name }).updateFirst({ loginCount: 1 }),
+      ],
       [
         'updateAll',
         'updateAll',
@@ -174,7 +178,7 @@ describe('a prepared placeholder in the Mongo ORM', () => {
         'updateAndCount',
         (users) => users.where({ name }).updateAndCount({ loginCount: 1 }),
       ],
-      ['delete', 'delete', (users) => users.where({ name }).delete()],
+      ['deleteFirst', 'deleteFirst', (users) => users.where({ name }).deleteFirst()],
       ['deleteAll', 'deleteAll', async (users) => users.where({ name }).deleteAll().toArray()],
       ['deleteAndCount', 'deleteAndCount', (users) => users.where({ name }).deleteAndCount()],
       [

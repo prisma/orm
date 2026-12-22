@@ -26,9 +26,7 @@ import {
 } from '../utils/journey-test-helpers';
 
 function errorEnvelope(run: EngineCommandResult) {
-  const terminal = run.json.at(-1);
-  const envelope =
-    terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+  const envelope = run.envelope;
   return envelope !== undefined && !envelope.ok ? envelope : undefined;
 }
 
@@ -121,7 +119,7 @@ withTempDir(({ createTempDir }) => {
         expect(
           show.presented?.data,
           'the presented document describes the migration',
-        ).toMatchObject({ ok: true, migration: { space: 'app', name: dirName } });
+        ).toMatchObject({ migration: { spaceId: 'app', dirName } });
       },
       timeouts.typeScriptCompilation,
     );

@@ -5,7 +5,7 @@ End-to-end tests that verify the full flow using the built CLI, emitted contract
 ## What this tests
 - Contract emission via CLI (single test verifies emission correctness)
 - Load contracts from committed fixtures (not emit on every test run)
-- Spin up dev Postgres instances and stamp contract markers
+- Spin up dev Postgres instances and stamp contract signatures
 - Build plans from emitted artifacts and execute via runtime
 - Assert multiple rows and verify compile-time row types
 - Test nested projection shaping with flattened aliases
@@ -25,7 +25,7 @@ flowchart TD
     A[Contract TS] -->|CLI emit| B[Contract JSON + DTS]
     B -->|Load from fixtures| C[E2E Tests]
     C -->|withDevDatabase| D[Dev Postgres]
-    C -->|runDbInit| E[Schema + Marker]
+    C -->|runDbInit| E[Schema + Contract signature]
     C -->|createTestRuntimeFromClient| F[Runtime]
     C -->|executePlanAndCollect| G[Query Results]
     G -->|Assert| H[Runtime Values + Types]

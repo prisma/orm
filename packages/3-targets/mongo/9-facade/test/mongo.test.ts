@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -49,6 +49,9 @@ vi.mock('@internal/family-mongo/ir', () => ({
   MongoContractSerializer: class {
     deserializeContract(json: unknown) {
       return mocks.deserializeContract(json);
+    }
+    serializeContract(contract: unknown) {
+      return contract;
     }
   },
 }));
@@ -469,6 +472,15 @@ describe('mongo() facade', () => {
     );
   });
 
+  it('threads the log option to createMongoRuntime', async () => {
+    const log = { info() {}, warn() {}, error() {} };
+    const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb', log });
+
+    await db.runtime();
+
+    expect(mocks.createMongoRuntime).toHaveBeenCalledWith(expect.objectContaining({ log }));
+  });
+
   it('omits middleware from createMongoRuntime args when not configured', async () => {
     const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
 
@@ -490,7 +502,7 @@ describe('mongo() facade', () => {
     const contractWithEnum = {
       domain: {
         namespaces: {
-          __unbound__: { models: {}, enum: { Role: roleEnum } },
+          unbound: { models: {}, enum: { Role: roleEnum } },
         },
       },
     } as unknown as AnyMongoContract;

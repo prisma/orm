@@ -1,1 +1,1 @@
-export * from '../generated-id-column-aliases';
+export { generatedIdColumnAliases } from '../generated-id-column-aliases';

@@ -1,5 +1,6 @@
+import postgresAdapter from '@internal/adapter-postgres/runtime';
 import { Collection } from '@internal/sql-orm-client';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ import type { Contract } from './fixtures/polymorphism-self-relation/generated/c
 import contractJson from './fixtures/polymorphism-self-relation/generated/contract.json' with {
   type: 'json',
 };
-import { type IncludeStrategy, includeStrategies, postgresAdapterFor } from './helpers';
+import { type IncludeStrategy, includeStrategies, withIncludeStrategy } from './helpers';
 import {
   expectPerRelationStatements,
   timeouts,
@@ -18,10 +19,10 @@ import type { PgIntegrationRuntime } from './runtime-helpers';
 const contract = new PostgresContractSerializer().deserializeContract<Contract>(contractJson);
 function contextOf(strategy: IncludeStrategy): ExecutionContext<Contract> {
   return createExecutionContext({
-    contract,
+    contract: withIncludeStrategy(contract, strategy),
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: postgresAdapterFor(strategy),
+      adapter: postgresAdapter,
     }),
   });
 }
@@ -294,6 +295,40 @@ describe.each(includeStrategies)('integration/polymorphism-self-relation (%s)', 
           { kind: 'literal', value: 'feature' },
           { kind: 'literal', value: 'feature' },
         ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});
+
+describe('integration/polymorphism-self-relation create', () => {
+  it(
+    'create on a variant in its own table returns its row as a relation callback left it',
+    async () => {
+      await withPushedContractRuntime(contract, async (runtime) => {
+        const created = await tasksOf(runtime, 'join')
+          .variant('feature')
+          .create({
+            id: 6,
+            title: 'Self-review',
+            priority: 1,
+            subtasks: (subtasks) => subtasks.connect({ id: 6 }),
+          });
+
+        expect({
+          created,
+          stored: await runtime.query('select id, parent_id from tasks'),
+        }).toEqual({
+          created: {
+            id: 6,
+            title: 'Self-review',
+            type: 'feature',
+            parentId: 6,
+            priority: 1,
+            blockedById: null,
+          },
+          stored: [{ id: 6, parent_id: 6 }],
+        });
       });
     },
     timeouts.spinUpPpgDev,

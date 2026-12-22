@@ -141,6 +141,7 @@ function bind(...texts: string[]) {
     symbolTable,
     documents,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -247,7 +248,7 @@ describe('lexical scope retrieval', () => {
         symbol: item.fields['id'],
       });
     }
-    expect(scope.lookup('Item')?.symbol).toBe(item);
+    expect(scope.lookup('Item')).toMatchObject({ kind: 'model', symbol: item });
     expect(scope.lookup('Hidden')).toBeUndefined();
     for (const declaration of app.declarations) {
       expect(binder.scopeAt(declaration.node.syntax)).toBe(scope);
@@ -299,6 +300,7 @@ function bindWithUnsupportedDescriber(
   return {
     symbolTable,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -318,6 +320,7 @@ function bindWithUnresolvedTypeDescriber(
   return {
     symbolTable,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -736,7 +739,9 @@ describe('createBinder — qualifier resolution', () => {
       symbol: symbolTable.namespaces['app'],
     });
     expect(binder.symbolForNode(typeNode)).toEqual({ kind: 'unresolved', name: 'app.Missing' });
-    expect(diagnostics.map(({ message }) => message)).toEqual(['Cannot find type "app.Missing"']);
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'Cannot find type "Missing" in namespace "app". It has: Item.',
+    ]);
   });
 
   it('records nothing on a qualifier that is not a namespace or does not resolve', () => {
@@ -1490,6 +1495,7 @@ describe('attribute-spec registry shape', () => {
       ].join('\n'),
     );
     const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -1658,6 +1664,7 @@ describe('the binder calls the real spec factories', () => {
       },
     };
     const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -1695,6 +1702,7 @@ describe('the binder gives spec factories the data types of the stack', () => {
       ['model User {', '  id Int', '  name String @contextual', '  @@index([id])', '}'].join('\n'),
     );
     createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({

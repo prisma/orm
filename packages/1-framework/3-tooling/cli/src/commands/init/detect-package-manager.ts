@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { detect, getUserAgent } from 'package-manager-detector/detect';
 import { join } from 'pathe';
 
-export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun' | 'deno';
+export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun';
 
-const KNOWN: ReadonlySet<string> = new Set<PackageManager>(['pnpm', 'npm', 'yarn', 'bun', 'deno']);
+const KNOWN: ReadonlySet<string> = new Set<PackageManager>(['pnpm', 'npm', 'yarn', 'bun']);
 
 function isPackageManager(name: string): name is PackageManager {
   return KNOWN.has(name);
@@ -43,27 +43,18 @@ export async function detectPackageManager(cwd: string): Promise<PackageManager>
 }
 
 export function hasProjectManifest(cwd: string): boolean {
-  return (
-    existsSync(join(cwd, 'package.json')) ||
-    existsSync(join(cwd, 'deno.json')) ||
-    existsSync(join(cwd, 'deno.jsonc'))
-  );
+  return existsSync(join(cwd, 'package.json'));
 }
 
 export function formatRunCommand(pm: PackageManager, bin: string, args: string): string {
   if (pm === 'npm') {
     return `npx ${bin} ${args}`;
   }
-  if (pm === 'deno') {
-    return `deno run npm:${bin} ${args}`;
-  }
   return `${pm} ${bin} ${args}`;
 }
 
 export function formatRunScriptCommand(pm: PackageManager, scriptName: string): string {
   switch (pm) {
-    case 'deno':
-      return `deno task ${scriptName}`;
     case 'bun':
       return `bun run ${scriptName}`;
     case 'pnpm':
@@ -75,21 +66,34 @@ export function formatRunScriptCommand(pm: PackageManager, scriptName: string): 
   }
 }
 
+/** The command that installs what `package.json` already lists. */
+export function formatInstallCommand(pm: PackageManager): string {
+  return `${pm} install`;
+}
+
 export function formatRemoveCommand(pm: PackageManager, packages: readonly string[]): string {
   const verb = pm === 'npm' ? 'uninstall' : 'remove';
   return [pm, verb, ...packages].join(' ');
 }
 
-export function formatAddArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', ...packages.map((p) => `npm:${p}`)];
-  }
-  return ['add', ...packages];
+const SHELL_SPECIAL = /[\s<>|&^*"'`$;()]|^~|@~/;
+
+/**
+ * A package spec as a printed command carries it: in double quotes when a shell would read one of
+ * its characters (a space, `<`, `>`, `|`, `&`, `^`, `*`, a quote, or a leading `~`), as in a range
+ * such as `>=1.7.6 <1.8.0` or `^8.20.0`. Double quotes work in POSIX shells, `cmd.exe` and
+ * PowerShell. A plain name or version stays as it is.
+ */
+export function quoteSpec(spec: string): string {
+  return SHELL_SPECIAL.test(spec) ? `"${spec.replaceAll('"', '\\"')}"` : spec;
 }
 
-export function formatAddDevArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', '--dev', ...packages.map((p) => `npm:${p}`)];
-  }
-  return ['add', '-D', ...packages];
+/** The arguments of a printed add command; each spec is quoted with {@link quoteSpec}. */
+export function formatAddArgs(packages: string[]): string[] {
+  return ['add', ...packages.map(quoteSpec)];
+}
+
+/** The arguments of a printed add command for development dependencies, quoted as {@link formatAddArgs} quotes them. */
+export function formatAddDevArgs(packages: string[]): string[] {
+  return ['add', '-D', ...packages.map(quoteSpec)];
 }

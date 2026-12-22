@@ -2,7 +2,7 @@ import { applySpecifierDefaultControlPolicy } from '@internal/contract/apply-spe
 import { computeStorageHash } from '@internal/contract/hashing';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { effectiveControlPolicy } from '@internal/contract/types';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   checkConstraintInputFromSerialized,
   isMaterializedSqlNamespace,
@@ -11,7 +11,7 @@ import {
   SqlStorage,
   StorageTable,
 } from '@internal/sql-contract/types';
-import { derivedCheckPrefixes } from '@internal/sql-schema-ir/naming';
+import { derivedCheckPrefixes } from '@internal/sql-schema-ir/family-wiring';
 import { invariant } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { namespaceNameSite, writeNamedEntry } from './named-entries';
@@ -136,10 +136,8 @@ export function stripDerivedChecksFromNonManagedTables(
     storage: new SqlStorage({
       ...storageWithoutHash,
       storageHash: computeStorageHash({
-        target: contract.target,
-        targetFamily: contract.targetFamily,
         storage: storageWithoutHash,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       }),
     }),
   };

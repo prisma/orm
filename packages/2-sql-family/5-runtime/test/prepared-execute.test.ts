@@ -1,5 +1,5 @@
 import type {
-  MarkerReadResult,
+  ContractSignatureReadResult,
   SqlDriver,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
@@ -55,7 +55,7 @@ function setup(middleware: readonly SqlMiddleware[] = []) {
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, adapter),
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
 
@@ -169,25 +169,27 @@ describe('prepared statements that stream rows', () => {
 
 describe('aborting a prepared execute', () => {
   /**
-   * Marker verification is the one await between the caller's last chance to
+   * Signature verification is the one await between the caller's last chance to
    * abort and the driver call, so it is where a signal has to be honoured: a
-   * runtime that only checked on entry would verify the marker, notice
+   * runtime that only checked on entry would verify the signature, notice
    * nothing, and execute the statement the caller had already given up on.
    */
-  function setupWithSlowMarker() {
+  function setupWithSlowSignature() {
     const { driver, queryCalls, executeCalls } = createRecordingDriver();
     const stackInstance = createTestStackInstance();
 
-    let releaseMarker: (() => void) | undefined;
-    const markerRead = new Promise<void>((resolve) => {
-      releaseMarker = resolve;
+    let releaseSignature: (() => void) | undefined;
+    const signatureRead = new Promise<void>((resolve) => {
+      releaseSignature = resolve;
     });
-    const readingMarker = new Promise<void>((resolve) => {
+    const readingSignature = new Promise<void>((resolve) => {
       (
-        stackInstance.adapter.profile as unknown as { readMarker: () => Promise<MarkerReadResult> }
-      ).readMarker = async () => {
+        stackInstance.adapter.profile as unknown as {
+          readSignature: () => Promise<ContractSignatureReadResult>;
+        }
+      ).readSignature = async () => {
         resolve();
-        await markerRead;
+        await signatureRead;
         return { kind: 'absent' as const };
       };
     });
@@ -196,23 +198,23 @@ describe('aborting a prepared execute', () => {
       stackInstance,
       context: createTestContext(contract, createStubAdapter()),
       driver,
-      verifyMarker: 'onFirstUse',
+      verifyContractSignature: 'onFirstUse',
     });
 
     return {
       runtime,
       queryCalls,
       executeCalls,
-      readingMarker,
-      releaseMarker: () => releaseMarker?.(),
+      readingSignature,
+      releaseSignature: () => releaseSignature?.(),
     };
   }
 
-  it('raises before reaching the driver when the signal aborts during marker verification', {
+  it('raises before reaching the driver when the signal aborts during signature verification', {
     timeout: timeouts.databaseOperation,
   }, async () => {
-    const { runtime, executeCalls, queryCalls, readingMarker, releaseMarker } =
-      setupWithSlowMarker();
+    const { runtime, executeCalls, queryCalls, readingSignature, releaseSignature } =
+      setupWithSlowSignature();
     const prepared = await runtime.prepare({ id: 'pg/int4@1' }, (p) =>
       affectedCountPlan(p.id.buildAst() as PreparedParamRef),
     );
@@ -220,9 +222,9 @@ describe('aborting a prepared execute', () => {
     const controller = new AbortController();
     const pending = prepared.execute(runtime, { id: 7 }, { signal: controller.signal });
 
-    await readingMarker;
+    await readingSignature;
     controller.abort();
-    releaseMarker();
+    releaseSignature();
 
     await expect(pending).rejects.toMatchObject({ code: 'RUNTIME.ABORTED' });
     expect(executeCalls).toEqual([]);

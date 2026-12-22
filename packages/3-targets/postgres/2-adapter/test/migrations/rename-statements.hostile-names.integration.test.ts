@@ -86,7 +86,7 @@ function contractOf(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -142,7 +142,7 @@ describe('rename statements with hostile identifiers on Postgres', { concurrent:
   async function userTables(): Promise<readonly { schema: string; name: string }[]> {
     const tables = await driver!.query<{ schema: string; name: string }>(
       `select table_schema as schema, table_name as name from information_schema.tables
-       where table_schema not in ('pg_catalog', 'information_schema', 'prisma_contract')
+       where table_schema not in ('pg_catalog', 'information_schema', 'prisma')
        order by 1, 2`,
     );
     return tables.rows;
@@ -215,7 +215,7 @@ describe('rename statements with hostile identifiers on Postgres', { concurrent:
     );
     expect(columns.rows).toEqual([{ name: 'id' }, { name: input.to.column }]);
     const constraints = await driver!.query<{ name: string }>(
-      'select conname as name from pg_constraint where conrelid = $1::regclass',
+      "select conname as name from pg_constraint where conrelid = $1::regclass and contype <> 'n'",
       [`"public".${quoted(input.to.table)}`],
     );
     expect(constraints.rows).toEqual([{ name: `${input.to.table}_pkey` }]);

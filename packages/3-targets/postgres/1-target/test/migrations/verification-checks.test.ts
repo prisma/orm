@@ -66,7 +66,7 @@ describe('tableExistsAst — PG to_regclass check builder', () => {
     });
 
     it('encodes the qualified name for the unbound namespace (no schema prefix)', () => {
-      const ast = tableExistsAst('__unbound__', 'users').tableAbsent();
+      const ast = tableExistsAst('unbound', 'users').tableAbsent();
       const opExpr = (ast.projection[0]!.expr as NullCheckExpr).expr as OperationExpr;
       const selfParam = opExpr.self as ParamRef;
       // Unbound namespace yields just the quoted table name without schema
@@ -135,7 +135,7 @@ describe('constraintExistsAst — pg_constraint EXISTS check builder', () => {
     it('uses current_schema() for the unbound namespace instead of a bound param', () => {
       const ast = constraintExistsAst({
         constraintName: 'user_pkey',
-        schema: '__unbound__',
+        schema: 'unbound',
       }).constraintPresent();
       const exists = ast.projection[0]!.expr as ExistsExpr;
       const where = exists.subquery.where as AndExpr;
@@ -192,7 +192,7 @@ describe('D3 catalog check builders — construction pins', () => {
     }
   });
 
-  it('columnNullabilityAst binds the YES/NO marker as a param, not a literal', () => {
+  it('columnNullabilityAst binds the YES/NO signature as a param, not a literal', () => {
     const ast = columnNullabilityAst({
       schema: 'public',
       table: 'user',
@@ -244,7 +244,7 @@ describe('D3 catalog check builders — construction pins', () => {
   });
 
   it('tableIsEmptyAst leaves the unbound table unqualified', () => {
-    const ast = tableIsEmptyAst('__unbound__', 'user');
+    const ast = tableIsEmptyAst('unbound', 'user');
     const from = (ast.projection[0]!.expr as ExistsExpr).subquery.from as PostgresTableSource;
     expect(from.schema).toBeUndefined();
     expect(from.name).toBe('user');

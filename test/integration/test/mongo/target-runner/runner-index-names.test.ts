@@ -4,7 +4,7 @@ import mongoAdapter, {
   introspectSchema,
   MongoControlAdapterImpl,
 } from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -15,10 +15,8 @@ import {
   type MigrationPlanOperation,
   planOriginOf,
 } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { MongoContract, MongoIndexInput } from '@internal/mongo-contract';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import type {
@@ -38,6 +36,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { dirname, join } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const mongoStack = createControlStack({
@@ -58,7 +57,6 @@ async function contractFromPsl(fileName: string): Promise<MongoContract> {
     controlMutationDefaults: mongoStack.controlMutationDefaults,
     generatorFunctions: mongoStack.generatorFunctions,
     resolvedInputs: [path],
-    capabilities: mongoStack.capabilities,
   };
   const loaded = await mongoContract(path, { target: mongoTargetPack }).source.load(context);
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure));
@@ -87,6 +85,7 @@ beforeEach(async () => {
   for (const collection of await db.listCollections().toArray()) {
     await db.dropCollection(collection['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function contractWith(
@@ -97,8 +96,8 @@ function contractWith(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: Object.fromEntries(
@@ -113,6 +112,7 @@ function contractWith(
 
 function plan(contract: MongoContract, origin: MongoSchemaIR): MigrationPlan {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -152,7 +152,7 @@ const retailStoreContract = new MongoContractSerializer().deserializeContract(
 function edges(migration: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: migration.origin?.storageHash,
+      currentSignatureStorageHash: migration.origin?.storageHash,
       destinationStorageHash: migration.destination.storageHash,
       operationCount: migration.operations.length,
     }),

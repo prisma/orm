@@ -7,6 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  DeleteOneCommand,
   FindOneAndUpdateCommand,
   InsertOneCommand,
   MongoAndExpr,
@@ -18,7 +19,7 @@ import {
   type MongoUpdatePipelineStage,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createFieldAccessor, type FieldAccessor } from '../field-accessor';
 import type { DocShape } from '../types';
 import { resolveUpdaterResult, type UpdaterResult } from '../update-ops';
@@ -31,7 +32,7 @@ import { resolveUpdaterResult, type UpdaterResult } from '../update-ops';
 function foldFilters(filters: ReadonlyArray<MongoFilterExpr>): MongoFilterExpr {
   const first = filters[0];
   if (first === undefined) {
-    throw new InternalError('foldFilters: invariant violated — empty filter list');
+    throw new InvariantError('foldFilters: invariant violated — empty filter list');
   }
   return filters.length === 1 ? first : MongoAndExpr.of(filters);
 }
@@ -89,7 +90,7 @@ export class FilteredBuilder<Shape extends DocShape> {
 
   constructor(collection: string, filters: ReadonlyArray<MongoFilterExpr>) {
     if (filters.length === 0) {
-      throw new InternalError('FilteredBuilder requires at least one filter');
+      throw new InvariantError('FilteredBuilder requires at least one filter');
     }
     this.#collection = collection;
     this.#filters = filters;
@@ -118,6 +119,10 @@ export class FilteredBuilder<Shape extends DocShape> {
       opts.returnDocument ?? 'after',
     );
   }
+
+  deleteOne(): DeleteOneCommand {
+    return new DeleteOneCommand(this.#collection, foldFilters(this.#filters));
+  }
 }
 
 /**
@@ -131,16 +136,16 @@ export class FilteredBuilder<Shape extends DocShape> {
  * `new MongoMatchStage(...)`, `MongoAndExpr.of([...])`, or `new AggregateCommand(...)`.
  *
  * ```ts
- * const markerLedger = collection<MarkerLedgerDocShape>('_prisma_migrations');
+ * const signatures = collection<SignatureDocShape>('prisma_signatures');
  *
  * // aggregate
- * markerLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
+ * signatures.aggregate().match(f => f._id.eq(space)).limit(1).build();
  *
  * // insertOne
- * markerLedger.insertOne({ _id: space, space, storageHash });
+ * signatures.insertOne({ _id: space, storageHash, profileHash, invariants: [], updatedAt: new Date() });
  *
  * // findOneAndUpdate (CAS)
- * markerLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
+ * signatures.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
  *   .findOneAndUpdate(f => [f.stage.set({ storageHash: newHash })], { upsert: false });
  * ```
  */
@@ -190,7 +195,7 @@ class CollectionBuilderImpl<Shape extends DocShape> implements CollectionBuilder
  * The collection name is bound once; field access reuses `createFieldAccessor`
  * so the shape is typed at every call site without a contract.
  *
- * @param name The MongoDB collection name (e.g. `'_prisma_migrations'`)
+ * @param name The MongoDB collection name (e.g. `'prisma_signatures'`)
  */
 export function collection<Shape extends DocShape>(name: string): CollectionBuilder<Shape> {
   return new CollectionBuilderImpl<Shape>(name);

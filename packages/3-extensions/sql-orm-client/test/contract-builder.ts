@@ -1,3 +1,4 @@
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import {
@@ -15,7 +16,6 @@ import {
   type ComposedAuthoringHelpers,
   type ContractInput,
   createComposedAuthoringHelpers,
-  type EnumTypeHandle,
   field,
   type MergeEnums,
   type ModelLike,
@@ -25,6 +25,7 @@ import {
 } from '@internal/sql-contract-ts/contract-builder';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import postgresPack from '@internal/target-postgres/pack';
+import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 
 // Postgres-bound `defineContract` for sql-orm-client tests. This mirrors
@@ -57,6 +58,9 @@ export const gen: ComposedAuthoringHelpers<
   undefined
 >['gen'] = composedHelpers.gen;
 
+// The capabilities PostgreSQL 18 provides, which `@internal/postgres`'s `defineContract({ requiredCapabilities: [...postgres18] })` gives the contract build.
+const postgres18 = postgresCapabilitiesByVersion[18];
+
 type SqlFamily = typeof sqlFamilyPack;
 type PostgresPack = typeof postgresPack;
 
@@ -74,6 +78,7 @@ type PostgresResult<
     SqlFamily,
     PostgresPack,
     {
+      readonly requiredCapabilities: typeof postgres18;
       readonly createNamespace: typeof postgresCreateNamespace;
       readonly codecLookup: CodecLookupWithDescriptors;
       readonly dataTypeLookup: DataTypeLookup;
@@ -91,6 +96,8 @@ type PostgresBaseScaffold<
   ContractInput<SqlFamily, PostgresPack, Record<never, never>, Record<never, never>, Extensions>,
   | 'family'
   | 'target'
+  | 'adapter'
+  | 'requiredCapabilities'
   | 'types'
   | 'models'
   | 'enums'
@@ -108,6 +115,8 @@ type PostgresDefinition<
   readonly types?: Types;
   readonly models?: Models;
   readonly enums?: Enums;
+  /** The capabilities the contract requires; `postgres18` when left out. The contract's type names `postgres18`'s keys either way, so a test that passes a list reads the contract as `Contract<SqlStorage>`. */
+  readonly requiredCapabilities?: readonly string[];
 };
 
 type PostgresScaffold<
@@ -157,6 +166,7 @@ export function defineContract(
   const dataTypeLookup = assembleDataTypes([postgresPack, ...extensionPacks]).lookup;
   const bound = {
     ...definition,
+    requiredCapabilities: (definition.requiredCapabilities ?? postgres18) as typeof postgres18,
     createNamespace: postgresCreateNamespace,
     codecLookup: assemblePostgresCodecRegistryWithBuiltins(extensionPacks, dataTypeLookup),
     dataTypeLookup,

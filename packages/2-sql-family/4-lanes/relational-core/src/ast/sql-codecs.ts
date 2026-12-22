@@ -24,7 +24,7 @@ import {
   readJsonInteger,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import {
   SQL_CHAR_CODEC_ID,
@@ -49,7 +49,7 @@ type LengthParams = { readonly length?: number };
 
 /** A family codec has no data type of its own, so only a target that adapts it, naming its data type, builds its codec. A column helper below names the codec for a contract; the target's adapted descriptor builds it. */
 function unadapted(codecId: string): never {
-  throw new InternalError(
+  throw new InvariantError(
     `${codecId} is a SQL family template. A target adapts it with its own data type and builds its codecs; the template builds none.`,
   );
 }

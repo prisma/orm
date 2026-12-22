@@ -1,11 +1,11 @@
 {
   "name": "@internal/operations",
   "private": true,
-  "version": "8.0.0-rc.24",
+  "version": "8.0.0-rc.29",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Target-neutral operation registry and capability helpers for Prisma 8",
+  "description": "Target-neutral operation registry for Prisma 8",
   "scripts": {
     "build": "tsdown",
     "test": "vitest run --passWithNoTests",
@@ -16,12 +16,12 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/utils": "workspace:8.0.0-rc.24"
+    "@internal/utils": "workspace:8.0.0-rc.29"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.24",
-    "@repo/tsconfig": "workspace:8.0.0-rc.24",
-    "@repo/tsdown": "workspace:8.0.0-rc.24",
+    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsdown": "workspace:8.0.0-rc.29",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

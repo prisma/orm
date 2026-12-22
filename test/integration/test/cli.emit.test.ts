@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadContractFromTs } from '@internal/cli';
+import { loadContractFromTs } from '@internal/cli/test';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ describe('emit command functionality', () => {
         target.contractSerializer.serializeContract(
           c as Parameters<typeof target.contractSerializer.serializeContract>[0],
         ),
-      ...sqlContractCanonicalizationHooks,
+      normalizeStorage: normalizeSqlStorage,
     });
   };
 

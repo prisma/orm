@@ -1,3 +1,4 @@
+import { createCollectionTables } from '../src/collection-tables';
 /**
  * The ORM's aggregate surfaces are derived, not spelled out: the callable set
  * comes from the operations the composed registry contributes. A contributed
@@ -10,19 +11,19 @@
 
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
   AggregateExpr,
   type AnyExpression,
   FunctionCallExpr,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it, vi } from 'vitest';
 import { createAggregateBuilder } from '../src/aggregate-builder';
-import { Collection, reservedCollectionMemberNames } from '../src/collection';
+import { Collection } from '../src/collection';
 import { orm } from '../src/orm';
 import type { AggregateSelector } from '../src/types';
-import { createMockRuntime, emptyTableState, getTestContext, type TestContract } from './helpers';
+import { createMockRuntime, getTestContext, type TestContract } from './helpers';
 
 const countAny: SqlAggregateDescriptor = {
   operation: 'count',
@@ -89,7 +90,7 @@ describe('derived include reducers', () => {
     expect(dynamic['median']?.('views')).toEqual({
       kind: 'includeScalar',
       fn: 'median',
-      column: 'views',
+      column: posts.state.tables.root.column('views'),
       state: posts.state,
     });
     expect(dynamic['tally']?.()).toEqual({
@@ -124,17 +125,19 @@ describe('derived include reducers', () => {
 describe('derived aggregate builder', () => {
   it('surfaces contributed operations with their call shapes and no others', () => {
     const context = contextWith([countAny, medianOverNumeric, tallyWithoutInput]);
+    const postTables = createCollectionTables(context.contract, 'public', 'Post');
     const builder = createAggregateBuilder(
       context.contract,
       context.aggregateDescriptors,
       'public',
       'Post',
+      { tables: postTables, variantValue: undefined },
     ) as unknown as DynamicAggregateMethods;
 
     expect(builder['median']?.('views')).toEqual({
       kind: 'aggregate',
       fn: 'median',
-      column: 'views',
+      column: postTables.root.column('views'),
     });
     expect(builder['tally']?.()).toEqual({ kind: 'aggregate', fn: 'tally' });
     expect(builder['sum']).toBeUndefined();
@@ -310,18 +313,5 @@ describe('reserved operation names', () => {
         meta: { operation: 'state' },
       }),
     );
-  });
-
-  it('the reserved set covers every member a live collection carries', () => {
-    const context = contextWith([]);
-    const posts = new Collection({ runtime: createMockRuntime(), context }, 'Post', {
-      namespaceId: 'public',
-      state: emptyTableState(context.contract, 'posts'),
-    });
-    const reserved = reservedCollectionMemberNames();
-
-    for (const name of Object.getOwnPropertyNames(posts)) {
-      expect(reserved).toContain(name);
-    }
   });
 });

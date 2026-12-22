@@ -1,6 +1,5 @@
-import type { CrossReference } from '@internal/contract/types';
+import { type CrossReference, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { EmitStackInput } from '../src/exports';
@@ -63,8 +62,7 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities: (contractJson1['requiredCapabilities'] as readonly string[]) || [],
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -182,8 +180,7 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities: (contractJson1['requiredCapabilities'] as readonly string[]) || [],
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -235,8 +232,7 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities: (contractJson1['requiredCapabilities'] as readonly string[]) || [],
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -277,12 +273,7 @@ describe('emitter round-trip', () => {
         postgres: { version: '0.0.1' },
         pg: {},
       },
-      capabilities: {
-        postgres: {
-          jsonAgg: true,
-          lateral: true,
-        },
-      },
+      requiredCapabilities: ['db.jsonAgg', 'db.lateral'],
     });
 
     const codecTypeImports: TypesImportSpec[] = [];
@@ -302,8 +293,7 @@ describe('emitter round-trip', () => {
       models: modelsFromCanonicalContract(contractJson1),
       storage: contractJson1['storage'] as Record<string, unknown>,
       extensions: contractJson1['extensions'] as Record<string, unknown>,
-      capabilities:
-        (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+      requiredCapabilities: (contractJson1['requiredCapabilities'] as readonly string[]) || [],
       meta: (contractJson1['meta'] as Record<string, unknown>) || {},
     });
 
@@ -312,5 +302,8 @@ describe('emitter round-trip', () => {
     expect(result1.contractJson).toBe(result2.contractJson);
     expect(result1.storageHash).toBe(result2.storageHash);
     expect(result1.profileHash).toBe(result2.profileHash);
+    expect(result1.contractDts).toContain(
+      "readonly requiredCapabilities: readonly ('db.jsonAgg' | 'db.lateral')[];",
+    );
   });
 });

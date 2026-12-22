@@ -4,11 +4,17 @@ import { int4Column, textColumn } from '@internal/adapter-postgres/column-types'
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient } from '@internal/cli/control-api';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import postgres from '@internal/target-postgres/control';
@@ -28,6 +34,7 @@ const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: fa
  */
 function createTestContract(): Contract<SqlStorage> {
   return defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models: {
       User: model('User', {
         fields: {
@@ -60,7 +67,7 @@ async function emitContract(
       postgres.contractSerializer.serializeContract(
         c as Parameters<typeof postgres.contractSerializer.serializeContract>[0],
       ),
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   // Write contract files
@@ -102,7 +109,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -121,7 +128,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -141,7 +148,7 @@ describe('control-api', () => {
     'verify operation',
     () => {
       it(
-        'returns ok: false when marker does not exist',
+        'returns ok: false when signature does not exist',
         async () => {
           const contract = createTestContract();
           const contractJson = await emitContract(contract, testDir);
@@ -151,7 +158,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -162,8 +169,8 @@ describe('control-api', () => {
               });
 
               expect(result.ok).toBe(false);
-              // Summary contains "Marker missing"
-              expect(result.summary.toLowerCase()).toContain('marker missing');
+              // Summary contains "Signature missing"
+              expect(result.summary.toLowerCase()).toContain('signature missing');
             } finally {
               await client.close();
             }
@@ -186,7 +193,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -230,7 +237,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -258,7 +265,7 @@ describe('control-api', () => {
       );
 
       it(
-        'applies operations and writes marker',
+        'applies operations and writes signature',
         async () => {
           const contract = createTestContract();
           const contractJson = await emitContract(contract, testDir);
@@ -268,7 +275,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -286,12 +293,12 @@ describe('control-api', () => {
                 value: {
                   mode: 'apply',
                   execution: expect.anything(),
-                  marker: expect.objectContaining({ storageHash: expect.any(String) }),
+                  signature: expect.objectContaining({ storageHash: expect.any(String) }),
                   summary: expect.stringContaining('Applied'),
                 },
               });
 
-              // Verify marker was written by calling verify
+              // Verify signature was written by calling verify
               const verifyResult = await client.verify({
                 contract: contractJson,
               });
@@ -315,7 +322,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -373,7 +380,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 
@@ -394,7 +401,7 @@ describe('control-api', () => {
                   family: sql,
                   target: postgres,
                   adapter: postgresAdapter,
-                  driver: postgresDriver,
+                  driver: postgresDriverDescriptor,
                   extensions: [],
                 }),
               );
@@ -432,7 +439,7 @@ describe('control-api', () => {
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             });
 

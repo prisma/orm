@@ -16,7 +16,7 @@ describe('disconnect on a junction whose parent and target share a column', () =
     runtime.setNextResults([[{ tenant_id: 7 }], [{ tenant_id: 8 }]]);
 
     await expect(
-      collection.where({ tenant_id: 7 } as never).update({
+      collection.where({ tenant_id: 7 } as never).updateFirst({
         children: (children: { disconnect: (criteria: Record<string, unknown>[]) => unknown }) =>
           children.disconnect([{ tenant_id: 8 }]),
       } as never),

@@ -71,7 +71,7 @@ async function openClient(options: { readonly pg?: Pool } = {}) {
   const db = await supabase({
     contract,
     jwtSecret,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(options.pg === undefined ? { url } : { pg: options.pg }),
   });
   const anon = db.asAnon();

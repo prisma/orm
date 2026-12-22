@@ -5,7 +5,11 @@ import type {
   PlanOrigin,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
+import {
+  type MongoCollationOptionsInput,
+  MongoCollection,
+  type MongoContract,
+} from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
   MongoSchemaCollection,
@@ -22,7 +26,7 @@ export const ALL_CLASSES_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NS = asNamespaceId('__unbound__');
+export const NS = asNamespaceId('unbound');
 
 /** A field's type: its codec, and whether it takes null or is a list. A field without one is a required string. */
 export interface FieldTypeSpec {
@@ -74,6 +78,7 @@ export interface CollectionSpec {
   readonly required?: readonly string[];
   readonly control?: ControlPolicy;
   readonly timeField?: string;
+  readonly collation?: MongoCollationOptionsInput;
   /** The validator's whole `$jsonSchema`, in place of the one `required` gives. */
   readonly jsonSchema?: Record<string, unknown>;
 }
@@ -103,7 +108,7 @@ function valueObjectType(name: string) {
   return {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName: name,
   };
@@ -129,7 +134,7 @@ function contractField(spec: FieldTypeSpec | undefined) {
       : {
           valueSet: {
             plane: 'domain',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'enum',
             entityName: spec.valueSet,
           },
@@ -148,13 +153,13 @@ export function contract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           ...(Object.keys(enums).length === 0
             ? {}
             : {
@@ -182,7 +187,7 @@ export function contract(
                   ...(spec.relations ?? []).map((relation) => [
                     relation,
                     {
-                      to: { model: 'Other', namespace: '__unbound__' },
+                      to: { model: 'Other', namespace: 'unbound' },
                       cardinality: 'N:1',
                       on: { localFields: ['otherId'], targetFields: ['_id'] },
                     },
@@ -190,7 +195,7 @@ export function contract(
                   ...Object.entries(spec.embeds ?? {}).map(([relation, embed]) => [
                     relation,
                     {
-                      to: { model: embedSpecOf(embed).model, namespace: '__unbound__' },
+                      to: { model: embedSpecOf(embed).model, namespace: 'unbound' },
                       cardinality: embedSpecOf(embed).cardinality ?? '1:N',
                     },
                   ]),
@@ -213,7 +218,7 @@ export function contract(
                 },
                 ...(spec.base === undefined
                   ? {}
-                  : { base: { namespace: '__unbound__', model: spec.base } }),
+                  : { base: { namespace: 'unbound', model: spec.base } }),
                 ...(spec.owner === undefined ? {} : { owner: spec.owner }),
                 ...(spec.discriminator === undefined
                   ? {}
@@ -222,7 +227,7 @@ export function contract(
                       variants: Object.fromEntries(
                         Object.entries(spec.variants ?? {}).map(([variant, value]) => [
                           value,
-                          { namespace: '__unbound__', model: variant },
+                          { namespace: 'unbound', model: variant },
                         ]),
                       ),
                     }),
@@ -235,8 +240,8 @@ export function contract(
     storage: {
       storageHash: createHash('sha256').update(seed).digest('hex'),
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             ...(Object.keys(valueObjects).length === 0
@@ -275,9 +280,16 @@ export function contract(
                         },
                       }),
                   ...(spec.control === undefined ? {} : { control: spec.control }),
-                  ...(spec.timeField === undefined
+                  ...(spec.timeField === undefined && spec.collation === undefined
                     ? {}
-                    : { options: { timeseries: { timeField: spec.timeField } } }),
+                    : {
+                        options: {
+                          ...(spec.timeField === undefined
+                            ? {}
+                            : { timeseries: { timeField: spec.timeField } }),
+                          ...(spec.collation === undefined ? {} : { collation: spec.collation }),
+                        },
+                      }),
                 }),
               ]),
             ),
@@ -307,8 +319,13 @@ export function schemaCollection(
             validationAction: 'error',
           }),
         }),
-    ...(spec.timeseries
-      ? { options: new MongoSchemaCollectionOptions({ timeseries: { timeField: 'at' } }) }
+    ...(spec.timeseries || spec.collation !== undefined
+      ? {
+          options: new MongoSchemaCollectionOptions({
+            ...(spec.timeseries ? { timeseries: { timeField: 'at' } } : {}),
+            ...(spec.collation === undefined ? {} : { collation: spec.collation }),
+          }),
+        }
       : {}),
   });
 }
@@ -327,6 +344,7 @@ export function plan(input: {
   >[0]['frameworkComponents'];
 }) {
   return new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract: input.to,
     schema: new MongoSchemaIR(input.schema, { fromDatabase: false }),
     policy: input.policy ?? ALL_CLASSES_POLICY,

@@ -6,7 +6,7 @@ import type {
 import { isAuthoringModelAttributeDescriptor } from '@internal/framework-components/authoring';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { DescribeUnresolvedType, DescribeUnsupportedAttribute } from '../binder';
 import type { PslSources } from '../source-file';
 import type { FieldAttributeSpecFactory, ModelAttributeSpecFactory } from './spec-context';
@@ -36,7 +36,7 @@ export function assembleAttributeSpecs(
 
   for (const descriptor of modelAttributeDescriptors(contributions.modelAttributes)) {
     if (claimed.has(descriptor.attribute)) {
-      throw new InternalError(
+      throw new InvariantError(
         `Duplicate attribute spec registration for "${descriptor.attribute}". ` +
           'Each model attribute name may be registered once across family built-ins and model-attribute descriptors.',
       );

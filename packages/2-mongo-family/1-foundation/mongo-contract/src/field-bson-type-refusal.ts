@@ -1,12 +1,15 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
+import type { NonExhaustive } from '@internal/utils/types';
 import { bsonTypesOfCodec } from './mongo-data-type';
 
 /**
  * Why the contract cannot describe a field of codec `codecId`: its BSON type is unknown. `unknownCodec`: no pack in the contract provides the codec. `notMongoDataType`: the codec's data type is not a MongoDB data type, so it names no BSON type.
  */
-export type FieldBsonTypeRefusal =
+export type FieldBsonTypeRefusal = NonExhaustive<
   | { readonly kind: 'unknownCodec'; readonly reason: string }
-  | { readonly kind: 'notMongoDataType'; readonly reason: string; readonly dataType: string };
+  | { readonly kind: 'notMongoDataType'; readonly reason: string; readonly dataType: string },
+  'kind'
+>;
 
 const CANNOT_GIVE = 'so its BSON type is unknown and the contract cannot describe the field.';
 

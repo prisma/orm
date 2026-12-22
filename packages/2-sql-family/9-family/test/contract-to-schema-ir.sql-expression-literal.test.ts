@@ -1,10 +1,14 @@
-import { type Contract, profileHash, type StorageHashBase } from '@internal/contract/types';
+import {
+  type Contract,
+  profileHash,
+  type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
   CodecLookupWithDescriptors,
 } from '@internal/framework-components/codec';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { SqlColumnDefaultIR } from '@internal/sql-schema-ir/types';
@@ -57,7 +61,7 @@ function contractWithDefault(expression: string): Contract<SqlStorage> {
     }),
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

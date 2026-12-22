@@ -2,9 +2,9 @@ export type { ContractConfig, FormatterConfig, PrismaConfig } from '../config-ty
 export {
   DEFAULT_CONTRACT_SOURCE_DIR,
   defineConfig,
-  normalizeContractConfig,
 } from '../config-types';
 export type {
+  CapabilityMixin,
   ContractSourceContext,
   ContractSourceDiagnostic,
   ContractSourceDiagnosticPosition,

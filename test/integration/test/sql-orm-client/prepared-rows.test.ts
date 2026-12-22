@@ -8,10 +8,11 @@ import { soleDomainNamespaceId } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type { AsyncIterableResult } from '@internal/framework-components/runtime';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
-import { Collection, createPreparedRowQuery } from '@internal/sql-orm-client';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { Collection } from '@internal/sql-orm-client';
+import { createPreparedRowQuery } from '@internal/sql-orm-client/test';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import {
   createExecutionContext,
@@ -19,7 +20,14 @@ import {
   type Runtime,
   type RuntimeTransaction,
 } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
@@ -74,12 +82,12 @@ async function postgresEnvironment(name: string): Promise<Environment> {
   await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
   const lower = vi.fn(instance.adapter.lower.bind(instance.adapter));
   const driverQuery = vi.spyOn(driver, 'query');
-  const runtime = new PostgresRuntimeImpl({
+  const runtime = new Ea_PostgresRuntimeImpl({
     closeRefusal: undefined,
     context,
     adapter: { ...instance.adapter, lower },
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const users = new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
   const selected = users.select('name').include('posts', (posts) => posts.select('title'));
@@ -123,6 +131,7 @@ const Post = model('Post', {
   relations: { author: rel.belongsTo(User, { from: 'userId', to: 'id' }).sql({ fk: {} }) },
 }).sql({ table: 'posts' });
 const sqliteContract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   models: {
     User: User.relations({ posts: rel.hasMany(() => Post, { by: 'userId' }) }).sql({
       table: 'users',

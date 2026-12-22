@@ -150,7 +150,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
     );
   });
 
-  describe('update()', () => {
+  describe('updateFirst()', () => {
     it(
       'returns the updated row with its to-many relation, selected fields only',
       async () => {
@@ -168,7 +168,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
             .where({ id: 1 })
             .select('name')
             .include('posts', (posts) => posts.select('title').orderBy((post) => post.id.asc()))
-            .update({ name: 'Alice Updated' });
+            .updateFirst({ name: 'Alice Updated' });
           expectPerRelationStatements(runtime, strategy, 2);
 
           expect(updated).toEqual({
@@ -274,7 +274,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
     );
   });
 
-  describe('delete()', () => {
+  describe('deleteFirst()', () => {
     it(
       'returns the deleted row with a pre-delete snapshot of its relation, selected fields only',
       async () => {
@@ -292,7 +292,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
             .where({ id: 1 })
             .select('name')
             .include('posts', (posts) => posts.select('title').orderBy((post) => post.id.asc()))
-            .delete();
+            .deleteFirst();
           expectPerRelationStatements(runtime, strategy, 3);
 
           expect(deleted).toEqual({
@@ -350,7 +350,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
 
   describe('nested and aggregate includes', () => {
     it(
-      'update() resolves a depth-2 relation, selected fields at every level',
+      'updateFirst() resolves a depth-2 relation, selected fields at every level',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           const users = createReturningUsersCollection(runtime, strategy);
@@ -374,7 +374,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
                   comments.select('body').orderBy((comment) => comment.id.asc()),
                 ),
             )
-            .update({ name: 'Alice Updated' });
+            .updateFirst({ name: 'Alice Updated' });
           expectPerRelationStatements(runtime, strategy, 3);
 
           expect(updated).toEqual({
@@ -475,7 +475,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
     );
 
     it(
-      'update() resolves a populated to-one profile relation, selected fields only',
+      'updateFirst() resolves a populated to-one profile relation, selected fields only',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           const users = createReturningUsersCollection(runtime, strategy);
@@ -488,7 +488,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
             .where({ id: 1 })
             .select('name')
             .include('profile', (profile) => profile.select('bio'))
-            .update({ name: 'Alice Updated' });
+            .updateFirst({ name: 'Alice Updated' });
           expectPerRelationStatements(runtime, strategy, 2);
 
           expect(updated).toEqual({
@@ -538,7 +538,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
     );
 
     it(
-      'update() with a deep nested create() resolves a depth-2 relation',
+      'updateFirst() with a deep nested create() resolves a depth-2 relation',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           const users = createReturningUsersCollection(runtime, strategy);
@@ -557,7 +557,7 @@ describe.each(includeStrategies)('integration/mutation-include-readback (%s)', (
                   comments.select('body').orderBy((comment) => comment.id.asc()),
                 ),
             )
-            .update({
+            .updateFirst({
               posts: (posts) =>
                 posts.create([
                   {

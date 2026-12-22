@@ -6,7 +6,7 @@
  * with either boolean spelling compares equal to the authored value.
  */
 import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { computeIndexContentHash } from '@internal/sql-schema-ir/naming';
@@ -73,7 +73,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

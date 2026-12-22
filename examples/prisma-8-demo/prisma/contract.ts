@@ -3,8 +3,11 @@ import { timestamptzTemporalColumn } from '@prisma/orm-postgres/adapter/column-t
 import {
   defineContract,
   enumType,
+  extension,
   fullTextIndex,
   member,
+  postgres18,
+  postgresDriver,
   rel,
   sql,
 } from '@prisma/orm-postgres/contract-builder';
@@ -22,9 +25,7 @@ const Priority = enumType(
 const UserEnum = enumType('user_type', pgText, member('admin', 'admin'), member('user', 'user'));
 
 export const contract = defineContract(
-  {
-    extensions: { pgvector },
-  },
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { pgvector } },
   ({ field, model, type, gen }) => {
     const Embedding1536 = field.column(type.pgvector.Vector(1536));
 
@@ -56,6 +57,7 @@ export const contract = defineContract(
     });
 
     return {
+      entities: [extension('vector')],
       enums: { Priority, user_type: UserEnum },
       models: {
         User: User.relations({

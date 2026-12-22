@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "people": {
       "model": "Admin",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Admin": {
             "fields": {
@@ -99,21 +99,11 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "people": {
               "indexes": [
-                {
-                  "keys": [
-                    {
-                      "direction": 1,
-                      "field": "name"
-                    }
-                  ],
-                  "kind": "mongo-index",
-                  "name": "name_1"
-                },
                 {
                   "keys": [
                     {
@@ -124,6 +114,16 @@
                   "kind": "mongo-index",
                   "name": "email_1",
                   "unique": true
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "name"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "name_1"
                 }
               ],
               "kind": "mongo-collection",
@@ -172,13 +172,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "18a7778e944647e6a3ee41170376d7d55034b791da3ded3b8199ff22a0dedd75"
+    "storageHash": "c6310c0198a45760d896bc626d3606e8be336fd72b9484698700d621a0c861fd"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

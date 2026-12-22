@@ -4,7 +4,6 @@ import {
   findBlockDescriptor,
   isPslIdentifier,
   type ModelSymbol,
-  type PslSymbol,
   type ResolvedAttribute,
   type SymbolTable,
   typeReferenceNode,
@@ -26,7 +25,12 @@ import {
   type WorkspaceEdit,
 } from 'vscode-languageserver';
 import { type AttributeSpecSource, attributeSpecResolver } from './attribute-spec-resolution';
-import { identTokenAt, pslSymbolOf, resolvedNodeAt } from './cursor-resolution';
+import {
+  type DeclaredPslSymbol,
+  identTokenAt,
+  pslSymbolOf,
+  resolvedNodeAt,
+} from './cursor-resolution';
 import { type ProvideReferencesInput, provideReferences } from './references';
 
 export interface ProvidePrepareRenameInput
@@ -109,7 +113,7 @@ function mapAttributeEdit(input: ProvideRenameInput): MapAttributeEdit | undefin
   }
 }
 
-function renamedSymbol(input: ProvidePrepareRenameInput): PslSymbol | undefined {
+function renamedSymbol(input: ProvidePrepareRenameInput): DeclaredPslSymbol | undefined {
   const token = identTokenAt(input.document.syntax, input.sourceFile.offsetAt(input.position));
   const resolved = token === undefined ? undefined : resolvedNodeAt(token, input.binder);
   return resolved === undefined ? undefined : pslSymbolOf(resolved.resolution);

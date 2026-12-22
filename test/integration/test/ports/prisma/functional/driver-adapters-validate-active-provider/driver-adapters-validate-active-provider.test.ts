@@ -16,7 +16,7 @@ it('@prisma/adapter-pg cannot be used with `provider = "mysql"`', () => {
     postgres({
       contract: postgresContractFromJson<Contract>(mysqlContractJson),
       pg: new Client(),
-      verifyMarker: false,
+      verifyContractSignature: false,
     }),
   ).toThrow(
     expect.objectContaining({
@@ -34,7 +34,7 @@ it('@prisma/adapter-d1 cannot be used with `provider = "postgresql"`', () => {
   expect(() =>
     sqlite({
       contract: sqliteContractFromJson<SqliteContract>(postgresContractJson),
-      verifyMarker: false,
+      verifyContractSignature: false,
     }),
   ).toThrow(
     expect.objectContaining({

@@ -1,4 +1,4 @@
-import mongoFamilyPack from '@internal/family-mongo/pack';
+import mongoFamilyPack, { type MongoFamilyPack } from '@internal/family-mongo/pack';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
 import type {
   ContractFactory,
@@ -7,10 +7,7 @@ import type {
   MongoContractResult,
 } from '@internal/mongo-contract-ts/contract-builder';
 import { buildBoundContract } from '@internal/mongo-contract-ts/contract-builder';
-import mongoTargetPack from '@internal/target-mongo/pack';
-
-type MongoFamilyPack = typeof mongoFamilyPack;
-type MongoTargetPack = typeof mongoTargetPack;
+import mongoTargetPack, { type MongoTargetPack } from '@internal/target-mongo/pack';
 
 type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>;
 type ExtensionsConstraint = MongoExtensionPacks | undefined;

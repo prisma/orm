@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "Plan": {
             "codecId": "mongo/string@1",
@@ -50,7 +50,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Plan",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -74,7 +74,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "User": {
@@ -118,13 +118,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "6ba58392011dedea42113b0383061fca1277816b8b3bbf9412c2bd5d54795b11"
+    "storageHash": "abf3e144511c086b22d55a92b67dd08e2b54bbb1027c045b7b131b0d59bb3528"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

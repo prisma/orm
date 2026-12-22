@@ -4,8 +4,9 @@
  * A journey starts at a contract through `migration plan` and `db migrate`, or through `db update`, and then plans the change with the same command. The database is reached the same way on both targets, so the journeys compare rows with the same queries.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { expect } from 'vitest';
@@ -106,8 +107,10 @@ export async function tableNames(journey: StoredNameJourney): Promise<readonly s
   const query =
     journey.database.kind === 'postgres'
       ? "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '\\_prisma%' ORDER BY tablename"
-      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_prisma%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
-  return (await rows(journey, query)).map((row) => String(row['name']));
+      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
+  return (await rows(journey, query))
+    .map((row) => String(row['name']))
+    .filter((name) => !RESERVED_TABLE_NAMES.has(name));
 }
 
 export async function columnNames(
@@ -147,6 +150,39 @@ export async function start(
   if (seed !== '') await execute(journey, seed);
 }
 
+/** Rewrites each migration snapshot as an earlier release wrote it when `variant` declared `field` on `column`, which a field of its base, `baseField`, also maps. This release refuses that schema at emit. The storage hash covers only storage, which already has the column, so the snapshot still matches its hash. */
+export function recordFieldOnBaseColumn(
+  journey: StoredNameJourney,
+  recorded: {
+    readonly base: string;
+    readonly baseField: string;
+    readonly variant: string;
+    readonly field: string;
+    readonly column: string;
+  },
+): void {
+  const snapshots = join(journey.testDir, 'migrations', 'snapshots');
+  for (const entry of readdirSync(snapshots)) {
+    const path = join(snapshots, entry, 'contract.json');
+    const contract = JSON.parse(readFileSync(path, 'utf-8'));
+    for (const { models } of Object.values<{ models: Record<string, SnapshotModel> }>(
+      contract.domain.namespaces,
+    )) {
+      const variant = models[recorded.variant];
+      const inherited = models[recorded.base]?.fields[recorded.baseField];
+      if (variant === undefined || inherited === undefined) continue;
+      variant.fields[recorded.field] = inherited;
+      variant.storage.fields[recorded.field] = { column: recorded.column };
+    }
+    writeFileSync(path, JSON.stringify(contract, null, 2), 'utf-8');
+  }
+}
+
+interface SnapshotModel {
+  readonly fields: Record<string, unknown>;
+  readonly storage: { readonly fields: Record<string, { readonly column: string }> };
+}
+
 /** Runs the journey's command for the emitted contract, from the database's migration when planning. */
 export async function run(
   journey: StoredNameJourney,
@@ -179,7 +215,7 @@ export async function planAndApply(
     `${label}: ${journey.command}: ${result.stderr} ${JSON.stringify(engineError(result))}`,
   ).toBe(0);
   if (journey.command === 'db update') {
-    return operationsOf(parseJsonOutput<{ plan: { operations: PlannedOperation[] } }>(result).plan);
+    return operationsOf(parseJsonOutput<{ operations: PlannedOperation[] }>(result));
   }
   const planned = operationsOf(parseJsonOutput<{ operations: PlannedOperation[] }>(result));
   const dir = join(journey.testDir, 'migrations', 'app', latestMigrationDirName(journey));
@@ -198,14 +234,26 @@ export async function refusal(
   journey: StoredNameJourney,
   args: readonly string[],
   label: string,
-): Promise<Diagnostic> {
+): Promise<Omit<Diagnostic, 'summary'> & { readonly summary?: string }> {
   const count = getMigrationDirs(journey).length;
   const result = await run(journey, args);
   expect(result.exitCode, `${label}: ${journey.command} is refused`).not.toBe(0);
   expect(getMigrationDirs(journey), `${label}: nothing written`).toHaveLength(count);
   const error = engineError(result);
   if (error === undefined) throw new Error(`${label}: no error: ${result.stderr}`);
-  return error;
+  return withoutEngineLine(error);
+}
+
+/**
+ * A consent error without its first line, which the CLI engine writes and tests; the ORM supplies
+ * the rest. Other errors are returned whole.
+ */
+export function withoutEngineLine(
+  error: Diagnostic,
+): Omit<Diagnostic, 'summary'> & { readonly summary?: string } {
+  if (error.code !== 'CLI.CONSENT_REQUIRED') return error;
+  const { summary: _engineLine, ...ours } = error;
+  return ours;
 }
 
 /** The database matches the contract, and `db update` finds nothing left to plan against it. */
@@ -215,7 +263,7 @@ export async function expectSettled(journey: StoredNameJourney, label: string): 
   const dryRun = await runDbUpdate(journey, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -269,7 +317,7 @@ export interface ExpectedConflict {
   readonly location?: Readonly<Record<string, string>>;
 }
 
-/** The whole error of a plan refused for a conflict of kind `unsupportedOperation`, which carries no statement. */
+/** The whole error of a plan refused for a conflict of kind `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, which carries no statement. */
 export function planningFailure(conflict: ExpectedConflict): Diagnostic {
   return {
     code: 'MIGRATION.PLANNING_FAILED',
@@ -277,8 +325,7 @@ export function planningFailure(conflict: ExpectedConflict): Diagnostic {
     summary: 'Migration planning failed',
     why: conflict.summary,
     nextActions: [{ kind: 'user-choice', label: conflict.why }],
-    meta: { conflicts: [{ kind: 'unsupportedOperation', ...conflict }] },
-    docsUrl:
-      'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+    meta: { conflicts: [{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', ...conflict }] },
+    docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
   };
 }

@@ -1,5 +1,5 @@
-import type { ContractModel } from '@internal/contract/types';
-import { hydrateNamespaceEntities, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type ContractModel, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';
@@ -178,7 +178,7 @@ describe('validateSqlContractFully with a value object in storage', () => {
 
   it('refuses a field that refers to a value object storage does not have', () => {
     expect(() => validateSqlContractFully(contractWith(valueObjectType('Missing')))).toThrow(
-      'Model "__unbound__:User" field "address" refers to value object "Missing" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueObject does not have',
+      'Model "unbound:User" field "address" refers to value object "Missing" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueObject does not have',
     );
   });
 
@@ -227,9 +227,9 @@ describe('validateSqlContractFully with a value object in storage', () => {
       Address: address,
       Shape: { fields: { either: member } },
     });
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContractFully(JSON.parse(JSON.stringify(contract)))).toThrow(
       expect.objectContaining({
-        message: `Contract structural validation failed: value object "__unbound__:Shape" member "either" is a ${kind}; SQL value objects hold no unions or dictionaries, since their check cannot enforce them`,
+        message: `Contract structural validation failed: value object "unbound:Shape" member "either" is a ${kind}; SQL value objects hold no unions or dictionaries, since their check cannot enforce them`,
       }),
     );
   });
@@ -248,7 +248,7 @@ describe('validateSqlContractFully with a value object in storage', () => {
       },
     };
     expect(() => validateSqlContractFully(old)).toThrow(
-      'Contract structural validation failed: domain.namespaces.__unbound__.valueObjects: contracts no longer store value objects in the domain plane; they are storage entities under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
+      'Contract structural validation failed: domain.namespaces.unbound.valueObjects: contracts no longer store value objects in the domain plane; they are storage entities under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
     );
   });
 });

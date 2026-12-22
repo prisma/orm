@@ -1,4 +1,7 @@
-import type { MigrationOperationPolicy } from '@internal/framework-components/control';
+import type {
+  MigrationOperationPolicy,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
 import {
   MongoCollection,
   type MongoCollectionOptions,
@@ -56,7 +59,7 @@ function makeContract(collections: Record<string, MongoCollectionData>): MongoCo
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -64,8 +67,8 @@ function makeContract(collections: Record<string, MongoCollectionData>): MongoCo
     storage: {
       storageHash: 'test-storage',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: builtCollections },
         },
@@ -79,6 +82,44 @@ function emptyIR(): MongoSchemaIR {
 }
 
 describe('renderOps', () => {
+  it("lowers a call that is not one of the target's through its own toOp(), keeping a MongoDB operation", () => {
+    const operation = {
+      id: 'widget',
+      label: 'Create widget',
+      operationClass: 'additive',
+      precheck: [],
+      execute: [],
+      postcheck: [],
+    } as const;
+    const foreign: OpFactoryCall = {
+      factoryName: 'createWidget',
+      operationClass: 'additive',
+      label: 'Create widget',
+      renderTypeScript: () => 'createWidget()',
+      importRequirements: () => [],
+      toOp: () => operation,
+    };
+    expect(renderOps([foreign])).toEqual([operation]);
+  });
+
+  it("refuses a call that is not one of the target's when its operation is not a MongoDB one", () => {
+    const foreign: OpFactoryCall = {
+      factoryName: 'createWidget',
+      operationClass: 'additive',
+      label: 'Create widget',
+      renderTypeScript: () => 'createWidget()',
+      importRequirements: () => [],
+      toOp: () => ({ id: 'widget', label: 'Create widget', operationClass: 'additive' }),
+    };
+    expect(() => renderOps([foreign])).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message:
+          'The call "createWidget" lowered to the operation "widget", which is not a MongoDB operation.',
+      }),
+    );
+  });
+
   describe('individual call rendering', () => {
     it('renders createIndex call', () => {
       const keys = [{ field: 'email', direction: 1 as const }];
@@ -172,6 +213,7 @@ describe('renderOps', () => {
       const schema = emptyIR();
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -213,6 +255,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -253,6 +296,7 @@ describe('renderOps', () => {
       const schema = emptyIR();
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -294,6 +338,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -346,6 +391,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -411,6 +457,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,

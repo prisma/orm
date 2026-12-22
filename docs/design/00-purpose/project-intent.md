@@ -23,7 +23,7 @@ Optimise for:
 
 - **Deterministic behaviour.** Declarative artifacts define every execution path, and checks run before data is touched.
 - **Explicit behaviour.** No hidden extra round-trips, fallbacks or guesses. One query builder call compiles to one SQL statement ([ADR 003](../../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md)).
-- **Feedback before execution.** Lints, budgets and offline checks say what is wrong and how to fix it before anything runs.
+- **Feedback before execution.** Offline checks and contract signature verification say what is wrong and how to fix it before anything runs.
 
 It does not need to optimise for:
 
@@ -32,10 +32,10 @@ It does not need to optimise for:
 
 ## What not to assume
 
-- **Do not assume a Prisma 7 feature exists in Prisma 8.** Check the [feature scoreboard](../../../scorecard.md) and the [`prisma-8` skill](../../../skills/prisma-8/).
+- **Do not assume a Prisma 7 feature exists in Prisma 8.** Check the [`prisma-8` skill](../../../skills/prisma-8/).
 - **Do not assume a missing feature is unwanted.** Only an accepted ADR rules a feature out.
 - **Do not assume the folders under `projects/` are a roadmap.** They describe work in progress.
-- **Do not assume the ORM client is the only way to query.** The ORM is an optional layer over the SQL query builder, and there is a raw SQL lane ([ADR 015](../../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md), [ADR 247](../../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). A request is often answered by a surface that already exists.
+- **Do not assume the ORM client is the only way to query.** The ORM is optional and builds the same relational AST as the SQL query builder, and there is a raw SQL lane ([ADR 015](../../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md), [ADR 247](../../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). A request is often answered by a surface that already exists.
 
 ## Agent guidance
 

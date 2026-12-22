@@ -563,7 +563,8 @@ function sourceOnOneLine(value: unknown): string {
 }
 
 function propertyName(key: string): string {
-  return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== '__proto__' ? key : tsStringLiteral(key);
+  if (key === '__proto__') return `[${tsStringLiteral(key)}]`;
+  return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : tsStringLiteral(key);
 }
 
 /** What `migration.ts` imports for a `removeStoredValue` call beside the call itself. */
@@ -677,6 +678,11 @@ export type OpFactoryCall =
   | RemoveStoredValueCall
   | DeleteDocumentsCall
   | CollModCall;
+
+/** Whether `call` is one of this target's calls. */
+export function isMongoOpFactoryCall(call: FrameworkOpFactoryCall): call is OpFactoryCall {
+  return call instanceof OpFactoryCallNode;
+}
 
 export function schemaIndexToCreateIndexOptions(index: MongoSchemaIndex): IndexCallOptions {
   return {

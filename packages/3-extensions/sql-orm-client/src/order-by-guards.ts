@@ -1,11 +1,21 @@
-import { type AnyExpression, isOrderByNulls, OrderByItem } from '@internal/sql-relational-core/ast';
+import { type AnyExpression, OrderByItem } from '@internal/sql-relational-core/ast';
+import { isOrderByNulls } from '@internal/sql-relational-core/family-wiring';
 import { ormError } from './orm-errors';
 
 /**
- * A keyset needs a cursor value for every order axis, so each active order must be a plain column without null placement.
+ * A keyset needs an order and a cursor value for every order axis, so the order must not be empty and each item must be a plain column without null placement.
  */
-export function assertCursorCompatibleOrder(orderBy: readonly OrderByItem[] | undefined): void {
-  (orderBy ?? []).forEach((item, index) => {
+export function assertCursorCompatibleOrder(
+  orderBy: readonly OrderByItem[] | undefined,
+): asserts orderBy is readonly OrderByItem[] {
+  if (orderBy === undefined || orderBy.length === 0) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      'cursor() needs an orderBy() to page by: without an order there is no position to resume from. Call orderBy() with the columns the cursor values belong to before cursor().',
+      { meta: { method: 'cursor' } },
+    );
+  }
+  orderBy.forEach((item, index) => {
     const position = index + 1;
     if (item.expr.kind !== 'column-ref') {
       throw ormError(

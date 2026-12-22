@@ -39,7 +39,7 @@ export { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-util
 // `SqlControlAdapterDescriptor` is declared in two places in the codebase
 // (`family-sql/control-adapter` and `family-sql/migrations/types`); the
 // migrations-side declaration narrows `create()`'s return type to the base
-// `ControlAdapterInstance`, hiding `introspect`/`readMarker`. Until that's
+// `ControlAdapterInstance`, hiding `introspect`/`readSignature`. Until that's
 // reconciled upstream, downstream consumers (e2e harness, integration
 // tests) need direct access to the concrete class. Mirrors how Postgres'
 // own package tests import `PostgresControlAdapter` directly.

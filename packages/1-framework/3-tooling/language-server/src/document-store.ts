@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type {
   OptionalVersionedTextDocumentIdentifier,
   TextDocumentContentChangeEvent,
@@ -138,7 +138,7 @@ export class DocumentStore {
     if (changes.length === 0) return undefined;
     const { uri, version } = identifier;
     if (version === null || version === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Received document change event for ${uri} without valid version identifier`,
       );
     }

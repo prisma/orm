@@ -9,10 +9,12 @@ import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
+import type { Envelope } from '@prisma/cli-engine';
 import { join, relative } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { databaseConfig } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -27,7 +29,7 @@ import { createTestProjectDir } from '../utils/test-project-dir';
 
 const mocks = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
 };
@@ -36,8 +38,11 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readAllMarkers: mocks.readAllMarkers,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: async () => databaseConfig(),
       migrate: mocks.migrate,
+      renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
     }) as unknown as ControlClient,
 );
@@ -55,7 +60,7 @@ const OPS: readonly MigrationPlanOperation[] = [
 function contractEnvelope(storageHash: string): Record<string, unknown> {
   return {
     storage: { storageHash, namespaces: {} },
-    schemaVersion: '1.0.0',
+    formatVersion: 1,
     target: TARGET,
     targetFamily: FAMILY,
   };
@@ -70,14 +75,18 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers
+  mocks.readAllSignatures
     .mockReset()
     .mockResolvedValue(new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]));
-  mocks.migrate
-    .mockReset()
-    .mockResolvedValue(
-      ok({ migrationsApplied: 1, markerHash: C1, applied: [], summary: 'applied', perSpace: [] }),
-    );
+  mocks.migrate.mockReset().mockResolvedValue(
+    ok({
+      migrationsApplied: 1,
+      signature: { storageHash: C1 },
+      applied: [],
+      summary: 'applied',
+      perSpace: [],
+    }),
+  );
 });
 
 async function writeBundle(
@@ -97,7 +106,7 @@ async function writeBundle(
   });
 }
 
-/** Applied state empty → C1 → C2 with the emitted contract and marker at C2. */
+/** Applied state empty → C1 → C2 with the emitted contract and signature at C2. */
 async function buildAppliedProject(): Promise<string> {
   const cwd = createTestProjectDir('orm-migrate-to');
   tempDirs.push(cwd);
@@ -162,13 +171,14 @@ function ormConfig(cwd: string, overrides: Record<string, unknown> = {}): Record
     contract: {
       source: { format: 'typescript', inputs: [], load: async () => ({}) },
       output: join(cwd, 'contract.json'),
+      typesModule: '@acme/orm-db/contract-types',
     },
     migrations: { dir: 'migrations' },
     ...overrides,
   };
 }
 
-function markerAt(
+function signatureAt(
   storageHash: string,
 ): Map<string, { storageHash: string; invariants: string[]; meta: Record<string, unknown> }> {
   return new Map([['app', { storageHash, invariants: [], meta: {} }]]);
@@ -185,17 +195,8 @@ function appliedContractHash(): string {
   return arg.contract.storage.storageHash;
 }
 
-function errorOf(run: { readonly json: ReadonlyArray<{ readonly kind: string }> }) {
-  const terminal = run.json.at(-1) as
-    | {
-        kind: string;
-        envelope?: {
-          ok: boolean;
-          error?: { code: string; summary: string; why?: string; where?: { path?: string } };
-        };
-      }
-    | undefined;
-  return terminal?.envelope?.error;
+function errorOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope?.ok === false ? run.envelope.error : undefined;
 }
 
 describe('migrate --to resolves the apply contract', () => {
@@ -209,6 +210,22 @@ describe('migrate --to resolves the apply contract', () => {
     expect(run.exitCode).toBe(0);
     expect(appliedContractHash()).toBe(C1);
   });
+
+  it.each(['migrations/app/00001_init', 'migrations/app/00002_add_phone^'])(
+    'applies the contract a --to path to a migration directory names: %s',
+    async (to) => {
+      const cwd = await buildAppliedProject();
+
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', to, '--json'], {
+        cwd,
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(mocks.migrate).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { kind: 'hash', hash: C1 } }),
+      );
+    },
+  );
 
   it('hands the client the --to of the run, which the advice after a failure repeats', async () => {
     const cwd = await buildAppliedProject();
@@ -283,7 +300,7 @@ describe('migrate --to reserved references and refs', () => {
     const cwd = await buildAppliedProject();
     const emitted = { ...contractEnvelope(C2), models: { onlyInContractJson: {} } };
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(emitted));
-    mocks.readAllMarkers.mockResolvedValue(markerAt(C1));
+    mocks.readAllSignatures.mockResolvedValue(signatureAt(C1));
 
     const run = await harness(ormConfig(cwd)).run(
       ['db', 'migrate', '--to', '@contract', '--json'],
@@ -296,13 +313,13 @@ describe('migrate --to reserved references and refs', () => {
     expect(migrateOptions).not.toHaveProperty('ref');
   });
 
-  it('resolves @db to the live marker so there is nothing to run', async () => {
+  it('resolves @db to the live signature so there is nothing to run', async () => {
     const cwd = await buildAppliedProject();
-    mocks.readAllMarkers.mockResolvedValue(markerAt(C1));
+    mocks.readAllSignatures.mockResolvedValue(signatureAt(C1));
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        markerHash: C1,
+        signature: { storageHash: C1 },
         applied: [],
         summary: 'Already up to date',
         perSpace: [],
@@ -324,19 +341,18 @@ describe('migrate --to reserved references and refs', () => {
     );
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('ref');
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 0,
-      markerHash: C1,
-      summary: 'Already up to date',
+      mode: 'apply',
+      migrations: [],
+      signature: { storageHash: C1 },
     });
   });
 
   it.each([
-    { to: '@db', reason: 'a database with no marker' },
+    { to: '@db', reason: 'a database with no signature' },
     { to: '@empty', reason: 'the empty contract' },
   ])('passes the empty contract as the target for --to $to ($reason)', async ({ to }) => {
     const cwd = await buildAppliedProject();
-    mocks.readAllMarkers.mockResolvedValue(new Map());
+    mocks.readAllSignatures.mockResolvedValue(new Map());
 
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', to, '--json'], {
       cwd,
@@ -383,19 +399,16 @@ describe('migrate --to reserved references and refs', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CONFIG.DB_CONNECTION_REQUIRED',
-            meta: { missingFlags: ['--db'] },
-            nextActions: [
-              expect.objectContaining({
-                label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
-              }),
-            ],
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          meta: { missingFlags: ['--db'] },
+          nextActions: [
+            expect.objectContaining({
+              label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
+            }),
+          ],
         },
       });
       expect(mocks.connect).not.toHaveBeenCalled();
@@ -412,10 +425,7 @@ describe('migrate --to reserved references and refs', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 });

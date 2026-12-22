@@ -11,11 +11,11 @@ describe('the Prisma 6 reader on the contract builder', () => {
       serialized as {
         storage: {
           namespaces: {
-            __unbound__: { entries: { collection: Record<string, { indexes?: unknown }> } };
+            unbound: { entries: { collection: Record<string, { indexes?: unknown }> } };
           };
         };
       }
-    ).storage.namespaces.__unbound__.entries.collection[collection]?.indexes;
+    ).storage.namespaces.unbound.entries.collection[collection]?.indexes;
   }
 
   async function diagnosticsOf(caseName: string) {
@@ -189,6 +189,38 @@ describe('the Prisma 6 reader on the contract builder', () => {
         message:
           'Field "Admin.touchedAt" generates its value differently from "User.touchedAt", which is stored in the same field "touchedAt" of collection "people". Give both fields the same @default(now()) or @updatedAt.',
         line: 15,
+      },
+    ]);
+  });
+
+  it('refuses a collection named __proto__', async () => {
+    expect(await diagnosticsOf('collection-named-proto')).toEqual([
+      {
+        code: 'PSL_STORED_NAME_UNSUPPORTED',
+        message:
+          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name.',
+        line: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    ['a field', 'field-named-proto', 'A field of model "User"', 'field', 8],
+    [
+      'a composite type member',
+      'composite-member-named-proto',
+      'A field of composite type "Address"',
+      'field',
+      7,
+    ],
+    ['a relation', 'relation-named-proto', 'A relation of model "User"', 'relation', 9],
+    ['a back relation', 'back-relation-named-proto', 'A relation of model "User"', 'relation', 8],
+  ])('refuses %s named __proto__, at its declaration', async (_, caseName, subject, kind, line) => {
+    expect(await diagnosticsOf(caseName)).toEqual([
+      {
+        code: 'PSL_STORED_NAME_UNSUPPORTED',
+        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a ${kind} of that name.`,
+        line,
       },
     ]);
   });

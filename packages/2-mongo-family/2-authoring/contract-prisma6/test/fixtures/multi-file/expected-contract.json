@@ -1,19 +1,20 @@
 {
-  "targetFamily": "mongo",
+  "formatVersion": 1,
   "target": "mongo",
+  "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     },
     "User": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "User"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -22,22 +23,20 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
               "author": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "User"
                 },
                 "cardinality": "N:1",
@@ -67,14 +66,13 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
               "posts": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "Post"
                 },
                 "cardinality": "1:N",
@@ -97,15 +95,15 @@
       }
     }
   },
+  "requiredCapabilities": [],
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "7076eab78d157f3b2b12c2ec268903b3dbc5126580f5d83726da8bb42bfcc50d",
+    "storageHash": "4bebcc05a4c3ede357898d77140b0ae73fb613a7699c294986ecf49b0648c811",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

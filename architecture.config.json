@@ -103,6 +103,36 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/authoring-namespaces.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/control.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/execution.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/tagged-literal.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/type-choice-messages.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/1-framework/1-core/framework-components/src/ir/**",
       "domain": "framework",
       "layer": "core",
@@ -253,6 +283,12 @@
       "plane": "migration"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/contract-entry.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/diff.ts",
       "domain": "sql",
       "layer": "family",
@@ -260,6 +296,12 @@
     },
     {
       "glob": "packages/2-sql-family/9-family/src/exports/ir.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/2-sql-family/9-family/src/exports/prisma-tables.ts",
       "domain": "sql",
       "layer": "family",
       "plane": "shared"
@@ -275,6 +317,12 @@
       "domain": "sql",
       "layer": "family",
       "plane": "shared"
+    },
+    {
+      "glob": "packages/2-sql-family/9-family/src/exports/test.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "migration"
     },
     {
       "glob": "packages/2-sql-family/9-family/src/exports/verify.ts",
@@ -296,6 +344,12 @@
     },
     {
       "glob": "packages/3-extensions/middleware-cache/**",
+      "domain": "extensions",
+      "layer": "integrations",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/9-public/@prisma/orm-better-auth/**",
       "domain": "extensions",
       "layer": "integrations",
       "plane": "runtime"
@@ -439,7 +493,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -559,6 +613,78 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/codec-registry.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/date-time-now-generators.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/list-decoder.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/registry.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/schema-node-kinds.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/server-version-number.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/rls-policy-sql.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-identifiers.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-literals.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/test.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/transaction-isolation.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "runtime"
+    },
+    {
       "glob": "packages/3-targets/postgres/1-target/src/exports/sql-utils.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -578,6 +704,30 @@
     },
     {
       "glob": "packages/3-targets/postgres/1-target/src/contract-free/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -649,6 +799,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/postgres/2-adapter/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/2-adapter/src/exports/adapter.ts",
       "domain": "targets",
       "layer": "adapters",
@@ -677,6 +833,12 @@
       "domain": "targets",
       "layer": "adapters",
       "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/2-adapter/src/exports/test.ts",
+      "domain": "targets",
+      "layer": "adapters",
+      "plane": "runtime"
     },
     {
       "glob": "packages/3-targets/postgres/2-adapter/src/exports/types.ts",
@@ -715,7 +877,25 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/3-driver/src/connection-password.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/3-driver/src/driver-error.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/exports/connection-password.ts",
       "domain": "targets",
       "layer": "drivers",
       "plane": "shared"
@@ -731,6 +911,18 @@
       "domain": "targets",
       "layer": "drivers",
       "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/liveness-check.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/timed-statement.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
     },
     {
       "glob": "packages/3-targets/postgres/3-driver/src/named-cursor.ts",
@@ -797,30 +989,6 @@
       "domain": "extensions",
       "layer": "adapters",
       "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-options.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-transaction-members.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-validate-contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-static-context.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
     },
     {
       "glob": "packages/3-targets/postgres/9-facade/src/exports/contract-types.ts",
@@ -913,6 +1081,18 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/sqlite/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/aggregates.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -937,6 +1117,18 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/sqlite/1-target/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/types/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/codecs.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -944,12 +1136,6 @@
     },
     {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/contract-free.ts",
-      "domain": "extensions",
-      "layer": "targets",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/sqlite/1-target/src/exports/control-tables.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -1129,6 +1315,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/sqlite/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/3-driver/src/exports/control.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -1279,6 +1471,18 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/aggregates.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -1309,6 +1513,18 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/types/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/codecs.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -1321,13 +1537,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/control-tables.ts",
-      "domain": "extensions",
-      "layer": "targets",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -1471,6 +1681,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/3-driver/src/exports/control.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -1585,6 +1801,18 @@
       "plane": "migration"
     },
     {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/control.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -1601,6 +1829,12 @@
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
+    },
+    {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
     },
     {
       "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/pack.ts",
@@ -1831,6 +2065,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/mongo/1-target/src/exports/prisma-collections.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mongo/1-target/src/exports/prisma6-binding.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -2035,54 +2275,6 @@
       "plane": "runtime"
     },
     {
-      "glob": "packages/3-extensions/paradedb/src/core/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/types/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/control.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "migration"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/index-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/pack.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/runtime.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/operation-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
       "glob": "packages/3-extensions/pgvector/src/core/**",
       "domain": "extensions",
       "layer": "adapters",
@@ -2114,18 +2306,6 @@
     },
     {
       "glob": "packages/3-extensions/pgvector/src/exports/operation-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/pgvector/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/pgvector/src/contract-types.ts",
       "domain": "extensions",
       "layer": "adapters",
       "plane": "shared"
@@ -2173,18 +2353,6 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-extensions/citext/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/citext/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
       "glob": "packages/3-extensions/citext/src/exports/column-types.ts",
       "domain": "extensions",
       "layer": "adapters",
@@ -2197,6 +2365,162 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/core/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/types/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/exports/control.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/exports/runtime.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/fuzzystrmatch/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/core/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/types/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/control.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/runtime.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/codec-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/column-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/ltree/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/core/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/types/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/exports/control.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/exports/runtime.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/pg_trgm/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/core/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/types/**",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/exports/control.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/exports/runtime.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-extensions/unaccent/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "adapters",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-extensions/postgis/src/core/**",
       "domain": "extensions",
       "layer": "adapters",
@@ -2204,18 +2528,6 @@
     },
     {
       "glob": "packages/3-extensions/postgis/src/types/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/postgis/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/postgis/src/contract-types.ts",
       "domain": "extensions",
       "layer": "adapters",
       "plane": "shared"

@@ -22,6 +22,7 @@ import {
 } from '../commands/init/errors';
 import type { InitContribution } from '../commands/init/init-contribution';
 import {
+  type InitAuthoring,
   rejectSchemaPathNoModeTakes,
   resolveAuthoring,
   resolveTarget,
@@ -47,6 +48,7 @@ import {
 } from '../commands/init/target-packages';
 import { defaultSchemaPath } from '../commands/init/templates/code-templates';
 import type { CheckPrisma7Source, Prisma7QuickReference } from './init-prisma7-check';
+import type { RequiredPeers } from './init-required-peers';
 import {
   CONFIG_FILE,
   generatedFilesInitReplaces,
@@ -59,6 +61,7 @@ import {
   TargetPackageRefusedAfterInstall,
   withPackagesAddedAction,
 } from './init-target-package';
+import type { InitWarning } from './init-warnings';
 
 /** The flag values `init` reads, after the engine has parsed them. */
 export interface InitFlagValues {
@@ -80,7 +83,7 @@ export interface InitFlagValues {
 export type InitContractSource =
   | {
       readonly kind: 'starter';
-      readonly authoring: ContractSourceFormat;
+      readonly authoring: InitAuthoring;
       readonly schemaPath: string;
     }
   | {
@@ -111,14 +114,17 @@ export interface ResolvedInitInputs {
   readonly target: TargetPackage;
   readonly contribution: InitContribution;
   /** `psl` on the Prisma 7 path: the schema is PSL, and no starter is written. */
-  readonly authoring: ContractSourceFormat;
+  readonly authoring: InitAuthoring;
   readonly schemaPath: string;
   readonly contractSource: InitContractSource;
   readonly sideBySide: Prisma7SideBySidePlan | null;
-  /** What detection and the Prisma 7 check could not do; reported, never fatal. */
-  readonly warnings: readonly string[];
   readonly install: boolean;
-  /** Packages installed with the target package, so the install phase skips them. */
+  readonly requiredPeers: RequiredPeers;
+  /** Whether init added the facade, so its line is init's to write. */
+  readonly facadeAdded: boolean;
+  /** Whether `package.json` listed `dependencies` before init installed anything; init leaves such an app's module type alone. */
+  readonly existingProject: boolean;
+  /** Packages installed with the facade, so the install phase skips them. */
   readonly preinstalled: readonly string[];
   readonly writeEnv: boolean;
   readonly probeDb: boolean;
@@ -134,7 +140,7 @@ export interface ResolvedInitInputs {
 }
 
 /**
- * The install of the target package failed before anything was written. Carries what the output
+ * The install of the facade failed before anything was written. Carries what the output
  * document reports: on the starter path the authoring and schema path come from the flags, since
  * the questions that settle them come after the install.
  */
@@ -142,7 +148,7 @@ export class InitInstallFailedBeforeWriting extends Error {
   constructor(
     readonly failure: TargetPackageInstallFailed['failure'],
     readonly target: TargetPackage,
-    readonly authoring: ContractSourceFormat | 'prisma7',
+    readonly authoring: InitAuthoring | 'prisma7',
     readonly schemaPath: string,
   ) {
     super(failure.message);
@@ -153,7 +159,7 @@ export class InitInstallFailedBeforeWriting extends Error {
 async function prepareTarget(
   prepareTargetPackage: PrepareTargetPackage,
   target: TargetPackage,
-  report: { readonly authoring: ContractSourceFormat | 'prisma7'; readonly schemaPath: string },
+  report: { readonly authoring: InitAuthoring | 'prisma7'; readonly schemaPath: string },
   installReason: InstallReason,
 ): Promise<PreparedTargetPackage> {
   try {
@@ -213,16 +219,16 @@ export function consentToken(cwd: string): string {
 const ANOTHER_PACKAGE = 'another-package';
 
 /**
- * The known target packages, and a way to type another package's name, which then resolves as
+ * The known facades, and a way to type another package's name, which then resolves as
  * `--target <name>` does.
  */
 async function askTarget(prompt: PromptSurface): Promise<TargetPackage> {
   const answer = await prompt.select('What database are you using?', [
     ...KNOWN_TARGET_PACKAGES.map((entry) => ({ value: entry.shortName, label: entry.label })),
-    { value: ANOTHER_PACKAGE, label: 'Another target package' },
+    { value: ANOTHER_PACKAGE, label: 'Another package' },
   ]);
   if (answer === ANOTHER_PACKAGE) {
-    const packageName = await prompt.text('Which target package?', {
+    const packageName = await prompt.text('Which package?', {
       placeholder: PACKAGE_NAME_PLACEHOLDER,
     });
     return resolveTargetName(packageName.trim(), 'prompt');
@@ -235,24 +241,24 @@ async function askTarget(prompt: PromptSurface): Promise<TargetPackage> {
 }
 
 const AUTHORING_CHOICES: readonly {
-  readonly value: ContractSourceFormat;
+  readonly value: InitAuthoring;
   readonly label: string;
 }[] = [
   { value: 'psl', label: 'Prisma Schema Language (.prisma)' },
   { value: 'typescript', label: 'TypeScript (.ts)' },
 ];
 
-/** Asks only between the ways the target package offers; one way is taken without asking. */
+/** Asks only between the ways the facade offers; one way is taken without asking. */
 async function askAuthoring(
   prompt: PromptSurface,
   offered: readonly ContractSourceFormat[],
-): Promise<ContractSourceFormat> {
+): Promise<InitAuthoring> {
   const choices = AUTHORING_CHOICES.filter((choice) => offered.includes(choice.value));
   const [only] = choices;
   if (choices.length === 1 && only !== undefined) {
     return only.value;
   }
-  return prompt.select<ContractSourceFormat>('How do you want to write your schema?', choices);
+  return prompt.select<InitAuthoring>('How do you want to write your schema?', choices);
 }
 
 /**
@@ -260,10 +266,7 @@ async function askAuthoring(
  * does, so an answer the engine accepted still has to agree with the authoring
  * style.
  */
-async function askSchemaPath(
-  prompt: PromptSurface,
-  authoring: ContractSourceFormat,
-): Promise<string> {
+async function askSchemaPath(prompt: PromptSurface, authoring: InitAuthoring): Promise<string> {
   const fallback = defaultSchemaPath(authoring);
   const answer = await prompt.text('Where should the schema file go?', {
     placeholder: fallback,
@@ -278,7 +281,7 @@ interface PreviousFacade {
 }
 
 /**
- * The target package a previous `init` installed for another target, when this
+ * The facade a previous `init` installed for another target, when this
  * run switches targets and one is still declared. Reads every name a previous
  * run could have written, because older versions scaffolded other names.
  */
@@ -312,7 +315,7 @@ function previousFacade(cwd: string, target: TargetPackage): PreviousFacade | un
 async function resolveRemovePreviousFacade(ctx: {
   readonly cwd: string;
   readonly target: TargetPackage;
-  /** The label the target package's contribution gives itself. */
+  /** The label the facade's contribution gives itself. */
   readonly label: string;
   readonly reinit: boolean;
   readonly keepPreviousFacade: boolean;
@@ -384,7 +387,7 @@ async function choosePrisma7Path(ctx: {
   readonly prompt: PromptSurface;
   readonly detection: Prisma7Detection;
   readonly flagTarget: TargetPackage | undefined;
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
 }): Promise<boolean> {
   if (ctx.flags.fromPrisma7Schema !== undefined) {
     return true;
@@ -395,7 +398,7 @@ async function choosePrisma7Path(ctx: {
   if (ctx.flagTarget !== undefined && ctx.flagTarget.listed === undefined) {
     ctx.warn(
       freshInitWarning(
-        `${ctx.flagTarget.packageName} is not in the list of target packages that can keep a Prisma 7 schema`,
+        `${ctx.flagTarget.packageName} is not in the list of database packages that can keep a Prisma 7 schema`,
         ctx.detection,
       ),
     );
@@ -465,16 +468,21 @@ function prisma7Target(
  * What a fresh init does to a Prisma 7 project, said before its questions: the user answered yes
  * to adopting the schema and is about to be asked something else.
  */
-function freshInitWarning(cause: string, detection: Prisma7Detection): string {
+function freshInitWarning(cause: string, detection: Prisma7Detection): InitWarning {
   const { config, schema, cli } = detection;
   const effects = [
     ...(config.kind === 'prisma7' && config.path === CONFIG_FILE
       ? [`asks before replacing the Prisma 7 ${CONFIG_FILE}`]
       : []),
-    ...(cli.kind === 'earlier' ? ['installs prisma@latest, which replaces the Prisma 7 CLI'] : []),
+    ...(cli.kind === 'earlier'
+      ? ['installs the Prisma 8 CLI, which replaces the Prisma 7 CLI']
+      : []),
   ];
   const consequences = effects.length === 0 ? '' : ` It ${effects.join(', and it ')}.`;
-  return `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`;
+  return {
+    code: 'CLI.INIT_PRISMA7_SCHEMA_LEFT_ALONE',
+    summary: `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`,
+  };
 }
 
 function sideBySidePlan(detection: Prisma7Detection): Prisma7SideBySidePlan | null {
@@ -531,8 +539,8 @@ async function askWriteEnv(flags: InitFlagValues, prompt: PromptSurface): Promis
 /**
  * The Prisma 7 path: every refusal comes before any consent, so a run that is
  * going to refuse never asks the user to type the consent token. That
- * includes the check that the target package can read the schema, which runs
- * as soon as the target is known. A target package without a Prisma 7
+ * includes the check that the facade can read the schema, which runs
+ * as soon as the target is known. A facade without a Prisma 7
  * source makes this a fresh init, unless the flag asked for the schema.
  * `prisma.config.ts` counts as a file to replace only when it is init's own; a
  * Prisma 7 config there is renamed under the side-by-side consent, and one
@@ -546,10 +554,11 @@ async function resolvePrisma7Inputs(ctx: {
   readonly flagTarget: TargetPackage | undefined;
   readonly prepareTargetPackage: PrepareTargetPackage;
   readonly checkPrisma7Source: CheckPrisma7Source;
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, detection, flagTarget } = ctx;
   const { config, schema } = detection;
+  for (const warning of detection.warnings) ctx.warn(warning);
   if (config.kind === 'collision') {
     throw errorInitPrisma7ConfigCollision(config);
   }
@@ -597,7 +606,6 @@ async function resolvePrisma7Inputs(ctx: {
         target,
         flagAuthoring: undefined,
         prisma7SchemaPath: undefined,
-        warnings: detection.warnings,
         prepared,
         prepareTargetPackage: ctx.prepareTargetPackage,
       });
@@ -685,8 +693,10 @@ async function confirmPrisma7Inputs(ctx: {
       quickReference: ctx.quickReference,
     },
     sideBySide,
-    warnings: [...detection.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
+    requiredPeers: prepared.requiredPeers,
+    facadeAdded: prepared.facadeAdded,
+    existingProject: prepared.existingProject,
     preinstalled: prepared.installed,
     writeEnv,
     probeDb: flags.probeDb,
@@ -708,7 +718,7 @@ function missingFlags(
 }
 
 /**
- * A fresh init: the target package is installed and its contribution loaded first, since the
+ * A fresh init: the facade is installed and its contribution loaded first, since the
  * questions after the target, such as the ways to write the contract, come from it.
  */
 async function resolveStarterInputs(ctx: {
@@ -716,10 +726,9 @@ async function resolveStarterInputs(ctx: {
   readonly flags: InitFlagValues;
   readonly prompt: PromptSurface;
   readonly target: TargetPackage | undefined;
-  readonly flagAuthoring: ContractSourceFormat | undefined;
+  readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly string[];
-  /** The target package the Prisma 7 path already installed before it found no source. */
+  /** The facade the Prisma 7 path already installed before it found no source. */
   readonly prepared: PreparedTargetPackage | undefined;
   readonly prepareTargetPackage: PrepareTargetPackage;
 }): Promise<ResolvedInitInputs> {
@@ -770,21 +779,20 @@ async function resolveStarterInputs(ctx: {
   }
 }
 
-/** The questions of a fresh init, once the target package's contribution is loaded. */
+/** The questions of a fresh init, once the facade's contribution is loaded. */
 async function confirmStarterInputs(ctx: {
   readonly cwd: string;
   readonly flags: InitFlagValues;
   readonly prompt: PromptSurface;
   readonly target: TargetPackage;
-  readonly flagAuthoring: ContractSourceFormat | undefined;
+  readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly string[];
   readonly prepared: PreparedTargetPackage;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, flagAuthoring, target, prepared } = ctx;
   const { contribution } = prepared;
 
-  let authoring: ContractSourceFormat;
+  let authoring: InitAuthoring;
   if (flagAuthoring !== undefined) {
     if (!contribution.authoringModes.includes(flagAuthoring)) {
       throw errorInitAuthoringUnsupported({
@@ -833,8 +841,10 @@ async function confirmStarterInputs(ctx: {
     schemaPath,
     contractSource: { kind: 'starter', authoring, schemaPath },
     sideBySide: null,
-    warnings: [...ctx.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
+    requiredPeers: prepared.requiredPeers,
+    facadeAdded: prepared.facadeAdded,
+    existingProject: prepared.existingProject,
     preinstalled: prepared.installed,
     writeEnv,
     probeDb: flags.probeDb,
@@ -864,6 +874,8 @@ function prisma6SchemaFound(
   detection: Prisma7Detection,
   { schema, target }: Prisma6Schema,
   packageManager: PackageManager,
+  requiredPeers: RequiredPeers,
+  runningCli: string,
 ) {
   const { config, cli } = detection;
   const ownConfigPath =
@@ -879,8 +891,9 @@ function prisma6SchemaFound(
       urlEnv: schema.urlEnv,
       packageManager,
       cliVersion: cli.kind === 'earlier' ? cli.version : undefined,
+      runningCli,
       ownConfigPath,
-      targetPackage: target.packageName,
+      requiredPeers,
       peerPackages: target.peerPackages,
       targetConfigEntrypoint: `${target.packageName}/config`,
     }),
@@ -888,11 +901,14 @@ function prisma6SchemaFound(
 }
 
 /** Said to a starter run in a Prisma 6 project, which it leaves alone but crowds. */
-function starterBesidePrisma6Warnings(cwd: string): readonly string[] {
+function starterBesidePrisma6Warnings(cwd: string): readonly InitWarning[] {
   const found = prisma6Schema(detectSchema(cwd, conventionalSchemaPath(cwd).path));
   if (found === undefined) return [];
   return [
-    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    {
+      code: 'CLI.INIT_PRISMA6_CLI_BROKEN',
+      summary: `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    },
   ];
 }
 
@@ -916,9 +932,13 @@ export async function resolveInitInputs(ctx: {
   readonly prepareTargetPackage: PrepareTargetPackage;
   readonly checkPrisma7Source: CheckPrisma7Source;
   /** Reports a warning at once, for what the user should know before the next question. */
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
   /** The manager the printed Prisma 6 setup names in its commands. */
   readonly packageManager: PackageManager;
+  /** The `prisma` the printed Prisma 6 setup installs: the one running init. */
+  readonly runningCli: string;
+  /** The required peers of a facade, for the printed Prisma 6 setup. */
+  readonly requiredPeersFor: (packageName: string) => Promise<RequiredPeers>;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt } = ctx;
 
@@ -940,7 +960,21 @@ export async function resolveInitInputs(ctx: {
     const detection = await detectPrisma7Project({ cwd, schemaPath: flags.fromPrisma7Schema });
     const prisma6 = prisma6Schema(detection.schema);
     if (prisma6 !== undefined) {
-      throw prisma6SchemaFound(detection, prisma6, ctx.packageManager);
+      const requiredPeers = await ctx.requiredPeersFor(prisma6.target.packageName);
+      for (const unread of requiredPeers.unread) {
+        ctx.warn({
+          code: 'CLI.INIT_REQUIRED_PEERS_UNREAD',
+          summary: `init could not read the peer dependencies of ${unread} from the registry, so the install command below leaves out the packages it needs as required peers. After installing ${unread}, add each package its package.json lists under peerDependencies, at the range listed there.`,
+        });
+      }
+      for (const warning of requiredPeers.warnings) ctx.warn(warning);
+      throw prisma6SchemaFound(
+        detection,
+        prisma6,
+        ctx.packageManager,
+        requiredPeers,
+        ctx.runningCli,
+      );
     }
     if (await choosePrisma7Path({ flags, prompt, detection, flagTarget, warn: ctx.warn })) {
       return resolvePrisma7Inputs({
@@ -957,6 +991,9 @@ export async function resolveInitInputs(ctx: {
     prisma7SchemaPath = looksLikePrisma7(detection) ? detection.schema.path : undefined;
   }
 
+  if (!mayAdoptPrisma7) {
+    for (const warning of starterBesidePrisma6Warnings(cwd)) ctx.warn(warning);
+  }
   return resolveStarterInputs({
     cwd,
     flags,
@@ -964,7 +1001,6 @@ export async function resolveInitInputs(ctx: {
     target: flagTarget,
     flagAuthoring,
     prisma7SchemaPath,
-    warnings: mayAdoptPrisma7 ? [] : starterBesidePrisma6Warnings(cwd),
     prepared: undefined,
     prepareTargetPackage: ctx.prepareTargetPackage,
   });

@@ -109,7 +109,7 @@ Both factories accept a call without a name. Then the index is named after its k
 - A schema with two unnamed indexes on the same keys and different options is refused until one of them is named, unless one makes the other redundant and they merge. Naming one keeps both apart; the builder still refuses them if their content is identical.
 - The schema IR's index, `MongoSchemaIndex`, carries `name`, and its `id` is the name. Introspection reads it from `listIndexes`.
 - A collation field the contract does not write may hold any value in the database, because the rewrite strips unwritten fields before comparing. Removing a field from a contract's collation, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`.
-- A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because database markers, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
+- A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because contract signatures, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
 
 ## Alternatives considered
 

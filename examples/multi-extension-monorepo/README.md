@@ -16,7 +16,7 @@ The aggregator (`app/`) declares its own `User` table and lists both internal ex
 
 - pinned artefacts land at `migrations/audit/{contract.json,contract.d.ts,refs/head.json}` and `migrations/feature-flags/...`;
 - migration directories at `migrations/audit/<dirName>/` and `migrations/feature-flags/<dirName>/`;
-- the marker table has three rows (`app`, `audit`, `feature-flags`), each carrying the expected core hash and applied invariants.
+- `prisma.signatures` has a row for each of `app`, `audit` and `feature-flags`, each carrying the expected core hash and applied invariants, beside the row of `_prisma`, the contract space of Prisma's own tables.
 
 ## Layout
 
@@ -60,7 +60,7 @@ pnpm --filter multi-extension-monorepo test
 
 Each internal "package" under `packages/` follows the **contract-space package layout** convention described in [ADR 212 — Contract spaces](../../docs/architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md). The same pipeline application authors use is applied per-subdirectory:
 
-1. Edit `packages/<pkg>/src/contract.prisma` (the PSL entry-point — see the [contract-space package layout convention](../../.cursor/rules/contract-space-package-layout.mdc) for why PSL is the preferred authoring form).
+1. Edit `packages/<pkg>/src/contract.prisma` (the PSL entry-point — see the [contract-space package layout convention](../../.agents/rules/contract-space-package-layout.mdc) for why PSL is the preferred authoring form).
 2. Re-emit the canonical contract artefacts (`src/contract.json`, `src/contract.d.ts`) from inside the subdirectory:
 
    ```sh

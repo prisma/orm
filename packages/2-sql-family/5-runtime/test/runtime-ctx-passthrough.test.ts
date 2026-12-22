@@ -1,11 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec, SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { SelectAst, TableSource } from '@internal/sql-relational-core/ast';
@@ -24,7 +26,7 @@ import { defineTestCodec } from './test-codec';
 import { createTestRuntime as createRuntime, descriptorsFromCodecs } from './utils';
 
 /**
- * Pins that the SQL runtime's middleware ctx exposes a working `now()` clock and `contentHash()` plan hasher even when no `log` was supplied (default noop log path).
+ * Pins that the SQL runtime's middleware ctx exposes a working `now()` clock and `contentHash()` plan hasher even when no `log` was supplied (the default console log).
  */
 
 const testContract: Contract<SqlStorage> = {
@@ -36,11 +38,11 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -62,11 +64,11 @@ function createStubAdapter() {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       codecs() {
         return codecs;
       },
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst) {
       return Object.freeze({ sql: JSON.stringify(ast), params: [] });
@@ -87,7 +89,7 @@ function createDriver(): SqlDriver {
 }
 
 describe('SQL middleware context surface', () => {
-  it('exposes now() and contentHash() to middleware on a runtime with the default noop log', async () => {
+  it('exposes now() and contentHash() to middleware on a runtime with the default console log', async () => {
     const adapter = createStubAdapter();
     const target: SqlRuntimeTargetDescriptor<'postgres'> = {
       kind: 'target',
@@ -144,7 +146,7 @@ describe('SQL middleware context surface', () => {
       stackInstance,
       context,
       driver: createDriver(),
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [probe],
     });
 

@@ -10,19 +10,19 @@ SQLite adapter for Prisma 8.
 
 ## Overview
 
-The SQLite adapter implements the adapter SPI for SQLite databases. It provides AST-to-SQL lowering, capability discovery, codec definitions, and error mapping for SQLite-specific behavior. It also exports runtime-plane adapter descriptors for config wiring.
+The SQLite adapter implements the adapter SPI for SQLite databases. It provides AST-to-SQL lowering, codec definitions, and error mapping for SQLite-specific behavior. It also exports runtime-plane adapter descriptors for config wiring.
 
 ## Purpose
 
-Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable SQLite dialect support in Prisma 8 through the adapter SPI.
+Provide the SQLite-specific adapter implementation and codecs. Enable SQLite dialect support in Prisma 8 through the adapter SPI.
 
 ## Responsibilities
 
 - **Adapter Implementation**: Implement `Adapter` SPI for SQLite
   - Lower SQL ASTs to SQLite dialect SQL
   - Render JSON aggregation (`json_group_array`, `json_object`) and scalar subqueries
-  - Advertise SQLite capabilities (`jsonAgg`, `returning`; no `lateral`, no `enums`)
-  - Provide target-specific marker SQL via `readMarkerStatement()` on `AdapterProfile`
+  - Declare no capabilities: the target declares what each SQLite version provides (see [Capabilities](#capabilities))
+  - Read the contract signature via `readSignature(queryable)` on `AdapterProfile`
   - Map SQLite errors to `RuntimeError` envelope
 - **Codec Definitions**: Define SQLite codecs for type conversion
   - Codecs for TEXT, INTEGER, REAL, BLOB, BOOLEAN (INTEGER 0/1), JSON (TEXT), BIGINT (INTEGER), and the date and time types, each stored as TEXT: an instant read as a `Date`, a `Temporal.Instant` or its text, a date and a time of day read as text or Temporal, and an ISO 8601 duration
@@ -30,7 +30,7 @@ Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable
   - JavaScript type to wire format encoding
 - **Codec Types**: Export TypeScript types for SQLite codecs
 - **Column Types**: Export column type descriptors with `as const` literal `codecId` types for contract authoring
-- **Descriptors**: Provide adapter descriptors declaring capabilities and codec type imports
+- **Descriptors**: Provide adapter descriptors declaring codec type imports; only the runtime descriptor has a capability list, and it is empty
 
 **Non-goals:**
 - Transport/pooling management (drivers)
@@ -95,7 +95,7 @@ flowchart TD
 - Renders DML operations (INSERT, UPDATE, DELETE) with RETURNING clauses
 - Renders ON CONFLICT (DO NOTHING / DO UPDATE SET) for upserts
 - Uses `CAST(expr AS type)` instead of Postgres `::type` syntax
-- Advertises SQLite capabilities (`returning`, `jsonAgg`)
+- Declares no capabilities
 
 **Codecs (`codecs.ts`)**
 - SQLite codec definitions
@@ -133,7 +133,7 @@ flowchart TD
 - [ADR 005 -- Thin Core Fat Targets](../../../../docs/architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 016 -- Adapter SPI for Lowering](../../../../docs/architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)
 - [ADR 030 -- Result decoding & codecs registry](../../../../docs/architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20&%20codecs%20registry.md)
-- [ADR 065 -- Adapter capability schema & negotiation v1](../../../../docs/architecture%20docs/adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 -- A contract lists the capabilities it requires](../../../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 
 ## Custom codec descriptors
 
@@ -141,14 +141,21 @@ flowchart TD
 
 ## Capabilities
 
-The adapter declares the following SQLite capabilities:
+The adapter declares no capabilities (`src/core/capabilities.ts` is `[]`). The SQLite target says what each SQLite version provides, and the SQLite driver what its connection provides. SQLite 3.38 provides:
 
-- **`sql.orderBy: true`** -- Supports ORDER BY clauses
-- **`sql.limit: true`** -- Supports LIMIT clauses
-- **`sql.lateral: false`** -- No LATERAL join support
-- **`sql.jsonAgg: true`** -- Supports JSON aggregation via `json_group_array()`
-- **`sql.returning: true`** -- Supports RETURNING clauses for DML operations (SQLite 3.35+)
-- **`sql.enums: false`** -- No native enum support
+- **`db.jsonAgg`**: JSON aggregation, through `json_group_array()`.
+- **`db.outerReferencesInDerivedTables`**: a derived table can refer to a column of the outer query.
+- **`db.jsonAggWithoutTruncation`**: JSON aggregation never cuts its result short.
+- **`db.returning`**: `RETURNING` clauses on insert, update and delete.
+- **`db.insertOnConflictSkip`**: `createAll(rows, { onConflict: 'skip' })`.
+- **`db.insertOnConflictWithoutTarget`**: the same option without `conflictOn`.
+- **`db.insertOnConflictTarget`**: a conflict clause that names its columns.
+
+The driver provides `conn.interactiveTransactions`, for `transaction()`. SQLite has no `db.lateral`, since it has no `LATERAL` join. SQLite added `FULL JOIN` and `RIGHT JOIN` in 3.39, so only the 3.39 list, `sqlite3_39`, has `db.fullJoin` and `db.rightJoin`; with `sqlite3_38` the SQL builder offers neither `outerFullJoin()` nor `outerRightJoin()`. No version's list has `db.enums`: it is not a capability key on any target, because nothing reads it, and SQLite has no native enum type anyway.
+
+With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all required, the ORM client loads includes with one query.
+
+A version's list does not change within a major version of Prisma, and a test pins each list: a contract spreads the list, so a change would change every such contract's profile hash and every signed database would have to be signed again.
 
 ## JSON Aggregation
 

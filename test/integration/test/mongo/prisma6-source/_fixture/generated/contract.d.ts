@@ -18,10 +18,10 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a0963d77119ea552aa28834b70bc7ce8969caaae10055d4d07deec4ad11ff5be'>;
+  StorageHashBase<'0e0209804c2ec11c8748b58b4ed9bede282a4d09f302913c56783a7e978cc426'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -40,8 +40,8 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type AddressOutput = ValueObjectOutputTypes['__unbound__']['Address'];
-export type AddressInput = ValueObjectInputTypes['__unbound__']['Address'];
+export type AddressOutput = ValueObjectOutputTypes['unbound']['Address'];
+export type AddressInput = ValueObjectInputTypes['unbound']['Address'];
 type FieldTypeOverrides = {};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
@@ -62,25 +62,25 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Counter = {
-    hits: FieldOutputTypes['__unbound__']['Counter']['hits'];
-    id: FieldOutputTypes['__unbound__']['Counter']['id'];
-    large: FieldOutputTypes['__unbound__']['Counter']['large'];
-    name: FieldOutputTypes['__unbound__']['Counter']['name'];
-    small: FieldOutputTypes['__unbound__']['Counter']['small'];
+    hits: FieldOutputTypes['unbound']['Counter']['hits'];
+    id: FieldOutputTypes['unbound']['Counter']['id'];
+    large: FieldOutputTypes['unbound']['Counter']['large'];
+    name: FieldOutputTypes['unbound']['Counter']['name'];
+    small: FieldOutputTypes['unbound']['Counter']['small'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Tally = {
-    address: FieldOutputTypes['__unbound__']['Tally']['address'];
-    addresses: FieldOutputTypes['__unbound__']['Tally']['addresses'];
-    id: FieldOutputTypes['__unbound__']['Tally']['id'];
-    name: FieldOutputTypes['__unbound__']['Tally']['name'];
-    scores: FieldOutputTypes['__unbound__']['Tally']['scores'];
+    address: FieldOutputTypes['unbound']['Tally']['address'];
+    addresses: FieldOutputTypes['unbound']['Tally']['addresses'];
+    id: FieldOutputTypes['unbound']['Tally']['id'];
+    name: FieldOutputTypes['unbound']['Tally']['name'];
+    scores: FieldOutputTypes['unbound']['Tally']['scores'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Counter: Models.unbound_Counter;
     Tally: Models.unbound_Tally;
   };
@@ -91,8 +91,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -122,15 +122,12 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly Counter: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Counter';
-    };
-    readonly Tally: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Tally' };
+    readonly Counter: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
+    readonly Tally: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tally' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Counter: {
             readonly fields: {
@@ -174,7 +171,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Address';
                 };
@@ -184,7 +181,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Address';
                 };
@@ -220,7 +217,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

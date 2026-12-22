@@ -1,5 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   PostgresDatabaseSchemaNode,
@@ -76,7 +80,7 @@ function stampsContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

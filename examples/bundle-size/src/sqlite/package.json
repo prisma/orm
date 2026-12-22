@@ -1,0 +1,14 @@
+{
+  "name": "bundle-size-sqlite",
+  "private": true,
+  "type": "module",
+  "version": "8.0.0-rc.29",
+  "description": "The SQLite part of the bundle-size example. Its own manifest because emission reads the nearest one to decide which package names generated files import, and this example measures databases that must not name each other's facade.",
+  "dependencies": {
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.29",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.29",
+    "@prisma/orm-sqlite": "workspace:8.0.0-rc.29",
+    "@prisma/orm-target-sqlite": "workspace:8.0.0-rc.29",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.29"
+  }
+}

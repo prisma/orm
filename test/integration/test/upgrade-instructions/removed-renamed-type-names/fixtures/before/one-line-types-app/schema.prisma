@@ -1,0 +1,10 @@
+// use prisma-8
+
+types { Real = Real Code = VarChar(3) }
+
+model Reading {
+  id     Int @id
+  ratio  Real
+  code   Code
+  visits SmallInt
+}

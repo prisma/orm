@@ -1,12 +1,8 @@
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
-import {
-  type BlockSpecContext,
-  fieldAttribute,
-  jsonValue,
-  structBlock,
-} from '@internal/psl-parser';
+import { type BlockSpecContext, fieldAttribute, structBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import { describe, expect, it } from 'vitest';
 import {
   complete,

@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
-import { MongoControlAdapterImpl } from '@prisma/orm-mongo/adapter/control';
-import mongoControlDriver from '@prisma/orm-mongo/driver/control';
 import type { MongoContract } from '@prisma/orm-mongo/family-contract';
-import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-mongo/target/control';
+import { MongoControlAdapterImpl } from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import AddUserRoleEnum from '../migrations/app/20260626T1605_add_user_role_enum/migration';
+import { bringPrismaContractSpaceUpToDate } from './prisma-contract-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'] as const,
@@ -41,6 +42,7 @@ describe('planner-generated migration (20260626T1605_add_user_role_enum)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {
@@ -94,8 +96,8 @@ describe('planner-generated migration (20260626T1605_add_user_role_enum)', {
           storage: {
             storageHash: '250af57beb0580c2c9562789d5d05ae39bcfabd08b2eca8367f59a70fa724b7d',
             namespaces: {
-              __unbound__: {
-                id: '__unbound__',
+              unbound: {
+                id: 'unbound',
                 kind: 'mongo-namespace' as const,
                 entries: { collection: {} },
               },

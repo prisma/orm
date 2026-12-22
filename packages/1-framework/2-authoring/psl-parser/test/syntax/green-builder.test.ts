@@ -1,4 +1,4 @@
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import type { GreenElement } from '../../src/syntax/green';
 import { GreenNodeBuilder } from '../../src/syntax/green-builder';
@@ -62,7 +62,7 @@ describe('GreenNodeBuilder', () => {
     expect(() => b.token('Ident', 'x')).toThrow('no open node');
   });
 
-  it('reports the no-open-node invariants as InternalError', () => {
+  it('reports the no-open-node invariants as InvariantError', () => {
     for (const trigger of [
       () => new GreenNodeBuilder().finishNode(),
       () => new GreenNodeBuilder().token('Ident', 'x'),
@@ -73,7 +73,7 @@ describe('GreenNodeBuilder', () => {
       } catch (error) {
         thrown = error;
       }
-      expect(isInternalError(thrown)).toBe(true);
+      expect(isInvariantError(thrown)).toBe(true);
     }
   });
 

@@ -112,7 +112,7 @@ function contractWith(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -167,12 +167,12 @@ describe('a stored text that becomes canonical', () => {
       kind: 'failure',
       conflicts: [
         expect.objectContaining({
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: 'database/public/posts/check:posts_owner_check_adopted',
           why: 'Use `migration new` to author a custom migration for this change.',
         }),
         expect.objectContaining({
-          kind: 'indexIncompatible',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: 'database/public/posts/index:posts_owner_idx_adopted',
           why: 'Use `migration new` to author a custom migration for this change.',
         }),

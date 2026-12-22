@@ -28,7 +28,6 @@ export async function loadPrisma7Schema(schemaPath: string): Promise<Contract<Sq
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [schemaPath],
-      capabilities: stack.capabilities,
     },
   );
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));

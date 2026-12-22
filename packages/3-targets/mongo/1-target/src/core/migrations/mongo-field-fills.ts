@@ -3,7 +3,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ModelCoordinate,
   type ResolvedMigrationStatement,
@@ -25,13 +24,14 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { collectionControlPolicy } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
+import { modelCoordinates } from './mongo-model-coordinates';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
-  collectionControlPolicy,
   destinationFieldOf,
   type ModelMatchInput,
   modelAt,
-  modelCoordinates,
   originFieldOf,
   originModelOf,
   storedFieldsKeptOf,
@@ -48,6 +48,28 @@ export interface FieldFill {
   readonly text: string;
   /** The variant whose documents the fill selects; `undefined` for a root model's documents. */
   readonly variant: SelectedVariant | undefined;
+}
+
+/** Why the plan writes no temporary value into a new required field. */
+export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
+
+const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
+  noTemporaryValue:
+    'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
+  underUniqueIndex:
+    'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+};
+
+/** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
+export function requiredFieldNotFilledWarning(
+  field: string,
+  reason: NotFilledReason,
+): MongoPlannerConflict {
+  return {
+    kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+    summary: `New required field "${field}" gets no value in the existing documents`,
+    why: `${NOT_FILLED_REASONS[reason]} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+  };
 }
 
 /** The temporary value of a field's type: an empty list for any list, and for a scalar the one its codec declares. A value object, an enum or a dictionary has none. */
@@ -98,9 +120,9 @@ function inOrigin(
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);
   if (origin === undefined || model === undefined) return true;
-  const originField = originFieldOf(field, input.match.statements);
+  const originField = originFieldOf(field, input.match.fieldRenames);
   const movedAway =
-    destinationFieldOf({ ...origin, field: originField }, input.match.statements) !== field.field;
+    destinationFieldOf({ ...origin, field: originField }, input.match.fieldRenames) !== field.field;
   return (
     !movedAway &&
     (Object.hasOwn(model.fields, originField) ||
@@ -131,7 +153,7 @@ function newDiscriminatorRefusal(
   model: ModelCoordinate,
   field: string,
   collection: string,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const rename =
     input.match === undefined
       ? undefined
@@ -139,11 +161,12 @@ function newDiscriminatorRefusal(
           fromContract: input.match.fromContract,
           contract: input.contract,
           statements: input.statements,
+          fieldRenames: input.match.fieldRenames,
         });
   if (rename === undefined) return undefined;
   const text = fieldStatementText(input.contract, { ...model, field });
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot plan the migration: new discriminator field "${text}" has no value in the documents of collection ${collection}`,
     why: `A document's discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "${rename.from}", which the plan removes: add ${rename.flags} to keep it, and run the command again.`,
   };
@@ -152,15 +175,25 @@ function newDiscriminatorRefusal(
 /**
  * Each required field of the destination that is new on a collection the plan keeps, with the
  * temporary value its type declares, unless a `--backfill` statement names it. A field whose type
- * declares none, or that a unique index covers, is left to the validator change's document check,
- * and so is a new discriminator, since a temporary value would leave every document matched by no
- * variant; when the documents hold their variants in an old discriminator the plan removes, the
- * plan is refused instead, offering its rename.
+ * declares none, or that a unique index covers, gets a warning and is left to the validator
+ * change's document check, and so is a new discriminator, without one, since a temporary value
+ * would leave every document matched by no variant; when the documents hold their variants in an
+ * old discriminator the plan removes, the plan is refused instead, offering its rename.
  */
 export function planFieldFills(
   input: FillInput,
-): Result<readonly FieldFill[], readonly MigrationPlannerConflict[]> {
-  const refusals: MigrationPlannerConflict[] = [];
+): Result<
+  { readonly fills: readonly FieldFill[]; readonly warnings: readonly MongoPlannerConflict[] },
+  readonly MongoPlannerConflict[]
+> {
+  const refusals: MongoPlannerConflict[] = [];
+  const warnings: MongoPlannerConflict[] = [];
+  const notFilled = (coordinate: FieldCoordinate, reason: NotFilledReason): FieldFill[] => {
+    warnings.push(
+      requiredFieldNotFilledWarning(fieldStatementText(input.contract, coordinate), reason),
+    );
+    return [];
+  };
   const fills = modelCoordinates(input.contract).flatMap((model) => {
     const definition = modelAt(input.contract, model);
     const collection = collectionOfModel(input.contract.domain, model);
@@ -188,9 +221,11 @@ export function planFieldFills(
           if (refusal !== undefined) refusals.push(refusal);
           return [];
         }
-        if (underUniqueIndex(input.destination, collection, storedName)) return [];
+        if (underUniqueIndex(input.destination, collection, storedName)) {
+          return notFilled(coordinate, 'underUniqueIndex');
+        }
         const value = temporaryValueOf(contractField, input.lookups);
-        if (value === undefined) return [];
+        if (value === undefined) return notFilled(coordinate, 'noTemporaryValue');
         const variant = selectedVariantOf(input.contract.domain, model);
         return [
           {
@@ -207,5 +242,5 @@ export function planFieldFills(
         ];
       });
   });
-  return refusals.length > 0 ? notOk(refusals) : ok(fills);
+  return refusals.length > 0 ? notOk(refusals) : ok({ fills, warnings });
 }

@@ -1,29 +1,29 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "CreatedAt": {
       "model": "CreatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "TimestampBothPhases": {
       "model": "TimestampBothPhases",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "TimestampOnUpdate": {
       "model": "TimestampOnUpdate",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "UpdatedAt": {
       "model": "UpdatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CreatedAt": {
             "fields": {
@@ -151,7 +151,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "CreatedAt": {
@@ -240,14 +240,14 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "bd7143b1b9f46eaad50f28d21f2f3f55c7105764bd181360fc1a1894b0812187"
+    "storageHash": "2819d3c26a2a7e818b5c7dbee75b788ccb8a4c24ca8d574bd73b847eef48be01"
   },
   "execution": {
-    "executionHash": "3f77d8c13f1798e28c41f913f667945526e4392e73a7e5ec73d0424c49b1da0d",
+    "executionHash": "c8398a0b87c34775aeb1a1d7d51b62f49a1f40e48710fd6d9b47db6c0476c588",
     "mutations": {
       "defaults": [
         {
@@ -258,7 +258,7 @@
           "ref": {
             "entry": "CreatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -273,7 +273,7 @@
           "ref": {
             "entry": "TimestampBothPhases",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -284,7 +284,7 @@
           "ref": {
             "entry": "TimestampOnUpdate",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -299,13 +299,13 @@
           "ref": {
             "entry": "UpdatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -1,7 +1,11 @@
-import { type Contract, type ContractModelBase, coreHash } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractModelBase,
+  coreHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import type { CodecLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { mongoEmission } from '../src/index';
 import { createMongoContract } from './fixtures/create-mongo-contract';
@@ -99,7 +103,7 @@ describe('mongo emit typing routes through the codec seam (not a raw value print
     // Codec OUTPUT (decoded literals), proving the value flowed through
     // renderValueSetType -> renderValueLiteralFor, not a raw print of the encoded values.
     expect(overridesOf(dts)).toBe(
-      '{ readonly __unbound__: { readonly models: { readonly Item: { readonly level: { readonly output: "low" | "high" | "urgent"; readonly input: "low" | "high" | "urgent" } } } } }',
+      '{ readonly unbound: { readonly models: { readonly Item: { readonly level: { readonly output: "low" | "high" | "urgent"; readonly input: "low" | "high" | "urgent" } } } } }',
     );
   });
 

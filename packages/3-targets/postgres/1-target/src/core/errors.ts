@@ -19,6 +19,7 @@ export type PostgresTargetErrorCode =
   | 'MIGRATION.ALTER_COLUMN_TYPE_USING_WITHOUT_TYPE_CHANGE'
   | 'MIGRATION.COLUMN_TYPE_UNREADABLE'
   | 'MIGRATION.CONTRACT_SPACE_VIOLATION'
+  | 'MIGRATION.EXTENSION_LOCATION_UNKNOWN'
   | 'MIGRATION.POSTGRES_CONTROL_STACK_MISSING'
   | 'MIGRATION.SQL_EXPRESSION_INVALID'
   | 'MIGRATION.TARGET_MISMATCH'
@@ -134,6 +135,18 @@ export function errorTemporalWrongType(
       why: "The codec serializes through the Temporal value's own toString(). A different type reaches PostgreSQL in a spelling it does not accept, and the resulting error names the column rather than the codec.",
       fix: `Pass a ${temporalTag}, or author the column with its ${stringType} type to write ISO 8601 text.`,
       meta: { codecId, temporalTag, stringType, received },
+    },
+  );
+}
+
+export function errorBigNumberWrongType(codecId: string, received: string): StructuredError {
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' writes a BigNumber, but received ${received}.`,
+    {
+      why: 'The codec writes the decimal text a BigNumber prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
+      fix: 'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      meta: { codecId, received },
     },
   );
 }

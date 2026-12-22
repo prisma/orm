@@ -1,6 +1,7 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../../src/collection';
@@ -46,7 +47,10 @@ function updateOf(...writes: string[]): string {
   return ['n1 Find users where id = 1', ...writes, 'result: n1'].join('\n');
 }
 
-function printUpdate(input: Record<string, unknown>, context = getTestContext()): string {
+function printUpdate(
+  input: Record<string, unknown>,
+  context: ExecutionContext<Contract<SqlStorage>> = getTestContext(),
+): string {
   const target = {
     context,
     state: createCollectionFor('User', context.contract).collection.where({ id: 1 }).state,
@@ -63,16 +67,71 @@ function printUpdate(input: Record<string, unknown>, context = getTestContext())
   return printGraph(updateFirstGraph(target, {}, relationMutations));
 }
 
+const KeyedComment = model('Comment', {
+  fields: {
+    id: field.column(int4Column).id(),
+    body: field.column(textColumn),
+    postId: field.column(int4Column).column('post_id'),
+  },
+}).sql({ table: 'comments' });
+const KeyedPostBase = model('Post', {
+  fields: {
+    id: field.column(int4Column).id(),
+    title: field.column(textColumn),
+    slug: field.column(textColumn).optional(),
+    userId: field.column(int4Column).column('user_id'),
+    views: field.column(int4Column),
+  },
+})
+  .attributes(({ fields, constraints }) => ({
+    uniques: [
+      constraints.unique(fields.title),
+      constraints.unique(fields.slug),
+      constraints.unique([fields.userId, fields.title]),
+    ],
+  }))
+  .sql({ table: 'posts' });
+const KeyedUser = model('User', {
+  fields: {
+    id: field.column(int4Column).id(),
+    name: field.column(textColumn),
+    email: field.column(textColumn),
+  },
+}).sql({ table: 'users' });
+
+function contextWithPostKeys(without: readonly string[] = []) {
+  const contract: Contract<SqlStorage> = defineContract({
+    requiredCapabilities: [...baseContract.requiredCapabilities].filter(
+      (capability) => !without.includes(capability),
+    ),
+    models: {
+      User: KeyedUser.relations({
+        posts: rel.hasMany(() => KeyedPost, { by: 'userId' }),
+      }),
+      Post: KeyedPost,
+      Comment: KeyedComment,
+    },
+  });
+  return buildTestContextFromContract(contract);
+}
+
+const KeyedPost = KeyedPostBase.relations({
+  comments: rel.hasMany(() => KeyedComment, { by: 'postId' }),
+});
+
 describe('create options on a relation', () => {
   it('inserts each row of onConflict connect on its own and links a colliding row by updating its parent key', () => {
     expect({
       one: printUpdate({
         posts: (posts: Mutator) => posts.create(post, { onConflict: 'connect' }),
       }),
-      several: printUpdate({
-        posts: (posts: Mutator) =>
-          posts.create([post, other], { onConflict: 'connect', conflictOn: ['title'] }),
-      }),
+      several: printUpdate(
+        {
+          posts: (posts: Mutator) =>
+            posts.create([post, other], { onConflict: 'connect', conflictOn: ['title'] }),
+        },
+        contextWithPostKeys(),
+      ),
       withCallback: printUpdate({
         posts: (posts: Mutator) =>
           posts.create(
@@ -112,19 +171,22 @@ describe('create options on a relation', () => {
           posts: (posts: Mutator) =>
             posts.create({ ...post, comments }, { onConflict: 'connect', conflictOn: ['title'] }),
         },
-        withoutReturning,
+        contextWithPostKeys(['db.returning']),
       ),
       byParentLink: printUpdate(
         {
           posts: (posts: Mutator) =>
-            posts.create({ ...post, comments }, { onConflict: 'connect', conflictOn: ['userId'] }),
+            posts.create(
+              { ...post, comments },
+              { onConflict: 'connect', conflictOn: ['userId', 'title'] },
+            ),
         },
-        withoutReturning,
+        contextWithPostKeys(['db.returning']),
       ),
     }).toEqual({
       byParentLink: updateOf(
-        'n2 Insert posts on conflict (user_id) do update <- PayloadData n1 (id->user_id)',
-        'n3 FindByKeys posts by (user_id) for create <- Rows n2',
+        'n2 Insert posts on conflict (user_id, title) do update <- PayloadData n1 (id->user_id)',
+        'n3 FindByKeys posts by (user_id, title) for create <- Rows n2',
         'n4 Insert comments <- PayloadData n3 (id->post_id)',
       ),
       byKey: updateOf(
@@ -143,15 +205,15 @@ describe('create options on a relation', () => {
   it('runs a row of onConflict connect on the parent link without returning, reading it back by that column', async () => {
     const { collection, runtime } = createCollectionFor(
       'User',
-      withoutCapabilityKeys(baseContract, ['returning']),
+      contextWithPostKeys(['db.returning']).contract,
     );
-    runtime.setNextResults([[{ id: 1 }], [{ ...post, user_id: 1, embedding: null }]]);
+    runtime.setNextResults([[{ id: 1 }], [{ ...post, user_id: 1, slug: null }]]);
 
-    await collection.where({ id: 1 }).update({
+    await collection.where({ id: 1 }).updateFirst({
       posts: (posts: Mutator) =>
         posts.create(
           { ...post, comments: (comments: Mutator) => comments.create({ id: 3, body: 'Hi' }) },
-          { onConflict: 'connect', conflictOn: ['userId'] },
+          { onConflict: 'connect', conflictOn: ['userId', 'title'] },
         ),
     } as never);
 
@@ -216,7 +278,7 @@ describe('create options on a relation', () => {
     );
     runtime.setNextResults([[{ id: 1 }], [{ id: 'go', name: 'Go' }]]);
 
-    await collection.where({ id: 1 }).update({
+    await collection.where({ id: 1 }).updateFirst({
       tags: (tags: Mutator) =>
         tags.create({ id: 'go', name: 'go' }, { onConflict: 'connect', conflictOn: ['name'] }),
     } as never);
@@ -231,32 +293,38 @@ describe('create options on a relation', () => {
 
   it('counts the parent link toward the conflict key of a row of onConflict skip', () => {
     expect(
-      printUpdate({
-        posts: (posts: Mutator) =>
-          posts.create([post, other], { onConflict: 'skip', conflictOn: ['userId'] }),
-      }),
+      printUpdate(
+        {
+          posts: (posts: Mutator) =>
+            posts.create([post, other], { onConflict: 'skip', conflictOn: ['userId', 'title'] }),
+        },
+        contextWithPostKeys(),
+      ),
     ).toBe(
       updateOf(
-        'n2 Insert posts 2 rows on conflict (user_id) do nothing <- PayloadData n1 (id->user_id)',
+        'n2 Insert posts 2 rows on conflict (user_id, title) do nothing <- PayloadData n1 (id->user_id)',
       ),
     );
   });
 
   it('inserts each row of onConflict skip with relation callbacks in its own Insert that its children read', () => {
     expect(
-      printUpdate({
-        posts: (posts: Mutator) =>
-          posts.create(
-            [
-              {
-                ...post,
-                comments: (comments: Mutator) => comments.create({ id: 3, body: 'Hi' }),
-              },
-              other,
-            ],
-            { onConflict: 'skip', conflictOn: ['title'] },
-          ),
-      }),
+      printUpdate(
+        {
+          posts: (posts: Mutator) =>
+            posts.create(
+              [
+                {
+                  ...post,
+                  comments: (comments: Mutator) => comments.create({ id: 3, body: 'Hi' }),
+                },
+                other,
+              ],
+              { onConflict: 'skip', conflictOn: ['title'] },
+            ),
+        },
+        contextWithPostKeys(),
+      ),
     ).toBe(
       updateOf(
         'n2 Insert posts on conflict (title) do nothing <- PayloadData n1 (id->user_id)',
@@ -296,39 +364,73 @@ describe('create options on a relation', () => {
       'create() nested mutation for relation "tags" supports onConflict "skip" only on one-to-many relations',
       { kind: 'create', relation: 'tags', reason: 'many-to-many-relation' },
     ],
-    [
-      'onConflict skip with a row that gives no value for any conflict key',
-      {
-        posts: (posts: Mutator) =>
-          posts.create([{ ...post, embedding: [1, 2, 3] }, other], {
-            onConflict: 'skip',
-            conflictOn: ['embedding'],
-          }),
-      },
-      'ORM.ARGUMENT_INVALID',
-      'create() nested mutation for relation "posts" row 1 for model "Post" gives no value for any conflict key: (embedding)',
-      {
-        kind: 'create',
-        relation: 'posts',
-        problem: 'row-cannot-conflict',
-        index: 1,
-        conflictKeys: [['embedding']],
-      },
-    ],
   ] as const;
 
   it.each(rejections)(
-    'rejects %s in update() before any statement, also when the parent filter matches no row',
+    'rejects %s in updateFirst() before any statement, also when the parent filter matches no row',
     async (_, input, code, message, meta) => {
       const { collection, runtime } = createCollectionFor('User');
       runtime.setNextResults([[]]);
 
-      await expect(collection.where({ id: 1 }).update(input as never)).rejects.toThrow(
+      await expect(collection.where({ id: 1 }).updateFirst(input as never)).rejects.toThrow(
         expect.objectContaining({ code, message, meta }),
       );
       expect(runtime.executions).toEqual([]);
     },
   );
+
+  it('rejects onConflict skip with a row that gives no value for any conflict key in updateFirst() before any statement, also when the parent filter matches no row', async () => {
+    const { collection, runtime } = createCollectionFor('User', contextWithPostKeys().contract);
+    runtime.setNextResults([[]]);
+
+    await expect(
+      collection.where({ id: 1 }).updateFirst({
+        posts: (posts: Mutator) =>
+          posts.create(
+            [
+              { ...post, slug: 'hello' },
+              { ...other, slug: null },
+            ],
+            {
+              onConflict: 'skip',
+              conflictOn: ['slug'],
+            },
+          ),
+      } as never),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'create() nested mutation for relation "posts" row 1 for model "Post" gives no value for any conflict key: (slug)',
+        meta: {
+          kind: 'create',
+          relation: 'posts',
+          problem: 'row-cannot-conflict',
+          index: 1,
+          conflictKeys: [['slug']],
+        },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it('rejects a conflictOn that is not a key of the related model before any statement', async () => {
+    const { collection, runtime } = createCollectionFor('User');
+
+    await expect(
+      collection.where({ id: 1 }).updateFirst({
+        posts: (posts: Mutator) =>
+          posts.create([post], { onConflict: 'skip', conflictOn: ['title'] }),
+      } as never),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'conflictOn of create() nested mutation for relation "posts" on model "Post" names (title), which is not the primary key, a unique constraint or a unique index of the model. Name the fields of exactly one of its keys: [\'id\'].',
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
 
   const withComment = {
     ...post,
@@ -348,11 +450,11 @@ describe('create options on a relation', () => {
     async (_, capability, options, rows) => {
       const { collection, runtime } = createCollectionFor(
         'User',
-        withoutCapabilityKeys(baseContract, [capability]),
+        contextWithPostKeys([`db.${capability}`]).contract,
       );
 
       await expect(
-        collection.where({ id: 1 }).update({
+        collection.where({ id: 1 }).updateFirst({
           posts: (posts: Mutator) => posts.create(rows, options),
         } as never),
       ).rejects.toThrow(
@@ -424,7 +526,8 @@ describe('create options on a relation', () => {
             kind: 'create',
             relation: 'features',
             reason: 'mti-variant',
-            variant: 'Feature',
+            variant: 'feature',
+            variantModel: 'Feature',
           },
         }),
       );
@@ -466,15 +569,13 @@ describe('onConflict in a row with a callback on a relation whose foreign key is
         Category,
       },
     }),
-    capabilities: {
-      sql: {
-        defaultInInsert: true,
-        returning: true,
-        insertOnConflictSkip: true,
-        insertOnConflictTarget: true,
-        insertOnConflictWithoutTarget: true,
-      },
-    },
+    requiredCapabilities: [
+      'db.defaultInInsert',
+      'db.insertOnConflictSkip',
+      'db.insertOnConflictTarget',
+      'db.insertOnConflictWithoutTarget',
+      'db.returning',
+    ],
   };
   const context = { ...buildTestContextFromContract(contract), contract };
 
@@ -657,9 +758,11 @@ describe('onConflict on a create through variant()', () => {
     });
     runtime.setNextResults([[{ id: 1 }], [{ id: 2, title: 'Crash', type: 'bug', project_id: 1 }]]);
 
-    await projects.where({ id: 1 }).update({
+    await projects.where({ id: 1 }).updateFirst({
       tasks: (tasks: VariantMutator) =>
-        tasks.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+        tasks
+          .variant('bug')
+          .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
     } as never);
 
     const insert = runtime.executions[1]?.plan.ast;
@@ -697,9 +800,11 @@ describe('onConflict on a create through variant()', () => {
     runtime.setNextResults([[{ id: 1 }], [{ id: 2, title: 'Dark mode', type: 'feature' }]]);
 
     await expect(
-      comments.where({ id: 1 }).update({
+      comments.where({ id: 1 }).updateFirst({
         task: (task: VariantMutator) =>
-          task.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+          task
+            .variant('bug')
+            .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
       } as never),
     ).rejects.toMatchObject({
       code: 'ORM.RELATION_ROW_MISSING',
@@ -722,7 +827,13 @@ describe('onConflict on a create through variant()', () => {
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
           'The onConflict option is not supported on variant "Feature" of model "Task" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.',
-        meta: { kind: 'create', relation: 'tasks', reason: 'mti-variant', variant: 'Feature' },
+        meta: {
+          kind: 'create',
+          relation: 'tasks',
+          reason: 'mti-variant',
+          variant: 'feature',
+          variantModel: 'Feature',
+        },
       }),
     );
   });

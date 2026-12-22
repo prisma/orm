@@ -67,11 +67,10 @@ describe('integration/nested create with onConflict skip on a one-to-many relati
   );
 
   it(
-    'update() skips a row that collides on the conflictOn field with an unrelated row and inserts the others in one statement',
+    'updateFirst() skips a row that collides on the conflictOn field with an unrelated row and inserts the others in one statement',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
-        await runtime.query('create unique index posts_title_unique on posts (title)');
         await seedUsers(runtime, [{ id: 1, name: 'Ada', email: 'ada@example.com' }]);
         await seedOtherAuthor(runtime);
 
@@ -80,15 +79,15 @@ describe('integration/nested create with onConflict skip on a one-to-many relati
           .select('id')
           .include('posts', (posts) => posts.select('id', 'title').orderBy((post) => post.id.asc()))
           .where({ id: 1 })
-          .update({
+          .updateFirst({
             posts: (posts) =>
               posts.create(
                 [
-                  { id: 20, title: 'Taken', views: 0 },
+                  { id: 10, title: 'Taken', views: 0 },
                   { id: 21, title: 'Fresh', views: 2 },
                   { id: 22, title: 'Also fresh', views: 4 },
                 ],
-                { onConflict: 'skip', conflictOn: ['title'] },
+                { onConflict: 'skip', conflictOn: ['id'] },
               ),
           });
 
@@ -122,7 +121,6 @@ describe('integration/nested create with onConflict connect on a child-held rela
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
-        await runtime.query('create unique index posts_title_unique on posts (title)');
         await seedOtherAuthor(runtime);
 
         const created = await users
@@ -136,14 +134,14 @@ describe('integration/nested create with onConflict connect on a child-held rela
               posts.create(
                 [
                   {
-                    id: 20,
+                    id: 10,
                     title: 'Taken',
                     views: 0,
                     comments: (comments) => comments.create({ id: 100, body: 'On the taken post' }),
                   },
                   { id: 21, title: 'New', views: 1 },
                 ],
-                { onConflict: 'connect', conflictOn: ['title'] },
+                { onConflict: 'connect', conflictOn: ['id'] },
               ),
           });
 
@@ -167,7 +165,7 @@ describe('integration/nested create with onConflict connect on a child-held rela
   );
 
   it(
-    'update() moves a colliding row of another parent by its key and links the profile the parent already has again without a change',
+    'updateFirst() moves a colliding row of another parent by its key and links the profile the parent already has again without a change',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
@@ -175,7 +173,7 @@ describe('integration/nested create with onConflict connect on a child-held rela
         await seedOtherAuthor(runtime);
         await seedProfiles(runtime, [{ id: 5, userId: 1, bio: 'Original' }]);
 
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           posts: (posts) =>
             posts.create(
               [
@@ -265,7 +263,7 @@ describe('integration/nested create with onConflict connect on a parent-held or 
   );
 
   it(
-    'update() creates and links a new parent-held row, and links an already linked target again without a second junction row',
+    'updateFirst() creates and links a new parent-held row, and links an already linked target again without a second junction row',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const posts = createReturningPostsCollection(runtime);
@@ -275,14 +273,14 @@ describe('integration/nested create with onConflict connect on a parent-held or 
         await runtime.query("insert into tags (id, name) values ('go', 'Go')");
         await runtime.query("insert into user_tags (user_id, tag_id) values (1, 'go')");
 
-        await posts.where({ id: 30 }).update({
+        await posts.where({ id: 30 }).updateFirst({
           author: (author) =>
             author.create(
               { id: 7, name: 'New', email: 'new@example.com' },
               { onConflict: 'connect' },
             ),
         });
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           tags: (tags) => tags.create({ id: 'go', name: 'Changed' }, { onConflict: 'connect' }),
         });
 

@@ -23,6 +23,7 @@ import {
   labelledAs,
   matchesSearch,
   notExpired,
+  optionalChain,
   type PostLibrary,
   type PrivateLibrary,
   plainChain,
@@ -31,6 +32,7 @@ import {
   type SubLibrary,
   searched,
   type TaskLibrary,
+  titledIfSet,
   titleSummary,
   unexpired,
   unexpiredPosts,
@@ -160,8 +162,8 @@ export async function uniquelyFilteredChains() {
   expectTypeOf(await posts.firstById('p1')).toEqualTypeOf<PostRow | null>();
   expectTypeOf(await posts.firstOrThrowById('p1')).toEqualTypeOf<PostRow>();
   expectTypeOf(await posts.byId('p1').firstOrThrow()).toEqualTypeOf<PostRow>();
-  expectTypeOf(await posts.byId('p1').update({ title: 'y' })).toEqualTypeOf<PostRow | null>();
-  expectTypeOf(await posts.byId('p1').delete()).toEqualTypeOf<PostRow | null>();
+  expectTypeOf(await posts.byId('p1').updateFirst({ title: 'y' })).toEqualTypeOf<PostRow | null>();
+  expectTypeOf(await posts.byId('p1').deleteFirst()).toEqualTypeOf<PostRow | null>();
   expectTypeOf<keyof CollectionRowOf<ReturnType<PostLibrary['byIdWithUser']>>>().toEqualTypeOf<
     PostKey | 'user'
   >();
@@ -203,6 +205,15 @@ export function queryFragments(now: Temporal.Instant) {
   // @ts-expect-error User has no expiresAt field
   users.with(unexpired(now));
   expectTypeOf(posts.with(firstPage)).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.maybeTitled('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.optionallyTitled('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.with(titledIfSet('x'))).toEqualTypeOf<PostLibrary>();
+  // @ts-expect-error User has no title field
+  users.with(titledIfSet('x'));
+  expectTypeOf(optionalChain('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.everyPost()).toEqualTypeOf<Filtered<PostLibrary>>();
+  // @ts-expect-error the title may be undefined
+  posts.where({ title: undefined as string | undefined });
   // @ts-expect-error firstPage applied no filter, so delete is refused
   posts.with(firstPage).deleteAll();
   expectTypeOf(unexpiredPosts(now)).not.toBeAny();

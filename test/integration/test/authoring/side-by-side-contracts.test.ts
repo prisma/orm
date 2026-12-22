@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
@@ -11,9 +11,10 @@ import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { MongoContract } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
@@ -53,7 +54,6 @@ const sqlSourceContext: ContractSourceContext = {
   controlMutationDefaults: sqlStack.controlMutationDefaults,
   generatorFunctions: sqlStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: sqlStack.capabilities,
 };
 
 const mongoSourceContext: ContractSourceContext = {
@@ -66,7 +66,6 @@ const mongoSourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 type FixtureName = 'postgres' | 'mongo';
@@ -166,6 +165,7 @@ describe('side-by-side contract examples', () => {
 
       const fixture = await loadFixture(fixtureCase);
       const provider = prismaContract(fixtureCase.contractPslPath, {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       });
@@ -204,11 +204,11 @@ describe('side-by-side contract examples', () => {
         );
       const emittedTs = await emit(normalizedTs, sqlStack, sql.emission, {
         serializeContract: sqlSerializeContract,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
       const emittedPsl = await emit(normalizedPsl, sqlStack, sql.emission, {
         serializeContract: sqlSerializeContract,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
 
       expect(emittedTs.contractJson).toBe(emittedPsl.contractJson);
@@ -270,24 +270,23 @@ describe('side-by-side contract examples', () => {
       const familyInstance = mongoFamilyDescriptor.create(mongoStack);
       const frameworkComponents = [mongoTargetDescriptor, mongoAdapter];
 
+      const mongoSerializeContract: SerializeContract = (contract) =>
+        mongoTargetDescriptor.contractSerializer.serializeContract(contract as MongoTargetContract);
       const normalizedTs = familyInstance.deserializeContract(
-        enrichContract(fixture.tsContract, frameworkComponents),
+        mongoSerializeContract(enrichContract(fixture.tsContract, frameworkComponents)),
       );
       const normalizedPsl = familyInstance.deserializeContract(
-        enrichContract(providerResult.value, frameworkComponents),
+        mongoSerializeContract(enrichContract(providerResult.value, frameworkComponents)),
       );
 
       expect(normalizedTs).toEqual(normalizedPsl);
-
-      const mongoSerializeContract: SerializeContract = (contract) =>
-        mongoTargetDescriptor.contractSerializer.serializeContract(contract as MongoTargetContract);
       const emittedTs = await emit(normalizedTs, mongoStack, mongoFamilyDescriptor.emission, {
         serializeContract: mongoSerializeContract,
-        ...mongoContractCanonicalizationHooks,
+        normalizeStorage: normalizeMongoStorage,
       });
       const emittedPsl = await emit(normalizedPsl, mongoStack, mongoFamilyDescriptor.emission, {
         serializeContract: mongoSerializeContract,
-        ...mongoContractCanonicalizationHooks,
+        normalizeStorage: normalizeMongoStorage,
       });
 
       expect(JSON.parse(emittedTs.contractJson)).toEqual(JSON.parse(emittedPsl.contractJson));
@@ -296,24 +295,22 @@ describe('side-by-side contract examples', () => {
       const validatedContract = validateEmittedMongoContract(emittedContractJson);
 
       expect(validatedContract.contract.roots).toEqual({
-        posts: { namespace: '__unbound__', model: 'Post' },
-        tasks: { namespace: '__unbound__', model: 'Task' },
-        users: { namespace: '__unbound__', model: 'User' },
+        posts: { namespace: 'unbound', model: 'Post' },
+        tasks: { namespace: 'unbound', model: 'Task' },
+        users: { namespace: 'unbound', model: 'User' },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['User']?.relations[
-          'posts'
-        ],
+        validatedContract.contract.domain.namespaces['unbound']!.models['User']?.relations['posts'],
       ).toMatchObject({
         cardinality: '1:N',
-        to: { namespace: '__unbound__', model: 'Post' },
+        to: { namespace: 'unbound', model: 'Post' },
         on: {
           localFields: ['id'],
           targetFields: ['authorId'],
         },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['User']?.storage,
+        validatedContract.contract.domain.namespaces['unbound']!.models['User']?.storage,
       ).toEqual({
         collection: 'users',
         fields: {
@@ -326,12 +323,12 @@ describe('side-by-side contract examples', () => {
         },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['Post']?.relations[
+        validatedContract.contract.domain.namespaces['unbound']!.models['Post']?.relations[
           'author'
         ],
       ).toMatchObject({
         cardinality: 'N:1',
-        to: { namespace: '__unbound__', model: 'User' },
+        to: { namespace: 'unbound', model: 'User' },
         on: {
           localFields: ['authorId'],
           targetFields: ['id'],
@@ -362,9 +359,9 @@ describe('side-by-side contract examples', () => {
       users: { namespace: 'public', model: 'User' },
     });
     expect(mongoContractJson['roots']).toEqual({
-      posts: { namespace: '__unbound__', model: 'Post' },
-      tasks: { namespace: '__unbound__', model: 'Task' },
-      users: { namespace: '__unbound__', model: 'User' },
+      posts: { namespace: 'unbound', model: 'Post' },
+      tasks: { namespace: 'unbound', model: 'Task' },
+      users: { namespace: 'unbound', model: 'User' },
     });
 
     const postgresModels = (
@@ -376,20 +373,20 @@ describe('side-by-side contract examples', () => {
       mongoContractJson['domain'] as {
         namespaces: Record<string, { models: Record<string, unknown> }>;
       }
-    ).namespaces['__unbound__']!.models;
+    ).namespaces['unbound']!.models;
 
     type SideBySideModel = { relations?: Record<string, unknown> };
     expect((postgresModels['User'] as SideBySideModel | undefined)?.relations).toMatchObject({
       posts: { cardinality: '1:N', to: { namespace: 'public', model: 'Post' } },
     });
     expect((mongoModels['User'] as SideBySideModel | undefined)?.relations).toMatchObject({
-      posts: { cardinality: '1:N', to: { namespace: '__unbound__', model: 'Post' } },
+      posts: { cardinality: '1:N', to: { namespace: 'unbound', model: 'Post' } },
     });
     expect((postgresModels['Post'] as SideBySideModel | undefined)?.relations).toMatchObject({
       author: { cardinality: 'N:1', to: { namespace: 'public', model: 'User' } },
     });
     expect((mongoModels['Post'] as SideBySideModel | undefined)?.relations).toMatchObject({
-      author: { cardinality: 'N:1', to: { namespace: '__unbound__', model: 'User' } },
+      author: { cardinality: 'N:1', to: { namespace: 'unbound', model: 'User' } },
     });
   });
 });

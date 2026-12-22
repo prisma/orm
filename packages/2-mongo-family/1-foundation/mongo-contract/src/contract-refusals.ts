@@ -6,6 +6,7 @@ import type {
   ContractValueObject,
 } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type CollectionControlPolicies, isManaged } from './collection-control-policies';
 import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
@@ -23,7 +24,7 @@ export type FieldOwner =
 /**
  * A part of a MongoDB contract its collection validators cannot describe. Each reason leaves out its subject, so each authoring surface leads with its own and raises the refusal in its own error form.
  */
-export type MongoContractRefusal =
+export type MongoContractRefusal = NonExhaustive<
   | {
       readonly kind: 'embeddedModelHasVariants';
       readonly modelName: string;
@@ -67,7 +68,9 @@ export type MongoContractRefusal =
       /** The BSON types the field can hold that an `_id` cannot have. */
       readonly forbidden: readonly string[];
       readonly reason: string;
-    };
+    },
+  'kind'
+>;
 
 export interface MongoContractRefusalsInput {
   readonly models: Record<string, ContractModel<MongoModelStorage>>;

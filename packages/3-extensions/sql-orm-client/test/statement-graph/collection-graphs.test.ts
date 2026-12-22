@@ -13,6 +13,10 @@ import { getTestContext } from '../helpers';
 import { printGraph } from './print-graph';
 import { returnedAt } from './statements';
 
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
+
 const users = createCollectionFor('User')
   .collection.where({ name: 'Ada' })
   .orderBy((user) => user.id.asc())
@@ -41,7 +45,7 @@ function printAsRun(graph: Graph): string {
 
 describe('updateAllGraph', () => {
   it('builds one Update that returns the selected columns as the result, once the Find it folded is removed', () => {
-    const graph = updateAllGraph(target, { email: 'ada@example.com' }, 'rows');
+    const graph = updateAllGraph(target, baseOnly({ email: 'ada@example.com' }), 'rows');
 
     expect(printAsRun(graph)).toBe(
       ["n1 Update users set email = 'ada@example.com' where name = 'Ada'", 'result: n1'].join('\n'),
@@ -50,7 +54,7 @@ describe('updateAllGraph', () => {
   });
 
   it('builds one Update with the caller filter for a count', () => {
-    const graph = updateAllGraph(target, { email: 'ada@example.com' }, 'count');
+    const graph = updateAllGraph(target, baseOnly({ email: 'ada@example.com' }), 'count');
 
     expect(printAsRun(graph)).toBe(
       ["n1 Update users set email = 'ada@example.com' where name = 'Ada'", 'result: n1'].join('\n'),
@@ -59,7 +63,11 @@ describe('updateAllGraph', () => {
   });
 
   it('adds a Find that reads the written rows with their includes, as the result', () => {
-    const graph = updateAllGraph(targetWithIncludes, { email: 'ada@example.com' }, 'rows');
+    const graph = updateAllGraph(
+      targetWithIncludes,
+      baseOnly({ email: 'ada@example.com' }),
+      'rows',
+    );
 
     expect(printAsRun(graph)).toBe(
       [
@@ -75,7 +83,9 @@ describe('updateAllGraph', () => {
   it('refuses includes on a table with no identity columns', () => {
     const noIdentity = targetOf({ ...users.include('posts').state, tables: tableWithNoIdentity });
 
-    expect(() => updateAllGraph(noIdentity, { email: 'ada@example.com' }, 'rows')).toThrow(
+    expect(() =>
+      updateAllGraph(noIdentity, baseOnly({ email: 'ada@example.com' }), 'rows'),
+    ).toThrow(
       expect.objectContaining({
         code: 'ORM.ROW_IDENTITY_MISSING',
         message:
@@ -85,7 +95,7 @@ describe('updateAllGraph', () => {
   });
 
   it('builds a Find of the same rows as the result when nothing is set', () => {
-    const graph = updateAllGraph(target, {}, 'rows');
+    const graph = updateAllGraph(target, baseOnly({}), 'rows');
 
     expect(printGraph(graph)).toBe(
       ["n1 Find users where name = 'Ada' order by id asc", 'result: n1'].join('\n'),
@@ -94,7 +104,7 @@ describe('updateAllGraph', () => {
   });
 
   it('gives that Find the includes of the caller', () => {
-    const graph = updateAllGraph(targetWithIncludes, {}, 'rows');
+    const graph = updateAllGraph(targetWithIncludes, baseOnly({}), 'rows');
 
     expect(returnedAt(graph, 0)).toEqual(['id', 'name', 'posts']);
   });
@@ -115,18 +125,19 @@ describe('deleteAllGraph', () => {
     expect(returnedAt(graph, 0)).toEqual([]);
   });
 
-  it('builds a Find with the includes as the result and then a Delete of the rows it found by key when there are includes', () => {
+  it('builds a Find with the includes, a Delete of the rows it found by key, and keeps the found rows the Delete removed as the result when there are includes', () => {
     const graph = deleteAllGraph(targetWithIncludes, 'rows');
 
     expect(printGraph(graph)).toBe(
       [
         "n1 Find users where name = 'Ada' order by id asc",
         "n2 Delete users where name = 'Ada' <- FilterData n1 (id->id)",
-        'result: n1',
+        'n3 DeletedRows <- WholeRows n1, Rows n2',
+        'result: n3',
       ].join('\n'),
     );
     expect(returnedAt(graph, 0)).toEqual(['id', 'name', 'posts']);
-    expect(returnedAt(graph, 1)).toEqual([]);
+    expect(returnedAt(graph, 1)).toEqual(['id', 'name']);
   });
 
   it('makes that Find also return the identity columns the Delete reads', () => {
@@ -216,7 +227,7 @@ describe('updateFirstGraph', () => {
       expect.objectContaining({
         code: 'ORM.ROW_IDENTITY_MISSING',
         message:
-          'update() on model "User" requires the table to have a primary key or unique constraint',
+          'updateFirst() on model "User" requires the table to have a primary key or unique constraint',
         meta: { model: 'User', table: 'no_such_table' },
       }),
     );
@@ -224,31 +235,33 @@ describe('updateFirstGraph', () => {
 });
 
 describe('deleteFirstGraph', () => {
-  it('builds a Find of the first row as the result and a Delete of the row it finds, which returns nothing', () => {
+  it('builds a Find of the first row, a Delete of the row it finds that returns its columns, and keeps the found row the Delete removed as the result', () => {
     const graph = deleteFirstGraph(target);
 
     expect(printAsRun(graph)).toBe(
       [
         "n1 Find users where name = 'Ada' order by id asc limit 1",
         'n2 Delete users <- FilterData n1 (id->id)',
-        'result: n1',
+        'n3 DeletedRows <- WholeRows n1, Rows n2',
+        'result: n3',
       ].join('\n'),
     );
-    expect(returnedAt(graph, 1)).toEqual([]);
+    expect(returnedAt(graph, 1)).toEqual(['id', 'name']);
   });
 
-  it('makes the Find carry the includes and be the result when there are includes', () => {
+  it('makes the Find carry the includes, and the Delete return the columns of the table only', () => {
     const graph = deleteFirstGraph(targetWithIncludes);
 
     expect(printGraph(graph)).toBe(
       [
         "n1 Find users where name = 'Ada' order by id asc limit 1",
         'n2 Delete users <- FilterData n1 (id->id)',
-        'result: n1',
+        'n3 DeletedRows <- WholeRows n1, Rows n2',
+        'result: n3',
       ].join('\n'),
     );
     expect(returnedAt(graph, 0)).toEqual(['id', 'name', 'posts']);
-    expect(returnedAt(graph, 1)).toEqual([]);
+    expect(returnedAt(graph, 1)).toEqual(['id', 'name']);
   });
 
   it('makes that Find also return the identity columns the Delete reads', () => {
@@ -357,27 +370,28 @@ describe('updateFirstGraph and deleteFirstGraph by key', () => {
   });
 
   describe.each(notByKey)('with $name', ({ target: unkeyed }) => {
-    it('keeps the Find of the first row for update()', () => {
+    it('keeps the Find of the first row for updateFirst()', () => {
       expect(printAsRun(updateFirstGraph(unkeyed, { name: 'Grace' }))).toMatch(
         /^n1 Find .* limit 1( offset 1)?\nn2 Update \S+ set name = 'Grace' <- FilterData n1/,
       );
     });
 
-    it('keeps the Find of the first row for delete()', () => {
+    it('keeps the Find of the first row for deleteFirst()', () => {
       expect(printAsRun(deleteFirstGraph(unkeyed))).toMatch(
         /^n1 Find .* limit 1( offset 1)?\nn2 Delete \S+ <- FilterData n1/,
       );
     });
   });
 
-  it('keeps a Find without a limit as the result and a Delete by key for delete() with includes', () => {
+  it('keeps a Find without a limit and a Delete by key for deleteFirst() with includes, and returns the found row the Delete removed', () => {
     const graph = deleteFirstGraph(targetOf(allUsers.where({ id: 1 }).include('posts').state));
 
     expect(printAsRun(graph)).toBe(
       [
         'n1 Find users where id = 1',
         'n2 Delete users where id = 1 <- FilterData n1 (id->id)',
-        'result: n1',
+        'n3 DeletedRows <- WholeRows n1, Rows n2',
+        'result: n3',
       ].join('\n'),
     );
     expect(returnedAt(graph, 0)).toEqual(['id', 'name', 'posts']);

@@ -9,6 +9,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `4cb4256${'0'.repeat(57)}`;
@@ -78,7 +79,12 @@ function ormConfig(contractOutput = 'output/contract.json'): Record<string, unkn
 async function seedProject(dir: string): Promise<void> {
   await writeFile(
     join(dir, 'contract.json'),
-    JSON.stringify({ storage: { storageHash: HASH_A }, target: 'postgres', targetFamily: 'sql' }),
+    JSON.stringify({
+      formatVersion: 1,
+      storage: { storageHash: HASH_A },
+      target: 'postgres',
+      targetFamily: 'sql',
+    }),
     'utf-8',
   );
   const base = blindCast<
@@ -99,7 +105,7 @@ function harness(config: Record<string, unknown>) {
 }
 
 describe('migration show', () => {
-  it('settles as a completed envelope carrying the show document', async () => {
+  it('settles as a completed envelope carrying the migration, in a result its published schema describes', async () => {
     const dir = await projectDir();
     await seedProject(dir);
 
@@ -109,19 +115,13 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0 },
-    });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: `Migration ${MIGRATION_DIR} in app: 1 operation(s)`,
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration show', run.envelope)).toEqual({
       migration: {
-        space: 'app',
-        name: MIGRATION_DIR,
-        hash: expect.any(String),
-        fromContract: null,
-        toContract: HASH_A,
+        spaceId: 'app',
+        dirName: MIGRATION_DIR,
+        migrationHash: expect.any(String),
+        to: HASH_A,
         createdAt: '2025-01-01T00:00:00.000Z',
         operations: [{ id: 'schema.add_column', label: 'Add column', operationClass: 'additive' }],
         preview: { statements: [] },
@@ -176,14 +176,14 @@ describe('migration show', () => {
       ['migration', 'show', MIGRATION_DIR],
       { cwd: dir },
     );
-    const document = run.presented?.data as { migration: { hash: string } };
+    const document = run.presented?.data as { migration: { migrationHash: string } };
 
     expect(run.stdout).toBe(
       [
         `name\t${MIGRATION_DIR}`,
         'space\tapp',
         `to\t${HASH_A}`,
-        `hash\t${document.migration.hash}`,
+        `hash\t${document.migration.migrationHash}`,
         'created\t2025-01-01T00:00:00.000Z',
         'operation\tschema.add_column\tadditive\tAdd column',
         '',
@@ -295,7 +295,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ migration: { name: MIGRATION_DIR } });
+    expect(run.presented?.data).toMatchObject({ migration: { dirName: MIGRATION_DIR } });
   });
 
   it('refuses a path outside the app space', async () => {
@@ -308,9 +308,9 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.TARGET_NOT_APP_SPACE' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.TARGET_NOT_APP_SPACE' },
     });
   });
 
@@ -322,9 +322,7 @@ describe('migration show', () => {
       ['migration', 'show', 'nonexistent123', '--json'],
       { cwd: dir },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } });
@@ -337,7 +335,12 @@ describe('migration show', () => {
     const dir = await projectDir();
     await writeFile(
       join(dir, 'contract.json'),
-      JSON.stringify({ storage: { storageHash: HASH_A }, target: 'postgres', targetFamily: 'sql' }),
+      JSON.stringify({
+        formatVersion: 1,
+        storage: { storageHash: HASH_A },
+        target: 'postgres',
+        targetFamily: 'sql',
+      }),
       'utf-8',
     );
 
@@ -347,10 +350,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.NO_MIGRATIONS' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.NO_MIGRATIONS' } });
   });
 
   it('errors when the emitted contract is missing', async () => {
@@ -362,10 +362,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('requires a target', async () => {

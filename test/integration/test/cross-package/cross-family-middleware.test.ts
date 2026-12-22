@@ -41,7 +41,7 @@ interface ObservedEvent {
   readonly storageHash: string;
   readonly rowCount?: number;
   readonly outcome?: string;
-  readonly source?: 'driver' | 'middleware';
+  readonly source?: string;
 }
 
 function collectingObserver() {

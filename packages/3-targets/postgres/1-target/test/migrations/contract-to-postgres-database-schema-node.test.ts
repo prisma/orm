@@ -1,5 +1,9 @@
-import { asNamespaceId, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  asNamespaceId,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { namingOfLiveName, parseNaming } from '@internal/sql-schema-ir/naming';
 import { SqlForeignKeyIR } from '@internal/sql-schema-ir/types';
@@ -84,7 +88,7 @@ function makeContract(options: {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -166,7 +170,7 @@ describe('contractToPostgresDatabaseSchemaNode', () => {
     );
   });
 
-  it('stamps rlsEnabled true from marker presence, even with zero policies', () => {
+  it('stamps rlsEnabled true from the rls entry, even with zero policies', () => {
     const root = contractToPostgresDatabaseSchemaNode(
       makeContract({ rlsMarkedTables: [TABLE_NAME] }),
       projectionOptions,
@@ -174,7 +178,7 @@ describe('contractToPostgresDatabaseSchemaNode', () => {
     expect(root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.rlsEnabled).toBe(true);
   });
 
-  it('stamps rlsEnabled false on a table without a marker', () => {
+  it('stamps rlsEnabled false on a table without an rls entry', () => {
     const root = contractToPostgresDatabaseSchemaNode(makeContract({}), projectionOptions);
     expect(root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.rlsEnabled).toBe(false);
   });
@@ -239,7 +243,7 @@ describe('contractToPostgresDatabaseSchemaNode', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -321,7 +325,7 @@ describe('contractToPostgresDatabaseSchemaNode — FK resolvedReferencedNamespac
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -396,7 +400,7 @@ describe('contractToPostgresDatabaseSchemaNode — unbound-slot projection', () 
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -493,7 +497,7 @@ describe('contractToPostgresDatabaseSchemaNode — native_enum projection', () =
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

@@ -1,5 +1,5 @@
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type AuthoringArgumentDescriptor,
   type AuthoringTypeConstructorDescriptor,
@@ -277,7 +277,7 @@ export function instantiateAuthoringTypeCall(
     return instantiateAuthoringTypeConstructor(member, args);
   }
   if (member === undefined || !isAuthoringTypeChoiceDescriptor(member)) {
-    throw new InternalError(
+    throw new InvariantError(
       `"${name}" is not a type constructor or type choice of this namespace.`,
     );
   }

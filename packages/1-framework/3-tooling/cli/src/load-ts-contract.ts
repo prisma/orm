@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import type { Contract } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { OnResolveArgs, OnResolveResult, Plugin, PluginBuild } from 'esbuild';
 import { build } from 'esbuild';
 import { join, resolve as resolvePath } from 'pathe';
@@ -252,7 +252,7 @@ export async function loadContractFromTs(
     }
 
     if (!result.outputFiles || result.outputFiles.length === 0) {
-      throw new InternalError('No output files generated from bundling');
+      throw new InvariantError('No output files generated from bundling');
     }
 
     if (disallowedFromEntry.size > 0) {
@@ -265,7 +265,7 @@ export async function loadContractFromTs(
 
     const bundleContent = result.outputFiles[0]?.text;
     if (bundleContent === undefined) {
-      throw new InternalError('Bundle content is undefined');
+      throw new InvariantError('Bundle content is undefined');
     }
     writeFileSync(tempFile, bundleContent, 'utf-8');
 

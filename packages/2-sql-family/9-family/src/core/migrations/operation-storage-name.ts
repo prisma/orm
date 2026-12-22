@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 
 interface StorageDetails {
   readonly objectType: string;
@@ -21,7 +21,8 @@ function isStorageDetails(details: unknown): details is StorageDetails {
   );
 }
 
-function storageDetailsOf(operation: MigrationPlanOperation): StorageDetails | undefined {
+/** An operation's target details, when they name a stored object. */
+export function storageDetailsOf(operation: object): StorageDetails | undefined {
   const target: unknown = Reflect.get(operation, 'target');
   if (typeof target !== 'object' || target === null) return undefined;
   const details: unknown = Reflect.get(target, 'details');

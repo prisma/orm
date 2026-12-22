@@ -1,18 +1,19 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
 import { int4Column } from '@internal/adapter-postgres/column-types';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { field } from '@internal/sql-contract-ts/contract-builder';
 import type {
   CollectionMethodBody,
   CollectionMethodContribution,
+  CollectionMethodReceiver,
 } from '@internal/sql-relational-core/collection-methods';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
-import { collectionMethodTable } from '../src/collection-methods';
+import { collectionMethodTable, createCollectionMethods } from '../src/collection-methods';
 import { orm } from '../src/orm';
 import { compileSelect, compileSelectWithIncludes } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
@@ -349,5 +350,47 @@ describe('the ORM client', () => {
   it('accepts a context with no contributions', () => {
     const client = orm({ runtime, context: { ...context, collectionMethods: [] } });
     expect(Object.keys(client.public.User.using)).toEqual([]);
+  });
+});
+
+describe('a contributed method given undefined', () => {
+  it('a full-text search with an undefined query is refused through the collection, and nothing runs', () => {
+    const { plain, runtime } = createCollectionMethodsOrm();
+    const searchUsers = blindCast<
+      (query: unknown) => unknown,
+      'a JavaScript caller can pass undefined'
+    >(plain.User.using.users_search);
+
+    expect(() => searchUsers(undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call users_search on User: argument 0 is undefined',
+        meta: { model: 'User', method: 'users_search', argument: 0, problem: 'undefined-argument' },
+      }),
+    );
+    expect(runtime.executions).toHaveLength(0);
+  });
+
+  it('refuses an optional argument passed as undefined before the body runs, and passes one left out', () => {
+    const counts: number[] = [];
+    const receiver: CollectionMethodReceiver = { where: () => receiver, orderBy: () => receiver };
+    const body: CollectionMethodBody = (collection, ...args) => {
+      counts.push(args.length);
+      return collection;
+    };
+    const methods = blindCast<
+      Record<string, (...args: unknown[]) => unknown>,
+      'the test calls the method with the arguments a JavaScript caller can pass'
+    >(createCollectionMethods(receiver, { nearest: body }, 'Post'));
+
+    methods['nearest']?.([1, 2]);
+    expect(() => methods['nearest']?.([1, 2], undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { model: 'Post', method: 'nearest', argument: 1, problem: 'undefined-argument' },
+        fix: 'Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.nearest(value)), which matches more rows when there is no value.',
+      }),
+    );
+    expect(counts).toEqual([1]);
   });
 });

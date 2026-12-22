@@ -28,6 +28,7 @@ import {
   mysqlTimestampTemporalDescriptor,
   mysqlTimeTemporalDescriptor,
 } from '../core/date-time-codecs';
+import { mysqlDecimalBigNumberDescriptor } from '../core/decimal-bignumber-codec';
 import { mysqlDecimalDescriptor } from '../core/decimal-codec';
 import { mysqlJsonDescriptor } from '../core/json-codec';
 import { mysqlLongblobDescriptor } from '../core/longblob-codec';
@@ -42,6 +43,7 @@ const codecDescriptorMap = {
   bigintnumber: mysqlBigintNumberDescriptor,
   double: mysqlDoubleDescriptor,
   decimal: mysqlDecimalDescriptor,
+  'decimal-bignumber': mysqlDecimalBigNumberDescriptor,
   boolean: mysqlBooleanDescriptor,
   longblob: mysqlLongblobDescriptor,
   json: mysqlJsonDescriptor,

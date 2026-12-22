@@ -1,12 +1,9 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  collectTableSources,
-  type ProjectionItem,
-  type TableSource,
-} from '@internal/sql-relational-core/ast';
+import type { ProjectionItem, TableSource } from '@internal/sql-relational-core/ast';
+import { collectTableSources } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { TableStorageCoordinate } from '../table-scope';
 import { changedBy, storageOf, tableKey, type WriteKind } from './changed-by';
 import { type ColumnMapping, DataEdge, type Edge, type NodeId } from './edge';
@@ -83,7 +80,7 @@ export class Graph {
 
   #takeOver(replaced: NodeId, by: NodeId): void {
     if (this.#readersAt(replaced).length > 0) {
-      throw new InternalError(`node ${replaced} is replaced while a node still reads it`);
+      throw new InvariantError(`node ${replaced} is replaced while a node still reads it`);
     }
     if (this.#result === replaced) {
       this.#result = by;
@@ -167,7 +164,7 @@ export class Graph {
 
   #present(id: NodeId): NodeId {
     if (this.#nodes[id] === undefined) {
-      throw new InternalError(`node ${id} is not in the graph`);
+      throw new InvariantError(`node ${id} is not in the graph`);
     }
     return id;
   }

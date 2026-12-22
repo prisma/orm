@@ -6,6 +6,7 @@ import {
   isAuthoringTypeChoiceDescriptor,
   isAuthoringTypeConstructorDescriptor,
 } from '@internal/framework-components/authoring';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
 import postgresPackRef from '@internal/target-postgres/pack';
@@ -33,8 +34,10 @@ const rows: readonly (readonly [convenience: string, explicit: string])[] = [
   ['BigInt(storage: numeric)', 'NumericBigInt'],
   ['Float', 'Float8'],
   ['Float(storage: float4)', 'Float4'],
-  ['Decimal', 'NumericString'],
-  ['Decimal(precision: 10, scale: 2)', 'NumericString(10, 2)'],
+  ['Decimal', 'NumericBigNumber'],
+  ['Decimal(precision: 10, scale: 2)', 'NumericBigNumber(10, 2)'],
+  ['Decimal(as: string)', 'NumericString'],
+  ['Decimal(as: string, precision: 10, scale: 2)', 'NumericString(10, 2)'],
   ['String', 'Text'],
   ['String(storage: varchar)', 'Varchar'],
   ['String(storage: varchar, length: 12)', 'Varchar(12)'],
@@ -88,7 +91,7 @@ model Account {
   visits  Int2                 @default(0)
   balance Int8BigInt           @default(0)
   rank    Int8Number
-  price   NumericString(10, 2) @default(1.50)
+  price   NumericBigNumber(10, 2) @default(1.50)
   name    Text
   code    Code
   ratio   Float8
@@ -149,7 +152,7 @@ model Account {
     ['Int(storage: int8)', 'Argument \\"storage\\" of Int is int8; write one of: int4, int2.'],
     [
       'Decimal(10, 2)',
-      'type \\"Decimal\\" argument #1 is 10, but argument \\"storage\\" takes one of these names, written without quotes: numeric.',
+      'type \\"Decimal\\" argument #1 is 10, but argument \\"as\\" takes one of these names, written without quotes: bigNumber, string.',
     ],
   ])('refuses %s at the argument', async (written, message) => {
     await expect(readPsl(model(`value ${written}`))).rejects.toThrow(message);
@@ -164,6 +167,7 @@ async function emitWithWarnings(text: string) {
     writeFileSync(path, text);
     const warnings: ContractSourceDiagnostic[] = [];
     const result = await prismaContract(path, {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
@@ -180,34 +184,21 @@ async function emitWithWarnings(text: string) {
   }
 }
 
-describe('a renamed explicit type name', () => {
+describe('an explicit type name renamed during the release candidates', () => {
   it.each([
-    ['SmallInt', 'Int2'],
-    ['BigIntNumber', 'Int8Number'],
-    ['Numeric(10, 2)', 'NumericString(10, 2)'],
-    ['UnboundedInt', 'NumericBigInt'],
-    ['Real', 'Float4'],
-    ['VarChar(12)', 'Varchar(12)'],
-    ['VarBit(8)', 'Varbit(8)'],
-  ])(
-    '%s warns that it is deprecated, and emits the contract %s emits',
-    async (written, current) => {
-      const deprecated = await emitWithWarnings(model(`value ${written}`));
-      const replaced = await emitWithWarnings(model(`value ${current}`));
-      const name = written.replace(/\(.*$/, '');
-      const replacement = current.replace(/\(.*$/, '');
-
-      expect(deprecated.warnings).toEqual([
-        expect.objectContaining({
-          code: 'PSL_DEPRECATED_SCALAR_NAME',
-          message: `Scalar type "${name}" is deprecated and will be removed; use "${replacement}".`,
-          severity: 'warning',
-        }),
-      ]);
-      expect(replaced.warnings).toEqual([]);
-      expect(deprecated.contract).toEqual(replaced.contract);
-    },
-  );
+    'SmallInt',
+    'BigIntNumber',
+    'Numeric(10, 2)',
+    'UnboundedInt',
+    'Real',
+    'VarChar(12)',
+    'VarBit(8)',
+  ])('%s is refused as a type that does not exist', async (written) => {
+    const name = written.replace(/\(.*$/, '');
+    await expect(readPsl(model(`value ${written}`))).rejects.toThrow(
+      `"code":"PSL_UNRESOLVED_REFERENCE","message":"Cannot find type \\"${name}\\""`,
+    );
+  });
 });
 
 describe('a current type name', () => {
@@ -220,7 +211,7 @@ describe('a current type name', () => {
     .filter(([, member]) => writtenBare(member))
     .map(([name]) => name);
 
-  it('covers every convenience type and every renamed explicit type', () => {
+  it('covers every convenience type and every explicit type a row names', () => {
     expect(currentNames).toEqual(
       expect.arrayContaining([
         ...new Set(rows.flatMap((row) => row.map((written) => written.replace(/[([?].*$/, '')))),

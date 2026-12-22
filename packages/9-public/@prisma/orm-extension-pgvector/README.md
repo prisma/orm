@@ -1,21 +1,377 @@
 # @prisma/orm-extension-pgvector
 
-Embedding columns and vector similarity search for Prisma 8 on PostgreSQL, powered by [pgvector](https://github.com/pgvector/pgvector).
+Embedding columns and vector similarity search for Prisma 8 on PostgreSQL, powered by [pgvector](https://github.com/pgvector/pgvector): the `vector` type, pgvector's distances and functions, `avg` and `sum` over vectors, nearest-neighbour search with `<field>_nearest`, and the `hnsw` and `ivfflat` index types.
 
-```bash
-pnpm add @prisma/orm-extension-pgvector
-```
+> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 ## Entrypoints
 
 | Namespace | Surface |
 | --- | --- |
-| `/pack` | the extension pack an application composes into `extensions: [...]` — pure, no runtime imports |
+| `/control` | the control descriptor for `extensions` in `prisma.config.ts` |
+| `/runtime` | the runtime extension for the client's `extensions`, which registers the codec, the operations and `<field>_nearest` |
+| `/pack` | the extension pack a TypeScript contract lists in `extensions` — pure, no runtime imports |
 | `/column-types` | the `vector()` or `vector(n)` column author |
 | `/codec-types`, `/operation-types` | types emitted contracts reference |
-| `/runtime` | the runtime extension that registers the codec and operations |
-| `/control` | the control descriptor and baseline migration that install the server extension |
 
-## Responsibilities
+## Installation
 
-Variable or fixed-dimension vector storage and search: the `pg/vector@1` codec (`number[]` at runtime; in `contract.d.ts`, `Vector<N>` for `vector(n)` and `number[]` for `vector()`), similarity operations such as `cosineDistance`, and a baseline migration that runs `CREATE EXTENSION IF NOT EXISTS vector` when the pack is composed into an application.
+```bash
+pnpm add @prisma/orm-extension-pgvector
+```
+
+## Database Setup
+
+The package brings the `vector` type; it does not declare or create the `vector` PostgreSQL extension. Your contract declares it, for example `extension vector {}`.
+
+The database needs pgvector 0.7.0 or later: `l1Distance` (`<+>`), half precision (`halfvec`) and `binaryQuantize` arrived in 0.7.0.
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create the extension before the tables whose columns use its type, and `prisma db sign` and `prisma db verify` check it is installed where the contract says. Without the declaration, the first `CREATE TABLE` with a `vector` column fails with PostgreSQL's `type "vector" does not exist`, and the apply rolls back.
+
+Choose where the extension goes:
+
+- `extension vector {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension vector {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level instead.
+- `namespace unbound { extension vector {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, list the declaration in `entities`:
+
+```typescript
+import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+
+// entities: [extension('vector')]                              schema public
+// entities: [extension('vector', { namespace: 'extensions' })] schema extensions
+// entities: [extension('vector', { namespace: unbound })]      wherever the search path finds it
+```
+## Configuration
+
+Add the control descriptor to `extensions` in `prisma.config.ts`:
+
+```typescript
+import { definePrismaConfig } from 'prisma/config';
+import pgvector from '@prisma/orm-extension-pgvector/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgvector],
+  }),
+});
+```
+
+Register the runtime extension when you create the client. Without it the client has no `<field>_nearest` methods and no vector operations:
+
+```typescript
+import postgres from '@prisma/orm-postgres/runtime';
+import pgvector from '@prisma/orm-extension-pgvector/runtime';
+
+const db = postgres({ contract, url, extensions: [pgvector] });
+```
+
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `codec-types` and `operation-types`.
+
+## Usage
+
+### Contract Definition
+
+In a Prisma schema, a vector field is `pgvector.Vector(n)`, with `n` its dimension:
+
+```prisma
+extension vector {}
+
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+  @@map("item")
+}
+```
+
+`pgvector.Vector(length: 3)` is the same. `pgvector.Vector` with no dimension is the PostgreSQL type `vector`, which holds vectors of different lengths.
+
+In a TypeScript contract, register the pack in `extensions`:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgvector from '@prisma/orm-extension-pgvector/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pgvector },
+  },
+  ({ field, model, type }) => ({
+    entities: [extension('vector')],
+    models: {
+      Item: model('Item', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          embedding: field.column(type.pgvector.Vector(3)),
+        },
+      }).sql({ table: 'item' }),
+    },
+  }),
+);
+```
+
+A `vector(n)` field reads as `Vector<n>`, a `number[]` typed with its length; a `vector()` field reads as `number[]`. The codec checks that a `vector(n)` value has exactly n finite numbers and a `vector()` value 1 to 16,000. PostgreSQL's distance operators require two vectors of equal length.
+
+### Query Usage
+
+Each operation is a method of a vector field in the ORM client, and a function of `fns`. In the query builder `fns` is the second argument of a callback, `(f, fns) => …`; in an ORM `where` or `orderBy` callback it is a property of the second argument, `(p, { fns }) => …`. [Operations](#operations) lists them.
+
+In the query builder:
+
+```typescript
+const plan = db.sql.public.item
+  .select('id')
+  .select('distance', (f, fns) => fns.l2Distance(f.embedding, queryVector))
+  .orderBy((f, fns) => fns.l2Distance(f.embedding, queryVector), { direction: 'asc' })
+  .limit(10)
+  .build();
+const rows = await db.query(plan);
+```
+
+In the ORM client:
+
+```typescript
+await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
+await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(1)).select('id').all();
+```
+
+In the ORM client the result of a field method offers only comparisons and ordering (`lt`, `gt`, `asc`, `desc` and the rest). To pass one operation's result to another, use the `fns` the callback receives, and compare with `fns.lt` and the other comparisons of `fns`:
+
+```typescript
+await db.orm.public.Item.where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), queryVector), 1)).select('id').all();
+```
+
+To select an operation's value, use the query builder.
+
+### Nearest-neighbour search in the ORM
+
+The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest`. It orders the rows by distance to the vector, nearest first. The distance is cosine distance unless the options name another:
+
+```typescript
+const db = postgres({ contract, extensions: [pgvector] });
+
+await db.orm.public.Item.using.embedding_nearest(queryVector, 0.5).limit(10).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l2', maxDistance: 2 }).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l1', precision: 'half' }).all();
+```
+
+The second argument is a maximum distance, or an object with these options:
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `distance` | `'cosine'` (the default), `'l2'`, `'innerProduct'`, `'l1'` | The distance to order by. `'innerProduct'` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. |
+| `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
+| `precision` | `'half'` | Compare at half precision, which lets Postgres use a matching `halfvec` index when there is one (see [Half precision](#half-precision)). |
+
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders. Rows whose vector is null come back last, but only when Postgres does not use a vector index: pgvector does not index null vectors, so a search through the index leaves those rows out. To get the same rows either way, filter them out: `where((p) => p.embedding.isNotNull())`. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN`, not a number, or negative for any distance but `'innerProduct'`, throws the same code with `problem: 'option-invalid'`.
+- The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
+- The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
+- The query binds the vector once, for both the order and the filter.
+
+## Indexes
+
+The package registers two index types, `hnsw` and `ivfflat`, for pgvector's approximate nearest-neighbour indexes. Each needs an operator class, such as `vector_cosine_ops`, and an index over a list of fields cannot name one. So you write the index as an expression index: the expression is everything between the parentheses of `CREATE INDEX`, the column and its operator class.
+
+In a Prisma schema:
+
+```prisma
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "ivfflat", options: { lists: "4" }, name: "item_ivfflat_cosine")
+  @@map("item")
+}
+```
+
+In a TypeScript contract:
+
+```typescript
+constraints.index({
+  expression: sql`"embedding" vector_cosine_ops`,
+  type: 'hnsw',
+  options: { m: 16, ef_construction: 64 },
+  name: 'item_embedding_cosine',
+})
+```
+
+`db init` and `db update` create the index directly. With migrations, `prisma migration plan` writes a migration that creates it, and `db migrate` applies that migration. Once the index exists, planning the same contract again changes nothing.
+
+### Options
+
+| Type | Option | Allowed values |
+| --- | --- | --- |
+| `hnsw` | `m` | 2 to 100 |
+| `hnsw` | `ef_construction` | 4 to 1000 |
+| `ivfflat` | `lists` | 1 to 32768 |
+
+Each option is a whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. A value out of range, or an option the type does not have, is refused when the contract is built. Leave an option out to use pgvector's default. pgvector also requires `ef_construction` to be at least twice `m`; Postgres checks that when it creates the index.
+
+### Pick the operator class of the distance you query
+
+Postgres uses the index only for a query that orders by the distance of its operator class, ascending, with a `LIMIT`. Each distance of this package, and each `distance` of `<field>_nearest`, has its operator class:
+
+| Operation | `_nearest` distance | Operator | Operator class | Half-precision operator class | `hnsw` | `ivfflat` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `cosineDistance`, `cosineSimilarity` | `'cosine'` | `<=>` | `vector_cosine_ops` | `halfvec_cosine_ops` | yes | yes |
+| `l2Distance` | `'l2'` | `<->` | `vector_l2_ops` | `halfvec_l2_ops` | yes | yes |
+| `negativeInnerProduct`, `innerProduct` | `'innerProduct'` | `<#>` | `vector_ip_ops` | `halfvec_ip_ops` | yes | yes |
+| `l1Distance` | `'l1'` | `<+>` | `vector_l1_ops` | `halfvec_l1_ops` | yes | no |
+
+An index serves an ascending order of the operator's value. `cosineSimilarity` and `innerProduct` order the other way, so order by `cosineDistance` ascending or `negativeInnerProduct` ascending when you want the index; `<field>_nearest` does that for you.
+
+On a small table Postgres may still choose to read the whole table, because that is cheaper.
+
+### Half precision
+
+A `halfvec` index stores each dimension in 2 bytes instead of 4, so it is half the size, and it can index up to 4,000 dimensions where a `vector` index stops at 2,000. Declare it on the column cast to `halfvec` with the column's dimension:
+
+```prisma
+@@index(expression: sql`("embedding"::halfvec(3)) halfvec_cosine_ops`, type: "hnsw", name: "item_half_cosine")
+```
+
+Then query with `{ precision: 'half' }`, on a distance or on `<field>_nearest`. It casts both vectors to `halfvec(n)`, with `n` the column's dimension, which is the expression the index covers:
+
+```typescript
+fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
+// (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))
+```
+
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, when the first vector is a column declared as `vector()`, the result of `subvector`, whose length depends on the data, or a plain array. So write the column first: `fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })`.
+
+### What to know about this form
+
+- **Use `name:`, not `map:`.** The stored name is the `name:` with a hash of the index definition added, such as `item_embedding_cosine_cf62a0a1`. With `map:`, the schema check after the migration fails and the migration rolls back: Postgres stores the operator class on a plain column, and Prisma reads the index back without it, so it never matches the expression.
+- **The expression names the database column, quoted.** Write `"embedding"`, the column's name in the database (after `@map`), not the field's name. Renaming the column means editing the expression by hand. In TypeScript you can avoid that: an expression rendered from the field follows the column's name (see below).
+- **`db verify` does not compare the expression of an index declared with `name:`.** The hash at the end of its name covers the expression, so a change in the contract, other than to the amount of whitespace, gives a new name and a rebuild. A change made by hand to the expression in the database is not detected. The index's type and options are still compared.
+- **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails with `MIGRATION.EXECUTION_FAILED`, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
+- **This is the current form.** A way to give an index column its own operator class is planned, and will come with upgrade instructions from this form.
+
+In TypeScript, an expression can be rendered from the fields it covers, so it always names the right column, here `item_embedding` if the field is mapped to it:
+
+```typescript
+constraints.index({
+  expression: {
+    fields: [cols.embedding],
+    render: ([column]) => `"${column?.name}" vector_l2_ops`,
+  },
+  type: 'ivfflat',
+  options: { lists: 100 },
+  name: 'item_embedding_l2',
+})
+```
+
+For `lists`, pgvector suggests the number of rows divided by 1000, up to a million rows. The small values in these examples suit only a test table.
+
+### Adopting an existing index
+
+`prisma contract infer` writes an existing HNSW or IVFFlat index without its operator class:
+
+```prisma
+@@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
+```
+
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`. What happens next depends on who created the index:
+
+- **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
+
+  ```prisma
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  ```
+
+  That gives the same name, so nothing is rebuilt and the next plan is empty.
+- **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` compares the contract with the database, so it drops the old index and creates the new one, once. `prisma migration plan` compares two contracts and does not read the database, so its migration drops the old index only if the contract it starts from records that index, as the inferred contract does. `db init` only adds. Where the old index is left in place, drop it yourself.
+
+  Building the new index reads the whole table, and `CREATE INDEX` blocks writes to the table until it finishes. An HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`). On a busy table, create the index yourself first with `CREATE INDEX CONCURRENTLY` under the name Prisma would give it (the `name:` with its hash, which the plan shows), and the migration then has nothing to build.
+
+## Types
+
+### Codec Types
+
+The extension provides:
+
+- `CodecTypes` mapping the `pg/vector@1` type ID to `number[]` (runtime representation)
+- `Vector<N>` type for dimensioned vector typing in emitted `contract.d.ts` and schema result types when the contract includes dimension metadata
+
+```typescript
+import type { CodecTypes, Vector } from '@prisma/orm-extension-pgvector/codec-types';
+
+// CodecTypes['pg/vector@1']['output'] = number[]
+// Vector<1536> is a branded number[] type used for dimensioned typing
+```
+
+### Operation Types
+
+The `/operation-types` entry exports `QueryOperationTypes`, which emitted contracts name, and `VectorDistanceOptions`, the options of a distance. The `/runtime` entry exports `NearestOptions`, the options of `<field>_nearest`, and `NearestDistance`, the distances it accepts, for code that builds those options.
+
+## Operations
+
+Every operation is a method of a vector field (`p.embedding.l2Distance(v)`) and a function of `fns` (`fns.l2Distance(f.embedding, v)`). In the examples `v` is a vector of the field's length.
+
+### Distances
+
+Each returns a `number` and takes `{ precision: 'half' }` as an optional last argument (see [Half precision](#half-precision)).
+
+| Operation | SQL | Meaning | ORM client |
+| --- | --- | --- | --- |
+| `cosineDistance(v)` | `a <=> b` | Cosine distance, from 0 to 2. | `orderBy((p) => p.embedding.cosineDistance(v).asc())` |
+| `cosineSimilarity(v)` | `1 - (a <=> b)` | Cosine similarity, from -1 to 1. | `orderBy((p) => p.embedding.cosineSimilarity(v).desc())` |
+| `l2Distance(v)` | `a <-> b` | Euclidean distance. | `orderBy((p) => p.embedding.l2Distance(v).asc())` |
+| `negativeInnerProduct(v)` | `a <#> b` | The inner product, negated: the value pgvector orders by and indexes. | `orderBy((p) => p.embedding.negativeInnerProduct(v).asc())` |
+| `innerProduct(v)` | `(a <#> b) * -1` | The inner product. | `orderBy((p) => p.embedding.innerProduct(v).desc())` |
+| `l1Distance(v)` | `a <+> b` | Taxicab distance. | `orderBy((p) => p.embedding.l1Distance(v).asc())` |
+
+At half precision:
+
+```typescript
+await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector, { precision: 'half' }).desc()).select('id').all();
+```
+
+### Functions
+
+| Operation | SQL | Returns | ORM client |
+| --- | --- | --- | --- |
+| `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. | `where((p) => p.embedding.vectorDims().eq(3))` |
+| `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. | `where((p) => p.embedding.vectorNorm().gt(1))` |
+| `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. | `where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), v), 1))` |
+| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, or fewer when the range runs past the end, a `number[]`. | `orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc())` |
+| `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. | `where((p) => p.embedding.binaryQuantize().eq('110'))` |
+
+In the query builder:
+
+```typescript
+const plan = db.sql.public.item
+  .select('dims', (f, fns) => fns.vectorDims(f.embedding))
+  .select('normalized', (f, fns) => fns.l2Normalize(f.embedding))
+  .select('tail', (f, fns) => fns.subvector(f.embedding, 2, 2))
+  .select('bits', (f, fns) => fns.binaryQuantize(f.embedding))
+  .build();
+```
+
+### Aggregates
+
+`avg` and `sum` over a vector field are the element-wise mean and sum, a `number[]`, or `null` over no rows:
+
+```typescript
+await db.orm.public.Item.aggregate((aggregate) => ({
+  mean: aggregate.avg('embedding'),
+  total: aggregate.sum('embedding'),
+}));
+```
+
+In the query builder they are `fns.avg(f.embedding)` and `fns.sum(f.embedding)`.
+
+### Not covered
+
+- `halfvec`, `sparsevec` and `bit` columns, and Hamming and Jaccard distances on `bit`. A distance has one name on one column type, so these need a change to how packages declare operations.
+- Session settings such as `hnsw.ef_search` and `ivfflat.probes`. Set them with raw SQL in a transaction, for example `SET LOCAL hnsw.ef_search = 100`.

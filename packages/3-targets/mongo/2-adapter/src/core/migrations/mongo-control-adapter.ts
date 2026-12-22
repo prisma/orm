@@ -1,18 +1,26 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { withMarkerReadErrorHandling } from '@internal/errors/execution';
+import { createHash } from 'node:crypto';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
+import {
+  errorDatabasePoliciesReadFailed,
+  withLedgerReadErrorHandling,
+  withSignatureReadErrorHandling,
+} from '@internal/errors/execution';
+import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
 import type {
+  LedgerEntryInsert,
   MongoControlAdapter,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
+  type ContractSignatureInsert,
   type ControlDriverInstance,
+  compareDatabasePolicies,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
-  DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
-  type MarkerDestination,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -30,22 +38,34 @@ import {
   MongoExprFilter,
   type MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
-import { expr, fn } from '@internal/mongo-query-builder';
+import { fn } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
-import type { MongoValue } from '@internal/mongo-value';
+import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
+import {
+  PRISMA_COLLECTION_NAMES,
+  PRISMA_COLLECTIONS_LOCATIONS,
+  PRISMA_CONFIG_DOCUMENT_ID,
+} from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import type { Document } from 'mongodb';
+import { isStructuredError } from '@internal/utils/structured-error';
+import { type Document, MongoServerError, ObjectId } from 'mongodb';
 import { createMongoAdapter } from '../../mongo-adapter';
 import { describeReceivedValue, mongoAdapterError } from '../errors';
 import { introspectSchema } from '../introspect-schema';
+import type {
+  ConfigDocShape,
+  LedgerDocShape,
+  SignatureDocShape,
+} from '../prisma-collection-documents';
+import { ensurePrismaContractSpaceNotBehind } from '../prisma-collections-state';
 import {
+  MONGO_DATABASE_CONFIG_LOCATION,
   MONGO_LEDGER_COLLECTION,
-  MONGO_MARKER_COLLECTION,
-  parseMongoMarkerDocSafely,
-} from '../marker-ledger';
-import { MARKER_LEDGER_COLLECTION, type MarkerLedgerDocShape } from '../marker-ledger-collection';
+  MONGO_SIGNATURE_COLLECTION,
+  parseMongoSignatureDocSafely,
+} from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, isMongoControlDriver, requireMongoControlDriver } from './mongo-control-driver';
 
@@ -54,7 +74,13 @@ function policiesDocument(policies: DatabasePolicies): MongoValue {
   return { change: stored.change, dataProtection: { ...stored.dataProtection } };
 }
 
-const POLICIES_PATH = `meta.${DATABASE_POLICIES_META_KEY}`;
+const POLICIES_PATH = 'policies';
+
+const DUPLICATE_KEY = 11000;
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return error instanceof MongoServerError && error.code === DUPLICATE_KEY;
+}
 
 function typeOf(path: string): MongoAggExpr {
   return MongoAggOperator.of('$type', MongoAggFieldRef.of(path));
@@ -62,7 +88,7 @@ function typeOf(path: string): MongoAggExpr {
 
 /**
  * Holds while `path` is missing, or is an object carrying no key outside `keys`: the framework parser
- * rejects any other key, so a marker with one does not hold the checked policies.
+ * rejects any other key, so a signature with one does not hold the checked policies.
  */
 function missingOrObjectOf(path: string, keys: readonly string[]): MongoAggExpr {
   const keysAtPath = MongoAggMap.of(
@@ -97,7 +123,7 @@ function sameStrategies(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * An aggregation predicate that holds while the marker's `meta.policies` reads as `checkedPolicies`,
+ * An aggregation predicate that holds while the config document's `policies` reads as `checkedPolicies`,
  * however it is stored. It follows the framework parser and its defaults: no key outside
  * {@link DATABASE_POLICIES_KEYS} and {@link DATA_PROTECTION_KEYS}, `change` compared as a set, each
  * data protection setting by value, and an absent setting matching only its default.
@@ -129,20 +155,24 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 }
 
 /**
- * Mongo control adapter for control-plane operations like introspection
- * and marker-ledger CAS. Implements the family-level `MongoControlAdapter`
- * SPI. Every marker/ledger operation builds a canonical command inline via
- * the contract-free fluent builder and dispatches it through the family
- * adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the
- * Mongo wire transport (`driver.execute(wireCommand)`) — the same route SQL
- * marker/ledger ops take through `adapter.lower()` → `driver.query()`.
+ * Mongo control adapter for control-plane operations like introspection and the reads and writes of Prisma's own collections. Implements the family-level `MongoControlAdapter` SPI. Every read and write of a document builds a canonical command inline via the contract-free fluent builder and dispatches it through the family adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the Mongo wire transport (`driver.execute(wireCommand)`), the same route SQL signature and ledger operations take through `adapter.lower()` → `driver.query()`. Listing collections, which the builder has no command for, goes to the driver's database directly, as introspection does.
  */
+/** The `_id` of a ledger entry, the same for every write of the same migration from the same starting point after the same ledger entry. */
+function ledgerEntryId(parts: readonly string[]): ObjectId {
+  return new ObjectId(createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 24));
+}
+
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
-  readonly markerLocation = MONGO_MARKER_COLLECTION;
+  readonly signatureLocation: string = MONGO_SIGNATURE_COLLECTION;
+  readonly databaseConfigLocation: string = MONGO_DATABASE_CONFIG_LOCATION;
   readonly #adapter: MongoAdapter;
-  readonly #markerLedgerCollection = collection<MarkerLedgerDocShape>(MARKER_LEDGER_COLLECTION);
+  readonly #signatures = collection<SignatureDocShape>(PRISMA_COLLECTION_NAMES.signatures);
+  readonly #config = collection<ConfigDocShape>(PRISMA_COLLECTION_NAMES.config);
+  readonly #ledger = collection<LedgerDocShape>(PRISMA_COLLECTION_NAMES.ledger);
+  /** When this adapter last wrote a ledger entry: each entry it writes is later, so entries one run writes keep their order when the ledger is read by time. */
+  #lastAppliedAt = 0;
 
   constructor(codecs?: MongoCodecRegistry) {
     this.#adapter = createMongoAdapter(codecs);
@@ -153,7 +183,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     command: AnyMongoCommand,
   ): Promise<Document[]> {
     const plan: MongoQueryPlan = {
-      collection: MARKER_LEDGER_COLLECTION,
+      collection: command.collection,
       command,
       meta: { target: 'mongo', targetFamily: 'mongo', storageHash: '', lane: 'control' },
     };
@@ -202,88 +232,128 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return MongoAggOperator.of('$sortArray', { input: merged.node, sortBy: MongoAggLiteral.of(1) });
   }
 
-  async readMarker(
+  async missingPrismaCollections(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<readonly string[]> {
+    const names = Object.values(PRISMA_COLLECTION_NAMES);
+    const listed = await extractDb(driver)
+      .listCollections({ name: { $in: names } }, { nameOnly: true })
+      .toArray();
+    const present = new Set(listed.map(({ name }) => name));
+    return names.filter((name) => !present.has(name));
+  }
+
+  async readSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-  ): Promise<ContractMarkerRecord | null> {
-    const markerContext = { space, markerLocation: MONGO_MARKER_COLLECTION };
-    const docs = await withMarkerReadErrorHandling(
-      () =>
-        this.#execute(
+  ): Promise<ContractSignatureRecord | null> {
+    const docs = await withSignatureReadErrorHandling(
+      async () => {
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
+        return this.#execute(
           driver,
-          this.#markerLedgerCollection
+          this.#signatures
             .aggregate()
             .match((f) => f._id.eq(space))
-            .match((f) => f.space.eq(space))
             .limit(1)
             .build(),
-        ),
-      markerContext,
+        );
+      },
+      { space, signatureLocation: MONGO_SIGNATURE_COLLECTION },
     );
     const doc = docs[0];
     if (!doc) return null;
-    return parseMongoMarkerDocSafely(doc, space);
+    return parseMongoSignatureDocSafely(doc, space);
   }
 
-  async readAllMarkers(
+  async readDatabaseConfig(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    const markerContext = { space: APP_SPACE_ID, markerLocation: MONGO_MARKER_COLLECTION };
-    const docs = await withMarkerReadErrorHandling(
-      () =>
-        this.#execute(
+  ): Promise<DatabaseConfigRecord> {
+    try {
+      await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
+      const [doc] = await this.#readConfig(driver);
+      return { policies: doc?.['policies'] };
+    } catch (error) {
+      if (isStructuredError(error)) throw error;
+      throw errorDatabasePoliciesReadFailed({
+        why: error instanceof Error ? error.message : String(error),
+        databaseConfigLocation: MONGO_DATABASE_CONFIG_LOCATION,
+        cause: error,
+      });
+    }
+  }
+
+  #readConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<Document[]> {
+    return this.#execute(
+      driver,
+      this.#config
+        .aggregate()
+        .match((f) => f._id.eq(PRISMA_CONFIG_DOCUMENT_ID))
+        .limit(1)
+        .build(),
+    );
+  }
+
+  async readAllSignatures(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    const docs = await withSignatureReadErrorHandling(
+      async () => {
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
+        return this.#execute(
           driver,
-          this.#markerLedgerCollection
+          this.#signatures
             .aggregate()
             .match((f) => f._id.type('string'))
-            .match((f) => f.space.type('string'))
-            .match((f) => expr(fn.eq(f._id, f.space)))
             .build(),
-        ),
-      markerContext,
+        );
+      },
+      { space: APP_SPACE_ID, signatureLocation: MONGO_SIGNATURE_COLLECTION },
     );
-    const out = new Map<string, ContractMarkerRecord>();
+    const out = new Map<string, ContractSignatureRecord>();
     for (const doc of docs) {
-      const space = doc['space'];
-      /* v8 ignore next -- @preserve type-narrowing guard: the $match stage above filters on `space: { $type: 'string' }`, so this branch is unreachable at runtime. The check exists so the `out.set(space, ...)` call below can accept `string`. */
-      if (typeof space !== 'string') continue;
-      out.set(space, parseMongoMarkerDocSafely(doc, space));
+      const space = String(doc['_id']);
+      out.set(space, parseMongoSignatureDocSafely(doc, space));
     }
     return out;
   }
 
-  async initMarker(
+  async initSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    destination: MarkerDestination,
-  ): Promise<void> {
-    const { databasePolicies } = destination;
+    destination: ContractSignatureInsert,
+  ): Promise<boolean> {
     const document: Record<string, MongoValue> = {
       _id: space,
-      space,
       storageHash: destination.storageHash,
       profileHash: destination.profileHash,
-      contractJson: null,
-      canonicalVersion: null,
-      updatedAt: new Date(),
-      appTag: null,
-      meta:
-        databasePolicies === undefined
-          ? {}
-          : { [DATABASE_POLICIES_META_KEY]: policiesDocument(databasePolicies) },
       invariants: [...(destination.invariants ?? [])],
+      updatedAt: new Date(),
     };
-    await this.#execute(driver, this.#markerLedgerCollection.insertOne(document));
+    const missing = await this.missingPrismaCollections(driver);
+    if (missing.length > 0) {
+      throw errorPrismaCollectionsMissing({
+        missing,
+        locations: PRISMA_COLLECTIONS_LOCATIONS,
+        signatureLocation: this.signatureLocation,
+      });
+    }
+    try {
+      await this.#execute(driver, this.#signatures.insertOne(document));
+      return true;
+    } catch (error) {
+      if (isDuplicateKeyError(error)) return false;
+      throw error;
+    }
   }
 
-  async updateMarker(
+  async updateSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    expectedFrom: string,
-    destination: MarkerDestination,
-    checkedPolicies?: DatabasePolicies,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
+    destination: ContractSignatureInsert,
   ): Promise<boolean> {
-    const { invariants, databasePolicies } = destination;
+    const { invariants } = destination;
     const fields: Record<string, MongoAggExpr> = {
       storageHash: MongoAggLiteral.of(destination.storageHash),
       profileHash: MongoAggLiteral.of(destination.profileHash),
@@ -292,72 +362,159 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         'invariants',
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
-      ...ifDefined(
-        POLICIES_PATH,
-        databasePolicies === undefined
-          ? undefined
-          : MongoAggLiteral.of(policiesDocument(databasePolicies)),
-      ),
     };
-    const atExpectedHash = this.#markerLedgerCollection
+    const { profileHash } = expected;
+    const atExpected = this.#signatures
       .match((f) => f._id.eq(space))
-      .match((f) => f.space.eq(space))
-      .match((f) => f.storageHash.eq(expectedFrom));
-    const guarded =
-      checkedPolicies === undefined
-        ? atExpectedHash
-        : atExpectedHash.match(() => MongoExprFilter.of(policiesHoldExpr(checkedPolicies)));
+      .match((f) => f.storageHash.eq(expected.storageHash));
     const docs = await this.#execute(
       driver,
-      guarded.findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
+      (profileHash === undefined
+        ? atExpected
+        : atExpected.match((f) => f.profileHash.eq(profileHash))
+      ).findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
     );
     return docs.length > 0;
   }
 
-  async writeLedgerEntry(
+  async deleteSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    entry: {
-      readonly edgeId: string;
-      readonly from: string;
-      readonly to: string;
-      readonly migrationName: string;
-      readonly migrationHash: string;
-      readonly operations: readonly unknown[];
-    },
+    storageHash: string,
+  ): Promise<boolean> {
+    const [result] = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match((f) => f.storageHash.eq(storageHash))
+        .deleteOne(),
+    );
+    return result?.['deletedCount'] === 1;
+  }
+
+  async recordDatabasePolicies(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    policies: DatabasePolicies,
+    checkedPolicies: DatabasePolicies | undefined,
+  ): Promise<boolean> {
+    const stored = MongoAggLiteral.of(policiesDocument(policies));
+    const atConfig = this.#config.match((f) => f._id.eq(PRISMA_CONFIG_DOCUMENT_ID));
+    if (checkedPolicies === undefined) {
+      await this.#execute(
+        driver,
+        atConfig.findOneAndUpdate((f) => [f.stage.set({ [POLICIES_PATH]: stored })], {
+          upsert: true,
+        }),
+      );
+      return true;
+    }
+    const swapped = await this.#execute(
+      driver,
+      atConfig
+        .match(() => MongoExprFilter.of(policiesHoldExpr(checkedPolicies)))
+        .findOneAndUpdate((f) => [f.stage.set({ [POLICIES_PATH]: stored })], { upsert: false }),
+    );
+    if (swapped.length > 0) return true;
+    if ((await this.#readConfig(driver)).length > 0) return false;
+    if (compareDatabasePolicies({ policies: undefined }, checkedPolicies).kind !== 'held') {
+      return false;
+    }
+    try {
+      await this.#execute(
+        driver,
+        this.#config.insertOne({
+          _id: PRISMA_CONFIG_DOCUMENT_ID,
+          policies: policiesDocument(policies),
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (isDuplicateKeyError(error)) return false;
+      throw error;
+    }
+  }
+
+  async writeLedgerEntries(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    startedFrom: string | null,
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void> {
-    const document: Record<string, MongoValue> = {
-      type: 'ledger',
-      space,
-      edgeId: entry.edgeId,
-      from: entry.from,
-      to: entry.to,
-      migrationName: entry.migrationName,
-      migrationHash: entry.migrationHash,
-      operations: blindCast<ReadonlyArray<MongoValue>, 'ledger operation docs are BSON values'>(
-        entry.operations,
-      ),
-      appliedAt: new Date(),
-    };
-    await this.#execute(driver, this.#markerLedgerCollection.insertOne(document));
+    const reachedStart = await this.#latestLedgerEntryReaching(driver, space, startedFrom);
+    for (const entry of entries) {
+      const document: Record<string, MongoValue> = {
+        _id: MongoParamRef.of(
+          ledgerEntryId([
+            space,
+            reachedStart,
+            startedFrom ?? 'none',
+            entry.from,
+            entry.to,
+            entry.migrationHash,
+          ]),
+        ),
+        space,
+        from: entry.from,
+        to: entry.to,
+        migrationName: entry.migrationName,
+        migrationHash: entry.migrationHash,
+        operations: blindCast<ReadonlyArray<MongoValue>, 'ledger operation docs are BSON values'>(
+          entry.operations,
+        ),
+        appliedAt: this.#nextAppliedAt(),
+      };
+      try {
+        await this.#execute(driver, this.#ledger.insertOne(document));
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+    }
+  }
+
+  /** The `_id` of the latest ledger entry of `space` that arrives at `storageHash` from elsewhere, or `none`: the entry that recorded reaching where a run starts, which a later run from the same signature finds again. A self-edge's entry starts where it ends, so it is not an arrival: a run retried after its self-edge's signature write failed finds the same arrival as before. */
+  async #latestLedgerEntryReaching(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    storageHash: string | null,
+  ): Promise<string> {
+    if (storageHash === null) return 'none';
+    const [latest] = await this.#execute(
+      driver,
+      this.#ledger
+        .aggregate()
+        .match((f) => f.space.eq(space))
+        .match((f) => f.to.eq(storageHash))
+        .match((f) => f.from.ne(storageHash))
+        .sort({ appliedAt: -1, _id: -1 })
+        .limit(1)
+        .build(),
+    );
+    return latest === undefined ? 'none' : String(latest['_id']);
+  }
+
+  #nextAppliedAt(): Date {
+    this.#lastAppliedAt = Math.max(Date.now(), this.#lastAppliedAt + 1);
+    return new Date(this.#lastAppliedAt);
   }
 
   async readLedger(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', markerLocation: MONGO_LEDGER_COLLECTION };
-    const chain = this.#markerLedgerCollection.aggregate().match((f) => f.type.eq('ledger'));
+    const chain = this.#ledger.aggregate();
     const command =
       space === undefined
-        ? chain.sort({ _id: 1 }).build()
+        ? chain.sort({ appliedAt: 1, _id: 1 }).build()
         : chain
             .match((f) => f.space.eq(space))
-            .sort({ _id: 1 })
+            .sort({ appliedAt: 1, _id: 1 })
             .build();
-    const docs = await withMarkerReadErrorHandling(
-      () => this.#execute(driver, command),
-      ledgerContext,
+    const docs = await withLedgerReadErrorHandling(
+      async () => {
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
+        return this.#execute(driver, command);
+      },
+      { space, ledgerLocation: MONGO_LEDGER_COLLECTION },
     );
 
     const entries: LedgerEntryRecord[] = [];
@@ -411,13 +568,22 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       adapter: this.#adapter,
       driver: controlDriver,
       executeDdl: (command) => this.executeDdl(controlDriver, command),
-      markerOps: {
-        markerLocation: this.markerLocation,
-        readMarker: (space) => this.readMarker(controlDriver, space),
-        initMarker: (space, destination) => this.initMarker(controlDriver, space, destination),
-        updateMarker: (space, expectedFrom, destination, checkedPolicies) =>
-          this.updateMarker(controlDriver, space, expectedFrom, destination, checkedPolicies),
-        writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
+      prismaCollectionOps: {
+        signatureLocation: this.signatureLocation,
+        databaseConfigLocation: this.databaseConfigLocation,
+        missingPrismaCollections: () => this.missingPrismaCollections(controlDriver),
+        readSignature: (space) => this.readSignature(controlDriver, space),
+        readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
+        initSignature: (space, destination) =>
+          this.initSignature(controlDriver, space, destination),
+        updateSignature: (space, expected, destination) =>
+          this.updateSignature(controlDriver, space, expected, destination),
+        deleteSignature: (space, storageHash) =>
+          this.deleteSignature(controlDriver, space, storageHash),
+        recordDatabasePolicies: (policies, checkedPolicies) =>
+          this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
+        writeLedgerEntries: (space, startedFrom, entries) =>
+          this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
       },
       introspectSchema: () => this.introspectSchema(controlDriver),
     };

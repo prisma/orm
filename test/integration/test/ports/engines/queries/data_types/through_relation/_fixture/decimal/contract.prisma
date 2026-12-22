@@ -9,6 +9,6 @@ model Child {
   childId Int @id
   parentId Int?
   parent Parent? @relation(fields: [parentId], references: [id])
-  dec Decimal
+  dec Decimal(as: string)
   @@map("child")
 }

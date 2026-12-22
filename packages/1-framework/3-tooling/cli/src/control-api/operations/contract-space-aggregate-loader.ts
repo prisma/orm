@@ -6,25 +6,36 @@ import type {
   MigrationAccessChange,
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
-import { createControlStack } from '@internal/framework-components/control';
+import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import type {
   ContractSpaceAggregate,
   DeclaredExtensionEntry,
   IntegrityQueryOptions,
   IntegrityViolation,
-} from '@internal/migration-tools/aggregate';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
+import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { CliStructuredError } from '../../utils/cli-errors';
+import { join, relative } from 'pathe';
+import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
+import {
+  byLeftoverExtensionKind,
+  configuredExtensionIdsOf,
+  leftoverExtensionClause,
+} from '../../utils/leftover-extension';
+import { migrationTsKeepsItsHash } from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
-import { errorFromCaught } from './caught-errors';
+import { errorFromCaught, formatVersionFailure } from './caught-errors';
 
 const CONTRACT_SPACES_DOCS_URL = 'https://pris.ly/contract-spaces';
 
@@ -112,14 +123,29 @@ function layoutFix(
     { kind: 'orphanSpaceDir' | 'declaredButUnmigrated' }
   >[],
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
 ): string {
   const spaceDir = `\`${migrationsDir}/<space>/\``;
+  const orphans = layout.filter((v) => v.kind === 'orphanSpaceDir');
+  const pinned = orphans.filter((v) => isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const other = orphans.filter((v) => !isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const folders = (spaces: readonly { readonly spaceId: string }[]) =>
+    spaces.map(({ spaceId }) => `\`${migrationsDir}/${spaceId}/\``).join(', ');
   return [
     layout.some((v) => v.kind === 'declaredButUnmigrated')
-      ? `Run \`prisma contract emit\` or \`prisma migration plan\` to write the pinned files of each declared extension pack under ${spaceDir}.`
+      ? `Run \`{bin} contract emit\` to write the pinned files of each declared extension pack under ${spaceDir}.`
       : [],
-    layout.some((v) => v.kind === 'orphanSpaceDir')
-      ? `For a directory no extension declares, declare its extension in \`extensions\` or remove ${spaceDir}.`
+    byLeftoverExtensionKind(pinned, ({ spaceId }) => spaceId, configuredExtensionIds).map(
+      ({ kind, items }) => {
+        const one = items.length === 1;
+        const names = items.map(({ spaceId }) => `"${spaceId}"`).join(', ');
+        return kind === 'removed'
+          ? `${folders(items)} ${one ? 'belongs to an extension that is' : 'belong to extensions that are'} no longer in \`extensions\` (${names}). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back.`
+          : `${folders(items)} ${one ? 'was' : 'were'} written by \`{bin} contract emit\` for ${one ? 'extension' : 'extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. Run \`{bin} contract emit\` in your project to delete ${one ? 'it' : 'them'}, and commit the deletion.`;
+      },
+    ),
+    other.length > 0
+      ? `${folders(other)} ${other.length === 1 ? 'is' : 'are'} not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move ${other.length === 1 ? 'it' : 'them'} out of \`${migrationsDir}/\`.`
       : [],
   ]
     .flat()
@@ -127,8 +153,18 @@ function layoutFix(
 }
 
 export function mapIntegrityViolations(
+  violations: readonly ViolationNotAboutAFolder[],
+  migrationsDir: string,
+): CliStructuredError | null;
+export function mapIntegrityViolations(
   violations: readonly IntegrityViolation[],
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CliStructuredError | null;
+export function mapIntegrityViolations(
+  violations: readonly IntegrityViolation[],
+  migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CliStructuredError | null {
   if (violations.length === 0) return null;
 
@@ -144,7 +180,7 @@ export function mapIntegrityViolations(
         : `Contract-space layout violations detected (${layout.length})`;
     return new CliStructuredError('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION', summary, {
       why: `The on-disk \`${migrationsDir}/\` directory and your \`extensions\` declaration are not in agreement.\n${lines.join('\n')}`,
-      fix: layoutFix(layout, migrationsDir),
+      fix: layoutFix(layout, migrationsDir, configuredExtensionIds),
       docsUrl: CONTRACT_SPACES_DOCS_URL,
       meta: { violations: layout },
     });
@@ -177,7 +213,7 @@ export function mapIntegrityViolations(
       `Contract-space contract validation failed for "${contractUnreadable.spaceId}"`,
       {
         why: contractUnreadable.detail,
-        fix: 'Re-emit the extension contract with `{bin} contract emit`, or fix the extension pack descriptor producing the invalid contract.',
+        fix: extensionHeadSnapshotFix(migrationsDir, contractUnreadable.hash),
         violations: [contractUnreadable],
       },
     );
@@ -199,9 +235,62 @@ export function mapIntegrityViolations(
   const spaceId = 'spaceId' in structural ? structural.spaceId : '*';
   return contractSpaceViolationError(`Contract-space integrity failure for "${spaceId}"`, {
     why: describeIntegrityViolation(structural),
-    fix: `Re-emit the affected migration package(s) or restore the on-disk \`${migrationsDir}\` directory from version control.`,
+    fix:
+      structural.kind === 'hashMismatch' ||
+      structural.kind === 'providedInvariantsMismatch' ||
+      structural.kind === 'packageUnloadable'
+        ? migrationPackageRepairText(migrationsDir, structural.spaceId, structural.dirName)
+        : `Restore the on-disk \`${migrationsDir}\` directory from version control.`,
     violations: [structural],
   });
+}
+
+function extensionHeadSnapshotFix(migrationsDir: string, hash: string | undefined): string {
+  return hash === undefined
+    ? 'Run `{bin} contract emit`, which emits contract.json from the contract source and writes the head ref and the head snapshot of each extension from the installed extension.'
+    : `If the file was edited by hand, restore it from version control. Or delete ${relative(process.cwd(), contractSnapshotDir(migrationsDir, hash))} and run \`{bin} contract emit\`, which emits contract.json from the contract source and writes the snapshot again from the installed extension.`;
+}
+
+function migrationPackageRepairText(
+  migrationsDir: string,
+  spaceId: string,
+  dirName: string,
+): string {
+  const absolutePackageDir = join(migrationsDir, spaceId, dirName);
+  const packageDir = relative(process.cwd(), absolutePackageDir);
+  if (spaceId !== APP_SPACE_ID) {
+    return `Restore the migration package from version control, or delete the folder ${packageDir} and run \`{bin} contract emit\`, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration; otherwise install a version of the extension that ships its migrations.`;
+  }
+  return migrationTsKeepsItsHash(absolutePackageDir)
+    ? `Restore the migration package from version control, or write its migration.json and ops.json again by running \`node "${join(packageDir, 'migration.ts')}"\`.`
+    : `Restore the migration package from version control. If no database has applied this migration, you can instead delete its migration.json if there is one and run \`node "${join(packageDir, 'migration.ts')}"\`, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash.`;
+}
+
+/** A stored file of the migrations directory the aggregate could not read: a ref, or a migration's `migration.json`. */
+export type UnreadableFile = Extract<
+  IntegrityViolation,
+  { readonly kind: 'refUnreadable' | 'packageUnloadable' }
+>;
+
+/** Every ref and migration the aggregate left out because it could not read the file. */
+export function unreadableFiles(aggregate: ContractSpaceAggregate): readonly UnreadableFile[] {
+  return aggregate
+    .checkIntegrity()
+    .filter(
+      (violation): violation is UnreadableFile =>
+        violation.kind === 'refUnreadable' || violation.kind === 'packageUnloadable',
+    );
+}
+
+/** The unreadable ref of `spaceId` that `name` names, when there is one: a command that resolves the name refuses with it, never calling the ref unknown. */
+export function unreadableRefNamed(
+  aggregate: ContractSpaceAggregate,
+  spaceId: string,
+  name: string,
+): UnreadableFile | undefined {
+  return unreadableFiles(aggregate).find(
+    (file) => file.kind === 'refUnreadable' && file.spaceId === spaceId && file.refName === name,
+  );
 }
 
 /**
@@ -217,12 +306,12 @@ export interface BuildAggregateInputs<TFamilyId extends string, TTargetId extend
   readonly appContract: Contract;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly deserializeContract: (contractJson: unknown) => Contract;
-  /**
-   * Content check for contract snapshots resolved through the aggregate;
-   * build it with `snapshotVerifierFor(config)` so the recompute uses the
-   * target's canonicalization hooks.
-   */
+  /** Content check for contract snapshots resolved through the aggregate; build it with `snapshotVerifierFor(config)` so the recompute uses the family's `normalizeStorage`. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /**
+   * What the load does with a ref or migration whose file it could not read: refuse (the default), or keep the aggregate without the file, for a command that only lists and reports each one with {@link unreadableFiles}. A command that acts on the migrations refuses, so a file it could not read is never silently left out.
+   */
+  readonly whenFileUnreadable?: 'refuse' | 'report';
 }
 
 function declaredExtensionsFromInputs(
@@ -248,6 +337,19 @@ export function refuseDeclaredExtensionTargetMismatch<
 }
 
 /**
+ * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's signature; this check is what stops a command from signing or migrating the database with it.
+ */
+export function refuseAppContractTargetMismatch<TFamilyId extends string, TTargetId extends string>(
+  inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
+): CliStructuredError | null {
+  const actual = inputs.appContract.target;
+  if (actual === inputs.targetId) return null;
+  return errorTargetMismatch(inputs.targetId, actual, {
+    why: `The contract was emitted for target "${actual}", but the config's target is "${inputs.targetId}". Run \`{bin} contract emit\` to write the contract for the configured target.`,
+  });
+}
+
+/**
  * Load the tolerant {@link ContractSpaceAggregate} once at the CLI
  * surface. Construction never throws on disk content; callers query
  * {@link ContractSpaceAggregate.app} / extension facets instead of
@@ -259,7 +361,8 @@ export async function loadContractSpaceAggregateForCli<
 >(
   inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
 ): Promise<Result<ContractSpaceAggregate, CliStructuredError>> {
-  const targetFailure = refuseDeclaredExtensionTargetMismatch(inputs);
+  const targetFailure =
+    refuseAppContractTargetMismatch(inputs) ?? refuseDeclaredExtensionTargetMismatch(inputs);
   if (targetFailure) {
     return notOk(targetFailure);
   }
@@ -270,6 +373,10 @@ export async function loadContractSpaceAggregateForCli<
     appContract: inputs.appContract,
     ...ifDefined('verifySnapshotContent', inputs.verifySnapshotContent),
   });
+  if (inputs.whenFileUnreadable !== 'report') {
+    const refusal = mapIntegrityViolations(unreadableFiles(aggregate), inputs.migrationsDir);
+    if (refusal !== null) return notOk(refusal);
+  }
   return ok(aggregate);
 }
 
@@ -282,8 +389,13 @@ export function refuseContractSpaceIntegrity(
   aggregate: ContractSpaceAggregate,
   options: IntegrityQueryOptions,
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
 ): CliStructuredError | null {
-  return mapIntegrityViolations(aggregate.checkIntegrity(options), migrationsDir);
+  return mapIntegrityViolations(
+    aggregate.checkIntegrity(options),
+    migrationsDir,
+    configuredExtensionIds,
+  );
 }
 
 const PACKAGE_CORRUPTION_KINDS = new Set<IntegrityViolation['kind']>([
@@ -292,16 +404,14 @@ const PACKAGE_CORRUPTION_KINDS = new Set<IntegrityViolation['kind']>([
   'packageUnloadable',
 ]);
 
-/**
- * Reader-subset integrity refusal for `migration status`: package
- * corruptions only (`hashMismatch`, `providedInvariantsMismatch`,
- * `packageUnloadable`).
- */
+/** Refuses a migration package whose files are corrupt (`hashMismatch`, `providedInvariantsMismatch`, `packageUnloadable`), for a command such as `migration new` that reads the graph but not the contracts of extension spaces. */
 export function refusePackageCorruptionOnAggregate(
   aggregate: ContractSpaceAggregate,
   migrationsDir: string,
 ): CliStructuredError | null {
-  const corruption = aggregate.checkIntegrity().filter((v) => PACKAGE_CORRUPTION_KINDS.has(v.kind));
+  const corruption = aggregate
+    .checkIntegrity()
+    .filter((v): v is ViolationNotAboutAFolder => PACKAGE_CORRUPTION_KINDS.has(v.kind));
   return mapIntegrityViolations(corruption, migrationsDir);
 }
 
@@ -330,6 +440,7 @@ export async function buildContractSpaceAggregate<
       checkContracts: true,
     },
     inputs.migrationsDir,
+    configuredExtensionIdsOf(inputs.extensions),
   );
   if (failure) {
     return notOk(failure);
@@ -358,7 +469,6 @@ export function appContractStandInFromIdentity(args: {
     'read-aggregate consumers query only storage.storageHash and target; empty models stand in for an unreadable contract.json'
   >({
     storage: { storageHash: args.contractHash },
-    schemaVersion: '0.0.0',
     target: args.targetId,
     targetFamily: args.targetFamily,
     models: {},
@@ -392,6 +502,7 @@ export async function buildReadAggregate(
     readonly migrationsDir: string;
     /** Command-scoped verifier to share the verified-hash memo; defaults to one built from `config`. */
     readonly verifySnapshotContent?: SnapshotContentVerifier;
+    readonly whenFileUnreadable?: 'refuse' | 'report';
   },
 ): Promise<
   Result<
@@ -402,18 +513,34 @@ export async function buildReadAggregate(
       readonly accessChangesOf: (
         operations: readonly MigrationPlanOperation[],
       ) => readonly MigrationAccessChange[];
-      /** Where the family keeps its markers, which an unreadable marker's error names. */
-      readonly markerLocation: string;
+      /** Where the family keeps its signatures, which an unreadable signature's error names. */
+      readonly signatureLocation: string;
+      /** Where the database records its config, which unreadable policies' error names. */
+      readonly databaseConfigLocation: string;
+      /** The family's contract reader, for a command that reads a stored contract it holds. */
+      readonly deserializeContract: (contractJson: unknown) => Contract;
+      /** Why the family refused `contract.json`, when it did; the aggregate then holds a stand-in with only its hash. */
+      readonly contractRefusal: string | undefined;
     },
     CliStructuredError
   >
 > {
   let contractHash: string = EMPTY_CONTRACT_HASH;
+  let envelopeRefusal: string | undefined;
   try {
     const envelope = await readContractEnvelope(config);
     contractHash = envelope.storageHash;
-  } catch {
-    // Contract unreadable — marker uses EMPTY_CONTRACT_HASH
+  } catch (error) {
+    const formatFailure = formatVersionFailure(error);
+    if (formatFailure !== undefined) return notOk(formatFailure);
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      envelopeRefusal =
+        error instanceof SyntaxError
+          ? `${resolveContractPath(config)} is not valid JSON: ${error.message}`
+          : error instanceof Error
+            ? error.message
+            : String(error);
+    }
   }
 
   try {
@@ -424,19 +551,23 @@ export async function buildReadAggregate(
       familyInstance.deserializeContract(json);
     let appContractForLoad: Contract = appContractStandInFromIdentity({
       contractHash,
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       targetFamily: config.target.familyId,
     });
+    let contractRefusal = envelopeRefusal;
     if (contractRawForAggregate !== null) {
       try {
         appContractForLoad = deserializeContract(contractRawForAggregate);
-      } catch {
-        // Deserialization failed — identity-only stand-in fallback
+      } catch (error) {
+        const formatFailure = formatVersionFailure(error, resolveContractPath(config));
+        if (formatFailure !== undefined) return notOk(formatFailure);
+        if (isInvariantError(error)) throw error;
+        contractRefusal = `${resolveContractPath(config)}: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
 
     const loaded = await loadContractSpaceAggregateForCli({
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       migrationsDir: options.migrationsDir,
       appContract: appContractForLoad,
       extensions: config.extensions ?? [],
@@ -445,6 +576,7 @@ export async function buildReadAggregate(
         'verifySnapshotContent',
         options.verifySnapshotContent ?? snapshotVerifierFor(config),
       ),
+      ...ifDefined('whenFileUnreadable', options.whenFileUnreadable),
     });
     if (!loaded.ok) {
       return loaded;
@@ -455,7 +587,10 @@ export async function buildReadAggregate(
       storageNameOf: (operation: MigrationPlanOperation) => familyInstance.storageNameOf(operation),
       accessChangesOf: (operations: readonly MigrationPlanOperation[]) =>
         familyInstance.accessChangesOf(operations),
-      markerLocation: familyInstance.markerLocation,
+      signatureLocation: familyInstance.signatureLocation,
+      databaseConfigLocation: familyInstance.databaseConfigLocation,
+      deserializeContract,
+      contractRefusal,
     });
   } catch (error) {
     return notOk(

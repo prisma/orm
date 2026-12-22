@@ -5,19 +5,21 @@ import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { join, resolve } from 'pathe';
-import { createControlClient } from '../../control-api/client';
 import type { MigrationNewResult } from '../../control-api/operations/migration-new';
 import { executeMigrationNewCommand } from '../../control-api/operations/migration-new';
 import type { CreateControlClient } from '../../control-api/types';
+import { RECORDED_OR_EMPTY_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliInvocation, selfEmitCommand } from '../../utils/printed-command';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationNewOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { appMigrationsDirFor, contractPathFor, displayPath } from './paths';
 
 function newPresentations(inputs: {
   readonly document: MigrationNewResult;
+  readonly output: MigrationNewOutput;
   readonly contractPath: string;
   readonly appMigrationsRelative: string;
   readonly invocation: CliInvocation;
@@ -25,7 +27,7 @@ function newPresentations(inputs: {
   const { document } = inputs;
   const migrationTs = join(document.dir, 'migration.ts');
   return {
-    stdout: () => valueLines([document.dir]),
+    stdout: () => [[document.dir]],
     human: (): readonly Block[] => [
       {
         kind: 'fields',
@@ -50,7 +52,7 @@ function newPresentations(inputs: {
         ],
       },
     ],
-    json: () => document,
+    json: () => inputs.output,
     next: (): readonly NextAction[] => [
       { kind: 'edit-file', label: `Write the migration body in ${migrationTs}` },
       runCommandAction(
@@ -76,6 +78,7 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
         'migration new --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration new'),
     args: {
       flags: {
         name: flag.string({
@@ -83,8 +86,8 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
           placeholder: 'slug',
         }),
         from: flag.string({
-          brief: 'Starting contract hash (default: the db ref)',
-          placeholder: 'hash',
+          brief: `Starting contract reference (${RECORDED_OR_EMPTY_CONTRACT_REF_FORMS}); default: the db ref`,
+          placeholder: 'contract',
         }),
       },
     },
@@ -93,6 +96,7 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
       const scaffolded = await executeMigrationNewCommand({
         config: ctx.config,
         cwd: ctx.cwd,
+        ...ifDefined('configPath', ctx.configPath),
         ...ifDefined('name', args.flags.name),
         ...ifDefined('from', args.flags.from),
         client: createClient({
@@ -108,11 +112,18 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
       }
 
       const contractPath = contractPathFor(ctx.config);
+      const document = scaffolded.value;
+      const output: MigrationNewOutput = {
+        path: document.dir,
+        ...ifDefined('from', document.from ?? undefined),
+        to: document.to,
+      };
       return ok(
         ctx.present(
-          { data: scaffolded.value },
+          { data: output },
           newPresentations({
-            document: scaffolded.value,
+            document,
+            output,
             contractPath:
               contractPath === undefined ? '(unset)' : displayPath(contractPath, ctx.cwd),
             appMigrationsRelative: displayPath(appMigrationsDirFor(ctx.config), ctx.cwd),
@@ -123,5 +134,3 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
     },
   });
 }
-
-export const migrationNewCommand = createMigrationNewCommand(createControlClient);

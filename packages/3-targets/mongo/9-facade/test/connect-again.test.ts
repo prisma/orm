@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -34,6 +34,9 @@ vi.mock('@internal/family-mongo/ir', () => ({
   MongoContractSerializer: class {
     deserializeContract(json: unknown) {
       return mocks.deserializeContract(json);
+    }
+    serializeContract(contract: unknown) {
+      return contract;
     }
   },
 }));
@@ -73,15 +76,15 @@ function startQueryIgnoringItsResult(): void {
 }
 
 async function stillPending(promise: Promise<unknown>): Promise<boolean> {
-  const marker = Symbol('pending');
+  const pending = Symbol('pending');
   const winner = await Promise.race([
     promise.then(
       () => undefined,
       () => undefined,
     ),
-    new Promise((resolve) => setTimeout(resolve, 0, marker)),
+    new Promise((resolve) => setTimeout(resolve, 0, pending)),
   ]);
-  return winner === marker;
+  return winner === pending;
 }
 
 function driverConnectsWhenReleased() {

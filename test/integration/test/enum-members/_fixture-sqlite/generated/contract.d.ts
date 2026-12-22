@@ -10,20 +10,21 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as SqliteTargetQueryOps,
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d5cad1234972d613b97cf4c6b1469ee2273c23fc70fc8a07bc853c14ab00179b'>;
+  StorageHashBase<'c97b34427e9b593a4d0adb047848ca4b763db5367e4ebbacdf5f3c19c7616b86'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53'>;
+  ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -179,7 +180,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 type ParameterizedOutputTypeFunctions = never;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Reading: {
         readonly big: { readonly output: 1n | 10n; readonly input: 1n | 10n };
@@ -205,7 +206,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly readings: {
       readonly big: { readonly output: 1n | 10n; readonly input: 1n | 10n };
       readonly text: { readonly output: 'low' | 'high'; readonly input: 'low' | 'high' };
@@ -229,11 +230,11 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Reading = {
-    big: FieldOutputTypes['__unbound__']['Reading']['big'];
-    id: FieldOutputTypes['__unbound__']['Reading']['id'];
-    real: FieldOutputTypes['__unbound__']['Reading']['real'];
-    text: FieldOutputTypes['__unbound__']['Reading']['text'];
-    when: FieldOutputTypes['__unbound__']['Reading']['when'];
+    big: FieldOutputTypes['unbound']['Reading']['big'];
+    id: FieldOutputTypes['unbound']['Reading']['id'];
+    real: FieldOutputTypes['unbound']['Reading']['real'];
+    text: FieldOutputTypes['unbound']['Reading']['text'];
+    when: FieldOutputTypes['unbound']['Reading']['when'];
     readonly [RelationKeys]?: never;
   };
 }
@@ -255,8 +256,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -324,14 +325,11 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly readings: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Reading';
-    };
+    readonly readings: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Reading: {
             readonly fields: {
@@ -359,7 +357,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'readings';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly big: { readonly column: 'big' };
                 readonly id: { readonly column: 'id' };
@@ -421,20 +419,16 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

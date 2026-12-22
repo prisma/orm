@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db init --json",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "enum": ["apply", "plan"],
+      "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+          }
+        },
+        "required": ["id", "label", "operationClass"]
+      }
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": ["familyId", "id"]
+    },
+    "to": {
+      "type": "string",
+      "description": "The storage hash the plan ends at"
+    },
+    "advancedRef": {
+      "type": "object",
+      "description": "The ref the run moves: in `apply` mode it was moved, in `plan` mode it would be",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["hash", "name"]
+    },
+    "databasePoliciesUpdated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "declared": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "inForce": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "setting": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: change, dataProtection.dataLoss, dataProtection.accessWidening"
+          }
+        },
+        "required": ["declared", "inForce", "setting"]
+      }
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "operationsExecuted": {
+          "type": "number"
+        },
+        "operationsPlanned": {
+          "type": "number"
+        }
+      },
+      "required": ["operationsExecuted", "operationsPlanned"]
+    },
+    "perSpace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: app, extension"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What the operation does, for people. Not promised"
+                },
+                "operationClass": {
+                  "type": "string",
+                  "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+                }
+              },
+              "required": ["id", "label", "operationClass"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "object",
+            "description": "The signature the space holds after the run; in `apply` mode only",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["kind", "operations", "spaceId"]
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string",
+                "description": "The statement as the database runs it"
+              },
+              "language": {
+                "type": "string",
+                "description": "The statement's language, as the database family names it"
+              }
+            },
+            "required": ["body", "language"]
+          }
+        }
+      },
+      "required": ["statements"]
+    },
+    "removedSignatures": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the run removed; in `apply` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    },
+    "signature": {
+      "type": "object",
+      "description": "The application space's signature after the run; in `apply` mode only",
+      "properties": {
+        "storageHash": {
+          "type": "string"
+        },
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["storageHash"]
+    },
+    "signaturesNotRemoved": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why it was not removed, in words for people"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["reason", "spaceId", "storageHash"]
+      }
+    },
+    "signaturesToRemove": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that an apply would remove; in `plan` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    }
+  },
+  "required": ["mode", "operations", "target", "to"]
+}

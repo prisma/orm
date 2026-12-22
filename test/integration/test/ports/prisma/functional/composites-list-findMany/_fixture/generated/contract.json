@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "comment_required_list": {
       "model": "CommentRequiredList",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CommentRequiredList": {
             "fields": {
@@ -24,7 +24,7 @@
                   "entityKind": "valueObject",
                   "entityName": "CommentContent",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -65,7 +65,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "comment_required_list": {
@@ -150,7 +150,7 @@
                     "entityKind": "valueObject",
                     "entityName": "CommentContentUpvotes",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -176,13 +176,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "996e1dd50d20ae8f000f3e1058f779aeed3f999c307ebb2eb853b07221d895dd"
+    "storageHash": "ad867f2130445ce83501773c0fc9c989b435ac798ba63fac58706a9f78ad6e07"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

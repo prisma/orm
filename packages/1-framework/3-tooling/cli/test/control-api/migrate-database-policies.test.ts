@@ -1,8 +1,9 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import {
   type ControlDriverInstance,
   type ControlFamilyInstance,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationPlanOperation,
@@ -21,7 +22,9 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -65,31 +68,36 @@ async function migrationsDirWithOneAppEdge(): Promise<string> {
   return migrationsDir;
 }
 
-function markerAt(storageHash: string, meta: Record<string, unknown> = {}): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta,
     invariants: [],
   };
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord>,
+  signatures: ReadonlyMap<string, ContractSignatureRecord>,
+  config: DatabaseConfigRecord | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'markerLocation' | 'accessChangesOf'
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllSignatures'
+    | 'signatureLocation'
+    | 'databaseConfigLocation'
+    | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => markers,
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => config ?? databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -124,7 +132,8 @@ function recordingMigrations() {
 }
 
 async function migrate(args: {
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly hash?: string;
   readonly permitPolicyChange?: boolean;
@@ -137,10 +146,11 @@ async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.signatures, args.config),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [],
     targetId: 'postgres',
@@ -168,18 +178,18 @@ const CHANGE_DIFFERENCE = {
 
 describe('executeMigrate, database policies', () => {
   it('refuses a ref whose policies differ before it runs anything', async () => {
-    const { result, runnerCalls } = await migrate({ markers: new Map(), ref: PRODUCTION });
+    const { result, runnerCalls } = await migrate({ signatures: new Map(), ref: PRODUCTION });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.POLICY_MISMATCH',
-      meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
+      meta: { spaceId: 'app', ref: { name: 'production' }, differences: [CHANGE_DIFFERENCE] },
     });
     expect(runnerCalls).toEqual([]);
   });
 
   it('with consent, applies the migrations and records the ref overlaid on the policies in force', async () => {
     const { result, runnerCalls, runnerCheckedPolicies } = await migrate({
-      markers: new Map(),
+      signatures: new Map(),
       ref: PRODUCTION,
       permitPolicyChange: true,
     });
@@ -207,7 +217,7 @@ describe('executeMigrate, database policies', () => {
 
   it('runs the runner with no migrations to record the policies when nothing is pending', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: PRODUCTION,
       permitPolicyChange: true,
     });
@@ -241,7 +251,7 @@ describe('executeMigrate, database policies', () => {
 
   it('writes nothing when the ref declares the policies already in force', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: { ...PRODUCTION, policies: { change: ['reconcile', 'migrate'] } },
     });
 
@@ -249,11 +259,20 @@ describe('executeMigrate, database policies', () => {
     expect(runnerCalls).toEqual([]);
   });
 
+  it("compares the ref with the policies the database's config records", async () => {
+    const { result } = await migrate({
+      signatures: new Map(),
+      config: { policies: { change: ['migrate'] } },
+      ref: PRODUCTION,
+    });
+
+    expect(result.ok ? 'ran' : result.failure.code).toBe('ran');
+  });
+
   it('refuses a database whose change policy does not permit migrations', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([
-        ['app', markerAt(EMPTY_CONTRACT_HASH, { policies: { change: ['reconcile'] } })],
-      ]),
+      signatures: new Map([['app', signatureAt(EMPTY_CONTRACT_HASH)]]),
+      config: { policies: { change: ['reconcile'] } },
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
@@ -273,7 +292,7 @@ describe('executeMigrate, database policies', () => {
 
   it('refuses a ref that would take migrations away, even with consent', async () => {
     const { result } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: { ...PRODUCTION, policies: { change: ['reconcile'] } },
       permitPolicyChange: true,
     });
@@ -285,31 +304,35 @@ describe('executeMigrate, database policies', () => {
     });
   });
 
-  it('reports a marker whose policies are not valid as a corrupt marker of the application space', async () => {
+  it('reports policies that are not valid as corrupt policies, naming where they are recorded', async () => {
     await expect(
-      migrate({ markers: new Map([['app', markerAt(APP_HEAD, { policies: 'strict' })]]) }),
+      migrate({
+        signatures: new Map([['app', signatureAt(APP_HEAD)]]),
+        config: { policies: 'strict' },
+      }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      why: expect.stringContaining("The marker's meta.policies is not a valid policy declaration"),
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in prisma_contract.marker also records the database\'s contract and invariants.',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      why: expect.stringContaining(
+        'The policies the database records are not a valid policy declaration',
+      ),
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 
-  it('reports a marker outside the migration graph before it compares the policies', async () => {
+  it('reports a signature outside the migration graph before it compares the policies', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt('d'.repeat(64))]]),
+      signatures: new Map([['app', signatureAt('d'.repeat(64))]]),
       ref: PRODUCTION,
     });
 
-    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.MARKER_MISMATCH');
+    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
     expect(runnerCalls).toEqual([]);
   });
 
@@ -322,7 +345,7 @@ describe('executeMigrate, database policies', () => {
       const recovery =
         'Pass a target of kind ref whose policies to write, or leave out permitPolicyChange.';
       const { result, runnerCalls } = await migrate({
-        markers: new Map(),
+        signatures: new Map(),
         ...(hash === undefined ? {} : { hash }),
         permitPolicyChange: true,
       });
@@ -344,7 +367,7 @@ describe('executeMigrate, database policies', () => {
   it('with consent and a ref that declares no policies, applies the migrations and records none', async () => {
     const { policies: _policies, ...withoutPolicies } = PRODUCTION;
     const { result, runnerCalls } = await migrate({
-      markers: new Map(),
+      signatures: new Map(),
       ref: withoutPolicies,
       permitPolicyChange: true,
     });

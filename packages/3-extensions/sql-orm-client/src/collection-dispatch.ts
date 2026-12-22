@@ -27,7 +27,7 @@ import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
 import { isRecord } from '@internal/utils/guards';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
 import {
@@ -49,10 +49,12 @@ import {
 } from './collection-runtime';
 import {
   requireVariantTable,
+  storageOfColumn,
   variantColumnLabel,
   variantColumnLabelPrefix,
 } from './collection-tables';
 import { resolveColumn } from './column-codec';
+import { combineBranchEntries } from './combine-branches';
 import { type CallHashInput, planHashInput } from './orm-call';
 import { compileSelect, compileSelectWithIncludes } from './query-plan';
 import { queryPlanRows } from './query-plan-rows';
@@ -143,10 +145,10 @@ export interface RelatedRead {
 
 export function relatedReadsOf(include: IncludeExpr): readonly RelatedRead[] {
   if (include.combine === undefined) {
-    return [{ name: include.relationName, include }];
+    return [{ name: include.alias, include }];
   }
-  return Object.entries(include.combine).map(([branchName, branch]) => ({
-    name: `__prisma_combine__${JSON.stringify([include.relationName, branchName])}`,
+  return combineBranchEntries(include.combine).map(([branchName, branch]) => ({
+    name: `__prisma_combine__${JSON.stringify([include.alias, branchName])}`,
     include: {
       ...include,
       nested: branch.kind === 'rows' ? branch.state : branch.selector.state,
@@ -233,7 +235,6 @@ async function relatedReadShaper(
     const { resolved, codec } = resolveScalarIncludeMetadata(
       context.contract,
       context,
-      include,
       include.scalar,
     );
     const empty = await emptyAggregateResult(resolved, codec);
@@ -267,7 +268,7 @@ function attachedRowsOf(
   if (related === undefined && readsNoRows(read)) {
     return [];
   }
-  throw new InternalError(
+  throw new InvariantError(
     `The rows of include "${read.include.relationName}" were not attached to their parent row`,
   );
 }
@@ -322,7 +323,7 @@ function createPreparedRowsConsumer<Row>(
         const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
         for (const parent of parents) {
           for (const include of includes) {
-            parent.mapped[include.alias] = await include.consume(parent.raw[include.alias]);
+            parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
           }
         }
         for (const parent of parents) yield castRow(parent.mapped);
@@ -335,13 +336,13 @@ function createPreparedIncludeConsumer(
   include: IncludeExpr,
 ): IncludeConsumer {
   const { contract } = context;
-  const alias = include.relationName;
+  const { alias, relationName: name } = include;
   if (include.scalar) {
-    return { alias, consume: createPreparedScalarConsumer(context, include, include.scalar) };
+    return { name, alias, consume: createPreparedScalarConsumer(context, include, include.scalar) };
   }
   if (include.combine) {
-    const branches = Object.entries(include.combine).map(([name, branch]) => ({
-      name,
+    const branches = combineBranchEntries(include.combine).map(([branchName, branch]) => ({
+      name: branchName,
       consume:
         branch.kind === 'rows'
           ? createPreparedIncludeConsumer(context, {
@@ -353,6 +354,7 @@ function createPreparedIncludeConsumer(
           : createPreparedScalarConsumer(context, include, branch.selector),
     }));
     return {
+      name,
       alias,
       consume: async (raw) => {
         const parsed = parseCombineEnvelope(include, raw);
@@ -413,6 +415,7 @@ function createPreparedIncludeConsumer(
     createPreparedIncludedRowDecoder(contract, include, bindingFor),
   );
   return {
+    name,
     alias,
     consume: async (raw) => {
       const rows = parseIncludedRows(include, raw);
@@ -424,7 +427,7 @@ function createPreparedIncludeConsumer(
       const mapped: Record<string, unknown>[] = [];
       for (const row of rows) {
         const result = await decoder.decode(row);
-        for (const child of nested) result[child.alias] = await child.consume(row[child.alias]);
+        for (const child of nested) result[child.name] = await child.consume(row[child.alias]);
         mapped.push(result);
       }
       return toOne ? (mapped[0] ?? null) : mapped;
@@ -449,18 +452,14 @@ function createPreparedIncludedRowDecoder(
   const columns =
     include.nested.selectedFields ??
     getColumnsReadOnTable(contract, namespace, model, include.relatedTableName);
-  const aliases = include.nested.includes.map((child) => child.relationName);
-  const table = contract.storage.namespaces[namespace]?.entries.table?.[include.relatedTableName];
-  if (aliases.some((alias) => table?.columns[alias] !== undefined)) return undefined;
+  const aliases = include.nested.includes.map((child) => child.alias);
   const keys = [...columns, ...aliases];
   if (keys.includes('__proto__') || new Set(keys).size !== keys.length) return undefined;
-  const fieldOf = (key: string): string =>
-    aliases.includes(key) ? key : fieldOfColumn(columnToField, model, key);
-  const operations = keys.map((key) => {
+  const operations = columns.map((key) => {
     const binding = deferResolution(() => bindingFor(key));
     return {
       key,
-      field: fieldOf(key),
+      field: fieldOfColumn(columnToField, model, key),
       async decode(value: unknown): Promise<unknown> {
         if (value === null || value === undefined) return value;
         const resolved = binding();
@@ -489,7 +488,7 @@ function createPreparedScalarConsumer(
   scalar: IncludeScalar<unknown>,
 ): IncludeConsumer['consume'] {
   const metadata = deferResolution(() =>
-    resolveScalarIncludeMetadata(context.contract, context, include, scalar),
+    resolveScalarIncludeMetadata(context.contract, context, scalar),
   );
   return (raw) => {
     const { resolved, codec } = metadata();
@@ -607,7 +606,7 @@ function consumeIncludeRows<Row>(
           contract,
           context,
           include,
-          parent.raw[include.relationName],
+          parent.raw[include.alias],
           bindings,
         );
       }
@@ -712,7 +711,8 @@ async function decodeIncludePayload(
       return binding;
     },
     include.nested.includes.map((nested) => ({
-      alias: nested.relationName,
+      name: nested.relationName,
+      alias: nested.alias,
       consume: (value: unknown) => decodeIncludePayload(contract, context, nested, value, bindings),
     })),
     isToOneCardinality(include.cardinality),
@@ -721,6 +721,9 @@ async function decodeIncludePayload(
 
 type StorageRowMapper = (row: Record<string, unknown>) => Record<string, unknown>;
 interface IncludeConsumer {
+  /** The relation's name, which the value has in the caller's row. */
+  readonly name: string;
+  /** The value's name in the storage row. */
   readonly alias: string;
   readonly consume: (raw: unknown) => Promise<unknown>;
 }
@@ -737,11 +740,11 @@ async function consumeRowInclude(
     const decodedChildRow = await decodeIncludedStorageRow(childRow, bindingFor);
     const mapped = mapChildRow(decodedChildRow);
     // Source each nested-include payload from the RAW child row: it always
-    // carries the payload under its relation alias. `mapChildRow` may be the
+    // carries the payload under the include's alias. `mapChildRow` may be the
     // polymorphic mapper, which keeps only variant model-field columns and so
-    // drops the relation alias — reading from `mapped` would lose it.
+    // drops that alias — reading from `mapped` would lose it.
     for (const child of nested) {
-      mapped[child.alias] = await child.consume(decodedChildRow[child.alias]);
+      mapped[child.name] = await child.consume(decodedChildRow[child.alias]);
     }
     mappedChildren.push(mapped);
   }
@@ -907,7 +910,7 @@ async function decodeIncludedJsonValue(
 }
 
 function wrapIncludedDecodeFailure(error: unknown, ref: DecodedValueRef, codecId: string): never {
-  if (isInternalError(error)) throw error;
+  if (isInvariantError(error)) throw error;
   const message = error instanceof Error ? error.message : String(error);
   const wrapped = runtimeError(
     'RUNTIME.DECODE_FAILED',
@@ -952,7 +955,7 @@ async function decodeCombineIncludePayload(
 ): Promise<Record<string, unknown>> {
   const parsed = parseCombineEnvelope(include, raw);
   const result: Record<string, unknown> = {};
-  for (const [branchName, branch] of Object.entries(branches)) {
+  for (const [branchName, branch] of combineBranchEntries(branches)) {
     const branchRaw = parsed[branchName];
     if (branch.kind === 'rows') {
       const syntheticInclude: IncludeExpr = {
@@ -983,13 +986,13 @@ async function decodeCombineIncludePayload(
 
 function parseCombineEnvelope(include: IncludeExpr, raw: unknown): Record<string, unknown> {
   if (raw === null || raw === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `combine() envelope for include "${include.relationName}" is missing (got ${raw === null ? 'null' : 'undefined'}); the correlated subquery should always produce a JSON object — this indicates a planner or decoder bug.`,
     );
   }
   const parsed = parseIncludePayload(raw);
   if (!isRecord(parsed)) {
-    throw new InternalError(
+    throw new InvariantError(
       `combine() envelope for include "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(parsed)}); this indicates a planner or decoder bug.`,
     );
   }
@@ -1032,23 +1035,21 @@ function decodeScalarIncludePayload(
   scalar: IncludeScalar<unknown>,
   raw: unknown,
 ): Promise<unknown> {
-  const { resolved, codec } = resolveScalarIncludeMetadata(contract, context, include, scalar);
+  const { resolved, codec } = resolveScalarIncludeMetadata(contract, context, scalar);
   return consumeScalarInclude(include, resolved, codec, raw);
 }
 
 function resolveScalarIncludeMetadata(
   contract: Contract<SqlStorage>,
   context: CodecExecutionContext,
-  include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
 ): { resolved: ReturnType<typeof resolveAggregate>; codec: Codec } {
   const resolved = resolveAggregate({
     aggregates: context.aggregateDescriptors,
     contract,
-    namespaceId: include.relatedNamespaceId,
-    tableName: include.relatedTableName,
+    ...storageOfColumn(scalar.state.tables, scalar.column),
     fn: scalar.fn,
-    column: scalar.column,
+    column: scalar.column?.column,
   });
   return { resolved, codec: context.contractCodecs.forCodecRef(resolved.codec) };
 }
@@ -1064,7 +1065,7 @@ async function consumeScalarInclude(
   }
   const parsed = parseIncludePayload(raw);
   if (!isRecord(parsed)) {
-    throw new InternalError(
+    throw new InvariantError(
       `scalar() envelope for include "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(parsed)}); this indicates a planner or decoder bug.`,
     );
   }
@@ -1096,7 +1097,7 @@ function parseIncludedRows(include: IncludeExpr, value: unknown): Record<string,
   const rows: Record<string, unknown>[] = [];
   for (const item of parsed) {
     if (!isRecord(item)) {
-      throw new InternalError(
+      throw new InvariantError(
         `Include row envelope for relation "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(item)}); this indicates a planner or decoder bug.`,
       );
     }

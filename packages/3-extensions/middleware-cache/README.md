@@ -54,7 +54,7 @@ const second = await db.orm.public.User.first({ id: 1 }, (meta) =>
 );
 
 // The write removes the entry once it has committed, so the next read sees it.
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
@@ -100,7 +100,7 @@ Three-tier resolution:
 
 1. **Per-query override.** `cacheAnnotation({ key })` — the supplied string is used verbatim, and `deriveKey` is not called. The cache middleware does **not** rehash user-supplied keys; the caller is responsible for keeping the string bounded in size and free of sensitive data they do not want flowing into debug logs, Redis `KEYS` output, persistence dumps, or any user-supplied `CacheStore`. User-supplied keys also bypass the storage-hash discrimination below — if you fix a key, prefix it with something tied to your schema version (e.g. `` `${storageHash}:my-key` ``) to avoid serving stale-schema entries after a migration. A key belongs to one query and one terminal method: if `first()` and `all()` share a key, the one that reads the other's stored result fails with `ORM.INTERCEPTED_RESULT_INVALID` or, for a method that accepts the same shape, returns the wrong value. A builder query and an ORM call that share a key evict each other's entries: each misses on the other's value and stores its own in its place. Give each its own key.
 2. **`deriveKey`, for statements.** `createCacheMiddleware({ deriveKey })` computes the key of every cached statement whose annotation has no `key` (see [Deriving keys](#deriving-keys)). It takes the statement's execution plan, so it does not apply to an ORM call. An app that relies on `deriveKey` to separate tenants must also separate them for annotated ORM calls, for example with a tenant-prefixed `key`; otherwise one tenant's cached ORM read can be served to another.
-3. **Default.** For an ORM call, `await activity.contentHash()`: a digest of `orm-call`, the terminal method and the content hash of the statement the call sends first (for a prepared collection, of the statement with that execution's parameters). It is computed only when the cache asks for it. For a statement, `deriveKeyFromContentHash(exec, ctx)`, which returns `ActivityContext.contentHash(exec)` — the family runtime owns this. The SQL and Mongo runtimes today compose `meta.storageHash + '|' + …` and pipe the result through `hashContent` (SHA-512), producing a bounded, opaque digest of the form `sha512:HEXDIGEST`. The cache middleware uses the returned string directly as the store key.
+3. **Default.** For an ORM call, `await activity.contentHash()`: a digest of `orm-call`, the terminal method and the content hash of the statement the call sends first (for a prepared collection, of the statement with that execution's parameters). It is computed only when the cache asks for it. For a statement, `deriveKeyFromContentHash(exec, ctx)`, which returns `ActivityContext.contentHash(exec)` — the family runtime owns this. The SQL and Mongo runtimes today compose `meta.storageHash + '|' + …` and pipe the result through `hashContent` (SHA-512), producing a bounded, opaque digest of the form `sha512:HEXDIGEST`. The cache middleware uses the returned string directly as the store key. The key is a digest, not the statement and its parameters, for two reasons: a key built from the parameters is as large as they are, so a 10 MB JSON parameter makes a 10 MB key in every entry; and the parameter values would appear wherever keys appear, such as debug logs, Redis `KEYS` output, persistence dumps and a user's `CacheStore`. The digest is computed with `crypto.subtle.digest`, and that is why `contentHash` returns a promise. Node provides it; a browser provides it only on a page served over HTTPS or from localhost, so on a plain HTTP page `contentHash` fails.
 
 Two consequences worth pinning (both properties of the **default** key path — user-supplied keys above opt out of both, and a `deriveKey` keeps them only if it builds on the content hash):
 
@@ -265,7 +265,7 @@ await db.orm.public.User.first({ id: 1 }, (meta) =>
   meta.annotate(cacheAnnotation({ meta: { tags: ['users'] } })),
 );
 
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' });
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' });
 await cache.invalidate({ meta: { tags: ['users'] } });
 ```
 
@@ -314,12 +314,12 @@ Rules:
 A write can carry its invalidation. `invalidateAnnotation({ keys?, meta? })` takes the same `InvalidationTarget<TMeta>` as `invalidate`, and the middleware makes the same `invalidate` call once the write's effects are final:
 
 ```typescript
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
 await db.transaction(async (tx) => {
-  await tx.orm.public.User.where({ id: 2 }).delete((meta) =>
+  await tx.orm.public.User.where({ id: 2 }).deleteFirst((meta) =>
     meta.annotate(invalidateAnnotation({ meta: { tags: ['users'] } })), // needs a store that indexes meta
   );
 }); // invalidates here, once the transaction has committed
@@ -339,12 +339,12 @@ await db.execute(
 - **Outcome.** A `committed` write invalidates. A `rolled-back` write does not: the entry stays. An `unknown` outcome, such as a write that failed or a `COMMIT` that errored, invalidates, since the write may have landed and an unneeded invalidation costs one miss.
 - **Each write on its own.** Several annotated writes in one transaction each invalidate when it ends. With empty or absent `keys` and no `meta`, nothing happens, as for `invalidate`.
 - **What carries it.** The middleware reads the annotation from whatever activity carries it: an ORM call, an annotated SQL builder statement, or any client activity. It does not check the kind or the transaction. An ORM write's annotation lives on the call, and the statements the call sends carry none, so a write invalidates once.
-- **Store errors are only logged.** An error from `unset` is thrown from `activityFinalized`; the runtime passes it to `ctx.log.error` with the event `middleware.activityFinalized.error` and swallows it. The write has already happened, so the entry stays until it expires. `postgres()`, `sqlite()` and `supabase()` drop these events unless the application passes `log`, so pass it to see a failed invalidation:
+- **Store errors are only logged.** An error from `unset` is thrown from `activityFinalized`; the runtime passes it to `ctx.log.error` with the event `middleware.activityFinalized.error` and swallows it. The write has already happened, so the entry stays until it expires. Unless the application passes `log`, `postgres()`, `sqlite()` and `supabase()` write these events to `console.error`, which in Node is standard error, so a failed invalidation is printed there. To send them to your own logger, pass it as `log`:
 
   ```typescript
-  const db = postgres({ contract: contractFromJson<Contract>(contractJson), url, middleware: [cache], log: console });
+  const db = postgres({ contract: contractFromJson<Contract>(contractJson), url, middleware: [cache], log: logger });
   ```
-- **`meta` needs a store that indexes it.** The default store refuses any `meta` before removing anything, so on it an annotation with `meta` removes nothing, not even its `keys`, and every such write logs `RUNTIME.CACHE_STORE_META_UNSUPPORTED` through `middleware.activityFinalized.error`. Nothing fails, so pass `log` to the client and check it.
+- **`meta` needs a store that indexes it.** The default store refuses any `meta` before removing anything, so on it an annotation with `meta` removes nothing, not even its `keys`, and every such write logs `RUNTIME.CACHE_STORE_META_UNSUPPORTED` through `middleware.activityFinalized.error`. Nothing fails, so look for it in the client's log, which is standard error unless the application passes `log`.
 - **Not on Mongo ORM writes.** The Mongo ORM's write methods take no annotations. On Mongo, call `invalidate` after the write.
 - **Cost.** Because the middleware implements `activityFinalized`, a runtime that uses it keeps every transaction's finished statements until the transaction ends, whether or not any write is annotated. Measured on Postgres, that is about 2.9 KB per statement, about 55 MB for a transaction of 20,000 statements, all released at the commit. Any middleware with `activityFinalized` costs about the same. Split a long batch import into several transactions, or run it on a client without the cache middleware. The middleware also checks each activity for the annotation once it is finalized.
 

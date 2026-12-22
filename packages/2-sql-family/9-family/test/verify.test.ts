@@ -1,51 +1,59 @@
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
-import { parseContractMarkerRow } from '../src/core/verify';
+import { parseContractSignatureRow } from '../src/core/verify';
 
-describe('marker parser', () => {
-  it('parses valid marker row with all fields', () => {
+describe('signature parser', () => {
+  it('parses valid signature row with all fields', () => {
     const row = {
       core_hash: 'abc123',
       profile_hash: 'def456',
-      contract_json: { target: 'postgres' },
-      canonical_version: 1,
       updated_at: new Date('2024-01-01T00:00:00Z'),
-      app_tag: 'my-app',
-      meta: { key: 'value' },
       invariants: ['alpha', 'beta'],
     };
 
-    const result = parseContractMarkerRow(row);
+    const result = parseContractSignatureRow(row);
 
     expect(result).toEqual({
       storageHash: 'abc123',
       profileHash: 'def456',
-      contractJson: { target: 'postgres' },
-      canonicalVersion: 1,
       updatedAt: new Date('2024-01-01T00:00:00Z'),
-      appTag: 'my-app',
-      meta: { key: 'value' },
       invariants: ['alpha', 'beta'],
     });
   });
 
-  it('parses marker row with minimal fields', () => {
+  it('keeps only the signature fields of a row carrying other columns', () => {
+    const row = {
+      core_hash: 'abc123',
+      profile_hash: 'def456',
+      updated_at: new Date('2024-01-01T00:00:00Z'),
+      contract_json: { target: 'postgres' },
+      canonical_version: 1,
+      app_tag: 'my-app',
+      meta: { key: 'value' },
+      invariants: [],
+    };
+
+    expect(parseContractSignatureRow(row)).toEqual({
+      storageHash: 'abc123',
+      profileHash: 'def456',
+      updatedAt: new Date('2024-01-01T00:00:00Z'),
+      invariants: [],
+    });
+  });
+
+  it('parses signature row with minimal fields', () => {
     const row = {
       core_hash: 'abc123',
       profile_hash: 'def456',
       invariants: [],
     };
 
-    const result = parseContractMarkerRow(row);
+    const result = parseContractSignatureRow(row);
 
     expect(result).toEqual({
       storageHash: 'abc123',
       profileHash: 'def456',
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: expect.any(Date),
-      appTag: null,
-      meta: {},
       invariants: [],
     });
   });
@@ -58,107 +66,12 @@ describe('marker parser', () => {
       invariants: [],
     };
 
-    const result = parseContractMarkerRow(row);
+    const result = parseContractSignatureRow(row);
 
     expect(result.updatedAt).toEqual(new Date('2024-01-01T00:00:00Z'));
   });
 
-  it('parses meta as JSON string', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: '{"key":"value"}',
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({ key: 'value' });
-  });
-
-  it('parses meta as object', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: { key: 'value' },
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({ key: 'value' });
-  });
-
-  it('handles null meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: null,
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles undefined meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles invalid JSON string in meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: 'invalid json',
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles invalid meta object structure', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: 'not an object',
-      invariants: [],
-    };
-
-    const result = parseContractMarkerRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles meta that fails Arktype validation', () => {
-    // Provide a number as meta (after JSON parsing), which should fail MetaSchema validation
-    // MetaSchema expects an object with string keys, not a primitive
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: '123', // JSON string that parses to a number
-      invariants: [],
-    };
-
-    // This tests the branch where MetaSchema validation fails (line 33)
-    // The number will be parsed from JSON, but MetaSchema expects an object
-    const result = parseContractMarkerRow(row);
-
-    // Validation should fail and return empty object
-    expect(result.meta).toEqual({});
-  });
-
-  it('raises CONTRACT.MARKER_ROW_CORRUPT for an invalid row', () => {
+  it('raises CONTRACT.SIGNATURE_ROW_CORRUPT for an invalid row', () => {
     const row = {
       core_hash: 123,
       profile_hash: 'def456',
@@ -166,7 +79,7 @@ describe('marker parser', () => {
 
     const error = (() => {
       try {
-        parseContractMarkerRow(row);
+        parseContractSignatureRow(row);
         return undefined;
       } catch (err) {
         return err;
@@ -174,15 +87,15 @@ describe('marker parser', () => {
     })();
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      message: expect.stringContaining('Invalid contract marker row'),
+      code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+      message: expect.stringContaining('Invalid contract signature row'),
     });
   });
 
   it('carries typed nextActions whose command writes {bin}, not a literal binary', () => {
     const error = (() => {
       try {
-        parseContractMarkerRow({ core_hash: 123, profile_hash: 'def456' });
+        parseContractSignatureRow({ core_hash: 123, profile_hash: 'def456' });
         return undefined;
       } catch (err) {
         return err;
@@ -190,12 +103,12 @@ describe('marker parser', () => {
     })();
 
     expect(error).toMatchObject({
-      fix: 'Re-sign the database with `prisma db sign`, or repair the marker table.',
+      fix: 'Re-sign the database with `prisma db sign`, or repair the signature table.',
       nextActions: [
         { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
         {
           kind: 'user-choice',
-          label: 'Repair the marker table by hand',
+          label: 'Repair the signature table by hand',
           reason: expect.stringContaining('core_hash'),
         },
       ],
@@ -208,7 +121,7 @@ describe('marker parser', () => {
       // Missing core_hash
     };
 
-    expect(() => parseContractMarkerRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 
   it('throws when invariants is missing (DDL guarantees the column is not null)', () => {
@@ -220,7 +133,7 @@ describe('marker parser', () => {
       profile_hash: 'def456',
     };
 
-    expect(() => parseContractMarkerRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 
   it('throws when invariants is null (column is non-nullable)', () => {
@@ -232,6 +145,6 @@ describe('marker parser', () => {
       invariants: null,
     };
 
-    expect(() => parseContractMarkerRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 });

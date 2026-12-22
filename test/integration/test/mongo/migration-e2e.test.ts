@@ -15,10 +15,11 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
-const MIGRATIONS_COLLECTION = '_prisma_migrations';
+const LEDGER_COLLECTION = 'prisma_ledger';
 
 const emptyContract: MongoContract = {
   target: 'mongo',
@@ -49,8 +50,8 @@ const emptyContract: MongoContract = {
   }),
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -61,7 +62,7 @@ const emptyContract: MongoContract = {
     },
     storageHash: coreHash('empty-contract'),
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: profileHash('test'),
   meta: {},
@@ -96,8 +97,8 @@ const indexedContract: MongoContract = {
   }),
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -116,7 +117,7 @@ const indexedContract: MongoContract = {
     },
     storageHash: coreHash('indexed-contract'),
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: profileHash('test'),
   meta: {},
@@ -146,6 +147,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {
@@ -162,6 +164,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -186,6 +189,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -232,10 +236,11 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       }
     });
 
-    it('updates the marker with the destination hash', async () => {
+    it('updates the signature with the destination hash', async () => {
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -268,9 +273,12 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
           frameworkComponents: [],
         });
 
-        const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-        expect(marker).not.toBeNull();
-        expect(marker!.storageHash).toBe(indexedContract.storage.storageHash);
+        const signature = await controlAdapter.readSignature(
+          new MongoControlDriver(db, client),
+          'app',
+        );
+        expect(signature).not.toBeNull();
+        expect(signature!.storageHash).toBe(indexedContract.storage.storageHash);
       } finally {
         await controlDriver.close();
       }
@@ -280,6 +288,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -312,10 +321,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
           frameworkComponents: [],
         });
 
-        const ledgerEntries = await db
-          .collection(MIGRATIONS_COLLECTION)
-          .find({ type: 'ledger' })
-          .toArray();
+        const ledgerEntries = await db.collection(LEDGER_COLLECTION).find({}).toArray();
         expect(ledgerEntries).toHaveLength(1);
         expect(ledgerEntries[0]!['to']).toBe(indexedContract.storage.storageHash);
       } finally {
@@ -336,6 +342,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // Step 1: Apply create index
         const createSchema = contractToMongoSchemaIR(null);
         const createResult = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema: createSchema,
           policy: ALL_POLICY,
@@ -369,6 +376,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // Step 2: Plan drop (indexed -> empty)
         const dropSchema = contractToMongoSchemaIR(indexedContract);
         const dropResult = planner.plan({
+          spaceId: 'app',
           contract: emptyContract,
           schema: dropSchema,
           policy: ALL_POLICY,
@@ -409,15 +417,15 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         const emailIndex = indexes.find((idx) => idx['key']?.['email'] === 1);
         expect(emailIndex).toBeUndefined();
 
-        // Verify marker updated
-        const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-        expect(marker!.storageHash).toBe(emptyContract.storage.storageHash);
+        // Verify signature updated
+        const signature = await controlAdapter.readSignature(
+          new MongoControlDriver(db, client),
+          'app',
+        );
+        expect(signature!.storageHash).toBe(emptyContract.storage.storageHash);
 
         // Verify second ledger entry with correct target hash
-        const ledgerEntries = await db
-          .collection(MIGRATIONS_COLLECTION)
-          .find({ type: 'ledger' })
-          .toArray();
+        const ledgerEntries = await db.collection(LEDGER_COLLECTION).find({}).toArray();
         expect(ledgerEntries).toHaveLength(2);
         const dropLedger = ledgerEntries.find((e) => e['to'] === emptyContract.storage.storageHash);
         expect(dropLedger).toBeDefined();
@@ -440,6 +448,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // First apply
         const schema = contractToMongoSchemaIR(null);
         const result = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema,
           policy: ALL_POLICY,
@@ -505,6 +514,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         );
         const schema = contractToMongoSchemaIR(null);
         const result = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema,
           policy: ALL_POLICY,

@@ -77,23 +77,12 @@ function createPostgisControlClient(connection: string): ControlClient {
  */
 const PROJECT_ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
-/**
- * The demo's on-disk `migrations/` directory. Contains both the user-owned
- * `app/` space and the planned `postgis/` extension space (materialised
- * by `pnpm exec prisma migration plan`).
- *
- * `db init` requires this directory to exist with the extension space
- * already planned in; see Linear TML-2495 for the gotcha. Tests fail
- * early with a clear message rather than the cryptic
- * `MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION [declaredButUnmigrated] postgis` when the prerequisite
- * step is missing.
- */
+/** The demo's on-disk `migrations/` directory, which holds the application's migrations. */
 const MIGRATIONS_DIR = join(PROJECT_ROOT, 'migrations');
 
 /**
- * Drop+recreate the public schema, then run `dbInit` to apply the contract
- * (which also installs the postgis extension via the planned baseline
- * migration under `migrations/postgis/`).
+ * Drop+recreate the public schema, then run `dbInit` to apply the contract,
+ * which declares the postgis extension, so it is created before the tables.
  */
 export async function resetTestDatabase(contract: unknown): Promise<void> {
   assertTestDatabaseUrl(TEST_DATABASE_URL);
@@ -103,6 +92,7 @@ export async function resetTestDatabase(contract: unknown): Promise<void> {
     await client.query('DROP SCHEMA IF EXISTS public CASCADE');
     await client.query('CREATE SCHEMA public');
     await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
+    await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
   } finally {
     await client.end();
   }
@@ -117,7 +107,7 @@ export async function resetTestDatabase(contract: unknown): Promise<void> {
     });
     if (!result.ok) {
       throw new Error(
-        `dbInit failed: ${result.failure.message}\n\nDid you run \`pnpm exec prisma migration plan\` before \`pnpm test\`? (See Linear TML-2495.)\n\n${JSON.stringify(result.failure, null, 2)}`,
+        `dbInit failed: ${result.failure.message}\n\n${JSON.stringify(result.failure, null, 2)}`,
       );
     }
   } finally {

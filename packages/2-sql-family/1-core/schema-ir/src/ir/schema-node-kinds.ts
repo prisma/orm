@@ -1,5 +1,6 @@
 import type { DiffSubjectGranularity } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * The `nodeKind` discriminant for each relational schema-diff leaf node.
@@ -20,8 +21,9 @@ export const RelationalSchemaNodeKind = {
   check: 'sql-check-constraint',
 } as const;
 
-export type RelationalSchemaNodeKind =
-  (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind];
+export type RelationalSchemaNodeKind = NonExhaustive<
+  (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
+>;
 
 /**
  * The one real map from a relational `nodeKind` to the framework-neutral
@@ -47,7 +49,7 @@ const RELATIONAL_NODE_GRANULARITY: Readonly<
   [RelationalSchemaNodeKind.check]: 'auxiliary',
 };
 
-function isRelationalSchemaNodeKind(nodeKind: string): nodeKind is RelationalSchemaNodeKind {
+function isRelationalSchemaNodeKind(nodeKind: string): boolean {
   return Object.hasOwn(RELATIONAL_NODE_GRANULARITY, nodeKind);
 }
 
@@ -58,12 +60,15 @@ function isRelationalSchemaNodeKind(nodeKind: string): nodeKind is RelationalSch
  * than through this family-level map.
  */
 export function relationalNodeGranularity(nodeKind: string): DiffSubjectGranularity {
-  if (!isRelationalSchemaNodeKind(nodeKind)) {
-    throw new InternalError(
+  const granularity = isRelationalSchemaNodeKind(nodeKind)
+    ? RELATIONAL_NODE_GRANULARITY[nodeKind]
+    : undefined;
+  if (granularity === undefined) {
+    throw new InvariantError(
       `relationalNodeGranularity: unrecognized relational node kind "${nodeKind}"`,
     );
   }
-  return RELATIONAL_NODE_GRANULARITY[nodeKind];
+  return granularity;
 }
 
 /**

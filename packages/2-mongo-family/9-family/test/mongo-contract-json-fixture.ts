@@ -1,9 +1,4 @@
-import {
-  type ContractModelBase,
-  crossRef,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
-} from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type ContractModelBase, crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 
 function normalizeModels(
@@ -39,11 +34,12 @@ export function mongoContractJson(params: {
   );
   const collections = params.storageCollections ?? { items: {} };
   return {
+    formatVersion: 1,
     targetFamily: 'mongo',
     target: 'mongo',
     profileHash: 'test',
     roots: params.roots ?? { items: crossRef('Item') },
-    domain: applicationDomainOf({ models, namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID }),
+    domain: applicationDomainOf({ models, namespaceId: UNBOUND_NAMESPACE_ID }),
     storage: {
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {

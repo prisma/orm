@@ -17,7 +17,7 @@ const baseInput = {
   controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 describe('two namespaces declaring the same bare model name', () => {

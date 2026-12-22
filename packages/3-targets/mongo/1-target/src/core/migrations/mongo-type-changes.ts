@@ -3,7 +3,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
@@ -21,14 +20,16 @@ import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { castsFrom, isConvertTarget } from './bson-convert';
 import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-factories';
+import { collectionControlPolicy } from './mongo-control-policy';
+import { modelCoordinates } from './mongo-model-coordinates';
+import { thenEmit } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
-  collectionControlPolicy,
   destinationFieldOf,
   destinationModelOf,
   embeddedModelReason,
   type FieldRemovalInput,
   modelAt,
-  modelCoordinates,
 } from './mongo-statement-planning';
 import { CastFieldCall } from './op-factory-call';
 
@@ -154,7 +155,7 @@ export function planFieldTypeChanges(
     return Object.keys(model.fields)
       .sort()
       .flatMap((field): TypeChange[] => {
-        const destinationField = destinationFieldOf({ ...origin, field }, input.statements);
+        const destinationField = destinationFieldOf({ ...origin, field }, input.fieldRenames);
         if (!Object.hasOwn(destinationModel.fields, destinationField)) return [];
         const from = fieldShapeOf(model.fields[field], lookups);
         const to = fieldShapeOf(destinationModel.fields[destinationField], lookups);
@@ -261,15 +262,15 @@ function fieldText(change: TypeChange, contract: ContractWithDomain): string {
 export function unrewritableTypeChangeRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes.flatMap((change) => {
     const reason = unrewritableFieldNameReason(change.field);
     if (reason === undefined) return [];
     return [
       {
-        kind: 'typeChangeRefused',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${fieldText(change, contract)}" in collection "${change.collection}": its stored name ${JSON.stringify(change.field)} cannot be rewritten: ${reason}`,
-        why: 'A cast or a conversion would have to rewrite the field. Keep its type, or store it under a name without "." that does not start with "$", then run this command again.',
+        why: `A cast or a conversion would have to rewrite the field. ${thenEmit('Put back the field\'s old type in the contract source, or give the field, with @map, a stored name without "." that does not start with "$"')}; then run the command again.`,
       },
     ];
   });
@@ -279,13 +280,13 @@ export function unrewritableTypeChangeRefusals(
 export function noCastRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes
     .filter((change) => change.cast === undefined)
     .map((change) => {
       const field = fieldText(change, contract);
       return {
-        kind: 'typeChangeRefused',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${field}" in collection "${change.collection}" from ${shapeText(change.from)} to ${shapeText(change.to)}: MongoDB has no cast from ${shapeText(change.from)} to ${shapeText(change.to)} that keeps what the values mean`,
         why:
           change.destination === undefined

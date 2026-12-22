@@ -97,13 +97,6 @@ function arrayUnaryExpr(op: string, arg: TypedAggExpr<DocField>): TypedAggExpr<A
   };
 }
 
-function docUnaryExpr(op: string, arg: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
-  return {
-    _field: { codecId: arg._field.codecId, nullable: false },
-    node: MongoAggOperator.of(op, arg.node),
-  };
-}
-
 function namedArgsExpr<F extends DocField>(
   op: string,
   args: Readonly<Record<string, TypedAggExpr<DocField> | undefined>>,
@@ -124,6 +117,7 @@ const BOOLEAN: BooleanField = { codecId: 'mongo/bool@1', nullable: false } as Bo
 const DATE: DateField = { codecId: 'mongo/date@1', nullable: false } as DateField;
 const ARRAY: ArrayField = { codecId: 'mongo/array@1', nullable: false } as ArrayField;
 const DOC: DocField = { codecId: 'mongo/document@1', nullable: false };
+const OBJECT_ID = { codecId: 'mongo/objectId@1', nullable: false } as const;
 
 function literal(value: string): TypedAggExpr<StringField>;
 function literal(value: number): TypedAggExpr<NumericField>;
@@ -490,8 +484,8 @@ export const fn = {
   toString_(a: TypedAggExpr<DocField>): TypedAggExpr<StringField> {
     return stringUnaryExpr('$toString', a);
   },
-  toObjectId(a: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
-    return docUnaryExpr('$toObjectId', a);
+  toObjectId(a: TypedAggExpr<DocField>): TypedAggExpr<typeof OBJECT_ID> {
+    return { _field: OBJECT_ID, node: MongoAggOperator.of('$toObjectId', a.node) };
   },
   toBool(a: TypedAggExpr<DocField>): TypedAggExpr<BooleanField> {
     return booleanUnaryExpr('$toBool', a);

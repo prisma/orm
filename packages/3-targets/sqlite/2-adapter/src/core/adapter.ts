@@ -1,4 +1,4 @@
-import type { CodecRef, DataType } from '@internal/framework-components/codec';
+import type { CodecRef } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type {
   Adapter,
@@ -41,7 +41,11 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs, isDdlNode } from '@internal/sql-relational-core/ast';
+import {
+  collectOrderedParamRefs,
+  isDdlNode,
+  isMembershipInArray,
+} from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import type { SqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codec-descriptor';
 import type { SqliteCodecRegistry } from '@internal/target-sqlite/codecs';
@@ -49,14 +53,15 @@ import {
   createSqliteCodecRegistryWithBuiltins,
   jsonDocumentRetag,
 } from '@internal/target-sqlite/codecs';
-import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import type { SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { isDate } from '@internal/type-implementations/date';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { blindCast } from '@internal/utils/casts';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import { SqliteControlAdapter } from './control-adapter';
+import { sqliteAdapterCapabilities } from './capabilities';
 import { assertPlaceholdersMatchParams } from './placeholders';
+import { readSqliteSignature } from './signature-read';
 import type { SqliteAdapterOptions, SqliteContract, SqliteLoweredStatement } from './types';
 
 function nodeKind(value: unknown): string {
@@ -75,22 +80,6 @@ function unreachableKind(value: never): string {
   return nodeKind(value);
 }
 
-const defaultCapabilities = Object.freeze({
-  sql: {
-    orderBy: true,
-    limit: true,
-    lateral: false,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-    returning: true,
-    enums: false,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-  },
-});
-
 class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLoweredStatement> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
@@ -99,22 +88,24 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
 
   readonly #codecs: SqliteCodecRegistry;
 
-  constructor(
-    codecRegistry: SqliteCodecRegistry,
-    declaredDataTypes: readonly DataType[],
-    profileId?: string,
-  ) {
+  constructor(codecRegistry: SqliteCodecRegistry, profileId?: string) {
     this.#codecs = codecRegistry;
-    const controlAdapter = new SqliteControlAdapter(codecRegistry, declaredDataTypes);
+    const lowerContractFree = (query: AnyQueryAst) =>
+      renderLoweredSql(
+        query,
+        blindCast<
+          SqliteContract,
+          'Prisma tables are contract-free: their queries lower without a contract'
+        >(undefined),
+        codecRegistry,
+      );
     this.profile = Object.freeze({
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
-      capabilities: defaultCapabilities,
-      readMarker: (queryable: SqlQueryable) =>
-        controlAdapter.readMarkerDiscriminated(
+      capabilities: sqliteAdapterCapabilities,
+      readSignature: (queryable: SqlQueryable) =>
+        readSqliteSignature(
           {
-            familyId: 'sql',
-            targetId: 'sqlite',
             query: async <Row = Record<string, unknown>>(
               sql: string,
               params?: readonly unknown[],
@@ -128,8 +119,8 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
               }
               return { rows };
             },
-            close: async () => {},
           },
+          lowerContractFree,
           APP_SPACE_ID,
         ),
     });
@@ -227,7 +218,7 @@ export function renderLoweredSql(
       sql = renderParts(node.parts, ctx);
       break;
     default:
-      throw new InternalError(`Unsupported AST node kind: ${nodeKind(node)}`);
+      throw new InvariantError(`Unsupported AST node kind: ${nodeKind(node)}`);
   }
 
   assertPlaceholdersMatchParams(sql, params.length);
@@ -237,7 +228,7 @@ export function renderLoweredSql(
 function renderPlaceholder(ref: AnyParamRef, ctx: SqliteRenderContext): string {
   const number = ctx.placeholderNumbers.get(ref);
   if (number === undefined) {
-    throw new InternalError('ParamRef was written but not collected from the AST');
+    throw new InvariantError('ParamRef was written but not collected from the AST');
   }
   return `?${number}`;
 }
@@ -322,7 +313,7 @@ function qualifyTableFromNamespaceCoordinate(
   // Qualifying a namespaced table reads the namespace off the contract, so a
   // caller that reached here without one asked for something it cannot have.
   if (ctx.contract === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Table "${table.name}" carries namespace "${table.namespaceId}" but no contract was supplied to resolve it`,
     );
   }
@@ -423,7 +414,7 @@ function renderExpr(expr: AnyExpression, ctx: SqliteRenderContext): string {
       return `(${node.exprs.map((part) => renderExpr(part, ctx)).join(' OR ')})`;
     case 'exists': {
       if (ctx.contract === undefined) {
-        throw new InternalError('EXISTS subquery rendering requires a Sqlite contract');
+        throw new InvariantError('EXISTS subquery rendering requires a Sqlite contract');
       }
       const notKeyword = node.notExists ? 'NOT ' : '';
       const subquery = renderSelect(node.subquery, ctx);
@@ -544,7 +535,7 @@ function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, column
     );
   }
   if (ctx.contract === undefined) {
-    throw new InternalError('Subquery expression rendering requires a Sqlite contract');
+    throw new InvariantError('Subquery expression rendering requires a Sqlite contract');
   }
   return `(${renderSelect(expr.query, ctx)})`;
 }
@@ -578,6 +569,32 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
   }
 }
 
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS',
+  isDistinctFrom: 'IS NOT',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+};
+
+function arithmeticOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
+  const rendered = renderExpr(expr, ctx);
+  return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
+}
+
 function renderNullCheck(expr: NullCheckExpr, ctx: SqliteRenderContext): string {
   const rendered = renderExpr(expr.expr, ctx);
   const renderedExpr = requiresNullCheckGrouping(expr.expr.kind) ? `(${rendered})` : rendered;
@@ -592,6 +609,28 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
     if (expr.op === 'notIn') {
       return 'TRUE';
     }
+  }
+  if (isMembershipInArray(expr)) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',
+      { meta: { target: 'sqlite', feature: 'membership-in-array' } },
+    );
+  }
+  const { op } = expr;
+  const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+    ? ARITHMETIC_OPERATORS[op]
+    : undefined;
+  if (arithmeticToken !== undefined) {
+    return `(${arithmeticOperand(expr.left, ctx)} ${arithmeticToken} ${arithmeticOperand(expr.right, ctx)})`;
+  }
+  const token = Object.hasOwn(COMPARISON_OPERATORS, op) ? COMPARISON_OPERATORS[op] : undefined;
+  if (token === undefined) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      `SQLite has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      { meta: { target: 'sqlite', feature: 'binary-operator', operator: op } },
+    );
   }
 
   const leftExpr = expr.left;
@@ -627,21 +666,7 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       break;
   }
 
-  const operatorMap: Record<BinaryExpr['op'], string> = {
-    eq: '=',
-    neq: '!=',
-    isNotDistinctFrom: 'IS',
-    isDistinctFrom: 'IS NOT',
-    gt: '>',
-    lt: '<',
-    gte: '>=',
-    lte: '<=',
-    like: 'LIKE',
-    in: 'IN',
-    notIn: 'NOT IN',
-  };
-
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  return `${leftRendered} ${token} ${right}`;
 }
 
 function renderListLiteral(expr: ListExpression, ctx: SqliteRenderContext): string {
@@ -805,7 +830,7 @@ function renderJsonArrayAggExpr(expr: JsonArrayAggExpr, ctx: SqliteRenderContext
 
 function renderJoin(join: JoinAst, ctx: SqliteRenderContext): string {
   if (ctx.contract === undefined) {
-    throw new InternalError('JOIN rendering requires a Sqlite contract');
+    throw new InvariantError('JOIN rendering requires a Sqlite contract');
   }
   const joinType = join.joinType.toUpperCase();
   const source = renderSource(join.source, ctx);
@@ -953,12 +978,9 @@ function renderReturning(
 
 export function createSqliteAdapter(options?: SqliteAdapterOptions) {
   const codecRegistry = createSqliteCodecRegistryWithBuiltins(options?.codecDescriptors);
-  return Object.freeze(new SqliteAdapterImpl(codecRegistry, sqliteDataTypes, options?.profileId));
+  return Object.freeze(new SqliteAdapterImpl(codecRegistry, options?.profileId));
 }
 
-export function createSqliteAdapterWithCodecRegistry(
-  codecRegistry: SqliteCodecRegistry,
-  declaredDataTypes: readonly DataType[],
-) {
-  return Object.freeze(new SqliteAdapterImpl(codecRegistry, declaredDataTypes));
+export function createSqliteAdapterWithCodecRegistry(codecRegistry: SqliteCodecRegistry) {
+  return Object.freeze(new SqliteAdapterImpl(codecRegistry));
 }

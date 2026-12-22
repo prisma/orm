@@ -1,7 +1,6 @@
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { Codec, DataType } from '@internal/framework-components/codec';
 import { CodecDescriptorImpl, dataType, dataTypeId } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import type { ContractCodecRegistry } from '@internal/sql-relational-core/ast';
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
@@ -253,13 +252,13 @@ describe('SqliteControlAdapter.lowerToExecuteRequest — codec routing + DDL sha
 
   it('renders IF NOT EXISTS with quoted identifiers (bootstrap control-table shape)', async () => {
     const ast = new SqliteCreateTable({
-      table: '_prisma_marker',
+      table: 'prisma_signatures',
       ifNotExists: true,
       columns: [col('space', 'TEXT', { notNull: true, primaryKey: true })],
     });
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      'CREATE TABLE IF NOT EXISTS "_prisma_marker" (\n  "space" TEXT NOT NULL PRIMARY KEY\n)',
+      'CREATE TABLE IF NOT EXISTS "prisma_signatures" (\n  "space" TEXT NOT NULL PRIMARY KEY\n)',
     );
     expect(result.params).toEqual([]);
   });

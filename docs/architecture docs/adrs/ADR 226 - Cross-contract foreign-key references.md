@@ -58,7 +58,7 @@ The FK reference carrier, `ForeignKeyReference`, gains an optional `spaceId`:
 
 ```ts
 export class ForeignKeyReference extends SqlNode {
-  readonly namespaceId: NamespaceId;  // UNBOUND_NAMESPACE_ID ('__unbound__') for single-namespace refs
+  readonly namespaceId: NamespaceId;  // UNBOUND_NAMESPACE_ID ('unbound') for single-namespace refs
   readonly tableName: string;
   readonly columns: readonly string[];
   declare readonly spaceId?: string;  // absent = local; present = cross-space
@@ -114,13 +114,15 @@ Ownership follows the same grain. A namespace is open: multiple contracts may co
 
 ### Relations are declared but not navigable
 
-A cross-space reference declares a *relationship*, not merely a column constraint — `rel.belongsTo(AuthUser, ...)` and `user supabase:auth.AuthUser @relation(...)` both produce a relation carrier. But the emitter renders that relation so that traversing it through the ORM is a **compile-time error**: `db.public.Profile.find({ include: { user: true } })` does not type-check.
+A cross-space reference declares a *relationship*, not merely a column constraint — `rel.belongsTo(AuthUser, ...)` and `user supabase:auth.AuthUser @relation(...)` both produce a relation carrier. But a query cannot follow it. The relation is typed `never`, both in the emitted `contract.d.ts` and in a contract built with the TypeScript builder and used without emitting, so `db.orm.public.Profile.include('user')` is a **compile-time error**. Code that gets past the types, through plain JavaScript or a cast, is refused at run time: the ORM refuses to follow the relation through `include`, a relation filter or a nested write, with `ORM.RELATION_OTHER_SPACE`. Without the run-time refusal, the ORM would look the target up by namespace and model name alone, and would read the application's own table if it had a model of the same name.
+
+Building a model's relations does not refuse, so a query that does not follow the relation, such as `Profile.all()`, works as usual.
 
 This is deliberate. The relationship's value today is the database constraint — referential integrity and cascade, realized through migration DDL. Querying across spaces would require a runtime aggregate that merges loaded spaces into one queryable surface, which is a separate, unstarted design. The canonical Supabase pattern (`public.profiles` references `auth.users`, but the app does not query `auth.users` directly) needs only the constraint, so non-navigable relations deliver the real-world capability without committing us to a cross-space query model we have not designed.
 
 ### Referential actions are the author's call
 
-`onDelete` and the rest of the referential-action set are permitted on cross-space FKs, and the framework emits no diagnostic for them. An explicit cascade across a space boundary is no more dangerous than a local one — the risk is identical and the author typed it on purpose. This follows the repo-wide stance in [`explicit-opt-in-over-diagnostics`](../../.agents/rules/explicit-opt-in-over-diagnostics.mdc): the code the author wrote is the audit trail, and a warning on every build is noise.
+`onDelete` and the rest of the referential-action set are permitted on cross-space FKs, and the framework emits no diagnostic for them. An explicit cascade across a space boundary is no more dangerous than a local one — the risk is identical and the author typed it on purpose. This follows the repo-wide stance in [`explicit-opt-in-over-diagnostics`](../../../.agents/rules/explicit-opt-in-over-diagnostics.mdc): the code the author wrote is the audit trail, and a warning on every build is noise.
 
 ## Consequences
 
@@ -143,4 +145,4 @@ This is deliberate. The relationship's value today is the database constraint �
 - [ADR 212 — Contract spaces](./ADR%20212%20-%20Contract%20spaces.md) — the contract-space mechanism this builds on.
 - [ADR 221 — Contract IR two planes](./ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md) — the IR coordinate model the carrier extends.
 - [ADR 225 — Three-layer extensibility](./ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md) — the extensibility pattern of the surrounding framework.
-- [`explicit-opt-in-over-diagnostics`](../../.agents/rules/explicit-opt-in-over-diagnostics.mdc) — the policy behind emitting no diagnostic on cross-space cascade.
+- [`explicit-opt-in-over-diagnostics`](../../../.agents/rules/explicit-opt-in-over-diagnostics.mdc) — the policy behind emitting no diagnostic on cross-space cascade.

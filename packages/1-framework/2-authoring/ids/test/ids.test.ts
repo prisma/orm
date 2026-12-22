@@ -1,4 +1,4 @@
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { generatedLength } from '../src/index';
 import { generateId } from '../src/runtime';
@@ -22,14 +22,14 @@ describe('@internal/ids', () => {
     expect(() => generateId({ id: 'nonexistent' })).toThrow('Unknown built-in ID generator');
   });
 
-  it('throws an InternalError for an unknown generator id', () => {
+  it('throws an InvariantError for an unknown generator id', () => {
     let thrown: unknown;
     try {
       generateId({ id: 'nonexistent' });
     } catch (error) {
       thrown = error;
     }
-    expect(isInternalError(thrown)).toBe(true);
+    expect(isInvariantError(thrown)).toBe(true);
   });
 
   it('states how many characters each generator writes', () => {

@@ -1,12 +1,19 @@
-import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
-import { defineContract, field, model, rel } from '@internal/postgres/contract-builder';
+import postgresAdapter from '@internal/adapter-postgres/runtime';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+  type RequiredCapabilities,
+  rel,
+} from '@internal/postgres/contract-builder';
 import { Collection } from '@internal/sql-orm-client';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
-import { type IncludeStrategy, includeStrategies, postgresAdapterFor } from './helpers';
+import { type IncludeStrategy, includeStrategies, withIncludeStrategy } from './helpers';
 import {
   expectPerRelationStatements,
   timeouts,
@@ -38,29 +45,29 @@ const Owner = OwnerBase.relations({
   items: rel.hasMany(() => Item, { by: 'ownerId' }),
 }).sql({ table: 'write_owners' });
 
-const contract = defineContract({ models: { Owner, Item } });
+// Each case states its list of required capabilities. The lists are typed as `RequiredCapabilities`, which names no key, so both contracts have one type and each case's collections take it; the values differ by `db.returning`.
+const withReturning: RequiredCapabilities = [...postgres18, ...postgresDriver];
+const withoutReturning: RequiredCapabilities = withReturning.filter(
+  (capability) => capability !== 'db.returning',
+);
+const contract = defineContract({
+  requiredCapabilities: withReturning,
+  models: { Owner, Item },
+});
+const contracts = {
+  'with returning': contract,
+  'without returning': defineContract({
+    requiredCapabilities: withoutReturning,
+    models: { Owner, Item },
+  }),
+};
 
 type Returning = 'with returning' | 'without returning';
 
-const withoutReturning = {
-  ...postgresAdapterCapabilities,
-  postgres: { ...postgresAdapterCapabilities.postgres, returning: false },
-  sql: { ...postgresAdapterCapabilities.sql, returning: false },
-};
-
-function contextOf(
-  strategy: IncludeStrategy,
-  returning: Returning,
-): ExecutionContext<typeof contract> {
+function contextOf(strategy: IncludeStrategy, returning: Returning) {
   return createExecutionContext({
-    contract,
-    stack: createSqlExecutionStack({
-      target: postgresTarget,
-      adapter:
-        returning === 'with returning'
-          ? postgresAdapterFor(strategy)
-          : postgresAdapterFor(strategy, withoutReturning),
-    }),
+    contract: withIncludeStrategy(contracts[returning], strategy),
+    stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),
   });
 }
 
@@ -118,14 +125,14 @@ describe.each(includeStrategies)('writes that return rows with includes (%s)', (
     );
 
     it(
-      'update() returns the row with its to-many include',
+      'updateFirst() returns the row with its to-many include',
       async () => {
         await withOwners(strategy, returning, async (runtime, { owners }) => {
           const updated = await owners
             .where({ id: 1 })
             .select('name')
             .include('items', (items) => items.select('label').orderBy((item) => item.id.asc()))
-            .update({ name: 'Ada L.' });
+            .updateFirst({ name: 'Ada L.' });
           expectPerRelationStatements(runtime, strategy, statements.update);
 
           expect(updated).toEqual({ name: 'Ada L.', items: [{ label: 'pen' }, { label: 'cup' }] });
@@ -151,14 +158,14 @@ describe.each(includeStrategies)('writes that return rows with includes (%s)', (
     );
 
     it(
-      'delete() returns the row with the children ON DELETE CASCADE removes with it',
+      'deleteFirst() returns the row with the children ON DELETE CASCADE removes with it',
       async () => {
         await withOwners(strategy, returning, async (runtime, { owners }) => {
           const deleted = await owners
             .where({ id: 1 })
             .select('name')
             .include('items', (items) => items.select('label').orderBy((item) => item.id.asc()))
-            .delete();
+            .deleteFirst();
           expectPerRelationStatements(runtime, strategy, statements.delete);
 
           expect({

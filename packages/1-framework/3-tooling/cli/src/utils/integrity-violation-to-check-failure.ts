@@ -1,26 +1,56 @@
-import type { IntegrityViolation } from '@internal/migration-tools/aggregate';
+import type { IntegrityViolation } from '@internal/migration-tools/aggregate-loading';
+import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { join, relative } from 'pathe';
 import type { CheckFailure } from '../commands/json/schemas';
-import { chooseAction, runCommandAction } from './next-actions';
+import { leftoverExtensionClause, leftoverExtensionKind } from './leftover-extension';
+import {
+  chooseAction,
+  migrationPackageRepairActions,
+  runCommandAction,
+  snapshotRepairActions,
+} from './next-actions';
 
 export type { CheckFailure } from '../commands/json/schemas';
 
-function migrationPathRelative(dirPath: string): string {
-  return relative(process.cwd(), dirPath);
-}
-
-function migrationFileRelative(dirPath: string, fileName: string): string {
-  return join(migrationPathRelative(dirPath), fileName);
-}
+/** A violation whose text does not depend on whether an extension is still in `extensions`. */
+export type ViolationNotAboutAFolder = Exclude<
+  IntegrityViolation,
+  { readonly kind: 'orphanSpaceDir' }
+>;
 
 /**
  * Map one {@link IntegrityViolation} onto a `migration check` failure row.
  * Sole catalogue mapping from integrity violations to `MIGRATION.CHECK_*` codes.
  */
 export function integrityViolationToCheckFailure(
+  violation: ViolationNotAboutAFolder,
+  migrationsDir: string,
+  cwd: string,
+): CheckFailure;
+export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,
+  cwd: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CheckFailure;
+export function integrityViolationToCheckFailure(
+  violation: IntegrityViolation,
+  migrationsDir: string,
+  cwd: string,
+  configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CheckFailure {
+  const migrationPathRelative = (dirPath: string): string => relative(cwd, dirPath);
+  const migrationFileRelative = (dirPath: string, fileName: string): string =>
+    join(migrationPathRelative(dirPath), fileName);
+  const repairActions = (spaceId: string, dirName: string) =>
+    migrationPackageRepairActions({
+      spaceId,
+      packageDir: join(migrationsDir, spaceId, dirName),
+      cwd,
+    });
   const spaceRelative = (spaceId: string): string =>
     migrationPathRelative(join(migrationsDir, spaceId));
   const packageRelative = (spaceId: string, dirName: string): string =>
@@ -38,9 +68,7 @@ export function integrityViolationToCheckFailure(
           'migration.json',
         ),
         why: `Stored hash ${violation.stored} does not match recomputed hash ${violation.computed}`,
-        nextActions: [
-          chooseAction('Re-emit the migration package, or restore it from version control'),
-        ],
+        nextActions: repairActions(violation.spaceId, violation.dirName),
       };
     case 'providedInvariantsMismatch':
       return {
@@ -48,19 +76,15 @@ export function integrityViolationToCheckFailure(
         code: 'MIGRATION.CHECK_PROVIDED_INVARIANTS_MISMATCH',
         where: packageRelative(violation.spaceId, violation.dirName),
         why: `Migration "${violation.dirName}" providedInvariants in migration.json disagrees with ops.json.`,
-        nextActions: [
-          chooseAction('Re-emit the migration package so migration.json and ops.json agree'),
-        ],
+        nextActions: repairActions(violation.spaceId, violation.dirName),
       };
     case 'packageUnloadable':
       return {
         space: violation.spaceId,
         code: 'MIGRATION.CHECK_PACKAGE_UNLOADABLE',
         where: packageRelative(violation.spaceId, violation.dirName),
-        why: `Migration "${violation.dirName}" could not be loaded: ${violation.detail}`,
-        nextActions: [
-          chooseAction('Re-emit the migration package, or restore it from version control'),
-        ],
+        why: `Migration "${violation.dirName}" could not be loaded: ${violation.detail}. Until it is read, the checks that follow the migration graph of space "${violation.spaceId}" are not run.`,
+        nextActions: repairActions(violation.spaceId, violation.dirName),
       };
     case 'sameSourceAndTarget':
       return {
@@ -76,16 +100,31 @@ export function integrityViolationToCheckFailure(
         ],
       };
     case 'orphanSpaceDir':
-      return {
-        space: violation.spaceId,
-        code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
-        where: spaceRelative(violation.spaceId),
-        why: `Contract-space directory "${violation.spaceId}" exists on disk but no extension declares it.`,
-        nextActions: [
-          chooseAction('Remove the orphan directory'),
-          chooseAction('Or declare the extension in `extensions`'),
-        ],
-      };
+      return isPinnedSpaceFolder(migrationsDir, violation.spaceId)
+        ? {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", ${leftoverExtensionClause(leftoverExtensionKind(violation.spaceId, configuredExtensionIds), true)}.`,
+            nextActions: [
+              runCommandAction(
+                'Run `{bin} contract emit` to delete it, then commit the deletion',
+                '{bin} contract emit',
+              ),
+              ...(leftoverExtensionKind(violation.spaceId, configuredExtensionIds) === 'removed'
+                ? [chooseAction('Or add the extension back to `extensions`')]
+                : []),
+            ],
+          }
+        : {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `${spaceRelative(violation.spaceId)} is not one of Prisma's folders. Prisma treats every folder under the migrations folder as belonging to an extension, and no extension in \`extensions\` is called "${violation.spaceId}".`,
+            nextActions: [
+              chooseAction('Move the folder out of the migrations folder, or remove it'),
+            ],
+          };
     case 'declaredButUnmigrated':
       return {
         space: violation.spaceId,
@@ -107,7 +146,10 @@ export function integrityViolationToCheckFailure(
         where: refRelative(violation.spaceId, 'head'),
         why: `Head ref \`refs/head.json\` is missing for contract space "${violation.spaceId}".`,
         nextActions: [
-          chooseAction('Re-emit the contract-space migrations and head ref artefacts'),
+          runCommandAction(
+            "Write the extension's head ref and migrations again from the installed extension",
+            '{bin} contract emit',
+          ),
           chooseAction('Or restore `refs/head.json` from version control'),
         ],
       };
@@ -118,8 +160,11 @@ export function integrityViolationToCheckFailure(
         where: refRelative(violation.spaceId, 'head'),
         why: `Head ref ${violation.hash} for contract space "${violation.spaceId}" is not present in its migration graph.`,
         nextActions: [
-          chooseAction('Re-emit the contract-space migrations'),
-          chooseAction('Or restore the missing migration package'),
+          runCommandAction(
+            "Write the extension's head ref and migrations again from the installed extension",
+            '{bin} contract emit',
+          ),
+          chooseAction('Or restore the missing migration package from version control'),
         ],
       };
     case 'refUnreadable':
@@ -157,12 +202,29 @@ export function integrityViolationToCheckFailure(
       return {
         space: violation.spaceId,
         code: 'MIGRATION.CHECK_CONTRACT_UNREADABLE',
-        where: migrationFileRelative(join(migrationsDir, violation.spaceId), 'contract.json'),
-        why: `Contract for space "${violation.spaceId}" is unreadable: ${violation.detail}`,
-        nextActions: [
-          runCommandAction('Re-emit the extension contract artefacts', '{bin} contract emit'),
-          chooseAction('Or fix the descriptor producing the invalid contract'),
-        ],
+        where:
+          violation.hash === undefined
+            ? refRelative(violation.spaceId, 'head')
+            : migrationPathRelative(
+                join(contractSnapshotDir(migrationsDir, violation.hash), 'contract.json'),
+              ),
+        why: `The head contract snapshot of space "${violation.spaceId}" is unreadable: ${violation.detail}`,
+        nextActions:
+          violation.hash === undefined
+            ? [
+                runCommandAction(
+                  "Write the extension's head ref and head snapshot again from the installed extension",
+                  '{bin} contract emit',
+                ),
+              ]
+            : snapshotRepairActions({
+                spaceId: violation.spaceId,
+                hash: violation.hash,
+                headHash: violation.hash,
+                headReachedByMigration: false,
+                migrationsDir,
+                cwd,
+              }),
       };
     case 'duplicateMigrationHash':
       return {
@@ -174,5 +236,9 @@ export function integrityViolationToCheckFailure(
           chooseAction('Re-emit one of the conflicting packages so each migrationHash is unique'),
         ],
       };
+    default: {
+      const later: FutureCase = violation.kind;
+      throw new InvariantError(`The integrity check found a violation of kind "${later}".`);
+    }
   }
 }

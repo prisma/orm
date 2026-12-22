@@ -32,10 +32,10 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 import { renderLoweredSql } from '@internal/adapter-sqlite/sql-renderer';
 import type { SqliteContract } from '@internal/adapter-sqlite/types';
 import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
-import type { JsonValue } from '@internal/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { Codec, CodecRef, DataTypeValue } from '@internal/framework-components/codec';
 import { dataTypeValuesEqual, validateCodecTypeParams } from '@internal/framework-components/codec';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   ColumnRef,
@@ -129,7 +129,7 @@ export interface SqliteCodecConformanceCase {
   readonly nullValue?: true;
   /**
    * How this case currently fails, when it does. The suite asserts that a marked
-   * case still fails *and still fails this way*, so neither the marker nor its
+   * case still fails *and still fails this way*, so neither the mark nor its
    * recorded kind can rot as projections change.
    */
   readonly notYetCanonical?: ExpectedProjectionFailure;
@@ -170,18 +170,21 @@ function buildConformanceContract(): SqliteContract {
   const namespaces = {};
   const storage = new SqlStorage({
     namespaces,
-    storageHash: computeStorageHash({ target, targetFamily, storage: { namespaces } }),
+    storageHash: computeStorageHash({
+      storage: { namespaces },
+      normalizeStorage: normalizeSqlStorage,
+    }),
   });
 
   return {
     target,
     targetFamily,
     roots: {},
-    domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
+    domain: { namespaces: { [UNBOUND_NAMESPACE_ID]: { models: {} } } },
     storage,
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
-    profileHash: computeProfileHash({ target, targetFamily, capabilities: {} }),
+    profileHash: computeProfileHash({ requiredCapabilities: [] }),
     meta: {},
   };
 }

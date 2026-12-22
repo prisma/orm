@@ -2,6 +2,7 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/big-number.ts',
     'src/exports/boolean.ts',
     'src/exports/date.ts',
     'src/exports/decimal.ts',

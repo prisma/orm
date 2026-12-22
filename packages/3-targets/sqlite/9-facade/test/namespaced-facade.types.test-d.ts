@@ -6,9 +6,9 @@ import type { Contract } from './fixtures/namespaced-contract';
 declare const db: SqliteClient<Contract>;
 
 test('db.sql exposes the flat surface via the unbound-namespace alias', () => {
-  expectTypeOf(db.sql.users).toEqualTypeOf<TableProxy<Contract, '__unbound__', 'users'>>();
-  expectTypeOf<Namespace<Contract, '__unbound__'>['users']>().toEqualTypeOf<
-    TableProxy<Contract, '__unbound__', 'users'>
+  expectTypeOf(db.sql.users).toEqualTypeOf<TableProxy<Contract, 'unbound', 'users'>>();
+  expectTypeOf<Namespace<Contract, 'unbound'>['users']>().toEqualTypeOf<
+    TableProxy<Contract, 'unbound', 'users'>
   >();
 });
 

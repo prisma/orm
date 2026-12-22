@@ -7,7 +7,7 @@
  * pack's `anon`/`authenticated` handles on the TS side and bare identifiers
  * on the PSL side. A declared role is authored in BOTH surfaces — TS
  * `role('app_role')` in `entities` vs PSL `namespace unbound { role app_role {} }`
- * — and lands the same `PostgresRole` in `__unbound__.entries.role`.
+ * — and lands the same `PostgresRole` in `unbound.entries.role`.
  */
 
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
@@ -24,12 +24,14 @@ import {
   policyInsert,
   policySelect,
   policyUpdate,
+  postgres18,
+  postgresDriver,
   rlsEnabled,
   role,
   sql,
 } from '@internal/postgres/contract-builder';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
-import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
+import { bindPslSchema } from '@internal/psl-parser/test';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import postgresControl from '@internal/target-postgres/control';
@@ -37,6 +39,7 @@ import postgresPack from '@internal/target-postgres/pack';
 import type { PostgresSchema } from '@internal/target-postgres/types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const stack = createControlStack({
   family: sqlFamilyControl,
@@ -48,7 +51,7 @@ const stack = createControlStack({
 function interpretWithRealPacks(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'rls-parity.prisma',
-    context: contractSourceContextFromControlStack(stack),
+    context: postgresPslContext(stack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -56,7 +59,7 @@ function interpretWithRealPacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -125,7 +128,7 @@ function buildTsEntities(models: ReturnType<typeof buildTsModels>) {
     }),
     // Policy on the @@map'd model (storage name not derivable from the name).
     policySelect(AuditLog, { name: 'audit_read', roles: [authenticated], using: sql`true` }),
-    // A declared role — lands in `__unbound__.entries.role`, identical to the
+    // A declared role — lands in `unbound.entries.role`, identical to the
     // PSL `namespace unbound { role app_role {} }` block below.
     role('app_role'),
   ];
@@ -225,14 +228,15 @@ function publicNamespace(contract: {
 function unboundNamespace(contract: {
   storage: { namespaces: Record<string, unknown> };
 }): PostgresSchema {
-  const ns = contract.storage.namespaces['__unbound__'] as PostgresSchema | undefined;
-  if (ns === undefined) throw new Error('expected the __unbound__ namespace to be declared');
+  const ns = contract.storage.namespaces['unbound'] as PostgresSchema | undefined;
+  if (ns === undefined) throw new Error('expected the unbound namespace to be declared');
   return ns;
 }
 
 describe('TS and PSL RLS authoring parity with real packs', () => {
   const models = buildTsModels();
   const tsContract = defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models,
     entities: buildTsEntities(models),
   });
@@ -288,7 +292,7 @@ describe('TS and PSL RLS authoring parity with real packs', () => {
     ).toBeUndefined();
   });
 
-  it('a declared role lands in __unbound__.entries.role identically from both surfaces', () => {
+  it('a declared role lands in unbound.entries.role identically from both surfaces', () => {
     expect(interpreted.ok).toBe(true);
     if (!interpreted.ok) return;
 
@@ -302,7 +306,7 @@ describe('TS and PSL RLS authoring parity with real packs', () => {
     const expectedRole = {
       kind: 'role',
       name: 'app_role',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       control: 'external',
     };
     expect(JSON.parse(JSON.stringify(tsUnbound.role['app_role']))).toEqual(expectedRole);

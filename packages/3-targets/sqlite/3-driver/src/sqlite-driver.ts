@@ -13,7 +13,8 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { validateSqliteIsolationLevel } from '@internal/target-sqlite/runtime';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { sqliteDriverCapabilities } from './core/capabilities';
 import { closeDatabase, wasClosedByDriver } from './database-state';
 import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
 import { normalizeSqliteError } from './normalize-error';
@@ -92,7 +93,7 @@ abstract class SqliteQueryable implements SqlQueryable {
     try {
       const stmt = prepareExact(this.db, request.sql);
       if (stmt.columns().length !== 0) {
-        throw new InternalError('SQLite cannot execute statements that return rows.');
+        throw new InvariantError('SQLite cannot execute statements that return rows.');
       }
       const { changes, lastInsertRowid } = stmt.run(...sqliteParams(request.params));
       const affectedRows = Number(changes);
@@ -220,6 +221,7 @@ function unboundQuery<Row>(): AsyncIterable<Row> {
 export class SqliteDriver implements SqliteRuntimeDriver {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
+  readonly capabilities = sqliteDriverCapabilities;
 
   #state: DriverState;
 

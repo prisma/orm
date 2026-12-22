@@ -1,1 +1,2 @@
-export { POSTGRES_MIN_SERVER_VERSION } from '../core/server-version';
+export { postgresCapabilitiesByVersion } from '../core/server-version';
+/** Prisma 8.0 removes this export. */

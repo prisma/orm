@@ -1,7 +1,7 @@
 import type { AggregateMigrationEdgeRef } from './planner-types';
 
 export function buildFabricatedMigrationEdge(args: {
-  readonly currentMarkerStorageHash: string | null | undefined;
+  readonly currentSignatureStorageHash: string | null | undefined;
   readonly destinationStorageHash: string;
   readonly operationCount: number;
   readonly destinationContractJson?: unknown;
@@ -9,7 +9,7 @@ export function buildFabricatedMigrationEdge(args: {
   return {
     dirName: '',
     migrationHash: args.destinationStorageHash,
-    from: args.currentMarkerStorageHash ?? '',
+    from: args.currentSignatureStorageHash ?? '',
     to: args.destinationStorageHash,
     operationCount: args.operationCount,
     ...(args.destinationContractJson !== undefined

@@ -40,8 +40,9 @@ applications) uses the **same** on-disk shape:
 
 - **Pick the contract source by what the space contributes.** Three cases, each wired in `prisma.config.ts`:
   - *App-visible schema* (models, storage types, namespaces) → author PSL in `src/contract.prisma`; wire `prismaContract('./src/contract.prisma', { output: 'src/contract.json', target })`. PSL is the canonical authoring surface: it reads as a schema (not as builder calls), interoperates with brownfield Prisma schemas, and keeps the contract decoupled from the workspace's TS type system.
-  - *Migrations only* — installs invariants (e.g. a Postgres extension) but ships no tables or native types → omit the contract source entirely; wire `emptyContract({ output: 'src/contract.json', target })`. Example: `@internal/extension-paradedb`.
-  - *Typed objects PSL can't yet express* (e.g. pgvector's parameterised `vector` registration under `storage.types`) → keep `src/contract.ts`; wire `typescriptContract(contract, 'src/contract.json')`, with a comment in the source naming the missing PSL surface.
+  - *Migrations only* — ships no tables or native types → omit the contract source entirely; wire `emptyContract({ output: 'src/contract.json', target })`.
+  - *Typed objects PSL can't yet express* → keep `src/contract.ts`; wire `typescriptContract(contract, 'src/contract.json')`, with a comment in the source naming the missing PSL surface.
+- **A package never declares a Postgres extension.** The application declares it in its own contract, and a pack whose contract declares one is refused at config load (ADR 312). A package that only adds types, codecs and operations for an extension (pgvector, PostGIS, citext) has no contract space.
 - **No `<space-id>` subdirectory inside `migrations/`.** A package owns
   exactly one contract space, so the `<space-id>` directory adds no
   information. Migration directories sit *directly* under `migrations/`,
@@ -50,6 +51,7 @@ applications) uses the **same** on-disk shape:
 - **No `src/contract/` subdirectory.** The contract source and the
   emitted `contract.json` / `contract.d.ts` sit *directly* in `src/`.
 - **`prisma.config.ts` lives at the package root**, not under `src/`.
+- **Each migration in the descriptor carries `endContractJson`**, the JSON import of `migrations/snapshots/<to hash>/contract.json`. A project's `contract emit` writes it into the project's snapshot store, so the database can store the contract of every migration the extension applies, not only the head's.
 
 ## Contrast with the consuming app layout
 

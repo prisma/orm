@@ -1,6 +1,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import { createDataTypeLookup, dataType } from '@internal/framework-components/codec';
 import { structuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import {
   type FillValueTypes,
@@ -50,6 +51,9 @@ const contract = contractWith({
       tags: { field: { nullable: false, type: textType, many: { elementNullable: false } } },
       point: { valueObject: 'GeoPoint' },
       unknown: { field: { nullable: false, type: { kind: 'scalar', codecId: 'test/gone@1' } } },
+    },
+    Later: {
+      shape: { field: { nullable: false, type: { kind: 'later' as unknown as FutureCase } } },
     },
   },
   columns: [{ model: 'User', table: 'user', field: 'address', valueObject: 'Address' }],
@@ -108,6 +112,10 @@ describe('fillValueProblem', () => {
     expect(problem('Address.unknown', 'x')).toBe(
       'field "Address.unknown" has codec "test/gone@1", which the stack does not have, so no value can be checked against it',
     );
+  });
+
+  it('treats a field type of a kind its own release cannot produce as a bug', () => {
+    expect(() => problem('Later.shape', 'x')).toThrow('A field has a type of the kind "later".');
   });
 
   it('refuses a field the end contract does not have, and checks nothing without a check', () => {

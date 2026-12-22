@@ -1,69 +1,77 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mariadb",
-  "profileHash": "c3165876e6069b3fd8cde4fadadb0b534082345d678b2c81c8c83e9225ce21d8",
+  "profileHash": "60a0e220bf661733ff1d255d6b5c92f71176500d6d1013bc8363da605f0f60d3",
   "roots": {
     "Account": {
       "model": "Account",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Author": {
       "model": "Author",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Counter": {
       "model": "Counter",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Drawer": {
       "model": "Drawer",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Event": {
       "model": "Event",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Item": {
       "model": "Item",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Ledger": {
       "model": "Ledger",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Measure": {
       "model": "Measure",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Note": {
       "model": "Note",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Post": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
+    },
+    "Purse": {
+      "model": "Purse",
+      "namespace": "unbound"
     },
     "Shelf": {
       "model": "Shelf",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Task": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Tick": {
       "model": "Tick",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
+    },
+    "Wallet": {
+      "model": "Wallet",
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "Role": {
             "codecId": "mysql/enum@1",
@@ -113,7 +121,7 @@
                 },
                 "to": {
                   "model": "Event",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -126,7 +134,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Account"
             }
           },
@@ -153,7 +161,7 @@
                 },
                 "to": {
                   "model": "Note",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -163,14 +171,14 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Author"
             }
           },
           "Bug": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "severity": {
@@ -191,7 +199,7 @@
                   "column": "severity"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Task"
             }
           },
@@ -222,7 +230,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Counter"
             }
           },
@@ -249,7 +257,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -259,7 +267,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Drawer"
             }
           },
@@ -304,7 +312,7 @@
                 },
                 "to": {
                   "model": "Account",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -320,14 +328,14 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Event"
             }
           },
           "Feature": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "priority": {
@@ -345,7 +353,7 @@
                   "column": "priority"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Feature"
             }
           },
@@ -408,7 +416,7 @@
                 },
                 "to": {
                   "model": "Drawer",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -433,7 +441,7 @@
                   "column": "on"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Item"
             }
           },
@@ -482,7 +490,7 @@
                   "column": "wide"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Ledger"
             }
           },
@@ -560,7 +568,7 @@
                 },
                 "to": {
                   "model": "Shelf",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -588,7 +596,7 @@
                   "column": "shelfId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Measure"
             }
           },
@@ -643,7 +651,7 @@
                 },
                 "to": {
                   "model": "Author",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -662,7 +670,7 @@
                   "column": "summary"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Note"
             }
           },
@@ -707,7 +715,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -723,8 +731,98 @@
                   "column": "title"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Post"
+            }
+          },
+          "Purse": {
+            "fields": {
+              "amount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                }
+              },
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              },
+              "printed": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                }
+              },
+              "walletId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "wallet": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "walletId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Wallet",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "amount": {
+                  "column": "amount"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "printed": {
+                  "column": "printed"
+                },
+                "walletId": {
+                  "column": "walletId"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "Purse"
             }
           },
           "Shelf": {
@@ -750,7 +848,7 @@
                 },
                 "to": {
                   "model": "Measure",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -760,7 +858,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Shelf"
             }
           },
@@ -818,7 +916,7 @@
                 },
                 "to": {
                   "model": "Task",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "subtasks": {
@@ -833,7 +931,7 @@
                 },
                 "to": {
                   "model": "Task",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -852,17 +950,17 @@
                   "column": "type"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Task"
             },
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "feature": {
                 "model": "Feature",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           },
@@ -899,7 +997,7 @@
                   "column": "label"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Tick"
             }
           },
@@ -931,7 +1029,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Role",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -949,7 +1047,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -965,8 +1063,45 @@
                   "column": "role"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "User"
+            }
+          },
+          "Wallet": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "purses": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "walletId"
+                  ]
+                },
+                "to": {
+                  "model": "Purse",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "Wallet"
             }
           }
         }
@@ -975,7 +1110,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "Account": {
@@ -1089,14 +1224,14 @@
                     "columns": [
                       "accountId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Event"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Account"
                   }
                 }
@@ -1141,14 +1276,14 @@
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Feature"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Task"
                   }
                 }
@@ -1203,14 +1338,14 @@
                     "columns": [
                       "drawerId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Item"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Drawer"
                   }
                 }
@@ -1322,14 +1457,14 @@
                     "columns": [
                       "shelfId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Measure"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Shelf"
                   }
                 }
@@ -1389,14 +1524,14 @@
                     "columns": [
                       "authorId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Note"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Author"
                   }
                 }
@@ -1452,14 +1587,14 @@
                     "columns": [
                       "authorId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Post"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "User"
                   }
                 }
@@ -1480,6 +1615,90 @@
                 ]
               },
               "uniques": []
+            },
+            "Purse": {
+              "columns": {
+                "amount": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "code": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                },
+                "printed": {
+                  "codecId": "mysql/decimal@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "walletId": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Purse_walletId_idx_2e003173"
+                  },
+                  "source": {
+                    "columns": [
+                      "walletId"
+                    ],
+                    "namespaceId": "unbound",
+                    "tableName": "Purse"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "unbound",
+                    "tableName": "Wallet"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "walletId"
+                  ],
+                  "name": "Purse_walletId_idx_2e003173",
+                  "prefix": "Purse_walletId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ]
+                }
+              ]
             },
             "Shelf": {
               "columns": {
@@ -1536,7 +1755,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Task.type",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -1550,14 +1769,14 @@
                     "columns": [
                       "parentId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Task"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Task"
                   }
                 }
@@ -1639,7 +1858,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Role",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -1658,6 +1877,23 @@
                   ]
                 }
               ]
+            },
+            "Wallet": {
+              "columns": {
+                "id": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           },
           "valueSet": {
@@ -1677,21 +1913,17 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "4ac60b45c34e468ab20c6bfa9a22a2898ea50ac83b0ef69a77de85a8d4bafc2b"
+    "storageHash": "c8a2e450c5cc1d4ee2f46d9c91b1984c18972fdf9039eb85edb31bb26ecbaa20"
   },
-  "capabilities": {
-    "sql": {
-      "defaultInInsert": true,
-      "enums": true,
-      "foreignKeys": true,
-      "jsonAgg": true,
-      "limit": true,
-      "orderBy": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.defaultInInsert",
+    "db.jsonAgg",
+    "db.rightJoin"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

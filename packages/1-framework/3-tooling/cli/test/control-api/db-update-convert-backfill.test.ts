@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
 import {
   DESTINATION_HASH,
-  markerAt,
   migrationsDirWithSnapshot,
   ORIGIN_HASH,
   recordingMigrations,
+  signatureAt,
   update,
 } from './db-update-statement-fixtures';
 import { contractOf } from './statements/statement-fixtures';
@@ -14,7 +14,7 @@ import { contractOf } from './statements/statement-fixtures';
 function contractAt(storageHash: string, namespaces: Parameters<typeof contractOf>[0]): Contract {
   const contract = contractOf(namespaces);
   return {
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     ...contract,
@@ -47,7 +47,7 @@ async function updateWith(fieldStatements: readonly StatementText[]) {
   const recording = recordingMigrations();
   const result = update({
     migrationsDir: await migrationsDirWithSnapshot(origin),
-    marker: markerAt(ORIGIN_HASH),
+    signature: signatureAt(ORIGIN_HASH),
     renames: [],
     fieldStatements,
     destination,
@@ -100,7 +100,7 @@ describe('executeDbUpdate with convert and backfill statements', () => {
       const recording = recordingMigrations();
       const result = update({
         migrationsDir: await migrationsDirWithSnapshot(undefined),
-        marker: markerAt(ORIGIN_HASH),
+        signature: signatureAt(ORIGIN_HASH),
         renames: [],
         fieldStatements,
         destination,

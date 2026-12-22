@@ -10,7 +10,13 @@
  * window.
  */
 
-import { type Contract, type ControlPolicy, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  type ControlPolicy,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ExecuteRequestLowerer,
   SqlControlAdapter,
@@ -20,7 +26,6 @@ import {
   type ControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -112,7 +117,7 @@ function contractWithTable(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -148,7 +153,7 @@ function liveSchema(
     },
     roles: [],
     existingSchemas: [schemaName],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -180,19 +185,22 @@ describe('Postgres planner table-name case guard', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'tableNameCaseChanged',
+        kind: 'MIGRATION.TABLE_NAME_CASE_CHANGED',
         summary: expect.stringContaining('UserProfile'),
         why: expect.stringContaining('@@map("userProfile")'),
-        meta: expect.objectContaining({ code: 'MIGRATION.TABLE_NAME_CASE_CHANGED' }),
+        meta: expect.not.objectContaining({ code: expect.anything() }),
       }),
     ]);
     expect(result.conflicts[0]?.summary).toContain('MIGRATION.TABLE_NAME_CASE_CHANGED');
     expect(result.conflicts[0]?.why).toContain(
-      'in a project with migration history, make the rename its own schema change, create its migration with prisma migration new --from <hash of the migration the database is at>, and add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it;',
+      'in a project with migration history: make the rename its own change of the contract source; then run `prisma contract emit`; then create its migration with `prisma migration new --from <hash of the migration the database is at>`; then add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it.',
     );
     expect(result.conflicts[0]?.why).not.toContain('--rename');
+    expect(result.conflicts[0]?.why).toMatch(
+      /^To keep table "userProfile" and its rows, add @@map\("userProfile"\) to model UserProfile in the contract source, or run the add-model-map codemod over the contract source; then run `prisma contract emit`; then plan again\. /,
+    );
     expect(result.conflicts[0]?.why).toContain(
-      'in a project that uses db update, rename it by hand with ALTER TABLE "userProfile" RENAME TO "UserProfile", then run db update again.',
+      'In a project that uses db update, rename the table by hand with ALTER TABLE "userProfile" RENAME TO "UserProfile"; then run `prisma db update`.',
     );
   });
 
@@ -201,7 +209,9 @@ describe('Postgres planner table-name case guard', () => {
 
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') return;
-    expect(result.conflicts.map((conflict) => conflict.kind)).toEqual(['tableNameCaseChanged']);
+    expect(result.conflicts.map((conflict) => conflict.kind)).toEqual([
+      'MIGRATION.TABLE_NAME_CASE_CHANGED',
+    ]);
   });
 
   it('fires in a non-default schema', () => {
@@ -218,7 +228,7 @@ describe('Postgres planner table-name case guard', () => {
       entityName: 'UserProfile',
     });
     expect(result.conflicts[0]?.why).toContain(
-      'rename it by hand with ALTER TABLE "auth"."userProfile" RENAME TO "UserProfile", then run db update again.',
+      'rename the table by hand with ALTER TABLE "auth"."userProfile" RENAME TO "UserProfile"; then run `prisma db update`.',
     );
   });
 
@@ -290,7 +300,7 @@ function namespacedContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

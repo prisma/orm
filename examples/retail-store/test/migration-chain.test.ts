@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
+import { verifyMongoSchema } from '@prisma/orm-family-mongo/family/schema-verify';
+import type { MongoContract } from '@prisma/orm-mongo/family-contract';
 import {
   extractDb,
   introspectSchema,
   MongoControlAdapterImpl,
-} from '@prisma/orm-mongo/adapter/control';
-import mongoControlDriver from '@prisma/orm-mongo/driver/control';
-import { verifyMongoSchema } from '@prisma/orm-mongo/family/schema-verify';
-import type { MongoContract } from '@prisma/orm-mongo/family-contract';
-import { MongoMigrationRunner } from '@prisma/orm-mongo/target/control';
+} from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { MongoMigrationRunner } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { bringPrismaContractSpaceUpToDate } from './prisma-contract-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,
@@ -22,7 +23,7 @@ const MIG1_DIR = '20260513T0505_initial';
 const MIG2_DIR = '20260513T0507_add_product_category_index';
 const MIG3_DIR = '20260513T0508_backfill_product_status';
 
-const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
+const UNBOUND_NAMESPACE_ID = 'unbound' as const;
 
 type FlatMongoStorage = {
   storageHash: string;
@@ -102,6 +103,7 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {
@@ -226,7 +228,7 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
 
       // Independent verify call: introspect the live DB and diff against
       // the state-3 contract. Belt-and-braces — the runner already verified
-      // post-apply (gating its marker advance on it), but this re-run
+      // post-apply (gating its signature advance on it), but this re-run
       // makes the assertion explicit at the test layer and would catch
       // any future drift between runner-internal verify and stand-alone
       // `verifyMongoSchema`.
@@ -241,11 +243,11 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
         true,
       );
 
-      // Marker should have advanced to the state-3 hash via migration 3.
-      const marker = await db
-        .collection<{ _id: string; storageHash: string }>('_prisma_migrations')
+      // Signature should have advanced to the state-3 hash via migration 3.
+      const signature = await db
+        .collection<{ _id: string; storageHash: string }>('prisma_signatures')
         .findOne({ _id: 'app' });
-      expect(marker?.storageHash).toBe(m3.endContract.storage.storageHash);
+      expect(signature?.storageHash).toBe(m3.endContract.storage.storageHash);
 
       // Backfill: pre-existing products now carry `status: 'active'`.
       const products = await db.collection('products').find({}).toArray();

@@ -2,8 +2,9 @@ import { rm } from 'node:fs/promises';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
 import { blindCast } from '@internal/utils/casts';
 import { join } from 'pathe';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
@@ -19,6 +20,13 @@ const ADDITIVE_OP = blindCast<
   MigrationPlanOperation,
   'The ref commands read only the graph edges a package declares'
 >({ id: 'schema.add_column', label: 'Add column', operationClass: 'additive' });
+
+function dataTransformOp(invariantId: string): MigrationPlanOperation {
+  return blindCast<
+    MigrationPlanOperation,
+    'The ref commands read only the invariant ids a package provides'
+  >({ id: `data.${invariantId}`, label: invariantId, operationClass: 'data', invariantId });
+}
 
 const created: string[] = [];
 
@@ -91,16 +99,17 @@ async function writeSeededMigration(
     readonly slug: string;
     readonly at: Date;
   },
-  options: { readonly withSnapshot: boolean },
+  options: { readonly withSnapshot: boolean; readonly invariants?: readonly string[] },
 ): Promise<string> {
-  const ops = [ADDITIVE_OP];
+  const invariants = options.invariants ?? [];
+  const ops = [ADDITIVE_OP, ...invariants.map(dataTransformOp)];
   const base = blindCast<
     Omit<MigrationMetadata, 'migrationHash'>,
     'The ref commands read only from/to, createdAt and providedInvariants'
   >({
     from: edge.from,
     to: edge.to,
-    providedInvariants: [],
+    providedInvariants: [...invariants].sort(),
     createdAt: edge.at.toISOString(),
   });
   const metadata: MigrationMetadata = { ...base, migrationHash: computeMigrationHash(base, ops) };
@@ -108,7 +117,7 @@ async function writeSeededMigration(
   await writeMigrationPackage(join(migrationsDir, 'app', dirName), metadata, ops);
   if (options.withSnapshot) {
     await writeContractSnapshot(migrationsDir, edge.to, {
-      contractJson: { storage: { storageHash: edge.to } },
+      contractJson: { formatVersion: 1, storage: { storageHash: edge.to } },
       contractDts: 'export type Contract = unknown;\n',
     });
   }
@@ -123,8 +132,11 @@ export interface RefProject {
   readonly secondDirName: string;
 }
 
-/** A project with a two-edge graph, both destinations carrying a snapshot. */
-export async function seedRefProject(migrationsDirName = 'migrations'): Promise<RefProject> {
+/** A project with a two-edge graph, both destinations carrying a snapshot. The second migration provides `invariants`. */
+export async function seedRefProject(
+  migrationsDirName = 'migrations',
+  invariants: readonly string[] = [],
+): Promise<RefProject> {
   const dir = await emptyProject();
   const migrationsDir = join(dir, migrationsDirName);
   const initialDirName = await writeSeededMigration(
@@ -135,7 +147,7 @@ export async function seedRefProject(migrationsDirName = 'migrations'): Promise<
   const secondDirName = await writeSeededMigration(
     migrationsDir,
     { from: HASH_A, to: HASH_B, slug: 'add_post', at: new Date(2025, 0, 2, 10, 0) },
-    { withSnapshot: true },
+    { withSnapshot: true, invariants },
   );
   return { dir, initialDirName, secondDirName };
 }

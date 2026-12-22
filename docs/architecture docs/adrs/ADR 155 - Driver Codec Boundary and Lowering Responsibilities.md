@@ -106,7 +106,7 @@ const result = await client.query(sql, params as unknown[] | undefined);
 for (const row of result.rows as Record<string, unknown>[]) yield row;
 ```
 
-With no normalization at the driver boundary, codecs inevitably become coupled to the underlying library’s choices. Three readers did become coupled, and `pg` hid the coupling: the runtime marker check read `canonical_version` as a number, computed `select` projections with no codec returned whatever `pg` parsed, and the interval codec read only the ISO 8601 text it writes itself, never the text Postgres prints.
+With no normalization at the driver boundary, codecs inevitably become coupled to the underlying library’s choices. Three readers did become coupled, and `pg` hid the coupling: the runtime contract signature check read `canonical_version` as a number, computed `select` projections with no codec returned whatever `pg` parsed, and the interval codec read only the ISO 8601 text it writes itself, never the text Postgres prints.
 
 **Resolved.** The runtime driver now passes `serverTextTypes` to `pg` on every `query` path, so every row value arrives as the server's text output and `pg` parses nothing ([`server-text-types.ts`](../../../packages/3-targets/postgres/3-driver/src/server-text-types.ts), [driver README](../../../packages/3-targets/postgres/3-driver/README.md#row-parser-policy)). The three readers were fixed to read text. The control-plane driver still lets `pg` parse scalar values; it reads catalog rows without codecs and is the remaining exception to this ADR.
 

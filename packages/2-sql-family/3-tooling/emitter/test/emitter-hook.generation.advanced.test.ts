@@ -2,7 +2,7 @@ import type { ContractRelation } from '@internal/contract/types';
 import { crossRef } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
+import { extractCodecTypeImports } from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';
@@ -85,7 +85,7 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain('relations: {');
     expect(types).toContain(
-      'readonly posts: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
+      'readonly posts: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
     );
   });
 
@@ -110,8 +110,7 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).not.toContain('SqlMappings');
     expect(types).toContain('export type TypeMaps');
-    expect(types).not.toContain('"__@internal/sql-contract/codecTypes@__"');
-    expect(types).not.toContain('"__@internal/sql-contract/operationTypes@__"');
+    expect(types).not.toContain('__prismaSqlTypeMaps__');
   });
 
   it('generates contract types with explicitly empty models and codecTypes', () => {
@@ -308,10 +307,10 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).not.toContain('export type Relations');
     expect(types).toContain(
-      'readonly posts: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
+      'readonly posts: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
     );
     expect(types).toContain(
-      'readonly comments: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["authorId"] } }',
+      'readonly comments: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["authorId"] } }',
     );
   });
 
@@ -538,7 +537,7 @@ describe('sql-target-family-hook', () => {
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain(
-      'readonly partialRel: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" } }',
+      'readonly partialRel: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" } }',
     );
   });
 

@@ -1,7 +1,12 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -62,7 +67,7 @@ const userContract: Contract<SqlStorage> = {
       },
     },
   }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -103,7 +108,7 @@ describe('a SQLite conversion whose result breaks a constraint of the rebuilt ta
   });
 
   it("names the converted field from the driver's constraint, whatever the error's message", async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query('CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL)');
     await testDb.driver.query(
       'CREATE TABLE "_prisma_new_user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)',

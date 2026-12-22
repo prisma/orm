@@ -72,7 +72,7 @@ const url = 'postgres://localhost/db';
 type ReadOptions = Pick<SupabaseOptions<Contract>, 'url' | 'binding' | 'cursor' | 'poolOptions'>;
 
 async function readProfilesAsAnon(options: ReadOptions): Promise<void> {
-  const db = await supabase({ contract, jwtSecret, verifyMarker: false, ...options });
+  const db = await supabase({ contract, jwtSecret, verifyContractSignature: false, ...options });
   try {
     const anon = db.asAnon();
     await anon.query(anon.sql.public.profile.select('id').build()).toArray();
@@ -111,7 +111,7 @@ describe('supabase() cursor option', () => {
       contract,
       jwtSecret,
       url,
-      verifyMarker: false,
+      verifyContractSignature: false,
       cursor: { batchSize: 7 },
     });
     try {
@@ -269,6 +269,11 @@ describe('supabase() binding option', () => {
     [
       'a pool that is missing',
       { kind: 'pgPool', pool: undefined },
+      'The pool in the binding option must be a pg.Pool',
+    ],
+    [
+      'a pool that is an object but no pg.Pool',
+      { kind: 'pgPool', pool: {} },
       'The pool in the binding option must be a pg.Pool',
     ],
   ])(

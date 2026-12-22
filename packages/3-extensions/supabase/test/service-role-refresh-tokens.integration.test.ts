@@ -13,7 +13,13 @@
  * pattern) is preferable to a full example-app round trip.
  */
 
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
@@ -31,6 +37,7 @@ function buildAppContract() {
   }).sql({ table: 'item' });
 
   return defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     extensions: { supabase: supabasePack },
     models: { Item },
   });
@@ -54,11 +61,6 @@ describe('service_role reads auth.refresh_tokens via the .supabase secondary roo
 
       await withClient(connectionString, async (pg) => {
         await setUpSupabaseMockSchema(pg);
-        // The narrow grant a real project needs for admin reads through the
-        // `.supabase` secondary root: real Supabase gives service_role no
-        // table privileges on auth.* (the shim matches those defaults).
-        await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');
-        await pg.query('GRANT SELECT ON TABLE auth.refresh_tokens TO service_role');
       });
 
       const token = `refresh-token-${crypto.randomUUID()}`;

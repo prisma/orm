@@ -310,23 +310,6 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
       },
     ],
   },
-  "marker": {
-    "outcome": "answered",
-    "statements": [
-      {
-        "params": [
-          "_prisma_marker",
-        ],
-        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
-      },
-      {
-        "params": [
-          1,
-        ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
-      },
-    ],
-  },
   "offsets": {
     "outcome": "answered",
     "statements": [
@@ -337,6 +320,47 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
       {
         "params": [],
         "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` ORDER BY \`User\`.\`id\` ASC LIMIT 2 OFFSET 1",
+      },
+    ],
+  },
+  "signature": {
+    "outcome": "answered",
+    "statements": [
+      {
+        "params": [],
+        "sql": "SELECT 1 FROM \`prisma_signatures\` LIMIT 0",
+      },
+      {
+        "params": [
+          "prisma_signatures",
+        ],
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
+      },
+      {
+        "params": [],
+        "sql": "SELECT 1 FROM \`_prisma_marker\` LIMIT 0",
+      },
+      {
+        "params": [
+          "_prisma_marker",
+        ],
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
+      },
+      {
+        "params": [],
+        "sql": "SELECT 1 FROM \`_prisma_ledger\` LIMIT 0",
+      },
+      {
+        "params": [
+          "_prisma_ledger",
+        ],
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
+      },
+      {
+        "params": [
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -679,6 +703,65 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           1,
         ],
         "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`id\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
+      },
+    ],
+  },
+  "filteredCreateAndUpsert": {
+    "outcome": "answered",
+    "statements": [
+      {
+        "params": [
+          "a@example.com",
+          "ADMIN",
+        ],
+        "sql": "INSERT INTO \`User\` (\`email\`, \`role\`) VALUES (?1, ?2)",
+      },
+      {
+        "params": [
+          "ADMIN",
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`id\` = ?2)",
+      },
+      {
+        "params": [
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
+      },
+      {
+        "params": [
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+      },
+      {
+        "params": [
+          "ADMIN",
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
+      },
+      {
+        "params": [
+          "a@example.com",
+          "ADMIN",
+          "ADMIN",
+        ],
+        "sql": "INSERT INTO \`User\` (\`email\`, \`role\`) VALUES (?1, ?2) AS \`new\` ON DUPLICATE KEY UPDATE \`role\` = ?3",
+      },
+      {
+        "params": [
+          "ADMIN",
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
+      },
+      {
+        "params": [
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
       },
     ],
   },

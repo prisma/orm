@@ -1,17 +1,16 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-} from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+} from '@internal/framework-components/test/execution';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { param } from '@internal/sql-relational-core/expression';
-import type { SqlParamRefMutator } from '@internal/sql-relational-core/middleware';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -29,7 +28,10 @@ import { setupTestDatabase } from '../utils';
 import { contract } from './fixtures/contract';
 import type { Contract } from './fixtures/generated/contract';
 
-const sqlContract = new PostgresContractSerializer().deserializeContract(contract) as Contract;
+const serializer = new PostgresContractSerializer();
+const sqlContract = serializer.deserializeContract(
+  serializer.serializeContract(contract),
+) as Contract;
 
 type TestStackInstance = ExecutionStackInstance<
   'sql',
@@ -145,12 +147,12 @@ describe('integration: rawSql expression in typed builder', {
   });
 
   function buildRuntime(middleware?: readonly SqlMiddleware[]): Runtime {
-    return new PostgresRuntimeImpl({
+    return new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       ...(middleware ? { middleware } : {}),
     });
   }
@@ -201,8 +203,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
@@ -244,8 +245,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-count-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }

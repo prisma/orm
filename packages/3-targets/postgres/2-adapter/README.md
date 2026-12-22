@@ -10,27 +10,27 @@ PostgreSQL adapter for Prisma 8.
 
 ## Overview
 
-The PostgreSQL adapter implements the adapter SPI for PostgreSQL databases. It provides SQL lowering, capability discovery, codec definitions, and error mapping for PostgreSQL-specific behavior. It also exports both control-plane and runtime-plane adapter descriptors for config wiring.
+The PostgreSQL adapter implements the adapter SPI for PostgreSQL databases. It provides SQL lowering, codec definitions, and error mapping for PostgreSQL-specific behavior. It also exports both control-plane and runtime-plane adapter descriptors for config wiring.
 
 ## Purpose
 
-Provide PostgreSQL-specific adapter implementation, codecs, and capabilities. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
+Provide the PostgreSQL-specific adapter implementation and codecs. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
 
 ## Responsibilities
 
 - **Adapter Implementation**: Implement `Adapter` SPI for PostgreSQL
   - Lower SQL ASTs to PostgreSQL dialect SQL
   - Render JSON aggregation (`json_agg`, `json_build_object`) and scalar subqueries
-  - Advertise PostgreSQL capabilities (`lateral`, `jsonAgg`)
+  - Declare no capabilities: the target declares the database's by version (see [Capabilities](#capabilities))
   - Normalize PostgreSQL EXPLAIN output
   - Map PostgreSQL errors to `RuntimeError` envelope
 - **Codec Definitions**: Define PostgreSQL codecs for type conversion
   - Wire format to JavaScript type decoding
   - JavaScript type to wire format encoding
 - **Storage Type Control Hooks**: Provide control-plane hooks for contract-defined storage types (e.g., enums)
-- **Control-plane Array Reads**: Parse raw Postgres array text for marker invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
+- **Control-plane Array Reads**: Parse raw Postgres array text for contract signature invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
 - **Codec Types**: Export TypeScript types for PostgreSQL codecs
-- **Descriptors**: Provide adapter descriptors declaring capabilities and codec type imports
+- **Descriptors**: Provide adapter descriptors declaring codec type imports; only the runtime descriptor has a capability list, and it is empty
 
 **Non-goals:**
 
@@ -95,7 +95,7 @@ flowchart TD
 - Renders joins (INNER, LEFT, RIGHT, FULL, LATERAL) with ON conditions
 - Renders JSON aggregation (`json_agg`, `json_build_object`) and scalar subqueries
 - Renders DML operations (INSERT, UPDATE, DELETE) with RETURNING clauses
-- Advertises PostgreSQL capabilities (`lateral`, `jsonAgg`, `returning`)
+- Reads the capabilities the contract requires; declares none of its own
 - Maps PostgreSQL errors to `RuntimeError`
 
 **Codecs (`codecs.ts`)**
@@ -156,7 +156,7 @@ flowchart TD
 - [ADR 005 - Thin Core Fat Targets](../../../../docs/architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 016 - Adapter SPI for Lowering](../../../../docs/architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)
 - [ADR 030 - Result decoding & codecs registry](../../../../docs/architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20&%20codecs%20registry.md)
-- [ADR 065 - Adapter capability schema & negotiation v1](../../../../docs/architecture%20docs/adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 - A contract lists the capabilities it requires](../../../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [ADR 068 - Error mapping to RuntimeError](../../../../docs/architecture%20docs/adrs/ADR%20068%20-%20Error%20mapping%20to%20RuntimeError.md)
 - [ADR 112 - Target Extension Packs](../../../../docs/architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)
 - [ADR 114 - Extension codecs & branded types](../../../../docs/architecture%20docs/adrs/ADR%20114%20-%20Extension%20codecs%20&%20branded%20types.md)
@@ -171,7 +171,7 @@ flowchart TD
 
 ### Control-plane array framing
 
-The runtime list decoder handles ordinary query rows, but control-plane reads such as marker verification and introspection bypass SQL runtime row decoding. The adapter therefore normalizes array-valued control fields by calling the Postgres target's raw array-text parser before handing semantic values to shared validators. This keeps marker `invariants`, enum labels, policy roles, and index reloptions on the same target-owned framing rule without teaching the shared SQL validators about Postgres array syntax.
+The runtime list decoder handles ordinary query rows, but control-plane reads such as contract signature verification and introspection bypass SQL runtime row decoding. The adapter therefore normalizes array-valued control fields by calling the Postgres target's raw array-text parser before handing semantic values to shared validators. This keeps signature `invariants`, enum labels, policy roles, and index reloptions on the same target-owned framing rule without teaching the shared SQL validators about Postgres array syntax.
 
 ### Runtime
 
@@ -201,23 +201,13 @@ export default defineConfig({
 
 ## Capabilities
 
-The adapter declares the following PostgreSQL capabilities:
+The adapter declares no capabilities: `postgresAdapterCapabilities` is `[]`, exported from `@internal/adapter-postgres/capabilities`. Every PostgreSQL capability key today names a fact about the database, so the target declares it, by version, in `postgresCapabilitiesByVersion`. The driver declares `conn.interactiveTransactions`.
 
-- **`orderBy: true`** - Supports ORDER BY clauses
-- **`limit: true`** - Supports LIMIT clauses
-- **`lateral: true`** - Supports LATERAL joins
-- **`jsonAgg: true`** - Supports JSON aggregation functions (`json_agg`)
-- **`returning: true`** - Supports RETURNING clauses for DML operations (INSERT, UPDATE, DELETE)
-- **`sql.enums: true`** - Supports contract-defined enum storage types
+A contract's capabilities are only what its author lists in `requiredCapabilities`; the adapter adds none. The control adapter declares no capabilities either, since it is the adapter that migrates the database, not the one the application runs with.
 
-**Important**: Capabilities must be declared in **both** places:
+The renderer reads the contract's capabilities. A locking clause whose capability the contract does not require fails with `RUNTIME.AST_UNSUPPORTED`.
 
-1. **Adapter descriptor** (`src/exports/control.ts` and `src/exports/runtime.ts`): Capabilities are read during emission and included in the contract
-2. **Runtime adapter code** (`src/core/adapter.ts`): The `defaultCapabilities` constant is used at runtime via `adapter.profile.capabilities`
-
-The capabilities on the descriptor must match the capabilities in code. If they don't match, emitted contracts and runtime capability checks will diverge.
-
-See `docs/reference/capabilities.md` and `docs/architecture docs/subsystems/5. Adapters & Targets.md` for details.
+See [`docs/reference/capabilities.md`](../../../../docs/reference/capabilities.md).
 
 ## JSON Aggregation
 
@@ -250,7 +240,7 @@ The adapter supports RETURNING clauses for DML operations (INSERT, UPDATE, DELET
 
 **Capability Required:**
 
-- `returning: true` - Enables RETURNING clause support
+- `db.returning`, in the contract's `requiredCapabilities` - Enables RETURNING clause support
 
 **Example SQL Output:**
 

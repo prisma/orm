@@ -2,8 +2,9 @@ import type { ParamSpec } from '@internal/operations';
 import type { SqlLoweringSpec } from '@internal/sql-operations';
 
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type CodecRef, frozenCodecRef } from './codec-types';
 import type { AnyJsonValueProjection } from './json-value-projection';
 
@@ -18,7 +19,7 @@ export function isOrderByNulls(value: unknown): value is OrderByNulls {
   return value === 'first' || value === 'last';
 }
 
-export type BinaryOp =
+export type BinaryOp = NonExhaustive<
   | 'eq'
   | 'neq'
   | 'isNotDistinctFrom'
@@ -29,7 +30,13 @@ export type BinaryOp =
   | 'lte'
   | 'like'
   | 'in'
-  | 'notIn';
+  | 'notIn'
+  | 'add'
+  | 'subtract'
+  | 'multiply'
+  | 'divide'
+  | 'integerDivide'
+>;
 
 export type AggregateCountFn = 'count';
 export type AggregateOpFn = 'sum' | 'avg' | 'min' | 'max';
@@ -159,12 +166,6 @@ export type JsonObjectEntry = {
 
 function frozenArrayCopy<T>(values: readonly T[]): ReadonlyArray<T> {
   return Object.freeze([...values]);
-}
-
-function frozenOptionalRecordCopy<T extends Record<string, unknown>>(
-  value: T | undefined,
-): Readonly<T> | undefined {
-  return value === undefined ? undefined : Object.freeze({ ...value });
 }
 
 function frozenRecordCopy<T>(record: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
@@ -340,22 +341,18 @@ function rewriteInsertRow(
   row: Readonly<Record<string, InsertValue>>,
   rewriter: AstRewriter,
 ): Record<string, InsertValue> {
-  const result: Record<string, InsertValue> = {};
-  for (const [key, value] of Object.entries(row)) {
-    result[key] = rewriteInsertValue(value, rewriter);
-  }
-  return result;
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, rewriteInsertValue(value, rewriter)]),
+  );
 }
 
 function rewriteUpdateSet(
   set: Readonly<Record<string, AnyExpression>>,
   rewriter: AstRewriter,
 ): Record<string, AnyExpression> {
-  const result: Record<string, AnyExpression> = {};
-  for (const [key, value] of Object.entries(set)) {
-    result[key] = value.rewrite(rewriter);
-  }
-  return result;
+  return Object.fromEntries(
+    Object.entries(set).map(([key, value]) => [key, value.rewrite(rewriter)]),
+  );
 }
 
 function rewriteLimitOffset<T extends number | AnyExpression | undefined>(
@@ -418,7 +415,7 @@ abstract class Expression extends AstNode implements ExpressionSource {
   }
 
   baseColumnRef(): ColumnRef {
-    throw new InternalError(`${this.constructor.name} does not expose a base column reference`);
+    throw new InvariantError(`${this.constructor.name} does not expose a base column reference`);
   }
 
   #asAnyExpression(): AnyExpression {
@@ -1366,6 +1363,15 @@ export class BinaryExpr extends Expression {
   }
 }
 
+/** Whether `expr` is `in` or `notIn` whose right operand is one expression holding an array value, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+export function isMembershipInArray(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
+}
+
 export class AndExpr extends Expression {
   readonly kind = 'and' as const;
   readonly exprs: ReadonlyArray<AnyExpression>;
@@ -1683,7 +1689,6 @@ export interface SelectAstOptions {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
-  readonly selectAllIntent: { readonly table?: string } | undefined;
 }
 
 export class SelectAst extends QueryAst {
@@ -1700,7 +1705,6 @@ export class SelectAst extends QueryAst {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
-  readonly selectAllIntent: { readonly table?: string } | undefined;
 
   constructor(options: SelectAstOptions) {
     super();
@@ -1725,7 +1729,6 @@ export class SelectAst extends QueryAst {
     this.offset = options.offset;
     this.locking =
       options.locking && options.locking.length > 0 ? frozenArrayCopy(options.locking) : undefined;
-    this.selectAllIntent = frozenOptionalRecordCopy(options.selectAllIntent);
     this.freeze();
   }
 
@@ -1743,7 +1746,6 @@ export class SelectAst extends QueryAst {
       limit: undefined,
       offset: undefined,
       locking: undefined,
-      selectAllIntent: undefined,
     });
   }
 
@@ -1760,7 +1762,6 @@ export class SelectAst extends QueryAst {
       limit: undefined,
       offset: undefined,
       locking: undefined,
-      selectAllIntent: undefined,
     });
   }
 
@@ -1778,7 +1779,6 @@ export class SelectAst extends QueryAst {
       limit: this.limit,
       offset: this.offset,
       locking: this.locking,
-      selectAllIntent: this.selectAllIntent,
     };
   }
 
@@ -1855,10 +1855,6 @@ export class SelectAst extends QueryAst {
     return new SelectAst({ ...this.toOptions(), offset });
   }
 
-  withSelectAllIntent(selectAllIntent: { readonly table?: string } | undefined): SelectAst {
-    return new SelectAst({ ...this.toOptions(), selectAllIntent });
-  }
-
   rewrite(rewriter: AstRewriter): SelectAst {
     const rewrittenFrom = this.from?.rewrite(rewriter);
     const rewritten = new SelectAst({
@@ -1885,7 +1881,6 @@ export class SelectAst extends QueryAst {
       limit: rewriteLimitOffset(this.limit, rewriter),
       offset: rewriteLimitOffset(this.offset, rewriter),
       locking: this.locking,
-      selectAllIntent: this.selectAllIntent,
     });
 
     return rewriter.select ? rewriter.select(rewritten) : rewritten;
@@ -2320,19 +2315,31 @@ export type RawQueryResult =
  */
 const RESERVED_RESULT_COLUMN = '__proto__';
 
+/** Refuses a result column named {@link RESERVED_RESULT_COLUMN}, which a raw query declares or a select names as an alias, with `RUNTIME.AST_INVALID`. */
+export function refuseReservedResultColumn(column: string, lane: 'raw-query' | 'select'): void {
+  if (column !== RESERVED_RESULT_COLUMN) return;
+  throw structuredError(
+    'RUNTIME.AST_INVALID',
+    lane === 'raw-query'
+      ? `A raw query result cannot declare a "${RESERVED_RESULT_COLUMN}" column: alias the column in SQL and declare the alias instead`
+      : `A select cannot name a result column "${RESERVED_RESULT_COLUMN}": choose another alias`,
+    {
+      meta: {
+        kind: lane,
+        field: lane === 'raw-query' ? 'result.columns' : 'alias',
+        column,
+      },
+    },
+  );
+}
+
 function frozenRawQueryResult(result: RawQueryResult): RawQueryResult {
   if (result.kind === 'affected-count') {
     return Object.freeze({ kind: 'affected-count' as const });
   }
   const columns: Record<string, RawQueryColumn> = {};
   for (const [name, column] of Object.entries(result.columns)) {
-    if (name === RESERVED_RESULT_COLUMN) {
-      throw structuredError(
-        'RUNTIME.AST_INVALID',
-        `A raw query result cannot declare a "${RESERVED_RESULT_COLUMN}" column: alias the column in SQL and declare the alias instead`,
-        { meta: { kind: 'raw-query', field: 'result.columns', column: name } },
-      );
-    }
+    refuseReservedResultColumn(name, 'raw-query');
     if (column.codec !== undefined && column.codec.codecId !== column.codecId) {
       throw structuredError(
         'RUNTIME.AST_INVALID',

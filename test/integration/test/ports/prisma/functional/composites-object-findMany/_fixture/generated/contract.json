@@ -1,21 +1,21 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "comments_optional": {
       "model": "CommentOptional",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "comments_required": {
       "model": "CommentRequired",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CommentOptional": {
             "fields": {
@@ -25,7 +25,7 @@
                   "entityKind": "valueObject",
                   "entityName": "CommentContent",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -68,7 +68,7 @@
                   "entityKind": "valueObject",
                   "entityName": "CommentContent",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -109,7 +109,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "comments_optional": {
@@ -256,7 +256,7 @@
                     "entityKind": "valueObject",
                     "entityName": "CommentContentUpvotes",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -282,13 +282,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "20ad63fd1abaddd34b269a096dfe71a87c028cddcd13c1af679cbfbfb63a3b34"
+    "storageHash": "cae07a3e6bec21c0ab52aad871b19ce599059b73c4121449c5288eee46e761e7"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -8,6 +8,7 @@ import type {
   GeneratorPhase,
 } from '@internal/framework-components/components';
 import { canonicalizeJson } from '@internal/framework-components/utils';
+import type { NonExhaustive } from '@internal/utils/types';
 
 const GENERATOR_PHASES: readonly GeneratorPhase[] = ['onCreate', 'onUpdate'];
 
@@ -17,7 +18,7 @@ export interface PhaseCallText {
   readonly text: string;
 }
 
-export type GeneratorCallRefusal =
+export type GeneratorCallRefusal = NonExhaustive<
   | {
       readonly kind: 'on-list' | 'no-function';
       readonly phase: GeneratorPhase;
@@ -31,7 +32,9 @@ export type GeneratorCallRefusal =
       readonly readBack: ExecutionMutationDefaultValue | undefined;
       /** Why the call's binding refuses the column, when it does. */
       readonly refusedBecause: string | undefined;
-    };
+    },
+  'kind'
+>;
 
 export type GeneratorCallsResult =
   | { readonly ok: true; readonly calls: readonly PhaseCallText[] }

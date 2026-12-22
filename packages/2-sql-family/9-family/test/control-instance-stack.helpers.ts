@@ -1,16 +1,22 @@
 import { computeStorageHash } from '@internal/contract/hashing';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlFamilyDescriptor,
   ControlStack,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { ifDefined } from '@internal/utils/defined';
 import { applicationDomainOf } from '@repo/test-utils';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
+import type { SqlContractStore } from '../src/core/control-adapter';
 
 const TARGET = 'postgres' as const;
 const TARGET_FAMILY = 'sql' as const;
@@ -27,8 +33,6 @@ const fixtureTables = {
 };
 
 export const FIXTURE_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: {
     namespaces: {
       [UNBOUND_NAMESPACE_ID]: {
@@ -37,7 +41,7 @@ export const FIXTURE_HASH = computeStorageHash({
       },
     },
   },
-  ...sqlContractCanonicalizationHooks,
+  normalizeStorage: normalizeSqlStorage,
 });
 
 export function buildContract(
@@ -51,7 +55,7 @@ export function buildContract(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     profileHash: profileHash(hashes.profileHash),
@@ -69,6 +73,7 @@ export function buildContract(
 
 export function makeStack(options?: {
   readonly createAdapter?: () => unknown;
+  readonly contractStore?: SqlContractStore<'postgres'>;
 }): ControlStack<'sql', 'postgres'> {
   return createControlStack({
     family: {
@@ -97,6 +102,7 @@ export function makeStack(options?: {
       contractSerializer: {
         deserializeContract: (json) => json as never,
         serializeContract: (contract) => contract as never,
+        normalizeStorage: normalizeSqlStorage,
       },
       create: () => ({ familyId: 'sql', targetId: 'postgres' }),
     } as ControlTargetDescriptor<'sql', 'postgres'>,
@@ -110,6 +116,7 @@ export function makeStack(options?: {
         (() => ({ familyId: 'sql', targetId: 'postgres' }))) as unknown as (
         stack: unknown,
       ) => never,
+      ...ifDefined('contractStore', options?.contractStore),
     },
     extensions: [],
   });

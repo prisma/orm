@@ -1,10 +1,10 @@
 /**
- * Fields of a base and a variant that share a column, kept by a hand-written migration (SQLite).
+ * Fields of two models of one table that share a column, kept by a hand-written migration (SQLite).
  *
  * The SQLite twin of `stored-name-shared-columns.e2e.test.ts`. Each journey runs through `migration plan` only, since a hand-written migration is the route its refusal offers there.
  *
- * - C1: `Task.title` and `Bug.label` share column `title`, and `--rename Bug.label:Bug.heading` moves `Bug` to a column of its own. The statement is refused, since the values of `Task.title` would not move. The hand-written migration its advice describes adds column `heading` and copies the label of each bug into it.
- * - C2: `Task.a` moves from column `x` to `z`, and `--rename Bug.b:Bug.c` moves `Bug` from column `y` to `z` too. The statement is refused, since column `z` would also store the values of `Task.a`. The hand-written migration its advice describes renames `x` to `z`, copies `b` of each bug into it, and drops `y`. A bug row then holds `b` in `z` and loses its value of `a`, since the destination stores both fields of a bug in that one column: this journey keeps the variant's field.
+ * - C1: `Task.title` and `Bug.label` share column `title`, and `--rename Bug.label:Bug.heading` moves `Bug` to a column of its own. This release refuses the first schema at emit, so the migration snapshot records it, as an earlier release wrote it. The statement is refused, since the values of `Task.title` would not move. The hand-written migration its advice describes adds column `heading` and copies the label of each bug into it.
+ * - C2: `Epic.a` moves from column `x` to `z`, and `--rename Bug.b:Bug.c` moves `Bug` from column `y` to `z` too. The statement is refused, since column `z` would also store the values of `Epic.a`. The hand-written migration its advice describes renames `x` to `z`, copies `b` of each bug into it, and drops `y`.
  *
  * Each journey reads every row back and ends with `db verify --schema-only` clean and a further plan empty.
  */
@@ -16,13 +16,14 @@ import {
   emit,
   expectSettled,
   migrateByHand,
+  recordFieldOnBaseColumn,
   refusal,
   rows,
   sqliteJourney,
   start,
 } from '../utils/stored-name-journeys';
 
-function tasks(taskField: string, bugField: string): string {
+function tasks(taskField: string, bugField: string, epicField = 'scope String?'): string {
   return `// use prisma-8
 
 model Task {
@@ -39,7 +40,7 @@ model Bug {
 }
 
 model Epic {
-  scope String?
+  ${epicField}
   @@base(Task, "epic")
 }
 `;
@@ -54,16 +55,16 @@ const SPLIT_REFUSAL = {
     {
       kind: 'user-choice',
       label:
-        'A column rename moves the values of every row, and the values of field "Task.title" do not move to column "heading". Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.label" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the values of field "Bug.label" into column "heading" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+        'A column rename moves the values of every row, and the values of field "Task.title" do not move to column "heading". Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.label" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.label" into column "heading" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     },
   ],
   meta: {
     conflicts: [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename column "task"."title" to "heading": column "title" also stores field "Task.title"',
-        why: 'A column rename moves the values of every row, and the values of field "Task.title" do not move to column "heading". Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.label" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the values of field "Bug.label" into column "heading" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+        why: 'A column rename moves the values of every row, and the values of field "Task.title" do not move to column "heading". Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.label" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.label" into column "heading" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
         location: {
           entityKind: 'table',
           entityName: 'task',
@@ -84,28 +85,28 @@ const SPLIT_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 const MERGE_REFUSAL = {
   code: 'MIGRATION.PLANNING_FAILED',
   severity: 'error',
   summary: 'Migration planning failed',
-  why: 'Cannot rename column "task"."y" to "z": column "z" also stores field "Task.a", whose values are not in column "y"',
+  why: 'Cannot rename column "task"."y" to "z": column "z" also stores field "Epic.a", whose values are not in column "y"',
   nextActions: [
     {
       kind: 'user-choice',
       label:
-        'A column rename moves the values of one column, and column "z" would also store the values of field "Task.a". Moving the values of two columns into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.b" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the values of field "Bug.b", and those of field "Task.a" that column "z" does not already hold, into column "z" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+        'A column rename moves the values of one column, and column "z" would also store the values of field "Epic.a". Moving the values of two columns into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.b" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.b", and those of field "Epic.a" that column "z" does not already hold, into column "z" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     },
   ],
   meta: {
     conflicts: [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
-          'Cannot rename column "task"."y" to "z": column "z" also stores field "Task.a", whose values are not in column "y"',
-        why: 'A column rename moves the values of one column, and column "z" would also store the values of field "Task.a". Moving the values of two columns into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.b" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the values of field "Bug.b", and those of field "Task.a" that column "z" does not already hold, into column "z" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'Cannot rename column "task"."y" to "z": column "z" also stores field "Epic.a", whose values are not in column "y"',
+        why: 'A column rename moves the values of one column, and column "z" would also store the values of field "Epic.a". Moving the values of two columns into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.b" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.b", and those of field "Epic.a" that column "z" does not already hold, into column "z" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
         location: {
           entityKind: 'table',
           entityName: 'task',
@@ -126,7 +127,7 @@ const MERGE_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 withTempDir(({ createTempDir }) => {
@@ -137,10 +138,17 @@ withTempDir(({ createTempDir }) => {
         const journey = sqliteJourney(createTempDir, 'migration plan');
         await start(
           journey,
-          tasks('title String?', 'label String? @map("title")'),
+          tasks('title String?', ''),
           `INSERT INTO "task" (id, type, title, scope) VALUES (1, 'bug', 'crash', NULL), (2, 'epic', 'plan', 'big'), (3, 'bug', NULL, NULL)`,
           'C1.01',
         );
+        recordFieldOnBaseColumn(journey, {
+          base: 'Task',
+          baseField: 'title',
+          variant: 'Bug',
+          field: 'label',
+          column: 'title',
+        });
         await emit(journey, tasks('title String?', 'heading String?'), 'C1.02');
         expect(
           await refusal(journey, ['--rename', 'Bug.label:Bug.heading'], 'C1.03'),
@@ -180,18 +188,18 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('Journey C2 (SQLite): a variant field moves into the column a base field moves to', () => {
+  describe('Journey C2 (SQLite): two variant fields move into one column', () => {
     it(
-      'is refused, and the hand-written migration its advice describes keeps b in each bug row and a in every other row',
+      'is refused, and the hand-written migration its advice describes keeps b in each bug row and a in each epic row',
       async () => {
         const journey = sqliteJourney(createTempDir, 'migration plan');
         await start(
           journey,
-          tasks('a String? @map("x")', 'b String? @map("y")'),
-          `INSERT INTO "task" (id, type, x, y, scope) VALUES (1, 'bug', 'a1', 'b1', NULL), (2, 'epic', 'a2', NULL, 'big'), (3, 'bug', 'a3', NULL, NULL)`,
+          tasks('', 'b String? @map("y")', 'a String? @map("x")'),
+          `INSERT INTO "task" (id, type, x, y) VALUES (1, 'bug', NULL, 'b1'), (2, 'epic', 'a2', NULL), (3, 'bug', NULL, NULL)`,
           'C2.01',
         );
-        await emit(journey, tasks('a String? @map("z")', 'c String? @map("z")'), 'C2.02');
+        await emit(journey, tasks('', 'c String? @map("z")', 'a String? @map("z")'), 'C2.02');
         expect(
           await refusal(journey, ['--rename', 'Bug.b:Bug.c'], 'C2.03'),
           'C2.03: the statement is refused',
@@ -220,7 +228,7 @@ withTempDir(({ createTempDir }) => {
 
         expect(
           await rows(journey, 'SELECT id, type, z FROM "task" ORDER BY id'),
-          'C2.05: z holds b of each bug, even where b is NULL, and a of every other row; a bug row loses its a, since one column holds one value per row',
+          'C2.05: z holds b of each bug, even where b is NULL, and a of each epic',
         ).toEqual([
           { id: 1, type: 'bug', z: 'b1' },
           { id: 2, type: 'epic', z: 'a2' },

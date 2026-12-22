@@ -20,7 +20,7 @@ export const REMOVED_SCALAR_HELPERS: Readonly<Record<string, string>> = {
   date: 'DateTime()',
   int64: 'BigInt()',
   int64Number: "BigInt({ as: 'number' })",
-  decimal128: 'Decimal()',
+  decimal128: "Decimal({ as: 'string' })",
   binary: 'Bytes()',
   json: 'Json()',
   bson: 'Bson()',

@@ -36,8 +36,13 @@ function collectionsOf(executor: MongoQueryExecutor) {
 
 type Collections = ReturnType<typeof collectionsOf>;
 
+interface Read {
+  readonly prepared: { all(): { readonly plan: MongoQueryPlan } };
+  all(): AsyncIterableResult<unknown>;
+}
+
 describe('the plan .prepared.all() describes', () => {
-  it.each<[string, (collections: Collections) => Collections['users'] | Collections['tasks']]>([
+  it.each<[string, (collections: Collections) => Read]>([
     ['a plain read', ({ users }) => users],
     ['an include', ({ users }) => users.include('tasks')],
     ['a select', ({ users }) => users.select('name', 'email')],

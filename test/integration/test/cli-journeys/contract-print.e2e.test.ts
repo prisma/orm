@@ -32,6 +32,8 @@ const PUBLISHED_TO_WORKSPACE: ReadonlyArray<readonly [string, string]> = [
   ["'@prisma/orm-family-sql/contract-psl/provider'", "'@internal/sql-contract-psl/provider'"],
   ["'@prisma/orm-postgres/config'", "'@internal/postgres/config'"],
   ["'@prisma/orm-postgres/target/", "'@internal/target-postgres/"],
+  ["'@prisma/orm-postgres/target'", "'@internal/postgres/target'"],
+  ["'@prisma/orm-target-postgres/target/", "'@internal/target-postgres/"],
 ];
 
 /** The \`prisma.config.ts\` block in a README that sets \`defaultControlPolicy\`. */
@@ -142,10 +144,12 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
 
 function storageHashOf(run: EngineCommandResult): string {
   const data = run.presented?.data;
-  if (typeof data !== 'object' || data === null || !('storageHash' in data)) {
+  const contract =
+    typeof data === 'object' && data !== null && 'contract' in data ? data.contract : undefined;
+  if (typeof contract !== 'object' || contract === null || !('storageHash' in contract)) {
     throw new Error('contract emit reported no storage hash');
   }
-  const { storageHash } = data;
+  const { storageHash } = contract;
   if (typeof storageHash !== 'string') {
     throw new Error('contract emit reported a storage hash that is not a string');
   }
@@ -153,11 +157,11 @@ function storageHashOf(run: EngineCommandResult): string {
 }
 
 function errorOf(run: EngineCommandResult): { readonly code: string; readonly summary: string } {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
     throw new Error('the run did not settle as an error');
   }
-  const { code, summary } = terminal.envelope.error;
+  const { code, summary } = envelope.error;
   return { code, summary };
 }
 
@@ -174,9 +178,8 @@ async function printAndVerify(ctx: JourneyContext, connectionString: string): Pr
   const print = await runContractPrint(ctx, ['--output', 'contract.prisma', '--json']);
   expect(print.exitCode, `contract print\n${output(print)}`).toBe(0);
   expect(print.presented?.data).toMatchObject({
-    ok: true,
     psl: { path: 'contract.prisma' },
-    source: ['schema.prisma'],
+    sourcePaths: ['schema.prisma'],
   });
 
   const written = readFileSync(join(ctx.testDir, 'contract.prisma'), 'utf-8');
@@ -194,11 +197,11 @@ async function printAndVerify(ctx: JourneyContext, connectionString: string): Pr
 
   const verify = await runDbVerify(printed, ['--json']);
   expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-  expect(verify.presented?.data).toMatchObject({
-    ok: true,
-    mode: 'full',
-    schema: { strict: false, warnings: [] },
-  });
+  const verified = verify.presented?.data as {
+    readonly spaces: readonly { readonly warnings: readonly unknown[] }[];
+  };
+  expect(verified).toMatchObject({ outcome: 'match', mode: 'full', strict: false });
+  expect(verified.spaces.flatMap((space) => space.warnings)).toEqual([]);
 }
 
 withTempDir(({ createTempDir }) => {
@@ -266,11 +269,11 @@ withTempDir(({ createTempDir }) => {
         psl: { path: 'prisma/contract.prisma' },
         sourceSettings: { defaultControlPolicy: 'external' },
       });
-      expect(print.events).toContainEqual(
+      expect(print.presented?.diagnostics).toContainEqual(
         expect.objectContaining({
-          kind: 'message',
+          code: 'CONTRACT.DEFAULT_CONTROL_POLICY_NOT_IN_PSL',
           severity: 'warn',
-          text: expect.stringContaining("Set defaultControlPolicy: 'external'"),
+          why: expect.stringContaining("Set defaultControlPolicy: 'external'"),
         }),
       );
 
@@ -288,7 +291,7 @@ withTempDir(({ createTempDir }) => {
       });
       writeFileSync(
         join(ctx.testDir, 'contract.prisma'),
-        '// use prisma-8\nmodel User {\n  id Int @id\n}\n',
+        '// use prisma-8\ncapabilities {\n  db.returning\n  conn.interactiveTransactions\n}\n\nmodel User {\n  id Int @id\n}\n',
       );
       const onPsl = onPrintedContract(ctx, NO_DATABASE);
 
@@ -296,7 +299,7 @@ withTempDir(({ createTempDir }) => {
 
       expect(print.exitCode, output(print)).toBe(0);
       expect(readFileSync(join(ctx.testDir, 'printed.prisma'), 'utf-8')).toBe(
-        '// use prisma-8\n// Printed from contract.prisma by `prisma contract print`.\n\nnamespace public {\n  model User {\n    id Int @id\n  }\n}\n',
+        '// use prisma-8\n// Printed from contract.prisma by `prisma contract print`.\n\ncapabilities {\n  conn.interactiveTransactions\n  db.returning\n}\n\nnamespace public {\n  model User {\n    id Int @id\n  }\n}\n',
       );
     });
 

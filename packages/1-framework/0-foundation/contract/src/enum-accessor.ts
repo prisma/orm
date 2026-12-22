@@ -1,6 +1,6 @@
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import type { Contract } from './contract-types';
 import type { ContractEnum } from './domain-types';
 import type { JsonValue } from './types';
@@ -112,7 +112,7 @@ export function createEnumAccessor(
         equalOrdinals.get(equalityKey(codec.dataType.toContract(codec.toDataTypeValue(v)))) ?? -1
       );
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return -1;
     }
   };
@@ -126,7 +126,7 @@ export function createEnumAccessor(
     try {
       key = storedFormKey(v);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return -1;
     }
     const ordinal = objectOrdinals.get(key) ?? -1;

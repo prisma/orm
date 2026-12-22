@@ -99,9 +99,9 @@ export function packShellAtVersion(shellDir: string, outDir: string, version: st
 
 export interface InstallOptions {
   /**
-   * Which packed shells the scratch project *declares*, so a test can
-   * install one package the way an application would and let the rest
-   * arrive transitively. Defaults to all of them.
+   * Which packed shells the scratch project *declares*, the way an
+   * application lists its packages. Every sibling a declared shell names as
+   * a peer must be declared too. Defaults to all of them.
    */
   readonly direct?: readonly string[];
   /** Extra `.npmrc` lines, e.g. `strict-peer-dependencies=true`. */
@@ -207,6 +207,22 @@ export function installShells(
 ): void {
   const result = tryInstallShells(scratchDir, shells, options);
   if (!result.ok) throw new ShellTestError(`pnpm install failed:\n${result.output}`);
+  const fromRegistry = registryCopiesOfShells(scratchDir);
+  if (fromRegistry.length > 0) {
+    throw new ShellTestError(
+      `pnpm installed published copies of ${fromRegistry.join(', ')} instead of the packed tarballs: pnpm resolves a peer through the registry, not through overrides, so list each of them in \`direct\``,
+    );
+  }
+}
+
+/** The `@prisma/orm-*` packages pnpm fetched from the registry rather than from a tarball. */
+function registryCopiesOfShells(scratchDir: string): string[] {
+  const names = new Set<string>();
+  for (const entry of readdirSync(join(scratchDir, 'node_modules', '.pnpm'))) {
+    const match = /^@prisma\+(orm-[^@]+)@(?!file\+)/.exec(entry);
+    if (match !== null) names.add(`@prisma/${match[1]}`);
+  }
+  return [...names];
 }
 
 /**
@@ -229,17 +245,23 @@ export function runInScratch(scratchDir: string, scriptSource: string): string {
 
 /**
  * All import subpaths of an installed package: the exports-map keys minus
- * `./package.json` and minus `./bin/*`, which exist so a facade can forward
- * a command and run the program when imported.
+ * `./package.json`, minus `./bin/*`, which exist so a facade can forward
+ * a command and run the program when imported, and minus every subpath whose
+ * target is a `.json` file, which is data, not a module.
  */
 export function importSubpaths(installedPackageDir: string): string[] {
   const exports = readManifest(installedPackageDir)['exports'];
   if (!isRecord(exports)) {
     throw new ShellTestError(`${installedPackageDir}/package.json has no exports`);
   }
-  return Object.keys(exports).filter(
-    (key) => key !== './package.json' && !key.startsWith('./bin/'),
-  );
+  return Object.entries(exports)
+    .filter(
+      ([key, target]) =>
+        key !== './package.json' &&
+        !key.startsWith('./bin/') &&
+        !(typeof target === 'string' && target.endsWith('.json')),
+    )
+    .map(([key]) => key);
 }
 
 /**
@@ -254,7 +276,6 @@ export function importSubpaths(installedPackageDir: string): string[] {
 export const knownInternalNamesInDist: readonly string[] = [
   '@internal/*',
   '@internal/cli',
-  '@internal/cli-telemetry/sender',
   '@internal/cli/migration-cli',
   '@internal/config',
   '@internal/contract/types',

@@ -1,6 +1,11 @@
-import { type Contract, type ControlPolicy, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  type ControlPolicy,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type CheckConstraintInput,
   type ForeignKeyInput,
@@ -122,7 +127,7 @@ export function contractOf(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

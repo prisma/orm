@@ -4,38 +4,48 @@ import mariadbDriver from '@internal/driver-mariadb/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
 import {
   createControlStack,
+  isPrismaContractSpace,
   type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationRunnerResult,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mariadb10_11,
+  mariadbDriver as mariadbDriverCapabilities,
+} from '../src/exports/contract-builder';
 import { emitFixture } from './emit';
 
 /** A table with one key on a `Bytes`, a `Json` or a `String(storage: text)` field, as `key` says. */
 function contractWithKeyOn(key: 'bytes' | 'json' | 'text', kind: 'id' | 'unique') {
-  return defineContract({}, ({ field, model, type }) => {
-    const column = {
-      bytes: () => field.column(type.Bytes()),
-      json: () => field.column(type.Json()),
-      text: () => field.column(type.String({ storage: 'text' })),
-    }[key]();
-    return {
-      models: {
-        Keyed: model('Keyed', {
-          fields:
-            kind === 'id'
-              ? { key: column.id() }
-              : { id: field.column(type.Int()).id(), key: column.unique() },
-        }),
-      },
-    };
-  });
+  return defineContract(
+    { requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities] },
+    ({ field, model, type }) => {
+      const column = {
+        bytes: () => field.column(type.Bytes()),
+        json: () => field.column(type.Json()),
+        text: () => field.column(type.String({ storage: 'text' })),
+      }[key]();
+      return {
+        models: {
+          Keyed: model('Keyed', {
+            fields:
+              kind === 'id'
+                ? { key: column.id() }
+                : { id: field.column(type.Int()).id(), key: column.unique() },
+          }),
+        },
+      };
+    },
+  );
 }
 
 const SERVER = 'MARIADB_URL';
@@ -50,6 +60,25 @@ const EVERY_CLASS: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** Brings the `_prisma` space up to date, as every command that changes the database does first, so Prisma's own tables exist before a test runs the runner directly. */
+async function applyPrismaContractSpace(
+  driver: SqlControlDriverInstance<'mariadb'>,
+  family: SqlControlFamilyInstance,
+): Promise<void> {
+  if (mariadb.contractSpace === undefined)
+    throw new Error('The MariaDB target carries no _prisma space.');
+  (
+    await applyInstalledContractSpace({
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
+      contractSpace: mariadb.contractSpace,
+      driver,
+      familyInstance: family,
+      migrations: mariadb.migrations,
+      frameworkComponents,
+    })
+  ).assertOk();
+}
+
 async function withDriver<T>(
   url: string,
   fn: (driver: SqlControlDriverInstance<'mariadb'>, family: SqlControlFamilyInstance) => Promise<T>,
@@ -58,7 +87,9 @@ async function withDriver<T>(
     sessionSettings: mariadb.sessionSettings ?? {},
   });
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaContractSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -103,7 +134,7 @@ function apply(
         strictVerification: false,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: undefined,
+            currentSignatureStorageHash: undefined,
             destinationStorageHash: migration.destination.storageHash,
             operationCount: migration.operations.length,
           }),
@@ -113,12 +144,16 @@ function apply(
   });
 }
 
-async function markerHashes(
+async function signatureHashes(
   family: SqlControlFamilyInstance,
   driver: SqlControlDriverInstance<'mariadb'>,
 ) {
-  const markers = await family.readAllMarkers({ driver });
-  return Object.fromEntries([...markers].map(([space, marker]) => [space, marker.storageHash]));
+  const signatures = await family.readAllSignatures({ driver });
+  return Object.fromEntries(
+    [...signatures]
+      .filter(([space]) => !isPrismaContractSpace(space))
+      .map(([space, signature]) => [space, signature.storageHash]),
+  );
 }
 
 describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }, () => {
@@ -129,10 +164,9 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
     ['the empty and edge defaults of bytes, text and JSON', 'edge-defaults'],
   ] as const)(
     'applies %s, which then verifies strictly, plans nothing more and signs as unchanged',
-    async ([, fixture], test) => {
+    async ([, fixture]) => {
       const { contract } = await emitFixture(fixture);
       await withMysqlDatabase(
-        test,
         ({ url }) =>
           withDriver(url, async (driver, family) => {
             const applied = await apply(
@@ -149,7 +183,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
               frameworkComponents,
             });
             const again = await plan(driver, family, contract);
-            const signed = await family.signSpaces({
+            const { outcomes: signed } = await family.signSpaces({
               driver,
               spaces: [
                 {
@@ -165,12 +199,12 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             expect({
               verified: verified.ok ? true : verified,
               planAgain: again.operations.length,
-              markers: await markerHashes(family, driver),
+              signatures: await signatureHashes(family, driver),
               signed: signed.map(({ status }) => status),
             }).toEqual({
               verified: true,
               planAgain: 0,
-              markers: { app: contract.storage.storageHash },
+              signatures: { app: contract.storage.storageHash },
               signed: ['unchanged'],
             });
           }),
@@ -179,10 +213,9 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
     },
   );
 
-  it('applies the empty and edge defaults, whose reading a row inserted with only its key then holds', async (test) => {
+  it('applies the empty and edge defaults, whose reading a row inserted with only its key then holds', async () => {
     const { contract } = await emitFixture('edge-defaults');
     await withMysqlDatabase(
-      test,
       ({ url }) =>
         withDriver(url, async (driver, family) => {
           const applied = await apply(
@@ -227,10 +260,9 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
     ['json', 'unique', true],
   ] as const)(
     'applies a key on a %s field, @%s, only where the scalar type reference says MariaDB accepts it (%s)',
-    async ([key, kind, accepted], test) => {
+    async ([key, kind, accepted]) => {
       const contract = contractWithKeyOn(key, kind);
       await withMysqlDatabase(
-        test,
         ({ url }) =>
           withDriver(url, async (driver, family) => {
             const applied = await apply(
@@ -255,10 +287,9 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
     },
   );
 
-  it('signs a database made by hand, creating the marker table first', async (test) => {
+  it('signs a database made by hand, creating the signature table first', async () => {
     const { contract } = await emitFixture('defaults');
     await withMysqlDatabase(
-      test,
       ({ url }) =>
         withDriver(url, async (driver, family) => {
           await driver.query(`CREATE TABLE \`Item\` (
@@ -272,14 +303,87 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             \`day\` date NOT NULL DEFAULT curdate(),
             PRIMARY KEY (\`id\`)
           )`);
-          const signed = await family.signSpaces({
+          const { outcomes: signed } = await family.signSpaces({
             driver,
             spaces: [{ space: 'app', contract, expected: null }],
           });
           expect({
             signed: signed.map(({ status }) => status),
-            markers: await markerHashes(family, driver),
-          }).toEqual({ signed: ['created'], markers: { app: contract.storage.storageHash } });
+            signatures: await signatureHashes(family, driver),
+          }).toEqual({ signed: ['created'], signatures: { app: contract.storage.storageHash } });
+        }),
+      SERVER,
+    );
+  });
+
+  it('applies a bare Decimal @default(1.50), which verifies strictly and plans nothing more, and reports a default that really differs', async () => {
+    const { contract } = await emitFixture('big-number-defaults');
+    await withMysqlDatabase(
+      ({ url }) =>
+        withDriver(url, async (driver, family) => {
+          const applied = await apply(
+            family,
+            driver,
+            await plan(driver, family, contract),
+            contract,
+          );
+          if (!applied.ok) throw applied.failure;
+          const verify = async () =>
+            family.verifySchema({
+              contract,
+              schema: await family.introspect({ driver, contract }),
+              strict: true,
+              frameworkComponents,
+            });
+          const verified = await verify();
+          const again = await plan(driver, family, contract);
+          const { rows } = await driver.query<{ COLUMN_NAME: string; COLUMN_DEFAULT: string }>(
+            "SELECT COLUMN_NAME, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Price' AND COLUMN_NAME <> 'id' ORDER BY COLUMN_NAME",
+          );
+          await driver.query('ALTER TABLE `Price` ALTER COLUMN `bare` SET DEFAULT 1.6');
+          const changed = await verify();
+          const planChanged = mariadb.migrations
+            .createPlanner(mariadbAdapter.create(controlStack))
+            .plan({
+              contract,
+              schema: await family.introspect({ driver, contract }),
+              policy: EVERY_CLASS,
+              fromContract: null,
+              origin: null,
+              statements: [],
+              frameworkComponents,
+              spaceId: 'app',
+              snapshotsImportPath: '../../snapshots',
+            });
+          expect({
+            verified: verified.ok ? true : verified,
+            planAgain: again.operations.length,
+            stored: rows,
+            changedOk: changed.ok,
+            changedIssues: JSON.stringify(changed).includes('column:bare'),
+            changedScaledIssue: JSON.stringify(changed).includes('column:scaled'),
+            planAfterChange:
+              planChanged.kind === 'success'
+                ? planChanged.plan.operations.length
+                : planChanged.conflicts.map(({ kind, summary }) => ({ kind, summary })),
+          }).toEqual({
+            verified: true,
+            planAgain: 0,
+            stored: [
+              { COLUMN_NAME: 'bare', COLUMN_DEFAULT: `1.5${'0'.repeat(29)}` },
+              { COLUMN_NAME: 'scaled', COLUMN_DEFAULT: '1.50' },
+            ],
+            changedOk: false,
+            changedIssues: true,
+            changedScaledIssue: false,
+            planAfterChange: [
+              {
+                kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+                summary:
+                  "Changing a column's default is not yet supported by the migration planner (Price)",
+              },
+            ],
+          });
         }),
       SERVER,
     );

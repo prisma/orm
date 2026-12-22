@@ -58,7 +58,7 @@ function setup() {
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, adapter),
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware: [recordCompiled],
   });
 

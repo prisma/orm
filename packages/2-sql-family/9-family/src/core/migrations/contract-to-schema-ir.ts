@@ -9,18 +9,15 @@ import {
   dataTypeParams,
   type TypeLookups,
 } from '@internal/framework-components/codec';
-import type {
-  MigrationPlannerConflict,
-  SchemaNodeRef,
-} from '@internal/framework-components/control';
+import type { SchemaNodeRef } from '@internal/framework-components/control';
 import {
   nameIsCatalogText,
   renderSqlTypeName,
   type SqlDataType,
   sqlDataTypeOfCodec,
-  sqlStorageType,
   unquotedSqlBaseName,
 } from '@internal/sql-contract/data-type';
+import { sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { printSqlExpressionLiteral, sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
   type CheckConstraint,
@@ -31,7 +28,7 @@ import {
   StorageTable,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIRInput,
@@ -45,7 +42,7 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { sqlFamilyError } from '../errors';
 
@@ -102,11 +99,16 @@ function convertColumn(
             rawColumnDefault.value,
             codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined)),
           )
-        : contractDefaultValue(
-            rawColumnDefault,
+        : asCodecReadsIt(
+            contractDefaultValue(
+              rawColumnDefault,
+              dataType,
+              dataTypeParams(dataType, column.typeParams),
+              many,
+            ),
             dataType,
-            dataTypeParams(dataType, column.typeParams),
-            many,
+            column,
+            types,
           ),
     ),
     sqlExpressionLiteralFor,
@@ -117,6 +119,33 @@ function sqlExpressionLiteralFor(text: string): string | undefined {
   return sqlTextsReadBack([text]) ? printSqlExpressionLiteral(text) : undefined;
 }
 
+function asCodecReadsIt(
+  value: SqlDefaultValue | undefined,
+  dataType: DataType,
+  column: StorageColumn,
+  types: TypeLookups,
+): SqlDefaultValue | undefined {
+  if (value === undefined || dataType.equalityKey === undefined) return value;
+  const descriptor = types.codecLookup.descriptorFor(column.codecId);
+  if (descriptor === undefined || descriptor.keepsWrittenForm === true) return value;
+  const codec = codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined));
+  if (codec === undefined) return value;
+  const read = (element: DataTypeValue): DataTypeValue =>
+    codec.toDataTypeValue(codec.fromDataTypeValue(element));
+  try {
+    return isDefaultList(value)
+      ? value.map((element) => (element === null ? null : read(element)))
+      : read(value);
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return value;
+  }
+}
+
+function isDefaultList(value: SqlDefaultValue): value is readonly (DataTypeValue | null)[] {
+  return Array.isArray(value);
+}
+
 /**
  * A `Date` default, which an in-memory contract can hold, as the value of the column's type the column's codec reads it as. `undefined` when the codec refuses it or no codec is registered, and the default then compares unequal to any other.
  */
@@ -125,7 +154,7 @@ function dateDefaultValue(value: Date, codec: Codec | undefined): DataTypeValue 
   try {
     return codec.toDataTypeValue(value);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }
@@ -234,7 +263,7 @@ function convertIndex(
     // An expression index's chains cover every column of its table — the
     // opaque expression is never parsed, so this deterministic
     // over-approximation keeps drops ordered without a SQL parser.
-    dependsOn: flatColumnDependsOn(tableName, index.columns ?? tableColumns),
+    dependsOn: flatColumnDependsOn(tableName, index.columns?.map(indexColumnName) ?? tableColumns),
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }
@@ -331,12 +360,12 @@ function convertTable(
   hooks: DefaultHooks,
   storage: SqlStorage,
 ): SqlTableIR {
-  const columns: Record<string, SqlColumnIRInput> = {};
-  for (const [colName, colDef] of Object.entries(table.columns)) {
-    columns[colName] = withColumnInErrors(name, colName, () =>
-      convertColumn(colName, colDef, types, hooks),
-    );
-  }
+  const columns: Record<string, SqlColumnIRInput> = Object.fromEntries(
+    Object.entries(table.columns).map(([colName, colDef]) => [
+      colName,
+      withColumnInErrors(name, colName, () => convertColumn(colName, colDef, types, hooks)),
+    ]),
+  );
 
   const checks: SqlCheckConstraintIRInput[] | undefined =
     table.checks && table.checks.length > 0
@@ -366,64 +395,6 @@ function convertTable(
     indexes: table.indexes.map((i) => convertIndex(i, name, Object.keys(table.columns))),
     ...ifDefined('checks', checks),
   });
-}
-
-/**
- * Detects destructive changes between two contract storages.
- *
- * The additive-only planner silently ignores removals (tables, columns).
- * This function detects those removals so callers can report them as conflicts
- * rather than silently producing an empty plan.
- *
- * Returns an empty array if no destructive changes are found.
- */
-export function detectDestructiveChanges(
-  from: SqlStorage | null,
-  to: SqlStorage,
-): readonly MigrationPlannerConflict[] {
-  if (!from) return [];
-
-  const hasOwn = (value: object, key: string): boolean => Object.hasOwn(value, key);
-
-  const conflicts: MigrationPlannerConflict[] = [];
-
-  const namespaceIds = [
-    ...new Set([...Object.keys(from.namespaces), ...Object.keys(to.namespaces)]),
-  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-
-  for (const namespaceId of namespaceIds) {
-    const fromNs = from.namespaces[namespaceId];
-    const toNs = to.namespaces[namespaceId];
-    const fromTables = fromNs?.entries.table;
-    if (!fromTables) continue;
-
-    for (const tableName of Object.keys(fromTables)) {
-      const toTableRaw = toNs?.entries.table?.[tableName];
-      if (!StorageTable.is(toTableRaw)) {
-        conflicts.push({
-          kind: 'tableRemoved',
-          summary: `Table "${tableName}" was removed`,
-        });
-        continue;
-      }
-      const toTable = toTableRaw;
-
-      const fromTableRaw = fromTables[tableName];
-      if (!StorageTable.is(fromTableRaw)) continue;
-      const fromTable = fromTableRaw;
-
-      for (const columnName of Object.keys(fromTable.columns)) {
-        if (!hasOwn(toTable.columns, columnName)) {
-          conflicts.push({
-            kind: 'columnRemoved',
-            summary: `Column "${tableName}"."${columnName}" was removed`,
-          });
-        }
-      }
-    }
-  }
-
-  return conflicts;
 }
 
 /** Each column's type is written from the data type its codec represents, found through the lookups. */
@@ -469,7 +440,12 @@ export function contractNamespaceToSchemaIR(
   const tables: Record<string, SqlTableIR> = {};
   for (const [tableName, tableDefRaw] of Object.entries(namespace.entries.table ?? {})) {
     StorageTable.assert(tableDefRaw, `namespaces.${namespaceId}.entries.table.${tableName}`);
-    tables[tableName] = convertTable(tableName, tableDefRaw, options, options, storage);
+    Object.defineProperty(tables, tableName, {
+      value: convertTable(tableName, tableDefRaw, options, options, storage),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return new SqlSchemaIR({ tables });
 }
@@ -512,7 +488,7 @@ export function contractToSchemaIR(
     for (const [tableName, tableDefRaw] of Object.entries(ns.entries.table ?? {})) {
       StorageTable.assert(tableDefRaw, `namespaces.${ns.id}.entries.table.${tableName}`);
       const tableDef = tableDefRaw;
-      if (tables[tableName] !== undefined) {
+      if (Object.hasOwn(tables, tableName)) {
         throw sqlFamilyError(
           'CONTRACT.TABLE_AMBIGUOUS',
           `contractToSchemaIR: duplicate SQL table name "${tableName}" across namespaces (ambiguous for flat SqlSchemaIR.tables).`,
@@ -523,7 +499,12 @@ export function contractToSchemaIR(
           },
         );
       }
-      tables[tableName] = convertTable(tableName, tableDef, options, options, storage);
+      Object.defineProperty(tables, tableName, {
+        value: convertTable(tableName, tableDef, options, options, storage),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
 

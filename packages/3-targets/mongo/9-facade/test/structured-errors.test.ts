@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -35,6 +35,9 @@ vi.mock('@internal/family-mongo/ir', () => ({
   MongoContractSerializer: class {
     deserializeContract(json: unknown) {
       return mocks.deserializeContract(json);
+    }
+    serializeContract(contract: unknown) {
+      return contract;
     }
   },
 }));
@@ -184,7 +187,7 @@ describe('facade lifecycle structured codes', () => {
     });
     mocks.createMongoExecutionContext.mockReturnValue({
       id: 'context',
-      contract: { domain: { namespaces: { __unbound__: {} } } },
+      contract: { domain: { namespaces: { unbound: {} } } },
       codecs: { get: () => undefined },
     });
     mocks.createDriver.mockReturnValue({

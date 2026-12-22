@@ -6,7 +6,10 @@ import {
   type AttributeAst,
   type BlockMemberAst,
   BooleanLiteralExprAst,
+  type CapabilityKeyAst,
   CompositeTypeDeclarationAst,
+  capabilitiesBlocksOf,
+  capabilityKeysOf,
   type DeclarationAst,
   type DocumentAst,
   type ExpressionAst,
@@ -50,7 +53,8 @@ export type SemanticTokenType =
   | 'decorator'
   | 'string'
   | 'number'
-  | 'comment';
+  | 'comment'
+  | 'enumMember';
 
 export type SemanticTokenModifier = 'declaration' | 'defaultLibrary';
 
@@ -65,6 +69,7 @@ export const semanticTokenTypes: readonly SemanticTokenType[] = [
   SemanticTokenTypes.string,
   SemanticTokenTypes.number,
   SemanticTokenTypes.comment,
+  SemanticTokenTypes.enumMember,
 ];
 
 export const semanticTokenModifiers = [
@@ -225,9 +230,23 @@ function collectCommentTokens(document: DocumentAst): readonly PendingSemanticTo
 }
 
 function collectDeclarations(source: SemanticTokenSource, tokens: PendingSemanticToken[]): void {
+  const collected: PendingSemanticToken[] = [];
   for (const declaration of source.document.declarations()) {
-    collectDeclaration(declaration, source, tokens);
+    collectDeclaration(declaration, source, collected);
   }
+  for (const block of capabilitiesBlocksOf(source.document)) {
+    addToken(block.keyword(), 'keyword', collected);
+    for (const member of block.members()) {
+      if (member instanceof MixinInclusionAst) collectInclusion(member, source, collected);
+      else collectCapabilityKey(member, collected);
+    }
+  }
+  tokens.push(...collected.sort((left, right) => left.startOffset - right.startOffset));
+}
+
+function collectCapabilityKey(key: CapabilityKeyAst, tokens: PendingSemanticToken[]): void {
+  addIdentifier(key.prefix(), 'enumMember', tokens);
+  addIdentifier(key.name(), 'enumMember', tokens);
 }
 
 function collectDeclaration(
@@ -272,6 +291,8 @@ function collectDeclaration(
     addIdentifier(declaration.name(), 'type', tokens, semanticTokenModifierBits.declaration);
     if (FIELD_BLOCK_KEYWORDS.has(declaration.keyword()?.text ?? '')) {
       collectFieldBlockMembers(declaration.members(), source, tokens);
+    } else if (declaration.keyword()?.text === 'capabilities') {
+      for (const key of capabilityKeysOf(declaration)) collectCapabilityKey(key, tokens);
     } else {
       collectEntryBlockMembers(declaration.members(), source, tokens);
     }

@@ -1,3 +1,4 @@
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureInterpreterTypes } from './fixture-codec-descriptors';
@@ -28,7 +29,7 @@ function interpret(schema: string) {
     ...fixtureInterpreterTypes,
     createNamespace: createTestSqlNamespace,
     enumInferenceCodecs: postgresEnumInferenceCodecs,
-    capabilities: { sql: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
   });
 }
 
@@ -158,5 +159,32 @@ describe('a @@discriminator or @@base that does not parse', () => {
     expect(diagnosticsOf(hierarchy('String', '1'))).toEqual([
       expect.objectContaining({ code: 'PSL_INVALID_ATTRIBUTE_SYNTAX' }),
     ]);
+  });
+});
+
+describe('a variant with its own table whose base key is typed by an enum', () => {
+  it('is accepted, with the key in its table to join on', () => {
+    const result = interpret(`enum Region {
+  Eu = "eu"
+  Us = "us"
+}
+
+model Task {
+  id   Region @id
+  kind String
+
+  @@discriminator(kind)
+  @@map("tasks")
+}
+
+model Feature {
+  priority Int
+
+  @@base(Task, "feature")
+  @@map("features")
+}`);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+    const tables = (result.value.storage as SqlStorage).namespaces['public']?.entries.table;
+    expect(Object.keys(tables?.['features']?.columns ?? {})).toEqual(['id', 'priority']);
   });
 });

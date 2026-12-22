@@ -9,6 +9,8 @@ export const contractTypesModule = `${moduleBase}/contract-types`;
 
 export const contractBuilderModule = `${moduleBase}/contract-builder`;
 
+export const configModule = `${moduleBase}/config`;
+
 export const sqliteTarget: typeof sqlite = restateTypeDeclarations(sqlite, contractTypesModule);
 export const sqliteControlAdapter: typeof sqliteAdapter = restateTypeDeclarations(
   sqliteAdapter,

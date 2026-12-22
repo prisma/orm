@@ -1,11 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { orm } from '@internal/sql-orm-client';
 import {
   activitySource,
@@ -14,10 +13,14 @@ import {
   delegatingActivitySource,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from './fixtures/without-returning-sqlite/generated/contract';
@@ -46,12 +49,12 @@ interface Harness {
   readonly statements: string[];
 }
 
-const {
-  returning: _returning,
-  insertOnConflictTarget: _target,
-  ...sqlCapabilities
-} = sqliteAdapterCapabilities.sql;
-const adapterWithoutReturning = { ...sqliteAdapter, capabilities: { sql: sqlCapabilities } };
+const adapterWithoutReturning = {
+  ...sqliteAdapter,
+  capabilities: [...sqlite3_38, ...sqliteDriverCapabilities].filter(
+    (capability) => capability !== 'db.returning' && capability !== 'db.insertOnConflictTarget',
+  ),
+};
 
 async function withDatabase(
   run: (harness: Harness) => Promise<void>,
@@ -85,7 +88,7 @@ async function withDatabase(
   const instance = instantiateExecutionStack(stack);
   const { adapter, driver } = instance;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   const runtime = new SqliteRuntimeImpl({
@@ -211,7 +214,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         expect.objectContaining({
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            'createAll() on model "User" cannot return the rows it inserts: their key column "id" is generated, and without capability "returning" the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row.',
+            '`createAll()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It cannot return the rows it inserts: their key column "id" is generated, and without `db.returning` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row. To enable it, add `db.returning` to your contract\'s required capabilities.',
         }),
       );
       expect(statements).toEqual([]);
@@ -228,7 +231,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       await expect(db.Token.create({ label: 'x' })).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          'create() on model "Token" cannot find the row it inserts: key column "id" gets no value from the client and is not an auto-increment column, and the contract does not report capability "returning" to read the value the database chose. Supply the key, or give the column a client-side default.',
+          '`create()` on model "Token" is unavailable: your contract declares no dependency on `db.returning`. It cannot find the row it inserts: key column "id" gets no value from the client and is not an auto-increment column, and without `db.returning` the database does not report the value it chose. Supply the key, or give the column a client-side default. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       expect({ statements, tokens: rowsOf(database, 'tokens') }).toEqual({
         statements: [],
@@ -244,7 +247,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         await db.User.create({ ...ada, badges: (badges) => badges.create([{ label: 'First' }]) }),
       ).toEqual({ id: 1, ...ada });
       expect(
-        await db.User.where({ id: 1 }).update({
+        await db.User.where({ id: 1 }).updateFirst({
           badges: (badges) => badges.create([{ label: 'Second' }]),
         }),
       ).toEqual({ id: 1, ...ada });
@@ -284,22 +287,22 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('update() runs without RETURNING and reads the row back by its key', async () => {
+  it('updateFirst() runs without RETURNING and reads the row back by its key', async () => {
     await withDatabase(async ({ db }) => {
       const { id } = await db.User.create(ada);
-      expect(await db.User.where({ id }).update({ name: 'Ada L.' })).toEqual({
+      expect(await db.User.where({ id }).updateFirst({ name: 'Ada L.' })).toEqual({
         id,
         email: ada.email,
         name: 'Ada L.',
       });
-      expect(await db.User.where({ id: 99 }).update({ name: 'Nobody' })).toBeNull();
+      expect(await db.User.where({ id: 99 }).updateFirst({ name: 'Nobody' })).toBeNull();
     });
   });
 
-  it('update() that sets a key column reads the row back by its new key', async () => {
+  it('updateFirst() that sets a key column reads the row back by its new key', async () => {
     await withDatabase(async ({ db }) => {
       await db.Tag.create({ code: 'old', label: 'Old' });
-      expect(await db.Tag.where({ code: 'old' }).update({ code: 'new' })).toEqual({
+      expect(await db.Tag.where({ code: 'old' }).updateFirst({ code: 'new' })).toEqual({
         code: 'new',
         label: 'Old',
       });
@@ -312,7 +315,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       expect(
         await db.User.where({ id })
           .include('posts', (post) => post.select('title'))
-          .update({ name: 'Ada L.', posts: (posts) => posts.create([{ title: 'Note' }]) }),
+          .updateFirst({ name: 'Ada L.', posts: (posts) => posts.create([{ title: 'Note' }]) }),
       ).toEqual({ id, email: ada.email, name: 'Ada L.', posts: [{ title: 'Note' }] });
     });
   });
@@ -321,9 +324,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     await withDatabase(async ({ db, database }) => {
       const post = await db.Post.create({ title: 'Hello', author: (author) => author.create(ada) });
       expect(
-        await db.Post.where({ id: post.id }).update({
+        await db.Post.where({ id: post.id }).updateFirst({
           title: 'Hello again',
-          author: (author) => author.update({ name: 'Ada L.' }),
+          author: (author) => author.updateFirst({ name: 'Ada L.' }),
         }),
       ).toEqual({ id: post.id, title: 'Hello again', authorId: post.authorId });
       expect(rowsOf(database, 'users')).toEqual([{ id: post.authorId, ...ada, name: 'Ada L.' }]);
@@ -359,9 +362,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       );
       const bugs = db.Task.variant('bug');
       expect({
-        updated: await bugs.where({ id: 1 }).update({ title: 'Crash!' }),
+        updated: await bugs.where({ id: 1 }).updateFirst({ title: 'Crash!' }),
         updatedAll: await bugs.where({ title: 'Leak' }).updateAll({ title: 'Leak!' }),
-        deleted: await bugs.where({ id: 1 }).delete(),
+        deleted: await bugs.where({ id: 1 }).deleteFirst(),
         deletedAll: await bugs.where({ id: 2 }).deleteAll(),
         remaining: rowsOf(database, 'tasks'),
       }).toEqual({
@@ -374,18 +377,31 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('returns the full row of each variant from writes through the base model', async () => {
+  it('returns the full row of a variant from an update through the base model and a create through the variant', async () => {
     await withDatabase(async ({ db, database }) => {
       database.exec(
         "insert into tasks (id, title, type) values (1, 'Dark mode', 'feature'); insert into features (id, priority) values (1, 1)",
       );
       expect({
         updated: await db.Task.where({ id: 1 }).updateAll({ title: 'Dark mode v2' }),
-        created: await db.Task.create({ title: 'Crash', type: 'bug' } as never),
+        created: await db.Task.variant('bug').create({ title: 'Crash', severity: 'high' }),
       }).toEqual({
         updated: [{ id: 1, title: 'Dark mode v2', type: 'feature', priority: 1 }],
-        created: { id: 2, title: 'Crash', type: 'bug', severity: null },
+        created: { id: 2, title: 'Crash', type: 'bug', severity: 'high' },
       });
+    });
+  });
+
+  it('refuses a create without a required field of a variant in the base table, which SQLite would store as null', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(
+        // @ts-expect-error severity is required
+        db.Task.variant('bug').create({ title: 'Crash' }),
+      ).rejects.toMatchObject({
+        code: 'ORM.FIELD_REQUIRED',
+        meta: { method: 'create', model: 'Task', field: 'severity', variant: 'bug' },
+      });
+      expect(rowsOf(database, 'tasks')).toEqual([]);
     });
   });
 
@@ -396,9 +412,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       );
       const features = db.Task.variant('feature');
       expect({
-        updated: await features.where({ id: 1 }).update({ title: 'Dark mode v2' }),
+        updated: await features.where({ id: 1 }).updateFirst({ title: 'Dark mode v2' }),
         updatedAll: await features.where({ id: 2 }).updateAll({ title: 'Sync v2' }),
-        deleted: await features.where({ id: 1 }).delete(),
+        deleted: await features.where({ id: 1 }).deleteFirst(),
         tasks: rowsOf(database, 'tasks'),
       }).toEqual({
         updated: { id: 1, title: 'Dark mode v2', type: 'feature', priority: 1 },
@@ -409,16 +425,16 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('delete() and deleteAll() read the rows before deleting them', async () => {
+  it('deleteFirst() and deleteAll() read the rows before deleting them', async () => {
     await withDatabase(async ({ db, database }) => {
       await db.User.createAndCount([ada, grace, { email: 'edsger@example.com', name: 'Edsger' }]);
-      expect(await db.User.where({ id: 1 }).delete()).toEqual({ id: 1, ...ada });
+      expect(await db.User.where({ id: 1 }).deleteFirst()).toEqual({ id: 1, ...ada });
       expect(await db.User.where((user) => user.id.gte(2)).deleteAll()).toEqual([
         { id: 2, ...grace },
         { id: 3, email: 'edsger@example.com', name: 'Edsger' },
       ]);
       expect(rowsOf(database, 'users')).toEqual([]);
-      expect(await db.User.where({ id: 1 }).delete()).toBeNull();
+      expect(await db.User.where({ id: 1 }).deleteFirst()).toBeNull();
     });
   });
 
@@ -428,12 +444,12 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.Account.upsert({
           create: { email: 'a@example.com', handle: 'a' },
           update: { handle: 'b' },
-          conflictOn: { email: 'a@example.com' },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          'upsert() on model "Account" requires contract capability "insertOnConflictTarget": without it the conflict clause applies to every unique key, and the create values can also collide on (handle), which would update a row other than the one conflictOn names.',
+          '`upsert()` on model "Account" is unavailable: your contract declares no dependency on `db.insertOnConflictTarget`. Without it the conflict clause applies to every unique key, and the create values can also collide on (handle), which would update a row other than the one conflictOn names. To enable it, add `db.insertOnConflictTarget` to your contract\'s required capabilities.',
       });
       expect(statements).toEqual([]);
     });
@@ -445,15 +461,15 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.User.upsert({
           create: ada,
           update: { email: 'new@example.com' },
-          conflictOn: { email: ada.email },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          'upsert() on model "User" updates conflict column "email"; without capability "returning" the row is read back by the create\'s values for the conflict columns.',
+          '`upsert()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It updates conflict column "email", and without `db.returning` the row is read back by the create\'s values for the conflict columns. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       await expect(
-        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: { id: 1 } }),
+        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: ['id'] }),
       ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
     });
   });
@@ -465,7 +481,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         expect.objectContaining({
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            'createAll() requires contract capability "insertOnConflictTarget". Re-emit the contract against an adapter that reports it.',
+            "`createAll()` is unavailable: your contract declares no dependency on `db.insertOnConflictTarget`. To enable it, add `db.insertOnConflictTarget` to your contract's required capabilities.",
         }),
       );
       await expect(db.User.createAll([ada], { onConflict: 'skip' })).rejects.toThrow(
@@ -512,5 +528,37 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       },
       [answersPostInserts],
     );
+  });
+
+  it('a write through a filtered collection checks the rows it wrote by key and rolls back a row outside the filter', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(db.User.where({ name: 'Ada' }).create(grace)).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'create()', problem: 'row-outside-filter' },
+      });
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([
+          { id: 1, ...ada },
+          { id: 2, ...grace },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'createAndCount()', problem: 'row-outside-filter' },
+      });
+      expect(rowsOf(database, 'users')).toEqual([]);
+      expect(await db.User.where({ name: 'Ada' }).create(ada)).toEqual({ id: 1, ...ada });
+    });
+  });
+
+  it('refuses a filtered createAndCount() of several rows whose keys the database generates, before any statement', async () => {
+    await withDatabase(async ({ db, statements }) => {
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([ada, { ...ada, email: 'ada2@example.com' }]),
+      ).rejects.toMatchObject({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'createAndCount()', model: 'User', reason: 'generated-keys-unknown' },
+      });
+      expect(statements).toEqual([]);
+    });
   });
 });

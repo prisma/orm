@@ -8,6 +8,7 @@ import {
   type DescribeCollectionRowsOptions,
   describeCollectionQuery,
 } from '../collection-dispatch';
+import { combineBranchEntries } from '../combine-branches';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { collectionSelectAst } from '../query-plan-select';
@@ -92,7 +93,7 @@ function includeKind(include: IncludeExpr): Record<string, unknown> {
   if (include.combine !== undefined) {
     return {
       kind: 'combine',
-      branches: Object.entries(include.combine).map(([name, branch]) => ({
+      branches: combineBranchEntries(include.combine).map(([name, branch]) => ({
         name,
         ...(branch.kind === 'rows' ? rowsKind(branch.state) : scalarKind(branch.selector)),
       })),
@@ -106,5 +107,5 @@ function rowsKind(state: CollectionState): Record<string, unknown> {
 }
 
 function scalarKind(scalar: IncludeScalar<unknown>): Record<string, unknown> {
-  return { kind: 'scalar', fn: scalar.fn, column: scalar.column };
+  return { kind: 'scalar', fn: scalar.fn, column: scalar.column?.column };
 }

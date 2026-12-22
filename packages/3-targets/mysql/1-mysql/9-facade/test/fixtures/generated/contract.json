@@ -1,21 +1,21 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "5212eb1a1220f2d24de13f4efadd4c703f3a1098a5f57e09da0dc26ebb7201d0",
+  "profileHash": "fa02ff6fd37f48c633e2762275d6869d6e98b48f969c2f2fae582c8f170a7600",
   "roots": {
     "Post": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "Role": {
             "codecId": "mysql/enum@1",
@@ -73,7 +73,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -89,7 +89,7 @@
                   "column": "title"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Post"
             }
           },
@@ -121,7 +121,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Role",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -139,7 +139,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -155,7 +155,7 @@
                   "column": "role"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "User"
             }
           }
@@ -165,7 +165,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "Post": {
@@ -202,14 +202,14 @@
                     "columns": [
                       "authorId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Post"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "User"
                   }
                 }
@@ -263,7 +263,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Role",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -294,23 +294,19 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "429ca5218dc113a8f28a4e8890ff6764e9810dff5c9a4c3924969488fb9dbb33"
+    "storageHash": "b934e681037260855f5095254766a06b068b5c5a608d68ba82393e5fc4143e08"
   },
-  "capabilities": {
-    "sql": {
-      "defaultInInsert": true,
-      "enums": true,
-      "foreignKeys": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.defaultInInsert",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables",
+    "db.rightJoin"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

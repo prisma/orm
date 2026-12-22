@@ -1,34 +1,51 @@
-import type { Contract } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import { errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSpace,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
+  LeftoverSignature,
   SchemaDiffIssue,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
-import { hasSchemaSubjectClassifier } from '@internal/framework-components/control';
 import {
-  type AggregateContractSpace,
+  hasSchemaSubjectClassifier,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
+import {
   collectAggregateNamespaces,
   requireHeadRef,
+} from '@internal/migration-tools/aggregate-planning';
+import {
+  type SignaturesOutsideAggregate,
+  signaturesOutsideAggregate,
   type VerifierOutput,
   verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-verification';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
+import { errorInstalledSpaceUnreachable } from '@internal/migration-tools/errors';
+import {
+  classificationNeedsLedger,
+  classifyInstalledSpaceRow,
+} from '@internal/migration-tools/space-planning';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError } from '../../utils/cli-errors';
+import type { CliInvocation } from '../../utils/printed-command';
 import type { ControlActionName, OnControlProgress } from '../types';
 import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { mapSignatureCheckFailures } from './signature-check-failures';
 
 /**
  * Span IDs emitted via `onProgress` during the aggregate verify flow.
- * Mirrors the span identifiers used by the legacy precheck / marker-check
+ * Mirrors the span identifiers used by the legacy precheck / signature-check
  * helpers so structured-output renderers and progress tests keep working.
  */
 const SPAN_IDS = {
@@ -41,7 +58,7 @@ const SPAN_IDS = {
  *
  * Loader → verifier pipeline. The loader (sole descriptor-import
  * boundary) builds a {@link import('@internal/migration-tools/aggregate').ContractSpaceAggregate};
- * the aggregate verifier bundles `markerCheck` + per-space `schemaCheck`
+ * the aggregate verifier bundles `signatureCheck` + per-space `schemaCheck`
  * (each contract space verified against the full schema; extras stripped to its own view).
  * `mode: 'strict' | 'lenient'` maps directly to the user facing `--strict` flag.
  */
@@ -55,22 +72,26 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   readonly mode: 'strict' | 'lenient';
   readonly skipSchema: boolean;
-  readonly skipMarker: boolean;
+  readonly skipSignature: boolean;
+  /** The command line the advice of a signature mismatch repeats: its `--config` and `--db`. */
+  readonly invocation?: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** The Prisma contract space the target's control descriptor carries, whose row is checked against it. */
+  readonly prismaContractSpace?: ContractSpace;
   readonly onProgress?: OnControlProgress;
 }
 
 /**
  * Result of the aggregate verify operation.
  *
- * Marker drift keeps the envelope shape the legacy
- * `runContractSpaceVerifierMarkerCheck` emitted, but rides the success value
- * as {@link ExecuteDbVerifySuccess.markerDrift}: the check ran to completion,
+ * Signature drift keeps the envelope shape the legacy
+ * `runContractSpaceVerifierSignatureCheck` emitted, but rides the success value
+ * as {@link ExecuteDbVerifySuccess.signatureDrift}: the check ran to completion,
  * so drift is a finding for the caller to settle, not a failure to run.
  *
  * On success, the per-space verify results are returned for the CLI to
- * render. When `skipSchema` is true (`--marker-only`), the schema map
+ * render. When `skipSchema` is true (`--signature-only`), the schema map
  * is empty.
  */
 export interface ExecuteDbVerifySuccess {
@@ -84,42 +105,44 @@ export interface ExecuteDbVerifySuccess {
   readonly spaceOrder: readonly string[];
   readonly appSpaceId: string;
   /**
-   * Per-space marker drift the verifier found — a hash mismatch, missing
-   * invariants, an orphan marker row — as the violation envelope. The check
+   * Per-space signature drift the verifier found — a hash mismatch, missing
+   * invariants, a signature of a space outside the aggregate whose contract the repository does not hold — as the violation envelope. The check
    * completed and this is its verdict, so it rides the success value: callers
    * settle it as a finding, while the failure lane stays reserved for a check
    * that could not run (loader violations, introspection failure).
    */
-  readonly markerDrift: CliStructuredError | null;
+  readonly signatureDrift: CliStructuredError | null;
+  /** Signatures of spaces the project no longer has, which the next command that writes signatures removes. They are not drift. Empty when the signature check was skipped. */
+  readonly leftoverSignatures: readonly LeftoverSignature[];
 }
 
 export type ExecuteDbVerifyResult = Result<ExecuteDbVerifySuccess, CliStructuredError>;
 
 /**
  * Loader → verifier pipeline shared by `db verify` modes (`full`,
- * `marker-only`, `schema-only`).
+ * `signature-only`, `schema-only`).
  *
  * 1. **Load**: build a {@link import('@internal/migration-tools/aggregate').ContractSpaceAggregate}
  *    from descriptors + on-disk on-disk artefacts. Layout / drift /
  *    integrity / disjointness violations short-circuit with a
  *    structured CLI error.
- * 2. **Read DB state**: marker rows + (when `skipSchema` is `false`)
+ * 2. **Read DB state**: signature rows + (when `skipSchema` is `false`)
  *    schema introspection.
- * 3. **Verify**: {@link verifyMigration} returns per-space `markerCheck` +
+ * 3. **Verify**: {@link verifyMigration} returns per-space `signatureCheck` +
  *    per-space `schemaCheck` (each contract space verified against the full schema,
- *    then scoped to its own contract space). Marker drift is returned as the
- *    success value's `markerDrift` envelope for callers to settle as a
+ *    then scoped to its own contract space). Signature drift is returned as the
+ *    success value's `signatureDrift` envelope for callers to settle as a
  *    finding. Verify results are returned to the caller verbatim.
  */
 export async function executeDbVerify<TFamilyId extends string, TTargetId extends string>(
   options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,
 ): Promise<ExecuteDbVerifyResult> {
-  const { driver, familyInstance, onProgress, skipSchema, skipMarker } = options;
+  const { driver, familyInstance, onProgress, skipSchema, skipSignature } = options;
   const loaded = await buildContractSpaceAggregate(buildLoadInputs(options));
   if (!loaded.ok) return notOk(loaded.failure);
   const aggregate = loaded.value;
 
-  const markersBySpaceId = await familyInstance.readAllMarkers({ driver });
+  const signaturesBySpaceId = await familyInstance.readAllSignatures({ driver });
   const schemaIntrospection = skipSchema
     ? null
     : await runIntrospection({
@@ -144,20 +167,74 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
   emitVerifySpan(onProgress, 'spanStart');
   const verifyResult = verifyMigration({
     aggregate,
-    markersBySpaceId,
+    signaturesBySpaceId,
     schemaIntrospection,
     mode: options.mode,
     verifySchemaForSpace: createPerSpaceVerifier(options),
     ...ifDefined('classifySubjectGranularity', classifySubjectGranularity),
     ...ifDefined('classifyEntityKind', classifyEntityKind),
   });
+  const outside = skipSignature
+    ? { leftover: [], orphan: [] }
+    : await signaturesOutsideAggregate({
+        aggregate,
+        signatures: signaturesBySpaceId,
+        migrationsDir: options.migrationsDir,
+      });
   return finaliseVerifyResult({
     verifyResult,
     aggregate,
-    skipMarker,
+    skipSignature,
+    outside,
     onProgress,
     migrationsDir: options.migrationsDir,
+    signatureLocation: familyInstance.signatureLocation,
+    prismaContractSpaceFinding:
+      skipSignature || options.prismaContractSpace === undefined
+        ? null
+        : await prismaContractSpaceFinding(
+            options,
+            options.prismaContractSpace,
+            signaturesBySpaceId.get(PRISMA_CONTRACT_SPACE_ID),
+          ),
+    invocation: options.invocation,
   });
+}
+
+/**
+ * What the commands that change the database would do with the Prisma contract space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
+ */
+async function prismaContractSpaceFinding<TFamilyId extends string, TTargetId extends string>(
+  options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,
+  contractSpace: ContractSpace,
+  row: ContractSignatureRecord | undefined,
+): Promise<CliStructuredError | null> {
+  const { driver, familyInstance } = options;
+  const ledger = classificationNeedsLedger(contractSpace, row ?? null)
+    ? await familyInstance.readLedger({ driver, space: PRISMA_CONTRACT_SPACE_ID })
+    : [];
+  const position = classifyInstalledSpaceRow({ contractSpace, row: row ?? null, ledger });
+  const headRefHash = contractSpace.headRef.hash;
+  switch (position.kind) {
+    case 'atHead':
+    case 'ahead':
+      return null;
+    case 'behind':
+      return errorPrismaContractSpaceBehind({
+        why:
+          row === undefined
+            ? `Prisma has not yet set up the records it keeps for itself in this database, which the installed release keeps at contract ${headRefHash}.`
+            : `The records Prisma keeps for itself in this database are at contract ${row.storageHash}, and the installed release keeps them at contract ${headRefHash}.`,
+        meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
+      });
+    case 'unreachable':
+      return errorInstalledSpaceUnreachable({
+        spaceId: PRISMA_CONTRACT_SPACE_ID,
+        signatureHash: position.signatureHash,
+        headRefHash,
+        reason: position.reason,
+      });
+  }
 }
 
 function buildLoadInputs<TFamilyId extends string, TTargetId extends string>(
@@ -258,7 +335,7 @@ function emitVerifySpan(
 
 /**
  * Map an {@link VerifierOutput} to the operation's
- * {@link ExecuteDbVerifyResult}, applying the `skipMarker` policy used
+ * {@link ExecuteDbVerifyResult}, applying the `skipSignature` policy used
  * by the CLI's `--schema-only` mode.
  */
 function finaliseVerifyResult(args: {
@@ -267,11 +344,15 @@ function finaliseVerifyResult(args: {
     readonly app: { readonly spaceId: string };
     readonly extensions: ReadonlyArray<{ readonly spaceId: string }>;
   };
-  skipMarker: boolean;
+  skipSignature: boolean;
+  outside: SignaturesOutsideAggregate;
   onProgress: OnControlProgress | undefined;
   migrationsDir: string;
+  signatureLocation: string;
+  prismaContractSpaceFinding: CliStructuredError | null;
+  invocation: CliInvocation | undefined;
 }): ExecuteDbVerifyResult {
-  const { verifyResult, aggregate, skipMarker, onProgress, migrationsDir } = args;
+  const { verifyResult, aggregate, skipSignature, onProgress, migrationsDir, invocation } = args;
   if (!verifyResult.ok) {
     emitVerifySpan(onProgress, 'spanEndError');
     return notOk(
@@ -286,16 +367,26 @@ function finaliseVerifyResult(args: {
       ),
     );
   }
-  const markerDrift = skipMarker
+  const signatureDrift = skipSignature
     ? null
-    : mapMarkerCheckFailures(aggregate.app.spaceId, verifyResult.value.markerCheck, migrationsDir);
-  emitVerifySpan(onProgress, markerDrift === null ? 'spanEndOk' : 'spanEndError');
+    : (mapSignatureCheckFailures(
+        aggregate.app.spaceId,
+        {
+          perSpace: verifyResult.value.signatureCheck.perSpace,
+          orphanSignatures: args.outside.orphan,
+        },
+        migrationsDir,
+        invocation,
+        args.signatureLocation,
+      ) ?? args.prismaContractSpaceFinding);
+  emitVerifySpan(onProgress, signatureDrift === null ? 'spanEndOk' : 'spanEndError');
   return ok({
     schemaResults: verifyResult.value.schemaCheck.perSpace,
     unclaimed: verifyResult.value.schemaCheck.unclaimed,
     spaceOrder: [aggregate.app.spaceId, ...aggregate.extensions.map((e) => e.spaceId)],
     appSpaceId: aggregate.app.spaceId,
-    markerDrift,
+    signatureDrift,
+    leftoverSignatures: args.outside.leftover,
   });
 }
 
@@ -319,68 +410,8 @@ function buildSkippedSchemaResult(space: AggregateContractSpace): VerifyDatabase
 }
 
 /**
- * Translate per-space marker check failures and orphan markers into a
+ * Translate per-space signature check failures and orphan signatures into a
  * single CLI structured error envelope. Preserves the legacy code
  * `MIGRATION.CONTRACT_SPACE_VIOLATION` (was emitted by
- * `runContractSpaceVerifierMarkerCheck`).
+ * `runContractSpaceVerifierSignatureCheck`).
  */
-function mapMarkerCheckFailures(
-  appSpaceId: string,
-  section: {
-    readonly perSpace: ReadonlyMap<
-      string,
-      | { readonly kind: 'ok' }
-      | { readonly kind: 'absent' }
-      | { readonly kind: 'hashMismatch'; readonly markerHash: string; readonly expected: string }
-      | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] }
-    >;
-    readonly orphanMarkers: readonly { readonly spaceId: string; readonly row: unknown }[];
-  },
-  migrationsDir: string,
-): CliStructuredError | null {
-  const violations: Array<{
-    kind: string;
-    spaceId: string;
-    remediation: string;
-  }> = [];
-  for (const [spaceId, result] of section.perSpace) {
-    if (result.kind === 'ok' || result.kind === 'absent') continue;
-    if (result.kind === 'hashMismatch') {
-      violations.push({
-        kind: 'hashMismatch',
-        spaceId,
-        remediation:
-          spaceId === appSpaceId
-            ? 'Run `{bin} db update` to advance the marker, or roll the database back to the recorded hash.'
-            : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the marker, or remove the conflicting marker row.`,
-      });
-      continue;
-    }
-    if (result.kind === 'missingInvariants') {
-      violations.push({
-        kind: 'invariantsMismatch',
-        spaceId,
-        remediation: `Re-apply the migrations under \`${migrationsDir}/${spaceId}/\` so the marker carries invariants: ${result.missing.join(', ')}.`,
-      });
-    }
-  }
-  for (const orphan of section.orphanMarkers) {
-    violations.push({
-      kind: 'orphanMarker',
-      spaceId: orphan.spaceId,
-      remediation: `Add the corresponding extension to \`extensions\` in \`prisma.config.ts\`, or delete the orphan marker row for "${orphan.spaceId}".`,
-    });
-  }
-  if (violations.length === 0) return null;
-  const lines = violations.map((v) => `- [${v.kind}] ${v.spaceId}: ${v.remediation}`);
-  const summary =
-    violations.length === 1
-      ? 'Contract-space verifier found a violation'
-      : `Contract-space verifier found violations (${violations.length})`;
-  return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
-    why: `The on-disk \`${migrationsDir}/\` directory, the \`extensions\` declaration, and the live database marker rows are not in agreement.\n${lines.join('\n')}`,
-    fix: violations[0]?.remediation ?? 'Review and reconcile the violations listed above.',
-    docsUrl: 'https://pris.ly/contract-spaces',
-    meta: { violations },
-  });
-}

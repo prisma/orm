@@ -12,13 +12,13 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '../fabricated-migration-edge';
-import type { ContractMarkerRecordLike } from '../marker-types';
 import type { PerSpacePlan } from '../planner-types';
+import type { ContractSignatureRecordLike } from '../signature-types';
 import type { AggregateContractSpace } from '../types';
 
 export interface PlanFromDiffInputs<TFamilyId extends string, TTargetId extends string> {
   readonly aggregateTargetId: string;
-  readonly currentMarker: ContractMarkerRecordLike | null;
+  readonly currentSignature: ContractSignatureRecordLike | null;
   readonly space: AggregateContractSpace;
   /**
    * Ownership oracle over the whole composition — the passive aggregate
@@ -150,7 +150,7 @@ export async function planFromDiff<TFamilyId extends string, TTargetId extends s
         : {}),
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: input.currentMarker?.storageHash,
+          currentSignatureStorageHash: input.currentSignature?.storageHash,
           destinationStorageHash,
           operationCount: producedOps.length,
           destinationContractJson: destinationContract,

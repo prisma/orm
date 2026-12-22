@@ -75,7 +75,6 @@ withTempDir(({ createTempDir }) => {
         expect(asked, 'D1.03: the question names User.nick').toEqual({
           code: 'CLI.CONSENT_REQUIRED',
           severity: 'error',
-          summary: '"User.nick" needs a statement, and the session is not interactive.',
           why: 'Drop column "nick" from "people" would lose the values of field "User.nick".',
           nextActions: [
             {
@@ -97,8 +96,7 @@ withTempDir(({ createTempDir }) => {
               },
             ],
           },
-          docsUrl:
-            'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+          docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
         });
 
         const planned = await planAndApply(

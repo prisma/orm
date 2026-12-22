@@ -11,8 +11,8 @@ import type {
   CrossReference,
   JsonValue,
 } from '@internal/contract/types';
-import { crossRef } from '@internal/contract/types';
-import { resolveToOneRelationNullable } from '@internal/contract-authoring';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { type EnumTypeHandle, resolveToOneRelationNullable } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
   AuthoringEntityContext,
@@ -39,7 +39,6 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type {
-  CapabilityMatrix,
   ExtensionPackRef,
   GeneratorFunctionRegistry,
   TargetPackRef,
@@ -48,9 +47,7 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import { elementCoordinates, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
-import type { Binder, ParsedWrittenScalar } from '@internal/psl-parser';
+import type { Binder, ParsedWrittenScalar, TypedFuncCall } from '@internal/psl-parser';
 import {
   type AttributeSpecContext,
   type BlockSymbol,
@@ -87,51 +84,60 @@ import type {
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
-import {
-  type LoweredPackEntity,
-  providesPslEntityPlacement,
-  type ResolvedPslModelRefs,
-  requiresNameUniqueAcrossNamespaces,
+import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
+import type {
+  LoweredPackEntity,
+  ResolvedPslModelRefs,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
-import { FOREIGN_KEY_INDEX_UNRESOLVED } from '@internal/sql-contract/foreign-key-materialization';
-import { isAuthoredIndexInput } from '@internal/sql-contract/index-naming';
+import {
+  deriveValueSetFromEntity,
+  FOREIGN_KEY_INDEX_UNRESOLVED,
+  indexNullsOrderUnavailableMessage,
+  isAuthoredIndexInput,
+  providesPslEntityPlacement,
+  requiresNameUniqueAcrossNamespaces,
+} from '@internal/sql-contract/family-wiring';
+import { type IndexColumn, indexColumnName } from '@internal/sql-contract/index-naming';
 import { sqlTextFromStored } from '@internal/sql-contract/sql-expression';
 import type {
   SqlModelStorage,
   SqlNamespaceBase,
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
-import { deriveValueSetFromEntity } from '@internal/sql-contract/value-set-derivation-hook';
 import {
   buildSqlContractFromDefinition,
   type CheckNode,
-  columnsPhrase,
-  composedExtensionPackRefs,
-  type EnumTypeHandle,
   type FieldNode,
   type ForeignKeyNode,
   type IndexNode,
   type ModelNode,
-  mergeSharedTable,
   type PrimaryKeyNode,
   type RelationNode,
   type ScalarMemberNode,
-  type SharedForeignKeyView,
-  type SharedTableMerge,
-  type SharedTableRefusal,
-  type TableSharer,
   type UniqueConstraintNode,
   type ValueObjectFieldNode,
   type ValueObjectMemberNode,
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
+import {
+  columnsPhrase,
+  composedExtensionPackRefs,
+  foreignKeyNodeView,
+  mergeSharedTable,
+  type SharedTableMerge,
+  type SharedTableRefusal,
+  type TableSharer,
+} from '@internal/sql-contract-ts/family-wiring';
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
+import { modelConstraintSortDiagnostics } from './constraint-sort';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
@@ -167,6 +173,7 @@ import {
 } from './psl-relation-resolution';
 import {
   fieldSpecContext,
+  indexFieldName,
   interpretFieldAttribute,
   interpretModelAttribute,
   modelAttributeSpecsFrom,
@@ -177,6 +184,11 @@ import {
   sqlAttributeSpecs,
 } from './sql-attribute-specs';
 import type { ValueObjectTypes } from './value-object-default';
+import {
+  type VariantDeclaration,
+  variantRefusals,
+  withoutRestatedFields,
+} from './variant-refusals';
 
 export interface InterpretPslDocumentToSqlContractInput {
   readonly documents: readonly DocumentAst[];
@@ -209,7 +221,8 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly capabilities: CapabilityMatrix;
+  /** The capabilities the contract requires; `undefined` when they are not known, because the schema's `capabilities` block has errors or the target refuses a schema that lists none. Then the checks that read the list are skipped, and the contract is built with no list: the source reports why it fails. */
+  readonly requiredCapabilities: readonly string[] | undefined;
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -264,17 +277,12 @@ function validateNamespaceBlocksForSqlTarget(input: {
       input.diagnostics.push({
         code: 'PSL_RESERVED_NAMESPACE_NAME',
         message:
-          'Namespace "unbound" is reserved for the late-binding sentinel mapping; a `namespace unbound { … }` containing models cannot appear alongside other named namespace blocks. ' +
-          'Use `namespace unbound { … }` alone (no sibling named namespaces) for late-binding multi-tenant contracts.',
+          `Namespace "${UNBOUND_NAMESPACE_ID}" is the late-binding namespace; a \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` containing models cannot appear alongside other named namespace blocks. ` +
+          `Use \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` alone (no sibling named namespaces) for late-binding multi-tenant contracts.`,
         ...diagnosticSource(input.sources, node.syntax).at(span),
       });
     }
   }
-}
-
-/** How PSL writes a namespace: the unbound namespace is `unbound`. */
-function pslNamespaceName(namespaceId: string): string {
-  return namespaceId === UNBOUND_NAMESPACE_ID ? UNBOUND_PSL_NAMESPACE_NAME : namespaceId;
 }
 
 /**
@@ -529,7 +537,8 @@ interface BuildModelNodeInput {
   readonly symbolTable: SymbolTable;
   readonly diagnostics: PslDiagnosticCollector;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityMatrix;
+  /** `undefined` when the list is not known; the checks that read it are then skipped. */
+  readonly capabilities: readonly string[] | undefined;
   /**
    * Extension entities already lowered per namespace (the exact shape
    * `lowerExtensionBlocksForNamespace` produces), keyed by namespace id then
@@ -858,6 +867,12 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         blockPrimaryKeyDeclared = true;
         continue;
       }
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        blockPrimaryKeyDeclared = true;
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -901,6 +916,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       continue;
     }
     if (modelAttribute.name === 'unique') {
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -957,12 +977,22 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       if (parsed === undefined) {
         continue;
       }
-      let columnNames: readonly string[] | undefined;
+      const nullsRefusals = indexNullsPlacementDiagnostics(
+        parsed.fields ?? [],
+        model.name,
+        input.capabilities,
+        source,
+      );
+      if (nullsRefusals.length > 0) {
+        diagnostics.push(...nullsRefusals);
+        continue;
+      }
+      let columnNames: readonly IndexColumn[] | undefined;
       if (parsed.fields !== undefined) {
         const mapped = mapFieldNamesToColumns({
           model,
           physicalNames: input.physicalNames,
-          fieldNames: parsed.fields,
+          fieldNames: parsed.fields.map(indexFieldName),
           source,
           diagnostics,
           span: modelAttribute.span,
@@ -971,7 +1001,9 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         if (!mapped) {
           continue;
         }
-        columnNames = mapped;
+        columnNames = parsed.fields.map((element, position) =>
+          indexColumnOf(element, mapped[position] ?? indexFieldName(element)),
+        );
       }
       indexNodes.push(
         sited(
@@ -1008,10 +1040,15 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities['sql']?.['checkConstraint'] !== true) {
+      if (
+        input.capabilities !== undefined &&
+        !input.capabilities.includes(`${DATABASE}.checkConstraint`)
+      ) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
-          message: `Model "${model.name}" declares "@@check", but target "${input.targetId}" does not support check constraints (the adapter does not report the "checkConstraint" capability). Remove the check or author it against a target that supports check constraints.`,
+          message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
+            `${DATABASE}.checkConstraint`,
+          ]),
           ...source.at(modelAttribute.span),
         });
         continue;
@@ -1110,6 +1147,20 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
             { meta: { attribute: modelAttribute.name, modelName: model.name } },
           );
         }
+        const contributedNullsRefusals = contributedIndexNullsPlacementDiagnostics(
+          lowered.index.columns ?? [],
+          model.name,
+          (columnName) =>
+            Object.values(model.fields).find(
+              (field) => storageName(field, input.physicalNames) === columnName,
+            )?.name ?? columnName,
+          input.capabilities,
+          source.at(modelAttribute.span),
+        );
+        if (contributedNullsRefusals.length > 0) {
+          diagnostics.push(...contributedNullsRefusals);
+          continue;
+        }
         indexNodes.push(
           sited(lowered.index, {
             label: `@@${modelAttribute.name}`,
@@ -1123,7 +1174,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       slot[lowered.key] = lowered.entity;
       continue;
     }
-    throw new InternalError(
+    throw new InvariantError(
       `Model attribute "@@${modelAttribute.name}" is registered but has no interpreter branch`,
     );
   }
@@ -1241,7 +1292,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         ? normalizeReferentialAction(parsedRelation.onUpdate)
         : undefined;
 
-      // Target namespace: use the colon-prefix namespace qualifier, or `__unbound__` when the
+      // Target namespace: use the colon-prefix namespace qualifier, or `unbound` when the
       // no-namespace form is used (e.g. `supabase:User` → AC3).
       const crossTargetNamespaceId = fieldTypeNamespaceId ?? UNBOUND_NAMESPACE_ID;
 
@@ -1827,7 +1878,7 @@ function acceptedDiscriminator(
 /** A `@@base` value as it is written; the grammar reads only a quoted string there. */
 function writtenBaseValue(base: PendingBaseDeclaration): WrittenValue {
   if (base.written.written === undefined) {
-    throw new InternalError('A @@base value is a quoted string, never a tagged literal.');
+    throw new InvariantError('A @@base value is a quoted string, never a tagged literal.');
   }
   return base.written.written;
 }
@@ -1877,11 +1928,11 @@ function resolveVariants(
     }
     if (!modelKeys.has(modelKey)) continue;
 
-    const variants: Record<string, CrossReference> = {};
+    const variants = new Map<string, CrossReference>();
     for (const baseDecl of baseDeclarations.values()) {
       if (baseDecl.base.key !== modelKey || baseDecl.value === undefined) continue;
       const variantName = baseDecl.model.name;
-      const existingVariant = variants[baseDecl.value];
+      const existingVariant = variants.get(baseDecl.value);
       if (existingVariant) {
         const qualified =
           existingVariant.namespace !== baseDecl.base.namespaceId ||
@@ -1893,10 +1944,10 @@ function resolveVariants(
         });
         continue;
       }
-      variants[baseDecl.value] = crossRef(variantName, baseDecl.namespaceId);
+      variants.set(baseDecl.value, crossRef(variantName, baseDecl.namespaceId));
     }
 
-    if (Object.keys(variants).length === 0) {
+    if (variants.size === 0) {
       const alreadyReported = [...baseDeclarations.values()].some(
         (baseDecl) => baseDecl.base.key === modelKey && baseDecl.value === undefined,
       );
@@ -1908,7 +1959,10 @@ function resolveVariants(
       });
       continue;
     }
-    discriminators.set(modelKey, { discriminator: { field: decl.fieldName }, variants });
+    discriminators.set(modelKey, {
+      discriminator: { field: decl.fieldName },
+      variants: Object.fromEntries(variants),
+    });
   }
 
   const bases = new Map<string, CrossReference>();
@@ -2217,19 +2271,6 @@ function tableSharerOf(node: ModelNode): TableSharer<ForeignKeyNode> {
   };
 }
 
-function foreignKeyNodeView(foreignKey: ForeignKeyNode): SharedForeignKeyView {
-  const { columns, references, constraint, index, ...rest } = foreignKey;
-  const { columns: targetColumns, ...target } = references;
-  return {
-    columns,
-    targetColumns,
-    rest: { ...rest, target, constraint: constraint ?? true, index: index ?? true },
-    constraint: constraint !== false,
-    derivesIndex: index === undefined || index === true,
-    namedIndex: typeof index === 'string' ? index : undefined,
-  };
-}
-
 /**
  * Drop the storage-only link fields (added by
  * {@link materializeMtiVariantStorageLinks}) from a variant's domain model, so
@@ -2360,6 +2401,12 @@ function stiRefusalDiagnostic(
         : `Models "${variant}" and "${refusal.other}" share the table of their base model "${base}" (single-table inheritance) and declare different foreign keys on (${columns}). Every row would have to satisfy both; give each variant its own column.`;
     return { code: PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT, message, ...at };
   }
+  if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
+    const later: FutureCase = refusal.kind;
+    throw new InvariantError(
+      `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
+    );
+  }
   if (discriminatorColumn === undefined || baseDecl.value === undefined) return undefined;
   const label = site?.label ?? (refusal.kind === 'unique' ? '@@unique' : '@@index');
   const shared = `Model "${variant}" shares the table of its base model "${base}" (single-table inheritance)`;
@@ -2393,12 +2440,12 @@ export function interpretPslDocumentToSqlContract(
   input: InterpretPslDocumentToSqlContractInput,
 ): Result<Contract, ContractSourceDiagnostics> {
   if (!input.target) {
-    throw new InternalError(
+    throw new InvariantError(
       'PSL interpretation requires an explicit target context from composition.',
     );
   }
   if (!input.scalarColumnDescriptors) {
-    throw new InternalError('PSL interpretation requires composed scalar type descriptors.');
+    throw new InvariantError('PSL interpretation requires composed scalar type descriptors.');
   }
   const [anchorDocument] = input.documents;
   assertDefined(anchorDocument, 'interpretPslDocumentToSqlContract requires at least one document');
@@ -2697,27 +2744,10 @@ export function interpretPslDocumentToSqlContract(
       diagnostics.pushUnlocated({
         code: 'PSL_ENTITY_DECLARED_IN_MANY_NAMESPACES',
         message: `${descriptor.discriminator} "${name}" is declared in namespaces ${sorted
-          .map(pslNamespaceName)
-          .sort()
           .map((namespaceName) => `"${namespaceName}"`)
           .join(' and ')}; declare it in one namespace only.`,
         ...diagnosticSource(input.sources, block.node.syntax).at(),
       });
-    }
-    for (const [spaceId, packContract] of composedExtensionContracts) {
-      for (const coordinate of elementCoordinates(packContract.storage)) {
-        if (coordinate.entityKind !== descriptor.discriminator) continue;
-        for (const namespaceId of namespacesByName.get(coordinate.entityName) ?? []) {
-          diagnostics.pushUnlocated({
-            code: 'PSL_ENTITY_DECLARED_BY_PACK',
-            message: `${descriptor.discriminator} "${coordinate.entityName}" is declared in namespace "${pslNamespaceName(namespaceId)}", and extension pack "${spaceId}" declares it in namespace "${pslNamespaceName(coordinate.namespaceId)}". Remove this declaration; the pack installs the ${descriptor.discriminator}.`,
-            ...diagnosticSource(
-              input.sources,
-              blockDeclaring(coordinate.entityName, namespaceId).node.syntax,
-            ).at(),
-          });
-        }
-      }
     }
   }
 
@@ -2827,7 +2857,7 @@ export function interpretPslDocumentToSqlContract(
       symbolTable: input.symbolTable,
       diagnostics,
       enumHandles,
-      capabilities: input.capabilities,
+      capabilities: input.requiredCapabilities,
       ...(namespaceExtensionEntities.size > 0 ? { namespaceExtensionEntities } : {}),
       codecLookup: input.codecLookup,
       warnDeprecated,
@@ -2874,7 +2904,7 @@ export function interpretPslDocumentToSqlContract(
     // does, so a singular back-relation over those columns is just as sound.
     for (const index of modelNode.indexes ?? []) {
       if (index.unique === true && index.columns !== undefined && index.where === undefined) {
-        uniqueColumnSets.push(index.columns);
+        uniqueColumnSets.push(index.columns.map(indexColumnName));
       }
     }
     modelUniqueColumnSets.set(model, uniqueColumnSets);
@@ -2998,10 +3028,32 @@ export function interpretPslDocumentToSqlContract(
     }
   }
 
+  const variantDeclarations: VariantDeclaration[] = [];
+  for (const [variantKey, baseDecl] of baseDeclarations) {
+    const variantNode = modelNodes.get(baseDecl.model);
+    const baseNode = modelNodes.get(baseDecl.base.model);
+    if (variantNode === undefined || baseNode === undefined) continue;
+    variantDeclarations.push({
+      variant: baseDecl.model,
+      variantNode,
+      base: baseDecl.base.model,
+      baseNode,
+      sharesTable: stiVariantKeys.has(variantKey),
+    });
+  }
+  const refusedVariants = variantRefusals(
+    variantDeclarations,
+    input.sources,
+    (node) => constraintSites.get(node),
+    [...modelNodes.values()],
+  );
+  for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
+
   const { modelNodes: mtiLinkedModelNodes, syntheticPkFieldsByVariant } =
     materializeMtiVariantStorageLinks(
       Array.from(modelNodes, ([symbol, model]) => ({
         ...model,
+        fields: withoutRestatedFields(model, refusedVariants.restatedFields.get(symbol)),
         ...(modelRelations.has(symbol)
           ? {
               relations: [...(modelRelations.get(symbol) ?? [])].sort((left, right) =>
@@ -3052,15 +3104,18 @@ export function interpretPslDocumentToSqlContract(
     );
     const baseDecl = variantKey === undefined ? undefined : baseDeclarations.get(variantKey);
     invariant(baseDecl !== undefined, "a shared-table refusal names one of the base's variants");
+    if (refusedVariants.refusedVariants.has(baseDecl.model)) continue;
     const node =
       refusal.kind === 'foreignKey' || refusal.kind === 'defaultedForeignKey'
         ? refusal.foreignKey
         : refusal.kind === 'unique'
           ? refusal.unique
-          : refusal.index;
+          : refusal.kind === 'index'
+            ? refusal.index
+            : undefined;
     const diagnostic = stiRefusalDiagnostic(stiRefusal, {
       baseDecl,
-      site: constraintSites.get(node),
+      site: node === undefined ? undefined : constraintSites.get(node),
       discriminatorColumn: discriminatorColumnOf(
         baseDecl,
         discriminatorDeclarations,
@@ -3153,7 +3208,7 @@ export function interpretPslDocumentToSqlContract(
     contract = buildSqlContractFromDefinition(
       {
         target: input.target,
-        capabilities: input.capabilities,
+        requiredCapabilities: input.requiredCapabilities ?? [],
         warnings: authoringWarnings.length > 0 ? authoringWarnings : undefined,
         ...ifDefined(
           'extensions',
@@ -3251,4 +3306,56 @@ export function interpretPslDocumentToSqlContract(
   };
 
   return ok(patchedContract);
+}
+
+function indexNullsPlacementDiagnostics(
+  fields: readonly (string | TypedFuncCall)[],
+  modelName: string,
+  capabilities: readonly string[] | undefined,
+  source: DiagnosticSource,
+): readonly PslDiagnostic[] {
+  const capability = `${DATABASE}.indexNullsOrder`;
+  if (capabilities === undefined || capabilities.includes(capability)) return [];
+  return fields.flatMap((element) =>
+    typeof element === 'string' || element.args['nulls'] === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, indexFieldName(element)),
+            ...source.at(element.span),
+          },
+        ],
+  );
+}
+
+function contributedIndexNullsPlacementDiagnostics(
+  columns: readonly IndexColumn[],
+  modelName: string,
+  fieldNameOfColumn: (columnName: string) => string,
+  capabilities: readonly string[] | undefined,
+  site: Pick<PslDiagnostic, 'filename' | 'range'>,
+): readonly PslDiagnostic[] {
+  if (capabilities === undefined || capabilities.includes(`${DATABASE}.indexNullsOrder`)) return [];
+  return columns.flatMap((column) =>
+    typeof column === 'string' || column.nulls === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, fieldNameOfColumn(column.name)),
+            ...site,
+          },
+        ],
+  );
+}
+
+function indexColumnOf(element: string | TypedFuncCall, columnName: string): IndexColumn {
+  if (typeof element === 'string') return columnName;
+  const { direction, nulls } = element.args;
+  return {
+    name: columnName,
+    ...(direction === undefined ? {} : { direction: direction === 'Desc' ? 'desc' : 'asc' }),
+    ...(nulls === undefined ? {} : { nulls: nulls === 'First' ? 'first' : 'last' }),
+  };
 }

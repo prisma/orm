@@ -4,6 +4,10 @@
  * `pnpm publish` subprocesses.
  */
 
+import { parseVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import { RELEASE_TAG } from './determine-version-utils.ts';
+import { levelOf, planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
+
 /**
  * npm's error wording when republishing a version number that already
  * exists on the registry. Surfaces both for "version is currently
@@ -56,4 +60,66 @@ export function classifyPublishResult({ code, output }) {
     return { ok: false, alreadyPublished: false, retryable: true };
   }
   return { ok: false, alreadyPublished: false, retryable: false };
+}
+
+/**
+ * The dist-tag one package is published under. A `RELEASE_TAG` publish is a
+ * release, and each package goes under the tag the release plan gives it,
+ * except that `latest` becomes `RELEASE_TAG`: a publish never moves `latest`,
+ * the promotion workflow does. On the levels line a package below GA that has
+ * ever been GA goes under its level's name. Any other tag the workflow passes
+ * (`dev`, `beta`, a pull request's tag) applies to every package.
+ */
+export function publishTagFor(passedTag, plannedTag) {
+  if (passedTag === 'latest') {
+    throw new Error(
+      `a publish never moves latest; publish a release under ${RELEASE_TAG} and promote it`,
+    );
+  }
+  if (passedTag !== RELEASE_TAG) return passedTag;
+  if (plannedTag === undefined) {
+    throw new Error('a release publish needs the release plan to give the package a tag');
+  }
+  return plannedTag === 'latest' ? RELEASE_TAG : plannedTag;
+}
+
+/**
+ * Whether a package has ever had a GA release, in any major version: a
+ * plain `X.Y.Z` with a major of 1 or more is among its published versions.
+ * A `0.x` version is Semantic Versioning's initial development, and the
+ * `0.x` minors these packages had before the release candidates were not GA.
+ */
+export function wasEverGa(publishedVersions) {
+  return publishedVersions.some((version) => {
+    let parsed;
+    try {
+      parsed = parseVersion(version);
+    } catch {
+      return false;
+    }
+    return parsed.major >= 1 && parsed.level === undefined && parsed.dev === undefined;
+  });
+}
+
+/**
+ * The release plan for the root version. On the levels line a package below
+ * GA that has ever had a GA release goes under its level's name, which its
+ * published versions tell; the release candidates read nothing from the
+ * registry. `publishedVersions` reads one package's versions from the registry.
+ */
+export function releasePlanFor({ rootDir, rootVersion, names, publishedVersions }) {
+  const { line } = releaseOfRootVersion(rootVersion);
+  const everGa = new Set(
+    line === 'levels'
+      ? names.filter((name) => levelOf(name) !== 'ga' && wasEverGa(publishedVersions(name)))
+      : [],
+  );
+  return planWorkspace(rootDir, rootVersion, everGa);
+}
+
+/** Each published package's tag in the release plan for the root version; see `releasePlanFor`. */
+export function releaseTagsFor(options) {
+  return new Map(
+    Object.entries(releasePlanFor(options)).map(([name, planned]) => [name, planned.tag]),
+  );
 }

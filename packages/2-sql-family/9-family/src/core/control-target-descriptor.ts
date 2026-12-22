@@ -9,6 +9,7 @@ import type {
   MigratableTargetDescriptor,
   MigrationAccessChange,
   MigrationPlanOperation,
+  PslContractInferOptions,
   SchemaVerifier,
 } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
@@ -17,6 +18,8 @@ import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import type { SqlSchemaIR, SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import type { SqlControlAdapter } from './control-adapter';
 import type { SqlControlFamilyInstance } from './control-instance';
+import type { SqlDatabaseCapabilitiesNotProvidedFn } from './diff/database-capabilities-not-provided';
+import type { SqlOperationsReader } from './migrations/operations-reader';
 import type { SqlSchemaDiffFn } from './migrations/schema-differ';
 import type { SqlMigrationPlanner, SqlMigrationRunner } from './migrations/types';
 
@@ -77,12 +80,15 @@ export interface SqlControlTargetDescriptor<
    * reads back. `describedContracts` carries the stack's extension packs'
    * already-assembled contracts (each paired with its `spaceId`) so the inferrer
    * can omit elements they already describe, and can qualify a cross-space
-   * relation with the owning pack's space id.
+   * relation with the owning pack's space id. `options.capabilityMixins` are the
+   * lists the configured contract source supplies; the document's `capabilities`
+   * block includes those that name what the database provides (`capabilityListsFor`).
    */
   readonly inferPslContract?: (
     schema: SqlSchemaIRNode,
     context: SqlPslBuildContext,
     describedContracts?: readonly SqlDescribedContractSpace[],
+    options?: PslContractInferOptions,
   ) => Promise<PslDocumentAst>;
   /**
    * Builds the PSL document of a contract, which `contract print` renders as text. `contract` must be one `contractSerializer.deserializeContract` accepted; the hook does not check its structure again. Like {@link inferPslContract} it produces a PSL document, but from an assembled contract and the stack parts in `context`. The document reads back as the same contract; the hook throws `CONTRACT.PRINT_UNSUPPORTED` for a contract PSL cannot express. The implementation sits in the target, though most of it inverts this family's PSL reader; only its column types, defaults, native enums, derived checks and row-level security are dialect logic. Optional: targets without `contract print` omit it, and the family instance throws when it is absent.
@@ -96,6 +102,10 @@ export interface SqlControlTargetDescriptor<
    * rejects when a surviving issue is a failure.
    */
   readonly diffSchema: SqlSchemaDiffFn;
+  /**
+   * What the introspected database does not provide of what the contract requires of it, as data. The family renders it into the issue and the summary with the framework's text function, and the CLI prints that text. The family's `verifySchema` fails on it with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and no control policy or strictness relaxes it. A target that implements it must also refuse the same database in its runner before any space runs, because the CLI gives no advice that would change the database for the whole run. Optional: a target that declares none of its database's capabilities omits it.
+   */
+  readonly databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn;
   /**
    * Classifies a diff-tree node's `nodeKind` into its framework-neutral
    * {@link DiffSubjectGranularity} — the target owns the full node vocabulary
@@ -123,6 +133,8 @@ export interface SqlControlTargetDescriptor<
   readonly accessChangesOf: (
     operations: readonly MigrationPlanOperation[],
   ) => readonly MigrationAccessChange[];
+  /** Reads the operations of an `ops.json` in this target's format, refusing a key the format does not define. The runner, the statement preview and the checks of a recorded path read through it; the commands that only list migrations do not. */
+  readonly readOperations: SqlOperationsReader<TTargetDetails>;
   createPlanner(adapter: SqlControlAdapter<TTargetId>): SqlMigrationPlanner<TTargetDetails>;
   createRunner(family: SqlControlFamilyInstance): SqlMigrationRunner<TTargetDetails>;
 }

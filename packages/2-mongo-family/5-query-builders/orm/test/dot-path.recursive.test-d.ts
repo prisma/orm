@@ -5,7 +5,7 @@ import type { DotPath } from '../src/field-accessor';
 type NodeRef = {
   readonly kind: 'valueObject';
   readonly plane: 'storage';
-  readonly namespaceId: '__unbound__';
+  readonly namespaceId: 'unbound';
   readonly entityKind: 'valueObject';
   readonly entityName: 'Node';
 };
@@ -13,7 +13,7 @@ type NodeRef = {
 type WithTree = Contract & {
   readonly storage: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly entries: {
           readonly valueObject: {
             readonly Node: {
@@ -37,7 +37,7 @@ type WithTree = Contract & {
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly User: {
             readonly fields: {

@@ -25,7 +25,7 @@ const mongoTargetPack = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   dataTypes: [dataType('mongo/string', { read: (json) => json })],
 } as const satisfies TargetPackRef<'mongo', 'mongo'>;
 
@@ -65,6 +65,7 @@ const vectorTargetPack = {
     ...mongoTestDataTypes.filter((each) => each.id !== 'mongo/vector'),
     mongoDataType('mongo/vector', {
       params: vectorParams,
+      paramKeys: { length: 'optional' },
       bsonTypes: ['array'],
       read: (json) => json,
     }),

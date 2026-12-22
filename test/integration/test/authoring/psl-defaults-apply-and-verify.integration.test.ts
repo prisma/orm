@@ -2,30 +2,38 @@ import { int4Column } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   sqlCharColumn,
   sqlFloatColumn,
   sqlIntColumn,
   sqlVarcharColumn,
-} from '@internal/sql-relational-core/ast';
+} from '@internal/sql-relational-core/test';
+import postgres from '@internal/target-postgres/control';
 import {
   pgBitColumn,
   pgCharColumn,
   pgInetColumn,
   pgNumericColumn,
-} from '@internal/target-postgres/codecs';
-import postgres from '@internal/target-postgres/control';
+} from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import {
   authorSqlContractFromPsl,
   findStorageColumn,
@@ -60,6 +68,7 @@ async function applyContract(
   if (planResult.kind !== 'success') {
     throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
   }
+  await createPrismaTables(driver);
   return postgres.createRunner(familyInstance).execute({
     driver,
     perSpaceOptions: [
@@ -68,7 +77,7 @@ async function applyContract(
         plan: planResult.plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+            currentSignatureStorageHash: planResult.plan.origin?.storageHash,
             destinationStorageHash: planResult.plan.destination.storageHash,
             operationCount: planResult.plan.operations.length,
           }),
@@ -233,6 +242,7 @@ describe('a TypeScript numeric or inet default in a spelling Postgres prints dif
     'applies, then verifies strictly against the database with no issue and plans no change',
     async () => {
       const contract = defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         models: {
           Reading: model('Reading', {
             fields: {
@@ -389,6 +399,7 @@ model Flag {
     'in TypeScript, bare sql/char@1, pg/char@1 and pg/bit@1 columns apply, verify strictly and plan no change',
     async () => {
       const contract = defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         models: {
           Flag: model('Flag', {
             fields: {
@@ -416,6 +427,7 @@ model Flag {
     'in TypeScript, the family column helpers, whose native types are PostgreSQL aliases such as char and varchar, apply, verify strictly and plan no change',
     async () => {
       const contract = defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         models: {
           AliasRow: model('AliasRow', {
             fields: {

@@ -77,7 +77,7 @@ It does no I/O. It is `async`, so a future async `beforeCompile` fits without an
 `handle.query(target, params, options?)`:
 
 1. Finds the internal bridge on `target`.
-2. Checks `params`. A missing name throws `RUNTIME.PREPARE_MISSING_PARAM` with `{ name }`; `params` that is not an object throws the same code with no details, because no single name is missing. Extra names are ignored.
+2. Checks `params`. A missing name throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta: { name }`, and a name whose value is `undefined` throws it with `meta: { name, problem: 'undefined-param-value' }`, because the driver would send `undefined` as `null`, which in a filter also matches documents that do not have the field. `params` that is not an object throws the same code with no `meta`, because no single name is missing. Extra names are ignored.
 3. Binds the draft. Each placeholder becomes one `MongoParamRef(value, { name, codecId, nullable })`, placed at every position the placeholder holds. A placeholder used twice is one parameter in two places, so `beforeEncode`'s `entries()` lists it twice and one `replaceValue` changes both.
 4. Continues as an ad-hoc run does after structural lowering: the statement activity, `beforeEncode`, a check of every `$limit` and `$skip` value, `resolveParams`, the driver, and row decoding with the result shape kept from `prepare`. Ad-hoc and prepared runs share this code.
 
@@ -118,7 +118,7 @@ A MongoDB ORM collection has `.prepared.all()`, `.prepared.first()` and `.prepar
 
 ### Where a placeholder may go in an ORM read
 
-- **Object-form `where`** (`where({ status: p.status })`): a top-level value for a scalar field. The types require the placeholder's codec to be the field's codec. A nullable placeholder is accepted only on a nullable field. On a list field the placeholder stands for one item (`$elemMatch: { $eq: … }`), as a single literal does: its codec must be the element codec, and it must not be nullable, because a literal `null` on a list field means "not a list", which a placeholder cannot say. A declaration has no list form, so a whole-list placeholder is not possible.
+- **Object-form `where`** (`where({ status: p.status })`): a top-level value for a scalar field. The types require the placeholder's codec to be the field's codec. A nullable placeholder is accepted only on a nullable field. On a list field the placeholder stands for one item (`$elemMatch: { $eq: … }`), as a single literal does: its codec must be the element codec, and it must not be nullable, because a literal `null` on a list field means "not a list", which a placeholder cannot say. A MongoDB declaration, unlike a SQL declaration ([ADR 210](<./ADR 210 - Prepared Statements - Author Surface and Driver SPI.md#list-parameters>)), has no list form, so a whole-list placeholder is not possible.
 - **Filter-expression `where`** (`where(MongoFieldFilter.eq('status', p.status))`): only the operand of a comparison (`$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`) or an item of a `$in`/`$nin` list, on a scalar field, including a scalar inside a value object (`address.city`). An indexed list path (`tags.0`) names one item: the placeholder takes the element codec and may be nullable exactly when the list's items may be null. This holds under `$and`, `$or` and `$not` too.
 - **`limit` and `offset`**, with the `PagingCount` rule above.
 
@@ -130,7 +130,7 @@ A placeholder kept on a scalar field is checked against it, in both `where` form
 
 ### Writes refuse a placeholder
 
-ORM writes run at once, so they cannot take a placeholder. `ormParam`, which every ORM value passes through, refuses one at any depth. A write on a collection whose `where` kept a placeholder (`where({ name: p.name }).deleteAll()`, and likewise `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAndCount` and `upsert`) is refused with `ORM.ARGUMENT_INVALID` when the write is called, before anything is sent. The error names the write and the parameter (`meta: { name, method }`) and says to use the parameter only with `.prepared.all()`, `.prepared.first()` or `.prepared.firstOrThrow()`. A placeholder in `limit` or `offset` never reaches a write, because writes refuse `limit` and `offset` with `ORM.OPERATION_UNSUPPORTED`.
+ORM writes run at once, so they cannot take a placeholder. `ormParam`, which every ORM value passes through, refuses one at any depth. A write on a collection whose `where` kept a placeholder (`where({ name: p.name }).deleteAll()`, and likewise `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAndCount` and `upsert`) is refused with `ORM.ARGUMENT_INVALID` when the write is called, before anything is sent. The error names the write and the parameter (`meta: { name, method }`) and says to use the parameter only with `.prepared.all()`, `.prepared.first()` or `.prepared.firstOrThrow()`. A placeholder in `limit` or `offset` never reaches a write, because writes refuse `limit` and `offset` with `ORM.OPERATION_UNSUPPORTED`.
 
 ## The runtime is the only target, and the bridge is internal
 
@@ -169,7 +169,7 @@ SQL raises `RUNTIME.CODEC_DESCRIPTOR_MISSING` at the first run. MongoDB raises i
 | Placeholder in an ORM `where` whose codec or nullability does not fit the field | `ORM.ARGUMENT_INVALID` | when the `where` is built |
 | Placeholder anywhere else in an ORM `where`, in a value-object literal, or in an ORM write | `ORM.ARGUMENT_INVALID` | when the `where` is built, or when the write is called |
 | `firstOrThrow()` read that matches nothing | `RUNTIME.NO_ROWS` | run |
-| Name missing at run, or params not an object | `RUNTIME.PREPARE_MISSING_PARAM` | run, before the activity |
+| Name missing or `undefined` at run, or params not an object | `RUNTIME.PREPARE_MISSING_PARAM` | run, before the activity |
 | `$limit` value not a positive integer, or `$skip` value not a non-negative integer | `ORM.ARGUMENT_INVALID` | run, after `beforeEncode` |
 | Target without the bridge | invariant error | run |
 | Plan with a placeholder run without `prepare` | `RUNTIME.PREPARE_BIND_ON_ADHOC` | ad-hoc run |

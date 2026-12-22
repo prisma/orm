@@ -100,14 +100,14 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
 
     const defaultFunctionRegistry = new Map();
 
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         dataTypes: {},
@@ -123,10 +123,14 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: {},
     };
 
-    const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+    const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
+      symbolTable,
+      sources,
+      context,
+    });
 
     expect(diagnostics).toEqual([
       {
@@ -208,10 +212,10 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
     const context: ContractSourceContext = {
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensions: [],
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -231,10 +235,9 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: {},
     };
 
-    const { diagnostics } = createBinder({ symbolTable, sources, context });
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
 
     expect(
       diagnostics.map(({ code, message, range }) => ({ code, message, line: range.start.line })),
@@ -259,6 +262,60 @@ describe('createBinder', () => {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
         message: 'Mixin "Geo" uses unsupported attribute "@@unrecognizedModelAttribute"',
         line: 7,
+      },
+    ]);
+  });
+
+  it('names a composite type, not a model, when it uses an unsupported attribute', () => {
+    const schema = [
+      'type Address {',
+      '  street String',
+      '  @@unrecognizedModelAttribute',
+      '}',
+      'model User {',
+      '  id ObjectId @id @map("_id")',
+      '  address Address',
+      '}',
+    ].join('\n');
+    const { document, sources } = parse(schema, 'schema.prisma');
+    const { symbolTable } = buildSymbolTable({
+      documents: [document],
+      sources,
+      defaultNamespaceId: 'unbound',
+    });
+    const context: ContractSourceContext = {
+      defaultNamespaceId: 'unbound',
+      composedExtensions: [],
+      composedExtensionContracts: new Map(),
+      authoringContributions: {
+        dataTypes: {},
+        type: mongoScalarAuthoringTypes,
+        entityTypes: {},
+        pslBlockDescriptors: {},
+        modelAttributes: {},
+        attributeSpecs: mongoAttributeSpecs,
+      },
+      pslDiagnostics: {
+        describeUnsupportedAttribute: describeUnsupportedMongoAttribute,
+        describeUnresolvedType: describeUnresolvedMongoType,
+      },
+      codecLookup: { ...emptyCodecLookup, descriptorFor: () => undefined },
+      controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
+      generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
+      dataTypes: EMPTY_DATA_TYPES,
+      resolvedInputs: [],
+    };
+
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
+
+    expect(
+      diagnostics.map(({ code, message, range }) => ({ code, message, line: range.start.line })),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
+        message:
+          'Composite type "Address" uses unsupported attribute "@@unrecognizedModelAttribute"',
+        line: 2,
       },
     ]);
   });

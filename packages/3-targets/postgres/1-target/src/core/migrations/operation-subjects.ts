@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   type FieldEventCall,
@@ -8,6 +8,7 @@ import {
   storageNameOfOperation,
   UnfilledValue,
   unknownCallNames,
+  type VariantColumnClear,
 } from '@internal/family-sql/control';
 import type {
   MigrationDataLossKind,
@@ -15,7 +16,6 @@ import type {
   OpFactoryCall,
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
@@ -24,6 +24,7 @@ import { resolveNamespaceIdForDdlSchema } from './control-policy';
 import {
   AddColumnWithTemporaryDefaultCall,
   AlterColumnTypeCall,
+  ClearVariantColumnCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -45,6 +46,8 @@ interface Locator {
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
   /** The row deletions the planner made for variants, each with its variant as the origin names it. */
   readonly variantRows?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+  /** The calls that clear a variant's values from a column other fields share, each with the field and how to keep its values. */
+  readonly clearedFields?: ReadonlyMap<OpFactoryCall, VariantColumnClear>;
 }
 
 /**
@@ -79,6 +82,9 @@ function target(
 function rawSqlTarget(locator: Locator, call: RawSqlCall): SubjectStorage {
   const details = call.op.target.details;
   if (details === undefined) return { storageName: call.op.id, table: undefined };
+  if (details.schema === undefined) {
+    return { storageName: storageNameOfOperation(call.op), table: undefined };
+  }
   if (details.objectType === 'table')
     return target(locator, details.schema, details.name, undefined);
   if (details.objectType === 'column' && details.table !== undefined) {
@@ -111,6 +117,12 @@ function knownTarget(locator: Locator, call: OpFactoryCall): SubjectStorage | un
     return {
       ...target(locator, call.schemaName, call.tableName, call.columnName),
       ...ifDefined('enumValue', enumValue),
+    };
+  }
+  if (call instanceof ClearVariantColumnCall) {
+    return {
+      ...target(locator, call.schemaName, call.tableName, call.columnName),
+      ...ifDefined('field', locator.clearedFields?.get(call)?.field),
     };
   }
   if (call instanceof RawSqlCall) return rawSqlTarget(locator, call);
@@ -170,7 +182,13 @@ export function postgresCallSubjects(
       label: call.label,
       dataLoss:
         lossTarget !== undefined
-          ? [{ ...lossTarget, loss }]
+          ? [
+              {
+                ...lossTarget,
+                loss,
+                ...ifDefined('keepDataAdvice', locator.clearedFields?.get(call)?.keepDataAdvice),
+              },
+            ]
           : unknownName !== undefined
             ? [{ storageName: unknownName, table: undefined, loss }]
             : [],

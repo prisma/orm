@@ -5,8 +5,9 @@ import type {
   CodecRef,
 } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
-import type { Codec, SqlCodecInstanceContext } from '@internal/sql-relational-core/ast';
+import type { Codec } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
+import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it, vi } from 'vitest';
 import { createAstCodecResolver } from '../src/codecs/ast-codec-resolver';
 import type { RuntimeParameterizedCodecDescriptor } from '../src/sql-context';

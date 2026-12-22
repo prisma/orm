@@ -1,4 +1,3 @@
-import type { ContractSourceFormat } from '@internal/config/config-types';
 import { extname, normalize } from 'pathe';
 import validatePackageName from 'validate-npm-package-name';
 import {
@@ -13,7 +12,10 @@ import {
   unlistedTargetPackage,
 } from './target-packages';
 
-const AUTHORING_VALUES: ReadonlyMap<string, ContractSourceFormat> = new Map([
+/** The ways `init` writes a starter contract. */
+export type InitAuthoring = 'psl' | 'typescript';
+
+const AUTHORING_VALUES: ReadonlyMap<string, InitAuthoring> = new Map([
   ['psl', 'psl'],
   ['typescript', 'typescript'],
   ['ts', 'typescript'],
@@ -43,7 +45,7 @@ export function resolveTargetName(value: string, answeredIn: 'flag' | 'prompt'):
   return unlistedTargetPackage(value);
 }
 
-export function resolveAuthoring(value: string | undefined): ContractSourceFormat | undefined {
+export function resolveAuthoring(value: string | undefined): InitAuthoring | undefined {
   if (value === undefined) return undefined;
   const mapped = AUTHORING_VALUES.get(value.toLowerCase());
   if (mapped === undefined) {
@@ -77,7 +79,7 @@ export function rejectSchemaPathNoModeTakes(value: string): void {
  * into a `.ts` file (or vice versa); this validator surfaces the mistake
  * as a precondition error naming both flags.
  */
-export function validateSchemaPath(value: string, authoring: ContractSourceFormat): string {
+export function validateSchemaPath(value: string, authoring: InitAuthoring): string {
   const trimmed = value.trim();
   if (trimmed.length === 0) {
     throw errorInitInvalidFlagValue({

@@ -46,12 +46,11 @@ function fixtureDiagnostics(): string[] {
 }
 
 describe('a refused CodecField fragment', () => {
-  it('reports each overload of where, and the first names the missing field', () => {
+  it("reports the callback's error, which names the missing field", () => {
     const diagnostics = fixtureDiagnostics();
     expect(diagnostics).toHaveLength(1);
     const [message] = diagnostics;
     expect(message).toMatch(/^No overload matches this call\./);
-    expect(message).toContain('Overload 1 of 3');
     expect(message).toContain(
       'Property \'deletedAt\' is missing in type \'ModelAccessor<Contract, "Tag", "public">\'',
     );

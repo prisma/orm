@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
-import { MongoControlAdapterImpl } from '@prisma/orm-mongo/adapter/control';
-import mongoControlDriver from '@prisma/orm-mongo/driver/control';
 import type { MongoContract } from '@prisma/orm-mongo/family-contract';
-import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-mongo/target/control';
+import { MongoControlAdapterImpl } from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import BackfillProductStatus from '../migrations/app/20260513T0508_backfill_product_status/migration';
+import { bringPrismaContractSpaceUpToDate } from './prisma-contract-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,
@@ -41,6 +42,7 @@ describe('hand-authored migration (backfill-product-status)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {
@@ -124,7 +126,7 @@ describe('hand-authored migration (backfill-product-status)', {
       // peer collections (carts, orders, …) that the chain prerequisites
       // would normally create.
       const STORAGE_HASH = '50134e16bc78b848f51f2dc00025eb3b4bbcbee55f402f7d9b71608a1b2d0c65';
-      const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
+      const UNBOUND_NAMESPACE_ID = 'unbound' as const;
       const result = await runner.execute({
         plan: {
           targetId: 'mongo',

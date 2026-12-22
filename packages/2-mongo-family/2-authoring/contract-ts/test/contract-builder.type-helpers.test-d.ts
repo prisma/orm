@@ -56,7 +56,7 @@ test('a type choice combination with no row does not compile', () => {
 });
 
 test('a constructor PSL keeps only as a deprecated name is not a type helper', () => {
-  expectTypeOf(type).not.toHaveProperty('Int64');
+  expectTypeOf(type).not.toHaveProperty('Long');
   expectTypeOf(type).toHaveProperty('Int64BigInt');
 });
 
@@ -86,7 +86,7 @@ test('a contract written with the type helpers types its fields as the removed h
       },
     }),
   );
-  type Fields = (typeof contract)['domain']['namespaces']['__unbound__']['models']['Doc']['fields'];
+  type Fields = (typeof contract)['domain']['namespaces']['unbound']['models']['Doc']['fields'];
   expectTypeOf<Fields['embedding']['type']>().toEqualTypeOf<{
     readonly kind: 'scalar';
     readonly codecId: 'mongo/vector@1';

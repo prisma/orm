@@ -1,6 +1,8 @@
 import type { SessionSettings } from '@internal/framework-components/components';
+import { ifDefined } from '@internal/utils/defined';
 import { Client, type ClientBase, type ClientConfig, Pool, type PoolConfig } from 'pg';
 import { parse } from 'pg-connection-string';
+import { timedStatement } from './timed-statement';
 
 /** The settings pg's `ConnectionParameters` reads from a parsed connection string, except `binary`, which a pg client also applies to every query when it is in the client's own settings. Any other query parameter is not a connection setting, and pg ignores it in a connection string. */
 const CONNECTION_SETTINGS = [
@@ -41,7 +43,9 @@ export function pgConnectionConfig(
     const parsed = parse(connectionString);
     for (const setting of CONNECTION_SETTINGS) {
       const value: unknown = Reflect.get(parsed, setting);
-      if (value !== undefined) Object.assign(merged, { [setting]: value });
+      const keepsGivenPassword =
+        setting === 'password' && value === '' && rest.password !== undefined;
+      if (value !== undefined && !keepsGivenPassword) Object.assign(merged, { [setting]: value });
     }
   }
   const startup = startupOptions(sessionSettings);
@@ -58,7 +62,12 @@ const startupSettingsOf = new WeakMap<object, SessionSettings>();
 function clientClassStartingWith(sessionSettings: SessionSettings): typeof Client {
   return class SessionSettingsClient extends Client {
     constructor(config?: ClientConfig) {
-      super(pgConnectionConfig({ ...config }, sessionSettings));
+      super(
+        pgConnectionConfig(
+          { ...config, ...ifDefined('password', config?.password) },
+          sessionSettings,
+        ),
+      );
     }
   };
 }
@@ -103,12 +112,15 @@ export class SessionSettingsGuard {
     return this.#entries.length > 0 && !this.#ensured.has(client);
   }
 
-  /** Sets the settings on a client that {@link SessionSettingsGuard.needs} them. */
-  async ensure(client: ClientBase): Promise<void> {
+  /** Sets the settings on a client that {@link SessionSettingsGuard.needs} them, within `timeLimitMillis` when it is given. */
+  async ensure(client: ClientBase, timeLimitMillis?: number): Promise<void> {
     const calls = this.#entries.map(
       (_, index) => `set_config($${index * 2 + 1}, $${index * 2 + 2}, false)`,
     );
-    await client.query(`SELECT ${calls.join(', ')}`, this.#entries.flat());
+    const statement = { text: `SELECT ${calls.join(', ')}`, values: this.#entries.flat() };
+    await client.query(
+      timeLimitMillis === undefined ? statement : timedStatement(statement, timeLimitMillis),
+    );
     this.#ensured.add(client);
   }
 

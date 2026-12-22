@@ -2,7 +2,7 @@
 /**
  * Enumerate every published error code (ADR 239 dotted `NAMESPACE.SUBCODE`)
  * defined in production source, for the docs error-reference page at
- * https://docs.prisma.io/docs/orm/next/reference/error-reference.
+ * https://www.prisma.io/docs/orm/reference/error-reference.
  *
  * Modes:
  *   node scripts/list-error-codes.mjs                       # JSON to stdout
@@ -39,11 +39,16 @@ const NAMESPACES = [
   'SUPABASE',
   'POSTGIS',
   'PGVECTOR',
-  'PARADEDB',
   'TESTKIT',
 ];
 
-const CODE_RE = new RegExp(`'((?:${NAMESPACES.join('|')})\\.[A-Z][A-Z0-9_]*)'`, 'g');
+const CODE = `(?:${NAMESPACES.join('|')})\\.[A-Z][A-Z0-9_]*`;
+const CODE_RE = new RegExp(`'(${CODE})'`, 'g');
+const BUILT_CODE_RE = new RegExp(`(["'\`])(${CODE})\\1`, 'g');
+
+export function codesInBuiltText(text) {
+  return [...text.matchAll(BUILT_CODE_RE)].map((match) => match[2]);
+}
 
 export function extractCodes(root) {
   const files = execFileSync('git', ['ls-files', 'packages/**/*.ts'], {

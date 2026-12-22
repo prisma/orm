@@ -74,13 +74,10 @@ function words(command: string): readonly string[] {
 
 /** The advice of a failed command run with `--json`. */
 function adviceOf(result: { readonly stdout: string }): string {
-  const line = result.stdout.split('\n').find((text) => text.includes('"kind":"result"')) ?? '{}';
-  const envelope = JSON.parse(line) as {
-    readonly envelope?: {
-      readonly error?: { readonly nextActions?: readonly { label: string }[] };
-    };
+  const envelope = JSON.parse(result.stdout) as {
+    readonly error?: { readonly nextActions?: readonly { label: string }[] };
   };
-  return (envelope.envelope?.error?.nextActions ?? []).map(({ label }) => label).join('\n');
+  return (envelope.error?.nextActions ?? []).map(({ label }) => label).join('\n');
 }
 
 /** The commands and paths the text prints between backticks. */
@@ -380,9 +377,9 @@ withTempDir(({ createTempDir }) => {
         await emit(project, '  age  String\n  name String');
         const dryRun = await cli(project, ['db', 'update', '--dry-run']);
         expect(dryRun.exitCode, `db update --dry-run: ${dryRun.output}`).toBe(0);
-        const suggested = new RegExp(`${BIN} (migration plan .*?) instead\\.`).exec(
-          stripVTControlCharacters(dryRun.output),
-        );
+        const suggested = new RegExp(
+          `To choose the value instead, plan a migration with \`${BIN} (migration plan [^\`]*)\`; then run the migration.ts that plan writes with \`node <migration directory>/migration\\.ts --config ${CONFIG}\`; then run \`${BIN} db migrate --config ${CONFIG}\`\\.`,
+        ).exec(stripVTControlCharacters(dryRun.output));
         expect(suggested, `no migration plan in:\n${dryRun.output}`).not.toBeNull();
 
         await written(project, async () => {

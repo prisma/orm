@@ -12,6 +12,7 @@ const text = sqlDataType('test/text', {
 const numeric = sqlDataType('test/numeric', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 1', 'scale?': 'number.integer' }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true, catalog: true },
     { text: 'numeric({precision})' },
@@ -23,6 +24,7 @@ const numeric = sqlDataType('test/numeric', {
 const enumType = sqlDataType('test/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
   fromReported: (reported) => ({ typeName: reported.name ?? '' }),
@@ -30,6 +32,7 @@ const enumType = sqlDataType('test/enum', {
 const thing = sqlDataType('testext/thing', {
   read: (json) => json,
   params: type({ size: 'number.integer >= 1' }),
+  paramKeys: { size: 'required' },
   texts: [{ text: 'thing({size})', written: true, catalog: true }],
 });
 

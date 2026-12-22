@@ -37,10 +37,6 @@ export {
   timestamptzJsDate,
 } from '../contract-free/columns';
 export {
-  buildControlTableBootstrapQueries,
-  buildSignMarkerBootstrapQueries,
-} from '../contract-free/control-bootstrap';
-export {
   addColumnAction,
   addConstraintAction,
   alterColumnTypeAction,
@@ -50,3 +46,13 @@ export {
   dropDefaultAction,
 } from '../contract-free/ddl';
 export { PostgresTableSource } from '../core/ast/table-source';
+export {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  PRISMA_TABLES_SCHEMA,
+  type PrismaTableName,
+  prismaTableLocation,
+  qualifiedPrismaTable,
+  RELEASE_CANDIDATE_MARKER_TABLE,
+  RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
+} from '../core/prisma-tables';

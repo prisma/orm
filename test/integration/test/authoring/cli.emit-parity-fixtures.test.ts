@@ -1,10 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { ContractSourceContext, PrismaConfig } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
-import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { enrichContract } from '@internal/cli/test';
+import type {
+  ContractSourceContext,
+  ContractSourceDiagnostic,
+  PrismaConfig,
+} from '@internal/config/config-types';
 import { loadConfig } from '@internal/config-loader';
 import { createControlStack } from '@internal/framework-components/control';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { timeouts } from '@repo/test-utils';
 import { join, relative, sep } from 'pathe';
@@ -63,7 +66,6 @@ function sourceContextFromConfig(config: PrismaConfig): ContractSourceContext {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: config.contract?.source.inputs ?? [],
-    capabilities: stack.capabilities,
   };
 }
 
@@ -203,30 +205,18 @@ describe('emit parity fixtures', () => {
         );
         expect(normalizedTs).toEqual(normalizedPsl);
 
-        const tsEmitFirst = await emit(
-          normalizedTs,
-          stack,
-          sqlEmission,
-          sqlContractCanonicalizationHooks,
-        );
-        const tsEmitSecond = await emit(
-          normalizedTs,
-          stack,
-          sqlEmission,
-          sqlContractCanonicalizationHooks,
-        );
-        const pslEmitFirst = await emit(
-          normalizedPsl,
-          stack,
-          sqlEmission,
-          sqlContractCanonicalizationHooks,
-        );
-        const pslEmitSecond = await emit(
-          normalizedPsl,
-          stack,
-          sqlEmission,
-          sqlContractCanonicalizationHooks,
-        );
+        const tsEmitFirst = await emit(normalizedTs, stack, sqlEmission, {
+          normalizeStorage: normalizeSqlStorage,
+        });
+        const tsEmitSecond = await emit(normalizedTs, stack, sqlEmission, {
+          normalizeStorage: normalizeSqlStorage,
+        });
+        const pslEmitFirst = await emit(normalizedPsl, stack, sqlEmission, {
+          normalizeStorage: normalizeSqlStorage,
+        });
+        const pslEmitSecond = await emit(normalizedPsl, stack, sqlEmission, {
+          normalizeStorage: normalizeSqlStorage,
+        });
 
         expect(tsEmitFirst).toMatchObject({
           contractJson: tsEmitSecond.contractJson,
@@ -343,9 +333,7 @@ describe('emit parity fixture diagnostics', () => {
           { testDir: testSetup.testDir, configPath: testSetup.pslConfigPath },
           ['contract', 'emit', '--json'],
         );
-        const terminal = run.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const envelope = run.envelope;
 
         expect(run.exitCode).toBe(2);
         expect(envelope).toMatchObject({

@@ -1,6 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage, type StorageColumn } from '@internal/sql-contract/types';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -45,7 +49,7 @@ const contract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };

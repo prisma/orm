@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import type { ContractEnum } from '../src/domain-types';
 import {
@@ -125,12 +125,12 @@ describe('createEnumAccessor() with the enum codec', () => {
     const failing = enumMemberCodec({
       fromStored: (json) => new Date(json as string),
       toStored: (value) => {
-        if (value === broken) throw new InternalError('codec bug');
+        if (value === broken) throw new InvariantError('codec bug');
         return (value as Date).toISOString();
       },
     });
     const accessor = createEnumAccessor(launchEnum, failing);
-    expect(() => accessor.has(broken)).toThrow(InternalError);
+    expect(() => accessor.has(broken)).toThrow(InvariantError);
   });
 
   it('refuses a member the codec does not read', () => {

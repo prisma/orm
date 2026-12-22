@@ -1,1 +1,1 @@
-export type { Simplify, UnionToIntersection } from '../types';
+export type { FutureCase, NonExhaustive, Simplify, UnionToIntersection } from '../types';

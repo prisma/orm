@@ -143,14 +143,19 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, `S1.04: plan: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
           operations: readonly { label: string }[];
-          appliedStatements: readonly { description: string; operationIndexes: number[] }[];
+          appliedStatements: readonly { statement: object; operationIndexes: number[] }[];
         }>(plan);
         expect(planned.operations.map(({ label }) => label)[0]).toBe(
           'Replace value "archived" with "retired" in column "status" of "task"',
         );
         expect(planned.appliedStatements).toMatchObject([
           {
-            description: 'rename enum value "Status.ARCHIVED" to "Status.RETIRED"',
+            statement: {
+              kind: 'rename',
+              entity: 'enumValue',
+              fromCoordinate: { enum: 'Status', member: 'ARCHIVED' },
+              toCoordinate: { enum: 'Status', member: 'RETIRED' },
+            },
             operationIndexes: [0],
           },
         ]);
@@ -171,7 +176,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S1.08: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S1.08: nothing left to plan',
         ).toEqual([]);
       },
@@ -214,7 +219,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S2.07: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S2.07: nothing left to plan',
         ).toEqual([]);
       },
@@ -260,10 +265,21 @@ withTempDir(({ createTempDir }) => {
           summary:
             '1 row of "task" holds "archived" in column "status", which takes no NULL, so the value cannot be removed.',
           actions: [
-            'To keep that data under a new enum value, add a member to enum "Status" in the contract source, run `prisma-test contract emit`, then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
-            'To keep that data under another stored value, change the stored value "archived" to one the enum keeps in the database yourself, then re-run `prisma-test db update --delete Status.ARCHIVED`',
+            'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `prisma-test contract emit`; then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
+            expect.stringMatching(
+              /^To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
+            ),
           ],
         });
+        const advised = await runMigrationPlan(held, [
+          '--from',
+          'db',
+          '--delete',
+          'Status.ARCHIVED',
+          '--name',
+          'as-advised',
+        ]);
+        expect(advised.exitCode, `S3.09: the advised plan runs: ${advised.stderr}`).toBe(0);
         expect(tasks(held.dbPath), 'S3.09: nothing changed').toEqual([
           { id: 1, status: 'archived' },
           { id: 2, status: 'active' },
@@ -454,7 +470,7 @@ model Job {
         const refused = await runDbUpdate(ctx, [...renames, '--no-interactive', '--json']);
         expect(engineError(refused)?.code, 'S11.04').toBe('MIGRATION.PLANNING_FAILED');
         expect(nextActionLabels(refused), 'S11.04: the two plans').toEqual([
-          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active", and plan and apply that with the same statements; then give "Status.X" the stored value "archived", and plan again without them.',
+          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active"; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give "Status.X" the stored value "archived"; then run `prisma contract emit`; then plan again without them.',
         ]);
 
         await emit(ctx, cycle('prisma_swap'), 'S11.05');

@@ -299,7 +299,7 @@ describe.each(includeStrategies)('integration/nested-includes/refinements (%s)',
         // omits it, the join lookup reads `undefined` and the depth-2
         // arrays come back empty.
         await withCollectionRuntime(async (runtime) => {
-          const users = collectionWithCapabilities(runtime, 'User', {}, strategy);
+          const users = collectionWithCapabilities(runtime, 'User', [], strategy);
           await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@example.com' }]);
           await seedPosts(runtime, [{ id: 10, title: 'A', userId: 1, views: 1 }]);
           await seedComments(runtime, [{ id: 100, body: 'hi', postId: 10 }]);

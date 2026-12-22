@@ -20,7 +20,7 @@ migration graph                migration list                 migration status
 ○   ∅                           ○   ∅                          ○   ∅
 ```
 
-The skeleton is identical. What differs is what each command *writes onto* it: `graph` labels the ref/marker nodes, `list` annotates each edge with its package facts (operation counts, invariants), and `status` annotates each edge with whether it has run against the live database.
+The skeleton is identical. What differs is what each command *writes onto* it: `graph` labels the ref and label nodes, `list` annotates each edge with its package facts (operation counts, invariants), and `status` annotates each edge with whether it has run against the live database.
 
 ## Decision
 
@@ -46,9 +46,9 @@ A command builds a `ReadonlyMap<string, MigrationEdgeAnnotation>` keyed by `migr
 
 Each command owns a disjoint slice of `MigrationEdgeAnnotation`:
 
-- **`migration graph`** adds no edge annotations. It annotates *nodes* — refs and the `@contract`/`@db` markers.
+- **`migration graph`** adds no edge annotations. It annotates *nodes* — refs and the `@contract`/`@db` labels.
 - **`migration list`** sets `operationCount` and `invariants` (the facts about each migration package on disk), plus ref node overlays.
-- **`migration status`** sets `status: 'applied' | 'pending'` on each edge, plus the `@db` node marker.
+- **`migration status`** sets `status: 'applied' | 'pending'` on each edge, plus the `@db` node label.
 - **`migrate --show`** sets `pathHighlight: 'on-path' | 'off-path'`, which the renderer draws as a focus mode — the chosen path bright, everything else dimmed.
 
 Because every command writes only its own keys, their annotations compose without conflict: `migration status` overlays its applied/pending information on top of the list's package facts by merging the two maps before rendering.
@@ -80,14 +80,14 @@ export interface RenderMigrationGraphSpaceTreeInput {
 
 Anchoring on the live contract makes the picture mean "where the app's code thinks the schema is" — the reference frame an author actually works in. All three commands pass the same `liveContractHash`, so a given space looks the same whichever command drew it. The rule is not configurable.
 
-### Node markers
+### Node labels
 
-Two reserved markers sit on contract nodes:
+Two reserved labels sit on contract nodes:
 
 - **`@contract`** — the live working contract. It only appears in the application space; extension spaces have no working contract of their own, so passing `isAppSpace: false` suppresses it.
 - **`@db`** — the database's current position. It is per-space and appears wherever a database is connected.
 
-Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `--from`/`--to` accept — the graph shows you what you're allowed to type.
+Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `migration status --to` and `db migrate --to` accept — the graph shows you what you're allowed to type. `migration status` and `db migrate --dry-run` no longer take `--from`, and `migration plan --from` takes neither label ([ADR 349](./ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md)).
 
 ### Every space, by default
 
@@ -97,8 +97,8 @@ All three commands render every on-disk contract space, each as its own section 
 
 `migration status` is the only command whose annotation depends on live database state. It reads the apply ledger ([ADR 228](./ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)) and classifies each edge:
 
-- **applied** — the ledger has an entry for this migration's `migrationHash`. Drawn green, `✓ applied`.
-- **pending** — on the shortest path from the database's current contract to the live contract, and not yet applied. Drawn yellow, `⧗ pending`.
+- **applied** — the ledger has an entry for this migration's `migrationHash`, and the route `db migrate` takes does not run it. Drawn green, `✓ applied`.
+- **pending** — on the route `db migrate` takes from the database's current contract to the target. Drawn yellow, `⧗ pending`. Status computes that route as `db migrate` does, for every space, so it also goes through the migrations that provide the data changes the target ref, or an extension's head, requires and the signature does not record. The route can include a migration the ledger already has, such as one the database was rolled back past or a data-only migration run before; it is pending too, and the tree marks it `pending, runs again`.
 
 Everything else is on disk but neither applied nor on the current path, and renders plain.
 

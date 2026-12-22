@@ -10,6 +10,7 @@ const text = sqlDataType('t/text', {
 const datetime = sqlDataType('t/datetime', { read: (json) => json, storedAs: text.id });
 const numeric = sqlDataType('t/numeric', {
   params: arktype({ 'precision?': 'number', 'scale?': 'number' }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   read: (json) => json,
   texts: [
     { text: 'numeric', written: true, catalog: true },

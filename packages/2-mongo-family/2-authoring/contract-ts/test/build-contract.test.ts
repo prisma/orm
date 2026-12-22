@@ -1,9 +1,9 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   assembleDataTypeSupport,
   TIMESTAMP_NOW_GENERATOR_ID,
 } from '@internal/framework-components/authoring';
 import { extractCodecLookup } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { MongoContract } from '@internal/mongo-contract';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { type as arktype } from 'arktype';
@@ -676,6 +676,7 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
     read: (json) => json,
     bsonTypes: ['string'],
     params: arktype({ 'length?': 'number.integer >= 1' }),
+    paramKeys: { length: 'optional' },
   });
   const choosy = mongoDataType('test/choosy', { read: (json) => json, bsonTypes: ['string'] });
   const target = {

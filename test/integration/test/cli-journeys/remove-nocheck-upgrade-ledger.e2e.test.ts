@@ -1,5 +1,5 @@
 /**
- * The upgrade of a project with migrations, applied by the previous release, past the removal of `noCheck`. The project is the remove-nocheck fixture's "before" tree. The database holds what the previous release left after `db migrate`: the tables, a marker with the old storage hash, and one ledger row and one stored contract per migration, under the old migration and storage hashes. The ledger rows have the shape a run of the previous release's CLI wrote. The test then follows the app upgrade fragment: the script, `prisma db sign --db "$DATABASE_URL"`, the source rewrite to `T?[]`, and `prisma contract emit`.
+ * The upgrade of a project with migrations, applied by the previous release, past the removal of `noCheck`. The project is the remove-nocheck fixture's "before" tree. The database holds what the previous release left after `db migrate`: the tables, a signature with the old storage hash, and one ledger row and one stored contract per migration, under the old migration and storage hashes. The ledger rows have the shape a run of the previous release's CLI wrote. The test then follows the app upgrade fragment: the script, the scripts of the pending `stored-files-format-version` and `contract-hash-inputs` guides, `prisma db sign --db "$DATABASE_URL"`, the source rewrite to `T?[]`, `prisma contract emit`, and the `db sign` the hash guide runs after that emit, since the emitted capability list, and so the profile hash, can differ from the one the script wrote.
  *
  * It records what the upgrade leaves: `db migrate` applies nothing and `db verify` passes, but `migration status` no longer marks the two migrations applied before the upgrade as applied, because the script gave them new migration hashes and the ledger keeps the old ones.
  */
@@ -9,11 +9,13 @@ import { withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
+import { runScript as runContractHashInputsScript } from '../upgrade-instructions/contract-hash-inputs/test-helpers';
 import {
   appScript,
   fixtureTree,
   writeTree,
 } from '../upgrade-instructions/remove-nocheck/test-helpers';
+import { runScript as runFormatVersionScript } from '../upgrade-instructions/stored-files-format-version/test-helpers';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
   runContractEmit,
@@ -99,20 +101,20 @@ withTempDir(({ createTempDir }) => {
           'contract.prisma': BEFORE_SOURCE,
         });
         await withClient(db.connectionString, async (client) => {
-          await client.query(`DELETE FROM "prisma_contract"."ledger"`);
-          await client.query(`DELETE FROM "prisma_contract"."contract"`);
+          await client.query(`DELETE FROM "prisma"."ledger" WHERE space = 'app'`);
+          await client.query(`DELETE FROM "prisma"."contract"`);
           for (const migration of migrations) {
             await client.query(
-              `INSERT INTO "prisma_contract"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
+              `INSERT INTO "prisma"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
               [migration.name, migration.migrationHash, migration.from ?? 'empty', migration.to],
             );
             await client.query(
-              `INSERT INTO "prisma_contract"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
+              `INSERT INTO "prisma"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
               [migration.to, before[`migrations/snapshots/${migration.to}/contract.json`]],
             );
           }
           await client.query(
-            `UPDATE "prisma_contract"."marker" SET core_hash = $1 WHERE space = 'app'`,
+            `UPDATE "prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
             [head.to],
           );
         });
@@ -122,6 +124,18 @@ withTempDir(({ createTempDir }) => {
           encoding: 'utf8',
         });
         expect({ status: script.status, stderr: script.stderr }).toEqual({ status: 0, stderr: '' });
+
+        const formatVersion = runFormatVersionScript(ctx.testDir);
+        expect({ status: formatVersion.status, stderr: formatVersion.stderr }).toEqual({
+          status: 0,
+          stderr: '',
+        });
+
+        const hashInputs = runContractHashInputsScript(ctx.testDir);
+        expect({ status: hashInputs.status, stderr: hashInputs.stderr }).toEqual({
+          status: 0,
+          stderr: '',
+        });
 
         const sign = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
@@ -134,9 +148,12 @@ withTempDir(({ createTempDir }) => {
         const emit = await runContractEmit(ctx);
         expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
 
+        const signEmitted = await runDbSign(ctx, ['--db', db.connectionString]);
+        expect(signEmitted.exitCode, `db sign after contract emit\n${output(signEmitted)}`).toBe(0);
+
         const migrate = await runMigrate(ctx, ['--json']);
         expect(migrate.exitCode, `db migrate\n${output(migrate)}`).toBe(0);
-        expect(migrate.presented?.data).toMatchObject({ summary: 'Already up to date' });
+        expect(migrate.presented?.data).toMatchObject({ mode: 'apply', migrations: [] });
 
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
@@ -144,19 +161,19 @@ withTempDir(({ createTempDir }) => {
         const status = await runMigrationStatus(ctx, ['--json']);
         expect(status.exitCode, `migration status\n${output(status)}`).toBe(0);
         const report = status.presented?.data as {
-          readonly summary: string;
           readonly spaces: readonly {
-            readonly migrations: readonly { readonly name: string; readonly status: unknown }[];
+            readonly state: string;
+            readonly migrations: readonly { readonly dirName: string; readonly status?: unknown }[];
           }[];
         };
         expect({
-          summary: report.summary,
+          state: report.spaces[0]?.state,
           migrations: report.spaces[0]?.migrations
-            .map(({ name, status }) => ({ name, status }))
-            .sort((x, y) => (x.name < y.name ? -1 : 1)),
+            .map(({ dirName, status }) => ({ dirName, status }))
+            .sort((x, y) => (x.dirName < y.dirName ? -1 : 1)),
         }).toEqual({
-          summary: 'Up to date',
-          migrations: migrations.map(({ name }) => ({ name, status: null })),
+          state: 'up-to-date',
+          migrations: migrations.map(({ name }) => ({ dirName: name, status: undefined })),
         });
       },
       timeouts.spinUpPpgDev,

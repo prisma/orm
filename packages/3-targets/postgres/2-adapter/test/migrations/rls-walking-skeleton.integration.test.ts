@@ -1,9 +1,9 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { normalizeSqlBody, parseNaming } from '@internal/sql-schema-ir/naming';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresRlsEnablement,
   PostgresRlsPolicy,
@@ -87,7 +87,7 @@ function buildRlsWalkingSkeletonContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

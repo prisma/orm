@@ -1,8 +1,8 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, postgres18, postgresDriver } from '../../src/exports/contract-builder';
 
 test('each scalar convenience call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, ({ type }) => {
     expectTypeOf(type.Int()).toEqualTypeOf(type.Int4());
     expectTypeOf(type.Int({ storage: 'int2' })).toEqualTypeOf(type.Int2());
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.Int8BigInt());
@@ -10,8 +10,12 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.BigInt({ storage: 'numeric' })).toEqualTypeOf(type.NumericBigInt());
     expectTypeOf(type.Float()).toEqualTypeOf(type.Float8());
     expectTypeOf(type.Float({ storage: 'float4' })).toEqualTypeOf(type.Float4());
-    expectTypeOf(type.Decimal()).toEqualTypeOf(type.NumericString());
+    expectTypeOf(type.Decimal()).toEqualTypeOf(type.NumericBigNumber());
     expectTypeOf(type.Decimal({ precision: 10, scale: 2 })).toEqualTypeOf(
+      type.NumericBigNumber(10, 2),
+    );
+    expectTypeOf(type.Decimal({ as: 'string' })).toEqualTypeOf(type.NumericString());
+    expectTypeOf(type.Decimal({ as: 'string', precision: 10, scale: 2 })).toEqualTypeOf(
       type.NumericString(10, 2),
     );
     expectTypeOf(type.String()).toEqualTypeOf(type.Text());
@@ -29,7 +33,7 @@ test('each scalar convenience call has the type of the explicit type helper it c
 });
 
 test('a scalar convenience call with no row does not compile', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, ({ type }) => {
     // @ts-expect-error no row stores a number as numeric
     type.BigInt({ as: 'number', storage: 'numeric' });
     // @ts-expect-error Text takes no length
@@ -42,11 +46,24 @@ test('a scalar convenience call with no row does not compile', () => {
   });
 });
 
-test('a deprecated explicit type name has the type of its replacement', () => {
-  defineContract({}, ({ type }) => {
-    expectTypeOf(type.SmallInt().codecId).toEqualTypeOf(type.Int2().codecId);
-    expectTypeOf(type.VarChar(12).codecId).toEqualTypeOf(type.Varchar(12).codecId);
-    expectTypeOf(type.Numeric(10, 2).codecId).toEqualTypeOf(type.NumericString(10, 2).codecId);
+test('a type name renamed during the release candidates does not compile', () => {
+  defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, ({ type }) => {
+    // @ts-expect-error SmallInt is Int2
+    type.SmallInt();
+    // @ts-expect-error BigIntNumber is Int8Number
+    type.BigIntNumber();
+    // @ts-expect-error Numeric is NumericString
+    type.Numeric(10, 2);
+    // @ts-expect-error UnboundedInt is NumericBigInt
+    type.UnboundedInt();
+    // @ts-expect-error Real is Float4
+    type.Real();
+    // @ts-expect-error VarChar is Varchar
+    type.VarChar(12);
+    // @ts-expect-error VarBit is Varbit
+    type.VarBit(8);
+    // @ts-expect-error sql.String is sql.Varchar
+    type.sql.String(12);
     return { models: {} };
   });
 });

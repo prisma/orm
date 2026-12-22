@@ -18,37 +18,39 @@ function refusal(method: string) {
 
 const withReturning: Contract<SqlStorage> = {
   ...contract,
-  capabilities: { sql: { returning: true } },
+  requiredCapabilities: ['db.returning'],
 };
-const withoutReturning: Contract<SqlStorage> = { ...contract, capabilities: {} };
+const withoutReturning: Contract<SqlStorage> = { ...contract, requiredCapabilities: [] };
 
 function logs(of: Contract<SqlStorage> = contract) {
   const runtime = createMockRuntime();
   const context = { ...buildTestContextFromContract(contract), contract: of };
   const collection = new Collection({ runtime, context }, 'Log', { namespaceId: 'public' });
-  return { runtime, collection: collection.where({ message: 'hello' }) };
+  return { runtime, collection: collection.where({ message: 'hello' }), all: collection };
 }
 
 describe('a table with no primary key and no unique constraint', () => {
-  it('update with nothing to set reads the first matching row', async () => {
+  it('updateFirst with nothing to set reads the first matching row', async () => {
     const { collection, runtime } = logs();
     runtime.setNextResults([[{ message: 'hello' }]]);
 
-    expect(await collection.select('message').update({})).toEqual({ message: 'hello' });
+    expect(await collection.select('message').updateFirst({})).toEqual({ message: 'hello' });
     expect(runtime.executions).toHaveLength(1);
   });
 
-  it('update that sets a value is refused before any statement', async () => {
+  it('updateFirst that sets a value is refused before any statement', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.update({ message: 'bye' })).rejects.toThrow(refusal('update()'));
+    await expect(collection.updateFirst({ message: 'bye' })).rejects.toThrow(
+      refusal('updateFirst()'),
+    );
     expect(runtime.executions).toEqual([]);
   });
 
-  it('delete is refused before any statement', async () => {
+  it('deleteFirst is refused before any statement', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.delete()).rejects.toThrow(refusal('delete()'));
+    await expect(collection.deleteFirst()).rejects.toThrow(refusal('deleteFirst()'));
     expect(runtime.executions).toEqual([]);
   });
 
@@ -90,18 +92,33 @@ describe('a table with no primary key and no unique constraint', () => {
   });
 
   it('createAll returns the rows its Insert returns with returning', async () => {
-    const { collection, runtime } = logs(withReturning);
+    const { all: collection, runtime } = logs(withReturning);
     runtime.setNextResults([[{ message: 'hi' }]]);
 
     expect(await collection.createAll([{ message: 'hi' }])).toEqual([{ message: 'hi' }]);
   });
 
   it('createAll is refused before any statement without returning, and createAndCount counts', async () => {
-    const { collection, runtime } = logs(withoutReturning);
+    const { all: collection, runtime } = logs(withoutReturning);
 
     await expect(collection.createAll([{ message: 'hi' }])).rejects.toThrow(refusal('create()'));
     expect(runtime.executions).toEqual([]);
     runtime.setNextStats([{ affectedRows: 1 }]);
     expect(await collection.createAndCount([{ message: 'hi' }])).toBe(1);
+  });
+
+  it('refuses a write through a filtered collection, whose rows it could not read back to check', () => {
+    const { collection, runtime } = logs({
+      ...contract,
+      requiredCapabilities: ['db.returning', 'conn.interactiveTransactions'],
+    });
+
+    expect(() => collection.createAll([{ message: 'hello' }])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ROW_IDENTITY_MISSING',
+        meta: { model: 'Log', table: 'Log', method: 'createAll()' },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
   });
 });

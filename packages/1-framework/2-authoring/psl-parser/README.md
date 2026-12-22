@@ -56,15 +56,19 @@ Strongly typed AST classes wrap the tree for convenient reading. See [ADR 253](.
 
 ### Symbol table
 
-`buildSymbolTable({ documents, sources, defaultNamespaceId })` collects the declarations of a schema's files: namespaces, models, composite types, named types, generic blocks and their fields. It reports duplicate declarations. It does not resolve references and does not interpret blocks.
+`buildSymbolTable({ documents, sources, defaultNamespaceId })` collects the declarations of a schema's files: namespaces, models, composite types, named types, mixins, generic blocks and their fields, and the contract's `capabilities` block. It reports duplicate declarations, and every `capabilities` block when the files hold more than one. It does not resolve references and does not interpret blocks.
 
-The default namespace's members, the named types and the names of the namespaces share one set of names, and the default namespace's own name is taken there whether or not a block is written. A top-level declaration therefore cannot be named `public` where that is the default, or `unbound` or `__unbound__` where the late-bound namespace is.
+The default namespace's members, the named types and the names of the namespaces share one set of names, and the default namespace's own name is taken there whether or not a block is written. A top-level declaration therefore cannot be named `public` where that is the default, or `unbound` where the late-bound namespace is.
 
 Each symbol carries the members of its declaration. A model or composite type symbol has its fields and attributes; a generic block symbol has its entries and its attributes, both in source order, and a repeated entry key appears once per occurrence. Consumers read a declaration's members from its symbol, not from the symbol's syntax node.
 
 ### Binder
 
-`createBinder({ sources, symbolTable, context })` resolves names. It decides which declaration a type reference, a field reference or an entity reference denotes, and it reports the ones it cannot resolve. Every consumer asks the binder instead of searching the symbol table, so the interpreters, the attribute specifications and the language server agree on what a name means, and an unresolved name is reported once. Creating a binder also completes the symbol table it is given: a block's member records are final only after `createBinder` returns, so read a block's members from the symbol table after creating the binder.
+`createBinder({ sources, symbolTable, context, capabilityMixins })` resolves names. It decides which declaration a type reference, a field reference or an entity reference denotes, and it reports the ones it cannot resolve. Every consumer asks the binder instead of searching the symbol table, so the interpreters, the attribute specifications and the language server agree on what a name means, and an unresolved name is reported once.
+
+`capabilityMixins` are the mixins the contract source supplies for a `capabilities` block to include, such as `postgres17`, or `[]`. An inclusion reaches one only when its name is unqualified and the schema declares nothing of that name. Given the inclusion's name, `suppliedMixinOf(node)` says which supplied mixin it reaches ([ADR 269](../../../../docs/architecture%20docs/adrs/ADR%20269%20-%20PSL%20mixins.md)).
+
+Creating a binder also completes the symbol table it is given: a block's member records are final only after `createBinder` returns. Create the binder before reading a block's members from the symbol table.
 
 An unqualified name is looked up in this order:
 

@@ -1,10 +1,11 @@
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { planSpacePath } from '../../src/control-api/operations/migrate';
+import { planSpacePath, unsatisfiableSpaceFailure } from '../../src/control-api/operations/migrate';
+import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -47,7 +48,7 @@ const aggregate = { targetId: 'postgres', app: { spaceId: 'app' } } as Pick<
 >;
 
 describe('planSpacePath — empty-graph spaces', () => {
-  it('an all-external extension space with no marker resolves declaratively to its head ref', () => {
+  it('an all-external extension space with no signature resolves declaratively to its head ref', () => {
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -55,7 +56,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('ok');
@@ -66,15 +67,16 @@ describe('planSpacePath — empty-graph spaces', () => {
     expect(outcome.plan.strategy).toBe('declared-state');
   });
 
-  it('an extension space with a stale marker advances declaratively to the new head', () => {
+  it('an extension space with a stale signature advances declaratively to the new head, carrying its contract to store', () => {
+    const space = makeEmptyGraphSpace('supabase');
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
-      space: makeEmptyGraphSpace('supabase'),
+      space,
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: {
+      liveSignature: {
         storageHash: '01d0000000000000000000000000000000000000000000000000000000000000',
         invariants: [],
       },
@@ -84,9 +86,12 @@ describe('planSpacePath — empty-graph spaces', () => {
     if (outcome.kind !== 'ok') return;
     expect(outcome.plan.plan.operations).toEqual([]);
     expect(outcome.plan.plan.destination).toEqual({ storageHash: HEAD_HASH });
+    expect(outcome.plan.migrationEdges.map((edge) => edge.destinationContractJson)).toEqual([
+      space.contract(),
+    ]);
   });
 
-  it('an extension space already at head stays an at-head resolution (no marker rewrite)', () => {
+  it('an extension space already at head stays an at-head resolution (no signature rewrite)', () => {
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -94,7 +99,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: { storageHash: HEAD_HASH, invariants: [] },
+      liveSignature: { storageHash: HEAD_HASH, invariants: [] },
     });
 
     expect(outcome.kind).toBe('at-head');
@@ -108,16 +113,56 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('unsatisfiable');
     if (outcome.kind !== 'unsatisfiable') return;
-    expect(outcome.missing).toEqual(['ext:install-v1']);
+    expect(outcome.required).toEqual(['ext:install-v1']);
+  });
+
+  it('refuses an extension space no route of whose migrations provides its invariants with the extension advice', () => {
+    const outcome = planSpacePath({
+      storageNameOf: (operation) => operation.id,
+      accessChangesOf: () => [],
+      space: makeEmptyGraphSpace('supabase', ['ext:install-v1']),
+      aggregate,
+      targetHash: HEAD_HASH,
+      refInvariants: undefined,
+      liveSignature: null,
+    });
+    if (outcome.kind !== 'unsatisfiable')
+      throw new Error(`expected unsatisfiable: ${outcome.kind}`);
+
+    const failure = unsatisfiableSpaceFailure(outcome, {
+      appSpace: { graph: makeEmptyGraphSpace('app').graph(), refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: true },
+    });
+
+    expect({
+      code: failure.code,
+      message: failure.message,
+      fix: failure.fix,
+      meta: failure.meta,
+    }).toEqual({
+      code: 'MIGRATION.NO_INVARIANT_PATH',
+      message:
+        'The migrations of extension space "supabase" have no path that provides every data change the extension requires',
+      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations provide these data changes, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
+      meta: {
+        spaceId: 'supabase',
+        fromHash: EMPTY_CONTRACT_HASH,
+        targetHash: HEAD_HASH,
+        required: ['ext:install-v1'],
+        missing: ['ext:install-v1'],
+        providedBy: [{ invariantId: 'ext:install-v1', migrations: [] }],
+        structuralPath: [],
+      },
+    });
   });
 
   it('an extension space with a MANAGED element and no migrations is never-planned, not advanced', () => {
-    // Advancing a marker without migrations is valid only when nothing in
+    // Advancing a signature without migrations is valid only when nothing in
     // the space is Prisma 8-managed. A managed element with no authored
     // graph is an authoring bug and must fail loudly.
     const outcome = planSpacePath({
@@ -127,12 +172,13 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome).toEqual({
       kind: 'never-planned',
       spaceId: 'broken-extension',
+      liveSignature: null,
       targetHash: HEAD_HASH,
     });
   });
@@ -145,10 +191,15 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
-    expect(outcome).toEqual({ kind: 'never-planned', spaceId: 'app', targetHash: HEAD_HASH });
+    expect(outcome).toEqual({
+      kind: 'never-planned',
+      spaceId: 'app',
+      liveSignature: null,
+      targetHash: HEAD_HASH,
+    });
   });
 
   it('a greenfield extension space whose target is the empty sentinel stays at-head', () => {
@@ -170,9 +221,54 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: EMPTY_CONTRACT_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('at-head');
+  });
+});
+
+describe('unsatisfiableSpaceFailure for the application space', () => {
+  const HEAD = `sha256:${'2'.repeat(64)}`;
+  const graph = buildGraph([
+    { ...entry(EMPTY_CONTRACT_HASH, `sha256:${'1'.repeat(64)}`, 'side'), invariants: ['backfill'] },
+    entry(EMPTY_CONTRACT_HASH, HEAD, 'init'),
+  ]);
+  const outcome = (refName: string | undefined) =>
+    ({
+      kind: 'unsatisfiable',
+      spaceId: 'app',
+      isAppSpace: true,
+      targetHash: HEAD,
+      required: ['backfill'],
+      unsatisfied: unsatisfiedInvariants(graph, HEAD, HEAD, new Set(['backfill'])),
+      targetSpace: { graph: () => graph },
+      liveHash: HEAD,
+      refName,
+    }) as unknown as Parameters<typeof unsatisfiableSpaceFailure>[0];
+
+  it('ends its fix with db migrate --to the ref when the invocation carries no rerun flags', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
+    });
+
+    expect(failure.fix).toMatch(/Then run `\{bin\} db migrate --to production`\.$/);
+  });
+
+  it('repeats the rerun flags the invocation carries', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: {
+        cwd: '/project',
+        configPath: undefined,
+        dbGiven: false,
+        rerunArgs: ['--to', 'production', '--permit-policy-change'],
+      },
+    });
+
+    expect(failure.fix).toMatch(
+      /Then run `\{bin\} db migrate --to production --permit-policy-change`\.$/,
+    );
   });
 });

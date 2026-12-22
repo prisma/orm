@@ -137,12 +137,9 @@ withTempDir(({ createTempDir }) => {
 
           const result = await runRef(ctx, ['set', 'staging', HASH_FLOAT, '--json']);
           expect(result.exitCode, 'ref set exit code').toBe(2);
-          expect(result.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { resolvedHash: HASH_FLOAT } },
-            },
+          expect(result.envelope).toMatchObject({
+            ok: false,
+            error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { storageHash: HASH_FLOAT } },
           });
           expect(refFilesAbsent(appRefsDir(ctx.testDir), 'staging')).toBe(true);
         });
@@ -151,15 +148,15 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'refuses the empty-database sentinel hash',
+      'refuses the empty contract by its hash',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { ctx } = await seedPlannedMigration(createTempDir, connectionString);
 
           const result = await runRef(ctx, ['set', 'staging', EMPTY_CONTRACT_HASH]);
           expect(result.exitCode, 'ref set exit code').toBe(2);
-          expect(stripAnsi(result.stderr), 'names the sentinel it refused').toContain(
-            'empty-database sentinel',
+          expect(stripAnsi(result.stderr), 'names the empty contract it refused').toContain(
+            'the empty contract',
           );
           expect(refFilesAbsent(appRefsDir(ctx.testDir), 'staging')).toBe(true);
         });

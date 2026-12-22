@@ -2,7 +2,7 @@
  * `migrate` with an all-external contract space (the Supabase shape):
  * the space pins a head ref but ships zero migration packages, so there
  * is nothing to author and nothing to replay — migrate must advance the
- * space's marker to its head declaratively (mirroring the db-init
+ * space's signature to its head declaratively (mirroring the db-init
  * aggregate planner) instead of demanding an authored graph.
  *
  * The first journey also locks AC8 of the contract-snapshot-store dedup:
@@ -10,7 +10,7 @@
  * `migrations/snapshots/<hex>/contract.json` for the external space's
  * head hash instead of a per-space `migrations/<space-id>/contract.json`
  * sibling, and the subsequent `migrate` — which must resolve the head
- * contract to verify/advance the marker — only succeeds by reading it
+ * contract to verify/advance the signature — only succeeds by reading it
  * back through that same store entry (the aggregate loader has no other
  * source for an extension space's contract under the new layout).
  *
@@ -97,7 +97,7 @@ function runMigrate(project: Project, args: readonly string[]): Promise<EngineRu
 withTempDir(({ createTempDir }) => {
   describe('migrate with an all-external contract space (e2e)', () => {
     it(
-      'a fresh database migrates: app ops apply and the external space marker advances to its head',
+      'a fresh database migrates: app ops apply and the external space signature advances to its head',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -135,16 +135,16 @@ withTempDir(({ createTempDir }) => {
 
           // The aggregate loader must resolve the external space's head
           // contract through that same store entry: `migrate` verifies
-          // and advances the marker against it below, with no other
+          // and advances the signature against it below, with no other
           // contract source available under the new layout.
           const apply = await runMigrate(project, ['--json']);
           expect(apply.exitCode, `migrate failed:\n${apply.stderr}`).toBe(0);
-          expect(apply.presented?.data).toMatchObject({ ok: true });
+          expect(apply.presented?.data).toMatchObject({ mode: 'apply' });
 
-          // The external space's marker advanced to its head ref with zero DDL.
+          // The external space's signature advanced to its head ref with zero DDL.
           await withClient(connectionString, async (client) => {
             const result = await client.query(
-              'SELECT core_hash FROM prisma_contract.marker WHERE space = $1',
+              'SELECT core_hash FROM prisma.signatures WHERE space = $1',
               [TEST_EXTERNAL_SPACE_ID],
             );
             expect(result.rows.length).toBe(1);
@@ -154,10 +154,7 @@ withTempDir(({ createTempDir }) => {
           // Idempotency: a second run reports up to date and succeeds.
           const second = await runMigrate(project, ['--json']);
           expect(second.exitCode).toBe(0);
-          expect(second.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('Already up to date'),
-          });
+          expect(second.presented?.data).toMatchObject({ mode: 'apply', migrations: [] });
         });
       },
       timeouts.spinUpPpgDev * 2,
@@ -180,37 +177,26 @@ withTempDir(({ createTempDir }) => {
           const failed = await runMigrate(project, ['--json']);
           expect(failed.exitCode).not.toBe(0);
 
-          const terminal = failed.json.at(-1);
-          const envelope =
-            terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+          const envelope = failed.envelope;
           expect(envelope).toMatchObject({
             ok: false,
             error: { meta: { kind: 'neverPlanned', spaceId: 'app' } },
           });
-          // The remediation must not prescribe a hash the planner cannot
-          // resolve (an empty graph has no nodes to resolve hashes against),
-          // and its first two run-command actions must be exactly the
-          // plan-then-apply commands asserted here — if the presented actions
-          // drift, this parse-and-execute round fails rather than silently
-          // running hard-coded commands.
-          const remediationCommands = (envelope?.nextActions ?? [])
-            .filter((action) => action.kind === 'run-command')
-            .map((action) => action.command)
-            .slice(0, 2);
-          for (const command of remediationCommands) {
-            expect(command).not.toMatch(/--to [0-9a-f]{64}/);
-          }
-          expect(remediationCommands).toEqual([
-            'prisma-test migration plan --name <slug>',
-            'prisma-test db migrate',
-          ]);
-
-          // Execute the presented remediation: derive each command's argv from
-          // the action text itself, substituting the <slug> placeholder.
-          const [planCommand, migrateCommand] = remediationCommands;
+          // The database has no contract signature, so the plan from `@empty` is a choice: it runs on an empty
+          // database, and the reason names `db sign` for one that already has tables. This database
+          // is empty, so the commands in the two choices run as printed.
+          const [planChoice, applyChoice] = (envelope?.nextActions ?? []).map((action) =>
+            action.kind === 'user-choice' ? action.label : '',
+          );
+          expect(planChoice).toBe(
+            'Plan the missing edge with `prisma-test migration plan --from @empty`. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`, then plan from there.',
+          );
+          expect(applyChoice).toBe('Then run `prisma-test db migrate`');
+          const [planCommand, migrateCommand] = [planChoice, applyChoice].map(
+            (label) => /`(prisma-test [^`]*)`/.exec(label ?? '')?.[1],
+          );
           const planArgs = (planCommand ?? '')
             .replace(/^prisma-test migration plan\s*/, '')
-            .replaceAll('<slug>', 'initial')
             .split(/\s+/)
             .filter((arg) => arg.length > 0);
           const plan = await runMigrationPlan(project, [...planArgs, '--no-color']);
@@ -222,7 +208,7 @@ withTempDir(({ createTempDir }) => {
             .filter((arg) => arg.length > 0);
           const apply = await runMigrate(project, [...migrateArgs, '--json']);
           expect(apply.exitCode).toBe(0);
-          expect(apply.presented?.data).toMatchObject({ ok: true });
+          expect(apply.presented?.data).toMatchObject({ mode: 'apply' });
         });
       },
       timeouts.spinUpPpgDev * 2,

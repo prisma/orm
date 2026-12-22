@@ -4,15 +4,13 @@ import {
   valueObjectAt,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
-import {
-  fieldStatementText,
-  type MigrationPlannerConflict,
-} from '@internal/framework-components/control';
+import { fieldStatementText } from '@internal/framework-components/control';
+import { modelCoordinates } from './mongo-model-coordinates';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   embeddedModelReason,
   type ModelMatchInput,
   modelAt,
-  modelCoordinates,
   originFieldOf,
   originModelOf,
 } from './mongo-statement-planning';
@@ -22,8 +20,8 @@ type AnyField = ContractField | ContractValueObjectField;
 const NOT_A_STATEMENT =
   'No statement (--rename, --delete, --convert, --backfill) covers this change, so the plan does not rewrite the documents. Write a dataTransform in migration.ts, before the validator change, that rewrites them to fit; until they fit, the validator change checks the documents and fails the apply. With db update, plan the change with migration plan instead.';
 
-function warning(summary: string): MigrationPlannerConflict {
-  return { kind: 'documentsNotRewritten', summary, why: NOT_A_STATEMENT };
+function warning(summary: string): MongoPlannerConflict {
+  return { kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN', summary, why: NOT_A_STATEMENT };
 }
 
 function typeKey(field: AnyField): string {
@@ -95,7 +93,7 @@ function embeddedModelChanges(
  */
 export function documentsNotRewrittenWarnings(
   input: ModelMatchInput,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   const modelFields = modelCoordinates(input.contract).flatMap((model) => {
     const after = modelAt(input.contract, model);
     const origin = originModelOf(model, input);
@@ -103,11 +101,11 @@ export function documentsNotRewrittenWarnings(
     if (after === undefined || before === undefined) return [];
     if (embeddedModelReason(input.contract, model) !== undefined) {
       const fieldName = (field: string) => fieldStatementText(input.contract, { ...model, field });
-      const originField = (field: string) => originFieldOf({ ...model, field }, input.statements);
+      const originField = (field: string) => originFieldOf({ ...model, field }, input.fieldRenames);
       return embeddedModelChanges(fieldName, originField, model.model, before, after).map(warning);
     }
     return Object.entries(after.fields).flatMap(([field, definition]) => {
-      const originField = originFieldOf({ ...model, field }, input.statements);
+      const originField = originFieldOf({ ...model, field }, input.fieldRenames);
       if (!Object.hasOwn(before.fields, originField)) return [];
       const previous = before.fields[originField];
       const change =

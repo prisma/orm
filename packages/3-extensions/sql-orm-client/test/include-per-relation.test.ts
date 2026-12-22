@@ -143,6 +143,19 @@ describe('a read with includes, one query per relation', () => {
     expect(rows[0]?.author).not.toBe(rows[1]?.author);
   });
 
+  it('reads each include of one relation apart when their combine() branches have the same name', async () => {
+    const { collection, runtime } = createCollectionFor('User', perRelationContract);
+    runtime.setNextResults([[{ id: 1 }], [{ __prisma_parent_key_0: 1, id: 10, title: 'A' }]]);
+
+    const rows = await collection
+      .select('id')
+      .include('posts', (posts) => posts.combine({ recent: posts.select('title') }))
+      .include('posts', (posts) => posts.combine({ recent: posts.select('title').limit(0) }))
+      .all();
+
+    expect(rows).toEqual([{ id: 1, posts: { recent: [] } }]);
+  });
+
   it('sends no child statement when there is no parent row', async () => {
     const { collection, runtime } = createCollectionFor('User', perRelationContract);
     runtime.setNextResults([[]]);
@@ -188,15 +201,13 @@ describe('a read with includes, one query per relation', () => {
     const context = buildTestContextFromContract(
       defineContractWithTables({ Author: AuthorWithNotes, Note }, []),
     );
-    const sql = context.contract.capabilities['sql'] ?? {};
     const perRelation = {
       ...context,
       contract: {
         ...context.contract,
-        capabilities: {
-          ...context.contract.capabilities,
-          sql: { ...sql, outerReferencesInDerivedTables: false },
-        },
+        requiredCapabilities: context.contract.requiredCapabilities.filter(
+          (key) => key !== 'db.outerReferencesInDerivedTables',
+        ),
       },
     };
     const runtime = createMockRuntime();

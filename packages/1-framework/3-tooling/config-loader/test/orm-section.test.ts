@@ -240,6 +240,30 @@ describe('the orm section', () => {
     expect(fields(validRaw({ contract: { source: source({ grammar: 'prisma-8' }) } }))).toEqual([]);
   });
 
+  it('reports capability mixins that are not a name, keys and a description', () => {
+    const source = (capabilityMixins: unknown) => ({
+      format: 'psl',
+      load: () => ({}),
+      capabilityMixins,
+    });
+    const postgres17 = { name: 'postgres17', keys: ['db.returning'], description: 'PostgreSQL 17' };
+
+    expect(fields(validRaw({ contract: { source: source([postgres17]) } }))).toEqual([]);
+    expect(fields(validRaw({ contract: { source: source([]) } }))).toEqual([]);
+    expect(fields(validRaw({ contract: { source: source(postgres17) } }))).toEqual([
+      'contract.source.capabilityMixins',
+    ]);
+    expect(
+      fields(validRaw({ contract: { source: source([{ ...postgres17, keys: [1] }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.keys.0']);
+    expect(
+      fields(validRaw({ contract: { source: source([{ name: 'postgres17', keys: [] }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.description']);
+    expect(
+      fields(validRaw({ contract: { source: source([{ ...postgres17, keyword: 'model' }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.keyword']);
+  });
+
   it('reports migrations and formatter problems', () => {
     expect(fields(validRaw({ migrations: { dir: 42 } }))).toEqual(['migrations.dir']);
     expect(fields(validRaw({ formatter: { indent: 0, newline: 'CR' } }))).toEqual([
@@ -248,6 +272,50 @@ describe('the orm section', () => {
     ]);
     expect(fields(validRaw({ formatter: { indent: 'tab', newline: 'LF' } }))).toEqual([]);
   });
+
+  it.each([true, false])('keeps db.ledgerContracts: %s', (ledgerContracts) => {
+    const raw = validRaw({ db: { ledgerContracts } });
+
+    const result = validateOrmSection(raw, provenanceFor(raw));
+
+    expect(result.ok && result.value.db).toEqual({ ledgerContracts });
+  });
+
+  it.each(['yes', 1, null])(
+    'refuses db.ledgerContracts: %j, naming its path',
+    (ledgerContracts) => {
+      const raw = validRaw({ db: { ledgerContracts } });
+
+      const result = validateOrmSection(raw, provenanceFor(raw));
+
+      expect(
+        result.ok
+          ? []
+          : result.diagnostics.map((diagnostic) => ({
+              code: diagnostic.code,
+              field: diagnostic.meta?.['field'],
+            })),
+      ).toEqual([{ code: 'CLI.CONFIG_FIELD_INVALID', field: 'db.ledgerContracts' }]);
+    },
+  );
+
+  it.each(['storeContracts', 'ledgerContract'])(
+    'refuses an unknown key db.%s, so a renamed or misspelled setting is not ignored',
+    (key) => {
+      const raw = validRaw({ db: { [key]: false } });
+
+      const result = validateOrmSection(raw, provenanceFor(raw));
+
+      expect(
+        result.ok
+          ? []
+          : result.diagnostics.map((diagnostic) => ({
+              code: diagnostic.code,
+              field: diagnostic.meta?.['field'],
+            })),
+      ).toEqual([{ code: 'CLI.CONFIG_FIELD_INVALID', field: `db.${key}` }]);
+    },
+  );
 
   it('keeps every descriptor and the connection as the config file built them', () => {
     class Serializer {

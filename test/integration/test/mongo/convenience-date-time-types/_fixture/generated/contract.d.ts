@@ -17,11 +17,11 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'96fd4bea8254db05228455df843c892dfe9edebe4b8da75dbc8a13fb6f81dc21'>;
+  StorageHashBase<'57609209acc317784c5460b8f8ec8b8f78079cdb4c22052338bcc4841742a36b'>;
 export type ExecutionHash =
-  ExecutionHashBase<'8deb7ec3cb9817982f0cb7af74d7d54b0d127c6ae0c4e6d47fcfc074b31c0d66'>;
+  ExecutionHashBase<'49b17a8997b247e62af7473a68657ce5afc00086da229149a6119a02b1a63c67'>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -47,29 +47,29 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Order = {
-    closesAt: FieldOutputTypes['__unbound__']['Order']['closesAt'];
-    createdAt: FieldOutputTypes['__unbound__']['Order']['createdAt'];
-    createdAtS: FieldOutputTypes['__unbound__']['Order']['createdAtS'];
-    createdAtT: FieldOutputTypes['__unbound__']['Order']['createdAtT'];
-    createdAtTime: FieldOutputTypes['__unbound__']['Order']['createdAtTime'];
-    createdAtTimeT: FieldOutputTypes['__unbound__']['Order']['createdAtTimeT'];
-    createdOn: FieldOutputTypes['__unbound__']['Order']['createdOn'];
-    createdOnT: FieldOutputTypes['__unbound__']['Order']['createdOnT'];
-    deliverBy: FieldOutputTypes['__unbound__']['Order']['deliverBy'];
-    id: FieldOutputTypes['__unbound__']['Order']['id'];
-    label: FieldOutputTypes['__unbound__']['Order']['label'];
-    lasts: FieldOutputTypes['__unbound__']['Order']['lasts'];
-    opensAt: FieldOutputTypes['__unbound__']['Order']['opensAt'];
-    paidAt: FieldOutputTypes['__unbound__']['Order']['paidAt'];
-    settledAt: FieldOutputTypes['__unbound__']['Order']['settledAt'];
-    shipBy: FieldOutputTypes['__unbound__']['Order']['shipBy'];
-    shippedAt: FieldOutputTypes['__unbound__']['Order']['shippedAt'];
+    closesAt: FieldOutputTypes['unbound']['Order']['closesAt'];
+    createdAt: FieldOutputTypes['unbound']['Order']['createdAt'];
+    createdAtS: FieldOutputTypes['unbound']['Order']['createdAtS'];
+    createdAtT: FieldOutputTypes['unbound']['Order']['createdAtT'];
+    createdAtTime: FieldOutputTypes['unbound']['Order']['createdAtTime'];
+    createdAtTimeT: FieldOutputTypes['unbound']['Order']['createdAtTimeT'];
+    createdOn: FieldOutputTypes['unbound']['Order']['createdOn'];
+    createdOnT: FieldOutputTypes['unbound']['Order']['createdOnT'];
+    deliverBy: FieldOutputTypes['unbound']['Order']['deliverBy'];
+    id: FieldOutputTypes['unbound']['Order']['id'];
+    label: FieldOutputTypes['unbound']['Order']['label'];
+    lasts: FieldOutputTypes['unbound']['Order']['lasts'];
+    opensAt: FieldOutputTypes['unbound']['Order']['opensAt'];
+    paidAt: FieldOutputTypes['unbound']['Order']['paidAt'];
+    settledAt: FieldOutputTypes['unbound']['Order']['settledAt'];
+    shipBy: FieldOutputTypes['unbound']['Order']['shipBy'];
+    shippedAt: FieldOutputTypes['unbound']['Order']['shippedAt'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Order: Models.unbound_Order;
   };
 };
@@ -79,8 +79,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -145,11 +145,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly orders: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Order' };
+    readonly orders: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Order' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Order: {
             readonly fields: {
@@ -277,7 +277,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly execution: {
     readonly executionHash: ExecutionHash;
@@ -288,7 +288,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdAt';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -296,7 +296,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdAtS';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -304,7 +304,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdAtT';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -312,7 +312,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdAtTime';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -320,7 +320,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdAtTimeT';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -328,7 +328,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdOn';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -336,7 +336,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'orders';
             readonly field: 'createdOnT';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
       ];

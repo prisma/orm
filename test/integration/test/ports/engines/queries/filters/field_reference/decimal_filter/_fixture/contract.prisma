@@ -2,7 +2,7 @@
 
 model TestModel {
   id   Int      @id
-  dec  Decimal?
-  dec2 Decimal?
+  dec  Decimal(as: string)?
+  dec2 Decimal(as: string)?
   @@map("testModel")
 }

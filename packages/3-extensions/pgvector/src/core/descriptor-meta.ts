@@ -1,61 +1,11 @@
-import {
-  buildOperation,
-  type CodecExpression,
-  codecOf,
-  type Expression,
-  toExpr,
-} from '@internal/sql-relational-core/expression';
 import type { CodecTypes, ParameterizedOutputTypesForTypeParams } from '../types/codec-types';
-import type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';
+import type { QueryOperationTypesForCodecs } from '../types/operation-types';
+import { pgvectorAggregateDescriptors } from './aggregates';
 import { pgvectorAuthoringTypes } from './authoring';
 import { pgvectorDataTypes } from './data-types';
+import { pgvectorIndexTypes } from './index-types';
 import { moduleBase } from './module-base';
 import { pgvectorCodecRegistry } from './registry';
-
-const pgvectorTypeId = 'pg/vector@1' as const;
-
-type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
-
-export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
-  return {
-    cosineDistance: {
-      self: { codecId: pgvectorTypeId },
-      impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }> => {
-        const selfCodec = codecOf(self);
-        return buildOperation({
-          method: 'cosineDistance',
-          args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-          returns: { codecId: 'pg/float8@1', nullable: false },
-          lowering: {
-            targetFamily: 'sql',
-            template: '{{self}} <=> {{arg0}}',
-          },
-        });
-      },
-    },
-    cosineSimilarity: {
-      self: { codecId: pgvectorTypeId },
-      impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }> => {
-        const selfCodec = codecOf(self);
-        return buildOperation({
-          method: 'cosineSimilarity',
-          args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-          returns: { codecId: 'pg/float8@1', nullable: false },
-          lowering: {
-            targetFamily: 'sql',
-            template: '1 - ({{self}} <=> {{arg0}})',
-          },
-        });
-      },
-    },
-  };
-}
 
 const pgvectorPackMetaBase = {
   kind: 'extension',
@@ -63,16 +13,13 @@ const pgvectorPackMetaBase = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {
-    postgres: {
-      'pgvector.cosine': true,
-    },
-  },
   authoring: {
     type: pgvectorAuthoringTypes,
   },
   dataTypes: pgvectorDataTypes,
+  indexTypes: pgvectorIndexTypes,
   types: {
+    aggregateDescriptors: pgvectorAggregateDescriptors,
     codecTypes: {
       codecDescriptors: Array.from(pgvectorCodecRegistry.values()),
       import: {

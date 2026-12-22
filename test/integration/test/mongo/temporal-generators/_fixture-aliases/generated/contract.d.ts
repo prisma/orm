@@ -17,11 +17,11 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c853aa073f634e1d93c3cdd9345fefffc56fc7831408e4a235d4d736f3072556'>;
+  StorageHashBase<'81d782e6ff98a21e4606026e3d9fc284ffb6be9aebf03891e1c206215b9053bc'>;
 export type ExecutionHash =
-  ExecutionHashBase<'e8239036f6cb865ced1dd705357afa61b24163916d13b20573a8063b7f1b624d'>;
+  ExecutionHashBase<'c58b70dd7e35448674d8035e45b856b8ac9bf318b0b7c65c39b8199634d38795'>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -47,49 +47,49 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Click = {
-    createdAt: FieldOutputTypes['__unbound__']['Event']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
+    createdAt: FieldOutputTypes['unbound']['Event']['createdAt'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
     kind: 'click';
-    url: FieldOutputTypes['__unbound__']['Click']['url'];
+    url: FieldOutputTypes['unbound']['Click']['url'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Counter = {
-    factor: FieldOutputTypes['__unbound__']['Counter']['factor'];
-    hits: FieldOutputTypes['__unbound__']['Counter']['hits'];
-    id: FieldOutputTypes['__unbound__']['Counter']['id'];
-    key: FieldOutputTypes['__unbound__']['Counter']['key'];
-    label: FieldOutputTypes['__unbound__']['Counter']['label'];
-    scores: FieldOutputTypes['__unbound__']['Counter']['scores'];
-    tags: FieldOutputTypes['__unbound__']['Counter']['tags'];
-    updatedAt: FieldOutputTypes['__unbound__']['Counter']['updatedAt'];
+    factor: FieldOutputTypes['unbound']['Counter']['factor'];
+    hits: FieldOutputTypes['unbound']['Counter']['hits'];
+    id: FieldOutputTypes['unbound']['Counter']['id'];
+    key: FieldOutputTypes['unbound']['Counter']['key'];
+    label: FieldOutputTypes['unbound']['Counter']['label'];
+    scores: FieldOutputTypes['unbound']['Counter']['scores'];
+    tags: FieldOutputTypes['unbound']['Counter']['tags'];
+    updatedAt: FieldOutputTypes['unbound']['Counter']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Event = {
-    createdAt: FieldOutputTypes['__unbound__']['Event']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
+    createdAt: FieldOutputTypes['unbound']['Event']['createdAt'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
     kind: 'click' | 'view';
     readonly [RelationKeys]?: never;
   };
   export type unbound_Post = {
-    createdAt: FieldOutputTypes['__unbound__']['Post']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['Post']['id'];
-    title: FieldOutputTypes['__unbound__']['Post']['title'];
-    touchedAt: FieldOutputTypes['__unbound__']['Post']['touchedAt'];
-    updatedAt: FieldOutputTypes['__unbound__']['Post']['updatedAt'];
+    createdAt: FieldOutputTypes['unbound']['Post']['createdAt'];
+    id: FieldOutputTypes['unbound']['Post']['id'];
+    title: FieldOutputTypes['unbound']['Post']['title'];
+    touchedAt: FieldOutputTypes['unbound']['Post']['touchedAt'];
+    updatedAt: FieldOutputTypes['unbound']['Post']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_View = {
-    createdAt: FieldOutputTypes['__unbound__']['Event']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
+    createdAt: FieldOutputTypes['unbound']['Event']['createdAt'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
     kind: 'view';
-    path: FieldOutputTypes['__unbound__']['View']['path'];
+    path: FieldOutputTypes['unbound']['View']['path'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_AnyEvent = unbound_Click | unbound_View;
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Click: Models.unbound_Click;
     Counter: Models.unbound_Counter;
     Event: Models.unbound_Event;
@@ -104,8 +104,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -222,16 +222,13 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly counters: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Counter';
-    };
-    readonly events: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Event' };
-    readonly posts: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
+    readonly counters: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
+    readonly events: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
+    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Click: {
             readonly fields: {
@@ -245,10 +242,7 @@ type ContractBase = Omit<
               readonly collection: 'events';
               readonly fields: { readonly url: { readonly field: 'url' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Event';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
           };
           readonly Counter: {
             readonly fields: {
@@ -329,11 +323,11 @@ type ContractBase = Omit<
             readonly discriminator: { readonly field: 'kind' };
             readonly variants: {
               readonly click: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'Click';
               };
               readonly view: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'View';
               };
             };
@@ -385,16 +379,13 @@ type ContractBase = Omit<
               readonly collection: 'events';
               readonly fields: { readonly path: { readonly field: 'path' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Event';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
           };
         };
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly execution: {
     readonly executionHash: ExecutionHash;
@@ -406,7 +397,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'counters';
             readonly field: 'updatedAt';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -414,7 +405,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'events';
             readonly field: 'createdAt';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -422,7 +413,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'posts';
             readonly field: 'createdAt';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -430,7 +421,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'posts';
             readonly field: 'touchedAt';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
         {
@@ -439,7 +430,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'posts';
             readonly field: 'updated_at';
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
           };
         },
       ];

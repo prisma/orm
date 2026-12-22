@@ -14,8 +14,9 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
 import { hasPslInterpreter } from '@internal/psl-parser/interpret';
+import { jsonValue } from '@internal/psl-parser/test';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mongoContract } from '../src/exports/provider';
@@ -94,7 +95,7 @@ const enumBlockDescriptor = {
 function createMongoTestContext(overrides?: Partial<ContractSourceContext>): ContractSourceContext {
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     dataTypes: mongoDataTypeSupport,
     authoringContributions: {
@@ -113,7 +114,6 @@ function createMongoTestContext(overrides?: Partial<ContractSourceContext>): Con
     },
     generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: {},
     ...overrides,
   };
 }
@@ -188,7 +188,7 @@ model User {
       target: 'mongo',
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               User: expect.any(Object),
             },
@@ -455,7 +455,7 @@ model User {
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      const models = result.value.domain.namespaces['__unbound__']?.models ?? {};
+      const models = result.value.domain.namespaces['unbound']?.models ?? {};
       expect(Object.keys(models).sort()).toEqual(['Post', 'User']);
     });
 

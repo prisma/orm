@@ -9,7 +9,7 @@ export function isGraphNode(hash: string, graph: MigrationGraph): boolean {
   return graph.nodes.has(hash);
 }
 
-/** True when a marker hash is in a space's history: a graph node, or the head of a space that has no migrations. */
+/** True when a signature hash is in a space's history: a graph node, or the head of a space that has no migrations. */
 export function isInSpaceHistory(
   hash: string,
   space: { readonly graph: MigrationGraph; readonly headHash: string | undefined },

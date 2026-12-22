@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { MongoContractSerializerBase } from '@internal/family-mongo/ir';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type MongoCollectionInput,
   type MongoContract,
@@ -43,7 +43,7 @@ export class MongoTargetContractSerializer extends MongoContractSerializerBase<M
     return { ...rest, storage: targetStorage };
   }
 
-  override serializeContract(contract: MongoTargetContract): JsonObject {
+  protected override printContractV1(contract: MongoTargetContract): JsonObject {
     const { storage, ...rest } = contract;
     const namespacesJson: Record<string, JsonObject> = {};
     for (const [nsId, ns] of Object.entries(storage.namespaces)) {

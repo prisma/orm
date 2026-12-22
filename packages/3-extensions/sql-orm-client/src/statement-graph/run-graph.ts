@@ -4,6 +4,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable } from '../collection-contract';
 import {
   consumeCollectionRows,
@@ -12,15 +13,17 @@ import {
 } from '../collection-dispatch';
 import { mapResultRows, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
-import { returningProjection } from '../mutation-statements';
+import { projectTableColumns, returningProjection } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
+import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
 import type { Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
 import { StatementNode } from './statement-node';
+import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
 type Collected = readonly (readonly StorageRow[] | SqlStatementStats)[];
@@ -61,12 +64,18 @@ export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlState
 
 function returnCallerColumns(graph: Graph, callerRows: DescribeCollectionRowsOptions): void {
   const { context, modelName, state } = callerRows;
-  const columns = returningProjection(
-    context.contract,
-    modelName,
-    state.tables.root,
-    state.selectedFields,
-  );
+  const { contract } = context;
+  const { root } = state.tables;
+  const { namespaceId, tableName } = root.storage;
+  const rootColumns = storageTableForContract(contract, namespaceId, tableName).columns;
+  const columns =
+    state.selectedFields === undefined
+      ? returningProjection(contract, modelName, root, undefined)
+      : projectTableColumns(
+          contract,
+          root,
+          state.selectedFields.filter((column) => Object.hasOwn(rootColumns, column)),
+        );
   for (const [id, node] of graph.nodes()) {
     if (id === graph.result && node instanceof StatementNode) {
       graph.replace(id, node.withReturning(columns));
@@ -81,6 +90,10 @@ async function runAllNodes<Row>(
 ): Promise<Outcome<Row>> {
   checkNodes(graph, ctx);
   const { runtime } = ctx;
+  const check = graph.nodes().find(([, node]) => node instanceof WrittenRowCheck)?.[1];
+  if (check instanceof WrittenRowCheck && runtime.transaction === undefined) {
+    throw check.refusals.noTransaction();
+  }
   if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
     return runtime.transaction(
       (tx) => runNodesInOrder<Row>(graph, ctx, tx, callerRows),
@@ -168,18 +181,19 @@ function shapeRows<Row>(
 ): AsyncIterableResult<Row> {
   const { context, namespaceId, modelName, state } = callerRows;
   const { contract } = context;
+  const read = rowsReadAt(graph, id);
   if (loadsIncludesPerRelation(contract, state.includes)) {
     return consumeRowsWithAttachedIncludes<Row>(
       callerRows,
       storageRows,
-      hiddenColumnsOf(graph, id, state),
+      hiddenColumnsOf(graph, read, state),
     );
   }
   const { tableName } = state.tables.root.storage;
   const selected =
     state.selectedFields ?? getColumnsReadOnTable(contract, namespaceId, modelName, tableName);
   const hiddenColumns = graph
-    .columnsReadFrom(id)
+    .columnsReadFrom(read)
     .map((column) => column.alias)
     .filter((column) => !selected.includes(column));
 
@@ -187,6 +201,21 @@ function shapeRows<Row>(
     stripHiddenMappedFields(contract, namespaceId, modelName, row, hiddenColumns);
     return blindCast<Row, 'the row the read code shaped is the row the caller selected'>(row);
   });
+}
+
+/** The node whose rows reach `id`: followed through every node that passes on the rows of one input. */
+function rowsReadAt(graph: Graph, id: NodeId): NodeId {
+  const slot = graph.nodeAt(id)?.passesRowsOf;
+  if (slot === undefined) {
+    return id;
+  }
+  const [edge, ...others] = [graph.inputsOf(id)[slot] ?? []].flat();
+  if (edge === undefined || others.length > 0) {
+    throw new InvariantError(
+      `node ${id} passes on the rows of slot "${slot}", which holds no single edge`,
+    );
+  }
+  return rowsReadAt(graph, edge.from);
 }
 
 function statementNodes(graph: Graph): readonly (readonly [NodeId, Node])[] {

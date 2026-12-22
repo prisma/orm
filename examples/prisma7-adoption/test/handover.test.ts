@@ -118,11 +118,11 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const migrate = async () => {
             const result = await v8('db', 'migrate', '--advance-ref', 'db');
             expect(result).toMatchObject({
-              ok: true,
-              migrationsApplied: 1,
-              markerHash: storageHash(dir),
+              mode: 'apply',
+              signature: { storageHash: storageHash(dir) },
               advancedRef: { name: 'db', hash: storageHash(dir) },
             });
+            expect(result['migrations']).toHaveLength(1);
             expect(dbRefHash(dir)).toBe(storageHash(dir));
           };
 
@@ -134,7 +134,10 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
               '--json',
             ]);
             expect(strict.status, strict.output).toBe(0);
-            expect(resultEnvelope(strict.output).result).toMatchObject({ ok: true, unclaimed: [] });
+            expect(resultEnvelope(strict.output).result).toMatchObject({
+              outcome: 'match',
+              unclaimed: [],
+            });
             await verifyHasNoFindings(dir, connectionString);
             expect(
               await v7(
@@ -166,10 +169,11 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const additiveHash = storageHash(dir);
           const additivePlan = await v8('migration', 'plan', '--name', 'add-comments');
           expect(additivePlan).toMatchObject({ from: signedHash, to: additiveHash });
-          const baseline = readBundle(dir, String(additivePlan['baselineDir']));
+          const baseline = readBundle(dir, String(additivePlan['baselinePath']));
           expect(baseline).toMatchObject({ from: null, to: signedHash });
           expect(operationClasses(baseline)).toEqual([
             ['schema.public', 'additive'],
+            ['extension.citext', 'additive'],
             ['createNativeEnumType.Role', 'additive'],
             ['table.Post', 'additive'],
             ['table.Tag', 'additive'],
@@ -179,15 +183,15 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             ['index.User.User_email_key', 'additive'],
             ['index._PostToTag._PostToTag_B_index', 'additive'],
             ['foreignKey.Post.Post_authorId_fkey', 'additive'],
-            ['foreignKey._PostToTag._PostToTag_A_fkey', 'additive'],
             ['foreignKey._PostToTag._PostToTag_B_fkey', 'additive'],
+            ['foreignKey._PostToTag._PostToTag_A_fkey', 'additive'],
           ]);
           expect(renderedSql(baseline)).toContain('CONSTRAINT "_PostToTag_AB_pkey" PRIMARY KEY');
-          const bundleNames = [additivePlan['baselineDir'], additivePlan['dir']].map((bundleDir) =>
-            basename(String(bundleDir)),
+          const bundleNames = [additivePlan['baselinePath'], additivePlan['path']].map(
+            (bundleDir) => basename(String(bundleDir)),
           );
           expect([...bundleNames].sort()).toEqual(bundleNames);
-          const additive = readBundle(dir, String(additivePlan['dir']));
+          const additive = readBundle(dir, String(additivePlan['path']));
           expect(additive).toMatchObject({ from: signedHash, to: additiveHash });
           expect(operationClasses(additive)).toEqual([
             ['table.Comment', 'additive'],
@@ -255,8 +259,8 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             'User.bio',
           );
           expect(destructivePlan).toMatchObject({ from: additiveHash, to: destructiveHash });
-          expect(destructivePlan['baselineDir']).toBeUndefined();
-          const destructive = readBundle(dir, String(destructivePlan['dir']));
+          expect(destructivePlan['baselinePath']).toBeUndefined();
+          const destructive = readBundle(dir, String(destructivePlan['path']));
           expect(destructive).toMatchObject({ from: additiveHash, to: destructiveHash });
           expect(operationClasses(destructive)).toEqual([
             ['dropDefault.Post.likes', 'widening'],
@@ -296,7 +300,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const sequenceHash = storageHash(dir);
           const sequencePlan = await v8('migration', 'plan', '--name', 'number-posts');
           expect(sequencePlan).toMatchObject({ from: destructiveHash, to: sequenceHash });
-          const sequenced = readBundle(dir, String(sequencePlan['dir']));
+          const sequenced = readBundle(dir, String(sequencePlan['path']));
           expect(sequenced).toMatchObject({ from: destructiveHash, to: sequenceHash });
           expect(operationClasses(sequenced)).toEqual(SEQUENCE_PLAN_OPERATIONS);
           expect(
@@ -329,7 +333,6 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             await v8('contract', 'emit');
             expect(storageHash(dir)).toBe(sequenceHash);
             expect(await v8('migration', 'plan', '--name', name)).toMatchObject({
-              ok: true,
               noOp: true,
               from: sequenceHash,
               to: sequenceHash,
@@ -345,7 +348,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const keyHash = storageHash(dir);
           const keyPlan = await v8('migration', 'plan', '--name', 'move-user-key');
           expect(keyPlan).toMatchObject({ from: sequenceHash, to: keyHash });
-          const keyed = readBundle(dir, String(keyPlan['dir']));
+          const keyed = readBundle(dir, String(keyPlan['path']));
           expect(operationClasses(keyed)).toEqual(KEY_PLAN_OPERATIONS);
           expect(renderedSql(keyed)).toBe(KEY_PLAN_SQL);
           await migrate();
@@ -360,11 +363,8 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             const replayed = resultEnvelope(
               await run(dir, freshUrl, 'prisma', ['db', 'migrate', '--json']),
             ).result;
-            expect(replayed).toMatchObject({
-              ok: true,
-              migrationsApplied: 6,
-              markerHash: keyHash,
-            });
+            expect(replayed).toMatchObject({ mode: 'apply', signature: { storageHash: keyHash } });
+            expect(replayed['migrations']).toHaveLength(5);
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),
             );
@@ -375,7 +375,10 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
               '--json',
             ]);
             expect(strict.status, strict.output).toBe(0);
-            expect(resultEnvelope(strict.output).result).toMatchObject({ ok: true, unclaimed: [] });
+            expect(resultEnvelope(strict.output).result).toMatchObject({
+              outcome: 'match',
+              unclaimed: [],
+            });
           });
           expect(dbRefHash(dir)).toBe(keyHash);
         });

@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -35,13 +36,13 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -60,8 +61,8 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -99,7 +100,7 @@ export function usersValidatorChange(properties: Record<string, Record<string, u
 }
 
 /**
- * Starts a MongoDB replica set for the file, empties the database and sets the marker before each
+ * Starts a MongoDB replica set for the file, empties the database and sets the signature before each
  * test, and returns the database and a function that runs operations against it.
  */
 export function useUsersDatabase(dbName: string) {
@@ -133,28 +134,38 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
-    await controlAdapter.initMarker(new MongoControlDriver(live(), connected()), 'app', {
+    await createPrismaCollections(live());
+    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
   });
 
-  async function run(operations: readonly AnyMongoMigrationOperation[], contract: MongoContract) {
+  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */
+  async function run(
+    operations: readonly AnyMongoMigrationOperation[],
+    contract: MongoContract,
+    directory?: { readonly dirName: string; readonly spaceId?: string },
+  ) {
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
       destination: { storageHash: 'dest' },
+      ...(directory?.spaceId === undefined ? {} : { spaceId: directory.spaceId }),
     };
     return new MongoMigrationRunner(
       controlAdapter.createRunnerDependencies(new MongoControlDriver(live(), connected())),
     ).execute({
       plan,
       migrationEdges: [
-        buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: 'origin',
-          destinationStorageHash: 'dest',
-          operationCount: operations.length,
-        }),
+        {
+          ...buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: 'origin',
+            destinationStorageHash: 'dest',
+            operationCount: operations.length,
+          }),
+          ...(directory === undefined ? {} : { dirName: directory.dirName }),
+        },
       ],
       destinationContract: contract,
       policy,

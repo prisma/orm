@@ -9,17 +9,21 @@ export {
   storageHashHex,
 } from '../control/contract-snapshot-layout';
 export type {
+  ContractStoreCapable,
   DiffSubjectGranularity,
   MigratableTargetDescriptor,
   OperationPreviewCapable,
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   PslSourceSettings,
   SchemaSubjectClassifierCapable,
   SchemaViewCapable,
+  SuppliedCapabilityList,
 } from '../control/control-capabilities';
 export {
+  hasContractStore,
   hasMigrations,
   hasOperationPreview,
   hasPslContractBuild,
@@ -89,24 +93,25 @@ export type {
   OperationPreviewStatement,
 } from '../control/control-operation-preview';
 export type {
-  EmitContractResult,
-  IntrospectSchemaResult,
-  MarkerHashes,
+  ContractSignatureHashes,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   OperationContext,
+  SignSpacesResult,
   SpaceDatabasePoliciesConflict,
-  SpaceMarkerConflict,
-  SpaceMarkerHashConflict,
-  SpaceSignature,
+  SpaceSignatureHashConflict,
+  SpaceSignConflict,
   SpaceSigned,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '../control/control-operation-results';
 export {
-  sameMarkerHashes,
-  VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  sameContractSignatureHashes,
   VERIFY_CODE_SCHEMA_FAILURE,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '../control/control-operation-results';
 export type {
@@ -123,37 +128,44 @@ export type {
   ContractSpaceHeadRef,
   MigrationPackage,
 } from '../control/control-spaces';
-export { APP_SPACE_ID } from '../control/control-spaces';
+export {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '../control/control-spaces';
 export type {
   AssembledAuthoringContributions,
   ControlStack,
   CreateControlStackInput,
-  HelperCodecInvariantInput,
 } from '../control/control-stack';
 export {
   assembleAuthoringContributions,
-  assembleControlMutationDefaults,
   assertUniqueCodecOwner,
-  buildExtensionLoadOrder,
   createControlStack,
-  enforceHelperCodecInvariants,
   extractCodecLookup,
-  extractCodecTypeImports,
-  extractComponentIds,
-  extractParameterizedOutputTypeImports,
-  extractQueryOperationTypeImports,
 } from '../control/control-stack';
+export type {
+  CapabilityFirstAvailable,
+  DatabaseCapabilitiesNotProvided,
+  DatabaseCapabilitiesNotProvidedFinding,
+  DatabaseVersion,
+} from '../control/database-capabilities-not-provided';
+export {
+  databaseCapabilitiesNotProvidedIssue,
+  databaseCapabilitiesNotProvidedText,
+} from '../control/database-capabilities-not-provided';
+export type { DatabaseConfigRecord } from '../control/database-config';
 export {
   ACCESS_WIDENING_LEVELS,
   type AccessWideningLevel,
   CHANGE_STRATEGIES,
   type ChangeStrategy,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATA_LOSS_LEVELS,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
-  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
+  type DatabasePoliciesComparison,
   type DatabasePolicyDifference,
   type DataLossLevel,
   DEFAULT_DATABASE_POLICIES,
@@ -163,13 +175,11 @@ export {
   databasePoliciesOf,
   databasePolicyDifferences,
   databasePolicyValueText,
-  type MarkerDatabasePoliciesComparison,
   movedDatabasePoliciesWhy,
   parseDeclaredDatabasePolicies,
   storedDatabasePolicies,
   withDeclaredDatabasePolicies,
 } from '../control/database-policies';
-export type { MarkerDestination, MarkerInsert } from '../control/marker-destination';
 export type {
   AppliedMigrationStatement,
   EnumValueCoordinate,
@@ -226,19 +236,24 @@ export {
   schemaIssuesWhy,
 } from '../control/runner-failure-why';
 export type {
+  DatabaseCapabilitiesNotProvidedExplanation,
   DiffableNode,
   ExpectationFailureReason,
-  MismatchCause,
   MismatchExplanation,
+  NodeMismatchExplanation,
   SchemaDiffIssue,
   SchemaNodeRef,
 } from '../control/schema-diff';
-export { diffSchemas, issueOutcome, SchemaDiff } from '../control/schema-diff';
+export { diffSchemas, issueOutcome } from '../control/schema-diff';
 export type {
   SchemaVerifier,
   SchemaVerifyOptions,
   SchemaVerifyResult,
 } from '../control/schema-verifier';
+export type {
+  ContractSignatureDestination,
+  ContractSignatureInsert,
+} from '../control/signature-destination';
 export type {
   VerificationStatus,
   VerifierIssueCategory,
@@ -258,10 +273,4 @@ export type {
   SourceSpan,
   TypedDefaultFunctionCall,
 } from '../shared/mutation-default-types';
-export {
-  describeTaggedLiteralFailure,
-  resolvePslBacktickEscapes,
-  resolveTemplateTagEscapes,
-  TAGGED_LITERAL_MAX_BYTES,
-} from '../shared/tagged-literal';
-export { timestampNowControlDescriptor } from '../shared/temporal-type-aliases';
+export { describeTaggedLiteralFailure } from '../shared/tagged-literal';

@@ -1,12 +1,12 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract as FrameworkContract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
 import mongoTargetPack from '@internal/target-mongo/pack';
@@ -36,7 +36,6 @@ const sourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 const serializeContract: SerializeContract = (contract) =>
@@ -45,11 +44,11 @@ const serializeContract: SerializeContract = (contract) =>
 async function emitNormalized(contract: FrameworkContract): Promise<Record<string, unknown>> {
   const familyInstance = mongoFamilyDescriptor.create(mongoStack);
   const normalized = familyInstance.deserializeContract(
-    enrichContract(contract, [mongoTargetDescriptor, mongoAdapter]),
+    serializeContract(enrichContract(contract, [mongoTargetDescriptor, mongoAdapter])),
   );
   const emitted = await emit(normalized, mongoStack, mongoFamilyDescriptor.emission, {
     serializeContract,
-    ...mongoContractCanonicalizationHooks,
+    normalizeStorage: normalizeMongoStorage,
   });
   return JSON.parse(emitted.contractJson) as Record<string, unknown>;
 }
@@ -111,6 +110,6 @@ describe('Mongo date generators from PSL and TS', () => {
     expectTypeOf<Refs['field']>().toEqualTypeOf<
       'createdAt' | 'touchedAt' | 'updatedAt' | 'updated_at'
     >();
-    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'__unbound__'>();
+    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'unbound'>();
   });
 });

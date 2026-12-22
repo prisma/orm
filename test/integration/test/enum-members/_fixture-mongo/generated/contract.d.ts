@@ -17,17 +17,17 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a1b0321002e1c9f39ec19cec93cad7bcbf5ebc6115b92224a536af55e8fb792c'>;
+  StorageHashBase<'f956e68d8e2c340ab9a91633a3d3ae4484b3bfe41569078cb818e0936b23a7c2'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
 type ParameterizedOutputTypeFunctions = MongoParameterizedOutputTypes;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Reading: {
         readonly double: { readonly output: 1.5 | 2.25; readonly input: 1.5 | 2.25 };
@@ -56,16 +56,16 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Reading = {
-    double: FieldOutputTypes['__unbound__']['Reading']['double'];
-    id: FieldOutputTypes['__unbound__']['Reading']['id'];
-    int32: FieldOutputTypes['__unbound__']['Reading']['int32'];
-    text: FieldOutputTypes['__unbound__']['Reading']['text'];
+    double: FieldOutputTypes['unbound']['Reading']['double'];
+    id: FieldOutputTypes['unbound']['Reading']['id'];
+    int32: FieldOutputTypes['unbound']['Reading']['int32'];
+    text: FieldOutputTypes['unbound']['Reading']['text'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Reading: Models.unbound_Reading;
   };
 };
@@ -75,8 +75,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -116,14 +116,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly readings: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Reading';
-    };
+    readonly readings: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Reading: {
             readonly fields: {
@@ -196,7 +193,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

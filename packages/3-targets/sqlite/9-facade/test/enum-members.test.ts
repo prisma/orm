@@ -1,5 +1,11 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract, enumType, member } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  enumType,
+  member,
+  sqlite3_38,
+  sqliteDriver,
+} from '../src/exports/contract-builder';
 import sqliteStatic from '../src/static/sqlite-static';
 
 const launch = '2024-01-01T00:00:00.000Z';
@@ -18,17 +24,20 @@ const When = enumType(
   member('Sunset', new Date(sunset)),
 );
 
-const contract = defineContract({ enums: { Level, When } }, ({ field, model, gen, type }) => ({
-  models: {
-    Reading: model('Reading', {
-      fields: {
-        id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
-        level: field.namedType(Level),
-        when: field.namedType(When),
-      },
-    }),
-  },
-}));
+const contract = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver], enums: { Level, When } },
+  ({ field, model, gen, type }) => ({
+    models: {
+      Reading: model('Reading', {
+        fields: {
+          id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
+          level: field.namedType(Level),
+          when: field.namedType(When),
+        },
+      }),
+    },
+  }),
+);
 
 const { enums } = sqliteStatic({ contract });
 

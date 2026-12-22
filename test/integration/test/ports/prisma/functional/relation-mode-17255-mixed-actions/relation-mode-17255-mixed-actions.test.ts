@@ -44,7 +44,7 @@ describe('ports/prisma/functional/relation-mode-17255-mixed-actions', () => {
         const bobCountBefore = await db.public.Bob.aggregate((a) => ({ n: a.count() }));
 
         // Upstream: main.update({ where:{id:'1'}, data:{ alice:{ disconnect:true } } }).
-        await db.public.Main.where({ id: '1' }).update({
+        await db.public.Main.where({ id: '1' }).updateFirst({
           alice: (a) => a.disconnect(),
         });
 

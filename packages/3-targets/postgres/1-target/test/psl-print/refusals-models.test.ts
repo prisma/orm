@@ -158,7 +158,7 @@ describe('models and relations', () => {
         on: { localFields: ['postId'], targetFields: ['id'] },
       },
     };
-    const expected = refusal({ model: 'Widget', field: 'user', space: 'supabase' });
+    const expected = refusal({ model: 'Widget', field: 'user', spaceId: 'supabase' });
     expect(postAndWidget({ relations })).toThrow(expected);
     expect(
       postAndWidget({
@@ -286,6 +286,13 @@ describe('one model name in two namespaces', () => {
 describe('variants', () => {
   const TYPE_COLUMN = TEXT_COLUMN;
 
+  /** The check the PSL source derives for `Epic.scope`, a required field stored in the base table. */
+  const EPIC_SCOPE_REQUIRED = {
+    name: 'Task_scope_required_e687cf1d',
+    prefix: 'Task_scope_required',
+    expression: `"type" NOT IN ('epic') OR "scope" IS NOT NULL`,
+  };
+
   function taskWithVariant(parts: {
     readonly variantTable: string;
     readonly variantColumns: Record<string, unknown>;
@@ -352,6 +359,7 @@ describe('variants', () => {
                     indexes: [],
                     foreignKeys: [],
                     primaryKey: { columns: ['id'] },
+                    ...(singleTable ? { checks: [EPIC_SCOPE_REQUIRED] } : {}),
                   },
                   ...(singleTable || crossNamespace ? {} : { [parts.variantTable]: variantTable }),
                 },

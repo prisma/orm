@@ -42,6 +42,19 @@ const rows = await db.query(plan);
 
 Run a plan that returns rows with `db.query(plan)`, and a write without `RETURNING` with `db.execute(plan)`, which resolves `{ affectedRows }`. Values go into the query as they are: there is no `param(...)` placeholder for ad-hoc queries. For a statement built once and run many times, use `db.prepare(...)`.
 
+A prepared statement can take a whole list as one parameter, for `in` and `notIn`. Declare it with `many`; one statement then serves every list length:
+
+```typescript
+const byEmail = await db.prepare(
+  { emails: { codecId: 'pg/text@1', many: { elementNullable: false } } },
+  (p) => db.sql.public.user.select('id', 'email').where((f, fns) => fns.in(f.email, p.emails)).build(),
+);
+const rows = await byEmail.query(db.runtime(), { emails: ['ada@example.com', 'grace@example.com'] });
+// SELECT "id" AS "id", "email" AS "email" FROM "public"."user" WHERE "user"."email" = ANY($1::text[])
+```
+
+The right operand of `fns.in` / `fns.notIn` can be any list expression of the left operand's codec: a list parameter, or a list column, as in `fns.in(p.tag, f.tags)` with `p.tag` a scalar parameter declared `{ tag: 'pg/text@1' }`. `fns.eq` / `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array. A list parameter needs `db.scalarList` in the contract's required capabilities. Only PostgreSQL provides it, so SQLite, MySQL and MariaDB have no list parameters. The [PostgreSQL client README](../../packages/3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules, and the [ORM client README](../../packages/3-extensions/sql-orm-client/README.md#prepared-row-descriptions) the ORM form `user.id.in(params.ids)`.
+
 ## Type Inference with `ResultType`
 
 **Pattern**: Use `ResultType<typeof plan>` to name the row type of a plan.
@@ -155,7 +168,7 @@ await db.transaction(async (tx) => {
 await db.transaction(async (tx) => {
   const product = await tx.orm.public.Product.where({ id: productId }).forUpdate().first();
   if (product !== null && product.stock > 0) {
-    await tx.orm.public.Product.where({ id: productId }).update({ stock: product.stock - 1 });
+    await tx.orm.public.Product.where({ id: productId }).updateFirst({ stock: product.stock - 1 });
   }
 });
 // ... WHERE "product"."id" = $1 LIMIT 1 FOR UPDATE OF "product"
@@ -185,9 +198,9 @@ Each method takes an optional object:
 - `skipLocked: true` renders `SKIP LOCKED`: locked rows are left out of the result. `nowait` and `skipLocked` exclude each other.
 - `of: ['c']` renders `OF "c"`: only the rows of the named tables or aliases are locked, when the select joins several. The names are the tables or aliases in scope, never schema-qualified.
 
-Each method and each option exists only when the adapter reports its capability (see [Capabilities](capabilities.md)). Postgres reports all of them; SQLite reports none, because SQLite has no row locks.
+Each method and each option exists only when the contract requires its capability (see [Capabilities](capabilities.md)). Every PostgreSQL version provides all of them. No MySQL, MariaDB or SQLite version provides any; SQLite has no row locks.
 
-The ORM client has the same four methods with `nowait` and `skipLocked`, but no `of`: it always renders `OF` the model's own table, so only the model's rows are locked, even when a polymorphic model joins its variant tables. Its methods therefore also need the `sql.lockOf` capability.
+The ORM client has the same four methods with `nowait` and `skipLocked`, but no `of`: it always renders `OF` the model's own table, so only the model's rows are locked, even when a polymorphic model joins its variant tables. Its methods therefore also need the `db.lockOf` capability.
 
 **What to know:**
 - A lock lasts until the transaction ends, so use it inside `db.transaction(...)`. Outside a transaction the lock is released as soon as the statement ends.
@@ -195,7 +208,7 @@ The ORM client has the same four methods with `nowait` and `skipLocked`, but no 
 - `skipLocked` with `limit` is the work-queue pattern. On a sharded target it can lock up to `limit` rows per shard.
 - Under `nowait` a locked row fails the statement with SQLSTATE `55P03`.
 - A lock is refused together with `distinct`, `distinctOn`, `groupBy`, `having`, or an aggregate or window function in the projection, because Postgres refuses those statements. A locked select cannot be used as a subquery.
-- On the ORM client, a lock is refused together with `include`, `groupBy`, `aggregate`, `distinct` or `distinctOn`, and a mutation terminal (`create`, `update`, `delete`, `upsert` and their variants) on a locked collection is refused, because a mutation already locks the rows it changes.
+- On the ORM client, a lock is refused together with `include`, `groupBy`, `aggregate`, `distinct` or `distinctOn`, and a mutation terminal (`create`, `updateFirst`, `deleteFirst`, `upsert` and their variants) on a locked collection is refused, because a mutation already locks the rows it changes.
 
 ## Summary
 

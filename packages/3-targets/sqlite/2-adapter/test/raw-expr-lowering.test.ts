@@ -15,18 +15,19 @@ import { renderLoweredSql } from '../src/core/adapter';
 import type { SqliteContract } from '../src/core/types';
 
 const contract = new SqlContractSerializer().deserializeContract({
+  formatVersion: 1,
   target: 'sqlite',
   targetFamily: 'sql',
   profileHash: 'raw-expr-test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {
     storageHash: 'raw-expr-core',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             user: {

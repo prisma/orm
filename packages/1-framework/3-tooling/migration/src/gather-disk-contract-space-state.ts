@@ -8,7 +8,7 @@ import {
 /**
  * Disk-side inputs to {@link import('./verify-contract-spaces').verifyContractSpaces}
  * — gathered without touching the live database. The caller composes
- * this with the marker rows it reads from the runtime to invoke the
+ * this with the signature rows it reads from the runtime to invoke the
  * verifier.
  */
 export interface DiskContractSpaceState {
@@ -33,7 +33,7 @@ export interface DiskContractSpaceState {
  *
  * Composition convention: pure target-agnostic primitive in
  * `1-framework`; the SQL family (and any future target family) wires
- * it into its `dbInit` / `verify` flows alongside its own marker-row
+ * it into its `dbInit` / `verify` flows alongside its own signature-row
  * read before invoking `verifyContractSpaces`.
  */
 export async function gatherDiskContractSpaceState(args: {

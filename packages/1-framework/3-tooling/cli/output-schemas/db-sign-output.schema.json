@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db sign --json",
+  "type": "object",
+  "properties": {
+    "advancedRefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["hash", "name", "spaceId"]
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "How the space ended. `created`: it had no signature; `updated`: its signature held another contract, now in `previous`; `unchanged`: it was already signed with this contract"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["contract", "outcome", "spaceId"]
+      }
+    },
+    "removedSignatures": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the sign removed",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    },
+    "signaturesNotRemoved": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the sign was to remove and did not, each with why; the next command that writes signatures removes them",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why it was not removed, in words for people"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["reason", "spaceId", "storageHash"]
+      }
+    }
+  },
+  "required": ["advancedRefs", "spaces"]
+}

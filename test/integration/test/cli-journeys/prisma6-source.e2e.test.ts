@@ -20,6 +20,7 @@ import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
   type JourneyContext,
   runContractEmit,
   runDbInit,
@@ -143,21 +144,21 @@ withTempDir(({ createTempDir }) => {
       expect(existsSync(contractJsonPath)).toBe(true);
       expect(existsSync(join(ctx.testDir, 'contract.d.ts'))).toBe(true);
       const contract = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as EmittedContract;
-      const collections = contract.storage.namespaces['__unbound__']?.entries.collection;
+      const collections = contract.storage.namespaces['unbound']?.entries.collection;
       expect(collections).toEqual({
         User: {
           kind: 'mongo-collection',
           indexes: [
             {
               kind: 'mongo-index',
-              name: 'User_email_key',
+              name: 'User_email_idx',
               keys: [{ field: 'email', direction: 1 }],
-              unique: true,
             },
             {
               kind: 'mongo-index',
-              name: 'User_email_idx',
+              name: 'User_email_key',
               keys: [{ field: 'email', direction: 1 }],
+              unique: true,
             },
           ],
         },
@@ -171,7 +172,7 @@ withTempDir(({ createTempDir }) => {
           ],
         },
       });
-      const postFields = contract.domain.namespaces['__unbound__']?.models['Post']?.fields;
+      const postFields = contract.domain.namespaces['unbound']?.models['Post']?.fields;
       expect({
         views: postFields?.['views']?.type.codecId,
         likes: postFields?.['likes']?.type.codecId,
@@ -191,17 +192,19 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
       expect(verify.presented?.data).toMatchObject({
-        ok: true,
+        outcome: 'match',
         mode: 'full',
-        schema: { strict: false, warnings: [] },
+        strict: false,
+        spaces: [{ spaceId: 'app', warnings: [] }],
         unclaimed: [],
       });
 
       const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(0);
       expect(strictVerify.presented?.data).toMatchObject({
-        ok: true,
-        schema: { strict: true, warnings: [] },
+        outcome: 'match',
+        strict: true,
+        spaces: [{ spaceId: 'app', warnings: [] }],
         unclaimed: [],
       });
     });
@@ -216,17 +219,18 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
       expect(verify.presented?.data).toMatchObject({
-        ok: true,
-        schema: { strict: false, warnings: ['User/index:User_legacy_key'] },
+        outcome: 'match',
+        strict: false,
+        spaces: [{ spaceId: 'app', warnings: [{ path: ['User', 'index:User_legacy_key'] }] }],
       });
 
       const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(4);
       expect(strictVerify.presented?.data).toMatchObject({
-        ok: false,
-        code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
-        schema: { issues: [{ path: ['User', 'index:User_legacy_key'] }] },
+        outcome: 'schema-drift',
+        spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_legacy_key'] }] }],
       });
+      expect(engineDiagnosticCodes(strictVerify)).toContain('CONTRACT.SCHEMA_VERIFICATION_FAILED');
     });
 
     it('an index the database holds under another name than Prisma 6 gave it is drift', async () => {
@@ -238,8 +242,8 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
       expect(verify.presented?.data).toMatchObject({
-        ok: false,
-        schema: { issues: [{ path: ['User', 'index:User_email_idx'] }] },
+        outcome: 'schema-drift',
+        spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_email_idx'] }] }],
       });
     });
 
@@ -254,11 +258,12 @@ withTempDir(({ createTempDir }) => {
       const names = async (collection: string) =>
         (await client.db(dbName).collection(collection).listIndexes().toArray())
           .map((index) => [index['name'], index['key'], index['unique'] === true])
-          .filter(([name]) => name !== '_id_');
+          .filter(([name]) => name !== '_id_')
+          .sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
       expect({ User: await names('User'), Post: await names('Post') }).toEqual({
         User: [
-          ['User_email_key', { email: 1 }, true],
           ['User_email_idx', { email: 1 }, false],
+          ['User_email_key', { email: 1 }, true],
         ],
         Post: [['Post_authorId_idx', { authorId: 1 }, false]],
       });

@@ -11,12 +11,13 @@ import {
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadOrmConfig, ormCommandFamily } from '@internal/cli';
+import { ormCommandFamily } from '@internal/cli';
 import { MigrationCLI } from '@internal/cli/migration-cli';
+import { loadOrmConfig } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import type { EngineEvent, MountedTree, PresentedResult, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import { createTestCli, type TestCli } from '@prisma/cli-engine/testing';
 import { afterEach, beforeEach } from 'vitest';
 
@@ -33,13 +34,14 @@ export interface EngineRunResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly events: readonly EngineEvent[];
-  readonly json: readonly StreamEvent[];
+  readonly envelope: Envelope | undefined;
   readonly presented: PresentedResult<unknown> | undefined;
 }
 
 export interface RunOnEngineOptions {
   /** Simulate piped stdout (isTTY=false), which receives the command's data lines. */
   readonly isTTY?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -134,6 +136,7 @@ export async function runOnEngine(
   const run = await cli.run([...argv], {
     cwd: project.testDir,
     isTty: { stdout: options?.isTTY !== false, stderr: options?.isTTY !== false },
+    ...(options?.env === undefined ? {} : { env: options.env }),
   });
 
   return {
@@ -141,7 +144,7 @@ export async function runOnEngine(
     stdout: run.stdout,
     stderr: run.stderr,
     events: run.events,
-    json: run.json,
+    envelope: run.envelope,
     presented: run.presented,
   };
 }
@@ -201,9 +204,9 @@ export function createContractFile(testDir: string): string {
   writeFileSync(
     contractPath,
     `import { int4Column, textColumn } from '@repo/test-utils/column-descriptors';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
+import { defineContract, field, model, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
 
-const contractObj = defineContract({
+const contractObj = defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver],
   models: {
     User: model('User', {
       fields: {

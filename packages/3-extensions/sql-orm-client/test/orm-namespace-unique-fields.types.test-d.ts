@@ -1,5 +1,6 @@
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
+import { all } from '../src/filters';
 import { orm } from '../src/orm';
 import type { RelationPredicate, ShorthandWhereFilter } from '../src/types';
 import { createMockRuntime, type TestContract } from './helpers';
@@ -94,6 +95,19 @@ test('the public-namespace User facet read row carries its unique field `email`'
   if (row) {
     expectTypeOf(row.email).toEqualTypeOf<string>();
   }
+});
+
+test('where, with and where(all()) check the fields of the model in its own namespace', () => {
+  const token = 'x' as string | undefined;
+  db.auth.User.where({ token: 'x' });
+  // @ts-expect-error token may be undefined
+  db.auth.User.where({ token });
+  // @ts-expect-error auth.User has no email
+  db.auth.User.where({ email: 'a@example.com' });
+  expectTypeOf(db.auth.User.with((users) => token && users.where({ token }))).toEqualTypeOf(
+    db.auth.User,
+  );
+  db.auth.User.where(all()).deleteAll();
 });
 
 test('the auth-namespace User facet read row carries its unique field `token`', async () => {
@@ -330,13 +344,13 @@ test('each User facet resolves upsert conflictOn and whereUnique within its own 
   await writeDb.auth.User.upsert({
     create: { token: 'tok' },
     update: {},
-    conflictOn: { token: 'tok' },
+    conflictOn: ['token'],
   });
   await writeDb.auth.User.upsert({
     create: { token: 'tok' },
     update: {},
     // @ts-expect-error `email` belongs to public.User, not auth.User
-    conflictOn: { email: 'a@example.com' },
+    conflictOn: ['email'],
   });
   writeDb.auth.User.whereUnique({ token: 'tok' });
   // @ts-expect-error `email` belongs to public.User, not auth.User

@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
+import { callerField } from './collection-column-mapping';
 import {
   columnOfCallerField,
   getModelColumnFields,
@@ -108,6 +109,10 @@ function getMergedColumnToFieldMap(
   return merged;
 }
 
+function ownValue(row: Record<string, unknown>, column: string): unknown {
+  return Object.hasOwn(row, column) ? row[column] : undefined;
+}
+
 function variantTableOf(
   tables: CollectionTables,
   variant: PolymorphismVariantInfo,
@@ -125,7 +130,7 @@ export function mapPolymorphicRow(
   variantValue?: string,
 ): Record<string, unknown> {
   const discriminatorValue =
-    row[polyInfo.discriminatorColumn] ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
+    ownValue(row, polyInfo.discriminatorColumn) ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
   const selectedValue = variantValue ?? discriminatorValue;
   const variant =
     typeof selectedValue === 'string' ? polyInfo.variants.get(selectedValue) : undefined;
@@ -173,7 +178,7 @@ export function createPolymorphicRowMapper(
   }
   const discriminatorColumn = polyInfo.discriminatorColumn;
   return (row) => {
-    const value = row[discriminatorColumn] ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
+    const value = ownValue(row, discriminatorColumn) ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
     const mapper = variantValue
       ? pinnedMapper
       : typeof value === 'string'
@@ -217,11 +222,10 @@ export function assertModelFieldNames(
   namespaceId: string,
   modelName: string,
   data: Readonly<Record<string, unknown>>,
+  variantValue?: string,
 ): void {
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   for (const [fieldName, value] of Object.entries(data)) {
-    if (value !== undefined)
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+    if (value !== undefined) callerField(contract, namespaceId, modelName, variantValue, fieldName);
   }
 }
 

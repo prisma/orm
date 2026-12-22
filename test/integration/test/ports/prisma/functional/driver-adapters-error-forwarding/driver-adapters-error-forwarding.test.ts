@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import { Client, type Pool, type PoolClient } from 'pg';
@@ -10,21 +11,24 @@ const contract = contractFromJson<Contract>(contractJson);
 function clientRejectingQueries(error: Error) {
   const pg = new Client();
   vi.spyOn(pg, 'query').mockRejectedValue(error);
-  return postgres({ contract, pg, verifyMarker: false });
+  return postgres({ contract, pg, verifyContractSignature: false });
 }
 
 function clientRejectingTransactionStart(error: Error) {
   const transactionClient = new Client();
   vi.spyOn(transactionClient, 'query').mockRejectedValue(error);
   Object.assign(transactionClient, { release: vi.fn() });
-  const pool = {
+  const events = new EventEmitter();
+  const pool = Object.assign(events, {
     totalCount: 0,
     idleCount: 0,
     waitingCount: 0,
-    connect: vi.fn().mockResolvedValue(transactionClient as unknown as PoolClient),
-    on: vi.fn(),
-  } as unknown as Pool;
-  return postgres({ contract, pg: pool, verifyMarker: false });
+    connect: vi.fn(async () => {
+      events.emit('connect', transactionClient);
+      return transactionClient as unknown as PoolClient;
+    }),
+  }) as unknown as Pool;
+  return postgres({ contract, pg: pool, verifyContractSignature: false });
 }
 
 describe('ports/prisma/functional/driver-adapters/error-forwarding', () => {

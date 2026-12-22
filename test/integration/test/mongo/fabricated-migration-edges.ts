@@ -1,7 +1,5 @@
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 
 export type FabricatedMigrationEdgesPlan = {
   readonly origin?: { readonly storageHash: string } | null;
@@ -14,7 +12,7 @@ export function buildFabricatedMigrationEdges(
 ): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),

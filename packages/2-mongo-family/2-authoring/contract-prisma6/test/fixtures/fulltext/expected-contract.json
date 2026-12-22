@@ -1,15 +1,16 @@
 {
-  "targetFamily": "mongo",
+  "formatVersion": 1,
   "target": "mongo",
+  "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -18,32 +19,28 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "title": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "body": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "lang": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {},
@@ -69,15 +66,15 @@
       }
     }
   },
+  "requiredCapabilities": [],
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "d0b81595acb9e6a40043934178c0855f2342f500b4c72288d21aaf09077830e3",
+    "storageHash": "9d5ec8db805ef47061e651b5f573aedf734c483ce34659d0a0c539f4f7a54cbe",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

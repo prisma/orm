@@ -1,9 +1,10 @@
 import {
   derivedBackingIndexIsRedundant,
   leadingBackingObjectName,
-} from '@internal/sql-contract/foreign-key-materialization';
+} from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import type { SqlForeignKeyIR, SqlIndexIR, SqlTableIR } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { deriveBackRelationFieldName, deriveRelationFieldName, pluralize } from './name-transforms';
 import type { RelationField } from './printer-config';
 
@@ -51,7 +52,7 @@ export function inferRelations(
       const parentTableName = fk.referencedTable;
       const childUsed = usedFieldNames.get(childTableName);
       if (childUsed === undefined) {
-        throw new InternalError(`Missing inferred field-name set for table "${childTableName}"`);
+        throw new InvariantError(`Missing inferred field-name set for table "${childTableName}"`);
       }
       const childModelName = modelNameMap.get(childTableName) ?? childTableName;
       const parentModelName = modelNameMap.get(parentTableName) ?? parentTableName;
@@ -131,7 +132,7 @@ function detectOneToOne(fk: SqlForeignKeyIR, table: SqlTableIR): boolean {
     if (!index.unique || index.partial || index.columns === undefined) {
       continue;
     }
-    const indexCols = [...index.columns].sort();
+    const indexCols = index.columns.map(indexColumnName).sort();
     if (indexCols.length === fkCols.length && indexCols.every((c, i) => c === fkCols[i])) {
       return true;
     }

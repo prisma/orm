@@ -1,22 +1,22 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "tasks": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Bug": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "severity": {
@@ -40,7 +40,7 @@
           "Chore": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "dueOn": {
@@ -64,7 +64,7 @@
           "Feature": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "priority": {
@@ -140,15 +140,15 @@
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "chore": {
                 "model": "Chore",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "feature": {
                 "model": "Feature",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           }
@@ -158,7 +158,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "tasks": {
@@ -167,11 +167,14 @@
                   "keys": [
                     {
                       "direction": 1,
-                      "field": "title"
+                      "field": "priority"
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "title_1"
+                  "name": "priority_1",
+                  "partialFilterExpression": {
+                    "type": "feature"
+                  }
                 },
                 {
                   "keys": [
@@ -190,14 +193,11 @@
                   "keys": [
                     {
                       "direction": 1,
-                      "field": "priority"
+                      "field": "title"
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "priority_1",
-                  "partialFilterExpression": {
-                    "type": "feature"
-                  }
+                  "name": "title_1"
                 }
               ],
               "kind": "mongo-collection",
@@ -292,13 +292,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "1ca867843c1e7f1fda10fbab2c6fbfe8340ba6534fa4a58ed013c9057958c4a8"
+    "storageHash": "897fe75528634bcb365514924947a19c71ad09010c2df34e64c2bd880350d4f3"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

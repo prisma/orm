@@ -91,7 +91,7 @@ withTempDir(({ createTempDir }) => {
         expect(statusBroken.stderr, 'surviving migrations visible').toMatch(/add_name/);
         expect(statusBroken.stderr, 'not treated as empty').not.toContain('No migrations found');
 
-        // migrate fails — no path from marker to destination contract
+        // migrate fails — no path from signature to destination contract
         const applyFail = await runMigrate(ctx);
         expect(applyFail.exitCode, 'migrate fails on the broken chain').not.toBe(0);
 

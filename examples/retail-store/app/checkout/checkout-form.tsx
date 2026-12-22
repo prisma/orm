@@ -1,7 +1,5 @@
 'use client';
 
-import type { EnumValues } from '@prisma/orm-mongo/contract/enum-accessor';
-import { blindCast } from '@prisma/orm-mongo/utils/casts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useCart } from '../../src/components/cart-provider';
@@ -42,7 +40,7 @@ interface CheckoutFormProps {
 export function CheckoutForm({ defaultAddress, locations, cartItems }: CheckoutFormProps) {
   const router = useRouter();
   const { invalidateCart } = useCart();
-  const [orderType, setOrderType] = useState<EnumValues<typeof enums.OrderType>>(
+  const [orderType, setOrderType] = useState<(typeof enums.OrderType.values)[number]>(
     enums.OrderType.members.Delivery,
   );
   const [address, setAddress] = useState(defaultAddress);
@@ -96,13 +94,9 @@ export function CheckoutForm({ defaultAddress, locations, cartItems }: CheckoutF
       <h2 className="font-semibold mb-3">Delivery Method</h2>
       <RadioGroup
         value={orderType}
-        onValueChange={(v: string) =>
-          setOrderType(
-            blindCast<EnumValues<typeof enums.OrderType>, 'RadioGroup only emits values we passed'>(
-              v,
-            ),
-          )
-        }
+        onValueChange={(v: string) => {
+          if (enums.OrderType.has(v)) setOrderType(v);
+        }}
         className="mb-4"
       >
         <div className="flex items-center gap-2">

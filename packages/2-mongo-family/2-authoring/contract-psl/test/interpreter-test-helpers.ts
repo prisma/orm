@@ -59,7 +59,7 @@ function contextForInterpretOptions(
   }
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     authoringContributions: {
       type: { ...scalarsFromCodecIds, ...authoring?.type },
@@ -81,7 +81,6 @@ function contextForInterpretOptions(
     },
     generatorFunctions: options.generatorFunctions ?? EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: {},
     ...(options.reportWarning ? { reportWarning: options.reportWarning } : {}),
   };
 }

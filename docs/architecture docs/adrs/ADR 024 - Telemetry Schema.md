@@ -4,7 +4,7 @@
 
 ## Context
 
-We need consistent, low-overhead telemetry to understand performance, safety, and usage across lanes and adapters. Telemetry must be privacy-preserving by default and configurable to meet stricter org policies. Agents and PPg benefit from structured signals like sqlFingerprint, budgets, and lint outcomes without exposing SQL text or PII.
+We need consistent, low-overhead telemetry to understand performance, safety, and usage across lanes and adapters. Telemetry must be privacy-preserving by default and configurable to meet stricter org policies. Agents and PPg benefit from structured signals like sqlFingerprint, latency, and row counts without exposing SQL text or PII.
 
 ## Decision
 
@@ -31,7 +31,7 @@ Common fields across all runtime telemetry events:
 - **lane**: dsl|orm|typed-sql|raw
 - **target**: adapter target postgres|mysql|sqlite|mongo|...
 - **coreHash**: core contract hash
-- **profileHash**: adapter profile hash
+- **profileHash**: the contract's profile hash, the hash of the capabilities it requires
 - **sqlFingerprint**: normalized SQL with placeholders, hashed with algorithm and salt id
 - **annotations**: subset of Plan annotations deemed safe to emit
 - **traceId**: optional distributed trace correlation id
@@ -39,7 +39,7 @@ Common fields across all runtime telemetry events:
 ### Notes
 - sqlFingerprint is derived from normalized SQL and a per-deployment salt so it groups similar queries without leaking text
 - planId is not globally unique across processes but is stable for the lifetime of a Plan in a single runtime
-- Consistency: error envelopes per ADR 027; sqlFingerprint normalization per ADR 092; capability/profile semantics per ADR 065
+- Consistency: error envelopes per ADR 027; sqlFingerprint normalization per ADR 092; capability and profile-hash semantics per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)
 
 ## Event types
 
@@ -48,8 +48,6 @@ Emitted after Plan compilation, before execution:
 - **projection**: number of selected fields if known
 - **tables**: list of table names from refs
 - **columns**: limited set of column refs if allowed
-- **lint**: array of violations with ruleId and level
-- **budgets**: configured limits present at build time
 - **size.sqlBytes**: length of SQL text
 
 ### plan.execute
@@ -58,7 +56,6 @@ Emitted after execution completes or fails:
 - **rows.observed**: number of rows returned or affected if available
 - **rows.estimated**: from EXPLAIN if available
 - **explain.source**: analyze|plan|heuristic|none
-- **budget**: object with rowCount|latency|sqlSize outcome ok|warn|error and headroom
 - **result.sizeBytes**: serialized result size if counted
 - **error**: structured code from error taxonomy if failed
 
@@ -78,8 +75,8 @@ Emitted on any failure path:
 ## Runtime integration (plugins)
 
 - Telemetry plugins subscribe to runtime hooks:
-  - beforeExecute: capture plan metadata (sqlFingerprint, annotations), budgets-in-effect
-  - afterExecute: record latency, row counts, budget outcomes
+  - beforeExecute: capture plan metadata (sqlFingerprint, annotations)
+  - afterExecute: record latency and row counts
   - onError: record normalized error envelope (ADR 027)
 - Per-row events via onRow are discouraged by default due to volume and privacy; plugins should prefer aggregate events unless explicitly configured.
 - Plugins must respect privacy modes and redaction before emitting any event.
@@ -114,7 +111,7 @@ Plugins must enforce redaction prior to emission; sinks must not rely on downstr
 ### Dimensions
 - Global sampling rate per event type
 - Per-lane multipliers to boost or reduce specific lanes
-- Burst sampling for errors and budget violations at 100% for a short window
+- Burst sampling for errors at 100% for a short window
 
 ### Defaults
 - plan.build 10% in prod, 100% in dev and ci
@@ -123,7 +120,6 @@ Plugins must enforce redaction prior to emission; sinks must not rely on downstr
 - plan.error 100% always
 
 ### Adaptive sampling
-- When a query crosses a budget threshold or triggers a lint at error, temporarily lift sampling for that sqlFingerprint for N minutes
 - Cap per-minute event volume per process to avoid storms
 
 ## Sinks
@@ -147,7 +143,7 @@ Telemetry emission is provided by optional plugins. Sinks are configured by thos
 ### Retention and aggregation
 - Local buffering size and retention window configurable
 - Sinks may aggregate by sqlFingerprint and time window to reduce volume
-- PPg can present dashboards for latency distributions, error rates, and budget hits
+- PPg can present dashboards for latency distributions and error rates
 
 ## Security
 - Never log SQL text or parameter values by default
@@ -190,7 +186,7 @@ Note: If no telemetry() plugin is registered, the runtime emits no events. Sampl
 ## Testing
 - Golden tests for event shapes by type and lane with stable field names
 - Privacy tests ensure no SQL text or parameter values leak under default settings
-- Sampling tests verify target rates over large runs and adaptive escalation on violations
+- Sampling tests verify target rates over large runs
 - Sink conformance tests for backpressure and retry behavior
 
 ## Consequences
@@ -205,6 +201,5 @@ Note: If no telemetry() plugin is registered, the runtime emits no events. Sampl
 - Strict privacy mode limits detail like index names, which may slow tuning unless explicitly allowed
 
 ## Open questions
-- Whether to include a result payload size budget separate from latency and row budgets
 - Standardizing a minimal planSummary vocabulary across adapters without leaking sensitive structure
 - Coordinating fingerprint salt rotation across services in large deployments

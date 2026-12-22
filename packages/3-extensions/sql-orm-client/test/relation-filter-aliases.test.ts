@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
 import { and } from '../src/filters';

@@ -1,13 +1,11 @@
 import type { MongoControlAdapterDescriptor } from '@internal/family-mongo/control-adapter';
 import { assembleMongoCodecRegistry } from '@internal/mongo-codec';
-import type { MongoControlDriverInstance } from '@internal/mongo-lowering';
 
 export { introspectSchema } from '../core/introspect-schema';
 export { MongoInspectionExecutor } from '../core/migrations/inspection-executor';
 export { MongoControlAdapterImpl } from '../core/migrations/mongo-control-adapter';
 export { extractDb, isMongoControlDriver } from '../core/migrations/mongo-control-driver';
 export { createMongoAdapter } from '../mongo-adapter';
-export type { MongoControlDriverInstance };
 
 import { MongoControlAdapterImpl } from '../core/migrations/mongo-control-adapter';
 import { targetModuleBase } from '../core/target-module-base';

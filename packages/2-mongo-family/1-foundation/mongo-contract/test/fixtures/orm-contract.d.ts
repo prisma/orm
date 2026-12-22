@@ -28,69 +28,69 @@ export type CodecTypes = MongoCodecTypes;
 type ParameterizedOutputTypeFunctions = never;
 type ValueObjectOutputTypes = ValueObjectTypesFromStorage<ContractBase['storage']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, "output">;
 type ValueObjectInputTypes = ValueObjectTypesFromStorage<ContractBase['storage']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, "input">;
-export type HomeAddressOutput = ValueObjectOutputTypes["__unbound__"]["HomeAddress"];
-export type HomeAddressInput = ValueObjectInputTypes["__unbound__"]["HomeAddress"];
+export type HomeAddressOutput = ValueObjectOutputTypes["unbound"]["HomeAddress"];
+export type HomeAddressInput = ValueObjectInputTypes["unbound"]["HomeAddress"];
 type FieldTypeOverrides = {  };
 export type FieldOutputTypes = FieldTypesFromDomain<ContractBase['domain']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, "output", ContractBase['storage']['namespaces']>;
 export type FieldInputTypes = FieldTypesFromDomain<ContractBase['domain']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, "input", ContractBase['storage']['namespaces']>;
 
 export namespace Models {
   export type unbound_Task = {
-    _id: FieldOutputTypes["__unbound__"]["Task"]["_id"];
-    title: FieldOutputTypes["__unbound__"]["Task"]["title"];
+    _id: FieldOutputTypes["unbound"]["Task"]["_id"];
+    title: FieldOutputTypes["unbound"]["Task"]["title"];
     type: "bug" | "feature";
-    assigneeId: FieldOutputTypes["__unbound__"]["Task"]["assigneeId"];
+    assigneeId: FieldOutputTypes["unbound"]["Task"]["assigneeId"];
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: "assignee";
   };
   export type unbound_Bug = {
-    _id: FieldOutputTypes["__unbound__"]["Task"]["_id"];
-    title: FieldOutputTypes["__unbound__"]["Task"]["title"];
+    _id: FieldOutputTypes["unbound"]["Task"]["_id"];
+    title: FieldOutputTypes["unbound"]["Task"]["title"];
     type: "bug";
-    assigneeId: FieldOutputTypes["__unbound__"]["Task"]["assigneeId"];
-    severity: FieldOutputTypes["__unbound__"]["Bug"]["severity"];
+    assigneeId: FieldOutputTypes["unbound"]["Task"]["assigneeId"];
+    severity: FieldOutputTypes["unbound"]["Bug"]["severity"];
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: "assignee";
   };
   export type unbound_Feature = {
-    _id: FieldOutputTypes["__unbound__"]["Task"]["_id"];
-    title: FieldOutputTypes["__unbound__"]["Task"]["title"];
+    _id: FieldOutputTypes["unbound"]["Task"]["_id"];
+    title: FieldOutputTypes["unbound"]["Task"]["title"];
     type: "feature";
-    assigneeId: FieldOutputTypes["__unbound__"]["Task"]["assigneeId"];
-    priority: FieldOutputTypes["__unbound__"]["Feature"]["priority"];
-    targetRelease: FieldOutputTypes["__unbound__"]["Feature"]["targetRelease"];
+    assigneeId: FieldOutputTypes["unbound"]["Task"]["assigneeId"];
+    priority: FieldOutputTypes["unbound"]["Feature"]["priority"];
+    targetRelease: FieldOutputTypes["unbound"]["Feature"]["targetRelease"];
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: "assignee";
   };
   export type unbound_User = {
-    _id: FieldOutputTypes["__unbound__"]["User"]["_id"];
-    name: FieldOutputTypes["__unbound__"]["User"]["name"];
-    email: FieldOutputTypes["__unbound__"]["User"]["email"];
-    loginCount: FieldOutputTypes["__unbound__"]["User"]["loginCount"];
-    tags: FieldOutputTypes["__unbound__"]["User"]["tags"];
-    homeAddress: FieldOutputTypes["__unbound__"]["User"]["homeAddress"];
+    _id: FieldOutputTypes["unbound"]["User"]["_id"];
+    name: FieldOutputTypes["unbound"]["User"]["name"];
+    email: FieldOutputTypes["unbound"]["User"]["email"];
+    loginCount: FieldOutputTypes["unbound"]["User"]["loginCount"];
+    tags: FieldOutputTypes["unbound"]["User"]["tags"];
+    homeAddress: FieldOutputTypes["unbound"]["User"]["homeAddress"];
     addresses: unbound_Address[];
     tasks: unbound_AnyTask[];
     readonly [RelationKeys]?: "tasks";
   };
   export type unbound_Address = {
-    street: FieldOutputTypes["__unbound__"]["Address"]["street"];
-    city: FieldOutputTypes["__unbound__"]["Address"]["city"];
-    zip: FieldOutputTypes["__unbound__"]["Address"]["zip"];
+    street: FieldOutputTypes["unbound"]["Address"]["street"];
+    city: FieldOutputTypes["unbound"]["Address"]["city"];
+    zip: FieldOutputTypes["unbound"]["Address"]["zip"];
   };
   export type unbound_Comment = {
-    _id: FieldOutputTypes["__unbound__"]["Comment"]["_id"];
-    text: FieldOutputTypes["__unbound__"]["Comment"]["text"];
-    createdAt: FieldOutputTypes["__unbound__"]["Comment"]["createdAt"];
+    _id: FieldOutputTypes["unbound"]["Comment"]["_id"];
+    text: FieldOutputTypes["unbound"]["Comment"]["text"];
+    createdAt: FieldOutputTypes["unbound"]["Comment"]["createdAt"];
   };
   export type unbound_AnyTask = unbound_Bug | unbound_Feature;
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Task: Models.unbound_Task;
     Bug: Models.unbound_Bug;
     Feature: Models.unbound_Feature;
@@ -104,20 +104,20 @@ export declare const models: {
 export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTypes>;
 
 type ContractBase = Omit<
-  ContractType<{ readonly namespaces: { readonly __unbound__: { readonly id: "__unbound__"; readonly kind: "mongo-namespace"; readonly entries: { readonly collection: { readonly tasks: MongoCollection; readonly users: MongoCollection }; readonly valueObject: { readonly HomeAddress: { readonly fields: { readonly city: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly country: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } } } } } } }; readonly storageHash: StorageHash }>,
+  ContractType<{ readonly namespaces: { readonly unbound: { readonly id: "unbound"; readonly kind: "mongo-namespace"; readonly entries: { readonly collection: { readonly tasks: MongoCollection; readonly users: MongoCollection }; readonly valueObject: { readonly HomeAddress: { readonly fields: { readonly city: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly country: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } } } } } } }; readonly storageHash: StorageHash }>,
   'roots' | 'domain'
 > & {
   readonly target: "mongo";
   readonly targetFamily: "mongo";
-  readonly roots: { readonly tasks: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Task" }; readonly users: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "User" } };
+  readonly roots: { readonly tasks: { readonly namespace: "unbound" & NamespaceId; readonly model: "Task" }; readonly users: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" } };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly models: { readonly Address: { readonly fields: { readonly street: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly city: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly zip: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly fields: { readonly street: { readonly field: "street" }; readonly city: { readonly field: "city" }; readonly zip: { readonly field: "zip" } } }; readonly owner: "User" }; readonly Bug: { readonly fields: { readonly severity: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly severity: { readonly field: "severity" } } }; readonly base: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Task" } }; readonly Comment: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly text: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly createdAt: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/date@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly fields: { readonly _id: { readonly field: "_id" }; readonly text: { readonly field: "text" }; readonly createdAt: { readonly field: "createdAt" } } }; readonly owner: "Task" }; readonly Feature: { readonly fields: { readonly priority: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly targetRelease: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly priority: { readonly field: "priority" }; readonly targetRelease: { readonly field: "targetRelease" } } }; readonly base: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Task" } }; readonly Task: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly title: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly type: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly assigneeId: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } } }; readonly relations: { readonly assignee: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "User" }; readonly cardinality: "N:1"; readonly nullable: false; readonly on: { readonly localFields: readonly ["assigneeId"]; readonly targetFields: readonly ["_id"] } }; readonly comments: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N" } }; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly _id: { readonly field: "_id" }; readonly title: { readonly field: "title" }; readonly type: { readonly field: "type" }; readonly assigneeId: { readonly field: "assigneeId" } }; readonly relations: { readonly comments: { readonly field: "comments" } } }; readonly discriminator: { readonly field: "type" }; readonly variants: { readonly bug: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Bug" }; readonly feature: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Feature" } } }; readonly User: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly name: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly email: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly loginCount: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/int32@1" } }; readonly tags: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" }; readonly many: { readonly elementNullable: false } }; readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "HomeAddress" } } }; readonly relations: { readonly addresses: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Address" }; readonly cardinality: "1:N" }; readonly tasks: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Task" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["_id"]; readonly targetFields: readonly ["assigneeId"] } } }; readonly storage: { readonly collection: "users"; readonly fields: { readonly _id: { readonly field: "_id" }; readonly name: { readonly field: "name" }; readonly email: { readonly field: "email" }; readonly loginCount: { readonly field: "loginCount" }; readonly tags: { readonly field: "tags" }; readonly homeAddress: { readonly field: "homeAddress" } }; readonly relations: { readonly addresses: { readonly field: "addresses" } } } } };
+      readonly unbound: {
+        readonly models: { readonly Address: { readonly fields: { readonly street: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly city: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly zip: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly fields: { readonly street: { readonly field: "street" }; readonly city: { readonly field: "city" }; readonly zip: { readonly field: "zip" } } }; readonly owner: "User" }; readonly Bug: { readonly fields: { readonly severity: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly severity: { readonly field: "severity" } } }; readonly base: { readonly namespace: "unbound" & NamespaceId; readonly model: "Task" } }; readonly Comment: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly text: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly createdAt: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/date@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly fields: { readonly _id: { readonly field: "_id" }; readonly text: { readonly field: "text" }; readonly createdAt: { readonly field: "createdAt" } } }; readonly owner: "Task" }; readonly Feature: { readonly fields: { readonly priority: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly targetRelease: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } } }; readonly relations: Record<string, never>; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly priority: { readonly field: "priority" }; readonly targetRelease: { readonly field: "targetRelease" } } }; readonly base: { readonly namespace: "unbound" & NamespaceId; readonly model: "Task" } }; readonly Task: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly title: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly type: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly assigneeId: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } } }; readonly relations: { readonly assignee: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" }; readonly cardinality: "N:1"; readonly nullable: false; readonly on: { readonly localFields: readonly ["assigneeId"]; readonly targetFields: readonly ["_id"] } }; readonly comments: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N" } }; readonly storage: { readonly collection: "tasks"; readonly fields: { readonly _id: { readonly field: "_id" }; readonly title: { readonly field: "title" }; readonly type: { readonly field: "type" }; readonly assigneeId: { readonly field: "assigneeId" } }; readonly relations: { readonly comments: { readonly field: "comments" } } }; readonly discriminator: { readonly field: "type" }; readonly variants: { readonly bug: { readonly namespace: "unbound" & NamespaceId; readonly model: "Bug" }; readonly feature: { readonly namespace: "unbound" & NamespaceId; readonly model: "Feature" } } }; readonly User: { readonly fields: { readonly _id: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/objectId@1" } }; readonly name: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly email: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }; readonly loginCount: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/int32@1" } }; readonly tags: { readonly nullable: false; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" }; readonly many: { readonly elementNullable: false } }; readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "HomeAddress" } } }; readonly relations: { readonly addresses: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Address" }; readonly cardinality: "1:N" }; readonly tasks: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Task" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["_id"]; readonly targetFields: readonly ["assigneeId"] } } }; readonly storage: { readonly collection: "users"; readonly fields: { readonly _id: { readonly field: "_id" }; readonly name: { readonly field: "name" }; readonly email: { readonly field: "email" }; readonly loginCount: { readonly field: "loginCount" }; readonly tags: { readonly field: "tags" }; readonly homeAddress: { readonly field: "homeAddress" } }; readonly relations: { readonly addresses: { readonly field: "addresses" } } } } };
       };
     };
   };
-  readonly capabilities: {  };
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {  };
   readonly meta: {  };
   readonly profileHash: ProfileHash;

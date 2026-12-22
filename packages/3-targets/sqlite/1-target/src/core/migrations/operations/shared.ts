@@ -5,19 +5,20 @@ import type {
   SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { CheckExpectation } from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import {
-  type CodecRef,
   DdlColumn,
   FunctionColumnDefault,
   LiteralColumnDefault,
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
-import { blindCast } from '@internal/utils/casts';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { quoteIdentifier } from '../../sql-utils';
 import type { SqlitePlanTargetDetails } from '../planner-target-details';
 
@@ -79,11 +80,8 @@ export function sqliteDefaultToDdlColumnDefault(
       if (columnDefault.expression === 'autoincrement()') return undefined;
       return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
     default: {
-      const exhaustive: never = columnDefault;
-      return assertNever(
-        exhaustive,
-        `sqliteDefaultToDdlColumnDefault: unhandled kind "${blindCast<{ kind: string }, 'exhaustiveness: surface the unhandled default kind'>(exhaustive).kind}"`,
-      );
+      const later: FutureCase = columnDefault.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }
@@ -166,7 +164,8 @@ export interface SqliteTableSpec {
  */
 export interface SqliteIndexSpec {
   readonly name: string;
-  readonly columns: readonly string[];
+  readonly columns: readonly IndexColumn[];
+  readonly unique?: boolean;
 }
 
 /**

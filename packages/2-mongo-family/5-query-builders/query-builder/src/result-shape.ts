@@ -5,7 +5,13 @@ import {
   type StorageBase,
   valueObjectAt,
 } from '@internal/contract/types';
-import { type MongoModelStorage, ownStoredNamesOf } from '@internal/mongo-contract';
+import {
+  defaultMongoDomainNamespaceId,
+  type MongoContract,
+  type MongoModelStorage,
+  mongoModelsOf,
+  ownStoredNamesOf,
+} from '@internal/mongo-contract';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
 import { freezeMongoFieldShape, freezeMongoResultShape } from '@internal/mongo-query-ast/execution';
 
@@ -105,4 +111,15 @@ export function contractModelToMongoResultShape(
     fields[key] = contractFieldToMongoFieldShape(cf, options?.storage);
   }
   return freezeMongoResultShape({ kind: 'document', fields });
+}
+
+/** The shape the runtime decodes a whole document of the contract's model `modelName` against, or `unknown` when the contract has no such model. */
+export function modelDocumentResultShape(
+  contract: MongoContract,
+  modelName: string,
+): MongoResultShape {
+  const model = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId)[modelName];
+  return model
+    ? contractModelToMongoResultShape(model, { storage: contract.storage })
+    : freezeMongoResultShape({ kind: 'unknown' });
 }

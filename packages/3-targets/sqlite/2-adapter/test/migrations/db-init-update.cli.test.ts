@@ -1,6 +1,11 @@
 import { mkdir } from 'node:fs/promises';
-import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import { executeDbInit, executeDbUpdate } from '@internal/cli/test';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   CodecControlHooks,
   SqlControlExtensionDescriptor,
@@ -8,11 +13,11 @@ import type {
 } from '@internal/family-sql/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { MigrationPlanOperation, OpFactoryCall } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { SqliteContractSerializer } from '@internal/target-sqlite/runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -38,7 +43,7 @@ const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: fa
  * Locks the CLI-level half of:
  *
  * - rollback semantics — a failure in any space rolls back every
- *   space's writes and preserves pre-execution markers.
+ *   space's writes and preserves pre-execution signatures.
  * - atomic init across spaces.
  * - only the bumped extension advances on a follow-up update.
  * - codec hooks firing through the aggregate-pipeline path
@@ -57,6 +62,7 @@ const EXT_BASELINE_DIR = '20260101T0000_create_helper';
 // Stable 64-hex-char storage hashes: the contract-snapshot store keys its
 // on-disk directory by `storageHashHex(storage.storageHash)`, which requires
 // a well-formed 64-hex value.
+const serializer = new SqliteContractSerializer();
 const EXT_STORAGE_HASH_V1 = '1'.repeat(64);
 const EXT_STORAGE_HASH_V2 = '2'.repeat(64);
 
@@ -93,7 +99,7 @@ function buildExtensionContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -187,7 +193,7 @@ async function writeExtensionContractSpaceArtifacts(args: {
   await mkdir(migrationsDir, { recursive: true });
 
   await emitContractSpaceArtifacts(migrationsDir, EXT_SPACE_ID, {
-    contract: args.contract,
+    contract: serializer.serializeContract(args.contract),
     contractDts: '// placeholder\nexport {};\n',
     headRef: { hash: args.headHash, invariants: [...args.invariants] },
   });
@@ -235,7 +241,7 @@ function buildExtensionPack(args: {
     targetId: 'sqlite',
     version: '0.0.0-test',
     contractSpace: {
-      contractJson: args.contractJson,
+      contractJson: serializer.serializeContract(args.contractJson),
       migrations: [],
       headRef: { hash: args.headHash, invariants: [] },
     },
@@ -256,8 +262,8 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     tmpDirCleanup = undefined;
   });
 
-  function createTmpDir(): string {
-    const db = createTestDatabase();
+  async function createTmpDir(): Promise<string> {
+    const db = await createTestDatabase();
     testDb = db;
     tmpDirCleanup = undefined;
     return db.path.replace(/\/test\.db$/, '');
@@ -278,7 +284,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   }
 
   it('initialises both spaces atomically on a fresh database (locks AM9, AM11 prerequisites)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const { migrationsDir } = await setupBaseline(tmpDir);
 
     const result = await executeDbInit({
@@ -289,6 +295,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -305,14 +312,14 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     }
     expect(result.ok).toBe(true);
 
-    const markers = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markers.rows.map((r) => r.space).sort()).toEqual(['app', EXT_SPACE_ID].sort());
-    expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+    expect(signatures.rows.map((r) => r.space).sort()).toEqual(['app', EXT_SPACE_ID].sort());
+    expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
       appContract.storage.storageHash,
     );
-    expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+    expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
       extContractV1.storage.storageHash,
     );
 
@@ -328,7 +335,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   });
 
   it('advances only the bumped extension space when re-running with a new head (locks AM10)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const baseline = await setupBaseline(tmpDir);
 
     const initResult = await executeDbInit({
@@ -339,6 +346,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -353,10 +361,10 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
 
     // Bump the extension to v2: emit the v2 head ref + a follow-on
     // migration package. The on-disk graph now has two edges
-    // (null→v1, v1→v2); the marker is at v1 so only the second edge
+    // (null→v1, v1→v2); the signature is at v1 so only the second edge
     // walks.
     await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
-      contract: extContractV2,
+      contract: serializer.serializeContract(extContractV2),
       contractDts: '// placeholder\nexport {};\n',
       headRef: { hash: extContractV2.storage.storageHash, invariants: [] },
     });
@@ -388,6 +396,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -406,13 +415,13 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     }
     expect(updateResult.ok).toBe(true);
 
-    const markers = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+    expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
       appContract.storage.storageHash,
     );
-    expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+    expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
       extContractV2.storage.storageHash,
     );
 
@@ -427,7 +436,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   });
 
   it('fires the codec onFieldEvent hook on app-space field add through the aggregate pipeline (M2 R1 wiring still flows through the synth strategy)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const { migrationsDir } = await setupBaseline(tmpDir);
 
     const HOOKED_CODEC = 'cs/string@1';
@@ -519,6 +528,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: hookedAppContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents, codecHookComponent],
       migrationsDir,
       targetId: 'sqlite',
@@ -550,7 +560,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     // pack; this one exercises the empty-extensions path through
     // the aggregate loader / planner / runner so a future refactor
     // that breaks app-only SQLite does not slip past CI.
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const migrationsDir = join(tmpDir, 'migrations');
     await mkdir(migrationsDir, { recursive: true });
 
@@ -562,6 +572,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -574,11 +585,11 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       );
     }
 
-    const markers = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markers.rows.map((r) => r.space)).toEqual(['app']);
-    expect(markers.rows[0]!.core_hash).toBe(appContract.storage.storageHash);
+    expect(signatures.rows.map((r) => r.space)).toEqual(['app']);
+    expect(signatures.rows[0]!.core_hash).toBe(appContract.storage.storageHash);
 
     const userTable = await testDb!.driver.query<{ cnt: number }>(
       "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = 'user'",
@@ -592,7 +603,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(initResult.value.perSpace![0]).toMatchObject({ spaceId: 'app', kind: 'app' });
 
     // Re-running `db update` against the already-applied contract is
-    // a no-op — proves the aggregate path's marker / hash check still
+    // a no-op — proves the aggregate path's signature / hash check still
     // short-circuits when n=1.
     const updateResult = await executeDbUpdate({
       invocation: TEST_INVOCATION,
@@ -607,6 +618,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -621,14 +633,14 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.value.execution).toBeDefined();
     expect(updateResult.value.execution!.operationsExecuted).toBe(0);
 
-    const markersAfter = await testDb!.driver.query<{ space: string }>(
-      'SELECT space FROM _prisma_marker ORDER BY space',
+    const signaturesAfter = await testDb!.driver.query<{ space: string }>(
+      "SELECT space FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markersAfter.rows.map((r) => r.space)).toEqual(['app']);
+    expect(signaturesAfter.rows.map((r) => r.space)).toEqual(['app']);
   });
 
-  it('rolls back ALL spaces and preserves pre-execution markers when any space fails (locks AM4-rollback CLI half)', async () => {
-    const tmpDir = createTmpDir();
+  it('rolls back ALL spaces and preserves pre-execution signatures when any space fails (locks AM4-rollback CLI half)', async () => {
+    const tmpDir = await createTmpDir();
     const baseline = await setupBaseline(tmpDir);
 
     const initResult = await executeDbInit({
@@ -639,6 +651,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -651,15 +664,15 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     });
     expect(initResult.ok).toBe(true);
 
-    const markersBefore = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signaturesBefore = await testDb!.driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    const appHashBefore = markersBefore.rows.find((r) => r.space === 'app')!.core_hash;
-    const extHashBefore = markersBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
+    const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
+    const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
 
     // Bump extension to v2 with a *failing* op.
     await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
-      contract: extContractV2,
+      contract: serializer.serializeContract(extContractV2),
       contractDts: '// placeholder\nexport {};\n',
       headRef: { hash: extContractV2.storage.storageHash, invariants: [] },
     });
@@ -691,6 +704,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -708,10 +722,59 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.failure.code).toBe('MIGRATION.EXECUTION_FAILED');
     expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
-    const markersAfter = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signaturesAfter = await testDb!.driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markersAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
-    expect(markersAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(extHashBefore);
+    expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
+    expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      extHashBefore,
+    );
   });
+
+  it.each([
+    ['db init', executeDbInit],
+    ['db update', executeDbUpdate],
+  ] as const)(
+    '%s refuses ledgerContracts: true before it changes the database',
+    async (_command, execute) => {
+      const tmpDir = await createTmpDir();
+      const { migrationsDir } = await setupBaseline(tmpDir);
+      const tablesQuery = "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name";
+      const tablesBefore = await testDb!.driver.query<{ name: string }>(tablesQuery);
+      const signaturesQuery = 'SELECT space FROM prisma_signatures ORDER BY space';
+      const signaturesBefore = await testDb!.driver.query<{ space: string }>(signaturesQuery);
+
+      const result = await execute({
+        invocation: TEST_INVOCATION,
+        answerQuestions: async () => [],
+        driver: testDb!.driver,
+        adapter: controlAdapter,
+        familyInstance,
+        contract: appContract,
+        mode: 'apply',
+        migrations: sqliteTargetDescriptor.migrations,
+        contractSerializer: sqliteTargetDescriptor.contractSerializer,
+        frameworkComponents: [...frameworkComponents],
+        migrationsDir,
+        targetId: 'sqlite',
+        extensions: [
+          buildExtensionPack({
+            contractJson: extContractV1,
+            headHash: extContractV1.storage.storageHash,
+          }),
+        ],
+        ledgerContracts: true,
+      });
+
+      expect({
+        code: result.ok ? undefined : result.failure.code,
+        tables: (await testDb!.driver.query<{ name: string }>(tablesQuery)).rows,
+        signatures: (await testDb!.driver.query<{ space: string }>(signaturesQuery)).rows,
+      }).toEqual({
+        code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
+        tables: tablesBefore.rows,
+        signatures: signaturesBefore.rows,
+      });
+    },
+  );
 });

@@ -21,7 +21,7 @@ it(
     const db = postgres({
       contract: getPolyTestContext().contract,
       pg: client,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     try {
       const runtime = await db.connect();

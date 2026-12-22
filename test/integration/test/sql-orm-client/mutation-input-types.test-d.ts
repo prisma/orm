@@ -17,13 +17,13 @@ describe('ORM writes take the codec input type', () => {
     await tags.upsert({
       create: { id, name: 'rust' },
       update: { id },
-      conflictOn: { name: 'rust' },
+      conflictOn: ['name'],
     });
   });
 
   test('update, updateAll and updateAndCount accept a plain string for a char column', async () => {
     const filtered = tags.where({ name: 'rust' });
-    await filtered.update({ id });
+    await filtered.updateFirst({ id });
     await filtered.updateAll({ id });
     expectTypeOf(filtered.updateAndCount({ id })).resolves.toEqualTypeOf<number>();
   });

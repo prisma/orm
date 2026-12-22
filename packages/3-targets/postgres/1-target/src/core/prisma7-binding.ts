@@ -1,6 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { isSqlDataType, renderSqlTypeName } from '@internal/sql-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { postgresDataTypeEntries } from './data-type-entries';
 import {
   pgBytea,
@@ -15,6 +15,7 @@ import {
 } from './data-types';
 import { defaultForeignKeyName, defaultPrimaryKeyName } from './default-constraint-names';
 import { postgresTargetDescriptorMeta } from './descriptor-meta';
+import { postgresIndexTypes } from './index-types';
 import { postgresCreateNamespace } from './postgres-schema';
 import { postgresYearText } from './postgres-year-text';
 import { prisma7TemporalStored, prisma7TemporalTagBody } from './prisma7-temporal-defaults';
@@ -32,6 +33,10 @@ const DATE_TIME_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 const ENTRIES = postgresDataTypeEntries();
+
+const orderedIndexTypes: readonly string[] = postgresIndexTypes.entries
+  .filter((entry) => entry.ordered === true)
+  .map((entry) => entry.type);
 
 /** The tag the authoring entry of `dataType` writes its values with. */
 function tagOf(dataType: string): string | undefined {
@@ -57,7 +62,7 @@ function writtenTypeName(
 ): string {
   const type = postgresDataTypes.find((candidate) => candidate.id === dataType);
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(`The Postgres target registers no SQL data type "${dataType}".`);
+    throw new InvariantError(`The Postgres target registers no SQL data type "${dataType}".`);
   }
   return renderSqlTypeName(type, typeParams ?? {});
 }
@@ -107,11 +112,6 @@ export const prisma7PostgresBinding = {
         importName: 'postgis',
         importPath: '@prisma/orm-extension-postgis/control',
       },
-      pg_search: {
-        id: 'paradedb',
-        importName: 'paradedb',
-        importPath: '@prisma/orm-extension-paradedb/control',
-      },
       citext: {
         id: 'citext',
         importName: 'citext',
@@ -127,6 +127,7 @@ export const prisma7PostgresBinding = {
     SpGist: 'spgist',
     Brin: 'brin',
   },
+  orderedIndexTypes,
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

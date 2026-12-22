@@ -10,15 +10,14 @@ Migrations are modeled as directed edges from `fromHash` to `toHash`. At apply t
 - Ambiguous or conflicting edges can lead to non-deterministic path selection
 - Cycles in the graph (e.g., rollback migrations) must not cause infinite loops in pathfinding
 - Without a consistent tie-breaker, two environments may choose different valid paths
-- Orphan edges and unreachable nodes accumulate without guardrails
 
 ## Goals
 
 - Deterministic, repeatable path selection between any two hashes
-- Linear-time detection of cycles and orphans during graph load
+- Pathfinding that terminates on any graph shape, cycles included
 - Stable tie-breaking across machines and CI
 - Simple complexity profile suitable for local runs and CI
-- Clear error codes and diagnostics when integrity is violated
+- Clear error codes and diagnostics when a migration itself is malformed
 
 ## Non-goals
 
@@ -70,17 +69,14 @@ Not a conflict with reconstruction:
 ### Integrity checks on load
 
 - **Same source and target check**: a self-edge (`from == to`) is rejected with `MIGRATION.SAME_SOURCE_AND_TARGET` unless the migration carries at least one `data`-class operation. Self-edges with data ops are first-class (pure data migrations on the current contract hash). See [ADR 001 §Self-edges](ADR%20001%20-%20Migrations%20as%20Edges.md) and [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
-- **Cycle detection**: DFS with color marking, reported as `WARN_MIG_GRAPH_CYCLE` for diagnostics. Cycles are tolerated at runtime — BFS pathfinding uses visited-state tracking to avoid infinite loops (see §Path computation below). See ADR 169 §3.
-- **Parallel edge policy**: two edges with same `(from, to)` but different `opsHash` require label `parallel-ok`, else `ERR_MIG_GRAPH_PARALLEL_EDGE`
-- **Orphan edge detection**: edges unreachable from any genesis or that lead to no declared target are flagged as `WARN_MIG_ORPHAN_EDGE` (excludes edges marked `archived: true`)
-- **Dangling target detection**: `to` with no inbound edges and not a genesis is `ERR_MIG_GRAPH_DANGLING_TARGET`
-- **Genesis set**: `{EMPTY_DB_HASH}` plus declared baselines labeled `baseline`
+- **No shape checks on load.** Loading reports no cycle, orphan edge or missing root, so a command can find a path on any graph shape: no root, one or many; no tip, one or many; and cycles, such as a rollback. An environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). The integrity check is `migration check`. `migration check` reports a migration whose `from` no migration produces as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. It does not report a migration with no `from` or one from the empty contract, and a migration's own `to` counts, so a data migration from a contract to itself is never reported. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+- **Parallel edges**: two migrations with the same `from` and `to` are both kept; the tie-break below orders them.
 
 ### Path computation
 
 - **Default**: reconstruct graph from edge file manifests in-memory
 - `findPath(graph, from, to)` uses BFS to compute minimal-hop paths over adjacency list. Complexity O(V+E).
-- `findPathWithInvariants(graph, from, to, required)` extends the BFS to invariant-aware routing — returns the shortest path whose edges' `invariants` sets collectively cover `required`, or `null`. State-level dedup over `(node, coveredSubset)` is required for correctness; node-only dedup misses paths whose first arrival covered the wrong subset. The covered subset is a `Set<string>` of invariant ids; the dedup key is `${node}\0${[...covered].sort().join('\0')}`. When `required = ∅` the implementation delegates to `findPath` so behaviour is byte-identical for callers that don't thread invariants. See [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for performance characterisation and the full algorithm.
+- `findPathWithInvariants(graph, from, to, required)` extends the BFS to invariant-aware routing — returns the shortest path whose edges' `invariants` sets collectively cover `required`, or `null`. State-level dedup over `(node, coveredSubset)` is required for correctness; node-only dedup misses paths whose first arrival covered the wrong subset. The state also records the rank of the last self-edge taken since arriving at the node, or `-1`, and the dedup key is `JSON.stringify([node, [...covered].sort(), lastSelfEdgeRank])`. The search prunes states that cannot reach the goal without changing the returned path. When `required = ∅` the implementation delegates to `findPath` so behaviour is byte-identical for callers that don't thread invariants. See [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the pruning rules, why they leave the path unchanged, and their cost.
 - Neighbour ordering is owned by neighbour generation, not by a separate sort step — invariant-aware ordering depends on the source state's still-needed set, and that dependency can't be separated from where neighbours are produced. When `required ≠ ∅`, edges that cover at least one still-needed invariant are explored before edges that don't, with the deterministic tie-break below as the secondary key. When `required = ∅`, ordering matches `findPath` exactly.
 - With squash-first policy (ADR 102), typical V+E < 50, making this trivial
 - Optional index pre-materializes adjacency for performance at scale
@@ -91,12 +87,14 @@ Neighbor ordering is deterministic whether using reconstruction or index. Metada
 
 Neighbor processing order is stable by a sort key tuple:
 1. (Invariant-aware BFS only, when `required ≠ ∅`) edge's `invariants` overlap the still-needed set: covering edges first
-2. Label priority: `main < default < feature`
+2. Label priority: `main < default < feature` (not implemented)
 3. `createdAt` ascending
 4. `to` lexicographic
 5. `migrationHash` lexicographic
 
-If labels are absent the order falls back to the remaining keys. Key (1) applies only inside `findPathWithInvariants`; structural `findPath` ignores it (preserving byte-for-byte routing parity for callers that don't thread invariants).
+Keys 3 to 5 compare strings by character code, not by the machine's locale, so every machine orders them the same way. If labels are absent the order falls back to the remaining keys. Key (1) applies only inside `findPathWithInvariants`; structural `findPath` ignores it (preserving byte-for-byte routing parity for callers that don't thread invariants).
+
+`findPathWithInvariants` ranks the self-edges at each contract with `compareTieBreak` (keys 3 to 5 above; label priority is not implemented) and prunes by that rank, so that comparator must give a fixed order per contract that does not depend on the search's progress. When a route runs several self-edges on one contract, they run in this order. This is current behaviour, not a decided rule; see [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) § Which route runs when several qualify.
 
 ### Graph version and caching
 
@@ -108,13 +106,12 @@ If labels are absent the order falls back to the remaining keys. Key (1) applies
 
 ### Orphans and parallel edges policy
 
-- Orphans are warnings by default and can be enforced as errors in CI
-- Parallel edges are allowed only with `parallel-ok` labels and deterministic preference via tie-break
+- Loading does not report an edge no command's origin reaches; it is simply not on any path a command takes. `migration check` reports a migration that starts from a contract no migration produces, except one with no `from`, one from the empty contract, and a data migration from a contract to itself.
+- Parallel edges are allowed, and the tie-break decides which one a path takes.
 
 ### Diagnostics
 
 - Stable error codes with minimal subgraph rendering and remediation suggestions
-- `migrate graph lint` and `migrate graph prune` commands surface issues and clean up orphans
 
 ## Consequences
 
@@ -137,14 +134,14 @@ If labels are absent the order falls back to the remaining keys. Key (1) applies
 
 ## Alternatives considered
 
-- **Pure reconstruction on every run (chosen as default)**: Works well with squash-first hygiene (ADR 102). Small migration graphs make reconstruction negligible. Committed index available as opt-in for scale/compliance.
+- **Pure reconstruction on every run (chosen as default)**: Works well with squash-first hygiene (ADR 102). Small migration graphs make reconstruction negligible. A committed index is planned as opt-in for scale/compliance; it is not implemented (see [Implementation notes](#implementation-notes)).
 - **Timestamp-only tie-breaking**: Sensitive to clock skew and FS semantics. Rejected in favor of multi-key deterministic sort.
 - **Always require committed index**: Adds complexity for teams that don't need it. Index remains available as performance optimization.
 
 ## Implementation notes
 
 - Implement `graph.index.json` writer/reader with file digest table
-- Extend CLI with `migrate graph update`, `migrate graph lint`, `migrate graph prune`
+- Extend CLI with `migrate graph update`
 - Loader verifies index freshness and returns actionable errors
 - Telemetry records `graphVersion` with each apply for reproducibility
 
@@ -161,7 +158,7 @@ If labels are absent the order falls back to the remaining keys. Key (1) applies
 - ADR 028 — Migration structure & operations
 - ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 101 — Advisors framework
 - ADR 102 — Squash-first policy & squash advisor
 - [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithInvariants`, the discriminated `FindPathOutcome`, and the `(hash, requiredInvariants)` routing target tuple

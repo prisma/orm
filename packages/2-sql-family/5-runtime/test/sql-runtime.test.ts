@@ -1,12 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
 
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec, SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import {
@@ -51,11 +53,11 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -97,8 +99,8 @@ function createStubAdapter(extraCodecs: readonly Codec<string>[] = []) {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      capabilities: [],
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst) {
       const params = [...new Set(ast.collectParamRefs())].map((ref) =>
@@ -263,7 +265,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     expect(runtime.telemetry()).toBeNull();
@@ -275,7 +277,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const fingerprint = vi.mocked(computeSqlFingerprint);
     fingerprint.mockClear();
@@ -307,7 +309,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     await runtime.close();
@@ -320,7 +322,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const connection = await runtime.connection();
@@ -339,7 +341,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const connection = await runtime.connection();
@@ -357,7 +359,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const connection = await runtime.connection();
@@ -378,7 +380,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     await runtime.query(createRawExecutionPlan()).toArray();
@@ -394,7 +396,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const plan = createRawExecutionPlan();
     const rootStats = { affectedRows: 7 };
@@ -435,7 +437,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [
         {
           name: 'observer',
@@ -505,7 +507,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [
         {
           name: 'scope-observer',
@@ -537,7 +539,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [
         {
           name: 'statistics-cache',
@@ -574,7 +576,7 @@ describe('SqlRuntime', () => {
         stackInstance,
         context,
         driver,
-        verifyMarker: false,
+        verifyContractSignature: false,
         middleware: [{ name: 'generic' }],
       }),
     ).not.toThrow();
@@ -587,8 +589,8 @@ describe('SqlRuntime', () => {
         stackInstance,
         context,
         driver,
-        verifyMarker: false,
-        middleware: [{ name: 'sql-lints', familyId: 'sql' }],
+        verifyContractSignature: false,
+        middleware: [{ name: 'sql-only', familyId: 'sql' }],
       }),
     ).not.toThrow();
   });
@@ -602,7 +604,7 @@ describe('SqlRuntime', () => {
         stackInstance,
         context,
         driver,
-        verifyMarker: false,
+        verifyContractSignature: false,
         middleware: [mongoMiddleware],
       }),
     ).toThrow(
@@ -630,7 +632,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [softDelete],
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug },
     });
@@ -708,7 +710,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [rewriteA, rewriteB],
     });
 
@@ -745,7 +747,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [observer],
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug },
     });
@@ -770,7 +772,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const ast = SelectAst.from(TableSource.named('users'))
@@ -819,7 +821,7 @@ describe('SqlRuntime', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const ast = SelectAst.from(TableSource.named('users'))
@@ -859,7 +861,7 @@ describe('withTransaction', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     return { runtime, driver };
   }

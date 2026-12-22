@@ -1,4 +1,4 @@
-import { computeExecutionHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import { describe, expect, it } from 'vitest';
 
 const timestampNow = { kind: 'generator', id: 'timestampNow' } as const;
@@ -8,7 +8,7 @@ function mongoExecution(overrides?: { readonly field?: string; readonly onUpdate
     mutations: {
       defaults: [
         {
-          ref: { namespace: '__unbound__', entry: 'posts', field: overrides?.field ?? 'updatedAt' },
+          ref: { namespace: 'unbound', entry: 'posts', field: overrides?.field ?? 'updatedAt' },
           onCreate: timestampNow,
           ...(overrides?.onUpdate === false ? {} : { onUpdate: timestampNow }),
         },
@@ -18,13 +18,13 @@ function mongoExecution(overrides?: { readonly field?: string; readonly onUpdate
 }
 
 function hashOf(execution: Record<string, unknown>): string {
-  return computeExecutionHash({ target: 'mongo', targetFamily: 'mongo', execution });
+  return computeExecutionHash({ execution });
 }
 
 describe('computeExecutionHash over a Mongo execution section', () => {
   it('hashes a fixed section to a fixed value', () => {
     expect(hashOf(mongoExecution())).toBe(
-      'f84b1eeee7c7c1c4ceeb98277516a2189072e6c86e21d90d20492b5743f79b65',
+      '8ba31ad96a871382f9377282bfd4115165a80078553463c37c26b377ce95bea3',
     );
   });
 

@@ -11,9 +11,9 @@ We want a safe way to validate migrations and Plans before production apply. Tea
 Define a standard preflight job model with two execution modes and strict lifecycle semantics:
 
 - **Shadow DB mode** creates an ephemeral database, applies the computed migration path, runs checks and sample Plans, and emits diagnostics
-- **EXPLAIN-only mode** skips data changes, compiles Plans, runs EXPLAIN and static guardrails, and emits diagnostics when shadow provisioning is unavailable or denied by policy
+- **EXPLAIN-only mode** skips data changes, compiles Plans, runs EXPLAIN, and emits diagnostics when shadow provisioning is unavailable or denied by policy
 
-Both modes share the same job envelope, diagnostics schema, and exit codes, enabling CI and PPg to enforce budgets and block risky changes consistently
+Both modes share the same job envelope, diagnostics schema, and exit codes, enabling CI and PPg to block risky changes consistently
 
 ## Preflight job envelope
 
@@ -40,11 +40,6 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
     "fixturesPath": "seed/fixtures/*.sql",
     "snapshotRef": "ppg:snapshots/main@2025-10-10"
   },
-  "budgets": {
-    "timeMs": 600000,
-    "rows": 1000000,
-    "sizeBytes": 104857600
-  },
   "limits": {
     "maxDbSizeBytes": 1073741824,
     "maxRuntimeMs": 900000,
@@ -56,7 +51,7 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 ### Notes
 - `toHash` is the desired contract for the branch
 - `toContract` provides complete context for preflight analysis and diagnostics
-- `fromHashHint` is optional and used for diagnostics if the runner can't derive it from a remote marker
+- `fromHashHint` is optional and used for diagnostics if the runner can't derive it from a remote contract signature
 - Plans are optional for a migrations-only preflight
 
 ## Lifecycle
@@ -65,14 +60,14 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 - **QUEUED**: job admitted within concurrency limits
 - **PROVISIONING**: allocate shadow environment
 - **MIGRATING**: apply path from fromHash to toHash
-- **CHECKING**: run pre/post checks, budgets, EXPLAINs, optional sample Plans
+- **CHECKING**: run pre/post checks, EXPLAINs, optional sample Plans
 - **ARCHIVING**: persist diagnostics and minimal logs
 - **TEARDOWN**: drop shadow resources and revoke creds
 - **DONE**: success or failure
 
 ### Exit codes
 - **0**: success with no blocking violations
-- **2**: blocking violation (lint error, budget exceed, migration failure)
+- **2**: blocking violation (failed pre/post check, migration failure)
 - **3**: infrastructure failure (provisioning, teardown) treated as retryable
 - **4**: policy denied (e.g., shadow disabled) caller must switch to EXPLAIN-only
 
@@ -100,7 +95,7 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 
 ### Path computation and apply
 - Resolve path by reconstructing graph from migration files per ADR 028 and optional graph.index.json per ADR 039
-- If fromHash cannot be derived, emit CONTRACT.MARKER_MISSING and refuse shadow mode unless policy allows reset to zero
+- If fromHash cannot be derived, emit CONTRACT.SIGNATURE_MISSING and refuse shadow mode unless policy allows reset to zero
 - Apply migrations with advisory locks, respecting per-op transactional boundaries and compensation plans per ADR 037
 - The runner decides whether a repeated operation is already applied from its postchecks, per [ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)
 
@@ -115,8 +110,6 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 
 ### What runs in CHECKING
 - Pre and post checks defined on edges per [ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) (SQL) / [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) (Mongo)
-- Lint rules at the configured policy level per ADR 022
-- Budgets evaluation including EXPLAIN policies per ADR 023
 - Optional dry-run of sample Plans against shadow with bounded LIMIT and statement timeouts
 - Drift detection between applied state and toHash
 
@@ -131,23 +124,19 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 
 ## EXPLAIN-only mode
 - Skips PROVISIONING and MIGRATING
-- Compiles Plans and runs static lints and EXPLAIN policies
-- Uses adapter capability discovery per ADR 031 to decide EXPLAIN variant and normalization
+- Compiles Plans and runs EXPLAIN on them
+- Uses the adapter's EXPLAIN support to decide the EXPLAIN variant and normalization
 - Emits the same diagnostics schema with mode = explainOnly, marking checks that were skipped
 
-## Limits and budgets
+## Limits
 
 ### Time
 - Global job time budget limits.maxRuntimeMs
 - Per-statement timeouts for migration steps and Plan checks
-- Budget overages produce BUDGET.TIME_EXCEEDED
 
 ### Space
 - Hard cap limits.maxDbSizeBytes enforced via database quotas or runner monitoring
-- Space overage produces BUDGET.SIZE_EXCEEDED and initiates teardown
-
-### Rows
-- Row budget applies to Plan checks and is estimated via EXPLAIN or bounded sampling
+- Space overage initiates teardown
 
 ### Concurrency
 - limits.maxConcurrentJobs enforced per project and per organization to prevent noisy neighbor effects
@@ -171,13 +160,12 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 
 ## Observability
 - Emit telemetry per ADR 024 with plan and migration fingerprints, durations, and outcomes
-- Surface percent of jobs blocked by budgets vs lints, median path length, average edge apply time
+- Surface percent of jobs blocked, median path length, average edge apply time
 - Track leaked resources and time-to-cleanup SLOs for PPg
 
 ## Failure handling
 - Provisioning failure → PREFLIGHT.SHADOW_FAILED with retry advice
 - Migration failure → MIGRATION.* error with op context and logs
-- Budget or lint failure → BUDGET.* or LINT.* with configured severity
 - Infrastructure disruption → RUNTIME.BACKPRESSURE or CONFIG.INCOMPATIBLE_VERSION as appropriate
 
 ## Acceptance criteria

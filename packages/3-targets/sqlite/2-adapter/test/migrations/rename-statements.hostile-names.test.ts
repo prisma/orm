@@ -1,14 +1,19 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
-import { CONTROL_TABLE_NAMES } from '@internal/target-sqlite/control-tables';
+import { RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
@@ -85,7 +90,7 @@ function contractOf(seed: string, names: Names): Contract<SqlStorage> {
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -104,11 +109,11 @@ describe('rename statements with hostile identifiers on SQLite', {
     const tables = await testDb.driver.query<{ name: string }>(
       `SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name`,
     );
-    return tables.rows.map((row) => row.name).filter((name) => !CONTROL_TABLE_NAMES.has(name));
+    return tables.rows.map((row) => row.name).filter((name) => !RESERVED_TABLE_NAMES.has(name));
   }
 
   it('renames a table and a column whose names hold a quote, a backslash, a space and a keyword', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const from: Names = {
       model: 'Profile',

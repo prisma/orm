@@ -69,7 +69,7 @@ const testUserModel: ContractModel<MongoModelStorage> = {
       type: {
         kind: 'valueObject',
         plane: 'storage',
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
         entityKind: 'valueObject',
         entityName: 'Address',
       },
@@ -271,6 +271,8 @@ describe('compileMongoQuery', () => {
   it('orders stages: $match → $lookup → $sort → $skip → $limit → $project', () => {
     const state: MongoCollectionState = {
       filters: [MongoFieldFilter.eq('active', true)],
+      variantFilter: undefined,
+      whereAll: false,
       includes: [
         {
           relationName: 'posts',

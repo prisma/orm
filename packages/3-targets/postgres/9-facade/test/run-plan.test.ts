@@ -7,14 +7,19 @@ const recorded = vi.hoisted(() => ({
   statements: [] as string[],
 }));
 
-vi.mock('pg', () => {
+vi.mock('pg', async () => {
+  const { EventEmitter } = await import('node:events');
   const query = vi.fn(async (request: string | { readonly text: string }) => {
     recorded.statements.push(typeof request === 'string' ? request : request.text);
     return { rows: [{ id: 1 }], rowCount: 1 };
   });
-  class Pool {
-    on = vi.fn().mockReturnThis();
-    connect = vi.fn(async () => ({ query, release: vi.fn(), on: vi.fn(), off: vi.fn() }));
+  /** Opens a client on each checkout and, as pg-pool does, emits `connect` for it. */
+  class Pool extends EventEmitter {
+    connect = vi.fn(async () => {
+      const client = { query, release: vi.fn(), on: vi.fn(), off: vi.fn() };
+      this.emit('connect', client);
+      return client;
+    });
     end = vi.fn().mockResolvedValue(undefined);
     totalCount = 0;
     idleCount = 0;
@@ -60,7 +65,7 @@ afterEach(() => {
 
 describe('query and execute on a postgres client', () => {
   it('run a plan outside a transaction', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     const rows = await db.query(db.sql.public.posts.select('id').build()).toArray();
     const stats = await db.execute(db.raw.sql`UPDATE posts SET views = 0`.affectedCount().build());
@@ -74,7 +79,7 @@ describe('query and execute on a postgres client', () => {
 
 describe('query and execute on a serverless connection', () => {
   it('run a plan outside a transaction', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false });
+    const serverless = postgresServerless({ contract, verifyContractSignature: false });
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;
 
@@ -88,11 +93,16 @@ describe('query and execute on a serverless connection', () => {
 describe('the mode option', () => {
   it('reaches middleware on a postgres client', async () => {
     const { middleware, modes } = recordMode();
-    const db = postgres({ contract, url, verifyMarker: false, middleware: [middleware] });
+    const db = postgres({
+      contract,
+      url,
+      verifyContractSignature: false,
+      middleware: [middleware],
+    });
     const permissive = postgres({
       contract,
       url,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
       mode: 'permissive',
     });
@@ -109,7 +119,7 @@ describe('the mode option', () => {
     const { middleware, modes } = recordMode();
     const serverless = postgresServerless({
       contract,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
       mode: 'permissive',
     });

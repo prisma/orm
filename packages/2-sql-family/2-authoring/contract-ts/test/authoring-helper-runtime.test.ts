@@ -6,11 +6,9 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import { sqlDataType } from '@internal/sql-contract/data-type';
-import {
-  sql,
-  sqlExpressionAuthoringEntry,
-  sqlExpressionRegistration,
-} from '@internal/sql-contract/sql-expression';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
+import { sql } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionAuthoringEntry } from '@internal/sql-contract/test';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {
@@ -198,6 +196,7 @@ describe('createComposedAuthoringHelpers', () => {
     const varchar = sqlDataType('t/varchar', {
       read: (json) => json,
       params: type({ 'length?': 'number.integer >= 1 & number.integer <= 10485760' }),
+      paramKeys: { length: 'optional' },
       texts: [
         { text: 'character varying', written: true },
         { text: 'character varying({length})', written: true },

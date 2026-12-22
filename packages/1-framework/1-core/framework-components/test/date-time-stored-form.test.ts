@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   type DateTimeStoredTextOptions,
@@ -272,7 +272,7 @@ describe('dateTimeStoredText', () => {
         ownerId: 'demo/broken',
         range: { earliest: 'midnight', latest: '23:59:59' },
       }),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 });
 

@@ -50,7 +50,7 @@ describe('SqliteMigrationRunner - renameTable', { timeout: timeouts.databaseOper
   }
 
   it('fails the precheck when a table of the new name exists in another case', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "Profile" (id INTEGER PRIMARY KEY)');
     await driver.query('CREATE TABLE "user" (id INTEGER PRIMARY KEY)');
@@ -76,7 +76,7 @@ describe('SqliteMigrationRunner - renameTable', { timeout: timeouts.databaseOper
   });
 
   it('fails the precheck when an index holds the new name', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "Profile" (id INTEGER PRIMARY KEY, email TEXT)');
     await driver.query('CREATE INDEX "user" ON "Profile" (email)');
@@ -90,7 +90,7 @@ describe('SqliteMigrationRunner - renameTable', { timeout: timeouts.databaseOper
   });
 
   it('fails the precheck instead of skipping the rename when the old and the new table both exist', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "profile" (id INTEGER PRIMARY KEY)');
     await driver.query('INSERT INTO "profile" (id) VALUES (1)');

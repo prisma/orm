@@ -4,15 +4,21 @@ import { DatabaseSync } from 'node:sqlite';
 import { sqliteRawCodecInferer } from '@internal/adapter-sqlite/adapter';
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,7 +48,10 @@ const Archive = model('Archive', {
   },
 }).sql({ table: 'archive' });
 
-const contract = defineContract({ models: { User, Post, Archive } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User, Post, Archive },
+});
 
 describe('integration: SQLite raw statement with an embedded builder query', {
   timeout: timeouts.databaseOperation,
@@ -72,7 +81,7 @@ describe('integration: SQLite raw statement with an embedded builder query', {
 
     const instance = instantiateExecutionStack(stack);
     if (instance.adapter === undefined || instance.driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await instance.driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({

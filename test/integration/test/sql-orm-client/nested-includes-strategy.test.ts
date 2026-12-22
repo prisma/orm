@@ -127,8 +127,8 @@ describe.each(includeStrategies)('integration/nested-includes/strategy (%s)', (s
   });
 
   // ===========================================================================
-  // The `lateral` capability flag is inert for include codegen. A
-  // contract advertising `lateral: true` still resolves includes in a
+  // The `db.lateral` capability is inert for include codegen. A
+  // contract that lists `db.lateral` still resolves includes in a
   // single SQL execution, and its compiled plan contains NO lateral join
   // for the include — every include lowers to a correlated subquery.
   // ===========================================================================

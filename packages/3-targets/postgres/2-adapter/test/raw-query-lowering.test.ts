@@ -14,32 +14,33 @@ import {
   TableSource,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { buildOperation, createRawSql, param } from '@internal/sql-relational-core/expression';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { buildOperation, param } from '@internal/sql-relational-core/expression';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
 import { postgresRawCodecInferer } from '../src/core/adapter';
-import { postgresAdapterCapabilities } from '../src/core/capabilities';
 import { renderLoweredSql } from '../src/core/sql-renderer';
 import type { PostgresContract } from '../src/core/types';
 
 const postgresDataTypeLookup = createDataTypeLookup(postgresDataTypes);
 
 const contract = new SqlContractSerializer().deserializeContract({
+  formatVersion: 1,
   target: 'postgres',
   targetFamily: 'sql',
   profileHash: 'raw-query-test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {
     storageHash: 'raw-query-core',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             user: {
@@ -67,7 +68,6 @@ function lower(plan: { readonly ast: Parameters<typeof renderLoweredSql>[0] }) {
     contract,
     postgresCodecDescriptorRegistry,
     postgresDataTypeLookup,
-    postgresAdapterCapabilities,
   );
 }
 

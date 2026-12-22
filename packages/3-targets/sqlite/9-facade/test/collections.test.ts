@@ -35,7 +35,7 @@ describe('a sqlite client with custom collection classes', () => {
     const db = sqlite({
       contract,
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
       collections: { Post: PostCollection },
     });
 

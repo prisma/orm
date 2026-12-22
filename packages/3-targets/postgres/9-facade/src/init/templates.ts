@@ -1,9 +1,22 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
-import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
+import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version-range';
+import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 
-export const configModule = `${moduleBase}/config`;
 const builder = `${moduleBase}/contract-builder`;
+const required = new RequiredCapabilitiesList(builder, defaultRequiredCapabilityLists);
+const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
+const capabilitiesBlock = capabilitiesBlockSource(defaultRequiredCapabilityLists);
+
+function builderImports(...symbols: readonly string[]): string {
+  return renderImports([
+    ...symbols.map((symbol) => ({ moduleSpecifier: builder, symbol })),
+    ...required.importRequirements(),
+  ]);
+}
 
 export function starterContract(mode: ContractSourceFormat): string {
   return mode === 'typescript' ? starterContractTs() : starterContractPsl();
@@ -20,6 +33,8 @@ export function starterIdType(mode: ContractSourceFormat): string {
 
 function contractSamplePsl(): string {
   return `\`\`\`prisma
+${capabilitiesBlock}
+
 model User {
   id       Int     @id @default(autoincrement())
   email    String  @unique
@@ -31,10 +46,10 @@ model User {
 
 function contractSampleTs(): string {
   return `\`\`\`typescript
-import { defineContract } from '${builder}';
+${builderImports('defineContract')}
 
 export const contract = defineContract(
-  {},
+  ${contractOptions},
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -53,6 +68,8 @@ export const contract = defineContract(
 
 function starterContractPsl(): string {
   return `// use prisma-8
+
+${capabilitiesBlock}
 
 model User {
   id        Int                @id @default(autoincrement())
@@ -77,9 +94,9 @@ model Post {
 }
 
 function starterContractTs(): string {
-  return `import { defineContract, now } from '${builder}';
+  return `${builderImports('defineContract', 'now')}
 
-export const contract = defineContract({}, ({ field, model, rel, gen, type }) => {
+export const contract = defineContract(${contractOptions}, ({ field, model, rel, gen, type }) => {
   const User = model('User', {
     fields: {
       id: field.column(type.Uuid()).id().onCreate(gen.uuid(7)),

@@ -22,10 +22,9 @@ const expectedScalars = [
   ['Int64BigInt', 'mongo/int64@1'],
   ['Int64Number', 'mongo/int64Number@1'],
   ['Decimal128', 'mongo/decimal128@1'],
+  ['Decimal128BigNumber', 'mongo/decimal128-bignumber@1'],
   ['Binary', 'mongo/binary@1'],
 ] as const;
-
-const deprecatedAliases = [['Int64', 'Int64BigInt']] as const;
 
 const convenienceTypes = [
   'Int',
@@ -46,7 +45,6 @@ describe('mongoScalarAuthoringTypes', () => {
         'PlainJson',
         'Bson',
         'Vector',
-        ...deprecatedAliases.map(([name]) => name),
         ...convenienceTypes,
       ].sort(),
     );
@@ -59,17 +57,6 @@ describe('mongoScalarAuthoringTypes', () => {
     }
   });
 
-  it.each(deprecatedAliases)(
-    'keeps %s as a deprecated alias of %s with the same codec and native type',
-    (alias, replacement) => {
-      expect(mongoScalarAuthoringTypes[alias]).toEqual({
-        ...mongoScalarAuthoringTypes[replacement],
-        documentation: expect.stringContaining(`Deprecated: use ${replacement}.`),
-        deprecated: { replacement },
-      });
-    },
-  );
-
   it.each([
     ['BsonString', 'string'],
     ['Int32', 'int'],
@@ -77,6 +64,7 @@ describe('mongoScalarAuthoringTypes', () => {
     ['Int64Number', 'long'],
     ['Double', 'double'],
     ['Decimal128', 'decimal'],
+    ['Decimal128BigNumber', 'decimal'],
     ['Bool', 'bool'],
     ['ObjectId', 'objectId'],
     ['Binary', 'binData'],
@@ -153,8 +141,10 @@ const convenienceRows = [
   ['BigInt', ['number', 'long'], 'Int64Number', 'mongo/int64Number@1'],
   ['Float', [], 'Double', 'mongo/double@1'],
   ['Float', ['double'], 'Double', 'mongo/double@1'],
-  ['Decimal', [], 'Decimal128', 'mongo/decimal128@1'],
-  ['Decimal', ['decimal'], 'Decimal128', 'mongo/decimal128@1'],
+  ['Decimal', [], 'Decimal128BigNumber', 'mongo/decimal128-bignumber@1'],
+  ['Decimal', ['bigNumber', 'decimal'], 'Decimal128BigNumber', 'mongo/decimal128-bignumber@1'],
+  ['Decimal', ['string'], 'Decimal128', 'mongo/decimal128@1'],
+  ['Decimal', ['string', 'decimal'], 'Decimal128', 'mongo/decimal128@1'],
   ['Boolean', [], 'Bool', 'mongo/bool@1'],
   ['Boolean', ['bool'], 'Bool', 'mongo/bool@1'],
   ['Bytes', [], 'Binary', 'mongo/binary@1'],
@@ -202,7 +192,8 @@ describe('the MongoDB scalar convenience types', () => {
     ['Int64BigInt', { path: ['BigInt'], args: [] }],
     ['Int64Number', { path: ['BigInt'], args: [{ name: 'as', value: 'number' }] }],
     ['Double', { path: ['Float'], args: [] }],
-    ['Decimal128', { path: ['Decimal'], args: [] }],
+    ['Decimal128BigNumber', { path: ['Decimal'], args: [] }],
+    ['Decimal128', { path: ['Decimal'], args: [{ name: 'as', value: 'string' }] }],
     ['Bool', { path: ['Boolean'], args: [] }],
     ['Binary', { path: ['Bytes'], args: [] }],
     ['BsonString', { path: ['String'], args: [] }],

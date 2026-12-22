@@ -1,8 +1,9 @@
 import type { Contract, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
+import { all } from '../src/filters';
 import type {
   DefaultModelRow,
   MutationUpdateInput,
@@ -19,8 +20,8 @@ type LegacyCodecTypes = {
 type LegacyStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -47,7 +48,7 @@ type EmittedLegacyContract = ContractWithTypeMaps<
   Omit<Contract<LegacyStorage>, 'domain'> & {
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Legacy: {
               readonly fields: Record<never, never>;
@@ -65,8 +66,8 @@ type EmittedLegacyContract = ContractWithTypeMaps<
   TypeMaps<
     LegacyCodecTypes,
     Record<string, never>,
-    { readonly __unbound__: { readonly Legacy: Record<never, never> } },
-    { readonly __unbound__: { readonly Legacy: Record<string, never> } }
+    { readonly unbound: { readonly Legacy: Record<never, never> } },
+    { readonly unbound: { readonly Legacy: Record<string, never> } }
   >
 >;
 
@@ -75,7 +76,7 @@ const emittedLegacy = new Collection(
   { runtime: createMockRuntime(), context: emittedContext },
   'Legacy',
   {
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
   },
 );
 
@@ -118,9 +119,9 @@ describe('a model with no fields, from an emitted contract', () => {
   });
 
   test('every update rejects a key', () => {
-    const matching = emittedLegacy.where({});
+    const matching = emittedLegacy.where(all());
     // @ts-expect-error a model with no fields has no key to write
-    matching.update(unknownKey);
+    matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
     matching.updateAll(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -136,8 +137,8 @@ describe('a model with no fields, from an emitted contract', () => {
     emittedLegacy.create({});
     emittedLegacy.createAll([{}]);
     emittedLegacy.createAndCount([{}]);
-    const matching = emittedLegacy.where({});
-    matching.update({});
+    const matching = emittedLegacy.where(all());
+    matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});
     matching.upsert({ create: {}, update: {} });
@@ -148,7 +149,7 @@ describe('a model with no fields, from an emitted contract', () => {
       rows: Collection<EmittedLegacyContract, M>,
       data: ScalarUpdateInput<EmittedLegacyContract, M>,
     ) {
-      const matching = rows.where({});
+      const matching = rows.where(all());
       matching.updateAll(data);
       return matching.updateAndCount(data);
     }
@@ -176,9 +177,9 @@ describe('a model with no fields, from a contract that is not emitted', () => {
   });
 
   test('every update rejects a key', () => {
-    const matching = noEmitLegacy.where({});
+    const matching = noEmitLegacy.where(all());
     // @ts-expect-error a model with no fields has no key to write
-    matching.update(unknownKey);
+    matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
     matching.updateAll(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -191,8 +192,8 @@ describe('a model with no fields, from a contract that is not emitted', () => {
     noEmitLegacy.create({});
     noEmitLegacy.createAll([{}]);
     noEmitLegacy.createAndCount([{}]);
-    const matching = noEmitLegacy.where({});
-    matching.update({});
+    const matching = noEmitLegacy.where(all());
+    matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});
     matching.upsert({ create: {}, update: {} });

@@ -1,9 +1,9 @@
 import {
   crossRef,
   domainModelsAtDefaultNamespace,
+  UNBOUND_NAMESPACE_ID,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, index, model, rel, valueObject } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';

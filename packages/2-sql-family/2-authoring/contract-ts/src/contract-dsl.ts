@@ -12,23 +12,29 @@ import type {
   ScalarFieldDeclarationBuilder,
 } from '@internal/framework-components/codec';
 import type {
+  ComponentMetadata,
   ExtensionPackRef,
   FamilyPackRef,
   GeneratorFunctionCall,
   GeneratorPhase,
   TargetPackRef,
 } from '@internal/framework-components/components';
-import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { readSqlExpression } from '@internal/sql-contract/family-wiring';
+import type { SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
+  ReferentialAction,
   SqlNamespaceBase,
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { NamedConstraintSpec } from './authoring-type-utils';
-import type { AuthoredColumnDefault, CapabilityContributor } from './contract-definition';
+import type { AuthoredColumnDefault } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { EnumTypeHandle } from './enum-type';
 import { assertPlainNamedEntries, type NameSite, writeNamedEntry } from './named-entries';
@@ -518,16 +524,6 @@ export class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFie
     >(new ScalarFieldBuilder(withGeneratorCall(this.state, 'onUpdate', call)));
   }
 
-  /**
-   * @deprecated Write `.default(now())` or `.default(autoincrement())`, or `` .default(sql`...`) `` for any other SQL. Removed in 8.0.0.
-   */
-  defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>> {
-    return blindCast<
-      ScalarFieldBuilder<WithColumnDefault<State>>,
-      'object spread does not narrow the generic State conditional; runtime shape is correct'
-    >(new ScalarFieldBuilder(withColumnDefault(this.state, { kind: 'function', expression })));
-  }
-
   id<const Name extends string | undefined = undefined>(
     options?: NamedConstraintSpec<Name>,
   ): ScalarFieldBuilder<
@@ -708,14 +704,6 @@ export class EnumScalarFieldBuilder<
       ),
     );
   }
-
-  override defaultSql(_expression: never): never {
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      'defaultSql is not available on an enum field; use .default(members.X) instead',
-      { meta: { reason: 'defaultSql-on-enum-field' } },
-    );
-  }
 }
 
 type CodecTypesOfNoPacks = Record<never, never>;
@@ -796,15 +784,11 @@ const namedTypeField: NamedTypeFieldHelper = (handle) =>
     handle,
   );
 
-type RelationModelRefSource = 'string' | 'token' | 'lazyToken';
-type TargetFieldRefSource = 'string' | 'token';
+type TargetFieldRefSource = NonExhaustive<'string' | 'token'>;
 
 type EagerRelationModelName<
   ModelName extends string = string,
-  Source extends Exclude<RelationModelRefSource, 'lazyToken'> = Exclude<
-    RelationModelRefSource,
-    'lazyToken'
-  >,
+  Source extends 'string' | 'token' = 'string' | 'token',
 > = {
   readonly kind: 'relationModelName';
   readonly source: Source;
@@ -817,9 +801,11 @@ type LazyRelationModelName<ModelName extends string = string> = {
   readonly resolve: () => ModelName;
 };
 
-type RelationModelSource<ModelName extends string = string> =
-  | EagerRelationModelName<ModelName>
-  | LazyRelationModelName<ModelName>;
+type RelationModelSource<ModelName extends string = string> = NonExhaustive<
+  EagerRelationModelName<ModelName> | LazyRelationModelName<ModelName>,
+  'kind',
+  never
+>;
 
 type BelongsToRelation<
   ToModel extends string = string,
@@ -889,7 +875,7 @@ type ManyToManyRelation<
   readonly to: ToField;
 };
 
-export type RelationState =
+export type RelationState = NonExhaustive<
   | BelongsToRelation<
       string,
       string | readonly string[],
@@ -898,10 +884,11 @@ export type RelationState =
     >
   | HasManyRelation
   | HasOneRelation
-  | ManyToManyRelation;
+  | ManyToManyRelation,
+  'kind'
+>;
 
-type AnyRelationState = RelationState;
-export type AnyRelationBuilder = RelationBuilder<AnyRelationState>;
+export type AnyRelationBuilder = RelationBuilder<RelationState>;
 
 type ApplyBelongsToRelationSqlSpec<
   State extends RelationState,
@@ -917,7 +904,7 @@ type ApplyBelongsToRelationSqlSpec<
     ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
     : never;
 
-export class RelationBuilder<State extends RelationState = AnyRelationState> {
+export class RelationBuilder<State extends RelationState = RelationState> {
   declare readonly __state: State;
 
   constructor(private readonly state: State) {}
@@ -963,6 +950,54 @@ export type ColumnRef<FieldName extends string = string> = {
   readonly kind: 'columnRef';
   readonly fieldName: FieldName;
 };
+
+export type IndexColumnOrdering =
+  | { readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last' }
+  | { readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last' };
+
+export type SortedColumnRef<
+  FieldName extends string = string,
+  Ordering extends IndexColumnOrdering = IndexColumnOrdering,
+> = {
+  readonly kind: 'sortedColumnRef';
+  readonly column: ColumnRef<FieldName>;
+  readonly ordering: Ordering;
+};
+
+export type IndexFieldRef<FieldName extends string = string> =
+  | ColumnRef<FieldName>
+  | SortedColumnRef<FieldName>;
+
+export type SortedIndexField<FieldName extends string = string> = {
+  readonly field: FieldName;
+  readonly direction?: 'asc' | 'desc';
+  readonly nulls?: 'first' | 'last';
+};
+
+export type IndexField<FieldName extends string = string> = FieldName | SortedIndexField<FieldName>;
+
+type SortedIndexFieldOf<FieldName, Ordering> = Ordering extends unknown
+  ? {
+      readonly [Key in keyof ({ readonly field: FieldName } & Ordering)]: ({
+        readonly field: FieldName;
+      } & Ordering)[Key];
+    }
+  : never;
+
+export type IndexFieldOf<Ref> =
+  Ref extends SortedColumnRef<infer FieldName, infer Ordering>
+    ? SortedIndexFieldOf<FieldName, Ordering>
+    : Ref extends ColumnRef<infer FieldName>
+      ? FieldName
+      : never;
+
+export type IndexFieldsOf<Refs extends readonly IndexFieldRef[]> = {
+  readonly [K in keyof Refs]: IndexFieldOf<Refs[K]>;
+};
+
+export function indexFieldName(field: IndexField): string {
+  return typeof field === 'string' ? field : field.field;
+}
 
 /**
  * Reference to a field on a target model, produced by model `.refs` and
@@ -1078,8 +1113,8 @@ type ExpressionIndexInput<
 
 type ForeignKeyOptions<Name extends string | undefined = string | undefined> =
   ConstraintOptions<Name> & {
-    readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-    readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+    readonly onDelete?: ReferentialAction;
+    readonly onUpdate?: ReferentialAction;
     readonly constraint?: boolean;
     /**
      * `false` for no backing index, or the name of an index, unique constraint or primary key the table declares, used instead of a derived backing index. The name is the `name` or `map` it was given, or an index's stored name, and its first columns must be the foreign key's columns in order.
@@ -1148,10 +1183,10 @@ export type IndexOptionsInput<Options = Record<string, unknown>> =
   | DeferredIndexOptions<Options>;
 
 /** An authored index constraint's element structure — field tuple xor expression. */
-export type IndexConstraintElements<FieldNames extends readonly string[] = readonly string[]> =
+export type IndexConstraintElements<Fields extends readonly IndexField[] = readonly IndexField[]> =
   | {
-      /** Field-name tuple. */
-      readonly fields: FieldNames;
+      /** Field tuple: a field name, or a sorted field with its ordering. */
+      readonly fields: Fields;
       readonly expression?: never;
     }
   | {
@@ -1183,10 +1218,10 @@ export type IndexSpec = {
 };
 
 export type IndexConstraint<
-  FieldNames extends readonly string[] = readonly string[],
+  Fields extends readonly IndexField[] = readonly IndexField[],
   Name extends string | undefined = string | undefined,
   Spec extends IndexSpec = IndexSpec,
-> = IndexConstraintElements<FieldNames> &
+> = IndexConstraintElements<Fields> &
   IndexConstraintMethod & {
     readonly kind: 'index';
     readonly where?: SqlExpression;
@@ -1238,14 +1273,67 @@ export type ForeignKeyConstraint<
    */
   readonly targetTableName?: string;
   readonly name?: Name;
-  readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-  readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+  readonly onDelete?: ReferentialAction;
+  readonly onUpdate?: ReferentialAction;
   readonly constraint?: boolean;
   readonly index?: Index;
 };
 
-function normalizeFieldRefInput(input: ColumnRef | readonly ColumnRef[]): readonly string[] {
-  return (Array.isArray(input) ? input : [input]).map((ref) => ref.fieldName);
+type UnorderedConstraint = 'id' | 'unique' | 'foreignKey';
+
+function isSortedColumnRef(ref: ColumnRef | SortedColumnRef): ref is SortedColumnRef {
+  return ref.kind === 'sortedColumnRef';
+}
+
+function sortedColumnRefused(constraint: UnorderedConstraint, ref: SortedColumnRef) {
+  const written = `\`sort(${ref.column.fieldName})\` cannot be written in constraints.${constraint}`;
+  const meta = { constraint, fieldName: ref.column.fieldName };
+  switch (constraint) {
+    case 'id':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${written}: a primary key has no column order. Write the primary key without sort, and if the order matters add constraints.index([...], { unique: true }) with the sorted columns.`,
+        { meta },
+      );
+    case 'unique':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${written}: a unique constraint has no column order. Write constraints.index([...], { unique: true }) for a unique index with ordered columns.`,
+        { meta },
+      );
+    case 'foreignKey':
+      return contractError(
+        'CONTRACT.FOREIGN_KEY_INVALID',
+        `${written}: a foreign key takes columns, not their order. Write the plain column.`,
+        { meta },
+      );
+  }
+}
+
+function normalizeFieldRefInput(
+  input: ColumnRef | readonly ColumnRef[],
+  constraint: UnorderedConstraint,
+): readonly string[] {
+  const refs: readonly (ColumnRef | SortedColumnRef)[] = Array.isArray(input) ? input : [input];
+  return refs.map((ref) => {
+    if (isSortedColumnRef(ref)) throw sortedColumnRefused(constraint, ref);
+    return ref.fieldName;
+  });
+}
+
+function normalizeIndexFieldInput(
+  input: IndexFieldRef | readonly IndexFieldRef[],
+): readonly IndexField[] {
+  const refs: readonly IndexFieldRef[] = Array.isArray(input) ? input : [input];
+  return refs.map((ref) =>
+    isSortedColumnRef(ref)
+      ? {
+          field: ref.column.fieldName,
+          ...ifDefined('direction', ref.ordering.direction),
+          ...ifDefined('nulls', ref.ordering.nulls),
+        }
+      : ref.fieldName,
+  );
 }
 
 function normalizeTargetFieldRefInput(input: TargetFieldRef | readonly TargetFieldRef[]): {
@@ -1257,6 +1345,14 @@ function normalizeTargetFieldRefInput(input: TargetFieldRef | readonly TargetFie
   readonly tableName: string | undefined;
 } {
   const refs = Array.isArray(input) ? input : [input];
+  const unread = refs.find((ref) => ref.source !== 'string' && ref.source !== 'token');
+  if (unread !== undefined) {
+    throw contractError(
+      'CONTRACT.FOREIGN_KEY_INVALID',
+      `The target ref to "${unread.modelName}.${unread.fieldName}" has the source "${unread.source}", which this version does not read. Make target refs with constraints.ref().`,
+      { meta: { reason: 'target-ref-source-unknown', source: unread.source } },
+    );
+  }
   const [first] = refs;
   if (!first) {
     throw contractError('CONTRACT.FOREIGN_KEY_INVALID', 'Expected at least one target ref', {
@@ -1342,7 +1438,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   ): IdConstraint {
     return {
       kind: 'id',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'id'),
       ...(options?.name ? { name: options.name } : {}),
     };
   }
@@ -1364,23 +1460,23 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   ): UniqueConstraint {
     return {
       kind: 'unique',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'unique'),
       ...(options?.name ? { name: options.name } : {}),
     };
   }
 
   function index<
-    FieldNames extends readonly string[],
+    const Refs extends readonly IndexFieldRef[],
     const Name extends string | undefined = undefined,
     const Map extends string | undefined = undefined,
     const Type extends (keyof IndexTypes & string) | undefined = undefined,
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string> },
+    fields: Refs,
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
-    FieldNames,
+    Extract<IndexFieldsOf<Refs>, readonly IndexField[]>,
     NoInfer<Name>,
     IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>
   >;
@@ -1400,8 +1496,8 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   >;
   function index(
     fieldsOrOptions:
-      | ColumnRef
-      | readonly ColumnRef[]
+      | IndexFieldRef
+      | readonly IndexFieldRef[]
       | {
           readonly expression: IndexExpressionInput;
           readonly name?: string;
@@ -1443,7 +1539,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
     };
     return isExpressionForm
       ? { ...carried, expression: fieldsOrOptions.expression }
-      : { ...carried, fields: normalizeFieldRefInput(fieldsOrOptions) };
+      : { ...carried, fields: normalizeIndexFieldInput(fieldsOrOptions) };
   }
 
   function foreignKey<
@@ -1487,7 +1583,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
     const normalizedTarget = normalizeTargetFieldRefInput(target);
     return {
       kind: 'fk',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'foreignKey'),
       targetModel: normalizedTarget.modelName,
       targetFields: normalizedTarget.fieldNames,
       targetSource: normalizedTarget.source,
@@ -1538,6 +1634,22 @@ export function check(input: {
   };
 }
 
+export function sort<FieldName extends string, Ordering extends IndexColumnOrdering>(
+  column: ColumnRef<FieldName>,
+  ordering: Ordering & {
+    readonly [Key in Exclude<keyof Ordering, keyof IndexColumnOrdering>]: never;
+  },
+): SortedColumnRef<FieldName, Ordering> {
+  if (ordering.direction === undefined && ordering.nulls === undefined) {
+    throw contractError(
+      'CONTRACT.INDEX_INVALID',
+      `\`sort(${column.fieldName})\` needs a direction or a nulls placement; write the plain column for an index column without ordering.`,
+      { meta: { fieldName: column.fieldName } },
+    );
+  }
+  return { kind: 'sortedColumnRef', column, ordering };
+}
+
 export type ModelAttributesSpec = {
   readonly id?: IdConstraint;
   readonly uniques?: readonly UniqueConstraint[];
@@ -1562,17 +1674,17 @@ type AttributeContext<Fields extends Record<string, ScalarFieldBuilder>> = {
 
 type PackAwareIndex<IndexTypes extends IndexTypeMap> = {
   <
-    FieldNames extends readonly string[],
+    const Refs extends readonly IndexFieldRef[],
     const Name extends string | undefined = undefined,
     const Map extends string | undefined = undefined,
     const Type extends (keyof IndexTypes & string) | undefined = undefined,
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string> },
+    fields: Refs,
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
-    FieldNames,
+    Extract<IndexFieldsOf<Refs>, readonly IndexField[]>,
     NoInfer<Name>,
     IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>
   >;
@@ -2138,17 +2250,6 @@ type RelationModelFieldNames<Target> =
       ? RelationModelFieldNames<Token>
       : never;
 
-function isLazyRelationModelName(value: unknown): value is LazyRelationModelName<string> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'kind' in value &&
-    (value as { kind?: unknown }).kind === 'lazyRelationModelName' &&
-    'resolve' in value &&
-    typeof (value as { resolve?: unknown }).resolve === 'function'
-  );
-}
-
 function resolveNamedModelTokenName(token: {
   readonly stageOne: {
     readonly modelName?: string | undefined;
@@ -2199,6 +2300,9 @@ function normalizeRelationModelSource(
   };
 }
 
+/** The adapter's contract contributions: the aggregate overloads it lists. */
+export type AdapterContractContributions = { readonly types?: ComponentMetadata['types'] };
+
 export type ContractInput<
   Family extends FamilyPackRef<string> = FamilyPackRef<string>,
   Target extends TargetPackRef<'sql', string> = TargetPackRef<'sql', string>,
@@ -2218,8 +2322,9 @@ export type ContractInput<
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  /** The adapter the contract runs with. Its capabilities join the target's and the extensions', as `prisma contract emit` and the runtime join them. The Postgres and SQLite `defineContract` supply it. */
-  readonly adapter?: CapabilityContributor;
+  readonly adapter?: AdapterContractContributions;
+  /** The capabilities the contract requires: the author's list alone, such as `[...postgres17, ...postgresDriver]`. No component adds to it. */
+  readonly requiredCapabilities?: RequiredCapabilities;
   readonly naming?: NamingConfig;
   readonly storageHash?: string;
   readonly foreignKeyDefaults?: ForeignKeyDefaultsState;
@@ -2229,11 +2334,10 @@ export type ContractInput<
    * `namespace` references must reference an entry in this list (or the
    * Postgres-specific late-binding keyword `unbound`). Reserved values:
    *
-   * - `__unbound__` — IR sentinel for the late-binding slot.
+   * - `unbound` — the late-binding namespace (the PSL surface uses
+   *   `namespace unbound { … }` to opt into it).
    * - `__unspecified__` — parser-synthesised AST bucket for top-level
    *   declarations (not a real namespace).
-   * - `unbound` — Postgres-specific reserved keyword (the PSL surface
-   *   uses `namespace unbound { … }` to opt into late binding).
    *
    * SQLite contracts must declare an empty list (or omit the field) —
    * SQLite has no schema concept and emits unqualified DDL.
@@ -2356,12 +2460,31 @@ export function model<
     );
   }
 
+  refusePolymorphismKeys(
+    input,
+    typeof modelNameOrInput === 'string' ? modelNameOrInput : undefined,
+  );
+
   return new ContractModelBuilder({
     ...(typeof modelNameOrInput === 'string' ? { modelName: modelNameOrInput } : {}),
     ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
     fields: input.fields,
     relations: (input.relations ?? {}) as Relations,
   });
+}
+
+const polymorphismKeys = ['discriminator', 'variants', 'base'] as const;
+
+/** A JavaScript or cast caller can pass the keys a PSL model's polymorphism lowers to; the SQL builder would ignore them and give each variant a table of its own. */
+function refusePolymorphismKeys(input: object, modelName: string | undefined): void {
+  const key = polymorphismKeys.find((candidate) => Object.hasOwn(input, candidate));
+  if (key === undefined) return;
+  const call = modelName === undefined ? 'model(...)' : `model("${modelName}")`;
+  throw contractError(
+    'CONTRACT.VALIDATION_FAILED',
+    `${call} was given "${key}", but the SQL TypeScript contract builder cannot declare polymorphism. Declare the model's variants in a PSL schema instead.`,
+    { meta: { ...(modelName === undefined ? {} : { modelName }), key } },
+  );
 }
 
 /**
@@ -2635,10 +2758,16 @@ export function normalizeRelationFieldNames(value: string | readonly string[]): 
 }
 
 export function resolveRelationModelName(value: RelationModelSource<string>): string {
-  if (isLazyRelationModelName(value)) {
-    return value.resolve();
+  switch (value.kind) {
+    case 'lazyRelationModelName':
+      return value.resolve();
+    case 'relationModelName':
+      return value.modelName;
+    default: {
+      const later: FutureCase = value.kind;
+      throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
+    }
   }
-  return value.modelName;
 }
 
 export function applyNaming(name: string, strategy: NamingStrategy | undefined): string {

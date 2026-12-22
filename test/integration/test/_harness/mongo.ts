@@ -8,8 +8,10 @@ import {
   APP_SPACE_ID,
   createControlStack,
   type MigrationOperationPolicy,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -79,6 +81,22 @@ async function pushContract(connectionUri: string, contractJson: unknown): Promi
   const contract = controlFamily.deserializeContract(contractJson);
   const driver = await mongoDriverControl.create(connectionUri);
   try {
+    const contractSpace = mongoTargetControl.contractSpace;
+    if (contractSpace === undefined)
+      throw new Error('the MongoDB target carries no contract space');
+    const prismaContractSpace = await applyInstalledContractSpace({
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
+      contractSpace,
+      driver,
+      familyInstance: controlFamily,
+      migrations: mongoTargetControl.migrations,
+      frameworkComponents: [],
+    });
+    if (!prismaContractSpace.ok) {
+      throw new Error(
+        `Prisma contract space apply failed: ${JSON.stringify(prismaContractSpace.failure)}`,
+      );
+    }
     const schema = await controlFamily.introspect({ driver, contract });
     const planner = mongoTargetControl.migrations.createPlanner(controlAdapter);
     const planResult = planner.plan({
@@ -106,7 +124,7 @@ async function pushContract(connectionUri: string, contractJson: unknown): Promi
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),

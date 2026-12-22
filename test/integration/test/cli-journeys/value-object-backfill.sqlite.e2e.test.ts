@@ -107,7 +107,7 @@ async function expectNothingLeft(ctx: JourneyContext, label: string): Promise<vo
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -139,8 +139,8 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planned.exitCode, `B1.05: plan --backfill: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned)).toMatchObject({
-          pendingPlaceholders: true,
+        expect(parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)).toMatchObject({
+          placeholderPaths: [expect.any(String)],
         });
         expect(
           parseJsonOutput<{ operations: readonly { label: string }[] }>(planned).operations.map(
@@ -255,8 +255,8 @@ withTempDir(({ createTempDir }) => {
         expect(
           `${human.stdout}${human.stderr}`,
           'B2.04: names the value and the statement',
-        ).toMatch(
-          /Field "Address\.country" would get the temporary value "" where existing data has none\. To choose the value, plan a migration with .*--backfill Address\.country instead\./s,
+        ).toContain(
+          'Field "Address.country" would get the temporary value "" where existing data has none. To choose the value instead, plan a migration with `prisma-test migration plan --from db --backfill Address.country`; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `prisma-test db migrate`.',
         );
         const update = await runDbUpdate(ctx, ['--json']);
         expect(update.exitCode, `B2.05: db update: ${JSON.stringify(engineError(update))}`).toBe(0);
@@ -343,8 +343,8 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planned.exitCode, `B3.06: plan --backfill: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned)).toMatchObject({
-          pendingPlaceholders: true,
+        expect(parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)).toMatchObject({
+          placeholderPaths: [expect.any(String)],
         });
         const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
         const written = readFileSync(join(dir, 'migration.ts'), 'utf-8');

@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -21,8 +22,7 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {}
@@ -38,11 +38,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "039530478e49608d44ca42da789de04a4daeea71f399b582def2b3c099171032",
+    "storageHash": "65023ada2ed3e7f495733bc0ac91d893b77000e68a58d8247c08bc37cc6d1c9e",
     "namespaces": {
       "public": {
         "id": "public",
@@ -65,7 +65,14 @@
                 "columns": ["id"]
               }
             }
-          },
+          }
+        }
+      },
+      "unbound": {
+        "id": "unbound",
+        "kind": "postgres-unbound-schema",
+        "entries": {
+          "table": {},
           "extension": {
             "pg_trgm": {
               "kind": "extension",

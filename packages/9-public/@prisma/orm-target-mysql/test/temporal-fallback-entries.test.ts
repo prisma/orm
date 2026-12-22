@@ -26,7 +26,6 @@ describeTemporalFallbackEntries({
     '@prisma/orm-target-mysql ./target/control',
     '@prisma/orm-mysql ./config',
     '@prisma/orm-mysql ./control',
-    '@prisma/orm-mysql ./target/control',
   ],
   decode: {
     exportName: 'createMysqlBuiltinCodecLookup',

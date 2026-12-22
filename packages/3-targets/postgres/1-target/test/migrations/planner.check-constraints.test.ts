@@ -1,6 +1,10 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { CheckConstraint, SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { computeCheckContentHash, formatWireName } from '@internal/sql-schema-ir/naming';
 import { SqlCheckConstraintIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
@@ -72,7 +76,7 @@ function contractWith(
     storage: new SqlStorage({ storageHash: coreHash('contract'), namespaces }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -187,7 +191,7 @@ describe('check planning is diff-driven', () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.failure).toMatchObject([{ kind: 'unsupportedOperation' }]);
+    expect(result.failure).toMatchObject([{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED' }]);
   });
 });
 

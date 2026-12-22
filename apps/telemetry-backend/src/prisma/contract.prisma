@@ -1,5 +1,10 @@
 // use prisma-8
 
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
 model TelemetryEvent {
   id             BigInt   @id @default(autoincrement())
   ingestedAt     DateTime(as: temporal) @default(now())

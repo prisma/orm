@@ -1,5 +1,4 @@
-import { structBlock } from '@internal/psl-parser';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import {
@@ -32,7 +31,7 @@ const baseInput = {
   ...fixtureInterpreterTypes,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
@@ -148,7 +147,7 @@ ${['First', 'Second', 'Third']
         ...document,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
       } as unknown as InterpretPslDocumentToSqlContractInput),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 
   it('guards against named type declarations missing both base type and constructor', () => {
@@ -1255,7 +1254,7 @@ namespace auth {}`,
 
     it('SQLite names a rejected namespace block as it is written', () => {
       const result = interpretSqlContract(
-        'namespace __unbound__ {\n  model Tenant {\n    id Int @id\n  }\n}\n',
+        'namespace unbound {\n  model Tenant {\n    id Int @id\n  }\n}\n',
         {
           ...baseInput,
           target: sqliteTarget,
@@ -1268,7 +1267,7 @@ namespace auth {}`,
       ).toEqual([
         [
           'PSL_UNSUPPORTED_NAMESPACE_BLOCK',
-          'SQLite does not support `namespace __unbound__ { … }` blocks (declare models at the document top level instead).',
+          'SQLite does not support `namespace unbound { … }` blocks (declare models at the document top level instead).',
         ],
       ]);
     });
@@ -1288,7 +1287,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          capabilities: { sql: { scalarList: true } },
+          requiredCapabilities: ['db.scalarList'],
         },
       );
 
@@ -1323,7 +1322,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          capabilities: { sql: { scalarList: true } },
+          requiredCapabilities: ['db.scalarList'],
         },
       );
 
@@ -1363,102 +1362,15 @@ namespace auth {
         (d) => d.code === 'PSL_RESERVED_NAMESPACE_NAME',
       );
       expect(reserved).toBeDefined();
-      expect(reserved?.message).toContain('unbound');
+      expect(reserved?.message).toBe(
+        'Namespace "unbound" is the late-binding namespace; a `namespace unbound { … }` containing models cannot appear alongside other named namespace blocks. ' +
+          'Use `namespace unbound { … }` alone (no sibling named namespaces) for late-binding multi-tenant contracts.',
+      );
       // Span must be populated so editor tooling can locate the offending
       // `namespace unbound { … }` block. A future refactor that drops the
       // `ifDefined('span', unboundBlock?.span)` shape would silently
       // regress this without an explicit assertion.
       expect(reserved?.span).toBeDefined();
-    });
-
-    it('Postgres rejects the raw sentinel spelling `namespace __unbound__ { … }` with models alongside a sibling named namespace', () => {
-      const result = interpretSqlContract(
-        `namespace __unbound__ {
-  model Tenant {
-    id Int @id
-  }
-}
-
-namespace auth {
-  model User {
-    id Int @id
-  }
-}
-`,
-        {
-          ...baseInput,
-          controlMutationDefaults: builtinControlMutationDefaults,
-        },
-      );
-
-      expect(result.ok).toBe(false);
-      if (result.ok) return;
-      const reserved = result.failure.diagnostics.find(
-        (d) => d.code === 'PSL_RESERVED_NAMESPACE_NAME',
-      );
-      expect(reserved).toBeDefined();
-      expect(reserved?.span).toBeDefined();
-    });
-
-    it('Postgres rejects a model-carrying unbound alias even when a blocks-only unbound alias under the other spelling is declared first', () => {
-      const rolePslBlockDescriptors = {
-        role: {
-          kind: 'pslBlock' as const,
-          keyword: 'role',
-          discriminator: 'role-like',
-          name: { required: true },
-          spec: () => structBlock({ parameters: {} }),
-        },
-      };
-      const roleAuthoringContributions = {
-        entityTypes: {
-          role: {
-            kind: 'entity' as const,
-            discriminator: 'role-like',
-            output: { factory: (raw: unknown) => raw },
-          },
-        },
-        pslBlockDescriptors: rolePslBlockDescriptors,
-      };
-
-      const result = interpretSqlContract(
-        `namespace unbound {
-  role a {
-  }
-}
-
-namespace __unbound__ {
-  model M {
-    id Int @id
-  }
-}
-
-namespace auth {
-  model X {
-    id Int @id
-  }
-}
-`,
-        {
-          ...baseInput,
-          authoringContributions: roleAuthoringContributions,
-          controlMutationDefaults: builtinControlMutationDefaults,
-        },
-      );
-
-      expect(result.ok).toBe(false);
-      if (result.ok) return;
-      const reserved = result.failure.diagnostics.find(
-        (d) => d.code === 'PSL_RESERVED_NAMESPACE_NAME',
-      );
-      expect(reserved).toBeDefined();
-      // The blocks-only `namespace unbound { role a {} }` alias is declared
-      // first; the diagnostic must still point at the model-carrying
-      // `namespace __unbound__ { model M {} }` alias, not the first block
-      // that happens to resolve to the unbound id.
-      expect(reserved?.span).toEqual(
-        expect.objectContaining({ start: expect.objectContaining({ line: 6 }) }),
-      );
     });
 
     it('Postgres accepts `namespace unbound { … }` when it is the only named namespace', () => {
@@ -1868,7 +1780,7 @@ describe('@@index parameter matrix diagnostics', () => {
       `model Doc {
   id Int @id
   body String
-  @@index([body], options: { key_field: "id" })
+  @@index([body], options: { key_column: "id" })
 }`,
       { code: 'PSL_INVALID_ATTRIBUTE_SYNTAX' },
     );

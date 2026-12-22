@@ -1,13 +1,12 @@
-import postgresAdapterControl, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
+import postgresAdapterControl from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import pgvector from '@internal/extension-pgvector/control';
 import sqlFamilyControl from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import postgresTargetControl from '@internal/target-postgres/control';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
 import { CreateIndexCall } from '@internal/target-postgres/op-factory-call';
 import { contractToPostgresDatabaseSchemaNode } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { blindCast } from '@internal/utils/casts';
 import { createTestPostgresControlAdapter } from '../../../../packages/3-targets/postgres/2-adapter/test/helpers/test-control-adapter';
 

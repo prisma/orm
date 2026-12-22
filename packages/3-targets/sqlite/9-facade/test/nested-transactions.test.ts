@@ -22,7 +22,7 @@ setup.close();
 const db = sqlite({
   contract: contractFromJson<Contract>(contractJson),
   path,
-  verifyMarker: false,
+  verifyContractSignature: false,
 });
 
 afterAll(async () => {

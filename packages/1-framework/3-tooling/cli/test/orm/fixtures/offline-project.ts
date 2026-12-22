@@ -86,7 +86,7 @@ export function contractJson(
       namespaces: storageNamespaces,
       ...(storageTypes === undefined ? {} : { types: storageTypes }),
     },
-    schemaVersion: '1.0.0',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     models: {},
@@ -161,6 +161,14 @@ export const DESTRUCTIVE_OP = blindCast<
   MigrationPlanOperation,
   'The offline commands read only the id, label and class of a seeded operation'
 >({ id: 'table.drop_legacy', label: 'Drop table "legacy"', operationClass: 'destructive' });
+
+/** A `dataTransform` operation, which a migration from a contract to itself must carry. */
+export function dataOp(invariantId: string): MigrationPlanOperation {
+  return blindCast<
+    MigrationPlanOperation,
+    'The offline commands read only the id, label, class and invariantId of a seeded operation'
+  >({ id: `data.${invariantId}`, label: invariantId, operationClass: 'data', invariantId });
+}
 
 export async function seedMigrationPackage(options: {
   readonly appMigrationsDir: string;
@@ -305,14 +313,20 @@ function fakePlanner(script: FakePlannerScript): Record<string, unknown> {
       if (refused !== undefined) {
         return {
           kind: 'failure',
-          conflicts: [{ kind: 'statementRefused', summary: 'Refused', refusedStatement: refused }],
+          conflicts: [
+            { kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Refused', refusedStatement: refused },
+          ],
         };
       }
       if (script.leaveOutStatements === true && options.statements.length > 0) {
         return {
           kind: 'failure',
           conflicts: [
-            { kind: 'writeByHand', summary: 'Write by hand', leaveOut: options.statements },
+            {
+              kind: 'MIGRATION.STATEMENT_REFUSED',
+              summary: 'Write by hand',
+              leaveOut: options.statements,
+            },
           ],
         };
       }

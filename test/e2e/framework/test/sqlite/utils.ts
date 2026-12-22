@@ -6,14 +6,15 @@ import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
 import type { Contract } from '@prisma/orm-sqlite/contract/types';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
-import type { Runtime } from '@prisma/orm-sqlite/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-sqlite/family-runtime';
 import { orm } from '@prisma/orm-sqlite/orm-client';
-import sqlite from '@prisma/orm-sqlite/runtime';
+import sqlite, { type SqliteClient } from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
 
 export interface SqliteTestContext<TContract extends Contract<SqlStorage>> {
   readonly db: Db<TContract>;
-  readonly runtime: Runtime;
+  readonly runtime: ClientRuntime;
+  readonly prepare: SqliteClient<TContract>['prepare'];
   readonly ormClient: ReturnType<typeof orm<TContract>>;
   readonly rawDb: DatabaseSync;
 }
@@ -45,7 +46,7 @@ export async function withSqliteTestRuntime<TContract extends Contract<SqlStorag
       });
       const ormClient = orm({ context, runtime });
 
-      await callback({ db, runtime, ormClient, rawDb });
+      await callback({ db, runtime, prepare: client.prepare, ormClient, rawDb });
     } finally {
       await client.close();
     }
@@ -64,19 +65,15 @@ export function createSchema<TContract extends Contract<SqlStorage>>(
   contract: TContract,
 ): void {
   db.exec(`
-    CREATE TABLE _prisma_marker (
-      space TEXT NOT NULL PRIMARY KEY DEFAULT 'app',
+    CREATE TABLE prisma_signatures (
+      space TEXT NOT NULL PRIMARY KEY,
       core_hash TEXT NOT NULL,
       profile_hash TEXT NOT NULL,
-      contract_json TEXT,
-      canonical_version INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      app_tag TEXT,
-      meta TEXT NOT NULL DEFAULT '{}',
-      invariants TEXT NOT NULL DEFAULT '[]'
+      invariants TEXT NOT NULL DEFAULT '[]',
+      signed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )
   `);
-  db.prepare('INSERT INTO _prisma_marker (space, core_hash, profile_hash) VALUES (?, ?, ?)').run(
+  db.prepare('INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES (?, ?, ?)').run(
     'app',
     contract.storage.storageHash,
     contract.profileHash ?? contract.storage.storageHash,

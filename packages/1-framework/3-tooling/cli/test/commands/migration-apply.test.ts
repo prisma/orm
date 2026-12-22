@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
+import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import {
   formatMigrationDirName,
   readMigrationsDir,
-  writeMigrationPackage,
-} from '@internal/migration-tools/io';
-import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
+} from '@internal/migration-tools/migration-reading';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 
@@ -62,7 +62,7 @@ async function writeAttestedMigration(
 describe('migrate — pending migration resolution', {
   timeout: timeouts.databaseOperation,
 }, () => {
-  it('finds pending path from empty marker to leaf', async () => {
+  it('finds pending path from empty signature to leaf', async () => {
     const tempDir = await createTempDir('pending-empty');
     const migrationsDir = join(tempDir, 'migrations');
     await mkdir(migrationsDir, { recursive: true });
@@ -79,8 +79,8 @@ describe('migrate — pending migration resolution', {
     const attested = packages;
     const graph = reconstructGraph(attested);
 
-    const markerHash = EMPTY_CONTRACT_HASH;
-    const path = findPath(graph, markerHash, 'hash-a');
+    const signatureHash = EMPTY_CONTRACT_HASH;
+    const path = findPath(graph, signatureHash, 'hash-a');
 
     expect(path).not.toBeNull();
     expect(path).toHaveLength(1);

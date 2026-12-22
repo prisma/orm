@@ -1,6 +1,9 @@
-import { type ControlPolicy, effectiveControlPolicy } from '@internal/contract/types';
+import {
+  type ControlPolicy,
+  effectiveControlPolicy,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   defaultMongoIndexName,
   MongoCollection,
@@ -38,7 +41,7 @@ function buildContract(
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: 'profile',
     meta: {},

@@ -1,11 +1,18 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -69,14 +76,14 @@ describe('referential actions integration', () => {
       async () => {
         if (!connectionString) throw new Error('Connection string not set');
 
-        const driver = await postgresDriver.create(connectionString);
+        const driver = await postgresDriverDescriptor.create(connectionString);
         try {
           const familyInstance = sql.create(
             createControlStack({
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             }),
           );
@@ -106,14 +113,14 @@ describe('referential actions integration', () => {
       async () => {
         if (!connectionString) throw new Error('Connection string not set');
 
-        const driver = await postgresDriver.create(connectionString);
+        const driver = await postgresDriverDescriptor.create(connectionString);
         try {
           const familyInstance = sql.create(
             createControlStack({
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             }),
           );
@@ -157,14 +164,14 @@ describe('referential actions integration', () => {
           `);
         });
 
-        const driver = await postgresDriver.create(connectionString);
+        const driver = await postgresDriverDescriptor.create(connectionString);
         try {
           const familyInstance = sql.create(
             createControlStack({
               family: sql,
               target: postgres,
               adapter: postgresAdapter,
-              driver: postgresDriver,
+              driver: postgresDriverDescriptor,
               extensions: [],
             }),
           );
@@ -242,24 +249,26 @@ describe('referential actions integration', () => {
           }));
 
           const contract = defineContract({
+            requiredCapabilities: [...postgres18, ...postgresDriver],
             foreignKeyDefaults: { constraint: true, index: true },
             models: { User, Post },
           });
 
-          const driver = await postgresDriver.create(connectionString);
+          const driver = await postgresDriverDescriptor.create(connectionString);
           try {
             const familyInstance = sql.create(
               createControlStack({
                 family: sql,
                 target: postgres,
                 adapter: postgresAdapter,
-                driver: postgresDriver,
+                driver: postgresDriverDescriptor,
                 extensions: [],
               }),
             );
 
-            const validatedContract = new PostgresContractSerializer().deserializeContract(
-              contract,
+            const serializer = new PostgresContractSerializer();
+            const validatedContract = serializer.deserializeContract(
+              serializer.serializeContract(contract),
             ) as Contract<SqlStorage>;
             const schema = await familyInstance.introspect({
               driver,
@@ -340,24 +349,26 @@ describe('referential actions integration', () => {
           }));
 
           const contract = defineContract({
+            requiredCapabilities: [...postgres18, ...postgresDriver],
             foreignKeyDefaults: { constraint: true, index: true },
             models: { User, Post },
           });
 
-          const driver = await postgresDriver.create(connectionString);
+          const driver = await postgresDriverDescriptor.create(connectionString);
           try {
             const familyInstance = sql.create(
               createControlStack({
                 family: sql,
                 target: postgres,
                 adapter: postgresAdapter,
-                driver: postgresDriver,
+                driver: postgresDriverDescriptor,
                 extensions: [],
               }),
             );
 
-            const validatedContract = new PostgresContractSerializer().deserializeContract(
-              contract,
+            const serializer = new PostgresContractSerializer();
+            const validatedContract = serializer.deserializeContract(
+              serializer.serializeContract(contract),
             ) as Contract<SqlStorage>;
             const schema = await familyInstance.introspect({
               driver,
@@ -412,24 +423,26 @@ describe('referential actions integration', () => {
           }));
 
           const contract = defineContract({
+            requiredCapabilities: [...postgres18, ...postgresDriver],
             foreignKeyDefaults: { constraint: true, index: true },
             models: { User, Post },
           });
 
-          const driver = await postgresDriver.create(connectionString);
+          const driver = await postgresDriverDescriptor.create(connectionString);
           try {
             const familyInstance = sql.create(
               createControlStack({
                 family: sql,
                 target: postgres,
                 adapter: postgresAdapter,
-                driver: postgresDriver,
+                driver: postgresDriverDescriptor,
                 extensions: [],
               }),
             );
 
-            const validatedContract = new PostgresContractSerializer().deserializeContract(
-              contract,
+            const serializer = new PostgresContractSerializer();
+            const validatedContract = serializer.deserializeContract(
+              serializer.serializeContract(contract),
             ) as Contract<SqlStorage>;
             const schema = await familyInstance.introspect({
               driver,
@@ -509,24 +522,26 @@ describe('referential actions integration', () => {
           }));
 
           const contract = defineContract({
+            requiredCapabilities: [...postgres18, ...postgresDriver],
             foreignKeyDefaults: { constraint: true, index: true },
             models: { User, Post },
           });
 
-          const driver = await postgresDriver.create(connectionString);
+          const driver = await postgresDriverDescriptor.create(connectionString);
           try {
             const familyInstance = sql.create(
               createControlStack({
                 family: sql,
                 target: postgres,
                 adapter: postgresAdapter,
-                driver: postgresDriver,
+                driver: postgresDriverDescriptor,
                 extensions: [],
               }),
             );
 
-            const validatedContract = new PostgresContractSerializer().deserializeContract(
-              contract,
+            const serializer = new PostgresContractSerializer();
+            const validatedContract = serializer.deserializeContract(
+              serializer.serializeContract(contract),
             ) as Contract<SqlStorage>;
             const schema = await familyInstance.introspect({
               driver,
@@ -592,24 +607,26 @@ describe('referential actions integration', () => {
         }));
 
         const contract = defineContract({
+          requiredCapabilities: [...postgres18, ...postgresDriver],
           foreignKeyDefaults: { constraint: true, index: true },
           models: { User, Post },
         });
 
-        const validatedContract = new PostgresContractSerializer().deserializeContract(
-          contract,
+        const serializer = new PostgresContractSerializer();
+        const validatedContract = serializer.deserializeContract(
+          serializer.serializeContract(contract),
         ) as Contract<SqlStorage>;
         const controlStack = createControlStack({
           family: sql,
           target: postgres,
           adapter: postgresAdapter,
-          driver: postgresDriver,
+          driver: postgresDriverDescriptor,
           extensions: [],
         });
         const familyInstance = sql.create(controlStack);
 
         // Introspect the empty database to get a baseline schema IR
-        const driver = await postgresDriver.create(connectionString);
+        const driver = await postgresDriverDescriptor.create(connectionString);
         try {
           const schemaIR = await familyInstance.introspect({ driver });
 
@@ -724,7 +741,9 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'RESTRICT');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(
+            /violates (?:RESTRICT setting of )?foreign key constraint/,
+          );
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });
@@ -805,7 +824,7 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'NO ACTION');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(/violates foreign key constraint/);
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });

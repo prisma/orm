@@ -10,7 +10,7 @@
 
 The minimum supported PostgreSQL server version is **15** (previously 17).
 
-The policy in ADR 222 is unchanged: the floor is a hard floor, declared as `POSTGRES_MIN_SERVER_VERSION` in `@internal/target-postgres`. (When this record was written, the CLI kept a copy guarded by a drift test; [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20target%20from%20the%20target%20package.md) removed the copy, and `init` reads the constant through the target package.) This ADR changes the value and corrects the record of how the floor is enforced.
+The policy in ADR 222 is unchanged: the floor is a hard floor, declared as `POSTGRES_MIN_SERVER_VERSION` in `@internal/target-postgres`. (When this record was written, the CLI kept a copy guarded by a drift test; [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md) removed the copy, and `init` reads the constant through the target package.) This ADR changes the value and corrects the record of how the floor is enforced.
 
 ## Context
 
@@ -18,7 +18,7 @@ The 17 floor was set during early access as "the latest GA release we test again
 
 1. **Our code needs far less than 17.** A full audit of emitted SQL, introspection queries, and migration DDL found a feature-implied floor of **PostgreSQL 12**. The single binding feature is `ALTER TYPE ... ADD VALUE` executed inside the migration runner's transaction (allowed since 12). The next tier down is 10 (`pg_attribute.attidentity`, `pg_policies.permissive`, `CREATE POLICY ... AS PERMISSIVE|RESTRICTIVE`). Nothing we emit or read requires 13, 14, 15, 16, or 17. A user-authored `` @default(sql`gen_random_uuid()`) `` needs 13; a 15 floor keeps that safe.
 2. **CI already tests 15, not 17.** Every Postgres service container in `.github/workflows/ci.yml` (Test, E2E, Integration, Coverage, CLI recording) runs `postgres:15`. ADR 222 stated the floor was enforced by the `docker-compose.yaml` image, but CI does not use docker-compose; the claim that 17 was "what CI exercises" was wrong. 15 is the version our test infrastructure actually proves.
-3. **The migrating audience runs older servers.** Prisma 8's promise of incremental migration from v7 is contradicted by a floor that excludes Postgres 15 and 16 users (see `projects/prisma-8-rc1/design-notes.md`). One example (`examples/react-router-demo`) already told users "Any Postgres 15+".
+3. **The migrating audience runs older servers.** Prisma 8's promise of incremental migration from v7 is contradicted by a floor that excludes Postgres 15 and 16 users. One example (`examples/react-router-demo`) already told users "Any Postgres 15+".
 
 ### Market context (August 2026)
 
@@ -52,13 +52,13 @@ Features we could only use by raising the floor again:
 
 Already available at the 15 floor, for future use: plain `MERGE`, and `NULLS NOT DISTINCT` on unique constraints/indexes.
 
-If any of these becomes worth emitting, the path is per-server capability gating in the Postgres adapter — emit the newer SQL when the connected server supports it — not raising the floor.
+If any of these becomes worth emitting, the path is a new capability in that version's list in the target's table: the query client writes the newer SQL only for a contract that requires it, and `prisma db sign` refuses an older server for that contract ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The floor does not change.
 
 ## Enforcement
 
-- Source of truth: `POSTGRES_MIN_SERVER_VERSION = '15'` in `packages/3-targets/postgres/1-target/src/core/server-version.ts`, exported from `@internal/target-postgres/server-version`.
-- `prisma orm init`: the Postgres target package's init contribution reads the constant for its `serverRequirement` (`packages/3-targets/postgres/9-facade/src/init/`).
-- CI proves the floor: the `postgres:15` service containers in `.github/workflows/ci.yml`. **When bumping the floor, update these image tags** — this replaces ADR 222's step 3, which pointed only at `docker-compose.yaml`.
+- Source of truth: `POSTGRES_MIN_SERVER_VERSION = '15'`, the oldest entry in the list of supported versions in `packages/3-targets/postgres/1-target/src/core/server-version-range.ts`, exported from `@internal/target-postgres/server-version-range`.
+- `prisma orm init`: the Postgres facade's init contribution reads the constant for its `serverRequirement` (`packages/3-targets/postgres/9-facade/src/init/`).
+- CI proves the floor: the service containers in `.github/workflows/ci.yml`. They run `postgres:15`, except the Package Tests job, which runs `postgis/postgis:15-3.5` so the PostGIS extension's tests have PostGIS; its tag starts with the Postgres version. **When bumping the floor, update all these image tags, including the PostGIS one** — this replaces ADR 222's step 3, which pointed only at `docker-compose.yaml`.
 - Local dev (`docker-compose.yaml`) also runs the floor version (`postgres:15-alpine`).
 - Newer majors get incidental coverage: PGlite embeds Postgres 17.5 (via `@prisma/dev`) and 18.3 (driver devDependency); the Supabase contract fixture pins `supabase/postgres:17.6`.
 

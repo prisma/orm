@@ -1,7 +1,7 @@
 import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import type { ContractSourceDiagnostics } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
@@ -9,16 +9,24 @@ import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { defineContract as defineMongoContract } from '@internal/mongo/contract-builder';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { interpretPslDocumentToMongoContract } from '@internal/mongo-contract-psl';
 import { mongoContextInput } from '@internal/mongo-contract-psl/test';
-import { defineContract as definePostgresContract } from '@internal/postgres/contract-builder';
+import {
+  defineContract as definePostgresContract,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
 import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
@@ -27,6 +35,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { emit } from '../../../utils/emit';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 import type {
   MongoHelpers,
   MongoRow,
@@ -87,7 +96,7 @@ export function mongoSchema(rows: readonly MongoRow[], form: Form): string {
 export function interpretPostgres(schema: string): Interpreted {
   const bound = bindPslSchema(schema, {
     sourceId: 'preset-replacements.postgres.prisma',
-    context: contractSourceContextFromControlStack(postgresStack),
+    context: postgresPslContext(postgresStack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -95,7 +104,7 @@ export function interpretPostgres(schema: string): Interpreted {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -114,7 +123,7 @@ export function interpretSqlite(schema: string): Interpreted {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -141,33 +150,39 @@ export function interpretMongo(schema: string): Interpreted {
 
 /** The TypeScript contract with one model per row, each field written as its replacement. */
 export function postgresTs(rows: readonly SqlRow<PostgresHelpers>[]): Contract {
-  return definePostgresContract({}, (helpers) => ({
-    models: Object.fromEntries(
-      rows.map((row) => {
-        const value = row.ts(helpers);
-        const fields =
-          row.id === true
-            ? { id: value }
-            : { id: helpers.field.column(helpers.type.Int()).id(), value };
-        return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
-      }),
-    ),
-  }));
+  return definePostgresContract(
+    { requiredCapabilities: [...postgres18, ...postgresDriver] },
+    (helpers) => ({
+      models: Object.fromEntries(
+        rows.map((row) => {
+          const value = row.ts(helpers);
+          const fields =
+            row.id === true
+              ? { id: value }
+              : { id: helpers.field.column(helpers.type.Int()).id(), value };
+          return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
+        }),
+      ),
+    }),
+  );
 }
 
 export function sqliteTs(rows: readonly SqlRow<SqliteHelpers>[]): Contract {
-  return defineSqliteContract({}, (helpers) => ({
-    models: Object.fromEntries(
-      rows.map((row) => {
-        const value = row.ts(helpers);
-        const fields =
-          row.id === true
-            ? { id: value }
-            : { id: helpers.field.column(helpers.type.Int()).id(), value };
-        return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
-      }),
-    ),
-  }));
+  return defineSqliteContract(
+    { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    (helpers) => ({
+      models: Object.fromEntries(
+        rows.map((row) => {
+          const value = row.ts(helpers);
+          const fields =
+            row.id === true
+              ? { id: value }
+              : { id: helpers.field.column(helpers.type.Int()).id(), value };
+          return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
+        }),
+      ),
+    }),
+  );
 }
 
 export function mongoTs(rows: readonly MongoRow[]): Contract {
@@ -201,7 +216,7 @@ async function emitSql(
     .deserializeContract(serializeContract(enrichContract(contract, [target, adapter])));
   const emitted = await emit(normalized, stack, sql.emission, {
     serializeContract,
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
   return emitted.contractJson;
 }
@@ -220,10 +235,12 @@ export async function emitMongo(contract: Contract): Promise<string> {
     mongoTargetDescriptor.contractSerializer.serializeContract(value as MongoTargetContract);
   const normalized = mongoFamilyDescriptor
     .create(mongoStack)
-    .deserializeContract(enrichContract(contract, [mongoTargetDescriptor, mongoAdapter]));
+    .deserializeContract(
+      serializeContract(enrichContract(contract, [mongoTargetDescriptor, mongoAdapter])),
+    );
   const emitted = await emit(normalized, mongoStack, mongoFamilyDescriptor.emission, {
     serializeContract,
-    ...mongoContractCanonicalizationHooks,
+    normalizeStorage: normalizeMongoStorage,
   });
   return emitted.contractJson;
 }

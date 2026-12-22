@@ -1,4 +1,4 @@
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { LiteralExpr, OperationExpr, ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { POSTGRES_TEXT_SEARCH_LANGUAGES } from '../src/core/text-search-languages';
@@ -373,10 +373,10 @@ describe('postgres target query operations', () => {
   it('registers every operation in a SQL operation registry', () => {
     const registry = createSqlOperationRegistry();
     for (const [name, op] of Object.entries(operations())) {
-      registry.register(name, op);
+      registry.register(name, op, 'postgres');
     }
 
-    const entries = registry.entries();
+    const byName = registry.settle([], 'postgres').byName;
     for (const method of [
       'ilike',
       'fullTextMatches',
@@ -384,18 +384,24 @@ describe('postgres target query operations', () => {
       'fullTextHeadline',
       ...PARSERS,
     ]) {
-      expect(entries[method]).toBeDefined();
+      expect(byName.get(method)).toHaveLength(1);
     }
   });
 
-  it('the runtime target descriptor contributes exactly these eight operations', () => {
-    expect(Object.keys(operations()).sort()).toEqual([
-      'fullTextHeadline',
-      'fullTextMatches',
-      'fullTextRank',
-      'ilike',
-      ...PARSERS,
-    ]);
+  it('the runtime target descriptor contributes exactly these twelve operations', () => {
+    expect(Object.keys(operations()).sort()).toEqual(
+      [
+        'add',
+        'divide',
+        'fullTextHeadline',
+        'fullTextMatches',
+        'fullTextRank',
+        'ilike',
+        'multiply',
+        'subtract',
+        ...PARSERS,
+      ].sort(),
+    );
   });
 
   describe.each(PARSERS)('%s as a query operation', (method) => {
@@ -444,5 +450,71 @@ describe('the text-search language allowlist', () => {
       'turkish',
       'yiddish',
     ]);
+  });
+});
+
+describe('nullability of a result', () => {
+  const column = (nullable: boolean) => ({
+    ...TEXT_COLUMN,
+    returnType: { codecId: 'pg/text@1', nullable },
+  });
+  const nullableResult = (method: string, ...args: unknown[]) => {
+    const { impl } = findOperation(method);
+    return Reflect.apply(impl, undefined, args).returnType.nullable;
+  };
+  const documentOf = (...groups: boolean[][]) =>
+    fullTextDocument(groups.map((group) => group.map(column)) as unknown as FullTextDocumentGroups);
+  const indexOf = (...columns: boolean[]) => ({
+    type: 'fullText',
+    options: { language: 'english', weightGroups: [columns.map((_, i) => `c${i}`)] },
+    columns: Object.fromEntries(columns.map((nullable, i) => [`c${i}`, column(nullable)])),
+  });
+
+  it.each(['fullTextMatches', 'fullTextRank', 'fullTextHeadline'])(
+    '%s of one column follows the column',
+    (method) => {
+      expect([true, false].map((n) => nullableResult(method, column(n), TSQUERY))).toEqual([
+        true,
+        false,
+      ]);
+    },
+  );
+
+  it('ilike follows the column', () => {
+    expect([true, false].map((n) => nullableResult('ilike', column(n), '%a%'))).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it.each(['fullTextMatches', 'fullTextRank'])(
+    '%s of an index or a document is nullable only for one nullable column',
+    (method) => {
+      expect({
+        oneNullable: nullableResult(method, indexOf(true), TSQUERY),
+        oneRequired: nullableResult(method, indexOf(false), TSQUERY),
+        twoNullable: nullableResult(method, indexOf(true, true), TSQUERY),
+        documentOfOne: nullableResult(method, documentOf([true]), TSQUERY),
+        documentOfTwo: nullableResult(method, documentOf([true, true]), TSQUERY),
+        documentOfTwoGroups: nullableResult(method, documentOf([true], [true]), TSQUERY),
+      }).toEqual({
+        oneNullable: true,
+        oneRequired: false,
+        twoNullable: false,
+        documentOfOne: true,
+        documentOfTwo: false,
+        documentOfTwoGroups: false,
+      });
+    },
+  );
+
+  it('a document keeps its columns when the list it was built from changes', () => {
+    const columns = [column(true), column(false)];
+    const document = fullTextDocument([columns] as unknown as FullTextDocumentGroups);
+    columns.pop();
+    expect({
+      document: document.nullable,
+      result: nullableResult('fullTextMatches', document, TSQUERY),
+    }).toEqual({ document: false, result: false });
   });
 });

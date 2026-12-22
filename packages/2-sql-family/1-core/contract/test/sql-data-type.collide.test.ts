@@ -8,6 +8,7 @@ const claiming = (id: string, text: string) =>
   sqlDataType(id, {
     read: (json) => json,
     params: type({ 'p?': 'number', 'precision?': 'number', 'length?': 'number' }),
+    paramKeys: { p: 'optional', precision: 'optional', length: 'optional' },
     texts: [{ text }],
   });
 
@@ -45,6 +46,7 @@ describe('findSqlDataTypeCollision', () => {
     const scaled = sqlDataType('t/scaled', {
       read: (json) => json,
       params: type({ 'precision?': 'number', 'scale?': 'number' }),
+      paramKeys: { precision: 'optional', scale: 'optional' },
       texts: [{ text: 'numeric({precision},{scale})' }],
     });
     expect(findSqlDataTypeCollision([claiming('t/a', 'numeric({precision})'), scaled])).toBe(
@@ -73,6 +75,7 @@ describe('findSqlDataTypeCollision', () => {
     const other = sqlDataType('t/other-enum', {
       read: (json) => json,
       params: type({ typeName: 'string > 0' }),
+      paramKeys: { typeName: 'required' },
       claimsKind: 'enum',
       render: ({ typeName }) => typeName,
     });

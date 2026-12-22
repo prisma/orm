@@ -1,13 +1,13 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-} from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+} from '@internal/framework-components/test/execution';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -25,7 +25,10 @@ import { contract } from '../sql-builder/fixtures/contract';
 import type { Contract } from '../sql-builder/fixtures/generated/contract';
 import { setupTestDatabase } from '../utils';
 
-const sqlContract = new PostgresContractSerializer().deserializeContract(contract) as Contract;
+const serializer = new PostgresContractSerializer();
+const sqlContract = serializer.deserializeContract(
+  serializer.serializeContract(contract),
+) as Contract;
 
 type TestStackInstance = ExecutionStackInstance<
   'sql',
@@ -154,7 +157,7 @@ export function useMiddlewareCacheDatabase(): MiddlewareCacheDatabase {
   });
 
   function buildRuntime(middleware: SqlMiddleware[]): Runtime {
-    return new PostgresRuntimeImpl({
+    return new Ea_PostgresRuntimeImpl({
       context,
       adapter: stackInstance.adapter,
       driver,

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RunTelemetryInputs } from '../src/spawn';
-import { runTelemetry, senderModuleUrl } from '../src/spawn';
+import { runTelemetry } from '../src/spawn';
 import { userConfigPath, writeUserConfig } from '../src/user-config';
 
 const commandInput = {
@@ -19,7 +19,6 @@ function makeInputs(overrides: Partial<RunTelemetryInputs> = {}): RunTelemetryIn
     projectRoot: process.cwd(),
     exitCode: undefined,
     senderPath: '/non/existent/path/never-forked.mjs',
-    isCI: false,
     env: {},
     ...overrides,
   };
@@ -50,11 +49,6 @@ describe('runTelemetry — gating decisions short-circuit before fork', () => {
     expect(runTelemetry(makeInputs())).toEqual({ spawned: false, reason: 'gated-off' });
   });
 
-  it('returns ci when isCI is true, even with stored opt-in', () => {
-    writeUserConfig({ enableTelemetry: true });
-    expect(runTelemetry(makeInputs({ isCI: true }))).toEqual({ spawned: false, reason: 'ci' });
-  });
-
   it('returns gated-off when PRISMA_DISABLE_TELEMETRY overrides a stored opt-in', () => {
     writeUserConfig({ enableTelemetry: true });
     expect(runTelemetry(makeInputs({ env: { PRISMA_DISABLE_TELEMETRY: '1' } }))).toEqual({
@@ -83,12 +77,5 @@ describe('runTelemetry — gating decisions short-circuit before fork', () => {
     // returns `spawned: true` synchronously and the parent is never
     // perturbed by the downstream failure.
     expect(runTelemetry(makeInputs())).toEqual({ spawned: true });
-  });
-});
-
-describe('senderModuleUrl', () => {
-  it('resolves the sender entry relative to the consumer`s import.meta.url', () => {
-    const consumer = 'file:///some/consumer/dist/cli.mjs';
-    expect(senderModuleUrl(consumer)).toBe('/some/consumer/dist/sender.mjs');
   });
 });

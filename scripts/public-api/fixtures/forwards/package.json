@@ -1,0 +1,13 @@
+{
+  "name": "fixture-forwards",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.mjs",
+    "./default": "./lib/default.mjs",
+    "./named": "./lib/named.mjs",
+    "./types": "./lib/types.mjs",
+    "./type-star": "./lib/type-star.mjs",
+    "./package.json": "./package.json"
+  }
+}

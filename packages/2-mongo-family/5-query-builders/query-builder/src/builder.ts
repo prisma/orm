@@ -1,11 +1,9 @@
 import type { PlanMeta } from '@internal/contract/types';
-import {
-  type AnyMongoTypeMaps,
-  defaultMongoDomainNamespaceId,
-  type ExtractMongoCodecTypes,
-  type MongoContract,
-  type MongoContractWithTypeMaps,
-  mongoModelsOf,
+import type {
+  AnyMongoTypeMaps,
+  ExtractMongoCodecTypes,
+  MongoContract,
+  MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
 import type {
   MongoAggAccumulator,
@@ -58,7 +56,7 @@ import {
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createFieldAccessor, type Expression, type FieldAccessor } from './field-accessor';
 import {
   createLookupFrom,
@@ -70,7 +68,7 @@ import type { FindAndModifyEnabled, LeadingMatch, UpdateEnabled } from './marker
 import { ormError } from './orm-errors';
 import { computePipelineResultShape } from './pipeline-result-shape';
 import type { ModelArrayField, NestedDocShape } from './resolve-path';
-import { contractModelToMongoResultShape } from './result-shape';
+import { modelDocumentResultShape } from './result-shape';
 import type {
   DocField,
   DocShape,
@@ -787,7 +785,12 @@ export class PipelineChain<
       storageHash: this.#state.storageHash,
       lane: 'mongo-query',
     };
-    return { collection: this.#state.collection, command, meta };
+    return {
+      collection: this.#state.collection,
+      command,
+      meta,
+      ...ifDefined('resultShape', this.#documentResultShape()),
+    };
   }
 
   /**
@@ -807,7 +810,20 @@ export class PipelineChain<
       storageHash: this.#state.storageHash,
       lane: 'mongo-query',
     };
-    return { collection: this.#state.collection, command, meta };
+    return {
+      collection: this.#state.collection,
+      command,
+      meta,
+      ...ifDefined('resultShape', this.#documentResultShape()),
+    };
+  }
+
+  /** The shape of a whole document of the chain's model, before any stage reshapes it; `undefined` for a chain with no model. */
+  #documentResultShape(): MongoResultShape | undefined {
+    const modelName = this.#state.modelName;
+    return modelName === undefined
+      ? undefined
+      : modelDocumentResultShape(this.#contract as MongoContract, modelName);
   }
 
   // --- Read terminals ---
@@ -825,18 +841,11 @@ export class PipelineChain<
       storageHash: this.#state.storageHash,
       lane: 'mongo-query',
     };
-    const modelName = this.#state.modelName;
-    const contractNarrow = this.#contract as MongoContract;
-    let resultShape: MongoResultShape | undefined;
-    if (modelName !== undefined) {
-      const model = mongoModelsOf(contractNarrow.domain, defaultMongoDomainNamespaceId)[modelName];
-      resultShape = model
-        ? computePipelineResultShape(
-            this.#state.stages,
-            contractModelToMongoResultShape(model, { storage: contractNarrow.storage }),
-          )
-        : { kind: 'unknown' as const };
-    }
+    const documentShape = this.#documentResultShape();
+    const resultShape =
+      documentShape === undefined
+        ? undefined
+        : computePipelineResultShape(this.#state.stages, documentShape);
     return {
       collection: this.#state.collection,
       command,
@@ -935,7 +944,7 @@ function deconstructFindAndModifyChain(
   }
   const first = matchFilters[0];
   if (first === undefined) {
-    throw new InternalError('Unreachable: matchFilters.length > 0 but first is undefined');
+    throw new InvariantError('Unreachable: matchFilters.length > 0 but first is undefined');
   }
   const filter: MongoFilterExpr = matchFilters.length === 1 ? first : MongoAndExpr.of(matchFilters);
 
@@ -998,7 +1007,7 @@ function deconstructUpdateChain(stages: ReadonlyArray<MongoPipelineStage>): Deco
 
   const first = matchFilters[0];
   if (first === undefined) {
-    throw new InternalError('Unreachable: matchFilters.length > 0 but first is undefined');
+    throw new InvariantError('Unreachable: matchFilters.length > 0 but first is undefined');
   }
   const filter: MongoFilterExpr = matchFilters.length === 1 ? first : MongoAndExpr.of(matchFilters);
 

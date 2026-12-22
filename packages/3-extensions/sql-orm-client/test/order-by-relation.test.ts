@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import {
   AggregateExpr,
   AndExpr,
@@ -13,7 +13,7 @@ import {
   SubqueryExpr,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
@@ -331,7 +331,7 @@ describe('orderBy a relation under a paginated aggregate', () => {
       baseContract,
       getTestAggregates(),
       state,
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       'Post',
     );
 
@@ -353,7 +353,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
       baseContract,
       getTestAggregates(),
       state,
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       'Post',
     );
 
@@ -370,8 +370,8 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
       baseContract,
       getTestAggregates(),
       state,
-      ['user_id'],
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      [ColumnRef.of('posts', 'user_id')],
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       undefined,
       'Post',
     );

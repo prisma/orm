@@ -1,5 +1,10 @@
 import type { SchemaNodeRef } from '@internal/framework-components/control';
-import { namingOf, namingOfLiveName, type SqlObjectNaming } from '@internal/sql-schema-ir/naming';
+import {
+  type IndexColumn,
+  namingOf,
+  namingOfLiveName,
+  type SqlObjectNaming,
+} from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
@@ -147,6 +152,12 @@ function withForeignKey(
   });
 }
 
+function renamedIndexColumn(column: IndexColumn, columnName: ColumnMap): IndexColumn {
+  return typeof column === 'string'
+    ? columnName(column)
+    : { ...column, name: columnName(column.name) };
+}
+
 /**
  * An index whose definition carries SQL text, an expression or a predicate, keeps its columns as
  * they are: a column named inside the text cannot be renamed here, so the diff plans the index.
@@ -171,7 +182,12 @@ function withIndex(
   return new SqlIndexIR(
     index.expression !== undefined
       ? { ...base, expression: index.expression }
-      : { ...base, columns: (index.columns ?? []).map(columnsFollow ? columnName : (c) => c) },
+      : {
+          ...base,
+          columns: (index.columns ?? []).map((c) =>
+            columnsFollow ? renamedIndexColumn(c, columnName) : c,
+          ),
+        },
   );
 }
 
@@ -323,7 +339,7 @@ function mapTables(
     roles: schema.roles,
     extensions: schema.extensions,
     existingSchemas: schema.existingSchemas,
-    pgVersion: schema.pgVersion,
+    serverVersionNumber: schema.serverVersionNumber,
   });
 }
 
@@ -437,7 +453,7 @@ export function moveTableInPostgresSchema(
     roles: rewritten.roles,
     extensions: rewritten.extensions,
     existingSchemas: rewritten.existingSchemas,
-    pgVersion: rewritten.pgVersion,
+    serverVersionNumber: rewritten.serverVersionNumber,
   });
 }
 
@@ -494,7 +510,7 @@ export function renameSchemaInPostgresSchema(
     roles: rewritten.roles,
     extensions: rewritten.extensions,
     existingSchemas: rewritten.existingSchemas.map((name) => (name === from ? to : name)),
-    pgVersion: rewritten.pgVersion,
+    serverVersionNumber: rewritten.serverVersionNumber,
   });
 }
 
@@ -508,7 +524,7 @@ function withSchema(
     roles: schema.roles,
     extensions: schema.extensions,
     existingSchemas: [...schema.existingSchemas, schemaName],
-    pgVersion: schema.pgVersion,
+    serverVersionNumber: schema.serverVersionNumber,
   });
 }
 

@@ -8,7 +8,7 @@ import {
 import {
   listContractSpaceDirectories,
   readContractSpaceHeadRef,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-directories';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runContractSpaceSeedPhase } from '../../src/control-api/operations/contract-space-seed-phase';
@@ -50,15 +50,15 @@ interface MongoShapedExtensionContract {
   readonly roots: Record<string, never>;
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: Record<string, never>;
       };
     };
   };
   readonly storage: {
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-namespace';
         readonly entries: {
           readonly collection: Record<
@@ -78,7 +78,7 @@ interface MongoShapedExtensionContract {
     };
     readonly storageHash: string;
   };
-  readonly capabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly profileHash: string;
   readonly meta: Record<string, never>;
@@ -89,11 +89,11 @@ function buildMongoExtensionContract(): MongoShapedExtensionContract {
     target: 'mongo',
     targetFamily: 'mongo',
     roots: {},
-    domain: { namespaces: { __unbound__: { models: {} } } },
+    domain: { namespaces: { unbound: { models: {} } } },
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -106,7 +106,7 @@ function buildMongoExtensionContract(): MongoShapedExtensionContract {
       },
       storageHash: coreHash('e'.repeat(64)),
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('mongo-ext-profile'),
     meta: {},
@@ -135,7 +135,7 @@ describe('runContractSpaceSeedPhase (Mongo-shaped contract)', () => {
         {
           id: EXT_SPACE,
           contractSpace: {
-            contractJson: contract,
+            contractJson: Object.assign(contract, { formatVersion: 1 }),
             headRef: { hash: headHash, invariants },
             migrations: [],
           },
@@ -200,7 +200,7 @@ describe('runContractSpaceSeedPhase (Mongo-shaped contract)', () => {
         {
           id: EXT_SPACE,
           contractSpace: {
-            contractJson: contract,
+            contractJson: Object.assign(contract, { formatVersion: 1 }),
             headRef: { hash: headHash, invariants },
             migrations: [],
           },

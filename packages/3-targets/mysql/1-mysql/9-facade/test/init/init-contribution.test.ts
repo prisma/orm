@@ -49,6 +49,30 @@ describe('the MySQL init contribution', () => {
     );
   });
 
+  it('writes the newest version’s and the driver’s mixins in a capabilities block after the marker of the PSL starter', () => {
+    expect(contribution.starterContract('psl')).toMatch(
+      /^\/\/ use prisma-8\n\ncapabilities \{\n {2}\+mysql8_4\n {2}\+mysqlDriver\n\}\n\nmodel User \{/,
+    );
+  });
+
+  it('writes the contract path alone into the config, so the schema’s block is its only list', () => {
+    expect(contribution.contractEntry).toBeUndefined();
+
+    const text = contribution.quickReference({
+      mode: 'psl',
+      schemaPath: 'src/prisma/contract.prisma',
+      cliCommand: 'pnpm prisma',
+      requirements: '',
+    });
+
+    expect(text).toContain('\n    contract: "./src/prisma/contract.prisma",\n');
+    expect(text).toContain("import { defineConfig as ormConfig } from '@internal/mysql/config';");
+    expect(text).toContain(
+      '```prisma\ncapabilities {\n  +mysql8_4\n  +mysqlDriver\n}\n\nmodel User',
+    );
+    expect(text).not.toContain('requiredCapabilities');
+  });
+
   it.each(MODES)('fills every placeholder of the %s quick reference', (mode) => {
     const text = contribution.quickReference({
       mode,
@@ -60,6 +84,8 @@ describe('the MySQL init contribution', () => {
     expect(text).not.toMatch(/\{\{\w+\}\}/);
     expect(text).toContain('This project is set up for MySQL.');
     expect(text).toContain('DATABASE_URL="mysql://user:password@localhost:3306/mydb"');
+    expect(text).toContain("import { definePrismaConfig } from 'prisma/config';");
+    expect(text).not.toContain('cli-engine');
     expect(text).toContain("import { db } from './src/prisma/db';");
     expect(text).toContain('db.orm.User');
     expect(text).toContain(contribution.contractSample(mode));

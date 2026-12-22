@@ -14,6 +14,7 @@ import { interpretMongoContract } from './interpreter-test-helpers';
 const vector = mongoDataType('test/vector', {
   bsonTypes: ['array'],
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   read: (json) => json,
 });
 
@@ -85,7 +86,7 @@ model Doc {
       many: false,
       type: { kind: 'scalar', codecId: 'test/vector@1', typeParams: { length: 3 } },
     };
-    expect(result.value.domain.namespaces['__unbound__']?.models['Doc']?.fields).toEqual({
+    expect(result.value.domain.namespaces['unbound']?.models['Doc']?.fields).toEqual({
       id: { nullable: false, many: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
       values: vector3,
       aliased: vector3,
@@ -150,7 +151,7 @@ model Doc {
       many: false,
       type: { kind: 'scalar', codecId: 'test/vector@1', typeParams: { length: 4 } },
     };
-    expect(result.value.domain.namespaces['__unbound__']?.models['Doc']?.fields).toEqual({
+    expect(result.value.domain.namespaces['unbound']?.models['Doc']?.fields).toEqual({
       id: { nullable: false, many: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
       values: sized4,
       plain: { nullable: false, many: false, type: { kind: 'scalar', codecId: 'test/vector@1' } },

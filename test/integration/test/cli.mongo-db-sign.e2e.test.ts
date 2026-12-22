@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
 import { coreHash, crossRef, profileHash } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
+import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import { MongoCollection, type MongoContract, MongoIndex } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -13,16 +16,23 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 
 const controlAdapter = new MongoControlAdapterImpl();
 
-const SIGNED_STORAGE_HASH = `a1b2c3d${'0'.repeat(57)}`;
-const UPDATED_STORAGE_HASH = `e5f6a7b${'1'.repeat(57)}`;
+/** The contract with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash(contract: MongoContract): MongoContract {
+  const written = new MongoContractSerializer().serializeContract(contract) as {
+    readonly storage: Record<string, unknown>;
+  };
+  const { storageHash: _placeholder, ...storage } = written.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeMongoStorage });
+  return { ...contract, storage: { ...contract.storage, storageHash: coreHash(storageHash) } };
+}
 
-const testContract: MongoContract = {
+const testContract: MongoContract = withItsStorageHash({
   target: 'mongo',
   targetFamily: 'mongo',
   roots: { users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: {
@@ -49,8 +59,8 @@ const testContract: MongoContract = {
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -67,18 +77,22 @@ const testContract: MongoContract = {
         },
       },
     },
-    storageHash: coreHash(SIGNED_STORAGE_HASH),
+    storageHash: coreHash(''),
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
-  profileHash: profileHash('mongo-sign-test'),
+  profileHash: profileHash(computeProfileHash({ requiredCapabilities: [] })),
   meta: {},
-};
+});
 
 function writeContractJson(testDir: string, contract: MongoContract): void {
   const outputDir = resolve(testDir, 'output');
   mkdirSync(outputDir, { recursive: true });
-  writeFileSync(resolve(outputDir, 'contract.json'), JSON.stringify(contract, null, 2), 'utf-8');
+  writeFileSync(
+    resolve(outputDir, 'contract.json'),
+    JSON.stringify(new MongoContractSerializer().serializeContract(contract), null, 2),
+    'utf-8',
+  );
   writeFileSync(resolve(outputDir, 'contract.d.ts'), 'export type Contract = unknown;\n', 'utf-8');
 }
 
@@ -125,7 +139,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       await db.dropDatabase();
     });
 
-    it('creates marker when schema matches', async () => {
+    it('creates signature when schema matches', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -141,14 +155,15 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'created' }],
+        spaces: [{ spaceId: 'app', outcome: 'created' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-      expect(marker).not.toBeNull();
-      expect(marker!.storageHash).toBe(testContract.storage.storageHash);
+      const signature = await controlAdapter.readSignature(
+        new MongoControlDriver(db, client),
+        'app',
+      );
+      expect(signature).not.toBeNull();
+      expect(signature!.storageHash).toBe(testContract.storage.storageHash);
       expect(dbRefHash(testSetup.testDir)).toBe(testContract.storage.storageHash);
     });
 
@@ -171,13 +186,11 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'unchanged' }],
+        spaces: [{ spaceId: 'app', outcome: 'unchanged' }],
       });
     });
 
-    it('updates marker when contract changes', async () => {
+    it('updates the signature when the contract lists other capabilities', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -192,27 +205,30 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       const firstSign = await runOnEngine(testSetup, ['db', 'sign', '--json']);
       expect(firstSign.exitCode).toBe(0);
 
+      const requiredCapabilities = ['db.transactions'];
       const updatedContract: MongoContract = {
         ...testContract,
-        storage: {
-          ...testContract.storage,
-          storageHash: coreHash(UPDATED_STORAGE_HASH),
-        },
-        profileHash: profileHash('mongo-sign-test-updated'),
+        requiredCapabilities,
+        profileHash: profileHash(computeProfileHash({ requiredCapabilities })),
       };
+      expect(updatedContract.profileHash).not.toBe(testContract.profileHash);
       writeContractJson(testSetup.testDir, updatedContract);
 
       const secondSign = await runOnEngine(testSetup, ['db', 'sign', '--json']);
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'updated' }],
+        spaces: [{ spaceId: 'app', outcome: 'updated' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-      expect(marker!.storageHash).toBe(updatedContract.storage.storageHash);
+      const signature = await controlAdapter.readSignature(
+        new MongoControlDriver(db, client),
+        'app',
+      );
+      expect(signature).toMatchObject({
+        storageHash: updatedContract.storage.storageHash,
+        profileHash: updatedContract.profileHash,
+      });
     });
   });
 });

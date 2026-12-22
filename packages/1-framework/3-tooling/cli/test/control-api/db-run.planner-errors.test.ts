@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -9,7 +13,6 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -21,7 +24,9 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -79,7 +84,7 @@ function auditExtension(space: AuditSpace): ControlExtensionDescriptor<'sql', 'p
     targetId: 'postgres',
     version: '1.0.0',
     contractSpace: {
-      contractJson: AUDIT_CONTRACT,
+      contractJson: Object.assign(AUDIT_CONTRACT, { formatVersion: 1 }),
       headRef: { hash: AUDIT_HEAD, invariants: space.invariants },
       migrations: space.packages,
     },
@@ -87,23 +92,21 @@ function auditExtension(space: AuditSpace): ControlExtensionDescriptor<'sql', 'p
   };
 }
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
 
-function familyWithAuditMarker(hash: string | undefined) {
+function familyWithAuditSignature(hash: string | undefined) {
   return {
     familyId: 'sql',
-    readAllMarkers: async () => new Map(hash === undefined ? [] : [[AUDIT_SPACE, markerAt(hash)]]),
+    readAllSignatures: async () =>
+      new Map(hash === undefined ? [] : [[AUDIT_SPACE, signatureAt(hash)]]),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     storageNameOf: (operation: MigrationPlanOperation) => operation.id,
@@ -130,7 +133,7 @@ async function migrationsDirWith(space: AuditSpace): Promise<string> {
   tempDirs.push(dir);
   const migrationsDir = join(dir, 'migrations');
   await writeContractSnapshot(migrationsDir, AUDIT_HEAD, {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT },
     contractDts: '',
   });
   for (const pkg of space.packages) {
@@ -147,29 +150,34 @@ async function migrationsDirWith(space: AuditSpace): Promise<string> {
   return migrationsDir;
 }
 
-async function dbInitPlan(space: AuditSpace, markerHash: string | undefined) {
+async function dbInitPlan(space: AuditSpace, signatureHash: string | undefined) {
   return executeDbInit({
     invocation: TEST_INVOCATION,
     driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyWithAuditMarker(markerHash),
+    familyInstance: familyWithAuditSignature(signatureHash),
     contract: createSqlContract(),
     mode: 'plan',
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: await migrationsDirWith(space),
     targetId: 'postgres',
     extensions: [auditExtension(space)],
   });
 }
 
-const ADVICE = `The migrations of extension space "${AUDIT_SPACE}" come with the extension. Install a version of the extension whose migrations start from the contract the database is at, then run \`{bin} db init\` again. List the space's migrations with \`{bin} migration list --space ${AUDIT_SPACE}\`.`;
+const INSTALL_MATCHING =
+  'Install a version of the extension whose migrations start from the contract the database is at';
+const INSTALL_PROVIDING =
+  'Install a version of the extension whose migrations provide these data changes';
+
+const ADVICE = `The migrations of extension space "${AUDIT_SPACE}" come with the extension. ${INSTALL_MATCHING}, then run \`{bin} db init\` again. List the space's migrations with \`{bin} migration list --space ${AUDIT_SPACE}\`.`;
 
 const ACTIONS = [
   {
     kind: 'user-choice',
-    label:
-      'Install a version of the extension whose migrations start from the contract the database is at',
+    label: INSTALL_MATCHING,
   },
   {
     kind: 'run-command',
@@ -179,7 +187,7 @@ const ACTIONS = [
   { kind: 'run-command', label: 'Run db init again', command: '{bin} db init' },
 ];
 
-describe('db init, an extension space whose marker no migration path leaves', () => {
+describe('db init, an extension space whose signature no migration path leaves', () => {
   it('reports MIGRATION.PATH_UNREACHABLE for the space, with advice about the extension, not the app', async () => {
     const result = await dbInitPlan(
       {
@@ -200,7 +208,7 @@ describe('db init, an extension space whose marker no migration path leaves', ()
     }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
       message: `Cannot resolve apply path for extension space "${AUDIT_SPACE}"`,
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its marker names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}".`,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its contract signature names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}".`,
       fix: ADVICE,
       nextActions: ACTIONS,
       meta: {
@@ -213,7 +221,7 @@ describe('db init, an extension space whose marker no migration path leaves', ()
   });
 });
 
-describe('db init, an extension space with no marker whose migrations do not start from the empty contract', () => {
+describe('db init, an extension space with no signature whose migrations do not start from the empty contract', () => {
   it('reports MIGRATION.PATH_UNREACHABLE from the empty contract', async () => {
     const result = await dbInitPlan(
       {
@@ -226,7 +234,7 @@ describe('db init, an extension space with no marker whose migrations do not sta
     const failure = result.assertNotOk();
     expect({ code: failure.code, why: failure.why, meta: failure.meta }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no marker) to the on-disk head ref hash "${AUDIT_HEAD}".`,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no contract signature) to the on-disk head ref hash "${AUDIT_HEAD}".`,
       meta: {
         spaceId: AUDIT_SPACE,
         fromHash: EMPTY_CONTRACT_HASH,
@@ -237,7 +245,7 @@ describe('db init, an extension space with no marker whose migrations do not sta
   });
 });
 
-describe('db init, an extension space whose path from its marker misses a required invariant', () => {
+describe('db init, an extension space whose path from its signature misses a required invariant', () => {
   it('returns MIGRATION.NO_INVARIANT_PATH naming the space, the invariant and the path it would take', async () => {
     const side = migrationPackage('20260101T0000_side', EMPTY_CONTRACT_HASH, SIDE_HASH);
     const tail = migrationPackage('20260102T0000_tail', SIDE_HASH, AUDIT_HEAD);
@@ -262,14 +270,17 @@ describe('db init, an extension space whose path from its marker misses a requir
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: `No path covers the required invariants of extension space "${AUDIT_SPACE}"`,
-      why: `The head of extension space "${AUDIT_SPACE}" requires invariants that no path of its migrations from the contract its marker names ("${SIDE_HASH}") provides: "audit-backfilled".`,
-      fix: ADVICE,
-      nextActions: ACTIONS,
+      message: `The migrations of extension space "${AUDIT_SPACE}" have no path that provides every data change the extension requires`,
+      why: `Extension space "${AUDIT_SPACE}" requires data changes its contract signature does not record: "audit-backfilled". No path through its migrations from the contract its signature names ("${SIDE_HASH}") provides them.`,
+      fix: ADVICE.replace(INSTALL_MATCHING, INSTALL_PROVIDING),
+      nextActions: [{ kind: 'user-choice', label: INSTALL_PROVIDING }, ...ACTIONS.slice(1)],
       meta: {
         spaceId: AUDIT_SPACE,
+        fromHash: SIDE_HASH,
+        targetHash: AUDIT_HEAD,
         required: ['audit-backfilled'],
         missing: ['audit-backfilled'],
+        providedBy: [{ invariantId: 'audit-backfilled', migrations: ['20260102T0000_backfill'] }],
         structuralPath: [
           {
             dirName: tail.dirName,

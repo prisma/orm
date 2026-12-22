@@ -1,7 +1,11 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { type ContractModel, type ContractRelation, crossRef } from '@internal/contract/types';
+import {
+  type ContractModel,
+  type ContractRelation,
+  crossRef,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeCheckContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
@@ -648,7 +652,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "author" on model "__unbound__:Post" is nullable but every local FK column is NOT NULL.*"author_id"/,
+              /Relation "author" on model "unbound:Post" is nullable but every local FK column is NOT NULL.*"author_id"/,
             ),
           }),
         );
@@ -660,7 +664,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "author" on model "__unbound__:Post" is required but a local FK column is nullable.*"author_id"/,
+              /Relation "author" on model "unbound:Post" is required but a local FK column is nullable.*"author_id"/,
             ),
           }),
         );
@@ -715,7 +719,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "profile" on model "__unbound__:User" is required but does not own the foreign key/,
+              /Relation "profile" on model "unbound:User" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -732,7 +736,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "profile" on model "__unbound__:User" is required but does not own the foreign key/,
+              /Relation "profile" on model "unbound:User" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -787,7 +791,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "user" on model "__unbound__:Profile" is nullable but every local FK column is NOT NULL.*"user_id"/,
+              /Relation "user" on model "unbound:Profile" is nullable but every local FK column is NOT NULL.*"user_id"/,
             ),
           }),
         );
@@ -865,7 +869,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "assetImage" on model "__unbound__:Asset" is required but does not own the foreign key/,
+              /Relation "assetImage" on model "unbound:Asset" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -1060,6 +1064,7 @@ describe('SQL contract validators', () => {
     it('compares junction column parameters in their normal form', () => {
       const numeric = sqlDataType('pg/numeric', {
         params: type({ 'precision?': 'number', 'scale?': 'number' }),
+        paramKeys: { precision: 'optional', scale: 'optional' },
         read: (json) => json,
         texts: [
           { text: 'numeric', written: true, catalog: true },
@@ -1321,11 +1326,7 @@ describe('SQL contract validators', () => {
       });
       const c = createContract<SqlStorage>({
         storage: unboundTables({ user: userTable }),
-        capabilities: {
-          postgres: {
-            returning: true,
-          },
-        },
+        requiredCapabilities: ['db.returning'],
       });
       expect(() => validateSqlContractFully(c)).not.toThrow();
     });
@@ -2544,9 +2545,9 @@ describe('validateSqlContractFully — pre-name-identity index shape', () => {
           },
         },
       },
-      domain: { namespaces: { __unbound__: { models: {} } } },
+      domain: { namespaces: { unbound: { models: {} } } },
       roots: {},
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -66,133 +67,119 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "leadingZeros": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "negativeZero": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "leadingZeroFraction": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bareLeadingZeros": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bareNegativeZero": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bareLeadingZeroFraction": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "long": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "tiny": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "zerosBare": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "zerosScaled": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 10,
                     "scale": 2
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bigLong": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bigNegativeZero": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bigLeadingZeros": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "mixed": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
                 "nullable": true,
                 "many": {
@@ -223,11 +210,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "e1f6e82af8ecbe4fe610b497a7114ff097423803d97428ad0dbb5b90d50dcda4",
+    "storageHash": "8ea75e0f30de44229d9776844b5961b3b2baec8c434ee966dba990e625022f79",
     "namespaces": {
       "public": {
         "id": "public",
@@ -244,7 +231,7 @@
                 },
                 "leadingZeros": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -258,7 +245,7 @@
                 },
                 "negativeZero": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -272,7 +259,7 @@
                 },
                 "leadingZeroFraction": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -286,7 +273,7 @@
                 },
                 "bareLeadingZeros": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -296,7 +283,7 @@
                 },
                 "bareNegativeZero": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -306,7 +293,7 @@
                 },
                 "bareLeadingZeroFraction": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -316,7 +303,7 @@
                 },
                 "long": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -326,7 +313,7 @@
                 },
                 "tiny": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -336,7 +323,7 @@
                 },
                 "zerosBare": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "default": {
@@ -346,7 +333,7 @@
                 },
                 "zerosScaled": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -390,7 +377,7 @@
                 },
                 "mixed": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": true,
                   "many": {
                     "elementNullable": true

@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { Contract } from '@internal/contract/types';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, planOriginOf } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import sqlite from '@internal/target-sqlite/control';

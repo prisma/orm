@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { jsonEntriesOf, representativePlans } from './json-projection-plans';
 
@@ -13,7 +13,7 @@ describe('JSON projection emission', () => {
 
     function entriesFor(label: string): string[] {
       const ast = planned.get(label);
-      if (ast === undefined) throw new InternalError(`no representative plan labelled '${label}'`);
+      if (ast === undefined) throw new InvariantError(`no representative plan labelled '${label}'`);
       return jsonEntriesOf(ast);
     }
 

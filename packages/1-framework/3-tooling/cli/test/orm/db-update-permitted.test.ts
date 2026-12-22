@@ -35,7 +35,7 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ storage: { storageHash: DEST_HASH } }),
+    JSON.stringify({ formatVersion: 1, storage: { storageHash: DEST_HASH } }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   mocks.renderContractDts
@@ -114,8 +114,8 @@ describe('db update --dry-run on a database whose data protection policy permits
       nextActions: [{ kind: 'run-command', command: 'prisma-test db update' }],
       data: {
         permitted: ['dataLoss', 'accessWidening'],
-        dataLoss: [{ text: 'User.legacy', answered: true }],
-        accessChanges: [{ text: 'User', answered: true }],
+        dataLoss: [{ argument: 'User.legacy', answered: true }],
+        accessChanges: [{ argument: 'User', answered: true }],
       },
     });
   });
@@ -147,8 +147,8 @@ describe('db update --dry-run on a database whose data protection policy permits
         },
       ],
       data: {
-        dataLoss: [{ text: 'User.legacy', answered: true }],
-        accessChanges: [{ text: 'User', answered: false }],
+        dataLoss: [{ argument: 'User.legacy', answered: true }],
+        accessChanges: [{ argument: 'User', answered: false }],
       },
     });
   });
@@ -169,7 +169,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 
@@ -210,7 +210,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 
@@ -249,7 +249,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 

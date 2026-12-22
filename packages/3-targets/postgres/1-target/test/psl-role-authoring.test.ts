@@ -3,8 +3,8 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
  * `role` block authoring end-to-end in the Postgres target:
  *
  *  1. `role anon {}` declared inside `namespace unbound { … }` parses and
- *     lowers to a `PostgresRole` in the contract's `__unbound__` storage
- *     slot, entity coordinate `__unbound__` (roles are cluster-scoped in
+ *     lowers to a `PostgresRole` in the contract's `unbound` storage
+ *     slot, entity coordinate `unbound` (roles are cluster-scoped in
  *     Postgres and belong to no schema).
  *  2. A `role` block anywhere else — inside a named namespace, or at the
  *     document top level — is rejected by the postgres lowering with
@@ -14,10 +14,9 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
  *     slot to `PostgresSchema.unbound`.
  */
 
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { buildSymbolTable } from '@internal/psl-parser';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { parse } from '@internal/psl-parser/syntax';
@@ -60,7 +59,6 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public',
 };
 
@@ -106,7 +104,6 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -115,7 +112,7 @@ function interpret(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),

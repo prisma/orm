@@ -10,11 +10,11 @@ SQL runtime implementation for Prisma 8.
 
 ## Overview
 
-The SQL runtime package implements the SQL family runtime by extending the abstract `RuntimeCore` base class from `@internal/framework-components/runtime` with SQL-specific adapters, drivers, codecs, marker verification, telemetry fingerprinting, and a `beforeCompile` middleware chain. It provides the public runtime API for SQL-based databases, including descriptor-based static context derivation via `SqlStaticContributions` and execution-plane composition via `ExecutionStack`.
+The SQL runtime package implements the SQL family runtime by extending the abstract `RuntimeCore` base class from `@internal/framework-components/runtime` with SQL-specific adapters, drivers, codecs, contract signature verification, telemetry fingerprinting, and a `beforeCompile` middleware chain. It provides the public runtime API for SQL-based databases, including descriptor-based static context derivation via `SqlStaticContributions` and execution-plane composition via `ExecutionStack`.
 
 ## Purpose
 
-Execute SQL query Plans with deterministic verification, guardrails, and feedback. Provide a unified execution surface that works across all SQL query lanes (DSL, ORM, Raw SQL).
+Execute SQL query Plans with deterministic verification and feedback. Provide a unified execution surface that works across all SQL query lanes (DSL, ORM, Raw SQL).
 
 ## Responsibilities
 
@@ -23,13 +23,12 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 - **Mutation Default Generator Composition**: Assemble execution default generators from composed target/adapter/extension contributors
 - **No Implicit Generator Baseline**: Runtime resolves generator ids only from composed contributors (no built-in runtime fallback table)
 - **SQL Context Creation**: Create runtime contexts with SQL contracts, adapters, and codecs
-- **SQL Marker Bootstrap**: Provide test-utility helpers for bootstrapping the marker table; marker reads and writes both go through the control adapter SPI
+- **Contract Signature Table Bootstrap**: Provide test-utility helpers for bootstrapping the contract signature table; signature reads and writes both go through the control adapter SPI
 - **Codec Encoding/Decoding**: Encode parameters and decode rows using SQL codec registries
 - **Codec Validation**: Validate that codec registries contain all required codecs
-- **SQL Family Adapter**: Implement `RuntimeFamilyAdapter` for SQL contracts (defined in `runtime-spi.ts`)
-- **Marker Verification**: Read contract-marker rows from the database (`marker.ts`) on first execute and compare storage/profile hashes against the contract. On the first `execute()` call, any drift — hash mismatch, absent row, or missing marker table — is reported via a single `warn`-level structured log line through the runtime's `Log` interface (payload includes `code`, `scope`, `expected`, `actual`, `message`) and the query proceeds normally. The check runs once per runtime lifetime; subsequent queries skip the marker read. Pass `verifyMarker: false` to skip the marker read entirely.
+- **SQL Family Adapter**: `SqlRuntime` builds its own `RuntimeFamilyAdapter` (`sql-family-adapter.ts`, interface in `runtime-spi.ts`); users and extensions do not implement it
+- **Signature Verification**: Read the contract signature through the driver with the adapter's `readSignature` and compare storage/profile hashes against the contract. The read runs through the driver before the runtime's first use of the database: its first statement, or a connection taken to hold (by `connection()`, a transaction, or a subclass's raw connection), whichever comes first. So a caller never holds a connection while the read asks for another. Any drift — hash mismatch, absent row, or missing signature table — is reported via a single `warn`-level structured log line through the runtime's `Log` interface (payload includes `code`, `scope`, `expected`, `actual`, `message`) and the query proceeds normally. A signature that cannot be read (`CONTRACT.SIGNATURE_READ_FAILED`, including a driver error about the read statement) or decoded (`CONTRACT.SIGNATURE_ROW_CORRUPT`) is reported the same way, with `actual: null` and an `error` field holding the underlying error's `message`, and its `code` and `why` where it has them, and the query proceeds. A read that cannot reach the database (a `SqlConnectionError`, `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`) logs nothing: the query fails with that driver error, unchanged, and the next query reads the signature again. Otherwise the check runs once per runtime lifetime, whatever its outcome; subsequent queries skip the signature read. A `log.warn` that throws during the check is ignored. Pass `verifyContractSignature: false` to skip the signature read entirely.
 - **Telemetry Fingerprinting**: Compute SQL fingerprints for telemetry events (`fingerprint.ts`)
-- **Raw-SQL Guardrails**: Heuristic safety checks for raw SQL plans (`guardrails/raw.ts`)
 - **`beforeCompile` Chain**: AST-rewrite middleware chain run pre-lowering (`middleware/before-compile-chain.ts`)
 - **SQL Runtime**: `SqlRuntime` extends `RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware>` and overrides `lower`, `runDriver`, `runBeforeCompile`, and `close` with SQL-specific behaviour
 
@@ -40,7 +39,6 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 ```typescript
 import postgres from '@internal/postgres';
 import { contractFromJson } from '@internal/postgres/static';
-import { budgets } from '@internal/sql-runtime';
 import type { Contract } from './src/contract';
 import contractJson from './src/contract.json' with { type: 'json' };
 
@@ -48,7 +46,6 @@ const contract = contractFromJson<Contract>(contractJson);
 const db = postgres({
   contract,
   url: process.env.DATABASE_URL,
-  middleware: [budgets()],
 });
 
 for await (const row of db.query(plan)) {
@@ -56,14 +53,18 @@ for await (const row of db.query(plan)) {
 }
 ```
 
-Pass `verifyMarker: false` to skip the marker read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated.
+When a SQL runtime is created:
+
+- **The contract signature.** Pass `verifyContractSignature: false` to skip reading it, for example during a known-skewed deploy window where contract drift is expected and tolerated.
+- **Connection capabilities.** If the adapter and driver the runtime is given do not provide a connection capability the contract requires, it warns with `CONTRACT.CAPABILITIES_NOT_PROVIDED` when it is constructed, before it uses the database. `verifyContractSignature: false` turns this warning off too.
+- **How often it warns.** Once per runtime. A client that creates a runtime for each connection, as `postgresServerless` does, passes `reportsCapabilitiesNotProvided: false` to every runtime after its first, so it warns once.
+- **Descriptor and instance.** A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
 
 ```typescript
 const db = postgres({
   contract,
   url: process.env.DATABASE_URL,
-  verifyMarker: false,
-  middleware: [budgets()],
+  verifyContractSignature: false,
 });
 ```
 
@@ -81,14 +82,16 @@ This is not a bound on cleanup time or JavaScript execution. Running transport w
 
 ## Exports
 
+The package root exports these. Its `test` subpath holds `lowerSqlPlan` and `RuntimeParameterizedCodecDescriptor` for other packages' tests, and its `family-wiring` subpath what only other packages of the SQL family import.
+
 ### Runtime
 
 - `SqlRuntime` - Abstract family-layer base class; subclass to build a target runtime (construction happens via target factories — `postgres()` from `@internal/postgres`, `sqlite()` from `@internal/sqlite`)
 - `Runtime` - Runtime instance interface
 - `withTransaction` - Helper to run a callback inside a transaction against any `Runtime`
 - `RuntimeQueryable` - What `Runtime`, `RuntimeConnection` and `RuntimeTransaction` share: `query` and `execute`. `TransactionContext`, the `tx` of `withTransaction`, has the same two plus `invalidated` and `transaction(fn)`, which runs `fn` in a savepoint
-- `ActivityHandle`, `StartActivity`, `ActivitySource` - Client activities. Every queryable carries an `ActivitySource` through the `activitySource` symbol member: `startActivity` starts an activity whose statements, prepared statements, nested activities and `transaction()` run beneath it, and `planContentHash(plan)` returns the content hash of the statement a plan sends (after `beforeCompile`, without `beforeEncode`). Neither shows on the public queryable types. `startActivityOn(queryable, activity)` and `planContentHashOn(queryable, plan)` reach them, `findActivitySource` returns `undefined` for a queryable without them, `delegatingActivitySource(() => queryable)` builds one for an object that forwards to a queryable it looks up each call, and `ActivitySourceTarget` declares the member. `ActivityRoute` and `ActivityExecuteOptions` serve a subclass whose statements run on its own sessions, with the protected `startActivityOnRoute` and `connectionActivitySource` on `SqlRuntimeBase`. See the [runtime subsystem doc](../../../docs/architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#client-activities)
-- `VerifyMarkerOption` - Marker-verification option (`'onFirstUse'` default; `false` to skip)
+- `ActivityHandle`, `StartActivity`, `ActivitySource` - Client activities. Every queryable carries an `ActivitySource` through the `activitySource` symbol member: `startActivity` starts an activity whose statements, prepared statements, nested activities and `transaction()` run beneath it, and `planContentHash(plan)` returns the content hash of the statement a plan sends (after `beforeCompile`, without `beforeEncode`). Neither shows on the public queryable types. `startActivityOn(queryable, activity)` and `planContentHashOn(queryable, plan)` reach them, `findActivitySource` returns `undefined` for a queryable without them, `delegatingActivitySource(() => queryable)` builds one for an object that forwards to a queryable it looks up each call, and `ActivitySourceTarget` declares the member. `ActivityRoute` and `ActivityExecuteOptions` serve a subclass whose statements run on its own sessions, with the protected `ea_startActivityOnRoute` and `ea_connectionActivitySource` on `SqlRuntimeBase`. See the [runtime subsystem doc](../../../docs/architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#client-activities)
+- `VerifyContractSignatureOption` - Contract signature-verification option (`'onFirstUse'` default; `false` to skip)
 - `RuntimeTelemetryEvent`, `TelemetryOutcome` - Telemetry event types
 
 ### Context
@@ -104,57 +107,23 @@ This is not a bound on cleanup time or JavaScript execution. Running transport w
 - `SqlRuntimeAdapterInstance`, `SqlRuntimeDriverInstance`, `SqlRuntimeExtensionInstance` - Instance types
 - `SqlExecutionStack` - Stack with no driver, for the query surface, static entries and `toSql`
 - `SqlExecutionStackWithDriver` - Stack whose driver is required, for clients that connect
-- `RuntimeParameterizedCodecDescriptor` - Parameterized codec descriptor type
 
 ### Codecs
 
-- `validateCodecRegistryCompleteness` - Codec validation
-- `extractCodecIds` - Extract codec IDs from a contract
-- `validateContractCodecMappings` - Validate contract codec mappings against registry
 - `createAstCodecRegistry` - Contract-free codec registry that resolves codecs from AST-supplied `CodecRef`s
 - `deriveParamMetadata` - Walk a control DML AST and collect per-value codec metadata for encoding
 - `encodeParamsWithMetadata` - Encode lowered control DML parameters through their codecs
 
-### SQL Marker
+### SQL Contract signature
 
-- Test helpers in `./test/utils` bootstrap marker tables via contract-free DDL lowering
+- Test helpers in `./test/utils` bootstrap signature tables via contract-free DDL lowering
 
-Marker reads and writes go through the control adapter SPI (`adapter.readMarker`, `adapter.initMarker`, `adapter.updateMarker`, `adapter.writeLedgerEntry`).
-
-### Plan Lowering
-
-- `lowerSqlPlan` - SQL plan lowering via adapter
+Signature reads and writes go through the control adapter SPI (`adapter.readSignature`, `adapter.initSignature`, `adapter.updateSignature`, `adapter.writeLedgerEntry`).
 
 ### Middleware
 
-- `budgets` - **AST-first budget middleware** (canonical in SQL domain), inspects `plan.ast` when present for row estimation
-- `lints` - **AST-first lint middleware** (canonical in SQL domain), inspects `plan.ast` when present
 - `SqlMiddleware`, `SqlMiddlewareContext` - SQL-family middleware interface and per-activity context
-- `BudgetsOptions`, `LintsOptions` - Middleware option types
-- `ActivityEndedResult`, `ActivityFinalizedResult`, `Activity`, `StatementActivity`, `TransactionActivity`, `StatementEnded`, `TransactionEnded`, `QueryInterceptResult`, `ExecuteInterceptResult`, `ActivityInterceptResult`, `ActivityParent`, `ClientActivity`, `ClientActivityKind`, `ClientActivityEnd`, `ClientActivityEnded`, `ClientActivityResult` - Activity and lifecycle result types (re-exported from `@internal/framework-components/runtime`). Register client kinds by augmenting `ClientActivityRegistry` in `@internal/framework-components/runtime`
-- `Log` - Log entry type (re-exported from `@internal/framework-components/runtime`)
-
-#### Lints middleware (SQL domain)
-
-The `lints` middleware operates on `plan.ast` when it is a SQL `QueryAst`:
-
-- **DELETE without WHERE** — blocks execution (configurable severity)
-- **UPDATE without WHERE** — blocks execution (configurable severity)
-- **Unbounded SELECT** — warns/errors when `limit` is missing
-- **SELECT \* intent** — warns/errors when `selectAllIntent` is present
-
-When `plan.ast` is missing, the middleware falls back to raw heuristic guardrails (`fallbackWhenAstMissing: 'raw'`) or skips linting (`fallbackWhenAstMissing: 'skip'`). Default is `'raw'`.
-
-```typescript
-import postgres from '@internal/postgres';
-import { lints } from '@internal/sql-runtime';
-
-const db = postgres({
-  contract,
-  url: process.env.DATABASE_URL,
-  middleware: [lints({ severities: { noLimit: 'error' } })],
-});
-```
+- The activity, lifecycle result and log types (`Activity`, `ActivityEndedResult`, `ClientActivity`, `RuntimeLog` and the rest) are the framework's: import them from `@internal/framework-components/runtime`, where `ClientActivityRegistry` is augmented to register client kinds
 
 ## Architecture
 
@@ -164,8 +133,8 @@ The SQL runtime extends the abstract `RuntimeCore` base class from `@internal/fr
 2. **SqlStaticContributions**: Codecs, operation signatures, parameterized codecs, and mutation default generators contributed by each descriptor
 3. **ExecutionContext**: Built from contract + stack descriptors (no instantiation)
 4. **ExecutionStackInstance**: Instantiated components used at runtime for execution
-5. **SqlRuntime**: `class SqlRuntime extends RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware>` — overrides `lower` (with codec param-encoding), `runDriver`, `runBeforeCompile` (delegates to the SQL `beforeCompile` chain), and `close`. The execution path also wraps the operation-specific middleware runner helpers from `framework-components/runtime` with codec row-decoding, marker verification (via the `RuntimeFamilyAdapter` defined in `runtime-spi.ts`), and telemetry fingerprinting (via `computeSqlFingerprint` from `fingerprint.ts`).
-6. **SqlMarker**: Provides SQL statements for marker management
+5. **SqlRuntime**: `class SqlRuntime extends RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware>` — overrides `lower` (with codec param-encoding), `runDriver`, `runBeforeCompile` (delegates to the SQL `beforeCompile` chain), and `close`. The execution path also wraps the operation-specific middleware runner helpers from `framework-components/runtime` with codec row-decoding, contract signature verification (via the `RuntimeFamilyAdapter` defined in `runtime-spi.ts`), and telemetry fingerprinting (via `computeSqlFingerprint` from `fingerprint.ts`).
+6. **SqlSignature**: Provides SQL statements for contract signature management
 
 ```mermaid
 flowchart LR
@@ -212,5 +181,5 @@ Unit tests verify:
 - Context creation with extensions
 - Codec encoding/decoding
 - Codec validation
-- Marker statement generation
+- Contract signature statement generation
 - Runtime execution with SQL adapters

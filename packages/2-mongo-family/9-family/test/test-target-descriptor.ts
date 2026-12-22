@@ -1,4 +1,5 @@
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 
 /**
  * Minimal stub `MigratableTargetDescriptor` for tests that only need a
@@ -13,7 +14,7 @@ export const stubMongoTargetDescriptor: ControlTargetDescriptor<'mongo', 'mongo'
   id: 'mongo',
   familyId: 'mongo',
   targetId: 'mongo',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   version: '0.0.1',
   // Tests using this stub reject before any real serialization runs (the
   // family instance deserializes contracts itself, not via this slot).
@@ -24,6 +25,7 @@ export const stubMongoTargetDescriptor: ControlTargetDescriptor<'mongo', 'mongo'
     serializeContract() {
       throw new Error('stubMongoTargetDescriptor has no contract serializer');
     },
+    normalizeStorage: normalizeMongoStorage,
   },
   create() {
     return { familyId: 'mongo', targetId: 'mongo' };

@@ -1,5 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage, type SqlStorageInput } from '@internal/sql-contract/types';
 import { SqlSchemaIR, type SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -34,7 +38,7 @@ function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -52,7 +56,7 @@ function makeSchema(existingSchemas?: readonly string[]): SqlSchemaIRNode {
     namespaces: {},
     roles: [],
     existingSchemas,
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

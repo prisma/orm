@@ -94,7 +94,7 @@ function buildContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -137,7 +137,7 @@ function actualSchema(checks: readonly LooseCheck[]): PostgresDatabaseSchemaNode
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -273,7 +273,7 @@ describe('policy gating', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'missingButNonAdditive',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary: `Operation "Drop check constraint "items_email_check_ab12cd34" on "${TABLE_NAME}"" requires class "widening", but policy allows only: additive, destructive`,
       }),
     ]);

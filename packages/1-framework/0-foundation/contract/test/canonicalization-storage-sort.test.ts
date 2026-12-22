@@ -10,13 +10,13 @@ const sqlSortTargets = [
 ] as const satisfies readonly NamedArraySortTarget[];
 
 describe('createStorageSort', () => {
-  const sortStorage = createStorageSort(sqlSortTargets);
+  const normalizeStorage = createStorageSort(sqlSortTargets);
 
   it('sorts indexes and uniques by name within each table', () => {
     const storage = {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: {
             table: {
               users: {
@@ -30,49 +30,49 @@ describe('createStorageSort', () => {
       },
     };
 
-    const sorted = sortStorage(storage) as typeof storage;
-    const table = sorted.namespaces.__unbound__.entries.table.users;
+    const sorted = normalizeStorage(storage) as typeof storage;
+    const table = sorted.namespaces.unbound.entries.table.users;
     expect(table.indexes.map((i) => i.name)).toEqual(['idx_a', 'idx_z']);
     expect(table.uniques.map((u) => u.name)).toEqual(['uq_a', 'uq_z']);
   });
 
   it('returns non-object storage unchanged', () => {
-    expect(sortStorage(null)).toBe(null);
-    expect(sortStorage('x')).toBe('x');
+    expect(normalizeStorage(null)).toBe(null);
+    expect(normalizeStorage('x')).toBe('x');
   });
 
   it('passes through namespaces without a table slot', () => {
     const storage = {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: { collection: { posts: { columns: {} } } },
         },
       },
     };
-    expect(sortStorage(storage)).toEqual(storage);
+    expect(normalizeStorage(storage)).toEqual(storage);
   });
 
   it('passes non-object namespace and table entries through unchanged', () => {
     const storage = {
       namespaces: {
         broken: null,
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: { table: { bad: null } },
         },
       },
     };
-    const sorted = sortStorage(storage) as typeof storage;
+    const sorted = normalizeStorage(storage) as typeof storage;
     expect(sorted.namespaces.broken).toBeNull();
-    expect(sorted.namespaces.__unbound__.entries.table.bad).toBeNull();
+    expect(sorted.namespaces.unbound.entries.table.bad).toBeNull();
   });
 
   it('sorts entries without name using empty-string fallback', () => {
     const storage = {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: {
             table: {
               users: {
@@ -84,8 +84,8 @@ describe('createStorageSort', () => {
         },
       },
     };
-    const sorted = sortStorage(storage) as typeof storage;
-    const indexes = sorted.namespaces.__unbound__.entries.table.users.indexes;
+    const sorted = normalizeStorage(storage) as typeof storage;
+    const indexes = sorted.namespaces.unbound.entries.table.users.indexes;
     expect(indexes[0]).toEqual({ columns: ['b'] });
     expect(indexes[1]).toEqual({ name: 'idx_a', columns: ['a'] });
   });

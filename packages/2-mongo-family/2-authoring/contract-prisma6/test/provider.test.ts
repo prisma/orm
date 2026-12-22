@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { computeExecutionHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import type { Codec, CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { prisma6MongoBinding } from '@internal/target-mongo/prisma6-binding';
 import { structuredError } from '@internal/utils/structured-error';
@@ -131,7 +131,7 @@ describe('prisma6Contract', () => {
     );
   });
 
-  it('hashes the execution section for the target the binding names', async () => {
+  it('hashes the execution section alone, whatever target the binding names', async () => {
     const timestampsSchema = join(fixturesDir, 'timestamps', 'schema.prisma');
     const binding = {
       ...prisma6MongoBinding,
@@ -145,8 +145,6 @@ describe('prisma6Contract', () => {
     expect(contract.target).toBe('mongo-other');
     expect(contract.execution?.executionHash).toBe(
       computeExecutionHash({
-        target: 'mongo-other',
-        targetFamily: 'mongo',
         execution: { mutations: { defaults: contract.execution?.mutations.defaults ?? [] } },
       }),
     );

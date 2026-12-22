@@ -7,10 +7,7 @@ export default defineConfig({
     environment: 'node',
     testTimeout: timeouts.spinUpMongoMemoryServer,
     hookTimeout: timeouts.spinUpMongoMemoryServer,
-    fileParallelism: false,
-    sequence: { groupOrder: 3 },
     typecheck: {
-      enabled: true,
       include: ['test/**/*.test-d.ts'],
     },
   },

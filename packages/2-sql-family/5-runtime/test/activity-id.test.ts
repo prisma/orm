@@ -1,4 +1,4 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type { SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import {
   BinaryExpr,
@@ -57,7 +57,7 @@ function createSetup(middleware: readonly SqlMiddleware[]) {
     stackInstance,
     context,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
   return { runtime, adapter, driver };

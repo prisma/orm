@@ -17,7 +17,6 @@ export {
   DropIndexCall,
   DropTableCall,
   DropUniqueCall,
-  type MysqlOpFactoryCall,
   RawSqlCall,
 } from '../core/migrations/op-factory-call';
 export { rawSql } from '../core/migrations/operations';

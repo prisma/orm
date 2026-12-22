@@ -12,29 +12,31 @@ import {
   isAuthoringEntityTypeDescriptor,
 } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import type { ExtensionPackRef } from '@internal/framework-components/components';
 import {
   assembleGeneratorFunctions,
+  type ExtensionPackRef,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
-import { sqlColumnLength } from '@internal/sql-contract/data-type';
-import {
-  providesEntityHandleLowering,
-  type ResolvedEntityHandleRef,
-  type ResolvedPackEntityHandle,
+import { DATABASE } from '@internal/sql-contract/capability-providers';
+import type {
+  ResolvedEntityHandleRef,
+  ResolvedPackEntityHandle,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
 import {
+  indexNullsOrderUnavailableMessage,
   isSqlExpression,
+  providesEntityHandleLowering,
   readSqlExpression,
-  requireSqlExpression,
-  SqlExpression,
-} from '@internal/sql-contract/sql-expression';
+  sqlColumnLength,
+} from '@internal/sql-contract/family-wiring';
+import type { AuthoredIndexMethod, IndexColumn } from '@internal/sql-contract/index-naming';
+import { requireSqlExpression, SqlExpression } from '@internal/sql-contract/sql-expression';
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   AttachedEntities,
   CheckNode,
@@ -57,6 +59,8 @@ import {
   type IdConstraint,
   type IndexConstraint,
   type IndexExpressionInput,
+  type IndexField,
+  indexFieldName,
   isCrossSpaceHandle,
   type ModelAttributesSpec,
   normalizeRelationFieldNames,
@@ -76,6 +80,7 @@ import {
   readNamedEntry,
   writeNamedEntry,
 } from './named-entries';
+import { inNamespace, perNamespace } from './namespace-id';
 import { refuseTypesKey } from './refuse-types-key';
 import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
 
@@ -646,7 +651,54 @@ function resolveRelationNode(
     return lowerHasOwnershipRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  if (relation.kind === 'manyToMany') {
+    return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  }
+
+  const later: FutureCase = relation.kind;
+  throw new InvariantError(
+    `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
+  );
+}
+
+const RELATION_KINDS: Readonly<Record<Exclude<RelationState['kind'], FutureCase>, true>> = {
+  belongsTo: true,
+  hasMany: true,
+  hasOne: true,
+  manyToMany: true,
+};
+const RELATION_MODEL_FORMS: Readonly<
+  Record<Exclude<RelationState['toModel']['kind'], FutureCase>, true>
+> = { relationModelName: true, lazyRelationModelName: true };
+
+/**
+ * Refuses a relation whose state this version cannot read: a relation the DSL builds always passes,
+ * so only a state written by hand reaches the refusal.
+ */
+function assertRelationsReadable(collection: RuntimeCollection): void {
+  for (const spec of collection.modelSpecs.values()) {
+    for (const [relationName, relationBuilder] of Object.entries(spec.relations)) {
+      const relation = relationBuilder.build();
+      const models = [
+        relation.toModel,
+        ...(relation.kind === 'manyToMany' ? [relation.through] : []),
+      ];
+      const unread = !Object.hasOwn(RELATION_KINDS, relation.kind)
+        ? `is of kind "${relation.kind}"`
+        : models
+            .filter((model) => !Object.hasOwn(RELATION_MODEL_FORMS, model.kind))
+            .map((model) => `names its model in a form of kind "${model.kind}"`)[0];
+      if (unread !== undefined) {
+        throw contractError(
+          'CONTRACT.RELATION_INVALID',
+          `Relation "${spec.modelName}.${relationName}" ${unread}, which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().`,
+          {
+            meta: { modelName: spec.modelName, relationName, reason: 'relation-state-unreadable' },
+          },
+        );
+      }
+    }
+  }
 }
 
 function lowerLocalForeignKeyNode(
@@ -819,7 +871,7 @@ function resolveDeferredColumns(
     const name = columnNames[position];
     const codecId = readNamedEntry(fieldCodecIds, fieldName);
     if (name === undefined || codecId === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Deferred index expression on "${spec.modelName}" resolved no column for field "${fieldName}"`,
       );
     }
@@ -877,12 +929,62 @@ function constraintOwner(
 
 /** The fields an index covers, in order: its own, or those of its deferred expression. */
 function coveredFieldNames(index: IndexConstraint): readonly string[] {
-  if (index.fields !== undefined) return index.fields;
+  if (index.fields !== undefined) return index.fields.map(indexFieldName);
   const { expression } = index;
   if (expression === undefined || isSqlExpression(expression) || typeof expression !== 'object') {
     return [];
   }
   return expression.fields.map((ref) => ref.fieldName);
+}
+
+function indexColumnsOf(
+  spec: Pick<RuntimeModelSpec, 'modelName' | 'fieldToColumn'>,
+  fields: readonly IndexField[],
+  requiredCapabilities: readonly string[],
+): readonly IndexColumn[] {
+  for (const field of fields) {
+    const fieldName = indexFieldName(field);
+    if (
+      typeof field !== 'string' &&
+      field.nulls !== undefined &&
+      !requiredCapabilities.includes(`${DATABASE}.indexNullsOrder`)
+    ) {
+      throw contractError(
+        'CONTRACT.INDEX_INVALID',
+        indexNullsOrderUnavailableMessage(spec.modelName, fieldName),
+        {
+          meta: {
+            modelName: spec.modelName,
+            fieldName,
+            capability: `${DATABASE}.indexNullsOrder`,
+          },
+        },
+      );
+    }
+  }
+  const columnNames = mapFieldNamesToColumnNames(
+    spec.modelName,
+    fields.map(indexFieldName),
+    spec.fieldToColumn,
+  );
+  return fields.map((field, position): IndexColumn => {
+    const name = columnNames[position];
+    if (name === undefined) {
+      throw new InvariantError(
+        `Index on "${spec.modelName}" resolved no column for field "${indexFieldName(field)}"`,
+      );
+    }
+    if (typeof field === 'string') return name;
+    if (field.direction !== undefined) {
+      return { name, direction: field.direction, ...ifDefined('nulls', field.nulls) };
+    }
+    if (field.nulls !== undefined) return { name, nulls: field.nulls };
+    throw contractError(
+      'CONTRACT.INDEX_INVALID',
+      `\`sort(${field.field})\` needs a direction or a nulls placement; write the plain column for an index column without ordering.`,
+      { meta: { modelName: spec.modelName, fieldName: field.field } },
+    );
+  });
 }
 
 /**
@@ -933,21 +1035,34 @@ function resolveGeneratorCalls(input: {
       continue;
     }
     const meta = { modelName, fieldName, codecId: column.codecId, function: call.name };
-    if (resolution.reason === 'unknown-function') {
-      throw contractError(
-        'CONTRACT.DEFAULT_INVALID',
-        `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
-        { meta: { ...meta, reason: 'generator-unknown' } },
-      );
+    const applying = () =>
+      generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
+    switch (resolution.reason) {
+      case 'unknown-function':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
+          { meta: { ...meta, reason: 'generator-unknown' } },
+        );
+      case 'refused':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${resolution.message}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      case 'not-bound': {
+        const functions = applying();
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${functions.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${functions.join(', ')}.`}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      }
+      default: {
+        const later: FutureCase = resolution.reason;
+        throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+      }
     }
-    const applying = generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      resolution.reason === 'refused'
-        ? `Field "${modelName}.${fieldName}": ${resolution.message}`
-        : `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${applying.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${applying.join(', ')}.`}`,
-      { meta: { ...meta, reason: 'generator-not-applicable' } },
-    );
   }
   return phases;
 }
@@ -957,6 +1072,7 @@ function resolveModelNode(
   allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
   generatorFunctions: GeneratorFunctionRegistry,
   columnLength: ColumnLength,
+  requiredCapabilities: readonly string[],
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): ModelNode {
   const fields: FieldNode[] = [];
@@ -968,7 +1084,9 @@ function resolveModelNode(
     const descriptor = resolveFieldDescriptor(spec.modelName, fieldName, fieldState);
     const columnName = readNamedEntry(spec.fieldToColumn, fieldName);
     if (!columnName) {
-      throw new InternalError(`Column name resolution failed for "${spec.modelName}.${fieldName}"`);
+      throw new InvariantError(
+        `Column name resolution failed for "${spec.modelName}.${fieldName}"`,
+      );
     }
     writeNamedEntry(fieldCodecIds, fieldName, descriptor.codecId, {
       kind: 'field',
@@ -1037,11 +1155,7 @@ function resolveModelNode(
         }
       : {
           ...carried,
-          columns: mapFieldNamesToColumnNames(
-            spec.modelName,
-            index.fields ?? [],
-            spec.fieldToColumn,
-          ),
+          columns: indexColumnsOf(spec, index.fields ?? [], requiredCapabilities),
         };
   });
   const checks = (spec.sqlSpec?.checks ?? []).map(
@@ -1194,12 +1308,21 @@ function lowerModels(
   collection: RuntimeCollection,
   generatorFunctions: GeneratorFunctionRegistry,
   columnLength: ColumnLength,
+  requiredCapabilities: readonly string[],
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): readonly ModelNode[] {
+  assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
   return Array.from(collection.modelSpecs.values()).map((spec) =>
-    resolveModelNode(spec, collection.modelSpecs, generatorFunctions, columnLength, extensions),
+    resolveModelNode(
+      spec,
+      collection.modelSpecs,
+      generatorFunctions,
+      columnLength,
+      requiredCapabilities,
+      extensions,
+    ),
   );
 }
 
@@ -1344,7 +1467,7 @@ function lowerPackEntityHandles(
       if (existing !== undefined && existing !== row.entity) {
         throw contractError(
           'CONTRACT.NAME_DUPLICATE',
-          `defineContract: two different "${row.entityKind}" entities named "${row.key}" in namespace "${row.namespaceId}" — pack-entity names must be unique per namespace.`,
+          `defineContract: two different "${row.entityKind}" entities named "${row.key}"${inNamespace(row.namespaceId)} — pack-entity names must be unique${perNamespace(row.namespaceId)}.`,
           { meta: { kind: row.entityKind, name: row.key, namespaceId: row.namespaceId } },
         );
       }
@@ -1373,14 +1496,20 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     paramsSchemaOf: (codecId) => definition.codecLookup.descriptorFor(codecId)?.paramsSchema,
     fieldLength: ({ codecId, typeParams }) => columnLength(codecId, typeParams),
   });
-  const models = lowerModels(collection, generatorFunctions, columnLength, definition.extensions);
+  const models = lowerModels(
+    collection,
+    generatorFunctions,
+    columnLength,
+    definition.requiredCapabilities ?? [],
+    definition.extensions,
+  );
   const attachedEntities = lowerPackEntityHandles(definition, collection.modelSpecs);
 
   return {
     target: definition.target,
     ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
     ...(definition.extensions ? { extensions: definition.extensions } : {}),
-    ...ifDefined('capabilities', definition.adapter?.capabilities),
+    ...ifDefined('requiredCapabilities', definition.requiredCapabilities),
     ...(definition.storageHash ? { storageHash: definition.storageHash } : {}),
     ...(definition.foreignKeyDefaults ? { foreignKeyDefaults: definition.foreignKeyDefaults } : {}),
     ...(Object.keys(collection.databaseTypes).length > 0

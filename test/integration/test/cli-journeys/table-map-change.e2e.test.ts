@@ -165,7 +165,6 @@ withTempDir(({ createTempDir }) => {
           expect(asked, 'M4.03: the question names User.nick').toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: '"User.nick" needs a statement, and the session is not interactive.',
             why: 'Drop column "nick" from "people" would lose the values of field "User.nick".',
             nextActions: [
               {
@@ -180,7 +179,7 @@ withTempDir(({ createTempDir }) => {
               unanswered: [{ subject: 'User.nick', verbs: ['rename', 'delete'] }],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
 
           const planned = await planAndApply(journey, ['--delete', 'User.nick'], 'M4.04');
@@ -228,8 +227,7 @@ withTempDir(({ createTempDir }) => {
               },
             ],
             meta: { unused: [{ verb: 'delete', values: ['User'] }] },
-            docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_UNUSED',
+            docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_UNUSED',
           });
           expect(await tableNames(journey), 'M5.03: nothing changed').toEqual(['users']);
 

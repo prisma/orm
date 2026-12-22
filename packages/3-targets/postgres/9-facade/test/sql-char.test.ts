@@ -9,6 +9,7 @@ import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { postgres18, postgresDriver } from '../src/exports/config';
 import { defineContract } from '../src/exports/contract-builder';
 
 const stack = createControlStack({ family: sql, target: postgres, adapter: postgresAdapter });
@@ -24,7 +25,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),
@@ -51,22 +52,30 @@ describe('sql.Char on Postgres', () => {
   });
 
   it('stores what Char stores, from the TypeScript builder', () => {
-    const throughSqlChar = defineContract({}, ({ field, model, type }) => {
-      const id = type.sql.Char(36);
-      expectTypeOf(id.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
-      return {
-        models: {
-          Token: model('Token', { fields: { id: field.column(id).id() } }).sql({ table: 'Token' }),
-        },
-      };
-    });
-    const throughChar = defineContract({}, ({ field, model, type }) => ({
-      models: {
-        Token: model('Token', { fields: { id: field.column(type.Char(36)).id() } }).sql({
-          table: 'Token',
-        }),
+    const throughSqlChar = defineContract(
+      { requiredCapabilities: [...postgres18, ...postgresDriver] },
+      ({ field, model, type }) => {
+        const id = type.sql.Char(36);
+        expectTypeOf(id.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
+        return {
+          models: {
+            Token: model('Token', { fields: { id: field.column(id).id() } }).sql({
+              table: 'Token',
+            }),
+          },
+        };
       },
-    }));
+    );
+    const throughChar = defineContract(
+      { requiredCapabilities: [...postgres18, ...postgresDriver] },
+      ({ field, model, type }) => ({
+        models: {
+          Token: model('Token', { fields: { id: field.column(type.Char(36)).id() } }).sql({
+            table: 'Token',
+          }),
+        },
+      }),
+    );
     expect(throughSqlChar).toEqual(throughChar);
   });
 });

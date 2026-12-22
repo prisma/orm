@@ -50,7 +50,6 @@ describe('test runs short-circuit the telemetry path', () => {
       exitCode: undefined,
       projectRoot: process.cwd(),
       senderPath: '/never/used',
-      isCI: false,
     });
     expect(result).toEqual({ spawned: false, reason: 'gated-off' });
   });
@@ -63,7 +62,6 @@ describe('test runs short-circuit the telemetry path', () => {
       exitCode: undefined,
       projectRoot: process.cwd(),
       senderPath: '/never/used',
-      isCI: false,
     });
     expect(childProcess.fork).not.toHaveBeenCalled();
   });

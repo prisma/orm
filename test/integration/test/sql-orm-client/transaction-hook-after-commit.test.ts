@@ -3,19 +3,25 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import {
   createExecutionContext,
   createSqlExecutionStack,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 
@@ -27,7 +33,10 @@ const User = model('User', {
   },
 }).sql({ table: 'hook_users' });
 
-const contract = defineContract({ models: { User } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User },
+});
 const namespaceId = UNBOUND_NAMESPACE_ID;
 
 async function createRuntime(path: string, middleware: readonly SqlMiddleware[] = []) {
@@ -41,7 +50,7 @@ async function createRuntime(path: string, middleware: readonly SqlMiddleware[] 
   const adapter = instance.adapter;
   const driver = instance.driver;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   return {
@@ -89,7 +98,7 @@ describe('an ORM write whose transaction activityEnded hook throws after COMMIT'
         namespaceId,
       });
 
-      await expect(users.where({ name: 'Stale' }).update({ name: 'Updated' })).rejects.toBe(
+      await expect(users.where({ name: 'Stale' }).updateFirst({ name: 'Updated' })).rejects.toBe(
         hookError,
       );
 
@@ -143,7 +152,9 @@ describe('an ORM write whose transaction activityEnded hook throws after ROLLBAC
         namespaceId,
       });
 
-      await expect(users.where({ id: 1 }).update({ name: 'Updated' })).rejects.toBe(writeError);
+      await expect(users.where({ id: 1 }).updateFirst({ name: 'Updated' })).rejects.toBe(
+        writeError,
+      );
 
       const check = new DatabaseSync(path);
       try {

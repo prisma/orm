@@ -1,9 +1,10 @@
 import type { Contract } from '@internal/contract/types';
-import type { DatabasePolicies, MarkerDatabasePoliciesComparison } from './database-policies';
+import type { NonExhaustive } from '@internal/utils/types';
+import type { DatabasePolicies, DatabasePoliciesComparison } from './database-policies';
 import type { SchemaDiffIssue } from './schema-diff';
 
-export const VERIFY_CODE_MARKER_MISSING = 'CONTRACT.MARKER_MISSING';
-export const VERIFY_CODE_HASH_MISMATCH = 'CONTRACT.MARKER_MISMATCH';
+export const VERIFY_CODE_SIGNATURE_MISSING = 'CONTRACT.SIGNATURE_MISSING';
+export const VERIFY_CODE_SIGNATURE_MISMATCH = 'CONTRACT.SIGNATURE_MISMATCH';
 export const VERIFY_CODE_TARGET_MISMATCH = 'CONTRACT.TARGET_MISMATCH';
 export const VERIFY_CODE_SCHEMA_FAILURE = 'CONTRACT.SCHEMA_VERIFICATION_FAILED';
 
@@ -21,7 +22,7 @@ export interface VerifyDatabaseResult {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash?: string;
     readonly profileHash?: string;
   };
@@ -80,93 +81,95 @@ export interface VerifyDatabaseSchemaResult {
   };
 }
 
-export interface EmitContractResult {
-  readonly contractJson: string;
-  readonly contractDts: string;
-  readonly storageHash: string;
-  readonly executionHash?: string;
-  readonly profileHash: string;
-}
-
-export interface IntrospectSchemaResult<TSchemaIR> {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: {
-    readonly familyId: string;
-    readonly id: string;
-  };
-  readonly schema: TSchemaIR;
-  readonly meta?: {
-    readonly configPath?: string;
-    readonly dbUrl?: string;
-  };
-  readonly timings: {
-    readonly total: number;
-  };
-}
-
-/** The two hashes a contract marker holds. */
-export interface MarkerHashes {
+/** The two hashes a contract signature holds. */
+export interface ContractSignatureHashes {
   readonly storageHash: string;
   readonly profileHash: string;
 }
 
-/** Whether two markers hold the same hashes, `null` standing for no marker. */
-export function sameMarkerHashes(a: MarkerHashes | null, b: MarkerHashes | null): boolean {
+/** Whether two signatures hold the same hashes, `null` standing for no signature. */
+export function sameContractSignatureHashes(
+  a: ContractSignatureHashes | null,
+  b: ContractSignatureHashes | null,
+): boolean {
   if (a === null || b === null) return a === b;
   return a.storageHash === b.storageHash && a.profileHash === b.profileHash;
 }
 
-/** A contract space whose marker is to be written with its contract's hashes. */
+/** A contract space whose signature is to be written with its contract's hashes. */
 export interface SpaceToSign {
   readonly space: string;
   readonly contract: Contract;
   /**
-   * The space's marker as the caller read it before verifying the space, or `null` when it had none. The marker is written only while it still holds these hashes.
+   * The space's signature as the caller read it before verifying the space, or `null` when it had none. The signature is written only while it still holds these hashes.
    */
-  readonly expected: MarkerHashes | null;
+  readonly expected: ContractSignatureHashes | null;
 }
 
 /**
- * A space whose marker now holds its contract's hashes: `created` when it had no marker, `updated` when it held the hashes in `previous`, `unchanged` when it already held the contract's.
+ * A space whose signature now holds its contract's hashes: `created` when it had no signature, `updated` when it held the hashes in `previous`, `unchanged` when it already held the contract's.
  */
 export type SpaceSigned =
   | {
       readonly status: 'created' | 'unchanged';
       readonly space: string;
-      readonly contract: MarkerHashes;
+      readonly contract: ContractSignatureHashes;
     }
   | {
       readonly status: 'updated';
       readonly space: string;
-      readonly contract: MarkerHashes;
-      readonly previous: MarkerHashes;
+      readonly contract: ContractSignatureHashes;
+      readonly previous: ContractSignatureHashes;
     };
 
 /**
- * A space whose marker did not hold `expected`, the hashes the caller read before it verified the space, when the family came to write it. `found` is what the marker held instead. The marker was left as it was.
+ * A space whose signature did not hold `expected`, the hashes the caller read before it verified the space, when the family came to write it. `found` is what the signature held instead. The signature was left as it was.
  */
-export interface SpaceMarkerHashConflict {
+export interface SpaceSignatureHashConflict {
   readonly status: 'conflict';
   readonly reason: 'storageHash';
   readonly space: string;
-  readonly contract: MarkerHashes;
-  readonly expected: MarkerHashes | null;
-  readonly found: MarkerHashes | null;
+  readonly contract: ContractSignatureHashes;
+  readonly expected: ContractSignatureHashes | null;
+  readonly found: ContractSignatureHashes | null;
 }
 
 /**
- * The application space's marker no longer records the policies the caller checked: another process changed them, or they cannot be read. The family signs no space after it finds this, and leaves the marker as it was.
+ * The application space's signature no longer records the policies the caller checked: another process changed them, or they cannot be read. The family signs no space after it finds this, and leaves the signature as it was.
  */
 export interface SpaceDatabasePoliciesConflict {
   readonly status: 'conflict';
   readonly reason: 'databasePolicies';
   readonly space: string;
   readonly checked: DatabasePolicies;
-  readonly comparison: Exclude<MarkerDatabasePoliciesComparison, { readonly kind: 'held' }>;
+  readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
-export type SpaceMarkerConflict = SpaceMarkerHashConflict | SpaceDatabasePoliciesConflict;
+export type SpaceSignConflict = NonExhaustive<
+  SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict,
+  'reason'
+>;
 
-/** What signing did to one contract space's marker. */
-export type SpaceSignature = SpaceSigned | SpaceMarkerConflict;
+/** What signing did to one contract space's signature. */
+export type SpaceSignOutcome = NonExhaustive<SpaceSigned | SpaceSignConflict, 'status', 'space'>;
+
+/**
+ * The signature of a contract space the project no longer has, with the storage hash the caller read: a leftover signature. ADR 212 requires a database's signatures to match the project's spaces, so a write of signatures removes the leftover signatures it is given, each only while it still holds `storageHash`.
+ */
+export interface LeftoverSignature {
+  readonly space: string;
+  readonly storageHash: string;
+}
+
+/** A leftover signature a write was given and did not remove, and why, in words for the user. */
+export interface LeftoverSignatureNotRemoved extends LeftoverSignature {
+  readonly reason: string;
+}
+
+/** What `signSpaces` did: each space's outcome, the leftover signatures it removed, and those it could not remove after its signatures were written. */
+export interface SignSpacesResult {
+  readonly outcomes: readonly SpaceSignOutcome[];
+  readonly removedSignatures: readonly LeftoverSignature[];
+  /** Leftover signatures it was given and could not remove after it had written the signatures, as a family that writes them one by one may report, with the cause. Absent when it removed every one it could remove. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+}

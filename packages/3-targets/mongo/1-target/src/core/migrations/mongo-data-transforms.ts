@@ -3,7 +3,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type ResolvedFieldBackfillStatement,
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
@@ -22,9 +21,10 @@ import {
   documentsNotOfType,
   unrewritableFieldNameReason,
 } from './migration-factories';
+import { collectionControlPolicy } from './mongo-control-policy';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { PlannedRewrite } from './mongo-rewrite-refusals';
 import {
-  collectionControlPolicy,
   embeddedModelReason,
   type ModelMatchInput,
   modelAt,
@@ -44,7 +44,7 @@ export type StatementTransform =
       readonly call: DataTransformCall;
       readonly rewrite: PlannedRewrite;
     }
-  | { readonly kind: 'refused'; readonly conflict: MigrationPlannerConflict };
+  | { readonly kind: 'refused'; readonly conflict: MongoPlannerConflict };
 
 /** A convert or backfill statement of a field, with what the plan does for it. */
 export interface PlannedTransform {
@@ -61,7 +61,7 @@ function refuse(
   return {
     kind: 'refused',
     conflict: {
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: `Cannot ${describeMigrationStatement(statement, contracts.fromContract, contracts.contract)}: ${reason}`,
       why,
       refusedStatement: statement,
@@ -129,6 +129,8 @@ export function convertTransform(
       variant: change.variant,
       model: change.destination,
       storedKey: undefined,
+      keepAdvice: undefined,
+      statement,
     },
   };
 }
@@ -148,7 +150,7 @@ function requiredInOrigin(
   }
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);
-  const originField = originFieldOf(field, input.match.statements);
+  const originField = originFieldOf(field, input.match.fieldRenames);
   return model !== undefined && Object.hasOwn(model.fields, originField)
     ? model.fields[originField]?.nullable === false
     : false;
@@ -238,6 +240,8 @@ export function backfillTransform(
       variant,
       model: statement.field,
       storedKey: undefined,
+      keepAdvice: undefined,
+      statement,
     },
   };
 }

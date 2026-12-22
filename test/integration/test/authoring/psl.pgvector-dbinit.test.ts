@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { createControlClient, enrichContract } from '@internal/cli/control-api';
-import postgresDriver from '@internal/driver-postgres/control';
+import { createControlClient } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvector from '@internal/extension-pgvector/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
-import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -21,30 +21,9 @@ import { createIntegrationTestDir } from '../utils/cli-test-helpers';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
-/**
- * Materialise pgvector's pinned contract-space artifacts under
- * `<projectRoot>/migrations/pgvector/...` so the per-space db init
- * flow (sub-spec § 6) can read its head ref + baseline migration.
- *
- * Db init requires a `migrationsDir` whenever any extension publishes
- * a contract space because the apply path reads the user repo, not the
- * descriptor.
- */
-async function materialisePgvectorPinnedArtifacts(projectRoot: string): Promise<string> {
+function createMigrationsDir(projectRoot: string): string {
   const migrationsDir = join(projectRoot, 'migrations');
   mkdirSync(migrationsDir, { recursive: true });
-  const space = pgvector.contractSpace;
-  if (!space) {
-    throw new Error('pgvector descriptor must declare a contractSpace');
-  }
-  await emitContractSpaceArtifacts(migrationsDir, 'pgvector', {
-    contract: space.contractJson,
-    contractDts: '// rendered .d.ts for pgvector contract space\nexport interface Contract {}\n',
-    headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
-  });
-  for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'pgvector'), migration);
-  }
   return migrationsDir;
 }
 
@@ -75,10 +54,11 @@ describe(
 
     async function emitPgvectorContract(schemaText: string): Promise<Record<string, unknown>> {
       const schemaPath = join(testDir, 'schema.prisma');
-      writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
+      writeFileSync(schemaPath, `// use prisma-8\n\nextension vector {}\n\n${schemaText}`, 'utf-8');
 
       process.chdir(testDir);
       const contractConfig = prismaContract('./schema.prisma', {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       });
@@ -93,7 +73,6 @@ describe(
         controlMutationDefaults: stack.controlMutationDefaults,
         generatorFunctions: stack.generatorFunctions,
         resolvedInputs: [schemaPath],
-        capabilities: stack.capabilities,
       });
       expect(pslResult.ok).toBe(true);
       if (!pslResult.ok) {
@@ -102,12 +81,9 @@ describe(
 
       const enrichedIR = enrichContract(pslResult.value, frameworkComponents);
 
-      // Thread the SQL family's canonicalization hooks so the emitted
-      // contract preserves the empty `uniques`/`indexes`/`foreignKeys`
-      // arrays the SQL contract validator requires — production emit gets
-      // these from `descriptor.contractSerializer`; this inline emit must
-      // supply them the same way the side-by-side fixture test does.
-      const emitted = await emit(enrichedIR, stack, sqlEmission, sqlContractCanonicalizationHooks);
+      const emitted = await emit(enrichedIR, stack, sqlEmission, {
+        normalizeStorage: normalizeSqlStorage,
+      });
       return JSON.parse(emitted.contractJson) as Record<string, unknown>;
     }
 
@@ -119,7 +95,7 @@ describe(
         family: sql,
         target: postgres,
         adapter: postgresAdapter,
-        driver: postgresDriver,
+        driver: postgresDriverDescriptor,
         extensions: [pgvector],
       });
 
@@ -144,7 +120,7 @@ model Document {
 }
 `);
 
-        const migrationsDir = await materialisePgvectorPinnedArtifacts(testDir);
+        const migrationsDir = createMigrationsDir(testDir);
 
         await withDevDatabase(async ({ connectionString }) => {
           await withPgvectorControlClient(connectionString, async (client) => {
@@ -210,7 +186,7 @@ model Document {
 }
 `);
 
-        const migrationsDir = await materialisePgvectorPinnedArtifacts(testDir);
+        const migrationsDir = createMigrationsDir(testDir);
 
         await withDevDatabase(async ({ connectionString }) => {
           await withPgvectorControlClient(connectionString, async (client) => {
@@ -295,7 +271,7 @@ model Document {
   shrinks pgvector.Vector
 }
 `);
-        const migrationsDir = await materialisePgvectorPinnedArtifacts(testDir);
+        const migrationsDir = createMigrationsDir(testDir);
 
         await withDevDatabase(async ({ connectionString }) => {
           await withPgvectorControlClient(connectionString, async (client) => {

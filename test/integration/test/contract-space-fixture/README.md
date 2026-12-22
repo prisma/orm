@@ -14,7 +14,7 @@ purpose-built scaffolding that exercises:
 - The `contractSpace` descriptor field on `SqlControlExtensionDescriptor`.
 - Per-space migration emission under `migrations/<space-id>/`.
 - Pinned per-space artefacts (`contract.json`, `contract.d.ts`, `refs/head.json`).
-- The verifier's orphan-marker / orphan-pinned-dir / declared-but-unmigrated cases.
+- The verifier's orphan-signature / orphan-pinned-dir / declared-but-unmigrated cases.
 - The `node_modules`-deleted scenario (apply / verify must succeed reading
   only the user repo, no descriptor import).
 

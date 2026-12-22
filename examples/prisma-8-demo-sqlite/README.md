@@ -9,7 +9,7 @@ nested `connect`/`disconnect`/`create` writes.
 
 End-to-end SQLite coverage (codecs, runtime, migrations, ORM/SQL builder
 semantics) lives in `test/e2e/framework/test/sqlite/` and the
-`@prisma/orm-sqlite/orm-client` / `@prisma/orm-sqlite/builder` integration
+`@prisma/orm-sqlite/orm-client` / `@prisma/orm-sqlite/builder/runtime` integration
 suites — this example deliberately doesn't duplicate it.
 
 The `Event` model uses the convenience date and time types: `startsAt DateTime` reads a JavaScript `Date`, and `day Date` and `opensAt Time` read the ISO 8601 text SQLite stores (`2024-02-29`, `09:30:00.000`). `bookedOn` defaults to the current date in the database. `pnpm test` creates a database of its own, writes events and reads them back.
@@ -61,8 +61,8 @@ SQLITE_PATH=./demo.db pnpm start -- aggregate-precision
 | `post-tags` | ORM | `db.Post.include('tags', …)` — N:M include through the junction |
 | `tag-posts` | ORM | `db.Tag.include('posts', …)` — the same junction, reverse direction |
 | `posts-with-tag-some/none/every` | ORM | `db.Post.where((p) => p.tags.some/none/every(…))` — EXISTS through the junction |
-| `connect-post-tags` | ORM | `db.Post.update({ tags: (t) => t.connect([…]) })` — junction INSERT |
-| `disconnect-post-tags` | ORM | `db.Post.update({ tags: (t) => t.disconnect([…]) })` — junction DELETE |
+| `connect-post-tags` | ORM | `db.Post.updateFirst({ tags: (t) => t.connect([…]) })` — junction INSERT |
+| `disconnect-post-tags` | ORM | `db.Post.updateFirst({ tags: (t) => t.disconnect([…]) })` — junction DELETE |
 | `create-post-with-tags` | ORM | `db.Post.create({ …, tags: (t) => t.create([…]) })` — insert targets + links |
 | `create-post-connect-tags` | ORM | `db.Post.create({ …, tags: (t) => t.connect([…]) })` — connect in the create flow |
 | `integer-representations` | ORM | `db.Post.select('viewCount', 'impressionCount')` — `BigInt(as: number)` beside `BigInt` |
@@ -85,7 +85,7 @@ representation.
 | `viewCount` | `BigInt(as: number)` | `sqlite/integer@1` | `number`, throwing outside ±(2^53 − 1) |
 | `impressionCount` | `BigInt` | `sqlite/bigint@1` | `bigint` |
 
-SQLite declares no `UnboundedInt`: that type needs lossless unbounded integer
+SQLite declares no `BigInt(storage: numeric)`: that type needs lossless unbounded integer
 storage, which SQLite has not got, so the type is not on offer at all. The
 PostgreSQL sibling (`examples/prisma-8-demo`) has all three.
 

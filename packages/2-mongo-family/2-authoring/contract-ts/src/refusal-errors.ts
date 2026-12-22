@@ -1,11 +1,14 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   BuildRefusal,
   BuildWarning,
   FieldKey,
+  IndexShapeRule,
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
@@ -25,10 +28,16 @@ function codecRefusalError(
       meta: { ...meta, codecId },
     });
   }
-  return contractError('CONTRACT.PACK_CONTRIBUTION_INVALID', `${subject} ${refusal.reason}`, {
-    fix: 'Use a codec whose data type is a MongoDB data type, declared with mongoDataType.',
-    meta: { ...meta, codecId, dataType: refusal.dataType, reason: 'data-type-not-mongo' },
-  });
+  if (refusal.kind === 'notMongoDataType') {
+    return contractError('CONTRACT.PACK_CONTRIBUTION_INVALID', `${subject} ${refusal.reason}`, {
+      fix: 'Use a codec whose data type is a MongoDB data type, declared with mongoDataType.',
+      meta: { ...meta, codecId, dataType: refusal.dataType, reason: 'data-type-not-mongo' },
+    });
+  }
+  const later: FutureCase = refusal.kind;
+  throw new InvariantError(
+    `The contract builder words every codec refusal of its own release, not "${later}".`,
+  );
 }
 
 function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
@@ -104,6 +113,12 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
           },
         },
       );
+    default: {
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
+        `The contract builder words every validator refusal of its own release, not "${later}".`,
+      );
+    }
   }
 }
 
@@ -124,7 +139,7 @@ function ownerLabelOf(key: FieldKey): string {
   return `${key.owner.kind === 'model' ? 'Model' : 'Value object'} "${key.owner.name}" field "${key.field}"`;
 }
 
-const INDEX_SHAPE_MESSAGES = {
+const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'unique-wildcard': 'is unique and has a wildcard key; a unique index cannot use a wildcard.',
   'wildcard-with-type':
     'combines a wildcard key with a hashed, 2d or 2dsphere key, which MongoDB does not allow.',
@@ -135,7 +150,7 @@ const INDEX_SHAPE_MESSAGES = {
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
-} as const;
+};
 
 function discriminatorFieldError(
   refusal: Extract<BuildRefusal, { kind: 'discriminatorField' }>,
@@ -163,6 +178,42 @@ function discriminatorFieldError(
         { meta: { ...meta, dataType, reason: 'discriminator-not-text' } },
       );
     }
+    default: {
+      const later: FutureCase = refusal.refusal.kind;
+      throw new InvariantError(`A discriminator refusal of kind "${later}" has no wording.`);
+    }
+  }
+}
+
+function unsupportedNameSubject(
+  refusal: Extract<BuildRefusal, { kind: 'nameUnsupported' }>,
+): string {
+  switch (refusal.subject) {
+    case 'model':
+      return 'A model';
+    case 'valueObject':
+      return 'A value object';
+    case 'enum':
+      return 'An enum';
+    case 'root':
+      return refusal.key.kind === 'model' ? `A root of model "${refusal.key.model}"` : 'A root';
+    case 'collection':
+      return refusal.key.kind === 'collectionSettings'
+        ? `The collection of model "${refusal.key.model}"`
+        : 'A collection';
+    case 'field':
+    case 'valueObjectField':
+      return refusal.key.kind === 'field'
+        ? `A field of ${refusal.key.owner.kind === 'model' ? 'model' : 'value object'} "${refusal.key.owner.name}"`
+        : 'A field';
+    case 'relation':
+      return refusal.key.kind === 'relation'
+        ? `A relation of model "${refusal.key.model}"`
+        : 'A relation';
+    default:
+      throw new InvariantError(
+        `The contract builder refused a name of a subject it does not word, "${refusal.subject}".`,
+      );
   }
 }
 
@@ -181,15 +232,41 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         `Duplicate value object name "${refusal.key.valueObject}" in defineContract().`,
         { meta: { kind: 'valueObject', name: refusal.key.valueObject } },
       );
-    case 'storedNameUnsupported':
+    case 'storedNameUnsupported': {
+      const { key } = refusal;
+      const [subject, meta] =
+        key.kind === 'field'
+          ? [
+              `Model "${key.owner.name}" field "${key.field}"`,
+              { modelName: key.owner.name, fieldName: key.field },
+            ]
+          : [
+              `Model "${key.model}" relation "${key.relation}"`,
+              { modelName: key.model, relationName: key.relation },
+            ];
       return contractError(
         'CONTRACT.ARGUMENT_INVALID',
-        `Model "${refusal.key.owner.name}" field "${refusal.key.field}" ${refusal.reason}. Give it another stored name.`,
+        `${subject} ${refusal.reason}. Give it another stored name.`,
+        { meta: { ...meta, reason: 'stored-name-unsupported' } },
+      );
+    }
+    case 'nameUnsupported':
+      return contractError(
+        'CONTRACT.NAME_UNUSABLE_AS_KEY',
+        `${unsupportedNameSubject(refusal)} is named "${refusal.name}", which JavaScript reads as the prototype of an object rather than as a key. Choose another name.`,
         {
           meta: {
-            modelName: refusal.key.owner.name,
-            fieldName: refusal.key.field,
-            reason: 'stored-name-unsupported',
+            name: refusal.name,
+            kind: refusal.subject,
+            ...(refusal.subject !== 'model' && 'model' in refusal.key
+              ? { modelName: refusal.key.model }
+              : {}),
+            ...(refusal.key.kind === 'field'
+              ? refusal.key.owner.kind === 'model'
+                ? { modelName: refusal.key.owner.name }
+                : { valueObjectName: refusal.key.owner.name }
+              : {}),
+            reason: 'name-not-a-key',
           },
         },
       );
@@ -326,7 +403,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'indexShape':
       return contractError(
         'CONTRACT.INDEX_INVALID',
-        `Model "${refusal.key.model}" index ${refusal.signature} ${INDEX_SHAPE_MESSAGES[refusal.rule]}`,
+        `Model "${refusal.key.model}" index ${refusal.signature} ${(Object.hasOwn(INDEX_SHAPE_MESSAGES, refusal.rule) ? INDEX_SHAPE_MESSAGES[refusal.rule] : undefined) ?? `breaks the index rule "${refusal.rule}".`}`,
         {
           meta: {
             modelName: refusal.key.model,
@@ -595,6 +672,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       );
     case 'validator':
       return validatorRefusalError(refusal.refusal);
+    default: {
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
+        `The contract builder words every refusal of its own release, not "${later}".`,
+      );
+    }
   }
 }
 
@@ -613,5 +696,7 @@ function differenceWording(difference: RestatedFieldDifference): string {
       return 'nullability';
     case 'many':
       return 'list shape';
+    default:
+      return difference;
   }
 }

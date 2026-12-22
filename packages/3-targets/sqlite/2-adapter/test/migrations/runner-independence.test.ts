@@ -2,15 +2,20 @@ import { mkdtempSync } from 'node:fs';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, type MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage, readMigrationPackage } from '@internal/migration-tools/io';
+import { readMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -84,7 +89,7 @@ function buildAppContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -145,7 +150,7 @@ describe('migration apply runner independence from the contract snapshot store -
   });
 
   it('applies a two-migration chain via the real reader + runner, surviving deletion of migrations/snapshots/', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
     tmpRoot = mkdtempSync(join(tmpdir(), 'prisma-sqlite-runner-independence-'));
@@ -160,11 +165,11 @@ describe('migration apply runner independence from the contract snapshot store -
     // would, then materialise the packages (migration.json + ops.json
     // only — the runner never reads the store).
     await writeContractSnapshot(migrationsDir, STORAGE_HASH_C1, {
-      contractJson: contractC1,
+      contractJson: { formatVersion: 1, ...contractC1 },
       contractDts: '// placeholder\nexport {};\n',
     });
     await writeContractSnapshot(migrationsDir, STORAGE_HASH_C2, {
-      contractJson: contractC2,
+      contractJson: { formatVersion: 1, ...contractC2 },
       contractDts: '// placeholder\nexport {};\n',
     });
 
@@ -285,11 +290,11 @@ describe('migration apply runner independence from the contract snapshot store -
     if (!result2.ok) throw new Error(formatRunnerFailure(result2.failure));
     expect(result2.value.perSpaceResults[0]?.value).toMatchObject({ operationsExecuted: 1 });
 
-    const markerRow = await driver.query<{ core_hash: string }>(
-      'SELECT core_hash FROM _prisma_marker WHERE space = ?',
+    const signatureRow = await driver.query<{ core_hash: string }>(
+      'SELECT core_hash FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(markerRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
+    expect(signatureRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
 
     const cols = await driver.query<{ name: string }>('PRAGMA table_info("user")');
     expect(cols.rows.map((r) => r.name).sort()).toEqual(['email', 'id', 'name']);

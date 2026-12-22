@@ -11,7 +11,7 @@ The three-step user model:
 
 Once the contract changes, you choose how the change reaches the database. This skill covers the two paths (`db update` and `migration plan` + `db migrate`), the migration-package contract, the `migration.ts` authoring API, and the failure modes you recover from without leaving the loop.
 
-**Targets.** Migration authoring is first-class for **Postgres** and **Mongo**. The CLI reads the target from `prisma.config.ts` (set during `prisma orm init --target …`). Migration commands do not accept a `--target` flag — use a config scoped to the target you need. Examples below call out target-specific imports, markers, factories, and transaction behavior where they diverge.
+**Targets.** This reference covers migration authoring for **Postgres** and **Mongo**. The CLI reads the target from `prisma.config.ts` (set during `prisma orm init --target …`). Migration commands do not accept a `--target` flag — use a config scoped to the target you need. Where the targets differ, the examples below say so: in imports, factories, transaction behavior, and where each target keeps its contract signatures.
 
 ## When to Use
 
@@ -20,7 +20,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - User wants to run pending migrations against a local DB.
 - User hit `MIGRATION.HASH_MISMATCH`, `MIGRATION.UNFILLED_PLACEHOLDER`, or a partially-applied migration.
 - User mentions: *migrate, migration, db push, db update, `prisma migrate dev`, `prisma migrate deploy`, drift, hash mismatch, data backfill*.
-- A deploy or `db migrate` fails with `MIGRATION.MARKER_MISMATCH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose marker is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the marker is in the graph but no migration reaches the target, plan from the marker to the target instead (`references/debug.md`).
+- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, plan from the signature to the target instead (`references/debug.md`).
 
 ## When Not to Use
 
@@ -42,13 +42,18 @@ Once the contract changes, you choose how the change reaches the database. This 
 - **Self-emit.** Running `node <package dir>/migration.ts` regenerates `ops.json` and `migration.json` from the (possibly edited) TS source. This is the only supported way to update an existing migration package after edits. `<package dir>` is the directory `migration plan` or `migration new` printed; it sits under the config's `migrations.dir` (by default `migrations/app/<dir>`), so the path depends on that setting. The command works from any directory. Without `--config`, the file uses the config whose migrations directory holds it: the nearest `prisma.config.ts` above it, else the one in the working directory; if neither does, it fails with `CLI.MIGRATION_CONFIG_NOT_FOUND`. If you gave the CLI `--config`, pass the same `--config <path>` to the file.
 - **`migration.ts` shape.** Framework-rendered. A class `M extends Migration<Start, End>` (from `@prisma/orm-postgres/migration` on Postgres, `@prisma/orm-mongo/target/migration` on Mongo — see the framing block below) that assigns the two snapshot imports to `startContractJson` / `endContractJson` (`Start` is `never` and there is no `startContractJson` on a baseline) and has an `operations` getter returning an array of operation values. **On Postgres the operation factories are methods on the base class** (`this.addColumn({...})`, `this.setNotNull({...})`, `this.dataTransform(...)`) taking one options object; free helpers like `col(...)` build the column descriptors they take. **On Mongo they are free factories** (`createIndex(...)`, `dataTransform(...)`) imported beside `Migration`. The file ends with `MigrationCLI.run(import.meta.url, M)` so executing it self-emits.
 - **`placeholder(slot)`.** A sentinel the planner emits into the rendered `migration.ts` (from the same `.../migration` import as `Migration`) wherever a data transform is needed. Calling `placeholder(...)` at emit time throws `MIGRATION.UNFILLED_PLACEHOLDER` with `meta.slot` naming the hole. The user replaces the `() => placeholder(...)` arrow with a real query-plan closure (Postgres) or fills `dataTransform({ check, run })` sources (Mongo — see *Fill a placeholder*), then self-emits.
-- **`this.dataTransform(contract, name, { check, run })`.** The Postgres data-transform factory. `check` is a rowset query whose presence-of-any-row signals "work remains"; `run` is one or more mutation queries that perform the backfill. Both are lazy closures returning query plans built with the SQL query builder over the end contract. `contract` is the `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns, not the imported `endContract` JSON the planner renders (see *Fill a placeholder*). The runner wraps `check` as `EXISTS(...)` for precheck and `NOT EXISTS(...)` for postcheck, so the same closure asserts both "there is work" and "the work is done".
-- **`pendingPlaceholders`.** A boolean field on the JSON result of `migration plan`. `true` means the package was written but contains unfilled placeholders — `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit `migration.ts` and self-emit.
-- **`migrationHash`.** Content-addressed identity of a migration package. `MIGRATION.HASH_MISMATCH` fires when the stored hash in `migration.json` disagrees with the hash recomputed from the on-disk files (almost always: someone edited `migration.ts` without self-emitting).
-- **Marker.** Records "this database is at contract hash X for space Y". **Postgres:** a row in `prisma_contract.marker`. **Mongo:** a document in the `_prisma_migrations` collection (keyed by space). Each successful migration advances the marker once schema verification passes for that space. `db sign` writes the marker from the current contract hash, but only after a schema-verification pass succeeds (it will not sign a database whose live schema disagrees with the contract).
-- **Apply atomicity.** **Postgres:** one `db migrate` run is one transaction — the runner issues a single `BEGIN`, applies every pending migration for every contract space, then one `COMMIT`; any failure issues `ROLLBACK` for the whole run, so the marker stays where it was before the command. **Mongo:** DDL ops (`createCollection`, `createIndex`, `collMod`, `setValidation`, …) are not wrapped in a multi-document transaction; the runner applies ops, verifies the live schema against the destination contract, and advances the marker only on verify-pass (resumable across spaces — see the MongoDB family doc). Ordinary DDL + `dataTransform` flows stay consistent; partial state from failed mid-migration runs is diagnosed with `db verify` / `db schema`, not assumed away.
+- **`this.dataTransform(this.endContract, name, { check, run })`.** The Postgres data-transform factory. `check` is a rowset query whose presence-of-any-row signals "work remains"; `run` is one or more mutation queries that perform the backfill. Both are lazy closures returning query plans built with the SQL query builder over the end contract. `this.endContract` is the deserialized contract view the `Migration` base class builds from `endContractJson` (and the planner renders `this.endContract` as the first argument). The runner wraps `check` as `EXISTS(...)` for precheck and `NOT EXISTS(...)` for postcheck, so the same closure asserts both "there is work" and "the work is done".
+- **`placeholderPaths`.** A field on the JSON result of `migration plan`, present when a package was written with unfilled placeholders: it lists those package directories. `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit each `migration.ts` and self-emit.
+- **`migrationHash`.** Content-addressed identity of a migration package. `MIGRATION.HASH_MISMATCH` fires when the stored hash in `migration.json` disagrees with the hash recomputed from that file's other fields (except `formatVersion`) and `ops.json`: one of those two files was edited by hand or only partly written since the last emit. The hash does not cover `migration.ts`, so editing that file without self-emitting raises no error; `db migrate` runs the old `ops.json`.
+- **Contract signature.** Records "this database is at contract hash X for space Y". **Postgres:** a row in `prisma.signatures`. **Mongo:** a document in the `prisma_signatures` collection (keyed by space). Prisma's own records on MongoDB are the collections `prisma_signatures`, `prisma_config` and `prisma_ledger`; a project's contract may not declare a collection of those names or `_prisma_migrations`, and `migration plan` refuses one that does. Each successful migration advances the signature once schema verification passes for that space. `db sign` writes the signature from the current contract hash, but only after a schema-verification pass succeeds (it will not sign a database whose live schema disagrees with the contract).
+- **Apply atomicity.** **Postgres:** one `db migrate` run is one transaction — the runner issues a single `BEGIN`, applies every pending migration for every contract space, then one `COMMIT`; any failure issues `ROLLBACK` for the whole run, so the signature stays where it was before the command. **Mongo:** DDL ops (`createCollection`, `createIndex`, `collMod`, `setValidation`, …) are not wrapped in a multi-document transaction; the runner applies ops, verifies the live schema against the destination contract, and advances the signature only on verify-pass (resumable across spaces — see the MongoDB family doc). Ordinary DDL + `dataTransform` flows stay consistent; partial state from failed mid-migration runs is diagnosed with `db verify` / `db schema`, not assumed away.
 - **Changed foreign key actions and primary keys (Postgres).** A changed `onDelete`/`onUpdate` plans a drop and an add of the foreign key. A moved or removed primary key plans a drop (and an add), and the foreign keys that reference the old key are dropped first and added back after it. These ask no data-loss question.
-- **Policies.** A database records in its marker how it may be changed: its *change policy* (`migrate`, `reconcile` or both; `reconcile` is what `db update` and `db sign` do) and its *data protection policy* (`dataLoss` and `accessWidening`, each `forbidden`, `with-consent` or `permitted`). Every command that changes a database obeys both. A ref declares the policies its database should have in a `policies` field. See *Policies: what a database says about how it may change* below.
+- **Policies.** A database records how it may be changed (**Postgres:** in the one row of `prisma.config`; **SQLite, MySQL and MariaDB:** in the one row of `prisma_config`; **Mongo:** in the one document of the `prisma_config` collection): its *change policy* (`migrate`, `reconcile` or both; `reconcile` is what `db init`, `db update` and `db sign` do) and its *data protection policy* (`dataLoss` and `accessWidening`, each `forbidden`, `with-consent` or `permitted`). Every command that changes a database obeys both, except that `db init` checks only the change policy, because it only adds to the schema and loses no data. A ref declares the policies its database should have in a `policies` field. See *Policies: what a database says about how it may change* below.
+- **Ledger contracts (`db.ledgerContracts`).** On **Postgres**, each migration a command applies has its destination contract, the contract behind the ledger's hash for it, stored in its own table, `prisma.contract`, keyed by storage hash, so a contract many ledger entries reach is stored once; it is written just before the migration's ledger row, and Prisma Studio and the Console read it to show what each migration changed. **SQLite, MySQL, MariaDB and Mongo** store none. `db.ledgerContracts` in `prisma.config.ts`, beside `db.connection`, controls it:
+  - Unset: stored where the target can; of Prisma's targets only PostgreSQL has a contract store. On PostgreSQL, a migration on the run's path whose snapshot under `migrations/snapshots/` is malformed (not JSON, the JSON `null`, or not matching its hash) gets the warning `MIGRATION.SNAPSHOT_UNRECORDED`, found before the migrations run: if the run applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it. A successful run carries the warning on its result, a failed one on its error. A migration whose snapshot is missing is applied without its contract and without a warning. SQLite, MySQL, MariaDB and MongoDB store no contracts, so they apply every migration without a warning.
+  - `false`: none stored, and no warning. Migrations apply as usual. A project with many large models may choose this to keep the rows out of its database.
+  - `true`: every one stored. On a target that cannot store contracts, `db init`, `db update` and `db migrate`, the dry runs of the first two, and `db migrate --dry-run` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before they read or change the database. On Postgres, a migration whose snapshot is missing or malformed (not JSON, the JSON `null`, or not matching its hash) makes the run refuse with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any of the project's migrations.
+  - `db sign` stores nothing, whatever the setting. A program that drives the control client passes `ledgerContracts` to `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate`, and reads a stored contract with `readContract(storageHash)`.
 - **Operation classes.** Every operation declares an `operationClass`: `additive`, `widening`, `data`, or `destructive`. `additive` adds structure and leaves existing structure and data as they are. `widening` changes existing structure without losing data; an operation that cannot keep every value fails instead, so a tightened constraint such as `SET NOT NULL` is widening. `destructive` can lose rows or values: dropping a table or column, or a type change that can change values. `data` reads and writes rows as its author wrote them, such as a backfill or a type conversion; a `dataTransform` is always `data`. Each operation factory sets its own class (`this.alterColumnType` is `data` with `using` and `destructive` without it, unless you pass `operationClass`). A `rawSql` step you write takes the class of the factory that would express it, or the class the definitions above give. The CLI surfaces these in the plan preview and in JSON output. There is no `long-running` class and the framework does not emit `CREATE INDEX CONCURRENTLY` — operations stay transactional.
 
 ## `migration.ts` is framework-rendered, not hand-authored
@@ -61,8 +66,8 @@ Files under `migrations/<space-id>/<timestamp>/migration.ts` (for your own app, 
 
 Treat the rendered import lines as framework-managed on both targets:
 
-- Leave them where they are. Don't rewrite them to a different path; the framework's renderer is the authoritative shape and any change you make by hand will be reverted (and may trip `MIGRATION.HASH_MISMATCH`) the next time the package is re-rendered or self-emitted.
-- If you need an additional helper symbol, **add it to the existing rendered import line** rather than introducing a second import from a different subpath.
+- Leave them where they are. Don't rewrite them to a different path; the framework's renderer is the authoritative shape. Self-emitting writes only `ops.json` and `migration.json`, so it neither reverts nor repairs a path you changed.
+- If you need an additional migration helper symbol, **add it to the existing rendered import line** rather than rewriting its path or importing migration helpers from another subpath. (Data-transform query builders and raw command classes use their own imports alongside it: `@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/query-ast/execution` on Mongo.)
 - The "user code imports only from `@prisma/orm-<target>`" convention applies to *your* own modules (queries, runtime setup, contract authoring). The framework-rendered `migration.ts` scaffold is the framework's surface, not yours; the rule is suspended for that one file.
 
 ## Diagnostic codes you route on
@@ -72,17 +77,22 @@ Treat the rendered import lines as framework-managed on both targets:
 | `MIGRATION.UNFILLED_PLACEHOLDER` | Throwing `placeholder(...)` at emit time | Open `migration.ts`, replace the `placeholder("<slot>")` call named by `meta.slot` with the real query closure, self-emit. |
 | `MIGRATION.FILE_MISSING` | Reading a migration package | `migration.ts`, `migration.json`, or `ops.json` is absent. Recover from version control, re-emit via `migration.ts`, or run `prisma migration new` for a fresh one. |
 | `MIGRATION.INVALID_DEFAULT_EXPORT` | Loading `migration.ts` | The file's default export is not a `Migration` subclass or factory function. Restore the planner-emitted scaffold from version control or re-run `migration plan` for a clean package. |
-| `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH` | Building a data-transform query plan | The query builder was built over a different contract than the one passed to `this.dataTransform(...)`. Pass the `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns to `this.dataTransform`, and build the queries with that client's `sql`. |
-| `MIGRATION.HASH_MISMATCH` *Migration package is corrupt* | `db migrate` (or any read of the package) | `ops.json` / `migration.json` were edited without self-emitting. Run `node <package dir>/migration.ts` to re-emit, then re-run `db migrate`. |
+| `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH` | Building a data-transform query plan | The query plan's `storageHash` differs from the contract passed to `this.dataTransform(...)`. Build the queries with `postgres({ contract: contractFromJson<End>(endContract) }).sql` and keep `this.endContract` as the first argument of `this.dataTransform`. |
+| `MIGRATION.HASH_MISMATCH` *Migration package is corrupt* | `db migrate` (or any read of the package) | `ops.json` / `migration.json` were edited by hand or only partly written. If a database has applied the migration, restore the package from version control. Otherwise run `node <package dir>/migration.ts` to re-emit, then re-run `db migrate`. |
 | `CLI.CONSENT_REQUIRED` | `migration plan` / `db update` run with nobody to answer (`--no-interactive`, CI, `--yes`) | The plan would lose data or (on `db update`) widen access. `meta.unanswered` and `nextActions` list each question with the flags that answer it: `--delete <subject>`, `--rename <subject>:<new name>`, `--allow <Model>`. Re-run with the ones you mean. `--confirm` and `--yes` answer none of them. |
 | `CLI.CONSENT_UNUSED` | `migration plan` / `db update` | Every question was answered, and a `--delete` or `--allow` was left over: a typo, a subject the plan does not touch, or a `--confirm` (which consents to nothing). Fix or drop the flag. A typo next to a question nobody answered is reported as `CLI.CONSENT_REQUIRED` instead, which names the flag that matched nothing. On `db update --dry-run` the same mistake is `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`. |
+| `MIGRATION.VARIANT_ROWS_NOT_MOVED` (warning), then `MIGRATION.PRECHECK_FAILED` with `meta.variantRowsNotMoved` | `migration plan` / `db update` when a variant gains or loses a table of its own; `db migrate` / `db update` when the database holds rows of it | The plan does not move the variant's rows. Write the move by hand as *A variant that gains or loses a table of its own* says; with no rows of the variant, apply as planned. |
 | `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS` | A rename typed at the data-loss prompt | The plan was made again with the rename and still loses the subject's data. Answer with `delete`, or give a rename whose old name is the subject. |
-| `CONTRACT.MARKER_MISMATCH` | `db verify` (finding, exit 4) | The marker disagrees with the contract hash (**Postgres:** `prisma_contract.marker`; **Mongo:** `_prisma_migrations`). The DB is at a different contract version than the code thinks. Either run a migration forward, or — if the DB is correct and the marker is stale after a manual fix-up — run `db sign`. |
-| `CONTRACT.MARKER_MISSING` | `db verify` (finding, exit 4), runtime startup (warning) | The DB has no marker yet. Run `prisma db init --db <url>` to baseline an empty database, `db update --db <url>` to apply the current contract directly, or `db sign --db <url>` if the schema already matches the contract. |
+| `CONTRACT.SIGNATURE_MISMATCH` | `db verify` (finding, exit 4) | The contract signature disagrees with the contract hash (**Postgres:** `prisma.signatures`; **Mongo:** the `prisma_signatures` collection). The DB is at a different contract version than the code thinks. Either run a migration forward, or — if the DB is correct and the signature is stale after a manual fix-up — run `db sign`. |
+| `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` | `db verify`, `migration status`, `migration log`, dry runs; the client's first query (a warning, only when the client is given a `log`) | The Prisma contract space, which holds the records Prisma keeps for itself in the database, is behind the installed release, for example in a database a release candidate set up (on Postgres its tables are in `prisma_contract`; on MongoDB its records are in the `_prisma_migrations` collection), or one where a command of this release that changes the database was interrupted. Run the command the project already uses to change its database: `prisma db migrate` with migrations, `prisma db update` with `db update`, or `prisma db sign` if it only signs. Each brings the space up to date before its usual work, and finishes a migration of the space that stopped part way. Then run the read again. Once a command of this release has started to change a database, even if it failed, do not run a release candidate against it again. Act on the code; the `why` only describes what was found. |
+| `MIGRATION.CONTRACT_STORE_UNSUPPORTED` | `db init`, `db update` (dry runs included), `db migrate` and `db migrate --dry-run`, with `db.ledgerContracts: true` | The target cannot store contracts in the database; only Postgres can. Nothing was changed. Remove `db.ledgerContracts` from `prisma.config.ts`, or set it to `false`. Do not switch targets to satisfy it. |
+| `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` | `db migrate` (and, for an extension's migration, `db init` and `db update`) with `db.ledgerContracts: true` | A migration's contract snapshot is missing or malformed, so its contract cannot be stored; `meta.spaceId` and `meta.dirName` name the migration, and `meta.path` the snapshot's file (or where it was expected). None of the project's migrations was applied. For an extension's migration (`meta.spaceId` is not `app`) whose snapshot is missing (no `meta.reason`), run `prisma contract emit`, which writes the snapshots the installed extension ships where none exists. For one whose snapshot is present but malformed, restore it from version control, or delete the folder that holds `meta.path` and run `prisma contract emit`. For an application migration, restore the snapshot from version control. If the person wants the migration applied without its stored contract, run once with `db.ledgerContracts` set to `false`, then put the setting back. |
+| `MIGRATION.INSTALLED_SPACE_UNREACHABLE` | `db init`, `db update`, `db migrate`, `db sign`, `db verify` | The Prisma contract space is at a contract this release cannot follow: `meta.reason` is `laterMajor` when a later major version of Prisma changed it, `unknownContract` when a release of another major version or a change by hand did. Use the release that last changed the database, or a newer one. Do not edit its tables by hand. |
+| `CONTRACT.SIGNATURE_MISSING` | `db verify` (finding, exit 4), runtime startup (warning) | The DB has no signature yet. Run `prisma db init --db <url>` to baseline an empty database, `db update --db <url>` to apply the current contract directly, or `db sign --db <url>` if the schema already matches the contract. |
 | `MIGRATION.STATEMENT_INVALID` | `migration plan` / `db update` with `--rename` | The statement is malformed, mixes a model and a field, renames something to itself, swaps two names, or repeats a name. The error's next step is the statement to type instead; use it. |
 | `MIGRATION.STATEMENT_UNRESOLVED` | `migration plan` / `db update` with `--rename` | A name is not where a rename needs it. The error lists the names it found and says what to type: the statement the right way round, the order that works, or to leave out a rename that has already happened. |
-| `MIGRATION.CHANGE_POLICY_FORBIDS` | `db update`, `db sign`, `db migrate` | The database's change policy does not include what the command does (`meta.change` lists what it permits). When `db update` or `db sign` is refused, the database changes only through migrations: author one with `migration plan` and apply it with `db migrate`. Do not look for a way round the policy. |
-| `MIGRATION.POLICY_MISMATCH` | `db migrate --to <ref>`, `db update --to <ref>`, a Composer deploy | The ref declares a policy that differs from the database's (`why` names each setting with both values). Either the ref is wrong, so fix it to match the database, or the database's owner meant to change the policy, which the deploy does only when told it may. Never loosen a policy to make your own deploy pass. See *Policies* below. |
+| `MIGRATION.CHANGE_POLICY_FORBIDS` | `db init`, `db update`, `db sign`, `db migrate` | The database's change policy does not include what the command does (`meta.change` lists what it permits). When `db init`, `db update` or `db sign` is refused, the database changes only through migrations: follow its advice, which says to apply the migrations on disk that already lead to the target with `db migrate`, or to author one (with `migration plan`, or with `migration new` when the database is already at the target and lacks only invariants) and apply it with `db migrate`. Do not look for a way round the policy. |
+| `MIGRATION.POLICY_MISMATCH` | `db migrate --to <ref>`, `db update --to <ref>`, a Composer deploy | The ref declares a policy that differs from the database's (`why` names each setting with both values). Nothing runs while they differ. The error says to report the difference to whoever owns the database: tell the user; do not change the ref's or the database's policies to make them match, and never suggest that anyone does. See *Policies* below. |
 | `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` | `db update --rename` | `db update` has no snapshot of the contract the database is at. Follow the error's steps: emit that contract, run `db update --advance-ref <name> --dry-run` and check it plans no operations, then run it without `--dry-run` to store its snapshot, then emit the new contract and run the rename. Do not drop the statements to get past it: without them the plan drops the renamed table with its rows. |
 
 ## Decision — which path do you take?
@@ -92,7 +102,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | Moving a database whose history does not need to be kept (local, development, staging, preview) to the contract | `db update` | Fast, no migration files. Works whether or not the database is shared. |
 | A change other developers or environments will receive | `migration plan` + `db migrate` | Replayable, reviewable, content-hashed. |
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
-| A deploy says there is no migration path, or `MIGRATION.MARKER_MISMATCH` | See *A database whose marker is not in the migration graph* | Never reset the database. |
+| A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
 | Adding a column that needs a backfill | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
@@ -102,22 +112,38 @@ Treat the rendered import lines as framework-managed on both targets:
 Example — iterate locally with `db update`, then publish the first real migration:
 
 ```bash
-pnpm prisma db init --db $DATABASE_URL
-pnpm prisma contract emit && pnpm prisma db update --db $DATABASE_URL
+pnpm prisma db init
+pnpm prisma contract emit && pnpm prisma db update
 pnpm prisma contract emit && pnpm prisma migration plan --name add_feature
-pnpm prisma db migrate --db $DATABASE_URL
-pnpm prisma db verify --db $DATABASE_URL
+pnpm prisma db migrate
+pnpm prisma db verify
 ```
+
+Every command here reaches the database through `db.connection` in `prisma.config.ts`, which is what lets `db init`, `db update` and `db migrate` keep the `db` ref current. On PostgreSQL, `db.connection` is a url, or `{ url, password }` with a url that has no password, where `password` is a string or a function that returns one or a promise of one, such as a short-lived IAM token.
 
 The `db` ref is a named pointer at `migrations/app/refs/db.json` — just `{ hash, invariants }`. It records which contract hash the project's dev database has been brought up to — the offline planner's stand-in for "where is my local DB?" without opening a connection at plan time. The contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash, the same store every migration graph node resolves through.
 
-**What `db init` / `db update` / `db sign` write.** When run against the project's default `--db` URL (no explicit `--db` flag), `db init` and `db update` implicitly advance the `db` ref: they write-if-absent the post-command contract IR into the snapshot store, then write the ref's pointer. Override the ref name with `--advance-ref <name>`. When you pass `--db <non-default-url>`, ref advancement is suppressed unless `--advance-ref` is explicit — reconciling a different database is not the same as checkpointing this project's dev state. `db sign` also advances the `db` ref after a successful signature, writing the signed contract into the snapshot store first; `--advance-ref <name>` overrides the name, and `--db` does **not** suppress it — sign never mutates the schema, and adoption is normally done against the real database via `--db`. The only opt-out is `--no-advance-ref`, which signs without writing any ref or snapshot — what a CI or deployment pipeline, or a dev checkout re-signing a production database, usually wants.
+**What `db init` / `db update` / `db migrate` / `db sign` write.** After a successful run, `db init`, `db update` and `db migrate` write-if-absent the contract the database is now at into the snapshot store, then write a ref's pointer:
+
+| Situation | Ref written |
+| --- | --- |
+| Connection from `prisma.config.ts` (no `--db`), CI not detected | `db` |
+| Connection from the config, CI detected | None; the run reports `MIGRATION.REF_NOT_ADVANCED_IN_CI` |
+| `--db <url>` | None: reconciling a different database is not checkpointing this project's dev state |
+| `--advance-ref <name>` | `<name>`, also with `--db` and in CI, except for a `db migrate` that ends at the empty contract, which is refused before applying with `MIGRATION.REF_TARGET_EMPTY` |
+| `--no-advance-ref` | None, and no notice |
+
+- **CI.** Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. Pipelines that read their URL through the config therefore write no ref. On a developer's machine, a variable in the shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`), can turn advancement off. When CI is the only reason, the run prints one line, `Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.`; a pipeline silences it with `--no-advance-ref`, and on a development machine you unset the variable or set `CI=false`, or run the command again with `--advance-ref db` (for `db update`, without its statements).
+- **The empty contract.** A `db migrate` that brings the database to the empty contract leaves `db` unchanged, because a ref cannot name it. When a `db` ref exists and the run passes neither `--db` nor `--no-advance-ref`, it warns with `MIGRATION.REF_NOT_ADVANCED_TO_EMPTY`, naming the hash `db` still holds (with either flag the ref is left unchanged and there is no warning); when that database is your development database, remove the stale ref with `migration ref delete db`.
+- **A ref that cannot be written**, for example on a read-only filesystem, is a warning (`MIGRATION.REF_NOT_WRITTEN`) and the command still exits 0, since the database has already changed. Its next action is the command the warning prints: `migration ref set` when the snapshot store holds the contract for that hash and a migration on disk ends at it, and otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since, and which writes both.
+- **Snapshots in CI.** In CI, `db init` and `db update` also store no snapshot of the contract they applied, so a pipeline that later runs `db update --rename` passes `--advance-ref <name>` on the earlier run.
+- **`db sign`** also advances the `db` ref after a successful signature, writing the signed contract into the snapshot store first. `--advance-ref <name>` overrides the name, and `--db` does **not** suppress it — sign never mutates the schema, and adoption is normally done against the real database via `--db`. The only opt-out is `--no-advance-ref`, which signs without writing any ref or snapshot — what a CI or deployment pipeline, or a dev checkout re-signing a production database, usually wants.
 
 The on-disk layout is just the pointer:
 
 ```text
 migrations/app/refs/
-└── db.json                 # { "hash": "<hex>", "invariants": [] }
+└── db.json                 # { "formatVersion": 1, "hash": "<hex>", "invariants": [] }
 ```
 
 **First `migration plan` after dev iteration.** `migration plan` defaults `--from` to the `db` ref (and, when no `db` ref exists at all, falls back to planning from an empty database only while the migration graph is empty — the human output then adds a muted notice beneath the summary, `No db ref set — planning from an empty database. Run db init, db update, or db sign if a database already exists.`, and the JSON document carries `fromDefaulted: true`; over a non-empty graph there is no fallback: the command refuses with `MIGRATION.PLAN_ORIGIN_UNKNOWN`; see `references/migration-model.md` § *The trap*). When the on-disk migration graph is still **empty** and the `db` ref points at a non-null hash with a store entry (typical after one or more `db update` cycles), the planner emits **two** bundles instead of one:
@@ -127,30 +153,31 @@ migrations/app/refs/
 
 Both land on disk in one invocation — expect two new directories in `git status`. `db migrate` then finds a path through the baseline and applies the delta. This closes the dev → ship trap where a single-bundle plan referenced a hash that was not yet a graph node and produced an unapplyable migration (`MIGRATION.PATH_UNREACHABLE` at apply time).
 
-**The forgot-the-flag pitfall.** After the graph is **non-empty**, the default `db` ref may point **past the graph tip** (the ref advanced on every `db update` while you iterated, but you never committed migrations). The next implicit-default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` and names reachable refs that point at graph nodes.
-
-Recovery when you see `MIGRATION.HASH_NOT_IN_GRAPH` on plan:
+**The `db` ref points at a contract that is not in the migration graph.** After the graph is **non-empty**, the `db` ref can point at a contract no migration ends at: `db update` moved it while you iterated without planning migrations, `db.json` (tracked in git) came from another branch or a teammate, or the migration that ended there was removed. The next `migration plan` or `migration new` without `--from` refuses with `MIGRATION.HASH_NOT_IN_GRAPH`, saying that the `db` ref points at a contract that is not present in your migration graph. The fix is the same whatever the cause: write the migration from the end of your migration graph to the emitted contract, then, when the `db` ref was at another contract, run `db update` so the development database and the `db` ref reach it. The error prints the exact commands, with the real migration directory name and the flags you gave, except `--to`, since the plan goes to the emitted contract:
 
 ```bash
-# Option A — plan from a graph node explicitly
-pnpm prisma migration plan --from production --name my_change
-
-# Option B — realign the db ref to a graph-node hash, then plan with the default
-pnpm prisma migration ref set db <graph-node-hash>
-pnpm prisma migration plan --name my_change
+pnpm prisma migration plan --from <migration-dir> --name my_change   # or migration new --from <migration-dir>
+# only when the error prints it (the plan's own next action then says db update too):
+pnpm prisma db update --advance-ref db
 ```
+
+The plan goes to the emitted contract, not to the ref's contract, so a contract an earlier `db update` passed through never enters the history you ship. When the graph has several ends, the error prints one command per end: pick the end this branch builds on. A ref other than `db` (`--from staging`) names the contract its environment's deploy migrates to next, which is not proof the database is there. The error prints `migration plan --from <migration-dir> --to staging --name=staging`, which records that contract in the migration graph so a deploy to `staging` can find a path to it, and then your command again.
 
 If the `db` ref's pointer is itself missing and the hash isn't a graph node either (`MIGRATION.SNAPSHOT_MISSING`), create it with `migration ref set db <hash>` or advance it with `db update --advance-ref db`.
 
-**After plain `db migrate`.** `db migrate` does not implicitly advance the `db` ref (production-shaped commands stay explicit). The live marker advances while the ref may lag. Refresh with `db update` (no-op on DB when already current) or `db migrate --advance-ref db` in the same invocation.
+**After `db init`, `db update` or `db migrate` with `--db`, with `--no-advance-ref` or in CI.** The live contract signature advances and the `db` ref does not. The `db` ref records where development plans start, so move it only for your development database, never for a deployment database. On the development database, run it again with `--advance-ref db`, without `--no-advance-ref` and without the statements of a `db update` (`--rename`, `--delete`, `--allow`), which would fail now that they are applied: it applies nothing if the contract has not changed since, and moves the ref to the contract the database is at. If that run ended at the empty contract (`--to @empty`, or a rollback of the first migration with `--to <first-migration-dir>^`), no ref can name it and `--advance-ref db` is refused with `MIGRATION.REF_TARGET_EMPTY`; remove the stale ref with `migration ref delete db` instead.
 
 **When to switch paths.** Use `db update` while the schema is in flux, on a database whose migration history does not need to be kept (a local, development, staging or preview database). Switch to `migration plan` + `db migrate` when the change needs a reviewable, replayable migration — typically before opening a PR, and always for a database that changes only through migrations, such as production. The `db` ref bridges the two: it captures dev iteration state on disk so the first formal plan knows where you left off.
 
 **Graph-node rule (plan time).** Any hash used as a `from` end — explicit `--from`, default `db` ref, or ref name — must already be a node in the on-disk migration graph once the graph is non-empty. The auto-baseline two-bundle emission is the one exception: it applies only on an **empty** graph with a non-null ref-resolved `from` and an available store entry. If the ref's pointer is missing and the hash isn't a graph node either, plan refuses with `MIGRATION.SNAPSHOT_MISSING` instead.
 
-**Apply-time complement.** `db migrate` reads the live marker before DDL. If the marker hash is not a graph node, the command refuses with `MIGRATION.MARKER_MISMATCH` — catching drift the offline planner cannot see. This is separate from `MIGRATION.MARKER_NOT_IN_HISTORY`, which fires later during the runner's graph walk when the marker is off the path being traversed. See `references/migration-review.md` for the full diagnostic catalog.
+**Apply-time complement.** `db migrate` reads the live signatures before it runs any of the application's migrations. For the application space, and for an extension space that ships migrations, a signed contract hash that is not a node of the space's migration graph makes it refuse with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` before any of the application's migrations run. Prisma's own tables may already have been brought up to date by then. This catches drift the offline planner cannot see: for example, a migration the database applied whose directory was later deleted from `migrations/app/`.
 
-`db` is a **default ref name**, not a reserved one. The framework overwrites it on the next dev cycle; you may `migration ref set db <hash>` explicitly and accept that a subsequent `db update` replaces it when run against the default URL.
+An extension space that ships no migrations is not checked this way. What `db migrate` does with one depends on the extension; read the error it prints for that space.
+
+`migration status` also warns about a signature outside the graph, with the same explanation and advice, but it decides when to warn by its own check, so the two do not always flag the same databases. See `references/migration-review.md` for the full diagnostic catalog.
+
+`db` is a **default ref name**, not a reserved one. The framework overwrites it on the next dev cycle; you may `migration ref set db <hash>` explicitly and accept that a subsequent `db init`, `db update` or `db migrate` replaces it when its connection comes from the config outside CI.
 
 Canonical detail: [Migration System § Contract resolution through the snapshot store](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/7.%20Migration%20System.md#contract-resolution-through-the-snapshot-store), [§ `migration plan`](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/7.%20Migration%20System.md#migration-plan), [§ Recovery affordances](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/7.%20Migration%20System.md#recovery-affordances), [ADR 218 — Refs with paired contract snapshots and universal graph-node invariant](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md) (TML-2629, its paired-snapshot part superseded — see the ADR's Status note), and [ADR 240 — Contract snapshots live in a content-addressed store](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
 
@@ -168,7 +195,7 @@ pnpm prisma db update --db $DATABASE_URL --dry-run
 pnpm prisma db update --db $DATABASE_URL
 ```
 
-`db update` already verifies schema and advances the marker on success — a follow-up `db verify` is redundant on the happy path. Use `db verify` only when you need a standalone diagnostic (see *Verify contract vs DB*).
+`db update` already verifies schema and advances the contract signature on success — a follow-up `db verify` is redundant on the happy path. Use `db verify` only when you need a standalone diagnostic (see *Verify contract vs DB*).
 
 Inspect the JSON output to drive the next move:
 
@@ -176,11 +203,11 @@ Inspect the JSON output to drive the next move:
 pnpm prisma db update --db $DATABASE_URL --json
 ```
 
-The JSON contains `plan.operations[]` with each `operationClass`, plus (in apply mode) `execution.operationsExecuted` and the post-apply `marker.storageHash`. If the command was refused because nobody answered its questions, the error is `CLI.CONSENT_REQUIRED`, and its `meta.unanswered[]` lists each subject with the flags that answer it.
+The JSON contains `plan.operations[]` with each `operationClass`, plus (in apply mode) `execution.operationsExecuted` and the post-apply `signature.storageHash`. If the command was refused because nobody answered its questions, the error is `CLI.CONSENT_REQUIRED`, and its `meta.unanswered[]` lists each subject with the flags that answer it.
 
 ## Workflow — `migration plan` + `db migrate` (formal path)
 
-The concept: `migration plan` writes a new migration package on disk. If the planner needed any data transforms, the package is *pending* — `migration.ts` holds `placeholder(...)` calls until you fill them in. `db migrate` runs every pending package in graph order — on Postgres inside one transaction for the whole run; on Mongo op by op with verify-gated marker advancement (see *Apply atomicity* above).
+The concept: `migration plan` writes a new migration package on disk. If the planner needed any data transforms, the package is *pending* — `migration.ts` holds `placeholder(...)` calls until you fill them in. `db migrate` runs every pending package in graph order — on Postgres inside one transaction for the whole run; on Mongo op by op with verify-gated contract signature advancement (see *Apply atomicity* above).
 
 Plan a change:
 
@@ -191,10 +218,10 @@ pnpm prisma migration plan --name <snake_slug>
 
 Read the result. The JSON shape exposes the queryable signals:
 
-- `dir` — the path of the new package (e.g. `migrations/app/20260515T1200_add_user_email/`).
-- `pendingPlaceholders` — `true` if `migration.ts` still contains `placeholder(...)` calls.
+- `path` — the path of the new package (e.g. `migrations/app/20260515T1200_add_user_email`).
+- `placeholderPaths` — present, listing the package directories, when a `migration.ts` still contains `placeholder(...)` calls.
 - `operations[].operationClass` — for spotting `destructive` and `data` ops.
-- `preview.statements` — family-agnostic textual preview.
+- `preview.statements[].body` — the statements, as the database runs them, each with its `language`.
 
 Inspect the package (the `<target>` positional is required — a directory name, hash or hash prefix, ref, or path):
 
@@ -203,23 +230,22 @@ pnpm prisma migration show <dirName-or-migrationHash-prefix>
 pnpm prisma migration show migrations/app/20260515T1200_add_user_email
 ```
 
-`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --show`:
+`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --dry-run`:
 
 ```bash
-# Online: reads the live DB marker as the origin.
-pnpm prisma db migrate --show --db $DATABASE_URL
-
-# Offline: hypothetical path from any ref or hash.
-pnpm prisma db migrate --show --from <hash-or-ref> --to <hash-or-ref>
+pnpm prisma db migrate --dry-run --db $DATABASE_URL
+pnpm prisma db migrate --dry-run --to <ref> --db $DATABASE_URL
 ```
 
-`db migrate --show` is read-only and never writes to the DB or the migration graph. Use it before applying to confirm the execution order.
+`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes, so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
 ```bash
-pnpm prisma db migrate --db $DATABASE_URL
+pnpm prisma db migrate
 ```
+
+On the database `prisma.config.ts` connects to, when the CLI does not detect CI, `db migrate` also moves the `db` ref to the contract it applied, so the next `migration plan` starts there. Against another database, pass `--db <url>`; that run leaves the `db` ref alone.
 
 `db migrate` runs without prompting: the data-loss questions were answered when `migration plan` wrote the package. Review `destructive` and `data` operations in the plan output or in `migration show` *before* applying.
 
@@ -252,7 +278,7 @@ export default class M extends Migration<Start, End> {
         table: 'user',
         column: col('name', 'text', { codecRef: { codecId: 'pg/text@1' } }),
       }),
-      this.dataTransform(endContract, 'backfill-user-name', {
+      this.dataTransform(this.endContract, 'backfill-user-name', {
         backfillsColumn: { schema: 'public', table: 'user', column: 'name' },
         check: () => placeholder('User.name:check'),
         run: () => placeholder('User.name:run'),
@@ -269,7 +295,7 @@ MigrationCLI.run(import.meta.url, M);
 
 Replace both `placeholder(...)` calls with query-plan closures built with the SQL query builder. The `check` closure must return a **rowset query whose presence of any row signals "work remains"** — conventionally `<table>.select('id').where(<violation predicate>).limit(1)`. Scalar/aggregate shapes (`count(*)`, `bool_and(...)`) silently break the contract: the runner wraps `check` twice (`EXISTS(...)` for precheck, `NOT EXISTS(...)` for postcheck), and a query that always returns one row makes `EXISTS` always true and `NOT EXISTS` always false.
 
-Build the query builder over the end contract, and pass the same client's `contract` to `this.dataTransform`; a plan built over a different contract raises `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`. The cheapest way to get a typed SQL builder over the end contract is the façade itself: `postgres({ contract: contractFromJson<End>(endContract) })` connects lazily, so constructing it inside `migration.ts` opens no connection; its `sql` is the builder and its `contract` is the validated contract to hand to `this.dataTransform`. The filled-in shape is the rendered scaffold above with two changes: the two `placeholder(...)` arrows are replaced, and the first argument of `this.dataTransform` is the client's `contract` instead of the imported `endContract`. The planner renders `endContract`, the raw JSON, which is not a validated contract ([prisma/orm#30504](https://github.com/prisma/orm/issues/30504)). The operation list, including the `this.setNotNull({...})` the planner rendered after the transform, stays as rendered:
+Build the query builder over the end contract; a plan whose `storageHash` differs from the end contract's raises `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`. The cheapest way to get a typed SQL builder over the end contract is the database package itself: `postgres({ contract: contractFromJson<End>(endContract) })` connects lazily, so constructing it inside `migration.ts` opens no connection, and its `sql` is the builder. The filled-in shape keeps `this.dataTransform(this.endContract, ...)` and the rest of the rendered operation list (including `this.setNotNull({...})`) as rendered, replacing only the two `placeholder(...)` arrows:
 
 ```typescript
 import { col, Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
@@ -280,7 +306,7 @@ import endContract from '../../snapshots/93f07d1b…c9e1e5a2/contract.json' with
 import type { Contract as Start } from '../../snapshots/f62a4154…d07dddc/contract';
 import startContract from '../../snapshots/f62a4154…d07dddc/contract.json' with { type: 'json' };
 
-const { sql: db, contract } = postgres({ contract: contractFromJson<End>(endContract) });
+const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) });
 
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
@@ -293,7 +319,7 @@ export default class M extends Migration<Start, End> {
         table: 'user',
         column: col('name', 'text', { codecRef: { codecId: 'pg/text@1' } }),
       }),
-      this.dataTransform(contract, 'backfill-user-name', {
+      this.dataTransform(this.endContract, 'backfill-user-name', {
         backfillsColumn: { schema: 'public', table: 'user', column: 'name' },
         check: () => db.public.user.select('id').where((f, fns) => fns.eq(f.name, null)).limit(1),
         run: () => db.public.user.update({ name: '' }).where((f, fns) => fns.eq(f.name, null)),
@@ -315,6 +341,22 @@ Self-emit:
 ```bash
 node migrations/app/20260515T1200_add_user_name/migration.ts
 ```
+
+### A required field of a variant that shares its base model's table
+
+On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a fill that already limits the rows, with one slot for the value, before the check:
+
+```typescript
+this.fillVariantColumn({
+  schema: 'public',
+  table: 'task',
+  column: 'severity',
+  variants: { discriminatorColumn: 'type', values: ['bug'] },
+  value: placeholder('Bug.severity:value'),
+}),
+```
+
+Replace `placeholder('Bug.severity:value')` with the value, self-emit, then `db migrate`. Leave `variants` as written: it keeps the other variants' rows unchanged. When several variants require the same column, each `--backfill` writes its own fill for its own variant, and a variant whose field no statement names stops the apply at the check, naming that field.
 
 ### SQLite
 
@@ -381,11 +423,21 @@ MigrationCLI.run(import.meta.url, M);
 
 Self-emit the same way: `node <package dir>/migration.ts`.
 
+## A variant that gains or loses a table of its own
+
+Adding `@@map` to a variant that shares its base model's table, or removing it from a variant with a table of its own, moves the variant's rows to other storage, and a plan does not move them: moving rows is a hand-written migration. On every SQL database the plan therefore starts with a check that the base table holds no row of the variant: an operation the planner writes, `requireNoVariantRows.<table>.<value>`, whose check description says what follows here. `migration plan` cannot see the rows, so it prints `MIGRATION.VARIANT_ROWS_NOT_MOVED`. On a database with rows of the variant, `db migrate` and `db update` stop at the check before changing anything, counting the rows (`"task" holds 2 rows whose "type" is 'bug'.`). With none, the plan applies as it is, and asks nothing about the columns or table only the variant used, since they hold none of its values; a column another variant still maps stays.
+
+To keep the rows, write the move in the planned `migration.ts` (with `db update`, plan it with `migration plan` first):
+
+1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there the copy is a `rawSql` step: tell the user, and if they choose it, record the choice beside the step. On Postgres the SQL query builder cannot express the copy yet (an insert whose rows come from a select, [prisma/orm#30488](https://github.com/prisma/orm/issues/30488), or an update from a joined table, [prisma/orm#30489](https://github.com/prisma/orm/issues/30489)), so follow *When the SQL query builder cannot express the transform*: stop and tell the user. If the user knowingly chooses raw SQL, keep it in a `this.dataTransform` whose `check` finds the variant's rows not yet copied, so the transform still refuses to finish while any remain, and record the choice beside it. When the variant moves to a table of its own and another variant still stores one of its columns in the base table (`Chore.note` in `note`), the bug rows' values stay in that column after the copy. On SQLite and MySQL, the copy also sets that column to NULL in the variant's rows after copying them. On Postgres the plan does it itself, with a `clearVariantColumn` step after the structural steps, which it asks nothing about.
+2. Put it after the steps that create the new storage (the variant's table, or its columns on the base table), and move after it the steps that drop the old columns or table, and any check added over the new columns, such as the check a required field of a shared-table variant gets. On Postgres, keep it before the `clearVariantColumn` step too, if the plan has one: that step clears the values the copy reads.
+3. Delete the operation that holds the planner's check (`requireNoVariantRows.<table>.<value>`, for example `requireNoVariantRows.task.bug`), which would otherwise still stop the migration, run `node` on `migration.ts` to write `ops.json` again, and apply it with `db migrate`.
+
 ## Data changes go in a data transform
 
 **The rule.** A statement that inserts, updates or deletes rows, or selects rows to decide what to write, goes in a data transform (`dataTransform`), never in a `rawSql` step. `rawSql` is for DDL that no operation factory expresses. DDL includes statements that convert stored values as part of a schema change, such as `ALTER COLUMN … TYPE … USING` and SQLite's table recreation: use the operation factory (`this.alterColumnType`, `this.recreateTable`). A `rawSql` step you write carries a precheck and a postcheck that test the live schema, and the class *Operation classes* under *Key Concepts* describes.
 
-**Why.** Migrations form a graph (`references/migration-model.md`), and a migration is an edge. `db migrate` can run a migration on any database whose marker is at its `from` hash, however that database got there. Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. A data transform stays correct on all of them for two reasons:
+**Why.** Migrations form a graph (`references/migration-model.md`), and a migration is an edge. `db migrate` can run a migration on any database whose contract signature is at its `from` hash, however that database got there. Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. A data transform stays correct on all of them for two reasons:
 
 - **`check` is the guard.** The runner skips the transform when `check` finds no rows (the work is done or was never needed), runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. `check` is optional in the type, but a transform without it runs `run` on every database and can never refuse, so always write it.
 - **On Postgres, the queries are checked against a contract.** Self-emit checks each query plan against the contract passed to `this.dataTransform` and refuses a mismatch with `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`.
@@ -394,7 +446,7 @@ A `rawSql` step that changes rows has neither: no contract checks its SQL, and i
 
 **What each target checks.**
 
-- **Postgres.** `this.dataTransform(contract, name, { check, run })` takes query plans built with the SQL query builder; in `migration.ts`, use the `sql` and `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns. Only builder queries count. A query from the client's raw lane (`db.raw.sql`) or one containing `fns.raw` passes the contract check, because the check compares only the plan's storage hash, but nothing checks its SQL against the contract. Treat it as raw SQL.
+- **Postgres.** `this.dataTransform(this.endContract, name, { check, run })` takes query plans built with the SQL query builder; in `migration.ts`, pass `this.endContract` and build the queries with `postgres({ contract: contractFromJson<End>(endContract) }).sql`. Only builder queries count. A query from the client's raw lane (`db.raw.sql`) or one containing `fns.raw` passes the contract check, because the check compares only the plan's storage hash, but nothing checks its SQL against the contract. Treat it as raw SQL.
 - **SQLite.** `dataTransform({ id, label, table, description, run })`, imported on the rendered `@prisma/orm-sqlite/migration` line, takes `run: () => string`, a SQL string. It has no `check`, and nothing checks the SQL against a contract. It is still the place for a data change on SQLite. Write `run` so that it changes nothing on a database where the work is done, for example `UPDATE … WHERE "col" IS NULL`.
 - **Mongo.** `dataTransform(name, { check, run })` takes Mongo commands, such as the raw command classes in the example above. Nothing checks them against a contract. `check` works as on Postgres.
 
@@ -409,7 +461,7 @@ For any other gap, offer to report it through `references/feedback.md`. Then let
 
 ### How a transform refuses bad data
 
-Write `check` to find the rows the transform must fix. If `run` leaves any of them behind, for example rows whose values have no valid mapping, the postcheck fails and the migration stops with `MIGRATION.POSTCHECK_FAILED`. On Postgres `meta.failedCheck.operationId` names the transform. On Mongo `meta.operationId` and `meta.name` do. On Postgres the whole run rolls back. On Mongo nothing is undone: the documents `run` already changed stay changed, and operations that ran earlier stay applied; only the marker does not advance. So on Mongo, write `run` so it is safe to run again, for example by filtering on the documents that still need the change. A SQLite transform has no `check`, so it cannot refuse this way. Do not add a raw step that raises an error. If the user wants the offending rows named, run a read-only query that selects them before migrating.
+Write `check` to find the rows the transform must fix. If `run` leaves any of them behind, for example rows whose values have no valid mapping, the postcheck fails and the migration stops with `MIGRATION.POSTCHECK_FAILED`. On Postgres `meta.failedCheck.operationId` names the transform. On Mongo `meta.operationId` and `meta.name` do. On Postgres the whole run rolls back. On Mongo nothing is undone: the documents `run` already changed stay changed, and operations that ran earlier stay applied; only the contract signature does not advance. So on Mongo, write `run` so it is safe to run again, for example by filtering on the documents that still need the change. A SQLite transform has no `check`, so it cannot refuse this way. Do not add a raw step that raises an error. If the user wants the offending rows named, run a read-only query that selects them before migrating.
 
 ## Type changes and new required fields
 
@@ -417,10 +469,29 @@ Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so t
 
 - **A type change that can lose values is a question.** Answer it with `--convert User.age` (the plan has a slot for the conversion: `using: placeholder('User.age:convert')` in `this.alterColumnType(...)` on Postgres, the column's copy expression in `this.recreateTable(...)` on SQLite; write SQL over the column, such as `'"age"::integer'`, self-emit, `db migrate`) or `--delete User.age` (the database's own cast runs; it is listed as `accept lossy type change of field "User.age"`). The cast may cut or round values: on Postgres a longer text is cut to a shorter `VarChar` and a number rounded to fewer digits. A value the cast cannot convert fails the apply, changes nothing, and the error names `--convert`. On SQLite the rebuild checks after its copy that every value took the new type: each column listed in `retypedColumns` is checked, as the conversion when it has a copy expression in `copyExpressions` and as SQLite's own cast when it has none, and a column with a copy expression that is not listed is checked as a conversion too. A hand-written rebuild that converts needs only its copy expression. A widening such as `int4` to `int8` asks nothing.
 - **A new required field** gets a temporary value in the existing rows (`''`, `0`, `false`, …) with no question and no placeholder; the output names the field and the value. On SQLite the rebuild writes it in `temporaryValues: { name: sql`''` }`, apart from the conversions in `copyExpressions`. `--backfill User.name` writes a data transform to fill instead: add nullable, fill (`check` and `run` slots on Postgres, `run` on SQLite), then make it required. A new unique, primary-key or foreign-key field, or one whose values come from a value set, gets no temporary value: on a table with rows, use `--backfill`.
-- **An optional field made required** is tightened directly. If rows hold NULL, the apply fails and counts them (`3 rows of "Item" hold NULL in "note", so it cannot become required.`); set the values and re-run, or plan with `--backfill`.
-- **On MongoDB** the same questions are asked about the documents. A validator change (`collMod(..., { ..., checkDocuments: true })`) checks the documents as its own precheck, after the plan's rewrites, and stops while one does not fit; operations that ran before it stay applied, and a re-run skips them. To apply a validator over documents that do not fit, set `checkDocuments: false` on its `collMod` in `migration.ts`. `--delete User.age` casts with `$convert` (`castField`), only where the result keeps what the values mean: `String` to `Boolean` or `DateTime` to `Int` offer `--convert` only; a cast that keeps every value, such as `Int` to `BigInt`, asks nothing. `--convert User.age` and `--backfill User.plan` write `dataTransform('User.age', { check, run })` with the filter written and the update as `placeholder('User.age:update')`, which you replace with an update document (`{ $set: { … } }`) or an aggregation pipeline (`[{ $set: { age: { $toInt: '$age' } } }]`); the `run` uses `rawUpdateMany(..., { bypassDocumentValidation: true })`, and a hand-written one must skip validation too. A new required field gets a temporary value (`fillField`), unless it has a unique index or its type has none, such as a date, or it is a variant's discriminator, since no temporary value names a variant. A discriminator renamed without `--rename` is refused, and the refusal gives the `--rename` to pass; a model's first discriminator is left to the document check. On a collection with documents, such a field stops the apply: a unique one at its index build, where the documents that lack it all hold `null`, and any other at the validator change's document check. Both errors name `--backfill`, so use it. A required field of a variant new to the collection, such as `Bug.severity` when `Task` gains its first discriminator, has no documents to backfill yet: set it in the update you write for `--backfill Task.type`, or keep it optional until a later change. A field that gains an enum or changes type inside a value object is not a statement: the plan warns, and you add a `dataTransform` before the validator change.
+- **An optional field made required** is tightened directly. If rows hold NULL, the apply fails and counts them (`3 rows of "Item" hold NULL in "note", so it cannot become required.`); set the values and re-run, or plan with `--backfill`. A required field of a variant that shares its base model's table works the same way on PostgreSQL, counting only that variant's rows; its `--backfill` writes `fillVariantColumn` (see *A required field of a variant that shares its base model's table*).
+- **On MongoDB** the same questions are asked about the documents. A validator change (`collMod(..., { ..., checkDocuments: true })`) checks the documents as its own precheck, after the plan's rewrites, and stops while one does not fit; operations that ran before it stay applied, and a re-run skips them. To apply a validator over documents that do not fit, set `checkDocuments: false` on its `collMod` in `migration.ts`. `--delete User.age` casts with `$convert` (`castField`), only where the result keeps what the values mean: `String` to `Boolean` or `DateTime` to `Int` offer `--convert` only; a cast that keeps every value, such as `Int` to `BigInt`, asks nothing. `--convert User.age` and `--backfill User.plan` write `dataTransform('User.age', { check, run })` with the filter written and the update as `placeholder('User.age:update')`, which you replace with an update document (`{ $set: { … } }`) or an aggregation pipeline (`[{ $set: { age: { $toInt: '$age' } } }]`); the `run` uses `rawUpdateMany(..., { bypassDocumentValidation: true })`, and a hand-written one must skip validation too. A new required field gets a temporary value (`fillField`), or none, as the table after this paragraph says. A discriminator renamed without `--rename` is refused, and the refusal gives the `--rename` to pass; a model's first discriminator is left to the document check. On a collection with documents, such a field stops the apply: a unique one at its index build, where the documents that lack it all hold `null`, and any other at the validator change's document check. Both errors name `--backfill`, so use it. A required field of a variant new to the collection, such as `Bug.severity` when `Task` gains its first discriminator, has no documents to backfill yet: set it in the update you write for `--backfill Task.type`, or keep it optional until a later change. A field that gains an enum or changes type inside a value object is not a statement: the plan warns, and you add a `dataTransform` before the validator change.
+
+  | New required field on MongoDB | Temporary value |
+  | --- | --- |
+  | A string | `""` |
+  | A number | `0` |
+  | A boolean | `false` |
+  | A date or calendar date | the epoch, `1970-01-01` |
+  | A time | `00:00:00.000` |
+  | A duration | `PT0S` |
+  | An ObjectId | `000000000000000000000000` |
+  | `Json` | `{}` |
+  | A list | `[]` |
+
+  No temporary value, and the plan warns, naming `--backfill`:
+
+  - binary data, `Bson`, a vector, an enum or a value object;
+  - a field under a unique index.
+
+  No temporary value and no warning: a variant's discriminator, since no temporary value names a variant.
 - **Adopting a Prisma 6 MongoDB database.** A Prisma 6 database has no validator, and the first Prisma 8 plan adds one, which checks the documents first. If documents do not fit, the apply stops and names what the change touches, one `_id`, and the `mongosh` query that finds the rest. The error says why the document it shows does not fit, such as a field the new validator does not name. Fix those documents and run the command again; a plain update works, since the collection has no validator yet. Or, under `db migrate`, apply the validator over them: set `checkDocuments: false` on that `collMod` in `migration.ts`, run the file with `node`, and run `db migrate` again; they then fail their next update until they fit.
-- **Following failure advice under `db migrate`:** the migration is already written, so the error says to copy any code you wrote in its `migration.ts`, delete its directory, and run the printed `migration plan --from <hash> --name <name> …` command, which keeps the migration's name, together with the other statements you planned it with. Paths in the advice are relative to the directory the command ran from, and the commands it prints repeat the `--config` it was given, so each runs as printed from there.
+- **Following failure advice under `db migrate`:** the migration is already written, so the error says to copy any code you wrote in its `migration.ts`, delete its directory, and run the printed `migration plan --from <hash> --name <name> …` command, which keeps the migration's name, together with the other statements you planned it with. When a way out changes the contract source first, such as making a field optional again, it says to run `contract emit` before planning again, because `migration plan` reads the emitted contract. Paths in the advice are relative to the directory the command ran from, and the commands it prints repeat the `--config` it was given, so each runs as printed from there. A printed command that connects to a database carries `--db <url>` when the run was given `--db`, or when `db.connection` in `prisma.config.ts` has no value (for example, its environment variable is not set): replace `<url>` with the database's URL.
 
 ## Workflow — Author a migration by hand
 
@@ -429,6 +500,8 @@ The concept: the same `Migration` class shape lets you author operations directl
 ```bash
 pnpm prisma migration new --name <snake_slug>
 ```
+
+When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration must have a data step: without one, `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again. With one, `db migrate` runs it only when the ref it goes to requires an invariant the migration provides; otherwise it reports the database as up to date. On PostgreSQL and MongoDB, give its data transform a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped), add that id to the `invariants` of a new ref, one that declares no policies, that names the contract (`migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id), and apply it with `db migrate --to <ref>`. On SQLite (whose `dataTransform` takes no `invariantId`) and MySQL (which has no `dataTransform`), a `dataTransform` cannot carry a data change at a contract the database is already at: run that SQL against the database yourself.
 
 On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
@@ -442,7 +515,7 @@ On Postgres the operations are **methods on the `Migration` base class**, each t
 - Row-level security: `enableRowLevelSecurity`, `disableRowLevelSecurity`, `createRlsPolicy`, `renameRlsPolicy`, `dropRlsPolicy`.
 - Dependencies: `createSchema`, `createExtension`, `dropExtension`, `setExtensionSchema`, `installExtension`.
 - Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Never use `rawSql` for inserts, updates or deletes; see *Data changes go in a data transform*. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
-- Data transforms: `this.dataTransform(contract, name, { check, run })`, with the `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns.
+- Data transforms: `this.dataTransform(this.endContract, name, { check, run })`, using the migration's hydrated `this.endContract` view.
 
 **Mongo** factories (from `@prisma/orm-mongo/target/migration`):
 
@@ -467,40 +540,46 @@ There is no built-in filter flag — pipe the JSON through `jq` (or your favouri
 
 ## Workflow — Verify contract vs DB (diagnostic)
 
-The concept: `db verify` is a **standalone diagnostic** — not a routine step after `db update` or `db migrate` on the happy path (those commands already verify and advance the marker when they succeed). Reach for `db verify` when you suspect drift or need to prove the DB matches the contract:
+The concept: `db verify` is a **standalone diagnostic** — not a routine step after `db update` or `db migrate` on the happy path (those commands already verify and advance the contract signature when they succeed). Reach for `db verify` when you suspect drift or need to prove the DB matches the contract:
 
 - Following manual SQL or ad-hoc edits outside Prisma 8.
 - When restoring a database from backup.
 - If a `db migrate` fails or partially applies (especially on Mongo, where DDL is resumable rather than transaction-wrapped).
-- When `CONTRACT.MARKER_MISMATCH` / `CONTRACT.MARKER_MISSING` surfaces at runtime or from another command.
+- When `CONTRACT.SIGNATURE_MISMATCH` / `CONTRACT.SIGNATURE_MISSING` surfaces at runtime or from another command.
 
 Modes:
 
-- Default — full verification (schema + marker).
-- `--marker-only` — skip schema verification, only check the marker.
-- `--schema-only` — skip marker verification, only check schema satisfies contract.
+- Default — full verification (schema + signature).
+- `--signature-only` — skip schema verification, only check the signature.
+- `--schema-only` — skip signature verification, only check schema satisfies contract.
 - `--strict` adds: schema elements not present in the contract are an error (default is "DB may have extras").
 
 ```bash
 pnpm prisma db verify --db $DATABASE_URL
 ```
 
-`db verify` exits `0` when everything matches, `4` when it ran and found something, and `2` only when it could not run. Findings ride the completed envelope as `error` diagnostics: `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_MISSING`, `CONTRACT.TARGET_MISMATCH`, `CONTRACT.SCHEMA_VERIFICATION_FAILED` (with `meta.schemaIssues` listing the schema diff issues).
+`db verify` exits `0` when everything matches, `4` when it ran and found something, and `2` only when it could not run. Findings ride the completed envelope as `error` diagnostics: `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.TARGET_MISMATCH`, `CONTRACT.SCHEMA_VERIFICATION_FAILED` (with `meta.schemaIssues` listing the schema diff issues).
 
 ## Policies: what a database says about how it may change
 
-Every database records two policies in its marker, and every command obeys them. Read them from the error that refuses you, or with `prisma migration status --to <ref> --db <url>`, which reports where the ref's declared policies differ from the database's.
+Every database records two policies, and every command that changes a database obeys them, except that `db init` checks only the change policy. On Postgres they are in `prisma.config`, and on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`. `prisma migration status --db <url>` shows them:
+
+- In its text, under `change policy` and `data protection`; in its `--json` result, as `policies`. A setting the database does not record is shown at its default.
+- Given `--to <ref>`, it also reports where the ref's declared policies differ from the database's.
+- When it reads them only to show them, a failed read, such as by a role that may not read them, gives no warning and never fails the command (only a fault in Prisma's own code does): the text says they could not be read, and `--json` has `policiesUnreadable` (`{ code, databaseConfigLocation }`) in place of `policies`.
+- When a comparison with `--to <ref>` or its advice needs them, a read the role may not make is the warning `CONTRACT.DATABASE_POLICIES_READ_FAILED`, and any other failed read, a `DRIVER.*` error included, fails the command.
+- Policies that are not valid always get the warning `CONTRACT.DATABASE_POLICIES_CORRUPT`.
 
 **Change policy.** The strategies the database may be changed by:
 
 | Strategy | What it means | Commands |
 |---|---|---|
 | `migrate` | Walk the migration graph, running recorded migrations | `db migrate`, a Composer deploy |
-| `reconcile` | Plan and apply the difference to a contract, then sign | `db update`, `db sign` |
+| `reconcile` | Plan and apply the difference to a contract, then sign | `db init`, `db update`, `db sign` |
 
-A database that records nothing permits both. Production records `["migrate"]`, so `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`. The off-graph error (`MIGRATION.MARKER_MISMATCH`) reads the policy and gives only the recovery it permits.
+A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) reads the policy and gives only the recovery it permits.
 
-**Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command enforces them before it runs anything:
+**Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command that changes a database except `db init` enforces them before it runs anything:
 
 | Level | `db update` | `db migrate`, a Composer deploy | `migration plan --to <ref>` |
 |---|---|---|---|
@@ -508,7 +587,25 @@ A database that records nothing permits both. Production records `["migrate"]`, 
 | `with-consent` | Asks (`--delete`, `--rename`, `--allow`) | Runs | Asks about data loss |
 | `permitted` | Does not ask; an unanswered loss is a delete, and `--rename` still applies; a `--delete` or `--allow` given anyway is accepted | Runs | Asks about data loss |
 
-A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`; `meta.operations` lists each refused operation, and for `db migrate` the migration that contains it. Under `forbidden` the operation cannot run on that database at all, and `--delete` or `--allow` changes nothing. If the subject was only renamed, say so with `--rename`; if a field's type changed, plan it with `migration plan --convert`; otherwise keep the model or field in the contract. When `db migrate` refused a recorded migration, first find out whether another database has applied it. If one has, such as staging under a looser policy, keep the migration as it is: it is the record of what that database ran. Tell the user, because the refusing database cannot run it until the policy that refused it changes. If none has, recover like this:
+A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`; `meta.operations` lists each refused operation, and for `db migrate` the migration that contains it. Under `forbidden` the operation cannot run on that database at all, and `--delete` or `--allow` changes nothing.
+
+After a refused `db update` or `migration plan`, there are three ways out:
+
+- **The subject was only renamed.** Say so with `--rename`, and run the command again with it. It ends where the refused command was going.
+- **A field's type changed.** Running the refused command again would plan the same type change and be refused again, so the change goes through a migration:
+  1. Plan it with `migration plan --from db --convert <field>`.
+  2. Write the conversion in the migration.ts that plan writes, and run that migration.ts with `node`.
+  3. Apply it with `db migrate`.
+
+  If the refused command had `--to <ref>`, pass the same `--to <ref>` to both `migration plan` and `db migrate`, as the CLI's advice does. It ends where the refused command was going, with no re-run to the emitted contract.
+- **Otherwise, put back what the operations remove.** This is the one way out that needs the re-run to the emitted contract:
+  1. Put back in the contract source what the operations remove (or the access rules as they were).
+  2. Run `contract emit`.
+  3. Run again without `--to`, without `--permit-policy-change` (it needs `--to`), and without the consent of each refused setting (`--delete` for data loss, `--allow` for access). Keep the other consents.
+
+  That run goes to the emitted contract, and ends there. If the refused run's `--to` named a ref, that run moves the ref only when it is given `--advance-ref <ref>`: after `db update`, add it to the run, since `migration ref set` takes only a contract a migration on disk ends at; after `migration plan`, point the ref at the emitted contract with `migration ref set <ref> <contract>` once the migration is planned. If the refused run also had `--permit-policy-change`, that run records none of the ref's policies: once the ref names the emitted contract, run the same command with `--to <ref> --permit-policy-change` and without its statements (after `db update`, `db update --to <ref> --permit-policy-change`) to record them.
+
+When `db migrate` refused a recorded migration, first find out whether another database has applied it. If one has, such as staging under a looser policy, keep the migration as it is: it is the record of what that database ran. Tell the user that the refusing database cannot run it; do not suggest changing the policy that refused it. If none has, recover like this:
 
 1. Decide how the contract keeps what the migration would lose: `--rename` if a model or field was only renamed, `--convert` if a field's type changed, otherwise put back in the contract what the migration removes (a model, field, enum value or access rule) and run `prisma contract emit`, because `migration plan` reads the emitted contract. Never only take the operation out of the migration: the database would keep what the contract no longer describes, so the two disagree, and the next `db update` plans the same change and is refused.
 2. Find the refused migration and every later migration no database has applied. `prisma migration list` shows the chain; it does not show what other databases have applied, so ask the user when you cannot tell. Save any operations someone wrote by hand in any of them, because planning again does not carry them over.
@@ -517,15 +614,16 @@ A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`; `meta.operations` lists each r
 5. If you put something back in the contract, its hash changed, so a ref that named the end of a deleted migration (such as `production`) no longer names a contract in the graph. Point it at the new migration: `prisma migration ref set <ref> <new migration directory>`. After `--rename` or `--convert` the hash is unchanged and the ref still works.
 6. If you saved operations, put them into the new migration's `migration.ts` and run it again to re-emit (*Self-emit* above). If step 4 found nothing to plan, there is no new migration to put them into: tell the user, because a saved data operation then needs a migration of its own (*Author a migration by hand*). Then run `db migrate`.
 
-Copying the data elsewhere first does not help: the drop is still a drop. Really dropping data from such a database is a decision for whoever owns it, who changes its policy first. Never loosen the policy yourself to get past the refusal. When `db migrate` or `db update` refuses an operation in an extension's contract space (`migrations/<extension-space-id>/`), the migration belongs to that extension's package: do not edit or delete it, and planning in the application does not replace it. Do not go back to an earlier version of the extension either: a database that already applied the later migration could then no longer be migrated. The choices are a version without that operation from the extension's author, or a change to the policy by whoever owns the database.
+Copying the data elsewhere first does not help: the drop is still a drop. Whether the database's own recorded policy or a ref's declared policy refused it (`migration plan --to <ref>`, or a deploy given `--permit-policy-change`), fix the refused work or tell the user. Never change a database's or a ref's policies to get past a refusal, by hand or with `migration ref policy`, and never suggest that anyone, the owner included, does. When `db migrate` or `db update` refuses an operation in an extension's contract space (`migrations/<extension-space-id>/`), the migration belongs to that extension's package: do not edit or delete it, and planning in the application does not replace it. Do not go back to an earlier version of the extension either: a database that already applied the later migration could then no longer be migrated. Ask the extension's author for a version without that operation, and tell the user.
 
 A loss is an operation whose class is `destructive`. An access change is disabling row-level security or dropping a row-level-security policy (Postgres only); `access-widening-forbidden` refuses both, though a dropped policy may narrow access as well as widen it. In a recorded migration these are recognised from the operation itself, so an access change written as raw SQL is not seen: `access-widening-forbidden` does not stop a hand-written `DISABLE ROW LEVEL SECURITY`. Adding a policy, or changing a policy's condition, is not counted as an access change by any command.
 
-**Declaring policies.** A ref declares the policies its database should have. Edit the ref file; every key is optional, and a key you leave out declares nothing:
+**Declaring policies.** A ref declares the policies its database should have, in the `policies` field of its file. Every key is optional, and a key you leave out declares nothing, which is not the same as declaring the default:
 
 ```json
 // migrations/app/refs/production.json
 {
+  "formatVersion": 1,
   "hash": "4b1c…e09a",
   "invariants": [],
   "policies": {
@@ -535,23 +633,39 @@ A loss is an operation whose class is `destructive`. An access change is disabli
 }
 ```
 
-Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate --advance-ref`) keep `policies` and `invariants`.
+Write the field by hand, or with the `migration ref policy` commands, which change only the ref file and never connect to a database:
 
-**Applying a declared policy.** `db migrate --to <ref>` and `db update --to <ref>` compare the ref's declarations with the database before running anything. If they differ, the command fails with `MIGRATION.POLICY_MISMATCH` and nothing runs. The database's policy changes only when the deploy is told it may: `prisma db migrate --to production --permit-policy-change --db <url>`. The run is checked against the ref's policies, runs, and writes them into the marker when it succeeds, so a failed run leaves the old policy. With nothing pending, the run writes only the policies. A pipeline that should apply reviewed policy changes passes the flag on every deploy; a cautious team leaves it out and applies policy changes by hand. The flag needs `--to <ref>`: with a hash, `@db`, `@empty` or no `--to`, the command fails with `CLI.INVALID_ARGUMENTS` before it connects. A ref that declares no policies is accepted and changes nothing, so a pipeline can pass the flag on every deploy.
+| Command | What it does |
+|---|---|
+| `prisma migration ref policy show <ref>` | Prints each setting the ref declares, or "not declared". It is what the ref declares, not what a database has; `migration status --to <ref> --db <url>` compares the two. |
+| `prisma migration ref policy set <ref> --change <strategy> --data-loss <level> --access-widening <level>` | Writes the settings named and leaves the rest. `--change` is repeatable and replaces the declared list. A level is `forbidden`, `with-consent` or `permitted`. An invalid value is refused before the file is touched. |
+| `prisma migration ref policy delete <ref> <setting>...` | Removes settings (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`, or `data-loss`, `access-widening`), so the ref declares nothing about them. |
 
-The flag is consent, like `--delete`. It is for the person who owns the database and reviewed the ref change. Never add it to make your own deploy pass, and never edit a ref's `policies` to get `db update` past a refusal: the policy is there to stop exactly that.
+`set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ref: { name }, policies, changes }`, leaving out every setting the ref does not declare. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
 
-## Workflow — Re-sign the marker
+No other command changes a ref's policies. Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate`, and the `migration ref invariant` and `migration ref policy` commands) keep the `hash`, `invariants` and `policies` they do not change, write the invariants sorted, and write `formatVersion` themselves. Of the commands that move a ref, only `migration ref set <ref> <other-ref>` adds invariants: those the other ref requires. A ref file with any other field is refused with `MIGRATION.INVALID_REF_FILE`, and the file is left as it was: remove the field by hand.
 
-The concept: `db sign` rewrites the marker to the current contract hash and moves the `db` ref to it (`--advance-ref <name>` overrides the ref name; `--db` does not suppress the ref write; `--no-advance-ref` skips it). Use after a manual repair where the DB is the source of truth and the marker is stale. `db sign` performs a schema-verify first and refuses to sign a DB whose schema disagrees with the contract — so a successful sign always means the schema matches and the marker is now correct.
+**Applying a declared policy.**
+
+- **A difference stops the run.** `db migrate --to <ref>` and `db update --to <ref>` compare the ref's declarations with the database before running anything. If they differ, the command fails with `MIGRATION.POLICY_MISMATCH` and runs no migration and changes no policy. A setting the ref stops declaring is not a difference: it is no longer compared, and the database keeps the value it records.
+- **Consent applies the ref's policies.** The database's policy changes only when the run is told it may: `prisma db migrate --to production --permit-policy-change --db <url>`. The run is checked against the ref's policies, runs, and records them in the database (on Postgres in `prisma.config`, on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`) when it succeeds, so a failed run leaves the old policy. On MongoDB, which has no transaction around a run, a run that fails after it wrote the policies leaves them: for example when it then finds that another command moved the database at the same time (`MIGRATION.CONCURRENT_CHANGE`), when it cannot read the signature again, or when a later space fails. After such a failure, check the database with `prisma db verify` and `prisma migration status` before running anything else. With nothing pending, it writes only the policies. If the ref's new policies forbid a pending migration (for example `data-loss-forbidden` and a migration that drops a column), the run is refused and records nothing: deal with that migration as *Policies* above says. If the ref's change policy does not include `migrate`, `db migrate` is refused even with the flag; apply such a ref with `db update --to <ref> --permit-policy-change`.
+- **A pipeline chooses whether to pass the flag.** A pipeline that should apply reviewed policy changes passes it on every deploy: any merged change to a setting the ref declares is then applied on the next deploy, with no separate decision, so the review of that change is the decision, unless a pending migration the new policies forbid, or a change policy without `migrate`, refuses that deploy, as above. A ref that declares no policies is accepted and changes nothing. A cautious team leaves the flag out and applies policy changes by hand.
+- **A Composer deploy never passes it.** When a setting the ref declares differs from the database's, the next deploy fails with `MIGRATION.POLICY_MISMATCH` until whoever administers the database applies them by hand as above, from the commit being deployed, since that run also applies the migrations pending up to the ref. A ref whose change policy lacks `migrate` is applied with `db update` instead, which applies no migration files, and every later Composer deploy, which runs `db migrate`, is refused.
+- **The flag needs `--to <ref>`.** With a hash, `@db`, `@empty` or no `--to`, the command fails before it connects.
+
+The flag is consent, like `--delete`. It is for the person who owns the database and reviewed the ref change. Never add it to make your own deploy pass, and never change a database's or a ref's policies, by hand or with `migration ref policy set` or `delete`, to get a deploy, a plan or `db update` past a refusal or a mismatch: the policy is there to stop exactly that.
+
+## Workflow — Sign the database again
+
+The concept: `db sign` rewrites the signature to the current contract hash and moves the `db` ref to it (`--advance-ref <name>` overrides the ref name; `--db` does not suppress the ref write; `--no-advance-ref` skips it). Use after a manual repair where the DB is the source of truth and the signature is stale. `db sign` performs a schema-verify first and refuses to sign a DB whose schema disagrees with the contract — so a successful sign always means the schema matches and the signature is now correct.
 
 ```bash
 pnpm prisma db sign --db $DATABASE_URL
 ```
 
-## Workflow — A database whose marker is not in the migration graph
+## Workflow — A database whose contract signature is not in the migration graph
 
-**The symptom.** `db migrate` or a deploy fails with `MIGRATION.MARKER_MISMATCH`: the database's marker names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
+**The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
 
 **The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
 
@@ -574,25 +688,25 @@ Reconcile it to the target with `db update`:
 
 ### When the database changes only through migrations (production)
 
-Author migrations that bring it back onto the graph, and deploy them. The marker's contract is `<marker hash>`; the last graph contract is `meta.lastGraphHash`. When the error has no `lastGraphHash`, the ledger shows no contract the database applied that is still in the graph, or could not be read: check with `prisma migration log`, and if no applied contract is in the graph, stop and ask a person.
+Author migrations that bring it back onto the graph, and deploy them. The contract signature's contract is `<signed contract hash>`; the last graph contract is `meta.lastGraphHash`. When the error has no `lastGraphHash`, the ledger shows no contract the database applied that is still in the graph, or could not be read: check with `prisma migration log`, and if no applied contract is in the graph, stop and ask a person.
 
 `migration plan --to` accepts only contracts already in the graph, so the database's contract goes through the contract source:
 
-1. Commit or copy aside any uncommitted edits to the contract source; step 4 restores it from `HEAD`. Then put the contract the database is at into the contract source. Prefer the contract source as it was when the deleted migration was planned: find the commit with `git log --all --oneline -- migrations/snapshots/<marker hash>` and check out the contract source file from it. If git no longer has it, infer it from the database into a separate file, `prisma contract infer --db $DATABASE_URL --output ./inferred.prisma` (without `--output` it overwrites the contract source), then copy that file over the contract source.
-2. `prisma contract emit`, and check that the emitted storage hash is `<marker hash>`. If it is not, stop and ask a person.
+1. Commit or copy aside any uncommitted edits to the contract source; step 4 restores it from `HEAD`. Then put the contract the database is at into the contract source. Prefer the contract source as it was when the deleted migration was planned: find the commit with `git log --all --oneline -- migrations/snapshots/<signed contract hash>` and check out the contract source file from it. If git no longer has it, infer it from the database into a separate file, `prisma contract infer --db $DATABASE_URL --output ./inferred.prisma` (without `--output` it overwrites the contract source), then copy that file over the contract source.
+2. `prisma contract emit`, and check that the emitted storage hash is `<signed contract hash>`. If it is not, stop and ask a person.
 3. Plan a migration from the last graph contract to the database's contract: `prisma migration plan --from <lastGraphHash> --name rejoin_<database>`. Nothing will run it against this database; it only puts the database's contract in the graph. A fresh database could still run it, so copy the data transforms of every migration in `meta.missingMigrations` into it, in ledger order (`prisma migration log`), from the git commits that held them, and review them.
-4. Restore the contract source (`git checkout HEAD -- <contract source>`; without `HEAD` git restores the version step 1 staged), run `prisma contract emit`, then plan from the database's contract to the target: `prisma migration plan --from <marker hash> --name <slug>`. A plan that loses data needs `--delete` or `--rename` (see *Answer the data-loss questions*). Review it like any migration, and add data transforms for any data the deleted migration's replacement would have moved.
-5. Check how a fresh database reaches the target: `prisma migration status --from @empty --to <target>` lists the migrations it would run. Path finding takes the shortest route, so if these two migrations make a shorter route from the last graph contract to the target than the main line, a new database would take it. When they do, ask a person how to proceed.
+4. Restore the contract source (`git checkout HEAD -- <contract source>`; without `HEAD` git restores the version step 1 staged), run `prisma contract emit`, then plan from the database's contract to the target: `prisma migration plan --from <signed contract hash> --name <slug>`. A plan that loses data needs `--delete` or `--rename` (see *Answer the data-loss questions*). Review it like any migration, and add data transforms for any data the deleted migration's replacement would have moved.
+5. Check the route a new database would take. Path finding takes the shortest route, so if these two migrations make a shorter route from the last graph contract to the target than the main line, a new database would take it. Look at `prisma migration graph`; when they do, ask a person how to proceed.
 6. Commit both migrations and deploy.
 
-Do not `db sign` the database to a contract you inferred: that rewrites its marker without a migration, and a database whose change policy permits only migrations refuses it.
+Do not `db sign` the database to a contract you inferred: that rewrites its signature without a migration, and a database whose change policy permits only migrations refuses it.
 
 ## Workflow — Recover from drift
 
-The concept: drift means `db verify` reports the live DB schema doesn't match what the marker says it should be. Two valid moves, picked by which side is correct:
+The concept: drift means `db verify` reports the live DB schema doesn't match what the contract signature says it should be. Two valid moves, picked by which side is correct:
 
 - **The contract is right; the DB is wrong** → run a migration. Either `db update`, on a database whose migration history does not need to be kept (a local, development, staging or preview database), or `migration plan` + `db migrate`, which every database accepts and a database that changes only through migrations, such as production requires.
-- **The DB is right; the contract or marker is wrong** → edit the contract to match the DB (see `references/contract.md`), emit, then `db sign` to refresh the marker. The sign also moves the `db` ref to the signed hash; when the migration graph is non-empty and that hash is not a graph node, the next default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` (see *The forgot-the-flag pitfall* above for the recovery).
+- **The DB is right; the contract or signature is wrong** → edit the contract to match the DB (see `references/contract.md`), emit, then `db sign` to refresh the signature. The sign also moves the `db` ref to the signed hash; when the migration graph is non-empty and that hash is not a graph node, the next default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` (see *The `db` ref points at a contract that is not in the migration graph* above for the recovery).
 
 The diagnostic that reveals which side is right:
 
@@ -605,34 +719,38 @@ Use `db verify` to confirm which side is wrong, then re-run it after either bran
 
 ## Workflow — Recover from a partially-applied migration
 
-The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the marker stays where it was before the command. On **Mongo**, DDL is resumable with verify-gated marker advancement; diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
+The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **Mongo**, DDL is resumable with verify-gated signature advancement; diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
 
 Failures that *can* leak partial state: Mongo DDL that partially applied before verify failed, and external side-effects (calls out to other systems from a `run` closure). On Postgres nothing runs outside the transaction — `rawSql(...)` steps are ordinary steps inside it and roll back with the rest.
 
 Diagnose:
 
 ```bash
-pnpm prisma db verify --db $DATABASE_URL --json
-pnpm prisma db schema --db $DATABASE_URL --json
+pnpm prisma db verify --json
+pnpm prisma db schema --json
 ```
 
 Fix and re-run `db migrate`:
 
 ```bash
 node <package dir>/migration.ts
-pnpm prisma db migrate --db $DATABASE_URL
+pnpm prisma db migrate
 ```
+
+Every `prisma` command here addresses the database `prisma.config.ts` names, so the diagnosis and the re-run look at the same database; outside CI, the re-run also moves the `db` ref. For another database, add the same `--db <url>` to the diagnose commands and to `db migrate`, which then leaves the `db` ref alone.
 
 If the failure was an out-of-band side-effect that left external systems half-changed, repair those by hand before re-applying.
 
 ## Workflow — Recover from `MIGRATION.HASH_MISMATCH`
 
-The concept: `migrationHash` is content-addressed. A mismatch means `migration.json`'s stored hash disagrees with the hash recomputed from `ops.json` (and metadata). The cause is almost always: someone edited `migration.ts` and forgot to self-emit. The remediation is to self-emit the offending package.
+The concept: `migrationHash` is content-addressed. A mismatch means `migration.json`'s stored hash disagrees with the hash recomputed from `ops.json` (and metadata). The cause is that `ops.json` or `migration.json` was edited by hand or only partly written; an edit to `migration.ts` alone does not cause it. If a database has already applied the migration, restore the package from version control: self-emitting keeps an edited `createdAt`, or writes a new one when the file cannot be read, and so can give the migration a new hash that the database's ledger does not know. If no database has applied it, self-emit it:
 
 ```bash
 node <package dir>/migration.ts
-pnpm prisma db migrate --db $DATABASE_URL
+pnpm prisma db migrate
 ```
+
+This applies to the database `prisma.config.ts` names and, outside CI, moves the `db` ref with it. For another database, add `--db <url>`.
 
 If self-emit itself fails (e.g. the contract has moved on and the operations no longer make sense against the migration's end contract), the package is stale. Either restore it from version control or delete it and re-plan with `migration plan`.
 
@@ -641,6 +759,10 @@ If self-emit itself fails (e.g. the contract has moved on and the operations no 
 The concept: the planner cannot tell whether a dropped model or field was meant to go, or was renamed. So before `migration plan` writes a package, or `db update` applies, the command asks one question per model, field or storage name an operation would lose data from. `db update` also asks one per model whose rows an operation would open up, such as dropping a row-level-security policy. Each question is answered by a statement:
 
 - `--delete <subject>` lets the data go: `--delete Legacy`, `--delete User.nickname`. A subject no model stores is named by its storage name (`public.audit_log` on Postgres, `audit_log` on SQLite, `profiles.nickname` for a MongoDB field when `db update` has no snapshot of the origin contract) and can only be deleted. On MongoDB, removing a field from a model is asked about, and `--delete` removes it from every document that holds it.
+- To keep the data of a storage name that was renamed, follow the steps the question prints. They record the contract the database is at, then you run the command again and answer with `--rename`:
+  - When the database's contract signature names a contract whose snapshot is missing, the steps store that snapshot with `db update --advance-ref <ref>`.
+  - When the database has no contract signature, they record the contract it is at with `db sign --advance-ref <ref>`.
+  - Use `db` as `<ref>` only for your development database: `prisma db sign --advance-ref db`. For any other database, such as staging, use a ref name no ref in your migrations uses yet, never a ref a deploy runs to, for example `prisma db sign --advance-ref staging-adopt --db "$STAGING_URL"`. That keeps the `db` ref on your development database's contract.
 - `--rename <subject>:<new name>` keeps it under a new name: `--rename Profile:User`, or for a field `--rename User.nickname:User.handle` (the new name keeps its model). A field of a renamed model is named through the new name (`--delete User.nickname` after `--rename Profile:User`).
 - On Postgres, namespaces are subjects too. `--rename public.Invoice:billing.Invoice` moves a model to another namespace, creating the schema if needed. `--rename billing:finance` renames a namespace; namespace renames run first, whatever order the flags are in. A namespace removed from the contract is asked about one model at a time, and `--delete billing` answers all of them; a table in it that no contract declares is its own question, `--delete billing.audit_log`. `public` and a schema another contract space declares cannot be renamed. When a name is both a namespace and a model, name the model with its namespace (`app.billing:app.finance`).
 - On Postgres and SQLite, enum values are subjects too. A member removed from an enum is asked about as `Status.ARCHIVED`. `--rename Status.ARCHIVED:Status.RETIRED` replaces the stored value in every row and list that holds it; `--delete Status.ARCHIVED` sets it to NULL in optional columns and takes it out of lists. While rows of a required column hold it, the apply fails with `MIGRATION.PRECHECK_FAILED` and changes nothing; follow its next actions (rename to a new member, or keep the rows by hand). A member renamed with its stored value kept changes nothing. A member that keeps its name but stores a new value (`ARCHIVED = "archived"` to `ARCHIVED = "old"`) needs no statement: the plan replaces the value in every row and list, and asks nothing. Values that shift along (3 to 4 while 4 to 5) work in one run. Values that move in a cycle, such as two members that swap values, are refused, and so is a member that takes the value of another member that keeps it or is removed; each message gives two plans to make the change, each planned and applied before the next. When the first plan removes a member and you answer `--delete`, a required column cannot keep its rows: delete them, or set them to a value the enum keeps, before that plan applies.
@@ -653,6 +775,7 @@ The concept: the planner cannot tell whether a dropped model or field was meant 
   - `--convert Bug` rewrites the old value to the new one in the base table's discriminator column (`this.replaceStoredValue(...)`). It works on `db update` too, and the question offers it first.
   - `--rename Bug:Defect` of a variant whose value also changed rewrites the value the same way.
   - `--delete Bug` deletes the rows that hold the old value (`this.deleteRows(...)`), then drops a removed variant's own table or the columns only it used. On SQLite a deleted row that another table references fails the apply at `PRAGMA foreign_key_check`, except the rows of the variant's own table, which the plan deletes first (`cascade` on `deleteRows`).
+- On Postgres, a variant's field that is renamed or removed while another variant's field keeps its column of the base table (`Bug.note` becomes `Bug.remark`, and `Chore.note` still stores `note`) is asked about as the field, `Bug.note`. No column is dropped, so the question is about the operation that clears the column in the variant's rows (`this.clearVariantColumn({ ..., variants: { discriminatorColumn: 'type', values: ['bug'] } })`). `--delete Bug.note` plans it, and leaves `Chore.note`'s values in place. `--rename Bug.note:Bug.remark` is refused, since a rename would move the chores' values too; to keep the bugs' values, write the change as a hand-written migration that copies them into the new column, as the refusal says.
 - On MongoDB, the same subjects work on documents, with free factories in `migration.ts`:
   - Fields of value objects and embedded models: `--rename Address.street:Address.line1` writes `renameStoredKey({ collection, field, path: '$[*].street', to: 'line1' })` at every place the documents hold the type, through nesting, lists and embedded models; `--delete Address.street` writes `removeStoredKey(...)`. Renames that trade names or form a chain, a new required field under a name a rename moves away, and a rename onto a name the origin also stores, are refused: make the change as two changes to the contract, each applied before the next. A required field new inside one gets a temporary value (`fillStoredKey`), or `--backfill Address.zip` writes `fillStoredKey` with `value: placeholder('Address.zip:value')`, an aggregation expression (`{ $literal: '$5' }` stores the text `$5`).
   - Enum values: `--rename Status.A:Status.B` writes `replaceStoredValue(...)` in every field and key the enum types; `--delete Status.A` writes `removeStoredValue(...)`, which unsets it in an optional field and takes it out of lists. Where a required field holds it, the apply stops with `MIGRATION.PRECHECK_FAILED`, counts the documents and gives the edit that keeps them. Renames that trade values or form a chain are refused: make them as two changes to the contract, each applied before the next, first to values the enum does not use, then to the final ones. A boolean enum has no third value, so swap its values yourself in one update instead. MongoDB applies operations one at a time, and a re-run after a later operation stops would replace the values twice.
@@ -675,19 +798,19 @@ In a terminal the command asks each question in turn; type `delete`, `allow`, or
 1. **Using `db update` on a database that changes only through migrations, such as production.** The change leaves no migration history. Use `migration plan` + `db migrate`. A shared development or staging database is fine. A database whose change policy says `["migrate"]` refuses it; do not edit the ref or pass `--permit-policy-change` to get past that.
 2. **Skipping a data transform.** Leaving `placeholder(...)` in `migration.ts` makes the next `db migrate` throw `MIGRATION.UNFILLED_PLACEHOLDER`. Fill every placeholder slot and self-emit.
 3. **Editing `ops.json` directly.** It's the canonical artifact, not the authoring source. Edit `migration.ts`, then self-emit.
-4. **Forgetting to self-emit after editing `migration.ts`.** The next `db migrate` either uses the stale `ops.json` (if you only added comments) or fails with `MIGRATION.HASH_MISMATCH` (if you changed operations). Always self-emit.
+4. **Forgetting to self-emit after editing `migration.ts`.** The next `db migrate` runs the stale `ops.json`, without your edit and without a warning. Always self-emit.
 5. **Routine `db verify` after a successful `db update` or `db migrate`.** Redundant on the happy path — reserve `db verify` for drift diagnosis (manual edits, restore, failed `db migrate`).
 6. **Aggregate `check` closure in Postgres `this.dataTransform`.** Returning `count(*)` or `bool_and(...)` breaks the precheck/postcheck contract — both sides resolve to constants. Use a rowset shape: `select('id').where(<violation>).limit(1)`.
-7. **The wrong contract in `this.dataTransform`.** Pass the `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns, and build the queries with that client's `sql`. The planner renders the imported `endContract` JSON there, which is not a validated contract ([prisma/orm#30504](https://github.com/prisma/orm/issues/30504)). A query plan built over a different contract raises `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`.
+7. **The wrong contract in `this.dataTransform`.** Keep `this.endContract` (the migration's hydrated contract view) as the first argument of `this.dataTransform` and build the queries with `postgres({ contract: contractFromJson<End>(endContract) }).sql`. Passing the raw imported `endContract` JSON fails at self-emit with `RUNTIME.NAMESPACE_UNKNOWN` (its namespaces are not materialised as Postgres schemas); passing a query plan built over a contract with a different `storageHash` fails with `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`.
 11. **Calling Postgres operations as free functions.** `addColumn('public', 'user', {...})` does not exist as an import; the operations are `this.addColumn({ schema, table, column })` and friends on the `Migration` base class, with `col(...)` building the column. Only `col`, `rawSql`, `placeholder`, `Migration`, and `MigrationCLI` are imported.
-8. **Renaming a model or field without a statement.** The planner cannot tell a rename from a drop and a create, so without a statement it plans a destructive drop+add. State the rename on the command line: `migration plan --name <slug> --rename User:Person --rename Person.email:Person.emailAddress`, or the same `--rename` flags on `db update`. A field is named through its model as the new contract names it. The planner then renames the table or column and the constraints and indexes named after it; on MongoDB it renames the collection, and the field in every document that holds it (only in that variant's documents for a variant's field). On MongoDB a field is named by its name in the contract, as on SQL: `id @map("_id")` is `User.id`. A statement that keeps the stored name, such as `--rename User.name:User.title` where both are stored as `display_name`, plans nothing; one that changes it renames the field in the documents. On MongoDB, a field whose `@map` changes while its name stays is planned as a removal of its old stored name, so the plan asks about it; to keep the values, edit the planned `migration.ts` to call `renameField(...)` instead, or rename the field in the database yourself before `db update`. A MongoDB model that keeps its name but changes its `@@map` is the same: hand-edit `migration.ts` with `renameCollection(...)`, then self-emit.
+8. **Renaming a model or field without a statement.** The planner cannot tell a rename from a drop and a create, so without a statement it plans a destructive drop+add. State the rename on the command line: `migration plan --name <slug> --rename User:Person --rename Person.email:Person.emailAddress`, or the same `--rename` flags on `db update`. A field is named through its model as the new contract names it. The planner then renames the table or column and the constraints and indexes named after it; on MongoDB it renames the collection, and the field in every document that holds it (only in that variant's documents for a variant's field). On MongoDB a field is named by its name in the contract, as on SQL: `id @map("_id")` is `User.id`. A statement that keeps the stored name, such as `--rename User.name:User.title` where both are stored as `display_name`, plans nothing; one that changes it renames the field in the documents. A model or field whose name stays and whose `@@map` or `@map` changes needs no statement, on MongoDB as on SQL (see pitfall 16).
 9. **Planning with no `db` ref and no `--from` in a project that already has migrations.** The origin falls through to the empty database, which would make the plan a full-create migration; `migration plan` refuses with `MIGRATION.PLAN_ORIGIN_UNKNOWN` rather than writing it. Pick the exit that matches your intent — the error lists them, and `references/migration-model.md` § *The trap* explains which to choose.
-10. **Hand-authoring `migration.ts` from a blank file, or rewriting the rendered import line.** Migration files are framework-rendered — let `prisma migration plan` (or `migration new`) render the package, then edit only the holes the framework leaves for you, and, until [prisma/orm#30504](https://github.com/prisma/orm/issues/30504) is fixed, the first argument of `this.dataTransform` (see pitfall 7). On Postgres leave the rendered `@prisma/orm-postgres/migration` (or `@prisma/orm-sqlite/migration`) import path alone; on Mongo leave `@prisma/orm-mongo/target/migration` as rendered. Add symbols to the existing import line rather than introducing new import paths.
-12. **Replaying migrations onto a database that is already ahead.** `db migrate` on a database with no marker runs every migration, skipping operations already applied. When the database is already past a migration (it has `x int8` where the migration adds `x int4`), the run stops at that migration's precheck with `MIGRATION.PRECHECK_FAILED`. Adopt such a database with `prisma db sign` (after `contract infer` if needed), not by replaying history.
-13. **Running Prisma 7 `migrate` commands against Prisma 8.** Each one answers `CLI.V7_COMMAND` with its Prisma 8 command: `migrate dev` is `contract emit`, `migration plan --name <name>`, then `db migrate --advance-ref db`; `migrate deploy` is `db migrate`; `migrate reset` has no equivalent, because Prisma 8 has no reset: `db update` brings the database to the contract instead, asking before it loses data, but it keeps existing rows and runs no seed steps or data transforms (a database that changes only through migrations is moved with `db migrate`); `migrate status` is `migration status`; `migrate diff` is `db update --dry-run`, or `migration plan` to write a migration package; `migrate resolve` is `db sign <migration>`, which moves the database marker to that migration after checking its schema, but leaves `migration status` without an applied mark. While Prisma 7 still owns the migrations, install Prisma 7's CLI with `npm install --save-dev @prisma/prisma7@7` and run every one of them except `migrate diff`, whose replacement only reads, as `prisma7 migrate <command>` instead; `migrate resolve` runs as `prisma7 migrate resolve --applied <migration>`.
+10. **Hand-authoring `migration.ts` from a blank file, or rewriting the rendered import line.** Migration files are framework-rendered — let `prisma migration plan` (or `migration new`) render the package, then fill the holes the framework leaves for you (or add operations to the empty `operations` getter in a `migration new` scaffold). Leave the rendered migration import path alone (`@prisma/orm-postgres/migration`, `@prisma/orm-sqlite/migration`, or `@prisma/orm-mongo/target/migration`) and add extra migration helper symbols to that line rather than rewriting it; additional imports needed for data-transform queries (`@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/query-ast/execution` on Mongo) go alongside it.
+12. **Replaying migrations onto a database that is already ahead.** `db migrate` on a database with no contract signature runs every migration, skipping operations already applied. When the database is already past a migration (it has `x int8` where the migration adds `x int4`), the run stops at that migration's precheck with `MIGRATION.PRECHECK_FAILED`. Adopt such a database with `prisma db sign` (after `contract infer` if needed), not by replaying history.
+13. **Running Prisma 7 `migrate` commands against Prisma 8.** Each one answers `CLI.V7_COMMAND` with its Prisma 8 command: `migrate dev` is `contract emit`, `migration status` (which prints the `migration plan` that takes the database to the new contract), running that `migration plan`, then `db migrate`; when migrations on disk already lead to the new contract, `migration status` prints no plan, so skip that step and run `db migrate`; `migrate deploy` is `db migrate`; `migrate reset` has no equivalent, because Prisma 8 has no reset: `db update` brings the database to the contract instead, asking before it loses data, but it keeps existing rows and runs no seed steps or data transforms (a database that changes only through migrations is moved with `db migrate`); `migrate status` is `migration status`; `migrate diff` is `db update --dry-run`, or `migration plan` to write a migration package; `migrate resolve` is `db sign <migration>`, which moves the database's contract signature to that migration after checking its schema, but leaves `migration status` without an applied mark. While Prisma 7 still owns the migrations, install Prisma 7's CLI with `npm install --save-dev @prisma/prisma7@7` and run every one of them except `migrate diff`, whose replacement only reads, as `prisma7 migrate <command>` instead; `migrate resolve` runs as `prisma7 migrate resolve --applied <migration>`.
 14. **Changing rows outside a data transform.** A `rawSql` step that inserts, updates or deletes rows, or a Postgres transform whose query comes from `db.raw.sql` or contains `fns.raw`. Write it in a `dataTransform` (with a `check` on Postgres and Mongo); on Postgres, build its queries with the SQL query builder. *Data changes go in a data transform* explains why. If the builder cannot express it, stop (see *When the SQL query builder cannot express the transform*).
 15. **A data transform without `check` (Postgres, Mongo).** It runs `run` on every database, including those where the work is already done, and can never refuse bad data. Always write `check`.
-16. **Passing a statement for a changed `@@map` or `@map` on Postgres or SQLite.** A model or field that keeps its name is the same model or field, so when only `@@map` or `@map` changes, `migration plan` and `db update` rename the table or column, and its constraints and indexes, with no question and no statement. This needs a snapshot of the contract the database is at, and a table whose control policy is `managed` in both contracts. Without a snapshot, the change is planned as a drop and a create and asked about, as before, except a table name whose only change is a capital first letter (`users` to `Users`): that is refused with `MIGRATION.TABLE_NAME_CASE_CHANGED`, whose message gives the steps to rename the table; for a table that is not `managed`, nothing is renamed, and the plan is what that control policy allows. `--rename User:User` is refused with `MIGRATION.STATEMENT_INVALID`, and a `--delete User` left in a script from earlier releases fails with `CLI.CONSENT_UNUSED`. To get an empty table under the new name instead, remove the model in one change and add it back in a second. A rename the planner cannot order is refused with `MIGRATION.PLANNING_FAILED`: two models or fields that swap tables or columns, a chain where one moves to a name another frees, a model that takes the table of a removed one, and a rename statement that moves something into the old name. The message gives two plans through a name nothing uses (`prisma_swap_<name>`), or, for a takeover, a first plan that removes the model or field holding the name; follow it. One swap is not refused by `migration plan`: when two tables or columns of the same shape swap names and nothing else changes, the storage does not change, so `migration plan` reports no change and writes nothing, and the rows are then read as the other model's; `db update` refuses it. Make such a swap through a name nothing uses in the same way. The table is renamed only when everything stored in it moves, so a variant that gains or loses a table of its own is still asked about, as a data migration. MySQL plans no renames, so there a changed `@@map` is still a drop and a create.
+16. **Passing a statement for a changed `@@map` or `@map`.** A model or field that keeps its name is the same model or field, so when only `@@map` or `@map` changes, `migration plan` and `db update` rename the table or column, and its constraints and indexes, with no question and no statement. This needs a snapshot of the contract the database is at, and a table whose control policy is `managed` in both contracts. Without a snapshot, the change is planned as a drop and a create and asked about, as before, except a table name whose only change is a capital first letter (`users` to `Users`): that is refused with `MIGRATION.TABLE_NAME_CASE_CHANGED`, whose message gives the steps to rename the table; for a table that is not `managed`, nothing is renamed, and the plan is what that control policy allows. `--rename User:User` is refused with `MIGRATION.STATEMENT_INVALID`, and a `--delete User` left in a script from earlier releases fails with `CLI.CONSENT_UNUSED`. To get an empty table under the new name instead, remove the model in one change and add it back in a second. A rename the planner cannot order is refused with `MIGRATION.PLANNING_FAILED`: two models or fields that swap tables or columns, a chain where one moves to a name another frees, a model that takes the table of a removed one, and a rename statement that moves something into the old name. The message gives two plans through a name nothing uses (`prisma_swap_<name>`), or, for a takeover, a first plan that removes the model or field holding the name; follow it. One swap is not refused by `migration plan`: when two tables or columns of the same shape swap names and nothing else changes, the storage does not change, so `migration plan` reports no change and writes nothing, and the rows are then read as the other model's; `db update` refuses it. Make such a swap through a name nothing uses in the same way. The table is renamed only when everything stored in it moves, so a variant that gains or loses a table of its own is still asked about, as a data migration. MySQL plans no renames, so there a changed `@@map` is still a drop and a create. MongoDB does the same with collections, document keys (in every place an embedded model is stored) and enum stored values. Its operations run one at a time with no transaction, so it also refuses enum values that shift along a chain, and `--rename` of a model whose collection another model shares; each message gives its route.
 
 ## What Prisma 8 doesn't do yet
 
@@ -721,7 +844,7 @@ The CLI collects anonymous usage data by default. To opt out, set `PRISMA_DISABL
 - [ ] Chose the right path: `db update` (a database whose history does not need to be kept) vs `migration plan` + `db migrate` (a change others will receive, or a database that changes only through migrations).
 - [ ] For `migration plan`: confirmed the output's `from:` line names the intended origin — not `(baseline)` over an existing graph (`references/migration-model.md`).
 - [ ] For `migration plan`: ran `migration show <dir>` to review before `db migrate`.
-- [ ] Filled every `placeholder(...)` in `migration.ts` (if any). On Postgres: SQL query builder queries over the end contract, and the client's `contract` passed to `this.dataTransform`. On SQLite and Mongo: the forms in *What each target checks*.
+- [ ] Filled every `placeholder(...)` in `migration.ts` (if any). On Postgres: SQL query builder queries over the end contract, keeping `this.endContract` as the first argument of `this.dataTransform`. On SQLite and Mongo: the forms in *What each target checks*.
 - [ ] `check` closures are rowset queries, not scalar aggregates.
 - [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo; on Postgres its queries come from the SQL query builder, not `db.raw.sql` or `fns.raw`.
 - [ ] Every `rawSql` step you wrote is DDL that no operation factory expresses, with a precheck and a postcheck that test the live schema.

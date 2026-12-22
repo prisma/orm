@@ -1,5 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { collectScalarTypeConstructors } from '@internal/framework-components/authoring';
 import { createControlStack } from '@internal/framework-components/control';
@@ -11,12 +11,13 @@ import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
+import { postgres18, postgresDriver } from '../src/exports/config';
 
 const stack = createControlStack({
   family: sql,
   target: postgres,
   adapter: postgresAdapter,
-  driver: postgresDriver,
+  driver: postgresDriverDescriptor,
 });
 
 const REPRESENTATIVE_SCHEMA = `model sample {
@@ -49,7 +50,7 @@ function emit() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),
@@ -66,6 +67,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
       Int4: { codecId: 'pg/int4@1' },
       Int8BigInt: { codecId: 'pg/int8@1' },
       Int8Number: { codecId: 'pg/int8number@1' },
+      NumericBigNumber: { codecId: 'pg/numeric-bignumber@1' },
       NumericString: { codecId: 'pg/numeric@1' },
       NumericBigInt: { codecId: 'pg/unboundedint@1' },
       Float4: { codecId: 'pg/float4@1' },
@@ -105,25 +107,17 @@ describe('postgres scalar types derived from the unified namespace', () => {
       Int: { codecId: 'pg/int4@1' },
       BigInt: { codecId: 'pg/int8@1' },
       Float: { codecId: 'pg/float8@1' },
-      Decimal: { codecId: 'pg/numeric@1' },
+      Decimal: { codecId: 'pg/numeric-bignumber@1' },
       String: { codecId: 'pg/text@1' },
       Boolean: { codecId: 'pg/bool@1' },
       Bytes: { codecId: 'pg/bytea@1' },
       Json: { codecId: 'pg/json@1' },
-      SmallInt: { codecId: 'pg/int2@1' },
-      BigIntNumber: { codecId: 'pg/int8number@1' },
-      Numeric: { codecId: 'pg/numeric@1' },
-      UnboundedInt: { codecId: 'pg/unboundedint@1' },
-      Real: { codecId: 'pg/float4@1' },
-      VarChar: { codecId: 'sql/varchar@1' },
-      VarBit: { codecId: 'pg/varbit@1' },
     });
   });
 
   it('exposes the derived scalar names as controlStack.scalarTypes', () => {
     expect([...stack.scalarTypes].sort()).toEqual([
       'BigInt',
-      'BigIntNumber',
       'Bit',
       'Bool',
       'Boolean',
@@ -150,13 +144,11 @@ describe('postgres scalar types derived from the unified namespace', () => {
       'Json',
       'Jsonb',
       'Money',
-      'Numeric',
       'NumericBigInt',
+      'NumericBigNumber',
       'NumericString',
       'Oid',
       'PlainJson',
-      'Real',
-      'SmallInt',
       'String',
       'Text',
       'Time',
@@ -170,10 +162,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
       'TimestamptzString',
       'TimestamptzTemporal',
       'Timetz',
-      'UnboundedInt',
       'Uuid',
-      'VarBit',
-      'VarChar',
       'Varbit',
       'Varchar',
       'Xml',
@@ -200,7 +189,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
                     bounded: { codecId: 'pg/int8number@1' },
                     unbounded: { codecId: 'pg/unboundedint@1' },
                     ratio: { codecId: 'pg/float8@1' },
-                    price: { codecId: 'pg/numeric@1' },
+                    price: { codecId: 'pg/numeric-bignumber@1' },
                     createdAt: { codecId: 'pg/timestamptz-temporal@1' },
                     payload: { codecId: 'pg/json@1' },
                     stored: { codecId: 'pg/json@1' },

@@ -82,7 +82,7 @@ async function emit(ctx: JourneyContext, file: string, source: string, label: st
 
 function emittedCodecIds(ctx: JourneyContext): Record<string, unknown> {
   const contract = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'));
-  const columns = contract.storage.namespaces.__unbound__.entries.table.invoice.columns;
+  const columns = contract.storage.namespaces.unbound.entries.table.invoice.columns;
   return Object.fromEntries(
     Object.entries(columns).map(([name, column]) => [
       name,
@@ -103,7 +103,6 @@ function query(dbPath: string, sql: string): readonly Record<string, unknown>[] 
 interface PlanOutput {
   readonly operations: readonly { readonly id: string }[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 withTempDir(({ createTempDir }) => {
@@ -136,7 +135,7 @@ withTempDir(({ createTempDir }) => {
           {
             exitCode: verifyBefore.exitCode,
             mismatch: `${verifyBefore.stdout}${verifyBefore.stderr}`.includes(
-              'CONTRACT.MARKER_MISMATCH',
+              'CONTRACT.SIGNATURE_MISMATCH',
             ),
           },
           `U1.05: db verify before migrating: ${verifyBefore.stdout}${verifyBefore.stderr}`,
@@ -161,8 +160,8 @@ withTempDir(({ createTempDir }) => {
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `U1.07: migrate: ${applied.stderr}`).toBe(0);
         expect(
-          query(ctx.dbPath, `SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`),
-          'U1.07: the marker',
+          query(ctx.dbPath, `SELECT core_hash FROM "prisma_signatures" WHERE space = 'app'`),
+          'U1.07: the signature',
         ).toEqual([{ core_hash: readEmittedContractStorageHash(ctx) }]);
         const verifyAfter = await runDbVerify(ctx);
         expect(

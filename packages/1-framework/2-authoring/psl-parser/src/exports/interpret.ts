@@ -18,7 +18,6 @@ export {
   presetType,
   removedPresetWithPhases,
   removedPresetWrittenAs,
-  writtenPresetType,
 } from '../removed-field-presets';
 export {
   argumentIndexOf,

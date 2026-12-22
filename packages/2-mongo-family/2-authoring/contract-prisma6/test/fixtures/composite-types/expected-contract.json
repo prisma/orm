@@ -1,15 +1,16 @@
 {
+  "formatVersion": 1,
   "target": "mongo",
   "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -18,25 +19,23 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "address": {
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "history": {
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
@@ -49,12 +48,11 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               }
             },
             "relations": {},
@@ -80,15 +78,15 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "ae4ed29eb19b7d02a12b90b87853eb23103557cd076483c0110cd1b4d95e11da",
+    "storageHash": "876126ae1fdc90c35f97b3b5df757d3e020db32d03d431259a01f88cdfa302d9",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {
@@ -127,7 +125,7 @@
                   "type": {
                     "kind": "valueObject",
                     "plane": "storage",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "entityKind": "valueObject",
                     "entityName": "Geo"
                   },

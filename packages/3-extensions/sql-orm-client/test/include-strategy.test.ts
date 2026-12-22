@@ -2,51 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { selectIncludeStrategy } from '../src/include-strategy';
 import { getTestContract } from './helpers';
 
-const oneQueryIncludeCapabilities = {
-  jsonAgg: true,
-  outerReferencesInDerivedTables: true,
-  jsonAggWithoutTruncation: true,
-} as const;
+const oneQueryIncludeCapabilities = [
+  'db.jsonAgg',
+  'db.outerReferencesInDerivedTables',
+  'db.jsonAggWithoutTruncation',
+] as const;
 
-function contractWithCapabilities(capabilities: Record<string, Record<string, unknown>>) {
-  const contract = getTestContract();
-  return { ...contract, capabilities } as unknown as typeof contract;
+function contractRequiring(requiredCapabilities: readonly string[]) {
+  return { ...getTestContract(), requiredCapabilities };
 }
 
 describe('selectIncludeStrategy', () => {
-  it("chooses 'join' when the sql group reports all three capabilities", () => {
-    expect(
-      selectIncludeStrategy(contractWithCapabilities({ sql: oneQueryIncludeCapabilities })),
-    ).toBe('join');
+  it("chooses 'join' when the contract requires all three database capabilities", () => {
+    expect(selectIncludeStrategy(contractRequiring(oneQueryIncludeCapabilities))).toBe('join');
   });
 
-  it.each(Object.keys(oneQueryIncludeCapabilities))(
-    "chooses 'query' when %s is missing",
-    (missing) => {
-      const sql = Object.fromEntries(
-        Object.entries(oneQueryIncludeCapabilities).filter(([key]) => key !== missing),
-      );
-      expect(selectIncludeStrategy(contractWithCapabilities({ sql }))).toBe('query');
-    },
-  );
+  it.each(oneQueryIncludeCapabilities)("chooses 'query' when %s is missing", (missing) => {
+    const required = oneQueryIncludeCapabilities.filter((key) => key !== missing);
+    expect(selectIncludeStrategy(contractRequiring(required))).toBe('query');
+  });
 
-  it.each(Object.keys(oneQueryIncludeCapabilities))(
-    "chooses 'query' when %s is false",
-    (disabled) => {
-      const sql = { ...oneQueryIncludeCapabilities, [disabled]: false };
-      expect(selectIncludeStrategy(contractWithCapabilities({ sql }))).toBe('query');
-    },
-  );
-
-  it("chooses 'query' when a capability is reported only in another group", () => {
-    const contract = contractWithCapabilities({
-      sql: { outerReferencesInDerivedTables: true, jsonAggWithoutTruncation: true },
-      postgres: { jsonAgg: true },
-    });
+  it("chooses 'query' when the keys name another provider", () => {
+    const contract = contractRequiring([
+      'conn.jsonAgg',
+      'conn.outerReferencesInDerivedTables',
+      'conn.jsonAggWithoutTruncation',
+    ]);
     expect(selectIncludeStrategy(contract)).toBe('query');
   });
 
-  it("chooses 'query' when the contract has no sql group", () => {
-    expect(selectIncludeStrategy(contractWithCapabilities({}))).toBe('query');
+  it("chooses 'query' when the contract requires no capabilities", () => {
+    expect(selectIncludeStrategy(contractRequiring([]))).toBe('query');
   });
 });

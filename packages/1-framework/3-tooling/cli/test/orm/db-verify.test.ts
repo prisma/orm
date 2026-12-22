@@ -15,7 +15,9 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createDbVerifyCommand } from '../../src/orm/db/verify';
 import { CliStructuredError } from '../../src/utils/cli-errors';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   refusedConnection,
@@ -62,7 +64,7 @@ async function projectDir(options: { readonly contract?: boolean } = {}): Promis
     await mkdir(join(dir, 'output'), { recursive: true });
     await writeFile(
       join(dir, 'output', 'contract.json'),
-      JSON.stringify({ storage: { storageHash: HASH_A }, target: 'postgres' }),
+      JSON.stringify({ formatVersion: 1, storage: { storageHash: HASH_A }, target: 'postgres' }),
       'utf-8',
     );
   }
@@ -106,9 +108,9 @@ function harness(config: Record<string, unknown>) {
 function verified(overrides: Partial<VerifyDatabaseResult> = {}): VerifyDatabaseResult {
   return {
     ok: true,
-    summary: 'Database marker matches contract',
+    summary: "The database's contract signature matches the contract",
     contract: { storageHash: HASH_A },
-    marker: { storageHash: HASH_A },
+    signature: { storageHash: HASH_A },
     target: { expected: 'postgres', actual: 'postgres' },
     timings: { total: 1 },
     ...overrides,
@@ -138,14 +140,16 @@ function schemaResult(
 function aggregateOk(inputs: {
   readonly perSpace?: ReadonlyArray<readonly [string, VerifyDatabaseSchemaResult]>;
   readonly unclaimed?: readonly string[];
-  readonly markerDrift?: CliStructuredError;
+  readonly signatureDrift?: CliStructuredError;
+  readonly leftoverSignatures?: readonly { readonly space: string; readonly storageHash: string }[];
 }) {
   return ok({
+    leftoverSignatures: inputs.leftoverSignatures ?? [],
     schemaResults: new Map(inputs.perSpace ?? [['app', schemaResult()]]),
     unclaimed: inputs.unclaimed ?? [],
     spaceOrder: ['app'],
     appSpaceId: 'app',
-    markerDrift: inputs.markerDrift ?? null,
+    signatureDrift: inputs.signatureDrift ?? null,
   });
 }
 
@@ -162,15 +166,6 @@ function diagnosticsOf(run: {
   return run.presented?.diagnostics ?? [];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
-      )
-    : undefined;
-}
-
 describe('db verify', () => {
   describe('the database matches the contract', () => {
     it('completes at exit 0 with no diagnostics', async () => {
@@ -180,10 +175,15 @@ describe('db verify', () => {
 
       expect(run.exitCode).toBe(0);
       expect(diagnosticsOf(run)).toEqual([]);
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
+      expect(resultMatchingOutputSchema('db verify', run.envelope)).toEqual({
         mode: 'full',
-        summary: 'Database marker and schema match contract',
+        outcome: 'match',
+        contract: expect.objectContaining({ storageHash: HASH_A }),
+        target: { familyId: 'sql', id: 'postgres' },
+        signature: expect.objectContaining({ storageHash: HASH_A }),
+        schemaVerification: 'performed',
+        strict: false,
+        spaces: [{ spaceId: 'app', issues: [], warnings: [] }],
         unclaimed: [],
       });
     });
@@ -201,34 +201,34 @@ describe('db verify', () => {
         rail: true,
         rows: [
           { label: 'contract', value: 'output/contract.json' },
-          { label: 'mode', value: 'full (marker + schema, tolerant)' },
+          { label: 'mode', value: 'full (signature + schema, tolerant)' },
           { label: 'database', value: MASKED_CONNECTION },
         ],
       });
       expect(run.presented?.presentation.human[1]).toEqual({
         kind: 'summary',
         status: 'ok',
-        text: 'Database marker and schema match contract',
+        text: "The database's contract signature and schema match the contract",
       });
       expect(run.presented?.presentation.stdout).toEqual([]);
       expect(run.stdout).toBe('');
     });
 
-    it('says the schema check was skipped under --marker-only', async () => {
+    it('says the schema check was skipped under --signature-only', async () => {
       const dir = await projectDir();
 
-      const run = await harness(ormConfig()).run(['db', 'verify', '--marker-only', '--json'], {
+      const run = await harness(ormConfig()).run(['db', 'verify', '--signature-only', '--json'], {
         cwd: dir,
       });
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        mode: 'marker-only',
-        warning: 'Schema verification skipped because --marker-only was provided',
-        meta: { schemaVerification: 'skipped' },
+      expect(resultMatchingOutputSchema('db verify', run.envelope)).toMatchObject({
+        mode: 'signature-only',
+        outcome: 'match',
+        schemaVerification: 'skipped',
       });
       expect(run.presented?.data).not.toHaveProperty('unclaimed');
+      expect(run.presented?.data).not.toHaveProperty('spaces');
     });
 
     it('takes the connection from --db over the config', async () => {
@@ -242,13 +242,24 @@ describe('db verify', () => {
         expect.objectContaining({ connection: 'postgres://other/db' }),
       );
     });
+
+    it('hands the driver a connection object from the config as it is', async () => {
+      const dir = await projectDir();
+      const connection = { url: 'postgres://app@db/app', password: async () => 'token' };
+
+      await harness(ormConfig({ db: { connection } })).run(['db', 'verify', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.verify).toHaveBeenCalledWith(expect.objectContaining({ connection }));
+    });
   });
 
-  describe('marker findings', () => {
-    it('completes at exit 4 carrying the missing-marker code at error severity', async () => {
+  describe('signature findings', () => {
+    it('completes at exit 4 carrying the missing-signature code at error severity', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
@@ -256,8 +267,8 @@ describe('db verify', () => {
       expect(run.exitCode).toBe(4);
       expect(
         diagnosticsOf(run).map((entry) => ({ code: entry.code, severity: entry.severity })),
-      ).toEqual([{ code: 'CONTRACT.MARKER_MISSING', severity: 'error' }]);
-      expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+      ).toEqual([{ code: 'CONTRACT.SIGNATURE_MISSING', severity: 'error' }]);
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     });
 
     it('reports a hash mismatch under its own code', async () => {
@@ -265,16 +276,122 @@ describe('db verify', () => {
       mocks.verify.mockResolvedValue(
         verified({
           ok: false,
-          code: 'CONTRACT.MARKER_MISMATCH',
-          summary: 'Marker does not match',
-          marker: { storageHash: HASH_B },
+          code: 'CONTRACT.SIGNATURE_MISMATCH',
+          summary: 'Signature does not match',
+          signature: { storageHash: HASH_B },
         }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(4);
-      expect(diagnosticsOf(run).map((entry) => entry.code)).toEqual(['CONTRACT.MARKER_MISMATCH']);
+      expect(diagnosticsOf(run).map((entry) => entry.code)).toEqual([
+        'CONTRACT.SIGNATURE_MISMATCH',
+      ]);
+    });
+
+    it('advises signing, not migrating, when only the profile hash differs', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.SIGNATURE_MISMATCH',
+          summary: 'Signature does not match',
+          contract: { storageHash: HASH_A, profileHash: HASH_A },
+          signature: { storageHash: HASH_A, profileHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+      const [finding] = diagnosticsOf(run);
+
+      expect(run.exitCode).toBe(4);
+      expect({
+        code: finding?.code,
+        why: finding?.why,
+        nextActions: finding?.nextActions,
+      }).toEqual({
+        code: 'CONTRACT.SIGNATURE_MISMATCH',
+        why: "Contract profileHash does not match the database's contract signature. The database matches the contract's storage, but it was signed for another list of capabilities.",
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its signature",
+            command: 'prisma-test db sign',
+          },
+        ],
+      });
+    });
+
+    it('names the database in the db sign it advises when the run was given --db', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.SIGNATURE_MISMATCH',
+          summary: 'Signature does not match',
+          contract: { storageHash: HASH_A, profileHash: HASH_A },
+          signature: { storageHash: HASH_A, profileHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(
+        ['db', 'verify', '--db', 'postgres://other/db', '--json'],
+        { cwd: dir },
+      );
+
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        expect.objectContaining({ command: 'prisma-test db sign --db <url>' }),
+      ]);
+    });
+
+    it('passes the aggregate verifier the run, so its signature advice repeats --db', async () => {
+      const dir = await projectDir();
+
+      await harness(ormConfig()).run(['db', 'verify', '--db', 'postgres://other/db', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.dbVerify).toHaveBeenCalledWith(
+        expect.objectContaining({ invocation: expect.objectContaining({ dbGiven: true }) }),
+      );
+    });
+
+    it('gives each way forward with the condition it needs, as a choice, when the storage hash differs', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.SIGNATURE_MISMATCH',
+          summary: 'Signature does not match',
+          signature: { storageHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(diagnosticsOf(run)[0]).toMatchObject({
+        summary: 'The database is signed with a different contract',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do.",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
+          },
+        ],
+        meta: { actual: HASH_B },
+      });
     });
 
     it('reports a target mismatch under its own code', async () => {
@@ -297,35 +414,34 @@ describe('db verify', () => {
     it('reports the verdict as a completed document rather than an error envelope', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(run.presented?.data).toMatchObject({
-        ok: false,
+      expect(resultMatchingOutputSchema('db verify', run.envelope)).toMatchObject({
         mode: 'full',
-        summary: 'No marker found',
+        outcome: 'signature-mismatch',
         contract: { storageHash: HASH_A },
       });
-      expect(envelopeOf(run)?.ok).toBe(true);
+      expect(run.envelope?.ok).toBe(true);
     });
 
-    it('says the schema check was skipped, because the marker verdict returned first', async () => {
+    it('says the schema check was skipped, because the signature verdict returned first', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(run.presented?.data).toMatchObject({ meta: { schemaVerification: 'skipped' } });
+      expect(run.presented?.data).toMatchObject({ schemaVerification: 'skipped' });
     });
 
     it('omits unclaimed rather than reporting an empty list nothing looked for', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
@@ -333,10 +449,10 @@ describe('db verify', () => {
       expect(run.presented?.data).not.toHaveProperty('unclaimed');
     });
 
-    it('does not run the aggregate verifier once the marker check has failed', async () => {
+    it('does not run the aggregate verifier once the signature check has failed', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
@@ -347,7 +463,7 @@ describe('db verify', () => {
     it('gives the finding typed next actions and no fix prose', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
-        verified({ ok: false, code: 'CONTRACT.MARKER_MISSING', summary: 'No marker found' }),
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
@@ -358,24 +474,24 @@ describe('db verify', () => {
     });
   });
 
-  describe('aggregate marker drift', () => {
+  describe('aggregate signature drift', () => {
     const DRIFT = new CliStructuredError(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       'Contract-space verifier found a violation',
       {
-        why: 'The on-disk `migrations/` directory, the `extensions` declaration, and the live database marker rows are not in agreement.\n- [hashMismatch] audit: Apply on-disk migrations under `migrations/audit/` to advance the marker, or remove the conflicting marker row.',
+        why: 'The on-disk `migrations/` directory, the `extensions` declaration, and the contract signature rows in the database are not in agreement.\n- [hashMismatch] audit: Apply on-disk migrations under `migrations/audit/` to advance the contract signature, or remove the conflicting signature row.',
         meta: { violations: [{ kind: 'hashMismatch', spaceId: 'audit' }] },
       },
     );
 
     it('completes at exit 4 carrying the violation as an error diagnostic', async () => {
       const dir = await projectDir();
-      mocks.dbVerify.mockResolvedValue(aggregateOk({ markerDrift: DRIFT }));
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ signatureDrift: DRIFT }));
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
       expect(
         diagnosticsOf(run).map((entry) => ({
           code: entry.code,
@@ -389,21 +505,21 @@ describe('db verify', () => {
           summary: 'Contract-space verifier found a violation',
         },
       ]);
-      expect(run.presented?.data).toMatchObject({
-        ok: false,
+      expect(resultMatchingOutputSchema('db verify', run.envelope)).toMatchObject({
         mode: 'full',
-        summary: 'Contract-space verifier found a violation',
-        schema: { summary: 'Database schema satisfies contract', strict: false, warnings: [] },
+        outcome: 'signature-mismatch',
+        schemaVerification: 'performed',
+        strict: false,
+        spaces: [{ spaceId: 'app', issues: [], warnings: [] }],
         unclaimed: [],
-        meta: { schemaVerification: 'performed' },
       });
     });
 
-    it('settles --marker-only drift at exit 4 too', async () => {
+    it('settles --signature-only drift at exit 4 too', async () => {
       const dir = await projectDir();
-      mocks.dbVerify.mockResolvedValue(aggregateOk({ markerDrift: DRIFT }));
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ signatureDrift: DRIFT }));
 
-      const run = await harness(ormConfig()).run(['db', 'verify', '--marker-only', '--json'], {
+      const run = await harness(ormConfig()).run(['db', 'verify', '--signature-only', '--json'], {
         cwd: dir,
       });
 
@@ -412,11 +528,11 @@ describe('db verify', () => {
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
       ]);
       expect(run.presented?.data).toMatchObject({
-        ok: false,
-        mode: 'marker-only',
-        meta: { schemaVerification: 'skipped' },
+        mode: 'signature-only',
+        outcome: 'signature-mismatch',
+        schemaVerification: 'skipped',
       });
-      expect(run.presented?.data).not.toHaveProperty('schema');
+      expect(run.presented?.data).not.toHaveProperty('spaces');
       expect(run.presented?.data).not.toHaveProperty('unclaimed');
     });
 
@@ -429,7 +545,7 @@ describe('db verify', () => {
         schema: { issues: [MISSING_COLUMN] },
       });
       mocks.dbVerify.mockResolvedValue(
-        aggregateOk({ perSpace: [['app', drifted]], markerDrift: DRIFT }),
+        aggregateOk({ perSpace: [['app', drifted]], signatureDrift: DRIFT }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
@@ -440,11 +556,57 @@ describe('db verify', () => {
         'CONTRACT.SCHEMA_VERIFICATION_FAILED',
       ]);
       expect(run.presented?.data).toMatchObject({
-        ok: false,
-        schema: { summary: 'Database schema does not satisfy contract' },
-        meta: { schemaVerification: 'performed' },
+        outcome: 'signature-mismatch',
+        schemaVerification: 'performed',
+        spaces: [{ spaceId: 'app', issues: [MISSING_COLUMN] }],
       });
     });
+  });
+
+  describe('signatures of spaces the project no longer has', () => {
+    const leftoverSignatures = [{ space: 'pgvector', storageHash: 'h' }];
+    const DRIFT = new CliStructuredError(
+      'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      'Contract-space verifier found a violation',
+      { meta: { violations: [{ kind: 'hashMismatch', spaceId: 'audit' }] } },
+    );
+    const DRIFTED = schemaResult({
+      ok: false,
+      code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+      summary: 'Database schema does not satisfy contract',
+      schema: { issues: [MISSING_COLUMN] },
+    });
+
+    it.each([
+      ['passes', {}, 0],
+      ['fails on schema drift', { perSpace: [['app', DRIFTED]] as const }, 4],
+      ['fails on a signature violation', { signatureDrift: DRIFT }, 4],
+    ] as const)(
+      'names them in --json and to a person when it %s',
+      async (_case, inputs, exitCode) => {
+        const dir = await projectDir();
+        mocks.dbVerify.mockResolvedValue(aggregateOk({ ...inputs, leftoverSignatures }));
+
+        const json = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+        const human = await harness(ormConfig()).run(['db', 'verify'], {
+          cwd: dir,
+          isTty: { stdout: true, stderr: true },
+        });
+        const shown = stripAnsi(`${human.stderr}\n${human.stdout}`).replace(/\s+/g, ' ');
+
+        expect({
+          exitCode: json.exitCode,
+          leftover: Reflect.get(Object(json.presented?.data), 'leftoverSignatures'),
+          named: shown.includes('signature of extension "pgvector"'),
+          removedBy: shown.includes('To remove it now, run `prisma-test db sign`'),
+        }).toEqual({
+          exitCode,
+          leftover: [{ spaceId: 'pgvector', storageHash: 'h' }],
+          named: true,
+          removedBy: true,
+        });
+      },
+    );
   });
 
   describe('schema drift', () => {
@@ -472,7 +634,7 @@ describe('db verify', () => {
         {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
           severity: 'error',
-          meta: { space: 'app', schemaIssues: [MISSING_COLUMN] },
+          meta: { spaceId: 'app', schemaIssues: [MISSING_COLUMN] },
         },
       ]);
     });
@@ -581,10 +743,11 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(run.presented?.data).toMatchObject({
-        ok: false,
-        code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
-        summary: 'Database schema does not satisfy contract',
+      expect(resultMatchingOutputSchema('db verify', run.envelope)).toMatchObject({
+        mode: 'full',
+        outcome: 'schema-drift',
+        schemaVerification: 'performed',
+        spaces: [{ spaceId: 'app', issues: [MISSING_COLUMN] }],
         unclaimed: [],
       });
     });
@@ -599,7 +762,7 @@ describe('db verify', () => {
 
       expect(run.exitCode).toBe(4);
       expect(mocks.verify).not.toHaveBeenCalled();
-      expect(mocks.dbVerify).toHaveBeenCalledWith(expect.objectContaining({ skipMarker: true }));
+      expect(mocks.dbVerify).toHaveBeenCalledWith(expect.objectContaining({ skipSignature: true }));
       expect(diagnosticsOf(run).map((entry) => entry.code)).toEqual([
         'CONTRACT.SCHEMA_VERIFICATION_FAILED',
       ]);
@@ -642,32 +805,175 @@ describe('db verify', () => {
     });
   });
 
+  describe('the database does not provide what the contract requires', () => {
+    const OLDER =
+      'This release of Prisma requires PostgreSQL 15 or later. This database runs PostgreSQL 14.10. Upgrade the database to PostgreSQL 15 or later.';
+    const NOT_PROVIDED_ISSUE = blindCast<
+      SchemaDiffIssue,
+      'The renderer reads the path, which side is present and the explanation'
+    >({
+      path: ['requiredCapabilities'],
+      expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
+      explanation: {
+        text: OLDER,
+        cause: 'database-capabilities-not-provided',
+        notProvided: {
+          database: 'PostgreSQL',
+          findings: [
+            { kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 },
+          ],
+        },
+      },
+    });
+    const NOT_PROVIDED = schemaResult({
+      ok: false,
+      code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+      summary: OLDER,
+      schema: { issues: [NOT_PROVIDED_ISSUE] },
+    });
+
+    it('carries the text as the summary, with no drift advice', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', NOT_PROVIDED]] }));
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(run.exitCode).toBe(4);
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          nextActions: [],
+          meta: { spaceId: 'app', schemaIssues: [NOT_PROVIDED_ISSUE] },
+        },
+      ]);
+    });
+
+    it('prints the text under its code, and no db update line', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', NOT_PROVIDED]] }));
+
+      const run = await harness(ormConfig()).run(['db', 'verify'], {
+        cwd: dir,
+        isTty: { stdout: true, stderr: true },
+      });
+      const shown = stripAnsi(`${run.stderr}\n${run.stdout}`);
+
+      expect(shown).toContain(`✘ [CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED] ${OLDER}`);
+      expect(shown).not.toContain('db update');
+    });
+
+    it('leads with the refusal, draws the drift, and offers no command that changes the database', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(
+        aggregateOk({
+          perSpace: [
+            [
+              'app',
+              schemaResult({
+                ...NOT_PROVIDED,
+                schema: { issues: [NOT_PROVIDED_ISSUE, MISSING_COLUMN] },
+              }),
+            ],
+          ],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify'], {
+        cwd: dir,
+        isTty: { stdout: true },
+      });
+
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
+          nextActions: [],
+          meta: { spaceId: 'app', schemaIssues: [NOT_PROVIDED_ISSUE, MISSING_COLUMN] },
+        },
+      ]);
+      expect(run.presented?.presentation.human[1]).toEqual({
+        kind: 'tree',
+        roots: [
+          {
+            label: 'Schema issues',
+            status: 'error',
+            children: [{ label: 'missing: public/users/email', status: 'error' }],
+          },
+        ],
+      });
+    });
+
+    it('offers no drift advice for the drift of another space either, and says why', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(
+        aggregateOk({
+          perSpace: [
+            ['app', NOT_PROVIDED],
+            [
+              'pgvector',
+              schemaResult({
+                ok: false,
+                code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+                summary: 'Database schema does not satisfy contract (1 failure)',
+                schema: { issues: [MISSING_COLUMN] },
+              }),
+            ],
+          ],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          nextActions: [],
+          meta: { spaceId: 'app', schemaIssues: [NOT_PROVIDED_ISSUE] },
+        },
+        {
+          code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+          severity: 'error',
+          summary: 'Database schema does not satisfy contract (1 failure)',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
+          nextActions: [],
+          meta: { spaceId: 'pgvector', schemaIssues: [MISSING_COLUMN] },
+        },
+      ]);
+    });
+  });
+
   describe('could not verify', () => {
-    it('refuses --marker-only with --schema-only at exit 2', async () => {
+    it('refuses --signature-only with --schema-only at exit 2', async () => {
       const dir = await projectDir();
 
       const run = await harness(ormConfig()).run(
-        ['db', 'verify', '--marker-only', '--schema-only', '--json'],
+        ['db', 'verify', '--signature-only', '--schema-only', '--json'],
         { cwd: dir },
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INVALID_VERIFY_MODE' },
       });
     });
 
-    it('refuses --marker-only with --strict at exit 2', async () => {
+    it('refuses --signature-only with --strict at exit 2', async () => {
       const dir = await projectDir();
 
       const run = await harness(ormConfig()).run(
-        ['db', 'verify', '--marker-only', '--strict', '--json'],
+        ['db', 'verify', '--signature-only', '--strict', '--json'],
         { cwd: dir },
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INVALID_VERIFY_MODE' },
       });
@@ -679,7 +985,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
       expect(diagnosticsOf(run)).toEqual([]);
     });
 
@@ -691,7 +997,7 @@ describe('db verify', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
       });
@@ -705,7 +1011,7 @@ describe('db verify', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DRIVER_REQUIRED' },
       });
@@ -718,7 +1024,7 @@ describe('db verify', () => {
           new CliStructuredError(
             'MIGRATION.CONTRACT_SPACE_VIOLATION',
             'Contract-space verifier found a violation',
-            { why: 'The marker rows and the on-disk migrations disagree.' },
+            { why: 'The signature rows and the on-disk migrations disagree.' },
           ),
         ),
       );
@@ -726,7 +1032,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
       });
@@ -737,10 +1043,10 @@ describe('db verify', () => {
       mocks.verify.mockRejectedValue(new Error(`connect ECONNREFUSED for ${CONNECTION}`));
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
       expect(settled).not.toContain('secret');
       expect(mocks.close).toHaveBeenCalled();
     });
@@ -754,7 +1060,7 @@ describe('db verify', () => {
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).not.toContain('secret');
@@ -771,13 +1077,13 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
 
     it('strips the connection string from the error meta and next actions', async () => {
       const dir = await projectDir();
       mocks.verify.mockRejectedValue(
-        new CliStructuredError('CONTRACT.MARKER_READ_FAILED', `Could not reach ${CONNECTION}`, {
+        new CliStructuredError('CONTRACT.SIGNATURE_READ_FAILED', `Could not reach ${CONNECTION}`, {
           why: 'The driver refused the connection',
           nextActions: [
             {
@@ -791,7 +1097,7 @@ describe('db verify', () => {
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(settled).not.toContain('secret');
       expect(settled).toContain(MASKED_CONNECTION);
@@ -804,7 +1110,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)?.error).toEqual(reportedRefusedConnection('db verify'));
+      expect(erroredEnvelope(run).error).toEqual(reportedRefusedConnection('db verify'));
     });
 
     it('keeps the diagnostics of a structured driver error, without the connection string', async () => {
@@ -813,29 +1119,29 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'DRIVER.CONNECTION_FAILED' },
         diagnostics: reportedDiagnostics,
       });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
 
     it('keeps the connection string out of a structured driver error too', async () => {
       const dir = await projectDir();
       mocks.verify.mockRejectedValue(
-        new CliStructuredError('CONTRACT.MARKER_READ_FAILED', `Could not reach ${CONNECTION}`, {
+        new CliStructuredError('CONTRACT.SIGNATURE_READ_FAILED', `Could not reach ${CONNECTION}`, {
           why: `The driver refused ${CONNECTION}`,
         }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
-        error: { code: 'CONTRACT.MARKER_READ_FAILED' },
+        error: { code: 'CONTRACT.SIGNATURE_READ_FAILED' },
       });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
   });
 
@@ -847,7 +1153,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(1);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
     });
 
     it('still hangs up on the client', async () => {
@@ -865,7 +1171,7 @@ describe('db verify', () => {
 
     const run = await harness(ormConfig()).run(['db', 'verify', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain('4 = drift or a marker finding');
+    expect(`${run.stdout}${run.stderr}`).toContain('4 = drift or a contract signature finding');
   });
 
   it('does not turn a completed verification into a failure when the hang-up fails', async () => {
@@ -875,6 +1181,6 @@ describe('db verify', () => {
     const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(envelopeOf(run)?.ok).toBe(true);
+    expect(run.envelope?.ok).toBe(true);
   });
 });

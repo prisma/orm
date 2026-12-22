@@ -26,7 +26,7 @@ Define a standardized lock domain model and key derivation scheme that all runne
 Lock domains describe what is being serialized. All runners must acquire domains in a fixed order when multiple are needed
 
 1. **contract.marker**
-   Protects reads/writes of the contract marker and migration ledger
+   Protects reads/writes of the contract signature and migration ledger
 2. **migrate.schema**
    Serializes schema-level migration application across the whole database
 3. **migrate.tenant**
@@ -49,8 +49,8 @@ keyInput = `${namespace}:${domain}:${dbUuid}:${tenantId ?? '-' }:${subject ?? '-
 
 - **namespace** is fixed as prisma-next
 - **domain** as listed above
-- **dbUuid** comes from the contract marker per ADR 021
-- On first install we generate a stable UUID and persist it with the marker so forks and restores do not collide by host:port
+- **dbUuid** comes from the contract signature per ADR 021
+- On first install we generate a stable UUID and persist it with the signature so forks and restores do not collide by host:port
 - **tenantId** is required for tenant-scoped operations, else omitted
 - **subject** is optional extra disambiguation for backfills, e.g. table name or index name
 
@@ -75,13 +75,15 @@ This ensures all runners derive identical keys without sharing configuration
 - Default promotion backoff: max wait 90 s total
 - While waiting, runners query lock introspection where available
 - PostgreSQL: join pg_locks to pg_stat_activity to include blocking PID and application name in diagnostics
-- If the ceiling is reached, return a stable error code LOCK_UNAVAILABLE with domain, key, and suggested next steps
+- If the ceiling is reached, fail with a stable dotted `MIGRATION.` error code. How long each target waits today:
+  - MySQL: 60 seconds for the signature lock, then `MIGRATION.SIGNATURE_LOCK_TIMEOUT`
+  - SQLite: 5 seconds (`PRAGMA busy_timeout = 5000`), then the driver's busy error
+  - PostgreSQL: without limit
 
 ## Stale lock mitigation
 
 - Native advisory locks are released on backend termination
-- To detect apparent staleness without unsafe force-release, we emit a heartbeat in the migration ledger table while holding migrate.schema
-- If a different process observes a heartbeat older than a configurable threshold, it fails fast with LOCK_STALE_SUSPECTED and logs details
+- A runner could detect a stale lock from a heartbeat: the runner holding `migrate.schema` would write one to the migration ledger, and a runner that finds it older than a threshold would fail at once instead of waiting. This is not built.
 - PPg exposes an operator action to clear stale sessions, never an automatic unlock
 
 ## Targets without advisory locks
@@ -117,7 +119,7 @@ prisma_lock(
 
 On lock acquisition failure, emit a structured error per ADR 027
 
-- **code**: LOCK_UNAVAILABLE | LOCK_STALE_SUSPECTED | LOCK_TAKEOVER_DENIED
+- **code**: a stable dotted `MIGRATION.` code
 - **domain**, **key**, **dbUuid**, **tenantId?**, **subject?**
 - **blocking**: adapter-specific metadata when available
 - **retryAfterMs**: backoff suggestion

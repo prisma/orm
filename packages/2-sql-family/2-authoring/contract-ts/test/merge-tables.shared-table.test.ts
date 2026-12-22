@@ -1,5 +1,5 @@
 import { asNamespaceId } from '@internal/contract/types';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { mergeTables } from '../src/merge-tables';
 import type { TableDescription } from '../src/storage-description';
@@ -120,6 +120,33 @@ describe('mergeTables on a table single-table variants share', () => {
       expect.objectContaining({
         code: 'CONTRACT.UNSCOPED_INDEX_ON_STI_VARIANT',
         meta: expect.objectContaining({ modelName: 'Bug', unscoped: [['ownerId']] }),
+      }),
+    );
+  });
+
+  it("accepts an ordered plain index on exactly the variant's foreign key columns", () => {
+    const indexes = [columnIndex([{ name: 'ownerId', direction: 'desc' }])];
+    expect(
+      mergeTables([ownTable(ownerTable), variantOwning('Bug', 'user', { indexes })], []),
+    ).toEqual([{ ...ownerTable, indexes, foreignKeys: [foreignKey('ownerId', 'user')] }]);
+  });
+
+  it("names the columns of a refused ordered index on the variant's foreign key columns", () => {
+    expect(() =>
+      mergeTables(
+        [
+          ownTable(ownerTable),
+          variantOwning('Bug', 'user', {
+            indexes: [{ ...columnIndex([{ name: 'ownerId', direction: 'desc' }]), unique: true }],
+          }),
+        ],
+        [],
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.UNSCOPED_INDEX_ON_STI_VARIANT',
+        message: expect.stringContaining('indexes on (ownerId)'),
+        meta: expect.objectContaining({ unscoped: [['ownerId']] }),
       }),
     );
   });

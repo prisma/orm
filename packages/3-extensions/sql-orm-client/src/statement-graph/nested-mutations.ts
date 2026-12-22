@@ -7,7 +7,7 @@ import {
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast, castAs } from '@internal/utils/casts';
 import {
   assertReturningCapability,
@@ -19,9 +19,11 @@ import {
   type ResolvedRelation,
   resolveModelTableName,
   resolvePolymorphismInfo,
+  resolvePrimaryKeyColumns,
   resolveRelationTargetColumns,
   resolveRowIdentityColumns,
 } from '../collection-contract';
+import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -54,15 +56,16 @@ import { storageTableForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
 import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from '../types';
 import { type CollectionState, emptyState } from '../types';
+import { hasCallerCondition, hasWriteCondition } from '../write-guards';
 import { Assert } from './assert';
 import {
   addDeleteAll,
   addDeleteFirst,
   addUpdateAll,
   addUpdateFirst,
-  createAllVariantGraph,
   requireOnlyCollidingKey,
   sameRowColumnsOf,
+  whereOf,
 } from './collection-graphs';
 import {
   type ConflictCall,
@@ -93,16 +96,22 @@ import { Rows } from './rows';
 import {
   createRowOf,
   modelOf,
-  mtiCreateContextOf,
+  type OwnTableVariant,
+  ownTableVariantOf,
   updateDefaultsOf,
+  updatesNothing,
   updateValuesOf,
+  variantCreateRowsOf,
   withCreateDefaults,
 } from './storage-rows';
 
 type Mutation = RelationMutation<Contract<SqlStorage>, string>;
 type CreateOrConnect = Extract<Mutation, { kind: 'create' | 'connect' }>;
-type FilteredWrite = Extract<Mutation, { kind: 'updateAll' | 'deleteAll' | 'update' | 'delete' }>;
-type SingleRowWrite = Extract<Mutation, { kind: 'update' | 'delete' }>;
+type FilteredWrite = Extract<
+  Mutation,
+  { kind: 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst' }
+>;
+type SingleRowWrite = Extract<Mutation, { kind: 'updateFirst' | 'deleteFirst' }>;
 
 export interface ParentRow {
   readonly rowBeforeWrite: NodeId | undefined;
@@ -118,6 +127,8 @@ export interface CreateOf {
   readonly returns: Returns;
   readonly shape: Shape;
   readonly variantValue: string | undefined;
+  /** Called with the node that inserts the row, to check it against the filter of the collection the create was called on. */
+  readonly checkWritten?: ((written: NodeId) => void) | undefined;
 }
 
 interface NestedConflict {
@@ -146,7 +157,7 @@ function insertWithRelations(
   model: Model,
   parent: ParentRow,
   parsed: ParsedMutationInput,
-  { keysFromParent, returns, shape, variantValue }: CreateOf,
+  { keysFromParent, returns, shape, variantValue, checkWritten }: CreateOf,
   storageRow: Record<string, unknown> | undefined,
   nested: NestedConflict | undefined,
 ): NodeId {
@@ -155,7 +166,8 @@ function insertWithRelations(
   }
   const before = addBeforeWrite(b, model, parent, parsed.relationMutations);
   const row =
-    storageRow ?? createRowOf(b.context, model, variantValue, parsed.scalarData, undefined);
+    storageRow ??
+    createRowOf(b.context, model, variantValue, parsed.scalarData, undefined, 'create');
   return insertRows(b, model, [row], {
     conflict: nested?.conflict,
     keys: [...keysFromParent, ...before.keys],
@@ -163,8 +175,24 @@ function insertWithRelations(
     owner: { operation: 'create', modelName: model.modelName },
     returns,
     shape,
-    afterWrite: afterWriteOf(b, model, parent, parsed.relationMutations, nested),
+    afterWrite: withCheck(
+      afterWriteOf(b, model, parent, parsed.relationMutations, nested),
+      checkWritten,
+    ),
   });
+}
+
+function withCheck(
+  afterWrite: ((written: NodeId) => void) | undefined,
+  checkWritten: ((written: NodeId) => void) | undefined,
+): ((written: NodeId) => void) | undefined {
+  if (checkWritten === undefined) {
+    return afterWrite;
+  }
+  return (written) => {
+    afterWrite?.(written);
+    checkWritten(written);
+  };
 }
 
 function afterWriteOf(
@@ -225,7 +253,7 @@ function addLinkedCreates(
 ): void {
   const rows = data.map((row) => parseCreateInput(b, related, row, relatedCollection));
   const values = rows.map((row) =>
-    createRowOf(b.context, related, mutation.variant, row.scalarData, undefined),
+    createRowOf(b.context, related, mutation.variant, row.scalarData, undefined, 'create'),
   );
   const nested = conflictOf(b, related, name, [], resolved, rows, values, mutation.variant);
   rows.forEach((row, index) => {
@@ -241,6 +269,69 @@ function addLinkedCreates(
       ),
     );
   });
+}
+
+export interface VariantCreate {
+  readonly collection: DescribeCollectionRowsOptions;
+  readonly ownTableVariant: OwnTableVariant;
+  readonly operation: 'create' | 'createAll';
+}
+
+export interface VariantInserts {
+  readonly base: NodeId;
+  readonly variant: NodeId;
+}
+
+export function addVariantCreates(
+  b: Builder,
+  parent: ParentRow,
+  { collection, ownTableVariant, operation }: VariantCreate,
+  rows: readonly ParsedMutationInput[],
+  keysFromParent: readonly KeyFilter[],
+  added: (inserts: VariantInserts) => void,
+): void {
+  const { contract } = b.context;
+  assertReturningCapability(contract, `${operation}()`);
+  for (const { relationMutations } of rows) {
+    for (const relationMutation of relationMutations) {
+      rejectUpdateOnly(relationMutation);
+    }
+  }
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  const variantTable = requireVariantTable(model.tables, ownTableVariant.variant.value);
+  const keyColumns = resolvePrimaryKeyColumns(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+  );
+  const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
+  for (const row of variantCreateRowsOf(
+    collection,
+    ownTableVariant,
+    variantTable,
+    rows,
+    operation,
+  )) {
+    const { relationMutations } = row;
+    const before = addBeforeWrite(b, model, parent, relationMutations);
+    const base = addInsert(b, root, [row.base], {
+      conflict: undefined,
+      keys: [...keysFromParent, ...before.keys],
+      junction: undefined,
+      requires: keysFromParent.length === 0 ? parentRowRequired(parent) : [],
+      owner: { operation, modelName: model.modelName },
+    });
+    const variant = addInsert(b, variantTable, [row.variant], {
+      conflict: undefined,
+      keys: [{ from: base, columns: baseKey }],
+      junction: undefined,
+      requires: [],
+      owner: { operation, modelName: ownTableVariant.variant.modelName },
+    });
+    added({ base, variant });
+    addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
+  }
 }
 
 function addVariantInOwnTable(
@@ -260,20 +351,18 @@ function addVariantInOwnTable(
     modelName: relation.to,
     namespaceId: relation.toNamespace,
   };
-  const mti = mtiCreateContextOf(collection);
-  if (mti === undefined) {
+  const ownTableVariant = ownTableVariantOf(collection);
+  if (ownTableVariant === undefined) {
     return false;
   }
-  for (const row of data) {
-    parseCreateInput(b, modelOf(collection), row, relatedCollection);
-  }
-  assertReturningCapability(b.context.contract, 'create()');
-  createAllVariantGraph(
-    collection,
-    requireVariantTable(collection.state.tables, mti.variant.value),
-    mti,
-    data,
-    { graph: b.graph, keys, requires: keys.length === 0 ? parentRowRequired(parent) : [], added },
+  const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
+  addVariantCreates(
+    b,
+    parent,
+    { collection, ownTableVariant, operation: 'create' },
+    rows,
+    keys,
+    ({ base }) => added(base),
   );
   return true;
 }
@@ -294,11 +383,11 @@ export function addBeforeWrite(
   let unlinksAfterWrite = false;
   for (const relationMutation of relationMutations) {
     rejectFilteredWriteOnToOne(relationMutation);
-    rejectSingleRowWrite(relationMutation);
+    rejectWriteWithoutCondition(relationMutation);
   }
   for (const relationMutation of parentOwned) {
     for (const mutation of relationMutation.mutations) {
-      if (mutation.kind === 'delete') {
+      if (mutation.kind === 'deleteFirst') {
         rejectNullOnRequiredKey(
           b.context.contract,
           mutation.kind,
@@ -353,7 +442,7 @@ export function addAfterWrite(
         isConditionalUnlink(mutation)
       ) {
         addConditionalUnlink(b, model, parent, relationMutation, mutation);
-      } else if (mutation.kind === 'update' || mutation.kind === 'delete') {
+      } else if (mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst') {
         addLinkedRowWrite(b, model, parent, relationMutation, mutation);
       }
     }
@@ -381,7 +470,7 @@ export function rejectForeignKeyWithRelationMutation(
     if (fields.length > 0) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `update() data sets ${fields.map((field) => `"${field}"`).join(', ')}, the foreign key of relation "${name}", and also has a callback on "${name}"; set the foreign key or use the callback`,
+        `updateFirst() data sets ${fields.map((field) => `"${field}"`).join(', ')}, the foreign key of relation "${name}", and also has a callback on "${name}"; set the foreign key or use the callback`,
         { meta: { relation: name, problem: 'foreign-key-with-relation-mutation', fields } },
       );
     }
@@ -393,7 +482,7 @@ function rejectUpdateOnly({ name, mutations }: ParsedRelationMutation): void {
     if (kind !== 'create' && kind !== 'connect') {
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `${kind}() is only supported in update() nested mutations`,
+        `${kind}() is only supported in updateFirst() nested mutations`,
         { meta: { kind, relation: name } },
       );
     }
@@ -451,7 +540,7 @@ function addConditionalUnlink(
       filters: [{ from: parent.node, columns: sameRowColumnsOf(contract, model.tables.root) }],
       links: [],
       payloads: [],
-      owner: { operation: 'update', modelName: model.modelName },
+      owner: { operation: 'updateFirst', modelName: model.modelName },
       returns: 'count',
       shape: allColumns,
       afterWrite: undefined,
@@ -497,36 +586,48 @@ function isFilteredWrite(mutation: Mutation): mutation is FilteredWrite {
   return (
     mutation.kind === 'updateAll' ||
     mutation.kind === 'deleteAll' ||
-    mutation.kind === 'update' ||
-    mutation.kind === 'delete'
+    mutation.kind === 'updateFirst' ||
+    mutation.kind === 'deleteFirst'
   );
 }
 
 function isSingleRowWrite(mutation: Mutation): mutation is SingleRowWrite {
-  return mutation.kind === 'update' || mutation.kind === 'delete';
+  return mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst';
 }
 
-function rejectSingleRowWrite({
-  name,
-  relation,
-  relatedCollection,
-  mutations,
-}: ParsedRelationMutation): void {
-  for (const mutation of mutations.filter(isSingleRowWrite)) {
-    const { kind } = mutation;
-    const { filters, variantValue } = mutation.state;
-    const related = relatedCollection(relation);
-    const unfiltered = variantValue === undefined ? related : related.variant(variantValue);
-    if (
-      !isToOneCardinality(relation.cardinality) &&
-      filters.length <= unfiltered.state.filters.length
-    ) {
+function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelationMutation): void {
+  if (isToOneCardinality(relation.cardinality)) {
+    return;
+  }
+  for (const mutation of mutations.filter(isFilteredWrite)) {
+    const { kind, state } = mutation;
+    const meta = { model: relation.to, method: kind, relation: name };
+    if (isSingleRowWrite(mutation)) {
+      if (hasCallerCondition(state)) {
+        continue;
+      }
       throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `${kind}() nested mutation for relation "${name}" requires where() on a to-many relation`,
-        { meta: { kind, relation: name, problem: 'missing-where' } },
+        'ORM.WHERE_MISSING',
+        `Cannot ${kind} ${relation.to} through the relation ${name}: it has no filter`,
+        {
+          why: `${name} holds many rows, and ${kind} changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a condition.'}`,
+          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
+          meta,
+        },
       );
     }
+    if (!state.whereCalled || hasWriteCondition(state)) {
+      continue;
+    }
+    throw ormError(
+      'ORM.WHERE_MISSING',
+      `Cannot ${kind} ${relation.to} through the relation ${name}: its where has no conditions`,
+      {
+        why: `A where with no conditions is most likely a filter that came out empty. Without a where, ${kind} changes every row related to this one.`,
+        fix: 'Add a condition to the where. To change every related row, remove the where.',
+        meta,
+      },
+    );
   }
 }
 
@@ -548,7 +649,7 @@ function addLinkedRowWrite(
   const localColumns = localColumnsOf(contract, model, relation);
   const targetColumns = resolveRelationTargetColumns(contract, relation);
   const target = mutation.state.tables.root;
-  if (mutation.kind === 'delete') {
+  if (mutation.kind === 'deleteFirst') {
     addDeleteFirst(
       b,
       related,
@@ -576,7 +677,7 @@ function addLinkedRowWrite(
             ],
             links: [],
             payloads: [],
-            owner: { operation: 'update', modelName: model.modelName },
+            owner: { operation: 'updateFirst', modelName: model.modelName },
             returns: 'count',
             shape: allColumns,
             afterWrite: undefined,
@@ -587,7 +688,7 @@ function addLinkedRowWrite(
     return;
   }
   const set = updateValuesOf(related, mutation.data);
-  if (Object.keys(set).length > 0) {
+  if (!updatesNothing(set)) {
     addUpdateFirst(
       b,
       related,
@@ -742,7 +843,7 @@ function addChildOwned(
     const variantValue = mutation.variant;
     const rows = mutation.data.map((row) => parseCreateInput(b, related, row, relatedCollection));
     const values = rows.map((row) =>
-      createRowOf(context, related, variantValue, row.scalarData, undefined),
+      createRowOf(context, related, variantValue, row.scalarData, undefined, 'create'),
     );
     const nested = conflictOf(
       b,
@@ -793,7 +894,7 @@ function addChildOwned(
           filters: [],
           links: [],
           payloads: [{ from: parent.node, columns: fromParent }],
-          owner: { operation: 'update', modelName: related.modelName },
+          owner: { operation: 'updateFirst', modelName: related.modelName },
           returns: 'count',
           shape: allColumns,
           afterWrite: undefined,
@@ -821,7 +922,7 @@ function addChildOwned(
       filters: [{ from: parent.node, columns: fromParent }],
       links: [],
       payloads: [],
-      owner: { operation: 'update', modelName: related.modelName },
+      owner: { operation: 'updateFirst', modelName: related.modelName },
       returns: 'count',
       shape: allColumns,
       afterWrite: undefined,
@@ -952,10 +1053,10 @@ function addFilteredWrite(
     parent.node,
   );
   if (mutation.kind === 'deleteAll') {
-    addDeleteAll(b, related, keyFilters);
+    addDeleteAll(b, related, keyFilters, whereOf(related));
     return;
   }
-  if (mutation.kind === 'delete') {
+  if (mutation.kind === 'deleteFirst') {
     addDeleteFirst(b, related, keyFilters);
     return;
   }
@@ -963,7 +1064,7 @@ function addFilteredWrite(
   const linkFields = relation.through === undefined ? relation.on.targetFields : [];
   const linking = linkFields.filter((field) =>
     Object.hasOwn(
-      set,
+      set.base,
       columnOfContractField(b.context.contract, relation.toNamespace, relation.to, field),
     ),
   );
@@ -981,14 +1082,14 @@ function addFilteredWrite(
       },
     );
   }
-  if (Object.keys(set).length === 0) {
+  if (updatesNothing(set)) {
     return;
   }
-  if (mutation.kind === 'update') {
+  if (mutation.kind === 'updateFirst') {
     addUpdateFirst(b, related, set, keyFilters);
     return;
   }
-  addUpdateAll(b, related, set, keyFilters, 'count');
+  addUpdateAll(b, related, set, keyFilters, 'count', whereOf(related));
 }
 
 function keyFiltersOf(
@@ -1149,7 +1250,7 @@ function conflictOf(
   if (resolved.onConflict === 'skip') {
     return { conflict: { columns: resolved.columns }, relation: name };
   }
-  const targeted = hasContractCapability(contract, 'insertOnConflictTarget');
+  const targeted = hasContractCapability(contract, 'db.insertOnConflictTarget');
   if (!targeted) {
     for (const value of values) {
       requireOnlyCollidingKey(context, model, value, connectColumns, call.action);
@@ -1235,7 +1336,7 @@ function requiredCriterion(
   { kind, state: variant }: Extract<Mutation, { kind: 'connect' | 'disconnect' }>,
   criterion: Readonly<Record<string, unknown>>,
 ): AnyExpression {
-  const where = criterionWhere(context, model, criterion);
+  const where = criterionWhere(context, model, criterion, kind);
   if (where === undefined) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
@@ -1275,13 +1376,15 @@ function criterionWhere(
   context: ExecutionContext,
   model: Model,
   criterion: Readonly<Record<string, unknown>>,
+  method: 'connect' | 'disconnect',
 ) {
   return shorthandToWhereExpr(
     context,
     model.namespaceId,
     model.modelName,
     castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
-    model.tables.root,
+    model.tables,
+    method,
   );
 }
 

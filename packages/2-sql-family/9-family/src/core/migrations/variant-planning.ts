@@ -59,7 +59,7 @@ interface BaseColumn {
   readonly codecRef: CodecRef;
 }
 
-function modelAt(
+export function modelAt(
   contract: ContractWithDomain,
   coordinate: ModelCoordinate,
 ): ContractModelBase | undefined {
@@ -72,7 +72,7 @@ function modelAt(
     : undefined;
 }
 
-function baseOf(
+export function baseOf(
   contract: ContractWithDomain,
   variant: ModelCoordinate,
 ): ModelCoordinate | undefined {
@@ -82,7 +82,10 @@ function baseOf(
     : { namespaceId: asNamespaceId(base.namespace), model: base.model };
 }
 
-function variantValue(contract: ContractWithDomain, variant: ModelCoordinate): string | undefined {
+export function variantValue(
+  contract: ContractWithDomain,
+  variant: ModelCoordinate,
+): string | undefined {
   const base = baseOf(contract, variant);
   if (base === undefined) return undefined;
   return Object.entries(modelAt(contract, base)?.variants ?? {}).find(
@@ -139,11 +142,11 @@ function cascadingTableOf(
       };
 }
 
-function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
+export function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
   return left.namespaceId === right.namespaceId && left.model === right.model;
 }
 
-function originVariants(contract: ContractWithDomain): readonly ModelCoordinate[] {
+export function originVariants(contract: ContractWithDomain): readonly ModelCoordinate[] {
   return Object.entries(contract.domain.namespaces).flatMap(([namespaceId, namespace]) =>
     Object.entries(namespace.models).flatMap(([model, definition]) =>
       definition.base === undefined ? [] : [{ namespaceId: asNamespaceId(namespaceId), model }],
@@ -152,7 +155,7 @@ function originVariants(contract: ContractWithDomain): readonly ModelCoordinate[
 }
 
 /** Where a model of the origin is in the destination, after the plan's namespace and model renames. */
-function destinationOf(
+export function destinationOf(
   model: ModelCoordinate,
   statements: readonly ResolvedMigrationStatement[],
 ): {
@@ -226,7 +229,7 @@ function chainRefusal(
   contract: ContractWithDomain,
 ): SqlPlannerConflict {
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot rewrite discriminator value "${rewrite.from}" of variant "${modelStatementText(contract, rewrite.model)}" to "${rewrite.to}": variant "${modelStatementText(contract, other.model)}" moves from that value in the same column`,
     why: `Column "${rewrite.column}" of "${rewrite.table}" would hold one value for rows of two variants while the plan rewrites them. Change one discriminator value in this migration and the other in a later one.`,
   };

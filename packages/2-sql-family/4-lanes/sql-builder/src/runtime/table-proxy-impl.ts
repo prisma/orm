@@ -1,8 +1,7 @@
 import type { StorageTable } from '@internal/sql-contract/types';
 import { type AnyFromSource, ColumnRef, type TableSource } from '@internal/sql-relational-core/ast';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { createIndexReferences, ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import type { Functions, Subquery } from '@internal/sql-relational-core/functions';
-import { createIndexReferences } from '@internal/sql-relational-core/index-reference';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -56,7 +55,7 @@ export class TableProxyImpl<
     QC extends QueryContext,
     NsId extends string = string,
   >
-  extends BuilderBase<C['capabilities']>
+  extends BuilderBase<C['requiredCapabilities']>
   implements TableProxy<C, NsId, Name, Alias, AvailableScope, QC>
 {
   declare readonly [JoinOuterScope]: JoinSource<
@@ -142,7 +141,7 @@ export class TableProxyImpl<
   }
 
   lateralJoin = this._gate(
-    { sql: { lateral: true } },
+    'db.lateral',
     'lateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,
@@ -156,7 +155,7 @@ export class TableProxyImpl<
   ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['lateralJoin'];
 
   outerLateralJoin = this._gate(
-    { sql: { lateral: true } },
+    'db.lateral',
     'outerLateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,
@@ -223,22 +222,43 @@ export class TableProxyImpl<
     return this.#toJoined().outerLeftJoin(other, on);
   }
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>> {
-    return this.#toJoined().outerRightJoin(other, on);
-  }
+  outerRightJoin = blindCast<
+    TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerRightJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.rightJoin',
+      'outerRightJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
+      > => {
+        return this.#toJoined().outerRightJoin(other, on);
+      },
+    ),
+  );
 
-  outerFullJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<
-    QC,
-    MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
-  > {
-    return this.#toJoined().outerFullJoin(other, on);
-  }
+  outerFullJoin = blindCast<
+    TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerFullJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.fullJoin',
+      'outerFullJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
+      > => {
+        return this.#toJoined().outerFullJoin(other, on);
+      },
+    ),
+  );
 
   insert(rows: ReadonlyArray<Record<string, unknown>>): InsertQuery<QC, AvailableScope, EmptyRow> {
     return new InsertQueryImpl(
@@ -265,6 +285,7 @@ export class TableProxyImpl<
         this.#scope,
         this.ctx.queryOperationTypes,
         this.ctx.rawCodecInferer,
+        this.ctx.booleanCodecId,
       );
       const setExpressions = buildSetExpressions(
         callbackExprs,

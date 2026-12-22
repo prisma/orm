@@ -3,14 +3,14 @@ import { mkdir } from 'node:fs/promises';
 import type { DatabaseSync } from 'node:sqlite';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { readRef } from '@internal/migration-tools/refs';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { timeouts, withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import { expect } from 'vitest';
 import { TEST_BASELINE_INVARIANT_ID, TEST_SPACE_ID } from '../contract-space-fixture/constants';
-import { runOnEngine } from './cli-test-helpers';
+import { type EngineRunResult, runOnEngine } from './cli-test-helpers';
 import { engineDiagnosticCodes, planMigrationAndSelfEmit } from './journey-test-helpers';
 
 export const OLD_APP_HASH = `0ld0a99${'1'.repeat(57)}`;
@@ -25,13 +25,13 @@ export interface Project {
 }
 
 interface SignedSpaceJson {
-  readonly space: string;
-  readonly status: string;
+  readonly spaceId: string;
+  readonly outcome: string;
   readonly contract: { readonly storageHash: string };
   readonly previous?: { readonly storageHash: string };
 }
 
-type Markers = Record<string, unknown>;
+type Signatures = Record<string, unknown>;
 
 async function writePinnedExtensionDir(
   testDir: string,
@@ -64,14 +64,28 @@ function emittedStorageHash(project: Project): string {
   return contract.storage.storageHash;
 }
 
-export function signedSpaces(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  const data = run.presented?.data as { readonly spaces: readonly SignedSpaceJson[] } | undefined;
-  return (data?.spaces ?? []).map((space) => ({
-    space: space.space,
-    status: space.status,
+/** How every space ended: the result's `spaces`, or the error's `meta.spaces` when a space was left unsigned. */
+export function signedSpaces(run: Pick<EngineRunResult, 'envelope' | 'presented'>) {
+  const document = (run.envelope?.ok === false ? run.envelope.error.meta : run.presented?.data) as
+    | { readonly spaces?: readonly SignedSpaceJson[] }
+    | undefined;
+  return (document?.spaces ?? []).map((space) => ({
+    spaceId: space.spaceId,
+    outcome: space.outcome,
     storageHash: space.contract.storageHash,
     previous: space.previous?.storageHash,
   }));
+}
+
+/** A `db sign` that left a space unsigned fails, whatever it signed. */
+export function expectSpacesNotSigned(
+  run: Pick<EngineRunResult, 'exitCode' | 'stderr' | 'envelope'>,
+) {
+  expect(run.exitCode, `db sign: ${run.stderr}`).toBe(2);
+  expect(run.envelope).toMatchObject({
+    ok: false,
+    error: { code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED' },
+  });
 }
 
 export async function prepareProject(
@@ -97,29 +111,24 @@ export async function expectProjectWorksAgainstDatabase(project: Project): Promi
 
   const status = await runOnEngine(project, ['migration', 'status', '--json']);
   expect(status.exitCode, `migration status: ${status.stderr}`).toBe(0);
-  expect(engineDiagnosticCodes(status)).not.toContain('MIGRATION.MARKER_NOT_IN_HISTORY');
+  expect(engineDiagnosticCodes(status)).not.toContain('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 }
 
-export async function postgresMarkers(connectionString: string): Promise<Markers> {
+export async function postgresSignatures(connectionString: string): Promise<Signatures> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(result.rows.map((row) => [row.space, row.core_hash]));
   });
 }
 
-export async function postgresMarkerTableExists(connectionString: string): Promise<boolean> {
-  return withClient(connectionString, async (client) => {
-    const result = await client.query(
-      `SELECT to_regclass('prisma_contract.marker') IS NOT NULL AS exists`,
-    );
-    return result.rows[0]?.exists === true;
-  });
-}
-
-export function sqliteMarkers(db: DatabaseSync): Markers {
-  const rows = db.prepare('SELECT space, core_hash FROM _prisma_marker ORDER BY space').all();
+export function sqliteSignatures(db: DatabaseSync): Signatures {
+  const rows = db
+    .prepare(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
+    )
+    .all();
   return Object.fromEntries(rows.map((row) => [row['space'], row['core_hash']]));
 }
 
@@ -132,28 +141,28 @@ export function dbRefPath(project: Project, space: string): string {
 }
 
 /**
- * The first `db sign` of a fresh database signs the app space and refuses the test extension's space: its head ref requires an invariant that only running its migration records. The refused space gets no marker row and no `db` ref, and the snapshot store is left as it was.
+ * The first `db sign` of a fresh database signs the app space and refuses the test extension's space: its head ref requires an invariant that only running its migration records. The refused space gets no signature row and no `db` ref, and the snapshot store is left as it was.
  */
 export async function signRefusingTestSpace(
   project: Project,
   hashes: { readonly appHash: string; readonly extHash: string },
-  readMarkers: () => Promise<Markers> | Markers,
+  readSignatures: () => Promise<Signatures> | Signatures,
 ): Promise<void> {
   const snapshotsBefore = snapshotStore(project);
 
   const first = await runOnEngine(project, ['db', 'sign', '--json']);
 
-  expect(first.exitCode, `first sign: ${first.stderr}`).toBe(4);
+  expectSpacesNotSigned(first);
   expect(signedSpaces(first)).toEqual([
-    { space: 'app', status: 'created', storageHash: hashes.appHash, previous: undefined },
+    { spaceId: 'app', outcome: 'created', storageHash: hashes.appHash, previous: undefined },
     {
-      space: TEST_SPACE_ID,
-      status: 'missing-invariants',
+      spaceId: TEST_SPACE_ID,
+      outcome: 'missing-invariants',
       storageHash: hashes.extHash,
       previous: undefined,
     },
   ]);
-  expect(await readMarkers()).toEqual({ app: hashes.appHash });
+  expect(await readSignatures()).toEqual({ app: hashes.appHash });
   expect((await readRef(join(project.testDir, 'migrations', 'app', 'refs'), 'db')).hash).toBe(
     hashes.appHash,
   );
@@ -162,29 +171,29 @@ export async function signRefusingTestSpace(
 }
 
 /**
- * Makes a database signed before an upgrade look as it did then: the app marker holds a hash the project no longer has, and the extension space's marker holds an old hash and records the invariant its migration provided, as it would after that migration ran. `extensionMarker` says whether the extension space already has a marker row to age or needs one inserted; each statement must touch exactly one row.
+ * Makes a database signed before an upgrade look as it did then: the app signature holds a hash the project no longer has, and the extension space's signature holds an old hash and records the invariant its migration provided, as it would after that migration ran. `extensionSignature` says whether the extension space already has a signature row to age or needs one inserted; each statement must touch exactly one row.
  */
-export async function ageMarkersOnPostgres(
+export async function ageSignaturesOnPostgres(
   connectionString: string,
   extensionSpace: {
     readonly id: string;
     readonly invariant: string;
-    readonly extensionMarker: 'exists' | 'absent';
+    readonly extensionSignature: 'exists' | 'absent';
   },
 ): Promise<void> {
   await withClient(connectionString, async (client) => {
     const app = await client.query(
-      `UPDATE prisma_contract.marker SET core_hash = $1 WHERE space = 'app'`,
+      `UPDATE prisma.signatures SET core_hash = $1 WHERE space = 'app'`,
       [OLD_APP_HASH],
     );
     const extension =
-      extensionSpace.extensionMarker === 'exists'
+      extensionSpace.extensionSignature === 'exists'
         ? await client.query(
-            'UPDATE prisma_contract.marker SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
+            'UPDATE prisma.signatures SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
             [OLD_EXT_HASH, [extensionSpace.invariant], extensionSpace.id],
           )
         : await client.query(
-            `INSERT INTO prisma_contract.marker (space, core_hash, profile_hash, invariants)
+            `INSERT INTO prisma.signatures (space, core_hash, profile_hash, invariants)
              VALUES ($3, $1, $1, $2::text[])`,
             [OLD_EXT_HASH, [extensionSpace.invariant], extensionSpace.id],
           );
@@ -192,14 +201,14 @@ export async function ageMarkersOnPostgres(
   });
 }
 
-/** {@link ageMarkersOnPostgres} on SQLite, after a sign that refused the test extension's space. */
-export function ageMarkersOnSqlite(db: DatabaseSync): void {
+/** {@link ageSignaturesOnPostgres} on SQLite, after a sign that refused the test extension's space. */
+export function ageSignaturesOnSqlite(db: DatabaseSync): void {
   const app = db
-    .prepare(`UPDATE _prisma_marker SET core_hash = ? WHERE space = 'app'`)
+    .prepare(`UPDATE prisma_signatures SET core_hash = ? WHERE space = 'app'`)
     .run(OLD_APP_HASH);
   const extension = db
     .prepare(
-      `INSERT INTO _prisma_marker (space, core_hash, profile_hash, updated_at, invariants)
+      `INSERT INTO prisma_signatures (space, core_hash, profile_hash, signed_at, invariants)
        VALUES (?, ?, ?, ?, ?)`,
     )
     .run(
@@ -210,15 +219,6 @@ export function ageMarkersOnSqlite(db: DatabaseSync): void {
       JSON.stringify([TEST_BASELINE_INVARIANT_ID]),
     );
   expect([app.changes, extension.changes]).toEqual([1, 1]);
-}
-
-export async function createPgvectorSchema(connectionString: string): Promise<void> {
-  await withClient(connectionString, async (client) => {
-    await client.query(
-      'CREATE TABLE "user" (id integer NOT NULL, email text NOT NULL, PRIMARY KEY (id))',
-    );
-    await client.query('CREATE EXTENSION vector');
-  });
 }
 
 export async function createPostgresTables(connectionString: string): Promise<void> {

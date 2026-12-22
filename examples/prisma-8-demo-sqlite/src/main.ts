@@ -23,7 +23,7 @@
  *                                          count on quota violation.
  * - integer-representations [limit]        The two Post engagement counters side by side:
  *                                          `BigInt(as: number)` reads as a JS number, `BigInt` as a
- *                                          bigint. SQLite offers no `UnboundedInt`.
+ *                                          bigint. SQLite offers no `BigInt(storage: numeric)`.
  * - aggregate-precision                    count/sum/avg beside countBigInt/sumBigInt, including a
  *                                          bare sum() whose total passes 2^53 and raises rather
  *                                          than rounding. SQLite has no avgDecimal at all.
@@ -258,7 +258,7 @@ async function main() {
         console.log(`  impressionCount  ${describe(post.impressionCount)}`);
       }
       console.log(
-        '\nSQLite declares no UnboundedInt: it has no lossless unbounded integer storage,',
+        '\nSQLite declares no BigInt(storage: numeric): it has no lossless unbounded integer storage,',
       );
       console.log('so the type is simply not on offer. See examples/prisma-8-demo for all three.');
     } else if (cmd === 'aggregate-precision') {
@@ -309,7 +309,7 @@ async function main() {
     console.error('Error:', error);
     process.exitCode = 1;
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

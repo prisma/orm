@@ -57,7 +57,38 @@ describe('a schema that uses a model mixin', () => {
 
     expect(contract).toEqual(contractOf(inline));
     expect(
-      Object.keys(contract.domain.namespaces['__unbound__']?.models['User']?.fields ?? {}),
+      Object.keys(contract.domain.namespaces['unbound']?.models['User']?.fields ?? {}),
     ).toEqual(expect.arrayContaining(['createdAt', 'label']));
+  });
+});
+
+describe('a schema with a capabilities block', () => {
+  it('is refused, since a MongoDB contract lists no capabilities', () => {
+    const result = interpretMongoContract(
+      [
+        'capabilities {',
+        '  db.returning',
+        '}',
+        'model User {',
+        '  id ObjectId @id @map("_id")',
+        '}',
+      ].join('\n'),
+      { scalarTypes, defaultFunctionRegistry: new Map() },
+    );
+
+    expect(
+      (result.ok ? [] : result.failure.diagnostics).map(({ code, message, span }) => ({
+        code,
+        message,
+        line: span?.start.line,
+      })),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A MongoDB contract lists no capabilities, so a MongoDB schema has no capabilities block. Remove it.',
+        line: 1,
+      },
+    ]);
   });
 });

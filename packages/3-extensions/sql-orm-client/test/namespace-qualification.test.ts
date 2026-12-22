@@ -1,6 +1,9 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
-import type { Contract, ContractModelBase } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
+import {
+  type Contract,
+  type ContractModelBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlStorage as SqlStorageType } from '@internal/sql-contract/types';
 import { SqlStorage, type SqlStorageInput, StorageTable } from '@internal/sql-contract/types';
 import type { TableSource } from '@internal/sql-relational-core/ast';
@@ -40,7 +43,7 @@ const publicPostgresContract = {
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  capabilities: { returning: { enabled: true } },
+  requiredCapabilities: ['db.returning'],
   extensions: {},
   meta: {},
   storage: new SqlStorage({
@@ -129,7 +132,7 @@ describe('ORM namespace qualification', () => {
       targetFamily: 'sql',
       profileHash: 'test-profile',
       roots: {},
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
       storage: new SqlStorage({

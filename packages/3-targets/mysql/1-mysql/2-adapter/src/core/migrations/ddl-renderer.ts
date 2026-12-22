@@ -1,8 +1,7 @@
 import { checkSqlDefaultText } from '@internal/family-sql/control';
-import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
+import type { CodecLookupWithDescriptors, CodecRef } from '@internal/framework-components/codec';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import {
-  type CodecRef,
   type DdlColumn,
   type DdlTableConstraint,
   encodeLiteralDefault,

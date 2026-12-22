@@ -18,10 +18,10 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'1c73a5a88943362a9b01f6476e85fddc574031accb9ada12be61e9da24fe0fd8'>;
+  StorageHashBase<'94a6bcad4772f617973a4036d33377489fca953a408df7e045b3ba2fd8ada9ed'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -40,22 +40,22 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type AddressOutput = ValueObjectOutputTypes['__unbound__']['Address'];
-export type AddressInput = ValueObjectInputTypes['__unbound__']['Address'];
-export type CartItemOutput = ValueObjectOutputTypes['__unbound__']['CartItem'];
-export type CartItemInput = ValueObjectInputTypes['__unbound__']['CartItem'];
-export type ImageOutput = ValueObjectOutputTypes['__unbound__']['Image'];
-export type ImageInput = ValueObjectInputTypes['__unbound__']['Image'];
-export type InvoiceLineItemOutput = ValueObjectOutputTypes['__unbound__']['InvoiceLineItem'];
-export type InvoiceLineItemInput = ValueObjectInputTypes['__unbound__']['InvoiceLineItem'];
-export type OrderLineItemOutput = ValueObjectOutputTypes['__unbound__']['OrderLineItem'];
-export type OrderLineItemInput = ValueObjectInputTypes['__unbound__']['OrderLineItem'];
-export type PriceOutput = ValueObjectOutputTypes['__unbound__']['Price'];
-export type PriceInput = ValueObjectInputTypes['__unbound__']['Price'];
-export type StatusEntryOutput = ValueObjectOutputTypes['__unbound__']['StatusEntry'];
-export type StatusEntryInput = ValueObjectInputTypes['__unbound__']['StatusEntry'];
+export type AddressOutput = ValueObjectOutputTypes['unbound']['Address'];
+export type AddressInput = ValueObjectInputTypes['unbound']['Address'];
+export type CartItemOutput = ValueObjectOutputTypes['unbound']['CartItem'];
+export type CartItemInput = ValueObjectInputTypes['unbound']['CartItem'];
+export type ImageOutput = ValueObjectOutputTypes['unbound']['Image'];
+export type ImageInput = ValueObjectInputTypes['unbound']['Image'];
+export type InvoiceLineItemOutput = ValueObjectOutputTypes['unbound']['InvoiceLineItem'];
+export type InvoiceLineItemInput = ValueObjectInputTypes['unbound']['InvoiceLineItem'];
+export type OrderLineItemOutput = ValueObjectOutputTypes['unbound']['OrderLineItem'];
+export type OrderLineItemInput = ValueObjectInputTypes['unbound']['OrderLineItem'];
+export type PriceOutput = ValueObjectOutputTypes['unbound']['Price'];
+export type PriceInput = ValueObjectInputTypes['unbound']['Price'];
+export type StatusEntryOutput = ValueObjectOutputTypes['unbound']['StatusEntry'];
+export type StatusEntryInput = ValueObjectInputTypes['unbound']['StatusEntry'];
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Order: {
         readonly type: {
@@ -91,104 +91,104 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_AddToCartEvent = {
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
-    sessionId: FieldOutputTypes['__unbound__']['Event']['sessionId'];
-    timestamp: FieldOutputTypes['__unbound__']['Event']['timestamp'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
+    sessionId: FieldOutputTypes['unbound']['Event']['sessionId'];
+    timestamp: FieldOutputTypes['unbound']['Event']['timestamp'];
     type: 'add-to-cart';
-    userId: FieldOutputTypes['__unbound__']['Event']['userId'];
-    brand: FieldOutputTypes['__unbound__']['AddToCartEvent']['brand'];
-    productId: FieldOutputTypes['__unbound__']['AddToCartEvent']['productId'];
+    userId: FieldOutputTypes['unbound']['Event']['userId'];
+    brand: FieldOutputTypes['unbound']['AddToCartEvent']['brand'];
+    productId: FieldOutputTypes['unbound']['AddToCartEvent']['productId'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Cart = {
-    id: FieldOutputTypes['__unbound__']['Cart']['id'];
-    items: FieldOutputTypes['__unbound__']['Cart']['items'];
-    userId: FieldOutputTypes['__unbound__']['Cart']['userId'];
+    id: FieldOutputTypes['unbound']['Cart']['id'];
+    items: FieldOutputTypes['unbound']['Cart']['items'];
+    userId: FieldOutputTypes['unbound']['Cart']['userId'];
     user: unbound_User;
     readonly [RelationKeys]?: 'user';
   };
   export type unbound_Event = {
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
-    sessionId: FieldOutputTypes['__unbound__']['Event']['sessionId'];
-    timestamp: FieldOutputTypes['__unbound__']['Event']['timestamp'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
+    sessionId: FieldOutputTypes['unbound']['Event']['sessionId'];
+    timestamp: FieldOutputTypes['unbound']['Event']['timestamp'];
     type: 'add-to-cart' | 'search' | 'view-product';
-    userId: FieldOutputTypes['__unbound__']['Event']['userId'];
+    userId: FieldOutputTypes['unbound']['Event']['userId'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Invoice = {
-    id: FieldOutputTypes['__unbound__']['Invoice']['id'];
-    issuedAt: FieldOutputTypes['__unbound__']['Invoice']['issuedAt'];
-    items: FieldOutputTypes['__unbound__']['Invoice']['items'];
-    orderId: FieldOutputTypes['__unbound__']['Invoice']['orderId'];
-    subtotal: FieldOutputTypes['__unbound__']['Invoice']['subtotal'];
-    tax: FieldOutputTypes['__unbound__']['Invoice']['tax'];
-    total: FieldOutputTypes['__unbound__']['Invoice']['total'];
+    id: FieldOutputTypes['unbound']['Invoice']['id'];
+    issuedAt: FieldOutputTypes['unbound']['Invoice']['issuedAt'];
+    items: FieldOutputTypes['unbound']['Invoice']['items'];
+    orderId: FieldOutputTypes['unbound']['Invoice']['orderId'];
+    subtotal: FieldOutputTypes['unbound']['Invoice']['subtotal'];
+    tax: FieldOutputTypes['unbound']['Invoice']['tax'];
+    total: FieldOutputTypes['unbound']['Invoice']['total'];
     order: unbound_Order;
     readonly [RelationKeys]?: 'order';
   };
   export type unbound_Location = {
-    city: FieldOutputTypes['__unbound__']['Location']['city'];
-    country: FieldOutputTypes['__unbound__']['Location']['country'];
-    id: FieldOutputTypes['__unbound__']['Location']['id'];
-    name: FieldOutputTypes['__unbound__']['Location']['name'];
-    postalCode: FieldOutputTypes['__unbound__']['Location']['postalCode'];
-    streetAndNumber: FieldOutputTypes['__unbound__']['Location']['streetAndNumber'];
+    city: FieldOutputTypes['unbound']['Location']['city'];
+    country: FieldOutputTypes['unbound']['Location']['country'];
+    id: FieldOutputTypes['unbound']['Location']['id'];
+    name: FieldOutputTypes['unbound']['Location']['name'];
+    postalCode: FieldOutputTypes['unbound']['Location']['postalCode'];
+    streetAndNumber: FieldOutputTypes['unbound']['Location']['streetAndNumber'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Order = {
-    id: FieldOutputTypes['__unbound__']['Order']['id'];
-    items: FieldOutputTypes['__unbound__']['Order']['items'];
-    shippingAddress: FieldOutputTypes['__unbound__']['Order']['shippingAddress'];
-    statusHistory: FieldOutputTypes['__unbound__']['Order']['statusHistory'];
-    type: FieldOutputTypes['__unbound__']['Order']['type'];
-    userId: FieldOutputTypes['__unbound__']['Order']['userId'];
+    id: FieldOutputTypes['unbound']['Order']['id'];
+    items: FieldOutputTypes['unbound']['Order']['items'];
+    shippingAddress: FieldOutputTypes['unbound']['Order']['shippingAddress'];
+    statusHistory: FieldOutputTypes['unbound']['Order']['statusHistory'];
+    type: FieldOutputTypes['unbound']['Order']['type'];
+    userId: FieldOutputTypes['unbound']['Order']['userId'];
     invoices: unbound_Invoice[];
     user: unbound_User;
     readonly [RelationKeys]?: 'invoices' | 'user';
   };
   export type unbound_Product = {
-    articleType: FieldOutputTypes['__unbound__']['Product']['articleType'];
-    brand: FieldOutputTypes['__unbound__']['Product']['brand'];
-    code: FieldOutputTypes['__unbound__']['Product']['code'];
-    description: FieldOutputTypes['__unbound__']['Product']['description'];
-    embedding: FieldOutputTypes['__unbound__']['Product']['embedding'];
-    id: FieldOutputTypes['__unbound__']['Product']['id'];
-    image: FieldOutputTypes['__unbound__']['Product']['image'];
-    name: FieldOutputTypes['__unbound__']['Product']['name'];
-    price: FieldOutputTypes['__unbound__']['Product']['price'];
-    primaryCategory: FieldOutputTypes['__unbound__']['Product']['primaryCategory'];
-    status: FieldOutputTypes['__unbound__']['Product']['status'];
-    subCategory: FieldOutputTypes['__unbound__']['Product']['subCategory'];
+    articleType: FieldOutputTypes['unbound']['Product']['articleType'];
+    brand: FieldOutputTypes['unbound']['Product']['brand'];
+    code: FieldOutputTypes['unbound']['Product']['code'];
+    description: FieldOutputTypes['unbound']['Product']['description'];
+    embedding: FieldOutputTypes['unbound']['Product']['embedding'];
+    id: FieldOutputTypes['unbound']['Product']['id'];
+    image: FieldOutputTypes['unbound']['Product']['image'];
+    name: FieldOutputTypes['unbound']['Product']['name'];
+    price: FieldOutputTypes['unbound']['Product']['price'];
+    primaryCategory: FieldOutputTypes['unbound']['Product']['primaryCategory'];
+    status: FieldOutputTypes['unbound']['Product']['status'];
+    subCategory: FieldOutputTypes['unbound']['Product']['subCategory'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_SearchEvent = {
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
-    sessionId: FieldOutputTypes['__unbound__']['Event']['sessionId'];
-    timestamp: FieldOutputTypes['__unbound__']['Event']['timestamp'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
+    sessionId: FieldOutputTypes['unbound']['Event']['sessionId'];
+    timestamp: FieldOutputTypes['unbound']['Event']['timestamp'];
     type: 'search';
-    userId: FieldOutputTypes['__unbound__']['Event']['userId'];
-    query: FieldOutputTypes['__unbound__']['SearchEvent']['query'];
+    userId: FieldOutputTypes['unbound']['Event']['userId'];
+    query: FieldOutputTypes['unbound']['SearchEvent']['query'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_User = {
-    address: FieldOutputTypes['__unbound__']['User']['address'];
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    name: FieldOutputTypes['__unbound__']['User']['name'];
+    address: FieldOutputTypes['unbound']['User']['address'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    name: FieldOutputTypes['unbound']['User']['name'];
     carts: unbound_Cart[];
     orders: unbound_Order[];
     readonly [RelationKeys]?: 'carts' | 'orders';
   };
   export type unbound_ViewProductEvent = {
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
-    sessionId: FieldOutputTypes['__unbound__']['Event']['sessionId'];
-    timestamp: FieldOutputTypes['__unbound__']['Event']['timestamp'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
+    sessionId: FieldOutputTypes['unbound']['Event']['sessionId'];
+    timestamp: FieldOutputTypes['unbound']['Event']['timestamp'];
     type: 'view-product';
-    userId: FieldOutputTypes['__unbound__']['Event']['userId'];
-    brand: FieldOutputTypes['__unbound__']['ViewProductEvent']['brand'];
-    exitMethod: FieldOutputTypes['__unbound__']['ViewProductEvent']['exitMethod'];
-    productId: FieldOutputTypes['__unbound__']['ViewProductEvent']['productId'];
-    subCategory: FieldOutputTypes['__unbound__']['ViewProductEvent']['subCategory'];
+    userId: FieldOutputTypes['unbound']['Event']['userId'];
+    brand: FieldOutputTypes['unbound']['ViewProductEvent']['brand'];
+    exitMethod: FieldOutputTypes['unbound']['ViewProductEvent']['exitMethod'];
+    productId: FieldOutputTypes['unbound']['ViewProductEvent']['productId'];
+    subCategory: FieldOutputTypes['unbound']['ViewProductEvent']['subCategory'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_AnyEvent =
@@ -196,7 +196,7 @@ export namespace Models {
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     AddToCartEvent: Models.unbound_AddToCartEvent;
     Cart: Models.unbound_Cart;
     Event: Models.unbound_Event;
@@ -216,8 +216,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -285,18 +285,18 @@ type ContractBase = Omit<
             readonly events: {
               readonly indexes: readonly [
                 {
+                  readonly expireAfterSeconds: 7776000;
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'timestamp' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'timestamp_1';
+                },
+                {
                   readonly keys: readonly [
                     { readonly direction: 1; readonly field: 'userId' },
                     { readonly direction: -1; readonly field: 'timestamp' },
                   ];
                   readonly kind: 'mongo-index';
                   readonly name: 'userId_1_timestamp_-1';
-                },
-                {
-                  readonly expireAfterSeconds: 7776000;
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'timestamp' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'timestamp_1';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -362,15 +362,15 @@ type ContractBase = Omit<
             readonly invoices: {
               readonly indexes: readonly [
                 {
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'orderId_1';
-                },
-                {
                   readonly keys: readonly [{ readonly direction: -1; readonly field: 'issuedAt' }];
                   readonly kind: 'mongo-index';
                   readonly name: 'issuedAt_-1';
                   readonly sparse: true;
+                },
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'orderId_1';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -542,6 +542,21 @@ type ContractBase = Omit<
               readonly indexes: readonly [
                 {
                   readonly keys: readonly [
+                    { readonly direction: 1; readonly field: 'brand' },
+                    { readonly direction: 1; readonly field: 'subCategory' },
+                  ];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'brand_1_subCategory_1';
+                },
+                {
+                  readonly keys: readonly [
+                    { readonly direction: 'hashed'; readonly field: 'code' },
+                  ];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'code_hashed';
+                },
+                {
+                  readonly keys: readonly [
                     { readonly direction: 'text'; readonly field: 'name' },
                     { readonly direction: 'text'; readonly field: 'description' },
                   ];
@@ -551,26 +566,11 @@ type ContractBase = Omit<
                 },
                 {
                   readonly keys: readonly [
-                    { readonly direction: 1; readonly field: 'brand' },
-                    { readonly direction: 1; readonly field: 'subCategory' },
-                  ];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'brand_1_subCategory_1';
-                },
-                {
-                  readonly keys: readonly [
                     { readonly direction: 1; readonly field: 'primaryCategory' },
                     { readonly direction: 1; readonly field: 'articleType' },
                   ];
                   readonly kind: 'mongo-index';
                   readonly name: 'primaryCategory_1_articleType_1';
-                },
-                {
-                  readonly keys: readonly [
-                    { readonly direction: 'hashed'; readonly field: 'code' },
-                  ];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'code_hashed';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -714,7 +714,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Image';
                   };
@@ -728,7 +728,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Price';
                   };
@@ -782,7 +782,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Image';
                   };
@@ -796,7 +796,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Price';
                   };
@@ -842,26 +842,17 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly carts: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Cart' };
-    readonly events: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Event' };
-    readonly invoices: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Invoice';
-    };
-    readonly locations: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Location';
-    };
-    readonly orders: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Order' };
-    readonly products: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Product';
-    };
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly carts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Cart' };
+    readonly events: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
+    readonly invoices: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Invoice' };
+    readonly locations: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Location' };
+    readonly orders: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Order' };
+    readonly products: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Product' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly AddToCartEvent: {
             readonly fields: {
@@ -882,10 +873,7 @@ type ContractBase = Omit<
                 readonly productId: { readonly field: 'productId' };
               };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Event';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
           };
           readonly Cart: {
             readonly fields: {
@@ -898,7 +886,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'CartItem';
                 };
@@ -912,7 +900,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly user: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -969,15 +957,15 @@ type ContractBase = Omit<
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
               readonly 'add-to-cart': {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'AddToCartEvent';
               };
               readonly search: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'SearchEvent';
               };
               readonly 'view-product': {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'ViewProductEvent';
               };
             };
@@ -997,7 +985,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'InvoiceLineItem';
                 };
@@ -1023,7 +1011,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly order: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Order';
                 };
                 readonly cardinality: 'N:1';
@@ -1098,7 +1086,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'OrderLineItem';
                 };
@@ -1113,7 +1101,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'StatusEntry';
                 };
@@ -1131,7 +1119,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly invoices: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Invoice';
                 };
                 readonly cardinality: '1:N';
@@ -1142,7 +1130,7 @@ type ContractBase = Omit<
               };
               readonly user: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -1197,7 +1185,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Image';
                 };
@@ -1211,7 +1199,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Price';
                 };
@@ -1260,10 +1248,7 @@ type ContractBase = Omit<
               readonly collection: 'events';
               readonly fields: { readonly query: { readonly field: 'query' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Event';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
           };
           readonly User: {
             readonly fields: {
@@ -1272,7 +1257,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Address';
                 };
@@ -1293,7 +1278,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly carts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Cart';
                 };
                 readonly cardinality: '1:N';
@@ -1304,7 +1289,7 @@ type ContractBase = Omit<
               };
               readonly orders: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Order';
                 };
                 readonly cardinality: '1:N';
@@ -1353,10 +1338,7 @@ type ContractBase = Omit<
                 readonly subCategory: { readonly field: 'subCategory' };
               };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Event';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
           };
         };
         readonly enum: {
@@ -1390,7 +1372,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

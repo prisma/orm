@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "orders": {
       "model": "Order",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Order": {
             "fields": {
@@ -199,7 +199,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "orders": {
@@ -288,14 +288,14 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "96fd4bea8254db05228455df843c892dfe9edebe4b8da75dbc8a13fb6f81dc21"
+    "storageHash": "57609209acc317784c5460b8f8ec8b8f78079cdb4c22052338bcc4841742a36b"
   },
   "execution": {
-    "executionHash": "8deb7ec3cb9817982f0cb7af74d7d54b0d127c6ae0c4e6d47fcfc074b31c0d66",
+    "executionHash": "49b17a8997b247e62af7473a68657ce5afc00086da229149a6119a02b1a63c67",
     "mutations": {
       "defaults": [
         {
@@ -306,7 +306,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -317,7 +317,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtS",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -328,7 +328,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -339,7 +339,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtTime",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -350,7 +350,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtTimeT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -361,7 +361,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdOn",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -372,13 +372,13 @@
           "ref": {
             "entry": "orders",
             "field": "createdOnT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -130,7 +130,7 @@ function checkRule1(grid: readonly (readonly Cell[])[]): string[] {
  *
  * We identify back-arc lines as those placed in the "back-lane" columns
  * (geomLane > highest forward lane). A simpler approach: find all CellLines
- * where landingArrow === true (the back-arc landing marker) and trace their
+ * where landingArrow === true (the back-arc landing arrow) and trace their
  * lane/colour. But a more robust approach uses the arc's migrationHash from
  * the rowModel's rollback edges:
  *

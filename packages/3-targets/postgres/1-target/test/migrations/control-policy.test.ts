@@ -1,7 +1,11 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ControlPolicySubject, SuppressionRecord } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -60,7 +64,7 @@ function makeContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -220,5 +224,20 @@ describe('renderPostgresSuppression', () => {
 
     expect(conflict.summary.endsWith("but declared 'managed'")).toBe(true);
     expect(conflict.summary).not.toContain('table');
+  });
+
+  it('a declared policy equal to the effective one is not reported as a difference', () => {
+    const record: SuppressionRecord = {
+      subject: { ...enumSubject, explicitNodeControlPolicy: 'external' },
+      policy: 'external',
+      factoryName: 'createNativeEnumType',
+      createsNewObject: true,
+    };
+
+    const conflict = renderPostgresSuppression(record, contract);
+
+    expect(conflict.summary).toBe(
+      "control policy suppressed: native_enum \"sales.order_status\" — namespace 'sales' has effective control 'external'",
+    );
   });
 });

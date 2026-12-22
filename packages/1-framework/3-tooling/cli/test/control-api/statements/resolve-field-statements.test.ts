@@ -187,7 +187,7 @@ describe('resolveStatements, field renames', () => {
         resolve(['User.name:User.fullName'], origin, destination),
         UNRESOLVED,
         'field "fullName" already exists on the origin model "app.User"',
-        'If another field holds the name "fullName" in the origin and this change renames or removes it, make the change in two migrations: first change the contract so that field has its new name or is gone, and plan only that; then give "name" the name "fullName" and plan it with --rename User.name:User.fullName.',
+        'If another field holds the name "fullName" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run `{bin} contract emit`, and plan only that; then give "name" the name "fullName", run `{bin} contract emit` again, and plan it with --rename User.name:User.fullName.',
       );
     });
 
@@ -200,7 +200,7 @@ describe('resolveStatements, field renames', () => {
         resolve(['User.name:User.fullName'], origin, destination),
         UNRESOLVED,
         'field "name" still exists on the destination model "app.User"',
-        'If "name" in the destination is another field that takes the name, make the change in two migrations: first change the contract so that "name" is renamed to "fullName" and no field has the name "name", and plan it with --rename User.name:User.fullName; then add or rename the field that takes the name "name" and plan that.',
+        'If "name" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "name" is renamed to "fullName" and no field has the name "name", run `{bin} contract emit`, and plan it with --rename User.name:User.fullName; then add or rename the field that takes the name "name", run `{bin} contract emit` again, and plan that.',
       );
     });
 
@@ -279,15 +279,15 @@ describe('a field whose stored name holds a dot', () => {
   it('reads Model.a.b as the field "a.b" when no namespace is named "Model"', () => {
     const result = resolve(
       ['User.o.d:User.od'],
-      contractOf({ __unbound__: { models: { User: { fields: ['_id', 'o.d'] } } } }),
-      contractOf({ __unbound__: { models: { User: { fields: ['_id', 'od'] } } } }),
+      contractOf({ unbound: { models: { User: { fields: ['_id', 'o.d'] } } } }),
+      contractOf({ unbound: { models: { User: { fields: ['_id', 'od'] } } } }),
     );
     expect(expectValue(result)).toEqual([
       {
         kind: 'rename',
         entity: 'field',
-        from: { namespaceId: '__unbound__', model: 'User', field: 'o.d' },
-        to: { namespaceId: '__unbound__', model: 'User', field: 'od' },
+        from: { namespaceId: 'unbound', model: 'User', field: 'o.d' },
+        to: { namespaceId: 'unbound', model: 'User', field: 'od' },
       },
     ]);
   });

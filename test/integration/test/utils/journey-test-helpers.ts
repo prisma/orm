@@ -16,12 +16,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import {
-  issueOutcome,
-  type VerifyDatabaseSchemaResult,
-} from '@internal/framework-components/control';
+import { issueOutcome, type SchemaDiffIssue } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { EngineEvent, PresentedResult, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent, Envelope, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { isAbsolute, join } from 'pathe';
@@ -322,7 +319,7 @@ export interface RunCommandOptions {
  */
 export interface EngineCommandResult extends CommandResult {
   readonly events: readonly EngineEvent[];
-  readonly json: readonly StreamEvent[];
+  readonly envelope: Envelope | undefined;
   readonly presented: PresentedResult<unknown> | undefined;
 }
 
@@ -347,12 +344,17 @@ export async function runContractEmit(
   return runOnEngine(ctx, ['contract', 'emit', ...extraArgs], options);
 }
 
+/** Consents to replacing the `contract.prisma` a PSL journey starts with, which infer writes over. */
 export async function runContractInfer(
   ctx: JourneyContext,
   extraArgs: readonly string[] = [],
   options?: RunCommandOptions,
 ): Promise<EngineCommandResult> {
-  return runOnEngine(ctx, ['contract', 'infer', ...extraArgs], options);
+  return runOnEngine(
+    ctx,
+    ['contract', 'infer', '--confirm', 'contract.prisma', ...extraArgs],
+    options,
+  );
 }
 
 export async function runContractPrint(
@@ -517,20 +519,13 @@ const END_CONTRACT_JSON_IMPORT_RE =
 const MIGRATION_CLASS_HEADER_RE = /export default class M extends Migration(?:<[^>]*>)? \{/;
 
 /**
- * Planner scaffolds import the end contract from its `migrations/snapshots/<hex>/contract.json`
- * store entry as `endContract` and derive their from/to from it via the
- * `Migration` base. This helper rewrites the scaffold for the journey test's
- * runtime apply: it drops the raw-JSON import, deserializes the contract
- * (runtime SQL qualification needs a hydrated Postgres schema namespace with
- * `qualifyTable`), and wires a `db = sqlBuilder(...)` the filled-in dataTransform
- * closures use. The deserialized contract is bound back to `endContract`, so
- * the scaffold's `endContractJson = endContract` field still resolves (and
- * the base still derives `describe()` from its `storage.storageHash`).
+ * Planner scaffolds import the end contract JSON as `endContract` and expose a
+ * hydrated view on `this.endContract`. This helper leaves `endContract` and
+ * `this.dataTransform(this.endContract, ...)` untouched and injects only the
+ * `db = sqlBuilder(...)` setup the filled-in dataTransform closures use.
  */
 export function injectMigrationSqlDbSetup(scaffold: string): string {
-  const match = END_CONTRACT_JSON_IMPORT_RE.exec(scaffold);
-  const endContractSpecifier = match?.[1];
-  if (endContractSpecifier === undefined) {
+  if (!END_CONTRACT_JSON_IMPORT_RE.test(scaffold)) {
     throw new Error(
       'injectMigrationSqlDbSetup: scaffold does not contain the expected ' +
         '`import endContract from \'<specifier>\' with { type: "json" };` line — ' +
@@ -538,26 +533,21 @@ export function injectMigrationSqlDbSetup(scaffold: string): string {
     );
   }
   const block = [
-    `import endContractJson from '${endContractSpecifier}' with { type: 'json' };`,
     `import { PostgresContractSerializer } from '@internal/target-postgres/runtime';`,
     `import postgresAdapter from '@internal/adapter-postgres/runtime';`,
     `import { sql as sqlBuilder } from '@internal/sql-builder/runtime';`,
     `import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';`,
     `import postgresTarget from '@internal/target-postgres/runtime';`,
     '',
-    'const endContract = new PostgresContractSerializer().deserializeContract(endContractJson);',
-    '',
     'const db = sqlBuilder({',
     '  context: createExecutionContext({',
-    '    contract: endContract,',
+    '    contract: new PostgresContractSerializer().deserializeContract(endContract),',
     '    stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),',
     '  }),',
     '});',
     '',
   ].join('\n');
-  return scaffold
-    .replace(END_CONTRACT_JSON_IMPORT_RE, '')
-    .replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
+  return scaffold.replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
 }
 
 /**
@@ -622,52 +612,6 @@ export function runPrintedSelfEmit(message: string, packageDir: string): Command
   }
   const run = spawnSync(process.execPath, ['migration.ts'], { cwd: packageDir, encoding: 'utf-8' });
   return { exitCode: run.status ?? -1, stdout: run.stdout, stderr: run.stderr };
-}
-
-/**
- * Splits the body of a `return [ ... ]` operations list into its top-level entries, keeping each entry's source text.
- */
-function operationEntries(body: string): string[] {
-  const entries: string[] = [];
-  let depth = 0;
-  let quote: string | undefined;
-  let start = 0;
-  for (let i = 0; i < body.length; i++) {
-    const char = body[i]!;
-    if (quote !== undefined) {
-      if (char === '\\') i++;
-      else if (char === quote) quote = undefined;
-    } else if (char === "'" || char === '"' || char === '`') quote = char;
-    else if ('([{'.includes(char)) depth++;
-    else if (')]}'.includes(char)) depth--;
-    else if (char === ',' && depth === 0) {
-      entries.push(body.slice(start, i));
-      start = i + 1;
-    }
-  }
-  entries.push(body.slice(start));
-  return entries.map((entry) => entry.trim()).filter((entry) => entry !== '');
-}
-
-/**
- * Edits a MongoDB `migration.ts` as the advice to keep a dropped collection's documents says: `renameCollection(from, to)` becomes the first operation, imported with the others, and the drop of `from` and any create of `to` are deleted.
- */
-export function followRenameCollectionAdvice(source: string, from: string, to: string): string {
-  const operations = /(override get operations\(\) \{\s*return \[)([\s\S]*?)(\];\s*\})/;
-  const match = operations.exec(source);
-  if (match === null) throw new Error(`no operations list in:\n${source}`);
-  const isCall = (entry: string, factory: string, collection: string) =>
-    new RegExp(`^${factory}\\(\\s*['"]${collection}['"]`).test(entry);
-  const kept = operationEntries(match[2]!).filter(
-    (entry) => !isCall(entry, 'dropCollection', from) && !isCall(entry, 'createCollection', to),
-  );
-  const entries = [`renameCollection(${JSON.stringify(from)}, ${JSON.stringify(to)})`, ...kept];
-  return source
-    .replace(
-      operations,
-      (_all, open: string, _body, close: string) => `${open}${entries.join(', ')}${close}`,
-    )
-    .replace(/import \{/, 'import { renameCollection,');
 }
 
 /**
@@ -746,25 +690,23 @@ export async function runDbVerifyWithDb(
  * The `--json` document a step produced. A step run through the engine
  * carries it as the presented result when the handler presented; a step that
  * settled without presenting (a config or orchestration error) carries the
- * document in the terminal `result` frame's envelope — under `result` when
- * the command completed and under `error` when it did not.
+ * document in its envelope — under `result` when the command completed and
+ * under `error` when it did not.
  */
 export function parseJsonOutput<T = Record<string, unknown>>(result: EngineCommandResult): T {
   if (result.presented !== undefined) {
     return (result.presented.presentation.json ?? result.presented.data) as T;
   }
-  const terminal = result.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result') {
-    throw new Error(
-      `Step produced no terminal result frame (exit ${result.exitCode}):\n${result.stderr}`,
-    );
+  const envelope = result.envelope;
+  if (envelope === undefined) {
+    throw new Error(`Step produced no envelope (exit ${result.exitCode}):\n${result.stderr}`);
   }
-  return (terminal.envelope.ok ? terminal.envelope.result : terminal.envelope.error) as T;
+  return (envelope.ok ? envelope.result : envelope.error) as T;
 }
 
 /**
- * The document an engine-run step presented — what `--json` would print inside
- * the result frame — without going back through the frame stream.
+ * The document an engine-run step presented — what `--json` would print as the
+ * envelope's `result` — without parsing stdout.
  */
 export function engineDocument<T = Record<string, unknown>>(run: EngineCommandResult): T {
   const presented = run.presented;
@@ -788,11 +730,50 @@ export function engineDiagnosticCodes(run: EngineCommandResult): readonly string
   return presented.diagnostics.map((diagnostic) => diagnostic.code);
 }
 
+/** The findings an engine-run step carried on its envelope. Throws on a step that never presented a result. */
+export function engineDiagnostics(run: EngineCommandResult): readonly Diagnostic[] {
+  const presented = run.presented;
+  if (presented === undefined) {
+    throw new Error(`Step never presented a result (exit ${run.exitCode}):\n${run.stderr}`);
+  }
+  return presented.diagnostics;
+}
+
 /** A schema issue as the journeys assert it: where it is, what kind of node, and whether it is missing, extra or different. */
 export interface ExpectedVerifyIssue {
   readonly path: readonly string[];
   readonly nodeKind: string;
   readonly outcome: ReturnType<typeof issueOutcome>;
+}
+
+/** A schema issue in a `db verify --json` result. */
+export type DbVerifyIssueJson = Omit<SchemaDiffIssue, 'explanation'>;
+
+/** The `--json` result of `db verify`. */
+export interface DbVerifyJson {
+  readonly mode: 'full' | 'signature-only' | 'schema-only';
+  readonly outcome: 'match' | 'signature-mismatch' | 'schema-drift';
+  readonly contract: { readonly storageHash: string; readonly profileHash?: string };
+  readonly target: { readonly familyId: string; readonly id: string };
+  readonly signature?: {
+    readonly storageHash?: string;
+    readonly profileHash?: string;
+  };
+  readonly schemaVerification: 'performed' | 'skipped';
+  readonly strict?: boolean;
+  readonly spaces?: readonly {
+    readonly spaceId: string;
+    readonly issues: readonly DbVerifyIssueJson[];
+    readonly warnings: readonly DbVerifyIssueJson[];
+  }[];
+  readonly unclaimed?: readonly string[];
+  readonly missingCodecs?: readonly string[];
+  readonly codecCoverageSkipped?: boolean;
+}
+
+/** Every schema issue a `db verify --json` run reported, across its contract spaces. */
+export function dbVerifyIssues(run: EngineCommandResult): readonly DbVerifyIssueJson[] {
+  return (parseJsonOutput<DbVerifyJson>(run).spaces ?? []).flatMap((space) => space.issues);
 }
 
 /**
@@ -804,21 +785,24 @@ export async function expectStrictVerifyIssues(
   expectedIssues: readonly ExpectedVerifyIssue[] = [],
 ): Promise<void> {
   const result = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  const document = engineDocument<VerifyDatabaseSchemaResult>(result);
+  const document = engineDocument<DbVerifyJson>(result);
+  const spaces = document.spaces ?? [];
   expect(
     {
-      ok: document.ok,
-      strict: document.meta?.strict,
-      issues: document.schema.issues.map((issue) => ({
-        path: issue.path,
-        nodeKind: (issue.expected ?? issue.actual)?.nodeKind,
-        outcome: issueOutcome(issue),
-      })),
-      warnings: document.schema.warnings?.issues ?? [],
+      outcome: document.outcome,
+      strict: document.strict,
+      issues: spaces.flatMap((space) =>
+        space.issues.map((issue) => ({
+          path: issue.path,
+          nodeKind: (issue.expected ?? issue.actual)?.nodeKind,
+          outcome: issueOutcome(issue),
+        })),
+      ),
+      warnings: spaces.flatMap((space) => space.warnings),
     },
     `${subject}: db verify --schema-only --strict\n${stripAnsi(result.stderr)}`,
   ).toEqual({
-    ok: expectedIssues.length === 0,
+    outcome: expectedIssues.length === 0 ? 'match' : 'schema-drift',
     strict: true,
     issues: expectedIssues,
     warnings: [],
@@ -827,35 +811,40 @@ export async function expectStrictVerifyIssues(
 
 export { EMPTY_CONTRACT_HASH };
 
+/** A migration in a `migration status --json` result. `from` is absent for a baseline; `status` when the migration is on neither side of the path. */
 export interface MigrationStatusMigrationJson {
-  readonly status: 'applied' | 'pending' | null;
-  readonly name: string;
-  readonly hash: string;
-  readonly fromContract: string | null;
-  readonly toContract: string;
+  readonly dirName: string;
+  readonly migrationHash: string;
+  readonly from?: string;
+  readonly to: string;
+  readonly createdAt: string;
+  readonly providedInvariants: readonly string[];
+  readonly operationCount: number;
+  readonly refs: readonly string[];
+  readonly status?: 'applied' | 'pending';
 }
 
+export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
+
+export type MigrationStatusOrigin = 'signed' | 'unsigned' | 'signature-not-in-graph';
+
 export interface MigrationStatusSpaceJson {
-  readonly space: string;
-  readonly currentContract: string | null;
+  readonly spaceId: string;
+  readonly origin: MigrationStatusOrigin;
+  readonly state: MigrationStatusState;
+  readonly currentContract?: string;
   readonly targetContract: string;
   readonly migrations: readonly MigrationStatusMigrationJson[];
 }
 
-export interface MigrationStatusDiagnosticJson {
-  readonly code: string;
-  readonly message: string;
-  readonly severity?: string;
-  readonly hints?: readonly string[];
-  readonly ref?: string;
-  readonly invariants?: readonly string[];
-}
-
+/** The `--json` result of `migration status`. Its findings are the envelope's diagnostics: read them with {@link engineDiagnostics}. */
 export interface MigrationStatusJson {
-  readonly ok: true;
   readonly spaces: readonly MigrationStatusSpaceJson[];
-  readonly summary: string;
-  readonly diagnostics?: readonly MigrationStatusDiagnosticJson[];
+  readonly policyDifferences?: readonly {
+    readonly setting: string;
+    readonly declared: string | readonly string[];
+    readonly inForce: string | readonly string[];
+  }[];
 }
 
 export function readEmittedContractStorageHash(ctx: JourneyContext): string {
@@ -867,15 +856,15 @@ export function readEmittedContractStorageHash(ctx: JourneyContext): string {
 
 /**
  * The primary error an errored engine run settled with. An errored run
- * presents nothing, so its envelope is read from the terminal stream frame
- * rather than from a presented document.
+ * presents nothing, so its error is read from the envelope rather than from
+ * a presented document.
  */
 export function engineError(result: EngineCommandResult): Diagnostic | undefined {
-  const terminal = result.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = result.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.envelope.error;
+  return envelope.error;
 }
 
 export function parseMigrationStatusJson(result: EngineCommandResult): MigrationStatusJson {
@@ -886,7 +875,7 @@ export function migrationStatusAppSpace(
   json: MigrationStatusJson,
   spaceId = 'app',
 ): MigrationStatusSpaceJson {
-  const space = json.spaces.find((entry) => entry.space === spaceId);
+  const space = json.spaces.find((entry) => entry.spaceId === spaceId);
   if (space === undefined) {
     throw new Error(`status JSON has no space ${spaceId}`);
   }
@@ -901,7 +890,7 @@ export function migrationStatusAppSpace(
  * Path of the app subspace's migrations directory under the journey
  * test root (`migrations/app/`).
  */
-function appMigrationsDir(ctx: JourneyContext): string {
+export function appMigrationsDir(ctx: JourneyContext): string {
   return join(ctx.testDir, ctx.migrationsDir ?? 'migrations', 'app');
 }
 
@@ -1000,8 +989,7 @@ export async function sql(
 }
 
 /**
- * Adds pgvector to a journey project's config, as a user declaring an
- * extension would.
+ * Adds the pgvector package to a journey project's config, as a user who wants its types would.
  *
  * Lives here rather than in the test that uses it because it edits the config
  * this module wrote, by matching the import line the fixture template carries.

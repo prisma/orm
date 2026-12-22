@@ -1,6 +1,6 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import mongoControlDriver from '@internal/driver-mongo/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -21,6 +21,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,
@@ -48,6 +49,7 @@ describe('Migration authoring round-trip (factory → serialize → deserialize 
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {

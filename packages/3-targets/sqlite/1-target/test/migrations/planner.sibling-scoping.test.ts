@@ -7,14 +7,19 @@
  * No sibling-name list, no keep-predicate: ownership lives in the aggregate.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type {
   SchemaEntityCoordinate,
   SchemaOwnership,
 } from '@internal/framework-components/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { coordinateKey, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coordinateKey } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -58,7 +63,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

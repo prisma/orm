@@ -7,7 +7,7 @@ import type {
 import { readRef } from '@internal/migration-tools/refs';
 import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
-import type { MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Block, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
@@ -64,7 +64,7 @@ export async function projectDir(options: { readonly contract?: boolean } = {}):
     await mkdir(join(dir, 'output'), { recursive: true });
     await writeFile(
       join(dir, 'output', 'contract.json'),
-      JSON.stringify({ storage: { storageHash: HASH_A }, target: 'postgres' }),
+      JSON.stringify({ formatVersion: 1, storage: { storageHash: HASH_A }, target: 'postgres' }),
       'utf-8',
     );
     await writeFile(join(dir, 'output', 'contract.d.ts'), EMITTED_CONTRACT_DTS, 'utf-8');
@@ -143,6 +143,36 @@ export const DRIFTED: VerifyDatabaseSchemaResult = {
   timings: { total: 1 },
 };
 
+export const OLDER_THAN_SUPPORTED =
+  'This release of Prisma requires PostgreSQL 15 or later. This database runs PostgreSQL 14.10. Upgrade the database to PostgreSQL 15 or later.';
+
+export const DATABASE_NOT_PROVIDED: SchemaDiffIssue = blindCast<
+  SchemaDiffIssue,
+  'The renderer reads the path, which side is present and the explanation'
+>({
+  path: ['requiredCapabilities'],
+  expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
+  explanation: {
+    text: OLDER_THAN_SUPPORTED,
+    cause: 'database-capabilities-not-provided',
+    notProvided: {
+      database: 'PostgreSQL',
+      findings: [{ kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 }],
+    },
+  },
+});
+
+export const NOT_PROVIDED: VerifyDatabaseSchemaResult = {
+  ok: false,
+  code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+  summary: OLDER_THAN_SUPPORTED,
+  contract: { storageHash: HASH_A },
+  target: { expected: 'postgres' },
+  schema: { issues: [DATABASE_NOT_PROVIDED] },
+  meta: { strict: false },
+  timings: { total: 1 },
+};
+
 export function schemaResult(
   overrides: Partial<VerifyDatabaseSchemaResult> = {},
 ): VerifyDatabaseSchemaResult {
@@ -178,12 +208,16 @@ export function conflictSpace(space: string, storageHash: string): DbSignSpaceOu
   };
 }
 
-export function failedSpace(space: string, storageHash: string): DbSignSpaceOutcome {
+export function failedSpace(
+  space: string,
+  storageHash: string,
+  schema: VerifyDatabaseSchemaResult = DRIFTED,
+): DbSignSpaceOutcome {
   return {
     space,
     status: 'failed',
     contract: { storageHash, profileHash: PROFILE_HASH },
-    schema: DRIFTED,
+    schema,
   };
 }
 
@@ -196,24 +230,63 @@ export function resetMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.renderContractDts.mockReset().mockResolvedValue(ok({ contractDts: RENDERED_CONTRACT_DTS }));
-  mocks.dbSign
-    .mockReset()
-    .mockImplementation(async (input: DbSignInput) =>
-      ok({ spaces: [signedSpace('app', input.contract.storage.storageHash)] }),
-    );
+  mocks.dbSign.mockReset().mockImplementation(async (input: DbSignInput) =>
+    ok({
+      changePolicy: ['migrate', 'reconcile'],
+      spaces: [signedSpace('app', input.contract.storage.storageHash)],
+    }),
+  );
 }
 
+/** The findings of a run: on a run that left a space unsigned, those the error carries. */
 export function diagnosticsOf(run: {
   readonly presented: PresentedResult<unknown> | undefined;
+  readonly envelope?: Envelope | undefined;
 }): readonly Diagnostic[] {
-  return run.presented?.diagnostics ?? [];
+  return run.presented?.diagnostics ?? run.envelope?.diagnostics ?? [];
 }
 
-export function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
-      )
-    : undefined;
+/** The one-line outcome of a run: the error's summary when a space was left unsigned, else the line after the spaces. */
+export function signSummaryOf(run: {
+  readonly presented?: { readonly presentation: { readonly human: readonly Block[] } } | undefined;
+  readonly envelope?: Envelope | undefined;
+}): string | undefined {
+  if (run.envelope?.ok === false) return run.envelope.error.summary;
+  const block = run.presented?.presentation.human[2];
+  return block?.kind === 'summary' && typeof block.text === 'string' ? block.text : undefined;
+}
+
+/** The error of a run that left a space unsigned, with how every space ended in its `meta`. */
+export function notSignedErrorOf(run: { readonly envelope: Envelope | undefined }) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
+    throw new Error('db sign did not fail');
+  }
+  return {
+    exitCode: envelope.exitCode,
+    code: envelope.error.code,
+    meta: envelope.error.meta,
+  };
+}
+
+/** How `MIGRATION.SIGN_SPACES_NOT_SIGNED` lists a space {@link conflictSpace} built. */
+export function conflictSpaceResult(spaceId: string, storageHash: string) {
+  return {
+    spaceId,
+    outcome: 'conflict',
+    contract: { storageHash, profileHash: PROFILE_HASH },
+    reason: 'storageHash',
+    expected: { storageHash: HASH_PREVIOUS, profileHash: PROFILE_HASH },
+    found: { storageHash: HASH_MOVED, profileHash: PROFILE_HASH },
+  };
+}
+
+/** How the `--json` result reports a space {@link signedSpace} built. */
+export function signedSpaceResult(spaceId: string, storageHash: string) {
+  return {
+    spaceId,
+    outcome: 'updated',
+    contract: { storageHash, profileHash: PROFILE_HASH },
+    previous: { storageHash: HASH_PREVIOUS, profileHash: PROFILE_HASH },
+  };
 }

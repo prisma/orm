@@ -12,11 +12,10 @@
  */
 
 import type { Contract } from '@internal/contract/types';
-import { coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { coreHash, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { namingOfLiveName, parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -131,7 +130,7 @@ function buildContractWith(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -183,7 +182,7 @@ function schemaWith(
       (name) => new PostgresRoleSchemaNode({ name, namespaceId: UNBOUND_NAMESPACE_ID }),
     ),
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -192,7 +191,7 @@ const emptySchema = new PostgresDatabaseSchemaNode({
   namespaces: {},
   roles: [],
   existingSchemas: ['public'],
-  pgVersion: 'unknown',
+  serverVersionNumber: undefined,
 });
 const DB_UPDATE_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'] as const,
@@ -464,12 +463,16 @@ describe('RLS planner roles produce zero ops (AC-6)', () => {
 
   it('a missing declared role is now surfaced as a controlPolicySuppressedCall warning', async () => {
     const result = await plan(buildContractWith([], ['app_user']), schemaWith([]));
-    expect(result.warnings?.some((w) => w.kind === 'controlPolicySuppressedCall')).toBe(true);
+    expect(
+      result.warnings?.some((w) => w.kind === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY'),
+    ).toBe(true);
   });
 
   it('an extra live role is now surfaced as a controlPolicySuppressedCall warning', async () => {
     const result = await plan(buildContractWith([]), schemaWith([], { roleNames: ['legacy'] }));
-    expect(result.warnings?.some((w) => w.kind === 'controlPolicySuppressedCall')).toBe(true);
+    expect(
+      result.warnings?.some((w) => w.kind === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY'),
+    ).toBe(true);
   });
 });
 

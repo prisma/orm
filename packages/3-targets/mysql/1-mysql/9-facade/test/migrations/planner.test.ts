@@ -2,7 +2,7 @@ import type { ResolvedMigrationStatement } from '@internal/framework-components/
 import mysql from '@internal/target-mysql/control';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '../../src/exports/contract-builder';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
 import { contractWithNickname } from './contracts';
 import { ADDITIVE, createPlanner, EVERY_CLASS, executedSql, planFrom } from './planner-harness';
@@ -11,22 +11,27 @@ function accountWith(
   email: 'String' | 'Int' | 'optional String' | 'String with default' | 'no email',
   extra?: 'required nickname',
 ) {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      Account: model('Account', {
-        fields: {
-          id: field.column(type.Int()).id(),
-          ...(email === 'String' ? { email: field.column(type.String()) } : {}),
-          ...(email === 'Int' ? { email: field.column(type.Int()) } : {}),
-          ...(email === 'optional String' ? { email: field.column(type.String()).optional() } : {}),
-          ...(email === 'String with default'
-            ? { email: field.column(type.String()).default('none') }
-            : {}),
-          ...(extra === 'required nickname' ? { nickname: field.column(type.String()) } : {}),
-        },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+    ({ field, model, type }) => ({
+      models: {
+        Account: model('Account', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            ...(email === 'String' ? { email: field.column(type.String()) } : {}),
+            ...(email === 'Int' ? { email: field.column(type.Int()) } : {}),
+            ...(email === 'optional String'
+              ? { email: field.column(type.String()).optional() }
+              : {}),
+            ...(email === 'String with default'
+              ? { email: field.column(type.String()).default('none') }
+              : {}),
+            ...(extra === 'required nickname' ? { nickname: field.column(type.String()) } : {}),
+          },
+        }),
+      },
+    }),
+  );
 }
 
 function conflictsOf(result: ReturnType<typeof planFrom>) {
@@ -101,7 +106,7 @@ describe('the MySQL planner', () => {
       dataLoss: [
         {
           operationIndex: 0,
-          subject: { kind: 'field', namespaceId: '__unbound__', model: 'User', field: 'nickname' },
+          subject: { kind: 'field', namespaceId: 'unbound', model: 'User', field: 'nickname' },
           loss: 'drop',
           label: 'Drop column nickname on User',
         },
@@ -121,7 +126,7 @@ describe('the MySQL planner', () => {
       ),
     ).toEqual([
       {
-        kind: 'missingButNonAdditive',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary:
           'Operation "Drop column nickname on User" requires class "destructive", but policy allows only: additive, widening',
       },
@@ -133,14 +138,18 @@ describe('the MySQL planner', () => {
       'a type change',
       accountWith('String'),
       accountWith('Int'),
-      { kind: 'typeMismatch', change: "Changing a column's type", at: 'Account.email' },
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        change: "Changing a column's type",
+        at: 'Account.email',
+      },
     ],
     [
       'a nullability change',
       accountWith('String'),
       accountWith('optional String'),
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: "Changing a column's nullability",
         at: 'Account.email',
       },
@@ -150,7 +159,7 @@ describe('the MySQL planner', () => {
       accountWith('String'),
       accountWith('String with default'),
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: "Changing a column's default",
         at: 'Account',
       },
@@ -160,7 +169,7 @@ describe('the MySQL planner', () => {
       accountWith('String'),
       accountWith('String', 'required nickname'),
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: 'Adding a required column without a default',
         at: 'Account.nickname',
       },
@@ -190,7 +199,7 @@ describe('the MySQL planner', () => {
     });
     expect(conflictsOf(result)).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'A rename statement is not yet supported by the migration planner',
       },
     ]);

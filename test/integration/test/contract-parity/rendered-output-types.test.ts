@@ -6,7 +6,6 @@ import type {
   ParameterizedOutputTypesFunction,
 } from '@internal/contract/types';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import type { ParameterizedOutputTypesForTypeParams as PgvectorOutputTypes } from '@internal/extension-pgvector/codec-types';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisPack from '@internal/extension-postgis/pack';
@@ -58,6 +57,8 @@ const stacks: Readonly<Record<'Postgres and its extensions' | 'SQLite', StackCla
       'pg/geometry@1': 'Geometry<Srid> is the same type for every SRID.',
       'pg/interval@1':
         'An interval reads as its months, days and microseconds whatever its precision.',
+      'pg/numeric-bignumber@1':
+        'A numeric column read as a BigNumber is a BigNumber whatever its precision and scale.',
       'pg/interval-string@1':
         'An interval read as a string is an ISO 8601 duration whatever its precision.',
       'pg/time-temporal@1': temporalPrecision,
@@ -91,7 +92,7 @@ function parameterizedCodecs(descriptors: Iterable<Descriptor>): readonly Descri
   return Array.from(descriptors).filter((descriptor) => descriptor.isParameterized);
 }
 
-const postgresExtensions = [pgvectorPack, postgisPack, paradedbPack, arktypeJsonPack];
+const postgresExtensions = [pgvectorPack, postgisPack, arktypeJsonPack];
 const postgresRegistry = assemblePostgresCodecRegistryWithBuiltins(
   postgresExtensions,
   assembleDataTypes([postgresPack, ...postgresExtensions]).lookup,

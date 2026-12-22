@@ -6,8 +6,6 @@ import arktypeJsonControl from '@internal/extension-arktype-json/control';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
 import citextControl from '@internal/extension-citext/control';
 import citextPack from '@internal/extension-citext/pack';
-import paradedbControl from '@internal/extension-paradedb/control';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisControl from '@internal/extension-postgis/control';
@@ -41,7 +39,6 @@ const [slugidDefaultsPack] = slugidExtensions;
 const extensionPacks: ReadonlyMap<string, ExtensionPack> = new Map<string, ExtensionPack>([
   ['arktype-json', { control: arktypeJsonControl, packRef: arktypeJsonPack }],
   ['citext', { control: citextControl, packRef: citextPack }],
-  ['paradedb', { control: paradedbControl, packRef: paradedbPack }],
   ['pgvector', { control: pgvectorControl, packRef: pgvectorPack }],
   ['postgis', { control: postgisControl, packRef: postgisPack }],
   ['supabase', { control: supabasePack, packRef: supabasePack }],
@@ -125,22 +122,23 @@ function compositionFor(contract: Contract<SqlStorage>): Composition {
 const serializer = new PostgresContractSerializer();
 
 /**
- * The contract as `contract emit` writes it, without `capabilities` and
- * `extensions`: both are written from the composed stack, not from the source,
+ * The contract as `contract emit` writes it, without `capabilities`,
+ * `extensions` and `profileHash`: the first two are written from the composed
+ * stack, not from the source, and `profileHash` is the hash of `capabilities`,
  * so the printed file has no say over them.
  */
 function comparable(contract: Contract<SqlStorage>): unknown {
   const {
-    capabilities: _capabilities,
+    requiredCapabilities: _capabilities,
     extensions: _extensions,
+    profileHash: _profileHash,
     ...rest
   } = canonicalizeContractToObject(contract, {
     serializeContract: (value) =>
       serializer.serializeContract(
         blindCast<Contract<SqlStorage>, 'this test canonicalizes Postgres contracts only'>(value),
       ),
-    shouldPreserveEmpty: serializer.shouldPreserveEmpty,
-    sortStorage: serializer.sortStorage,
+    normalizeStorage: serializer.normalizeStorage,
   });
   return rest;
 }
@@ -161,7 +159,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'examples/supabase/src/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   // Prisma 7 `@ignore`, `@@ignore` and `Unsupported(...)` keep storage that no field or model maps, which Prisma 8 PSL cannot write until TML-3469.
@@ -277,21 +275,28 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'packages/3-extensions/supabase/test/fixtures/example-app/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   [
     'packages/3-extensions/supabase/test/fixtures/no-policy/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   [
     'packages/3-extensions/supabase/test/fixtures/renamed-policy/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
+    },
+  ],
+  [
+    'packages/3-extensions/supabase/test/fixtures/variant-relation/contract.json',
+    {
+      reason: 'in contract space "supabase"',
+      meta: { model: 'Bug', field: 'owner', spaceId: 'supabase' },
     },
   ],
   [
@@ -305,7 +310,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'packages/3-targets/postgres/1-target/test/fixtures/snapshot-read-shapes/codec-instance.json',
     {
       reason: 'has no model stored in it',
-      meta: { namespaceId: '__unbound__', table: 'embeddings' },
+      meta: { namespaceId: 'unbound', table: 'embeddings' },
     },
   ],
   [
@@ -397,7 +402,7 @@ function registeredDatabaseTypes(file: string): readonly string[] {
   return typeof types === 'object' && types !== null ? Object.keys(types).sort() : [];
 }
 
-/** The contracts print refuses only because they register database types in `storage.types`: an extension's contract space, written in TypeScript. */
+/** Contracts print would refuse because they register database types in `storage.types`, which only a contract written in TypeScript can do. */
 const registeringDatabaseTypes = contracts.filter(
   (file) => !expectedRefusals.has(file) && registeredDatabaseTypes(file).length > 0,
 );
@@ -407,12 +412,8 @@ describe('every Postgres contract in the repo prints as PSL that reads back as t
     expect(contracts.length).toBeGreaterThan(200);
   });
 
-  it('skips only the contract spaces of citext, pgvector and PostGIS, which register database types', () => {
-    expect(registeringDatabaseTypes).toEqual([
-      'packages/3-extensions/citext/src/contract.json',
-      'packages/3-extensions/pgvector/src/contract.json',
-      'packages/3-extensions/postgis/src/contract.json',
-    ]);
+  it('finds no contract that registers database types', () => {
+    expect(registeringDatabaseTypes).toEqual([]);
   });
 
   it.each(contracts)('%s', async (file) => {
@@ -435,9 +436,7 @@ describe('every Postgres contract in the repo prints as PSL that reads back as t
       );
       return;
     }
-    const refusal = registeringDatabaseTypes.includes(file)
-      ? { reason: 'registers the database types', meta: { types: registeredDatabaseTypes(file) } }
-      : expectedRefusals.get(file);
+    const refusal = expectedRefusals.get(file);
     if (refusal !== undefined) {
       expect(() => printContract(contract, composition.stack)).toThrow(
         expect.objectContaining({

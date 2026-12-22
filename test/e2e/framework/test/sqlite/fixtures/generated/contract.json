@@ -1,37 +1,37 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53",
+  "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
     "comments": {
       "model": "Comment",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "items": {
       "model": "Item",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "profiles": {
       "model": "Profile",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "typed_rows": {
       "model": "TypedRow",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Comment": {
             "fields": {
@@ -70,7 +70,7 @@
                   "column": "post_id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "comments"
             }
           },
@@ -111,7 +111,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "items"
             }
           },
@@ -160,7 +160,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "comments": {
@@ -175,7 +175,7 @@
                 },
                 "to": {
                   "model": "Comment",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -194,7 +194,7 @@
                   "column": "views"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "posts"
             }
           },
@@ -235,7 +235,7 @@
                   "column": "user_id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "profiles"
             }
           },
@@ -296,7 +296,7 @@
                   "column": "metadata"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "typed_rows"
             }
           },
@@ -344,7 +344,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "profile": {
@@ -360,7 +360,7 @@
                 },
                 "to": {
                   "model": "Profile",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -379,7 +379,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "users"
             }
           }
@@ -389,7 +389,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "comments": {
@@ -586,25 +586,21 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "348cfda3e550656d13ba752be2b612bafe9c9ec57529992a4fcdc49e543ff2f2"
+    "storageHash": "c211b2b8f9b53fce36f9fbb6f5ee10c50fea39ab44a0c2112f24aa93c90cc5ec"
   },
-  "capabilities": {
-    "sql": {
-      "foreignKeys": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables",
+    "db.returning"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

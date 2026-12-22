@@ -11,7 +11,7 @@ export type { ParentToSenderPayload, TelemetryEvent } from '../payload';
 export type { CommanderOptionShape, CommanderResultShape, SanitisedCommand } from '../sanitize';
 export { sanitizeCommanderResult } from '../sanitize';
 export type { RunTelemetryInputs, TelemetryRunOutcome } from '../spawn';
-export { runTelemetry, senderModuleUrl } from '../spawn';
+export { runTelemetry } from '../spawn';
 export type { UserConfig } from '../user-config';
 export {
   ensureInstallationId,

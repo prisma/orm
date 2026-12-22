@@ -4,9 +4,8 @@
  * when it has only the new one, left to the storage diff when it has neither, and refused when it
  * has both.
  */
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from './fixtures/runner-fixtures';
@@ -20,8 +19,8 @@ describe('SQLite db update, a stored name that changes', {
 }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {
@@ -89,7 +88,7 @@ describe('SQLite db update, a stored name that changes', {
 
       expect(result.kind === 'failure' && result.conflicts).toEqual([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: 'Cannot rename table "users" to "app_users": the database has both tables',
           why: 'The table of model "User" changes from "users" to "app_users", and the database has both table "users" and table "app_users". One of two things happened, and each has its own fix. If the rename was half done by hand, or something created table "app_users" before db update ran, table "users" holds the rows of model "User": move into table "users" the rows of table "app_users" that it does not already hold, and where both tables hold a row with the same key, keep the version you want in table "users"; then drop table "app_users", and run again. If table "users" was renamed to "app_users" by hand and the name "users" then used for another table, table "app_users" holds the rows of model "User": drop table "users", and run again; to keep the rows of that other table, first move them into a table the contract has, since db update drops every table the contract does not have.',
           location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'users' },
@@ -200,7 +199,7 @@ describe('SQLite db update, a stored name that changes', {
 
       expect(result.kind === 'failure' && result.conflicts).toEqual([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename column "users"."email" to "email_address": the database has both columns',
           why: 'The column of field "User.email" changes from "email" to "email_address", and table "users" in the database has both column "email" and column "email_address". One of two things happened, and each has its own fix. If the rename was half done by hand, or something created column "email_address" before db update ran, column "email" holds the values of field "User.email": copy into column "email" the value of column "email_address" in each row where column "email_address" holds one and column "email" holds none, and where both hold a value, keep the one you want in column "email"; then drop column "email_address", and run again. If column "email" was renamed to "email_address" by hand and the name "email" then used for another column, column "email_address" holds the values of field "User.email": drop column "email", and run again; to keep the values of that other column, first move them into a column the contract has, since db update drops every column the contract does not have.',

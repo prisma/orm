@@ -4,7 +4,8 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema } from '@internal/psl-parser/test';
-import { defineIndexTypes, indexTypeRegistryOf } from '@internal/sql-contract/index-types';
+import { indexTypeRegistryOf } from '@internal/sql-contract/family-wiring';
+import { defineIndexTypes, type IndexTypeEntry } from '@internal/sql-contract/index-types';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import {
   describeUnsupportedSqlAttribute,
@@ -12,7 +13,6 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
-import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {
   postgresAuthoringEntityTypes,
@@ -73,7 +73,6 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   return withSeedDiagnostics(
@@ -82,7 +81,7 @@ function interpret(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresTargetDescriptorMeta,
       createNamespace: postgresCreateNamespace,
     }),
@@ -100,6 +99,12 @@ model Widgets {
 `;
 }
 
+function validatorAccepts(validator: IndexTypeEntry['options'], value: unknown): boolean {
+  const result = validator['~standard'].validate(value);
+  if (result instanceof Promise) throw new Error('expected a synchronous validator');
+  return result.issues === undefined;
+}
+
 describe('postgresIndexTypes', () => {
   const accessMethods = ['btree', 'hash', 'gin', 'gist', 'spgist', 'brin'];
 
@@ -109,9 +114,14 @@ describe('postgresIndexTypes', () => {
 
   it('accepts an arbitrary options object for every access method', () => {
     for (const entry of postgresIndexTypes.entries.filter((e) => accessMethods.includes(e.type))) {
-      const result = entry.options({ anything: 'goes' });
-      expect(result instanceof type.errors).toBe(false);
+      expect(validatorAccepts(entry.options, { anything: 'goes' })).toBe(true);
     }
+  });
+
+  it('registers btree as the only type with a column order', () => {
+    expect(
+      postgresIndexTypes.entries.filter((entry) => entry.ordered === true).map((e) => e.type),
+    ).toEqual(['btree']);
   });
 
   it('creates a fullText index as a gin index', () => {
@@ -141,8 +151,7 @@ describe('postgresIndexTypes', () => {
 
 describe('fullText options', () => {
   const fullText = postgresIndexTypes.entries.find((entry) => entry.type === 'fullText')!;
-  const accepts = (options: Record<string, unknown>) =>
-    !(fullText.options(options) instanceof type.errors);
+  const accepts = (options: Record<string, unknown>) => validatorAccepts(fullText.options, options);
 
   it('accepts weight groups and a language', () => {
     expect(accepts({ weightGroups: [['title', 'subtitle'], ['body']], language: 'english' })).toBe(
@@ -184,6 +193,34 @@ describe('contract build registers postgres index types end-to-end', () => {
     if (!result.ok) return;
     const ns = result.value.storage.namespaces['public'] as PostgresSchema;
     expect(ns.table['Widgets']?.indexes.map((idx) => idx.type)).toEqual(['hash']);
+  });
+
+  it('accepts sort(...) on @@index(..., type: "btree")', () => {
+    const result = interpret(`
+model Widgets {
+  id   Int @id
+  code Int
+  @@index([sort(code, Desc)], type: "btree")
+}
+`);
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses sort(...) on @@index(..., type: "gin"), which has no column order', () => {
+    expect(() =>
+      interpret(`
+model Widgets {
+  id   Int @id
+  code Int
+  @@index([sort(code, Desc)], type: "gin")
+}
+`),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message: expect.stringMatching(/of type "gin" orders the column "code"/),
+      }),
+    );
   });
 
   it('still rejects a bogus, unregistered index type — registering real methods does not disable the check', () => {

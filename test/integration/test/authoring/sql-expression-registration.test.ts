@@ -1,18 +1,14 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import arktypeJsonControl from '@internal/extension-arktype-json/control';
-import paradedbControl from '@internal/extension-paradedb/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import postgisControl from '@internal/extension-postgis/control';
 import supabasePack from '@internal/extension-supabase/pack';
 import sql from '@internal/family-sql/control';
 import type { DataType } from '@internal/framework-components/codec';
 import { type ControlStack, createControlStack } from '@internal/framework-components/control';
-import {
-  SQL_EXPRESSION_DATA_TYPE_ID,
-  sqlExpressionAuthoringEntry,
-  sqlExpressionDataType,
-} from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_DATA_TYPE_ID } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionAuthoringEntry, sqlExpressionDataType } from '@internal/sql-contract/test';
 import postgres from '@internal/target-postgres/control';
 import sqlite from '@internal/target-sqlite/control';
 import { describe, expect, it } from 'vitest';
@@ -29,15 +25,9 @@ describe.each([
         family: sql,
         target: postgres,
         adapter: postgresAdapter,
-        extensions: [
-          arktypeJsonControl,
-          paradedbControl,
-          pgvectorControl,
-          postgisControl,
-          supabasePack,
-        ],
+        extensions: [arktypeJsonControl, pgvectorControl, postgisControl, supabasePack],
       }),
-    ['arktype-json', 'paradedb', 'pgvector', 'postgis', 'supabase'],
+    ['arktype-json', 'pgvector', 'postgis', 'supabase'],
   ],
   ['SQLite', () => createControlStack({ family: sql, target: sqlite, adapter: sqliteAdapter }), []],
 ])('the assembled %s stack', (_name, assemble, extensionIds) => {

@@ -48,8 +48,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   user: {
@@ -90,8 +90,9 @@ describe('emitter integration', () => {
       expect(result.contractDts).toContain('LaneCodecTypes');
 
       const contractJson = JSON.parse(result.contractJson);
+      expect(Object.keys(contractJson)[0]).toBe('formatVersion');
       expect(contractJson).toMatchObject({
-        schemaVersion: '1',
+        formatVersion: 1,
         targetFamily: 'sql',
         target: 'postgres',
         profileHash: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -99,8 +100,8 @@ describe('emitter integration', () => {
         storage: {
           storageHash: result.storageHash,
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   user: expect.anything(),
@@ -134,8 +135,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   user: {
@@ -203,7 +204,7 @@ describe('emitter integration', () => {
                 valueSet: {
                   plane: 'domain',
                   entityKind: 'enum',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityName: 'Priority',
                 },
                 many: false,
@@ -229,8 +230,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   post: {
@@ -254,7 +255,7 @@ describe('emitter integration', () => {
       const enumResolvingSpi = createMockSpi({
         resolveStorageValueSet: (_modelName, fieldName, _model, contract) => {
           if (fieldName !== 'priority') return undefined;
-          const domainEnum = contract.domain.namespaces['__unbound__']?.enum?.['Priority'];
+          const domainEnum = contract.domain.namespaces['unbound']?.enum?.['Priority'];
           return domainEnum
             ? { encodedValues: domainEnum.members.map((m) => m.value), codecId: domainEnum.codecId }
             : undefined;
@@ -301,8 +302,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: { table: {} },
             },
           },
@@ -346,8 +347,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: { table: {} },
             },
           },
@@ -385,8 +386,8 @@ describe('emitter integration', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: { table: {} },
             },
           },
@@ -413,8 +414,8 @@ describe('emitter integration', () => {
         models: {},
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: { table: {} },
             },
           },
@@ -443,7 +444,7 @@ describe('declarations follow the canonical JSON', () => {
           id: { nullable: false, many: false, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
         },
         relations: {},
-        storage: { namespaceId: '__unbound__', table: name.toLowerCase(), namespace: 'public' },
+        storage: { namespaceId: 'unbound', table: name.toLowerCase(), namespace: 'public' },
       };
     }
     return createTestContract({ models });

@@ -134,7 +134,7 @@ fixtures/db-verify/
   prisma.config.ts                    # Basic config
   prisma.config.with-db.ts           # Config with database
   prisma.config.no-driver.ts         # Config missing driver
-  prisma.config.no-verify.ts         # Config missing verify.readMarkerSql
+  prisma.config.no-verify.ts         # Config missing verify.readSignatureSql
 ```
 
 **Using placeholders:**

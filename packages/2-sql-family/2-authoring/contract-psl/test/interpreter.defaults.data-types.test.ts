@@ -1,5 +1,5 @@
 import { createDataTypeLookup, dataType } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureTypeLookups } from './fixture-codec-descriptors';
@@ -40,7 +40,7 @@ function interpret(
     dataTypes: { entries: dataTypes, lookup, dataTypeOfCodec: () => undefined },
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    capabilities: { sql: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     codecLookup,
   });
@@ -378,12 +378,12 @@ describe('the codec lookup the column was resolved from', () => {
               factory: () => () => ({
                 ...intDescriptor.factory(undefined)({ name: id }),
                 fromDataTypeValue: () => {
-                  throw new InternalError('a codec broke an invariant');
+                  throw new InvariantError('a codec broke an invariant');
                 },
               }),
             }
           : postgresCodecLookup.descriptorFor(id),
     };
-    expect(() => interpret(model('  count Int @default(1)'), brokenLookup)).toThrow(InternalError);
+    expect(() => interpret(model('  count Int @default(1)'), brokenLookup)).toThrow(InvariantError);
   });
 });

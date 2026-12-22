@@ -1,7 +1,12 @@
-import postgresAdapterDescriptor, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   CodecControlHooks,
   SqlMigrationPlanOperation,
@@ -9,13 +14,11 @@ import type {
 } from '@internal/family-sql/control';
 import {
   contractToSchemaIR as contractToSchemaIRImpl,
-  detectDestructiveChanges,
   sqlTypeLookupsOf,
 } from '@internal/family-sql/control';
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   SqlStorage,
   type SqlStorageInput,
@@ -24,10 +27,10 @@ import {
 } from '@internal/sql-contract/types';
 import { SqlForeignKeyIR } from '@internal/sql-schema-ir/types';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { resolveDdlSchemaForNamespaceStorage } from '@internal/target-postgres/schema-ir-annotations';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -102,7 +105,7 @@ function createTestContract(
         : new SqlStorage({ ...storage, storageHash: storageHashValue }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     ...overrides,
@@ -183,7 +186,7 @@ function contractToSchemaIR(
     },
     roles: [],
     existingSchemas: [],
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -517,111 +520,6 @@ describe('planner — additive scenarios', () => {
   });
 });
 
-describe('detectDestructiveChanges', () => {
-  it('rejects column removal with conflict', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            email: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-            name: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            email: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.kind).toBe('columnRemoved');
-    expect(conflicts[0]!.summary).toContain('name');
-  });
-
-  it('rejects table removal with conflict', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-        post: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.kind).toBe('tableRemoved');
-    expect(conflicts[0]!.summary).toContain('post');
-  });
-
-  it('rejects multiple destructive changes with all conflicts', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            name: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-        post: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(2);
-    const kinds = conflicts.map((c) => c.kind);
-    expect(kinds).toContain('columnRemoved');
-    expect(kinds).toContain('tableRemoved');
-  });
-});
-
 describe('planner — type and nullability change behavior', () => {
   it('rejects type change (text → int4) as non-additive conflict', () => {
     const from: SqlStorageInput = {
@@ -862,7 +760,7 @@ function createDemoContract(
     storage: new SqlStorage({ ...storage, storageHash: storageHashValue }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: { pgvector: {} },
     meta: {},
     ...overrides,
@@ -933,7 +831,7 @@ describe('incremental migration with full contract surface (enums, FKs)', () => 
     )) as SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
     const opIds = ops.map((op) => op.id);
 
-    expect(opIds).toEqual(['column.__unbound__.user.name']);
+    expect(opIds).toEqual(['column.unbound.user.name']);
     expect(opIds.filter((id) => id.startsWith('type.'))).toHaveLength(0);
   });
 

@@ -17,11 +17,12 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it, vi } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** The one aggregate these plan-shape cases invoke; every other pair stays undeclared and is rejected. */
 const emptyAggregateRegistry = {
@@ -58,9 +59,10 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: {
+    ...booleanCodecDescriptors,
     descriptorFor: (codecId: string) => (registeredCodecIds.has(codecId) ? {} : undefined),
   },
-  queryOperations: { entries: () => ({}) },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
@@ -80,7 +82,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    requiredCapabilities: [],
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -170,17 +172,18 @@ describe('select', () => {
     expect(ast.projection.map((item) => item.codec)).toEqual([{ codecId: 'pg/bool@1' }]);
   });
 
-  it('a computed projection whose codec id the stack does not register carries no codec', () => {
+  it('a computed projection whose codec id the stack does not register is refused', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => undefined },
+        codecDescriptors: { ...booleanCodecDescriptors, descriptorFor: () => undefined },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
     });
-    const ast = getAst(d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1)));
-    expect(ast.projection.map((item) => item.codec)).toEqual([undefined]);
+    expect(() => d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING' }),
+    );
   });
 
   it('a computed projection whose codec needs type parameters carries no codec', () => {
@@ -194,7 +197,10 @@ describe('select', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => ({ paramsSchema: requiresTypeName }) },
+        codecDescriptors: {
+          ...booleanCodecDescriptors,
+          descriptorFor: () => ({ paramsSchema: requiresTypeName }),
+        },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
@@ -317,8 +323,23 @@ describe('joins', () => {
       fns.eq(f.users.id, f.posts.user_id),
     );
     expect(() => joined.select('id' as never)).toThrow(
-      expect.objectContaining({ code: 'ORM.COLUMN_UNKNOWN' }),
+      expect.objectContaining({ code: 'ORM.COLUMN_AMBIGUOUS' }),
     );
+  });
+
+  it('a column name three joined tables have is not a top-level field', () => {
+    const d = db();
+    const joined = d.public.users
+      .innerJoin(d.public.posts, (f, fns) => fns.eq(f.users.id, f.posts.user_id))
+      .innerJoin(d.public.profiles, (f, fns) => fns.eq(f.users.id, f.profiles.user_id));
+    expect(() => joined.select('id' as never)).toThrow(
+      expect.objectContaining({ code: 'ORM.COLUMN_AMBIGUOUS' }),
+    );
+    const ast = getAst(joined.select((f) => ({ id: f.profiles.id, email: f.email })));
+    expect(ast.projection.map((item) => item.expr)).toEqual([
+      ColumnRef.of('profiles', 'id'),
+      ColumnRef.of('users', 'email'),
+    ]);
   });
 
   it('top-level fields from the nullable side of an outer join stay qualified', () => {
@@ -364,6 +385,19 @@ describe('self-join via as()', () => {
     expect((ast.from as TableSource).alias).toBe('u1');
     expect(ast.joins).toHaveLength(1);
     expect((ast.joins![0]!.source as TableSource).alias).toBe('u2');
+  });
+
+  it('a column name three aliases share is not a top-level field', () => {
+    const d = db();
+    const joined = d.public.users
+      .as('u1')
+      .innerJoin(d.public.users.as('u2'), (f, fns) => fns.eq(f.u1.id, f.u2.id))
+      .innerJoin(d.public.users.as('u3'), (f, fns) => fns.eq(f.u1.id, f.u3.id));
+    expect(() => joined.select('email' as never)).toThrow(
+      expect.objectContaining({ code: 'ORM.COLUMN_AMBIGUOUS' }),
+    );
+    const ast = getAst(joined.select((f) => ({ email: f.u3.email })));
+    expect(ast.projection.map((item) => item.expr)).toEqual([ColumnRef.of('u3', 'email')]);
   });
 });
 
@@ -522,7 +556,7 @@ describe('distinct', () => {
       distinctOn(s: string): void;
     };
     expect(() => query.distinctOn('id')).toThrow(
-      'distinctOn() requires capability postgres.distinctOn',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 });
@@ -547,6 +581,28 @@ describe('lateral joins', () => {
     expect((ast.joins![0]!.source as DerivedTableSource).alias).toBe('recent_posts');
   });
 
+  it('inside a lateral subquery, a name the parent tables also have needs its table', () => {
+    const d = db();
+    const fields: object[] = [];
+    d.public.users
+      .innerJoin(d.public.posts, (f, fns) => fns.eq(f.users.id, f.posts.user_id))
+      .lateralJoin('profile', (lateral) =>
+        lateral
+          .from(d.public.profiles)
+          .select('bio')
+          .where((f, fns) => {
+            fields.push(f);
+            return fns.eq(f.profiles.user_id, f.users.id);
+          }),
+      );
+    expect(fields).toHaveLength(1);
+    const [f] = fields;
+    expect(Reflect.get(f ?? {}, 'bio')).toBeDefined();
+    expect(() => Reflect.get(f ?? {}, 'id')).toThrow(
+      expect.objectContaining({ code: 'ORM.COLUMN_AMBIGUOUS' }),
+    );
+  });
+
   it('lateralJoin throws without capability', () => {
     const d = dbNoCapabilities();
     const users = d.public.users as unknown as { lateralJoin(alias: string, fn: unknown): void };
@@ -556,7 +612,47 @@ describe('lateral joins', () => {
         (lateral: { from(t: unknown): { select(...args: string[]): unknown } }) =>
           lateral.from(d.public.posts).select('id'),
       ),
-    ).toThrow('lateralJoin() requires capability sql.lateral');
+    ).toThrow(
+      '`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`',
+    );
+  });
+
+  it('outerFullJoin throws without capability', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    expect(() => users.outerFullJoin(d.public.posts, () => undefined)).toThrow(
+      '`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`',
+    );
+  });
+
+  it('outerFullJoin after another join throws without capability', () => {
+    const d = dbNoCapabilities();
+    const joined = d.public.users.innerJoin(d.public.posts, (f, fns) =>
+      fns.eq(f.users.id, f.posts.user_id),
+    ) as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    expect(() => joined.outerFullJoin(d.public.profiles, () => undefined)).toThrow(
+      '`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`',
+    );
+  });
+
+  it('outerRightJoin throws without capability', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as {
+      outerRightJoin(other: unknown, on: unknown): void;
+    };
+    expect(() => users.outerRightJoin(d.public.posts, () => undefined)).toThrow(
+      '`outerRightJoin()` is unavailable: your contract declares no dependency on `db.rightJoin`',
+    );
+  });
+
+  it('outerRightJoin after another join throws without capability', () => {
+    const d = dbNoCapabilities();
+    const joined = d.public.users.innerJoin(d.public.posts, (f, fns) =>
+      fns.eq(f.users.id, f.posts.user_id),
+    ) as unknown as { outerRightJoin(other: unknown, on: unknown): void };
+    expect(() => joined.outerRightJoin(d.public.profiles, () => undefined)).toThrow(
+      '`outerRightJoin()` is unavailable: your contract declares no dependency on `db.rightJoin`',
+    );
   });
 });
 

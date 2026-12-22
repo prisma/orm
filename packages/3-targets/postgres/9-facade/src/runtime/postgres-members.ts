@@ -4,6 +4,8 @@ import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
   orm as ormBuilder,
   type PreparedFrom,
@@ -15,8 +17,10 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
+  InteractiveTransactionsListed,
   ParamsFromDeclaration,
   Runtime,
   SqlExecutionStackWithDriver,
@@ -25,6 +29,7 @@ import type {
 } from '@internal/sql-runtime';
 import {
   activitySource,
+  assertInteractiveTransactionsListed,
   delegatingActivitySource,
   delegatingRuntime,
   withTransaction,
@@ -38,14 +43,15 @@ import type { PostgresTargetId } from './postgres-target-id';
 
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = ReturnType<typeof ormBuilder<TContract, TCollections>>;
 
 /** The query members of a Postgres client, which its transactions and Supabase's role-bound clients offer with the same types. */
 export interface PostgresQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: Db<TContract>;
@@ -55,7 +61,7 @@ export interface PostgresQueryMembers<
 
 export interface PostgresTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends TransactionContext,
     PostgresQueryMembers<TContract, TCollections> {
   readonly enums: NamespacedEnums<TContract>;
@@ -67,7 +73,7 @@ export interface PostgresTransactionContext<
 
 export interface PostgresQueryMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -82,7 +88,7 @@ export interface PostgresQueryMembersOptions<
  */
 export function buildPostgresQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: PostgresQueryMembersOptions<TContract, TCollections>,
   txCtx: TransactionContext,
@@ -108,6 +114,7 @@ export function buildPostgresQueryMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 
@@ -118,15 +125,23 @@ export interface PostgresStaticMembers<TContract extends Contract<SqlStorage>>
 
 export interface PostgresRuntimeBoundMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract> {
   readonly orm: OrmClient<TContract, TCollections>;
-  runtime(): Runtime;
+  runtime(): ClientRuntime;
   transaction<R>(
-    fn: (tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+    fn: PostgresTransactionCallback<TContract, TCollections, R>,
     options?: PostgresTransactionOptions,
   ): Promise<R>;
 }
+
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
+export type PostgresTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+  R,
+> = ((tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
+  InteractiveTransactionsListed<TContract>;
 
 export interface PostgresLifecycleMembers {
   close(): Promise<void>;
@@ -135,7 +150,7 @@ export interface PostgresLifecycleMembers {
 
 export interface PostgresRuntimeBoundMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -152,7 +167,7 @@ export interface PostgresRuntimeBoundMembersOptions<
 
 export function buildPostgresRuntimeBoundMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: PostgresRuntimeBoundMembersOptions<TContract, TCollections>,
 ): PostgresRuntimeBoundMembers<TContract, TCollections> & RuntimeScope {
@@ -221,6 +236,7 @@ export function buildPostgresRuntimeBoundMembers<
       fn: (tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>,
       localOptions?: PostgresTransactionOptions,
     ): Promise<R> {
+      assertInteractiveTransactionsListed(context.contract);
       const local = validateTransactionOptions(localOptions);
       const isolationLevel =
         local?.isolationLevel !== undefined

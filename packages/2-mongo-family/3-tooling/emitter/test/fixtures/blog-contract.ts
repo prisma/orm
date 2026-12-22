@@ -113,8 +113,8 @@ export const blogContract = createMongoContract({
   storage: {
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           collection: {
             users: {},

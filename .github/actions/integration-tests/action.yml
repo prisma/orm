@@ -11,9 +11,12 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/setup
+      with:
+        vitest-cache: 'true'
+        vitest-cache-scope: integration-${{ inputs.shard }}
     - name: Install dependencies
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: pnpm install --frozen-lockfile --ignore-scripts
     - uses: ./.github/actions/mongod-binary
     - name: Build
       shell: bash
@@ -21,6 +24,7 @@ runs:
     - name: Run Integration tests
       shell: bash
       env:
+        PRISMA_SKIP_PRETEST_BUILD: '1'
         SHARD: ${{ inputs.shard }}
       run: pnpm test:integration --shard="$SHARD"
     - name: Check working tree is clean

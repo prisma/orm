@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { storageHashHex } from '@internal/framework-components/control';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import { join, resolve } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -62,10 +62,10 @@ const fixtureConfigSource = [
  * so this helper extracts it.
  */
 function extractDryRunOpsSection(stdout: string): string {
-  const marker = '--- ops.json ---\n';
-  const idx = stdout.indexOf(marker);
+  const separator = '--- ops.json ---\n';
+  const idx = stdout.indexOf(separator);
   if (idx < 0) return stdout;
-  return stdout.slice(idx + marker.length);
+  return stdout.slice(idx + separator.length);
 }
 
 describe('migration file E2E', () => {

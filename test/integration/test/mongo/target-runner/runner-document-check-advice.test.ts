@@ -70,7 +70,7 @@ describe('MongoMigrationRunner, --backfill advice in a collection several root m
         advice: true,
         rowsWithoutValue: [
           {
-            field: { kind: 'field', namespaceId: '__unbound__', model: 'Bug', field: 'severity' },
+            field: { kind: 'field', namespaceId: 'unbound', model: 'Bug', field: 'severity' },
             reason: 'newField',
             rows: 1,
             operationIndex: 0,
@@ -201,11 +201,11 @@ describe("MongoMigrationRunner, --backfill advice for a model's first discrimina
           'To give "type" values you choose, plan the change with --backfill Task.type, as the steps to take describe.',
           'The update you write for --backfill Task.type can also set "severity" in the documents it gives value "bug", such as { $set: { type: "bug", severity: <value> } }.',
           'Or keep "severity" optional until a later change, which can make it required with --backfill Bug.severity.',
-          'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "tasks", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). Under db migrate you can instead apply the validator over them: set checkDocuments to false on this operation in that migration.ts, run the file with node, and run db migrate again. db update writes no migration.ts, so there fix the documents first. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+          'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "tasks", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
         ].join(' '),
         rowsWithoutValue: [
           {
-            field: { kind: 'field', namespaceId: '__unbound__', model: 'Task', field: 'type' },
+            field: { kind: 'field', namespaceId: 'unbound', model: 'Task', field: 'type' },
             reason: 'newField',
             rows: 1,
             operationIndex: 0,

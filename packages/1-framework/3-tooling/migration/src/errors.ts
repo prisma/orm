@@ -6,12 +6,19 @@ import {
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
   type DeclaredDatabasePoliciesIssue,
+  isPrismaContractSpace,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, dirname, relative } from 'pathe';
+import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
+import type { UnsatisfiedInvariants } from './migration-graph';
+
+const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
 /**
  * Build the canonical "re-emit this package" remediation hint.
@@ -84,6 +91,18 @@ export function errorDirectoryExists(dir: string): MigrationToolsError {
   });
 }
 
+export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsError {
+  return new MigrationToolsError(
+    'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
+    `No shebang for the runtime "${runtime}"`,
+    {
+      why: `A migration file can start with a shebang for node or bun, and "${runtime}" is none of them.`,
+      fix: 'Pass "node" or "bun", or the runtime detectScaffoldRuntime() returns.',
+      meta: { runtime },
+    },
+  );
+}
+
 export function errorMissingFile(file: string, dir: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.FILE_MISSING', `Missing ${file}`, {
     why: `Expected "${file}" in "${dir}" but the file does not exist.`,
@@ -149,7 +168,7 @@ export function errorSpaceHeadRefMissing(spaceId: string): MigrationToolsError {
     `Contract space "${spaceId}" has no head ref; its contract cannot be resolved from the snapshot store without one.`,
     {
       why: `Contract space "${spaceId}" declares no refs/head.json, so there is no hash to resolve its contract against the snapshot store.`,
-      fix: "Re-emit the contract-space migrations and head-ref artifacts (the extension's contract-space build), or restore refs/head.json from version control.",
+      fix: "In an application, run `prisma contract emit` without `--output-path`, which writes each installed extension's refs/head.json again. In an extension package, re-run its contract-space build. Or restore refs/head.json from version control.",
       meta: { spaceId },
     },
   );
@@ -205,10 +224,68 @@ export function errorDescriptorHeadHashMismatch(args: {
     'MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH',
     "Extension descriptor's headRef.hash does not match its contractJson",
     {
-      why: `Extension "${extensionId}" publishes a \`contractSpace\` whose \`headRef.hash\` (${headRefHash}) does not match the canonical hash recomputed from \`contractSpace.contractJson\` (${recomputedHash}). This means the extension descriptor was published with stale \`headRef.hash\` — typically because the contract was bumped without rerunning the extension's emit pipeline.`,
-      fix: 'Re-run the extension authoring pipeline so `contractJson.storage.storageHash` and `headRef.hash` agree, then republish the extension. If you are the extension author and you intentionally bumped `contractJson`, recompute and update `headRef.hash` (and refresh any on-disk migration metadata that derives from it).',
+      why: `The extension "${extensionId}" names its contract by the hash ${headRefHash}, but this release of Prisma computes ${recomputedHash} for it. The extension was most likely built for an earlier release of Prisma 8, whose hash rules differ; otherwise its contract changed without its build running again.`,
+      fix: `In an application, upgrade "${extensionId}" to its version for this release of Prisma, as the app upgrade instructions say (${APP_UPGRADE_GUIDES_URL}); if there is none, ask its author to publish one. Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (${EXTENSION_UPGRADE_GUIDES_URL}), or, if it was built for this release, runs its build again, and publishes a new version.`,
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'In an application, upgrade the extension to its version for this release, as the app upgrade instructions say',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        {
+          kind: 'open-url',
+          label:
+            "If you are the extension's author, follow the extension upgrade instructions, which rewrite every contract hash, and publish a new version",
+          url: EXTENSION_UPGRADE_GUIDES_URL,
+        },
+      ],
       meta: { extensionId, recomputedHash, headRefHash },
     },
+  );
+}
+
+function unreachableAdvice(
+  reason: string,
+  recorded: string,
+  headRefHash: string,
+  prismaRecords: boolean,
+): { readonly why: string; readonly fix: string } {
+  const theyRecord = prismaRecords ? 'They also record' : 'The row also records';
+  const theirLedger = prismaRecords ? 'Their ledger' : "The space's ledger";
+  switch (reason) {
+    case 'laterMajor':
+      return {
+        why: `${recorded} ${theyRecord} an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+      };
+    case 'unknownContract':
+      return {
+        why: `${recorded} ${theirLedger} never recorded ${headRefHash}, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+      };
+    default:
+      throw new InvariantError(`An installed space is unreachable for the reason "${reason}".`);
+  }
+}
+
+export function errorInstalledSpaceUnreachable(args: {
+  readonly spaceId: string;
+  readonly signatureHash: string;
+  readonly headRefHash: string;
+  readonly reason: Extract<InstalledSpacePosition, { readonly kind: 'unreachable' }>['reason'];
+}): MigrationToolsError {
+  const { spaceId, signatureHash, headRefHash, reason } = args;
+  const prismaRecords = isPrismaContractSpace(spaceId);
+  const records = prismaRecords
+    ? 'The records Prisma keeps for itself in this database are'
+    : `The database records contract space "${spaceId}"`;
+  const recorded = `${records} at contract ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
+  const { why, fix } = unreachableAdvice(reason, recorded, headRefHash, prismaRecords);
+  return new MigrationToolsError(
+    'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
+    `${prismaRecords ? 'The records Prisma keeps for itself in this database are' : `The database's contract space "${spaceId}" is`} at a contract the installed Prisma does not know`,
+    { why, fix, meta: { spaceId, signature: { storageHash: signatureHash }, headRefHash, reason } },
   );
 }
 
@@ -235,7 +312,7 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
         dir,
         'and either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
       ),
-      meta: { dirName, hash },
+      meta: { dirName, storageHash: hash },
     },
   );
 }
@@ -256,7 +333,7 @@ function alternatives(values: readonly string[], conjunction: 'or' | 'and' = 'or
 }
 
 const REF_FILE_SHAPE =
-  'Make the ref file valid JSON of the form { "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.';
+  'Make the ref file valid JSON of the form { "formatVersion": 1, "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.';
 
 type DatabasePoliciesKey = (typeof DATABASE_POLICIES_KEYS)[number];
 type DataProtectionKey = (typeof DATA_PROTECTION_KEYS)[number];
@@ -312,7 +389,7 @@ export function errorInvalidRefName(refName: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_NAME', 'Invalid ref name', {
     why: `Ref name "${refName}" is invalid. Names must be lowercase alphanumeric with hyphens or forward slashes (no "." or ".." segments).`,
     fix: `Use a valid ref name (e.g., "staging", "envs/production").`,
-    meta: { refName },
+    meta: { ref: { name: refName } },
   });
 }
 
@@ -361,7 +438,7 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'MIGRATION.DUPLICATE_INVARIANT_IN_EDGE',
     'Duplicate invariantId on a single migration',
     {
-      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The marker stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
+      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
       fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
       meta: { invariantId },
     },
@@ -416,68 +493,203 @@ export interface NoInvariantPathStructuralEdge {
   readonly invariants: readonly string[];
 }
 
-/** The extension space a `NO_INVARIANT_PATH` is about, and the advice for it, which only the caller can write. */
-export interface NoInvariantPathExtensionSpace {
-  readonly spaceId: string;
-  readonly why: string;
-  readonly fix: string;
-  readonly nextActions: readonly NextAction[];
+/** The migrations that provide one invariant, by directory name. */
+export interface NoInvariantPathProvider {
+  readonly invariantId: string;
+  readonly migrations: readonly string[];
 }
 
-export function errorNoInvariantPath(args: {
+/**
+ * Why no route from `fromHash` to `targetHash` provides the invariants a target requires. `missing`
+ * holds the ids no route provides; it is empty when each id is on some route but no one route
+ * provides them all. `providedBy` names the migrations that provide each required id the
+ * structural path does not, which a migration added on every route must provide.
+ */
+export interface NoInvariantPath {
+  readonly spaceId: string;
   readonly refName?: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record, sorted. */
   readonly required: readonly string[];
   readonly missing: readonly string[];
+  readonly providedBy: readonly NoInvariantPathProvider[];
+  /** The route `db migrate` takes when invariants are ignored. */
   readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  readonly extensionSpace?: NoInvariantPathExtensionSpace;
-}): MigrationToolsError {
-  const { refName, required, missing, structuralPath, extensionSpace } = args;
-  const refClause = refName ? `Ref "${refName}"` : 'Target';
-  const missingList = missing.map((id) => JSON.stringify(id)).join(', ');
-  const requiredList = required.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/** One space whose migrations reach `targetHash` from `fromHash`, but by no route that provides every one of `required`. */
+export interface NoInvariantPathInput {
+  readonly spaceId: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record. */
+  readonly required: readonly string[];
+  readonly refName?: string | undefined;
+  /** The pathfinder's account of why no route provides them. */
+  readonly unsatisfied: UnsatisfiedInvariants;
+}
+
+/** The payload of `MIGRATION.NO_INVARIANT_PATH`, from the pathfinder's unsatisfiable outcome. */
+export function noInvariantPathOf(input: NoInvariantPathInput): NoInvariantPath {
+  const { unsatisfied } = input;
+  return {
+    spaceId: input.spaceId,
+    ...ifDefined('refName', input.refName),
+    fromHash: input.fromHash,
+    targetHash: input.targetHash,
+    required: [...new Set(input.required)].sort(),
+    missing: unsatisfied.missing,
+    providedBy: unsatisfied.providedBy.map(({ invariantId, edges }) => ({
+      invariantId,
+      migrations: [...new Set(edges.map((edge) => edge.dirName))].sort(),
+    })),
+    structuralPath: unsatisfied.structuralPath.map(
+      ({ dirName, migrationHash, from, to, invariants }) => ({
+        dirName,
+        migrationHash,
+        from,
+        to,
+        invariants,
+      }),
+    ),
+  };
+}
+
+function providersText(path: NoInvariantPath): string {
+  const atTarget = path.fromHash === path.targetHash;
+  const missing = new Set(path.missing);
+  return path.providedBy
+    .map(({ invariantId, migrations }) => {
+      const id = JSON.stringify(invariantId);
+      if (migrations.length === 0) return `No migration provides ${id}.`;
+      const one = migrations.length === 1;
+      const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
+      if (!missing.has(invariantId)) {
+        const also = path.missing.length > 0 ? 'also ' : '';
+        return `The path \`db migrate\` takes is ${also}missing ${id}. ${who}, on ${one ? 'another path' : 'other paths'}.`;
+      }
+      if (atTarget) {
+        return `${who}, but ${one ? 'it does not' : 'none of them does'} start and end at that contract.`;
+      }
+      return `${who}, but ${one ? 'it is not' : 'none of them is'} on any such path.`;
+    })
+    .join(' ');
+}
+
+function noInvariantPathWhy(path: NoInvariantPath): string {
+  const subject = path.refName === undefined ? 'The target' : `Ref \`${path.refName}\``;
+  const destination =
+    path.refName === undefined
+      ? `the target "${path.targetHash}"`
+      : `\`${path.refName}\` ("${path.targetHash}")`;
+  const requires = `${subject} requires data changes the database's contract signature does not record: ${quotedList(path.required)}.`;
+  const from = `the database's contract ("${path.fromHash}")`;
+  if (path.missing.length === 0) {
+    return `${requires} Each one is on some path from ${from} to ${destination}, but no single path has them all. ${providersText(path)}`;
+  }
+  const missing = quotedList(path.missing);
+  const route =
+    path.fromHash === path.targetHash
+      ? `The database is already at ${destination}. Only a migration from that contract to itself can provide ${missing} now, and none does.`
+      : `No path from ${from} to ${destination} provides ${missing}.`;
+  return `${requires} ${route} ${providersText(path)}`;
+}
+
+/**
+ * No route to the target provides the invariants it requires. The caller writes the advice: the CLI
+ * knows its commands, and an extension space's migrations come with the extension, so its caller
+ * writes the why as well.
+ */
+export function errorNoInvariantPath(
+  path: NoInvariantPath,
+  advice: {
+    readonly fix: string;
+    readonly nextActions?: readonly NextAction[];
+    /** An extension space, whose migrations come with the extension, so its caller writes the why. */
+    readonly extension?: { readonly why: string };
+  },
+): MigrationToolsError {
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    extensionSpace === undefined
-      ? 'No path covers the required invariants'
-      : `No path covers the required invariants of extension space "${extensionSpace.spaceId}"`,
+    advice.extension === undefined
+      ? `No migration path to ${path.refName === undefined ? 'the target' : `\`${path.refName}\``} provides every data change it requires`
+      : `The migrations of extension space "${path.spaceId}" have no path that provides every data change the extension requires`,
     {
-      why:
-        extensionSpace?.why ??
-        `${refClause} requires invariants the reachable path doesn't cover. required=[${requiredList}], missing=[${missingList}].`,
-      fix:
-        extensionSpace?.fix ??
-        'Add a migration on the path that runs `dataTransform({ invariantId: "<id>", … })` for each missing invariant, or retarget the ref to a hash whose path already provides them.',
-      ...ifDefined('nextActions', extensionSpace?.nextActions),
+      why: advice.extension?.why ?? noInvariantPathWhy(path),
+      fix: advice.fix,
+      ...ifDefined('nextActions', advice.nextActions),
       meta: {
-        ...ifDefined('spaceId', extensionSpace?.spaceId),
-        required,
-        missing,
-        structuralPath,
-        ...ifDefined('refName', refName),
+        spaceId: path.spaceId,
+        fromHash: path.fromHash,
+        targetHash: path.targetHash,
+        required: path.required,
+        missing: path.missing,
+        providedBy: path.providedBy,
+        structuralPath: path.structuralPath,
+        ...ifDefined('ref', path.refName === undefined ? undefined : { name: path.refName }),
       },
     },
   );
 }
 
-export function errorUnknownInvariant(args: {
-  readonly refName?: string;
+function quotedList(ids: readonly string[]): string {
+  return ids.map((id) => JSON.stringify(id)).join(', ');
+}
+
+interface UnknownInvariantArgs {
+  readonly refName: string;
   readonly unknown: readonly string[];
+  /** The ids migrations on disk provide. */
   readonly declared: readonly string[];
-}): MigrationToolsError {
-  const { refName, unknown, declared } = args;
-  const refClause = refName ? `Ref "${refName}" declares` : 'Declares';
-  const unknownList = unknown.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/** A deploy to the ref ends at the ref's contract, so a migration that provides an id for it starts and ends there; `migration new` ends at the emitted contract. */
+function newMigrationAtRefContract(refName: string): string {
+  return `provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from ${refName} --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node`;
+}
+
+function unknownInvariantParts({ refName, unknown, declared }: UnknownInvariantArgs) {
+  return {
+    provided:
+      declared.length === 0
+        ? 'No migration provides an invariant.'
+        : `Migrations provide ${quotedList(declared)}.`,
+    meta: { unknown, declared, ref: { name: refName } },
+  };
+}
+
+/**
+ * A ref requires invariants no migration provides. Its advice may name `ref invariant delete`, and only to replace a misspelt id: deleting an id a migration provides would let a deploy skip its data change.
+ */
+export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
   return new MigrationToolsError(
     'MIGRATION.UNKNOWN_INVARIANT',
-    'Ref declares invariants no migration in the graph provides',
+    'Ref requires invariants no migration provides',
     {
-      why: `${refClause} invariants no migration in the graph provides. unknown=[${unknownList}].`,
-      fix: 'Either the ref has a typo, or the declaring migration has not been authored/attested yet. Re-check the ref file and the migrations directory.',
-      meta: {
-        unknown,
-        declared,
-        ...ifDefined('refName', refName),
-      },
+      why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
+      fix: `If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      meta,
+    },
+  );
+}
+
+/**
+ * `migration ref invariant add` was given invariants no migration provides. Its advice never names deleting an id. `addCommand` is the command to run again, with each id quoted for a shell, since an id may hold any character but whitespace and control characters.
+ */
+export function errorUnknownInvariantToAdd(
+  args: UnknownInvariantArgs & { readonly addCommand: string },
+): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
+  const one = args.unknown.length === 1;
+  return new MigrationToolsError(
+    'MIGRATION.UNKNOWN_INVARIANT',
+    one ? 'No migration provides this invariant' : 'No migration provides these invariants',
+    {
+      why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
+      fix: `If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
+      meta,
     },
   );
 }
@@ -527,7 +739,7 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
           label: 'Pass a hash that is already a node in the migration graph',
         },
       ],
-      meta: { refName, identifier: refName },
+      meta: { ref: { name: refName } },
     },
   );
 }
@@ -542,7 +754,7 @@ export function errorBundleNotFoundForGraphNode(
   return new MigrationToolsError('MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE', summary, {
     why: `The hash ${hash} is a graph node but no on-disk migration package has a destination (\`to\`) hash matching it.`,
     fix: 'Provide a ref or hash that corresponds to an existing migration package, or run `{bin} migration list` to see available migrations.',
-    meta: { hash, ...(explicitLabel ? { explicitLabel } : {}) },
+    meta: { storageHash: hash, ...(explicitLabel ? { ref: { name: explicitLabel } } : {}) },
   });
 }
 
@@ -580,7 +792,7 @@ export function errorHashNotInGraph(hash: string, graph: MigrationGraph): Migrat
     `Hash "${hash}" is not a node in the migration graph`,
     {
       why: `The migration graph contains nodes ${reachableList}; "${hash}" isn't one of them.`,
-      fix: `Pass a hash that's the from-or-to of an on-disk migration bundle, use --from with a graph-node hash, or run "{bin} migration plan" to introduce it.`,
+      fix: `Pass a hash that's the from-or-to of an on-disk migration bundle, use --from with a graph-node hash, or plan a migration that ends at it to introduce it.`,
       nextActions: [
         {
           kind: 'user-choice',
@@ -589,12 +801,11 @@ export function errorHashNotInGraph(hash: string, graph: MigrationGraph): Migrat
           reason: `Graph nodes: ${reachableList}.`,
         },
         {
-          kind: 'run-command',
-          label: `Introduce "${hash}" by planning a migration for it`,
-          command: '{bin} migration plan',
+          kind: 'user-choice',
+          label: `Or introduce "${hash}" by planning a migration that ends at it`,
         },
       ],
-      meta: { hash, reachableHashes },
+      meta: { storageHash: hash, reachableHashes },
     },
   );
 }
@@ -608,16 +819,17 @@ export function errorContractSnapshotMissing(
     'Contract snapshot is missing',
     {
       why: `Expected a contract snapshot for ${storageHash} at "${expectedPath}" but the file does not exist.`,
-      fix: "Re-emit the contract snapshot by re-running the command that authored the migration referencing this hash (`{bin} migration plan` for app-space migrations; the extension's contract-space build for extension spaces), or restore migrations/snapshots/ from version control.",
+      fix: `Re-emit the contract snapshot, or restore migrations/snapshots/ from version control. For an app-space migration planned to the emitted contract, emit that contract again and re-run the \`migration plan\` that wrote the migration ending at ${storageHash}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it. For an extension's snapshot in an application, run \`prisma contract emit\` without \`--output-path\`, which writes the head snapshot of each installed extension again; a snapshot of an earlier version of the extension can only be restored from version control. In an extension package, re-run its contract-space build.`,
       nextActions: [
         {
-          kind: 'run-command',
-          label: 'Re-emit the snapshot for an app-space migration',
-          command: '{bin} migration plan',
+          kind: 'user-choice',
+          label:
+            'For an app-space migration planned to the emitted contract, emit that contract again and re-run the migration plan that wrote the migration ending at that contract, with its --from and no --to, to re-emit the snapshot. Then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with --to reads the snapshot, so it cannot re-emit it',
         },
         {
           kind: 'user-choice',
-          label: "For an extension space, re-run that extension's contract-space build instead",
+          label:
+            "For an extension's snapshot in an application, run prisma contract emit without --output-path, which writes the head snapshot of each installed extension again. In an extension package, re-run its contract-space build instead",
         },
         {
           kind: 'user-choice',
@@ -625,6 +837,26 @@ export function errorContractSnapshotMissing(
         },
       ],
       meta: { storageHash, expectedPath },
+    },
+  );
+}
+
+/** Replacing a snapshot failed after the old snapshot was moved aside, and moving it back failed too. */
+export function errorContractSnapshotReplaceFailed(args: {
+  readonly storageHash: string;
+  readonly dir: string;
+  readonly previousDir: string;
+  readonly cause: unknown;
+}): MigrationToolsError {
+  const reason = args.cause instanceof Error ? args.cause.message : String(args.cause);
+  return new MigrationToolsError(
+    'MIGRATION.CONTRACT_SNAPSHOT_REPLACE_FAILED',
+    'Contract snapshot could not be replaced',
+    {
+      why: `Replacing the contract snapshot for ${args.storageHash} at "${args.dir}" failed (${reason}), and the snapshot it was replacing could not be moved back. It is at "${args.previousDir}".`,
+      fix: `Run \`{bin} contract emit\` again, which writes the snapshot, then delete "${args.previousDir}". Or move "${args.previousDir}" back to "${args.dir}".`,
+      meta: { storageHash: args.storageHash, dir: args.dir, previousDir: args.previousDir },
+      cause: args.cause,
     },
   );
 }
@@ -645,6 +877,9 @@ export function errorContractSnapshotHashMismatch(
   );
 }
 
+const SNAPSHOT_REWRITE_RECIPE =
+  'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
+
 export function errorContractSnapshotContentMismatch(args: {
   readonly storageHash: string;
   readonly computedHash: string;
@@ -655,8 +890,18 @@ export function errorContractSnapshotContentMismatch(args: {
     'MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH',
     'Contract snapshot content does not match its hash',
     {
-      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. The file has been edited (or corrupted) since it was written.`,
-      fix: 'Restore migrations/snapshots/ from version control, or re-run the command that authored the migration referencing this hash to regenerate the snapshot.',
+      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
+      fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${SNAPSHOT_REWRITE_RECIPE}`,
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
+        { kind: 'user-choice', label: SNAPSHOT_REWRITE_RECIPE },
+      ],
       meta: { storageHash, computedHash, jsonPath },
     },
   );

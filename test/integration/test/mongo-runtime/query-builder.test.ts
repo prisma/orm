@@ -33,7 +33,7 @@ type StoredAs<TFields extends string> = { readonly [K in TFields]: { readonly fi
 type TestContract = MongoContract & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Order: {
             readonly fields: {
@@ -81,12 +81,13 @@ const scalarField = <TCodecId extends string>(codecId: TCodecId) => ({
 });
 
 const contractJson = {
+  formatVersion: 1,
   target: 'mongo',
   targetFamily: 'mongo',
   roots: { orders: crossRef('Order'), users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           Order: {
             fields: {
@@ -131,8 +132,8 @@ const contractJson = {
   storage: {
     storageHash: 'test-hash',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         entries: {
           collection: {
@@ -143,7 +144,7 @@ const contractJson = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'test-profile',
   meta: {},

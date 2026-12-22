@@ -30,7 +30,7 @@ import {
   SQL_VARCHAR_CODEC_ID,
 } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 
 const NANOID_DEFAULT_SIZE = 21;
@@ -323,7 +323,7 @@ function checkedInteger<Allowed extends number>(
   return refineArg(dataTypeValue(integer, dataTypes, allowed), ({ value }, arg, ctx) => {
     const stored = value.value;
     if (typeof stored !== 'number' && typeof stored !== 'string') {
-      throw new InternalError(
+      throw new InvariantError(
         `Data type "${integer}" stores an integer as ${typeof stored}, not a number or digit text.`,
       );
     }

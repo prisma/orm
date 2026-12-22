@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { postgresContractToSchema } from '../../src/core/migrations/postgres-contract-to-schema';
 import { postgresSchemaTables } from '../../src/core/migrations/schema-tables';
@@ -19,6 +19,13 @@ describe('postgresSchemaTables', () => {
     expect(tables.columnsNamed(UNBOUND_NAMESPACE_ID, 'userProfile', 'email')).toEqual(['email']);
     expect(tables.columnsNamed(UNBOUND_NAMESPACE_ID, 'userProfile', 'EMAIL')).toEqual([]);
     expect(tables.hasTable(UNBOUND_NAMESPACE_ID, 'ghost')).toBe(false);
+  });
+
+  it('finds no table named like a property every object has', () => {
+    expect({
+      hasTable: tables.hasTable(UNBOUND_NAMESPACE_ID, 'constructor'),
+      namespacesWithTable: tables.namespacesWithTable('toString'),
+    }).toEqual({ hasTable: false, namespacesWithTable: [] });
   });
 
   it('names the namespaces that have a table', () => {

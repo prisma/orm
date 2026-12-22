@@ -1,10 +1,10 @@
-import { buildEnumsMapForNamespace } from '@internal/contract/enum-accessor';
+import { buildEnumsMapForNamespace } from '@internal/contract/test';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   Codec,
   CodecLookupWithDescriptors,
   DataTypeValue,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { prisma6MongoBinding } from '@internal/target-mongo/prisma6-binding';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';

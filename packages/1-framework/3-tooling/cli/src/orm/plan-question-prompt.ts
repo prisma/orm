@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { PromptSurface, StatementSurface } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import {
@@ -109,11 +110,18 @@ async function askOneAtATime(
     const answer: PlanAnswer = { verb: typed.verb, text: typed.text };
     answered.set(index, answer);
     const ofNamespace = question.namespaceAnswer?.(answer.verb, answer.text);
-    if (removedNamespace !== undefined && ofNamespace === 'delete') {
-      namespaceDeleted.set(removedNamespace, answer);
-    }
-    if (removedNamespace !== undefined && ofNamespace === 'rename') {
-      namespaceRenamed.add(removedNamespace);
+    if (removedNamespace === undefined || ofNamespace === undefined) continue;
+    switch (ofNamespace) {
+      case 'delete':
+        namespaceDeleted.set(removedNamespace, answer);
+        break;
+      case 'rename':
+        namespaceRenamed.add(removedNamespace);
+        break;
+      default:
+        throw new InvariantError(
+          `A plan question read an answer as "${ofNamespace}" of its removed namespace.`,
+        );
     }
   }
   await prompt.statements([], { last: true });
@@ -195,6 +203,13 @@ function takeConsentsAnsweredWithoutAsking(
   answeredWithoutAsking: readonly AnsweredWithoutAsking[],
   statements: StatementSurface,
 ): void {
+  for (const { verb, subject } of answeredWithoutAsking) {
+    if (verb !== 'delete' && verb !== 'allow') {
+      throw new InvariantError(
+        `The run answered "${subject}" without asking, with the verb "${verb}".`,
+      );
+    }
+  }
   for (const verb of ['delete', 'allow'] as const) {
     const answered = answeredWithoutAsking.filter((entry) => entry.verb === verb);
     if (answered.length === 0 || questions.some(({ verbs }) => verbs.includes(verb))) continue;

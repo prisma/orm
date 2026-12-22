@@ -1,4 +1,4 @@
-import type { Binder, PslSymbol } from '@internal/psl-parser';
+import type { Binder } from '@internal/psl-parser';
 import type {
   IdentifierAst,
   PslSources,
@@ -7,7 +7,12 @@ import type {
 } from '@internal/psl-parser/syntax';
 import type { Location, LocationLink, Range } from 'vscode-languageserver';
 import type { PslCursorInput } from './attribute-syntax-context';
-import { identTokenAt, pslSymbolOf, resolvedNodeAt } from './cursor-resolution';
+import {
+  type DeclaredPslSymbol,
+  identTokenAt,
+  pslSymbolOf,
+  resolvedNodeAt,
+} from './cursor-resolution';
 
 export interface ProvideDefinitionInput extends PslCursorInput {
   readonly sources: PslSources;
@@ -46,7 +51,7 @@ export function provideDefinition(
   });
 }
 
-function declarationsOf(symbol: PslSymbol): readonly Declaration[] {
+function declarationsOf(symbol: DeclaredPslSymbol): readonly Declaration[] {
   if (symbol.kind === 'namespace') {
     return symbol.declarations.map(({ node }) => ({ node: node.syntax, name: node.name() }));
   }

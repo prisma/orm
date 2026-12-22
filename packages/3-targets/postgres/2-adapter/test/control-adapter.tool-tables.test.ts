@@ -1,7 +1,7 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
 
@@ -37,8 +37,8 @@ function driverWithTables(
         rows = tables.map((name) => column(name, 'id'));
       } else if (sql.includes('current_schema()')) {
         rows = [{ current_schema: 'public' }];
-      } else if (sql.includes('version()')) {
-        rows = [{ version: 'PostgreSQL 16.1' }];
+      } else if (sql.includes('server_version_num')) {
+        rows = [{ server_version_num: 160001 }];
       }
       return { rows: rows as unknown as Row[] };
     },

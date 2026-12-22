@@ -1,22 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { defineContract, type ScalarFieldBuilder } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  type ScalarFieldBuilder,
+  sqlite3_38,
+  sqliteDriver,
+} from '../../src/exports/contract-builder';
 
 type SqliteHelpers = Parameters<NonNullable<Parameters<typeof defineContract>[1]>>[0];
 
 function storedDefault(build: (helpers: SqliteHelpers) => ScalarFieldBuilder): unknown {
-  const contract = defineContract({}, (helpers) => {
-    const { field, model, gen, type } = helpers;
-    return {
-      models: {
-        Event: model('Event', {
-          fields: {
-            id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
-            at: build(helpers),
-          },
-        }),
-      },
-    };
-  });
+  const contract = defineContract(
+    { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    (helpers) => {
+      const { field, model, gen, type } = helpers;
+      return {
+        models: {
+          Event: model('Event', {
+            fields: {
+              id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
+              at: build(helpers),
+            },
+          }),
+        },
+      };
+    },
+  );
   const [namespace] = Object.values(contract.storage.namespaces);
   return namespace?.entries.table?.['Event']?.columns['at']?.default;
 }

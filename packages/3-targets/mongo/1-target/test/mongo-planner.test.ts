@@ -67,7 +67,7 @@ function makeContract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -75,8 +75,8 @@ function makeContract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: builtCollections },
         },
@@ -112,6 +112,7 @@ function planSuccess(
   policy = ALL_CLASSES_POLICY,
 ) {
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema,
     policy,
@@ -360,6 +361,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({ users: {} });
       const origin = irWithCollection('users', [ascIndex('email')]);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -373,7 +375,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]!.kind).toBe('policy-violation');
+      expect(result.conflicts[0]!.kind).toBe('MIGRATION.POLICY_VIOLATION');
     });
 
     it('allows additive operations with additive-only policy', () => {
@@ -396,6 +398,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -422,6 +425,7 @@ describe('MongoMigrationPlanner', () => {
       });
       const origin = irWithCollection('users', []);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -1690,6 +1694,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1701,7 +1706,9 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.find((c) => c.summary.includes('immutable'))?.kind).toBe(
+        'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+      );
     });
 
     it('reports conflict when adding collation to existing collection without options', () => {
@@ -1714,6 +1721,7 @@ describe('MongoMigrationPlanner', () => {
         fromDatabase: false,
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1742,6 +1750,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1774,6 +1783,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1807,6 +1817,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1833,6 +1844,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1867,6 +1879,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1889,6 +1902,7 @@ describe('MongoMigrationPlanner', () => {
         },
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: { allowedOperationClasses: [] },
@@ -2255,6 +2269,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({}, 'destination-only');
       const fromContract = makeContract({}, 'from-only');
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,
@@ -2272,6 +2287,7 @@ describe('MongoMigrationPlanner', () => {
     it('is null when fromContract is null', () => {
       const contract = makeContract({});
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,
@@ -2367,12 +2383,12 @@ describe('MongoMigrationPlanner', () => {
         builtCollections[name] = makeStorageCollection(data);
       }
       const namespace = buildMongoNamespace({
-        id: '__unbound__',
+        id: 'unbound',
         entries: { collection: builtCollections, valueSet: valueSets },
       });
       const storage = new MongoStorage({
         storageHash: coreHash('test-storage'),
-        namespaces: { __unbound__: namespace },
+        namespaces: { unbound: namespace },
       });
       return { ...base, storage };
     }

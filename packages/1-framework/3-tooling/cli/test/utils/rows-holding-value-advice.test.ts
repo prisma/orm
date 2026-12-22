@@ -2,6 +2,8 @@ import { migrationRunnerFailure } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { NOT_RECORDED_REASON, originOf, toEmitted } from './plan-origins';
+import { onDisk } from './runner-failure-errors';
 
 const PROJECT = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 const FROM = 'sha256:0123';
@@ -54,15 +56,15 @@ describe('the advice when a removed enum value is still held by rows of a requir
           operationId: 'removeStoredValue.task.status.archived',
           description:
             'ensure column "status" of "task" takes NULL, or no row holds "archived" in it',
-          planStartsFromMarker: false,
+          planStartsFromSignature: false,
         },
       },
-      { databaseStorageHash: FROM, invocation: WITH_STATEMENTS },
+      { migrationPlan: toEmitted(originOf(FROM)), invocation: WITH_STATEMENTS },
     );
 
     expect(labels(error)).toEqual([
-      'To keep that data under a new enum value, add a member to enum "Status" in the contract source, run `{bin} contract emit`, then run `{bin} db update --rename Prio.High:Prio.Higher --rename \'Status.ARCHIVED:Status.<new member>\'`',
-      'To keep that data by hand, plan the change with `{bin} migration plan --from sha256:0123 --rename Prio.High:Prio.Higher --delete Status.ARCHIVED`, make the edits below in the migration.ts it writes, where <stored value> is a stored value the enum keeps, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })',
+      'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `{bin} contract emit`; then run `{bin} db update --rename Prio.High:Prio.Higher --rename \'Status.ARCHIVED:Status.<new member>\'`',
+      'To keep that data by hand, plan the change with `{bin} migration plan --from sha256:0123 --rename Prio.High:Prio.Higher --delete Status.ARCHIVED`; then make the edits below in the migration.ts that plan writes, where <stored value> is a stored value the enum keeps; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })',
     ]);
   });
 
@@ -70,11 +72,12 @@ describe('the advice when a removed enum value is still held by rows of a requir
     const error = dbUpdateRunnerFailureError(
       failure,
       { rowsHoldingValue: [rowsHoldingValue] },
-      { databaseStorageHash: undefined, invocation: WITH_STATEMENTS },
+      { migrationPlan: toEmitted(originOf(undefined)), invocation: WITH_STATEMENTS },
     );
 
     expect(labels(error)[1]).toBe(
-      'To keep that data under another stored value, change the stored value "archived" to one the enum keeps in the database yourself, then re-run `{bin} db update --rename Prio.High:Prio.Higher --delete Status.ARCHIVED`',
+      `No migration can be planned to keep that data. ${NOT_RECORDED_REASON}. ` +
+        'To keep that data under another stored value, change the stored value "archived" to one the enum keeps in the database yourself, then run `{bin} db update --rename Prio.High:Prio.Higher --delete Status.ARCHIVED`',
     );
   });
 
@@ -87,16 +90,17 @@ describe('the advice when a removed enum value is still held by rows of a requir
           operationId: 'removeStoredValue.task.status.archived',
           description:
             'ensure column "status" of "task" takes NULL, or no row holds "archived" in it',
-          planStartsFromMarker: true,
+          planStartsFromSignature: true,
         },
       },
-      { directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM },
+      onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
       PROJECT,
+      true,
     );
 
     expect(labels(error)).toEqual([
-      'To keep that data under a new enum value, add a member to enum "Status" in the contract source, run `{bin} contract emit`, delete `migrations/app/20260101T0000_retire` (copy any code you wrote in its migration.ts first), plan it again with `{bin} migration plan --from sha256:0123 --name retire --rename \'Status.ARCHIVED:Status.<new member>\'`, adding any other statements you planned it with except any `--delete Status.ARCHIVED`, put any code you copied into the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
-      'To keep that data by hand, make the edits below in `migrations/app/20260101T0000_retire/migration.ts`, where <stored value> is a stored value the enum keeps, run `node migrations/app/20260101T0000_retire/migration.ts`, and re-run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })',
+      'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20260101T0000_retire`; then delete `migrations/app/20260101T0000_retire`; then plan the migration again with `{bin} migration plan --from sha256:0123 --name retire --rename \'Status.ARCHIVED:Status.<new member>\'`, adding any other statements you planned the migration with except any `--delete Status.ARCHIVED`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
+      'To keep that data by hand, make the edits below in `migrations/app/20260101T0000_retire/migration.ts`, where <stored value> is a stored value the enum keeps; then run `node migrations/app/20260101T0000_retire/migration.ts`; then run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })',
     ]);
     expect(JSON.stringify(error.nextActions)).not.toContain('drifted');
   });
@@ -106,8 +110,9 @@ describe('the advice when a removed enum value is still held by rows of a requir
     const error = migrateRunnerFailureError(
       failure,
       { rowsHoldingValue: [withoutEdit] },
-      { directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM },
+      onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
       PROJECT,
+      true,
     );
 
     expect(labels(error)).toHaveLength(1);
@@ -141,7 +146,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
         failure,
         { rowsHoldingValue: several },
         {
-          databaseStorageHash: FROM,
+          migrationPlan: toEmitted(originOf(FROM)),
           invocation: {
             ...PROJECT,
             statementArgs: ['--delete Status.ARCHIVED', '--delete Prio.Low'],
@@ -150,8 +155,8 @@ describe('the advice when a removed enum value is still held by rows of a requir
       );
 
       expect(labels(error)).toEqual([
-        'To keep that data under a new enum value, add a member to each of enums "Status", "Prio" in the contract source, run `{bin} contract emit`, then run `{bin} db update --rename \'Status.ARCHIVED:Status.<new member>\' --rename \'Prio.Low:Prio.<new member>\'`',
-        'To keep that data by hand, plan the change with `{bin} migration plan --from sha256:0123 --delete Status.ARCHIVED --delete Prio.Low`, make the edits below in the migration.ts it writes, where <stored value> is a stored value the enum keeps, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "project", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "project", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "task", column: "prio", value: 1 })\nwith:\nthis.replaceStoredValue({ table: "task", column: "prio", from: 1, to: "<stored value>" })',
+        'To keep that data under a new enum value, add a member to each of enums "Status", "Prio" in the contract source; then run `{bin} contract emit`; then run `{bin} db update --rename \'Status.ARCHIVED:Status.<new member>\' --rename \'Prio.Low:Prio.<new member>\'`',
+        'To keep that data by hand, plan the change with `{bin} migration plan --from sha256:0123 --delete Status.ARCHIVED --delete Prio.Low`; then make the edits below in the migration.ts that plan writes, where <stored value> is a stored value the enum keeps; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "project", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "project", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "task", column: "prio", value: 1 })\nwith:\nthis.replaceStoredValue({ table: "task", column: "prio", from: 1, to: "<stored value>" })',
       ]);
     });
 
@@ -159,11 +164,12 @@ describe('the advice when a removed enum value is still held by rows of a requir
       const error = dbUpdateRunnerFailureError(
         failure,
         { rowsHoldingValue: several },
-        { databaseStorageHash: undefined, invocation: PROJECT },
+        { migrationPlan: toEmitted(originOf(undefined)), invocation: PROJECT },
       );
 
       expect(labels(error)[1]).toBe(
-        'To keep that data under another stored value, change each of the stored values "archived", 1 to one its enum keeps in the database yourself, then re-run `{bin} db update --delete Status.ARCHIVED --delete Prio.Low`',
+        `No migration can be planned to keep that data. ${NOT_RECORDED_REASON}. ` +
+          'To keep that data under another stored value, change each of the stored values "archived", 1 to one its enum keeps in the database yourself, then run `{bin} db update --delete Status.ARCHIVED --delete Prio.Low`',
       );
     });
 
@@ -171,13 +177,14 @@ describe('the advice when a removed enum value is still held by rows of a requir
       const error = migrateRunnerFailureError(
         failure,
         { rowsHoldingValue: several },
-        { directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM },
+        onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
         PROJECT,
+        true,
       );
 
       expect(labels(error)).toEqual([
-        'To keep that data under a new enum value, add a member to each of enums "Status", "Prio" in the contract source, run `{bin} contract emit`, delete `migrations/app/20260101T0000_retire` (copy any code you wrote in its migration.ts first), plan it again with `{bin} migration plan --from sha256:0123 --name retire --rename \'Status.ARCHIVED:Status.<new member>\' --rename \'Prio.Low:Prio.<new member>\'`, adding any other statements you planned it with except any `--delete Status.ARCHIVED` or `--delete Prio.Low`, put any code you copied into the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
-        'To keep that data by hand, make the edits below in `migrations/app/20260101T0000_retire/migration.ts`, where <stored value> is a stored value the enum keeps, run `node migrations/app/20260101T0000_retire/migration.ts`, and re-run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "project", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "project", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "task", column: "prio", value: 1 })\nwith:\nthis.replaceStoredValue({ table: "task", column: "prio", from: 1, to: "<stored value>" })',
+        'To keep that data under a new enum value, add a member to each of enums "Status", "Prio" in the contract source; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20260101T0000_retire`; then delete `migrations/app/20260101T0000_retire`; then plan the migration again with `{bin} migration plan --from sha256:0123 --name retire --rename \'Status.ARCHIVED:Status.<new member>\' --rename \'Prio.Low:Prio.<new member>\'`, adding any other statements you planned the migration with except any `--delete Status.ARCHIVED` or `--delete Prio.Low`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
+        'To keep that data by hand, make the edits below in `migrations/app/20260101T0000_retire/migration.ts`, where <stored value> is a stored value the enum keeps; then run `node migrations/app/20260101T0000_retire/migration.ts`; then run `{bin} db migrate`.\nReplace:\nthis.removeStoredValue({ table: "task", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "task", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "project", column: "status", value: "archived" })\nwith:\nthis.replaceStoredValue({ table: "project", column: "status", from: "archived", to: "<stored value>" })\nReplace:\nthis.removeStoredValue({ table: "task", column: "prio", value: 1 })\nwith:\nthis.replaceStoredValue({ table: "task", column: "prio", from: 1, to: "<stored value>" })',
       ]);
     });
   });

@@ -23,6 +23,6 @@ model TestModel {
   bytes  Bytes?
   bool   Boolean?
   dt     TimestamptzTemporal?
-  dec    Decimal?
+  dec    Decimal(as: string)?
   @@map("testModel")
 }

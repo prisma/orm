@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "events": {
       "model": "Event",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Event": {
             "fields": {
@@ -139,7 +139,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "events": {
@@ -204,14 +204,14 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "63c8b5d76c812326c10d96bad63565af57c3b63d14b04c1cd396edbdd9fb3e6c"
+    "storageHash": "27ff85121d43a71cfb6f90c607e3c709e2fed4afde6689f9c24c44564a716f38"
   },
   "execution": {
-    "executionHash": "acc6b78d47b7b8d2e3ed4791e1129ff7e18d806cbbca5a8ffaff8031a2fee190",
+    "executionHash": "cd51955ace8b4807cbfdfcb585c98f2a4e87bd56d0c40f25cda90412ca3c4666",
     "mutations": {
       "defaults": [
         {
@@ -222,7 +222,7 @@
           "ref": {
             "entry": "events",
             "field": "createdOn",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -233,13 +233,13 @@
           "ref": {
             "entry": "events",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

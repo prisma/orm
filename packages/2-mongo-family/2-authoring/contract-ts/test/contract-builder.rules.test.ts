@@ -48,7 +48,7 @@ describe('defineContract — variant collections', () => {
       models: taskModels({}, null),
     });
 
-    expect(contract.domain.namespaces.__unbound__.models.Bug.storage.collection).toBe('tasks');
+    expect(contract.domain.namespaces.unbound.models.Bug.storage.collection).toBe('tasks');
   });
 
   it('refuses a variant stored in another collection than its base', () => {

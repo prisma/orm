@@ -6,5 +6,4 @@ export const mongoDriverDescriptorMeta = {
   targetId: 'mongo',
   id: 'mongo',
   version: DRIVER_INFO.version,
-  capabilities: {},
 } as const;

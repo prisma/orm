@@ -1,6 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
+import type { AnyOperationArg } from '../../src/ast/types';
 import {
-  type AnyOperationArg,
   ColumnRef,
   LiteralExpr,
   OperationExpr,

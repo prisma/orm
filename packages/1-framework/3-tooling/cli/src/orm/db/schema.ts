@@ -1,15 +1,9 @@
 import { ormConfigSection } from '@internal/config-loader';
-import type {
-  CoreSchemaView,
-  SchemaLabelPart,
-  SchemaLabelPartRole,
-  SchemaTreeNode,
-} from '@internal/framework-components/control';
+import type { CoreSchemaView, SchemaTreeNode } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Span, TreeNode } from '@prisma/cli-engine';
 import { noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import type { CreateControlClient } from '../../control-api/types';
 import { errorDatabaseConnectionRequired, errorDriverRequired } from '../../utils/cli-errors';
@@ -17,31 +11,13 @@ import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import type { DbSchemaOutput } from '../output/db-check';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
-
-interface SchemaDocument {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: { readonly familyId: string; readonly id: string };
-  readonly schema: unknown;
-  readonly meta: { readonly dbUrl?: string };
-  readonly timings: { readonly total: number };
-}
+import { partSpan } from './schema-part-span';
 
 const SUMMARY = 'Schema read successfully';
-
-const PART_TONES = {
-  title: 'emphasis',
-  keyword: 'muted',
-  name: 'identifier',
-  detail: 'muted',
-} as const satisfies Record<SchemaLabelPartRole, Span['tone']>;
-
-function partSpan(part: SchemaLabelPart): Span {
-  return part.role === undefined
-    ? { text: part.text }
-    : { text: part.text, tone: PART_TONES[part.role] };
-}
 
 /** A node's label in tones, taken from the parts its family marked. */
 function labelSpans(node: SchemaTreeNode): readonly Span[] {
@@ -61,7 +37,7 @@ function treeNode(node: SchemaTreeNode): TreeNode {
 }
 
 function schemaPresentations(inputs: {
-  readonly document: SchemaDocument;
+  readonly document: DbSchemaOutput;
   readonly schemaView: CoreSchemaView | undefined;
   readonly database: string | undefined;
 }): Presentations {
@@ -82,7 +58,7 @@ function schemaPresentations(inputs: {
             },
           ]),
       schemaView === undefined
-        ? { kind: 'summary', status: 'ok', text: document.summary }
+        ? { kind: 'summary', status: 'ok', text: SUMMARY }
         : { kind: 'tree', roots: [treeNode(schemaView.root)] },
     ],
     json: () => document,
@@ -99,10 +75,10 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
         'changes the database.',
       examples: ['db schema', 'db schema --db $DATABASE_URL', 'db schema --json'],
     },
+    outputSchema: outputSchemaSpecifier('db schema'),
     args: { flags: { db: dbFlag } },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
-      const startedAt = Date.now();
       const dbConnection = args.flags.db ?? ctx.config.db?.connection;
       if (dbConnection === undefined) {
         return notOk(
@@ -151,13 +127,12 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
 
       const database =
         typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined;
-      const document: SchemaDocument = {
-        ok: true,
-        summary: SUMMARY,
-        target: { familyId: ctx.config.family.familyId, id: ctx.config.target.targetId },
-        schema,
-        meta: { ...ifDefined('dbUrl', database) },
-        timings: { total: Date.now() - startedAt },
+      const document: DbSchemaOutput = {
+        target: targetOf({
+          familyId: ctx.config.family.familyId,
+          targetId: ctx.config.target.targetId,
+        }),
+        schema: Object(schema),
       };
 
       return ok(
@@ -166,5 +141,3 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
     },
   });
 }
-
-export const dbSchemaCommand = createDbSchemaCommand(createControlClient);

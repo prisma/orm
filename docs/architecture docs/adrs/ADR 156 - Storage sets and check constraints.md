@@ -116,7 +116,7 @@ This is intentionally not a general-purpose SQL expression system in the contrac
 Under the `storageHash` / `executionHash` model (see ADR 158):
 
 - changing `storage.sets.*.values` is a **storage change** and must change `storageHash`
-- changes to execution-only helpers derived from storage do not need to affect marker verification
+- changes to execution-only helpers derived from storage do not need to affect contract signature verification
 
 ## Consequences
 

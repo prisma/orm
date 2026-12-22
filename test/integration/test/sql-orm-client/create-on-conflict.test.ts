@@ -194,24 +194,21 @@ describe('integration/create on conflict skip', () => {
   );
 
   it(
-    'an empty conflictOn behaves like an untargeted call',
+    'an empty conflictOn is refused and writes nothing',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
         await seedAlice(runtime);
+        runtime.resetExecutions();
 
-        const inserted = await users
-          .select('id')
-          .createAll(
-            [
-              { id: 1, name: 'Clone', email: 'clone@example.com', invitedById: null },
-              { id: 2, name: 'Bob', email: 'bob@example.com', invitedById: null },
-            ],
-            { onConflict: 'skip', conflictOn: [] },
-          )
-          .toArray();
-
-        expect(inserted).toEqual([{ id: 2 }]);
+        expect(() =>
+          users.createAll([{ id: 2, name: 'Bob', email: 'bob@example.com', invitedById: null }], {
+            onConflict: 'skip',
+            conflictOn: [] as never,
+          }),
+        ).toThrow(expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }));
+        expect(runtime.executions).toHaveLength(0);
+        expect(await runtime.query('select id from users')).toEqual([{ id: 1 }]);
       });
     },
     timeouts.spinUpPpgDev,
@@ -285,30 +282,29 @@ describe('integration/create on conflict skip', () => {
       await withCollectionRuntime(async (runtime) => {
         const returningUsers = createReturningUsersCollection(runtime);
         const countingUsers = createUsersCollection(runtime);
-        await runtime.query('create unique index users_invited_by_unique on users (invited_by_id)');
         const data = [
-          { id: 1, name: 'Ada', email: 'ada@example.com', invitedById: 7 },
-          { id: 2, name: 'Grace', email: 'grace@example.com', invitedById: null },
-        ];
+          { id: 1, name: 'Ada', email: 'ada@example.com' },
+          { id: 2, name: 'Grace', email: undefined },
+        ] as never;
         const refusal = (method: string) =>
           expect.objectContaining({
             code: 'ORM.ARGUMENT_INVALID',
-            message: `${method} row 1 for model "User" gives no value for any conflict key: (invited_by_id)`,
+            message: `${method} row 1 for model "User" gives no value for any conflict key: (email)`,
             meta: {
               method,
               model: 'User',
               problem: 'row-cannot-conflict',
               index: 1,
-              conflictKeys: [['invited_by_id']],
+              conflictKeys: [['email']],
             },
           });
 
         runtime.resetExecutions();
         expect(() =>
-          returningUsers.createAll(data, { onConflict: 'skip', conflictOn: ['invitedById'] }),
+          returningUsers.createAll(data, { onConflict: 'skip', conflictOn: ['email'] }),
         ).toThrow(refusal('createAll()'));
         await expect(
-          countingUsers.createAndCount(data, { onConflict: 'skip', conflictOn: ['invitedById'] }),
+          countingUsers.createAndCount(data, { onConflict: 'skip', conflictOn: ['email'] }),
         ).rejects.toThrow(refusal('createAndCount()'));
         expect(runtime.executions).toHaveLength(0);
 

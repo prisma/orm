@@ -9,46 +9,75 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { emitScaffoldedContract } from '../../src/orm/init-emit';
 import { importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
-import { noRegistryLookup } from '../utils/registry-keywords';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
+import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
 const VIEW_FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project-view');
 const CLI_PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const CLI_PACKAGE_MANIFEST = join(CLI_PACKAGE_DIR, 'package.json');
 const CLI_BIN = join(CLI_PACKAGE_DIR, 'dist/bin.mjs');
+const PRISMA_CONFIG = join(CLI_PACKAGE_DIR, '../../../../test/prisma-bin/config.mjs');
+
+/** Puts a `prisma` in `dir` whose bin is this workspace's built CLI, as installing Prisma 8 would. */
+function installPrisma8StandIn(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const manifest = {
+    name: 'prisma',
+    version: '8.0.0-rc.45',
+    type: 'module',
+    bin: { prisma: './bin.mjs' },
+    exports: { './config': './config.mjs' },
+  };
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest), 'utf-8');
+  writeFileSync(join(dir, 'bin.mjs'), `await import('${pathToFileURL(CLI_BIN).href}');\n`, 'utf-8');
+  writeFileSync(
+    join(dir, 'config.mjs'),
+    `export * from '${pathToFileURL(PRISMA_CONFIG).href}';\n`,
+    'utf-8',
+  );
+}
 
 /**
- * The real emit, spawning this workspace's built CLI as the "project-local"
- * `prisma` bin; the package-manager runner succeeds without installing
- * anything, so the run reaches the emit with the project as the fixture left it.
+ * The real emit, spawning the project's `prisma` bin, which the package-manager runner puts there.
+ * It installs nothing else, so the run reaches the emit with the project as the fixture left it.
  */
 const commands: MountedTree = {
   ...BIN_COMMANDS,
   'orm init': createInitCommand({
-    emitScaffoldedContract: (ctx) =>
-      emitScaffoldedContract(ctx, { resolveFromBaseDir: () => CLI_PACKAGE_MANIFEST }),
+    emitScaffoldedContract,
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    locateBuildScriptSetting: noBuildScriptSetting,
+    lookUpRegistryPeers: noRegistryPeersLookup,
+    releaseVersions: RELEASE_VERSIONS,
   }),
 };
 let projectDir: string;
 let installs: (readonly string[])[];
 
+/** Adding `prisma@8.0.0-rc.45`, the `prisma` running init, replaces the project's Prisma 7 `prisma`. */
 const runner: PackageManagerRunner = async (request) => {
   installs.push([...request.args]);
   declareAddedPackages(request);
+  if (request.args.includes('prisma@8.0.0-rc.45')) {
+    installPrisma8StandIn(join(request.cwd, 'node_modules/prisma'));
+  }
   return { exitCode: 0, stderr: '' };
 };
 
@@ -62,14 +91,12 @@ afterEach(() => {
 });
 
 function harness() {
-  return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
-}
-
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+  return createTestCli({
+    commands,
+    groups: BIN_GROUPS,
+    version: '8.0.0-rc.45',
+    packageManagerRunner: runner,
+  });
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -118,17 +145,12 @@ function runCli(args: readonly string[], connectionString: string): Promise<Chil
     });
     child.on('error', reject);
     child.on('close', (exitCode) => {
-      const result = stdout
-        .split('\n')
-        .map((line) => {
-          try {
-            return JSON.parse(line) as Record<string, unknown>;
-          } catch {
-            return undefined;
-          }
-        })
-        .findLast((event) => event?.['kind'] === 'result');
-      const envelope = result?.['envelope'];
+      let envelope: unknown;
+      try {
+        envelope = JSON.parse(stdout);
+      } catch {
+        envelope = undefined;
+      }
       if (envelope === undefined && exitCode !== 0) {
         reject(
           new Error(`\`prisma ${args.join(' ')}\` exited ${exitCode} without a result: ${stderr}`),
@@ -163,7 +185,7 @@ async function withDatabaseUrl<T>(connectionString: string, run: () => Promise<T
 
 describe('init on the Prisma 7 fixture, end to end', () => {
   it(
-    'emits the real contract and db sign then succeeds with zero findings',
+    "emits the real contract and db sign then succeeds with no finding beyond init's warnings",
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         copyFixture();
@@ -186,7 +208,13 @@ describe('init on the Prisma 7 fixture, end to end', () => {
           ),
         );
 
-        expect(envelopeOf(init)).toMatchObject({ ok: true, diagnostics: [] });
+        expect(init.envelope).toMatchObject({ ok: true });
+        expect(
+          init.envelope?.diagnostics.map(({ code, severity }) => ({ code, severity })),
+        ).toEqual(initWarningDiagnostics(init).map(({ code }) => ({ code, severity: 'warn' })));
+        expect(initWarnings(init)).toEqual(
+          expect.arrayContaining([expect.stringContaining('package.json declares no "type"')]),
+        );
         expect(init.exitCode).toBe(0);
         expect(init.presented?.data).toMatchObject({ contractEmitted: true });
         expect(existsSync(join(projectDir, 'src/prisma/contract.d.ts'))).toBe(true);
@@ -206,9 +234,8 @@ describe('init on the Prisma 7 fixture, end to end', () => {
           ok: true,
           diagnostics: [],
           result: {
-            ok: true,
-            spaces: [{ space: 'app', status: 'created' }],
-            advancedRefs: [{ space: 'app', name: 'db' }],
+            spaces: [{ spaceId: 'app', outcome: 'created' }],
+            advancedRefs: [{ spaceId: 'app', name: 'db' }],
           },
         });
         expect(sign.exitCode).toBe(0);
@@ -243,7 +270,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       );
 
       expect(init.exitCode).toBe(2);
-      expect(envelopeOf(init)).toMatchObject({
+      expect(init.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
@@ -262,7 +289,9 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       );
       expect(existsSync(join(projectDir, 'prisma7.config.ts'))).toBe(false);
       expect(existsSync(join(projectDir, 'src/prisma'))).toBe(false);
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );

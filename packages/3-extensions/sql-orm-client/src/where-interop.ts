@@ -1,11 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  type AnyExpression,
-  isWhereExpr,
-  type ToWhereExpr,
-  type WhereArg,
-} from '@internal/sql-relational-core/ast';
+import type { AnyExpression, ToWhereExpr, WhereArg } from '@internal/sql-relational-core/ast';
+import { isWhereExpr } from '@internal/sql-relational-core/family-wiring';
 import { ormError } from './orm-errors';
 import { bindWhereExpr, type TableAliases } from './where-binding';
 
@@ -43,6 +39,21 @@ export function normalizeWhereArg(
   return bindWhereExpr(options.contract, expr, options.tables);
 }
 
-function isToWhereExpr(arg: WhereArg): arg is ToWhereExpr {
-  return typeof arg === 'object' && arg !== null && 'toWhereExpr' in arg && !isWhereExpr(arg);
+function isToWhereExpr(arg: unknown): arg is ToWhereExpr {
+  return (
+    typeof arg === 'object' &&
+    arg !== null &&
+    'toWhereExpr' in arg &&
+    typeof arg.toWhereExpr === 'function' &&
+    !isWhereExpr(arg)
+  );
+}
+
+export type WhereDirectInput = WhereArg;
+
+export function isWhereDirectInput(value: unknown): value is WhereDirectInput {
+  return (
+    isToWhereExpr(value) ||
+    (isWhereExpr(value) && 'accept' in value && typeof value.accept === 'function')
+  );
 }

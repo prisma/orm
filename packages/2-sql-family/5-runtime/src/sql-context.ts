@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import type { Contract, ContractFieldType, ScalarFieldType } from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
   CodecDescriptor,
@@ -8,10 +8,7 @@ import type {
   ComponentDescriptor,
   ComponentMetadata,
 } from '@internal/framework-components/components';
-import {
-  checkContractComponentRequirements,
-  mergeCapabilityMatrices,
-} from '@internal/framework-components/components';
+import { checkContractComponentRequirements } from '@internal/framework-components/components';
 import {
   createExecutionStack,
   type RuntimeAdapterDescriptor,
@@ -32,8 +29,8 @@ import {
 } from '@internal/framework-components/runtime';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { createSqlOperationRegistry, type SqlOperationDescriptors } from '@internal/sql-operations';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlOperationDescriptors } from '@internal/sql-operations';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import type {
   Adapter,
   AnyQueryAst,
@@ -43,11 +40,10 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import type {
-  CodecDescriptorRegistry,
-  ExecutionContext,
-} from '@internal/sql-relational-core/query-lane-context';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
+import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 
@@ -221,7 +217,9 @@ export function assertExecutionStackContractRequirements(
 function validateTypeParams(
   typeParams: Record<string, unknown>,
   descriptor: RuntimeParameterizedCodecDescriptor,
-  context: { tableName: string; columnName: string },
+  context:
+    | { readonly tableName: string; readonly columnName: string }
+    | { readonly model: string; readonly field: string },
 ): Record<string, unknown> {
   const result = descriptor.paramsSchema['~standard'].validate(typeParams);
   if (result instanceof Promise) {
@@ -235,7 +233,7 @@ function validateTypeParams(
     const messages = result.issues.map((issue) => issue.message).join('; ');
     throw runtimeError(
       'RUNTIME.TYPE_PARAMS_INVALID',
-      `Invalid typeParams for column '${context.tableName}.${context.columnName}' (codecId: ${descriptor.codecId}): ${messages}`,
+      `Invalid typeParams for ${'model' in context ? `field '${context.model}.${context.field}'` : `column '${context.tableName}.${context.columnName}'`} (codecId: ${descriptor.codecId}): ${messages}`,
       { ...context, codecId: descriptor.codecId, typeParams },
     );
   }
@@ -292,6 +290,31 @@ function collectAggregateDescriptorContributions(
   contributors: ReadonlyArray<ComponentMetadata>,
 ): ReadonlyArray<unknown> {
   return contributors.flatMap((contributor) => contributor.types?.aggregateDescriptors ?? []);
+}
+
+function scalarTypesOf(type: ContractFieldType): readonly ScalarFieldType[] {
+  if (type.kind === 'scalar') return [type];
+  if (type.kind === 'union') return type.members.flatMap((member) => scalarTypesOf(member));
+  return [];
+}
+
+/** The type parameters of each model field, which reach only the types the client exposes, are checked against the codec's parameter schema as a column's are. */
+function validateFieldTypeParams(
+  contract: Contract<SqlStorage>,
+  codecDescriptors: Map<string, RuntimeParameterizedCodecDescriptor>,
+): void {
+  for (const namespace of Object.values(contract.domain.namespaces)) {
+    for (const [model, { fields }] of Object.entries(namespace.models)) {
+      for (const [field, { type }] of Object.entries(fields)) {
+        for (const scalar of scalarTypesOf(type)) {
+          const descriptor = codecDescriptors.get(scalar.codecId);
+          if (scalar.typeParams && descriptor) {
+            validateTypeParams(scalar.typeParams, descriptor, { model, field });
+          }
+        }
+      }
+    }
+  }
 }
 
 function validateColumnTypeParams(
@@ -492,9 +515,7 @@ export function createExecutionContext<
 >(options: {
   readonly contract: TContract;
   readonly stack: SqlExecutionStack<TTargetId>;
-  /**
-   * Optional driver descriptor. When provided, its `capabilities` are folded into the contract's capability matrix alongside the target, adapter, and extension packs — matching the merge `enrichContract` performs at CLI emit time. The driver is *only* consulted as a capability source here; runtime driver lifecycle is wired separately via {@link instantiateExecutionStack} + `runtime.connect`.
-   */
+  /** Ignored. Prisma 8.0 removes this option. */
   readonly driver?: RuntimeDriverDescriptor<
     'sql',
     TTargetId,
@@ -502,24 +523,9 @@ export function createExecutionContext<
     SqlRuntimeDriverInstance<TTargetId>
   >;
 }): ExecutionContext<TContract> {
-  const { stack, driver } = options;
+  const { contract, stack } = options;
 
-  assertExecutionStackContractRequirements(options.contract, stack);
-
-  const capabilityContributors: ReadonlyArray<{ readonly capabilities?: unknown }> = [
-    stack.target,
-    stack.adapter,
-    ...(driver ? [driver] : []),
-    ...stack.extensions,
-  ];
-  const mergedCapabilities = mergeCapabilityMatrices(
-    options.contract.capabilities,
-    capabilityContributors,
-  );
-  const contract: TContract = {
-    ...options.contract,
-    capabilities: mergedCapabilities,
-  };
+  assertExecutionStackContractRequirements(contract, stack);
 
   const contributors: Array<SqlStaticContributions & ComponentDescriptor<string>> = [
     stack.target,
@@ -530,16 +536,9 @@ export function createExecutionContext<
   const { all: allCodecDescriptors, parameterized: parameterizedCodecDescriptors } =
     collectCodecDescriptors(contributors);
 
-  const queryOperationRegistry = createSqlOperationRegistry();
-  for (const contributor of contributors) {
-    const ops = contributor.queryOperations?.() ?? {};
-    for (const [name, op] of Object.entries(ops)) {
-      queryOperationRegistry.register(name, op);
-    }
-  }
-
   const codecDescriptors = buildCodecDescriptorRegistry(allCodecDescriptors, contract.storage);
   assertColumnCodecIntegrity(contract.storage, codecDescriptors);
+  const queryOperations = settleSqlQueryOperations(stack, codecDescriptors.values());
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
@@ -549,6 +548,7 @@ export function createExecutionContext<
 
   if (parameterizedCodecDescriptors.size > 0) {
     validateColumnTypeParams(contract.storage, parameterizedCodecDescriptors);
+    validateFieldTypeParams(contract, parameterizedCodecDescriptors);
   }
 
   const contractCodecs = buildContractCodecRegistry(contract, codecDescriptors);
@@ -558,7 +558,7 @@ export function createExecutionContext<
     contractCodecs,
     codecDescriptors,
     aggregateDescriptors,
-    queryOperations: queryOperationRegistry,
+    queryOperations,
     rawCodecInferer: stack.adapter.rawCodecInferer,
     collectionMethods: contributors.flatMap(
       (contributor) => contributor.collectionMethods?.() ?? [],

@@ -34,7 +34,7 @@ A codec converts between three forms of a value ([ADR 254](../architecture%20doc
 
 The wire value is what the driver exchanges with the database. `fromWire` and `toWire` take the per-call context of [ADR 207](../architecture%20docs/adrs/ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) and are asynchronous, as [ADR 204](../architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) describes.
 
-The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. `CodecImpl` also refuses, with an `InternalError`, a value of another data type handed to `fromDataTypeValue`.
+The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. `CodecImpl` also refuses, with an `InvariantError`, a value of another data type handed to `fromDataTypeValue`.
 
 A codec checks only what its application value or its target's storage cannot hold. `pg/int8number@1` refuses digit text past 2^53 in `fromDataTypeValue`, the `Temporal` and `Date` codecs refuse `infinity`, which only the text codecs hold, and on SQLite `sqlite/real@1` and `sql/float@1` refuse `NaN`, which SQLite cannot store. A limit of the type itself, such as a `numeric(10,2)` scale or a `vector(3)` length, is the data type's, in its `read`.
 
@@ -62,7 +62,7 @@ The PostgreSQL temporal codecs pair a `Temporal`-valued codec with a text one fo
 
 The same three artifacts express the full spectrum: non-parameterized, parameterized with literal preservation, and parameterized with a typed schema.
 
-Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeSchemaLike`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
+Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeJsonSchema`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
 
 ### Case 1 — Non-parameterized codec (`pg/text@1`)
 
@@ -196,14 +196,14 @@ A codec the map leaves out, or maps to `never` for some parameters, keeps its pl
 
 ### Case 3 — Parameterized codec with typed schema (`arktype/json@1`)
 
-The schema's TypeScript-level inferred type `S['infer']` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives a slightly richer shape than Case 2:
+`ArktypeJsonSchema` is a Standard Schema with arktype's `expression` and `json` members, not an arktype `Type`, so a schema built by another version or copy of arktype is accepted; a `Type` from another version is not assignable to this one's. The schema's TypeScript-level inferred type `StandardSchemaV1.InferOutput<S>` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives a slightly richer shape than Case 2:
 
 ```ts
 import type { ColumnSpec } from '@internal/framework-components/codec';
 import { CastExpr } from '@internal/sql-relational-core/ast';
 import { pgJsonb } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { type Type, type } from 'arktype';
+import { type } from 'arktype';
 
 type ArktypeJsonTypeParams = { readonly expression: string; readonly jsonIr: object };
 
@@ -215,7 +215,7 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
 > {
   constructor(
     descriptor: ArktypeJsonDescriptor,
-    private readonly schema: ArktypeSchemaLike,
+    private readonly schema: ArktypeJsonSchema,
   ) { super(descriptor, pgJsonb); }
   async toWire(value: TInferred, _ctx: CodecCallContext) {
     return serializeWire(value);
@@ -254,14 +254,14 @@ export class ArktypeJsonDescriptor extends PostgresCodecDescriptor<ArktypeJsonTy
 
 export const arktypeJsonDescriptor = new ArktypeJsonDescriptor();
 
-export function arktypeJsonColumn<S extends Type<unknown>>(
+export function arktypeJsonColumn<S extends ArktypeJsonSchema>(
   schema: S,
-): ColumnSpec<ArktypeJsonCodecClass<S['infer']>, ArktypeJsonTypeParams> {
+): ColumnSpec<ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>, ArktypeJsonTypeParams> {
   // Eager serialization captures `expression` (emit-path) and `jsonIr` (runtime rehydration) at the column-author site.
   const params: ArktypeJsonTypeParams = { expression: schema.expression, jsonIr: schema.json };
   return column(
     (_ctx: CodecInstanceContext) =>
-      new ArktypeJsonCodecClass<S['infer']>(arktypeJsonDescriptor, schema),
+      new ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>(arktypeJsonDescriptor, schema),
     arktypeJsonDescriptor.codecId,
     params,
   );
@@ -271,9 +271,9 @@ arktypeJsonColumn satisfies ColumnHelperFor<ArktypeJsonDescriptor>;
 
 Three things to note:
 
-1. `pg/jsonb` declares no parameters, so the params schema holds only the codec's own keys. A codec whose data type has parameters and which adds keys of its own writes `dataType.params.and(ownKeys)`.
+1. `pg/jsonb` declares no parameters, so the params schema holds only the codec's own keys. A codec whose data type has parameters and which adds keys of its own joins its data type's exported arktype schema with its own keys, such as `pgCharacterLengthParams.and(ownKeys)`; `dataType.params` is a Standard Schema and has no `and`. The codec's own keys stay in its `paramsSchema` and never go into the data type's `params` or `paramKeys`.
 2. The descriptor's factory return is `ArktypeJsonCodecClass<unknown>` (the descriptor only sees IR — `S` is erased). The runtime path through `descriptor.factory(params)` always exists (e.g. for `validateContract` re-materialization); it just loses the typed inferred shape.
-3. The column helper bypasses `descriptor.factory(...)` and constructs the typed codec directly so `S['infer']` flows through the column spec into the contract type. It satisfies `ColumnHelperFor<D>` (coarse) but not `ColumnHelperForStrict<D>` — the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<S['infer']>`, and `Codec`'s `TInput` is invariant. Negative type tests cover the literal-preservation property the strict variant would otherwise enforce.
+3. The column helper bypasses `descriptor.factory(...)` and constructs the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through the column spec into the contract type. It satisfies `ColumnHelperFor<D>` (coarse) but not `ColumnHelperForStrict<D>` — the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`, and `Codec`'s `TInput` is invariant. Negative type tests cover the literal-preservation property the strict variant would otherwise enforce.
 
 JSON-Schema validation lives **inside `fromWire` and `fromDataTypeValue`**: the rehydrated schema is closure-captured by the codec instance, and both call into it synchronously. The schema is a parameter the codec keeps for itself, so it checks it there; `pg/jsonb` checks only that the value is a document. There is no parallel validator registry — the framework deleted `JsonSchemaValidatorRegistry` when unified descriptors and inline decode validation replaced the parallel registry.
 
@@ -395,7 +395,7 @@ export const controlExtension = {
 Runtime and control stacks may assemble through different framework paths, but each target adapter validates the resulting ordered descriptor set once and builds one coherent registry for ordinary codec materialization and target behavior. Bare adapters remain built-ins-only. For focused construction outside a stack, pass target-typed descriptors through the adapter's single coherent option; custom descriptors append to built-ins. The PostgreSQL adapter also takes the data types those descriptors represent beyond the target's own, because it writes each parameter's cast from the codec's data type:
 
 ```ts
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { createSqliteAdapter } from '@internal/adapter-sqlite/adapter';
 import { codecDescriptors as postgresExtensionCodecs } from './codecs';
 import { pgvectorDataTypes as postgresExtensionDataTypes } from './data-types';
@@ -446,6 +446,7 @@ The PSL name, TS helper, BSON storage types and application type of every Mongo 
 | `mongo/duration-string@1` | the ISO 8601 duration as written, `PT1H30M` |
 | `mongo/int64@1` | decimal text; a safe-integer `number` is accepted on the way in |
 | `mongo/int64Number@1` | decimal text, as `mongo/int64@1` writes it |
+| `mongo/decimal128-bignumber@1` | decimal text without an exponent, or `NaN`, `Infinity` or `-Infinity`, as `mongo/decimal128@1` stores it: the `BigNumber`'s `toFixed()`, which has no trailing zeros |
 | `mongo/binary@1` | unwrapped base64 |
 | `mongo/bson@1` | canonical Extended JSON v2 (`EJSON.serialize(value, { relaxed: false })`), after writing each JavaScript number and `Uint8Array` as the BSON type the driver would store: an integer outside the int32 range as `double`, bytes as `binData` |
 
@@ -472,7 +473,7 @@ export const mongoStringCodec = mongoCodec({
 
 `Bson` (`mongo/bson@1`) passes values through, so the driver's number handling shows: a stored `long` in the safe-integer range and an integral `double` read back as a JavaScript `number` (the driver's default `promoteLongs` and `promoteValues`), and a `number` that fits in 32 bits is written back as `int`. Wrap a value in `Long` or `Double` to keep its BSON type across a read and a write.
 
-The PSL names `Int`, `Float` and `Boolean` are convenience types that become `Int32`, `Double` and `Bool`. `Int64` is a deprecated alias of `Int64BigInt`: it resolves to the same codec, reports `PSL_DEPRECATED_SCALAR_NAME` as a warning, and will be removed.
+The PSL names `Int`, `Float` and `Boolean` are convenience types that become `Int32`, `Double` and `Bool`.
 
 The JSON forms of `int64`, `decimal128` and `binary` match the Postgres `int8`, `numeric` and `bytea` codecs. `Decimal128.toString()` prints some values with an exponent (`1E+3`); the codec rewrites them without one (`1000`), keeping trailing zeros, so the text is stable across a round trip. The driver hands a stored `long` that fits in 53 bits back as a `number`, a larger one (or any one with `promoteLongs: false`) as a `Long`, and every one as a `bigint` with `useBigInt64`, so the `int64` and `int64Number` codecs accept all three in `fromWire`. `mongo/int64@1` and `mongo/int64Number@1` both name the `mongo/int64` data type, as `pg/int8@1` and `pg/int8number@1` both name `pg/int8`: the first reads a `bigint`, the second a `number` within ±(2^53 − 1), refusing a stored value outside that range or with a fraction rather than rounding it, and both write a BSON `long`. Reading a wire value of the wrong BSON type throws `RUNTIME.DECODE_FAILED`.
 
@@ -525,6 +526,7 @@ Each entry of `texts` is one way the type is written or reported, in lower case 
 - `catalog: true` marks the text the database catalog prints: `format_type` on PostgreSQL, `PRAGMA table_info` on SQLite.
 - A text with neither mark is another name the database accepts for the type, such as `int`.
 - A text marked only `written` is never used to recognise a type the database reports.
+- On PostgreSQL a text may start with a schema, as `pdb.vector({length})` does. Mark it both `written` and `catalog`. It then recognises only the type in that schema, whether or not the schema is on the `search_path`, and it can be registered beside another package's type that claims `vector({length})`.
 - `display` gives the exact characters to write and print when they differ from `text` in letter case only.
 
 `readGeometry`, declared beside the type in the postgis extension, reads HEXEWKB text and refuses a geometry in another SRID than the column's:
@@ -538,6 +540,7 @@ export const postgisGeometryParams = arktype({ 'srid?': 'number.integer >= 1' })
 
 export const postgisGeometry = sqlDataType('postgis/geometry', {
   params: postgisGeometryParams,
+  paramKeys: { srid: 'optional' },
   texts: [
     { text: 'geometry', written: true, catalog: true },
     {
@@ -552,11 +555,11 @@ export const postgisGeometry = sqlDataType('postgis/geometry', {
 });
 ```
 
-`sqlDataType` refuses a declaration that breaks these rules, with an `InternalError` naming the id. Among texts with the same placeholders, at most one is `written` and at most one is `catalog`.
+`sqlDataType` refuses a declaration that breaks these rules, with an `InvariantError` naming the id. Among texts with the same placeholders, at most one is `written` and at most one is `catalog`.
 
 #### Parameters
 
-`params` is an arktype object schema of the type's parameters, and it is the only place a parameter's bound is written. A placeholder `{name}` in a text stands for the parameter `name` and matches a whole number, with a leading minus when the parameter's schema allows a negative one (`numeric(10,-2)`). To write a column's type, the declaration picks the `written` text whose placeholders are exactly the parameters the column has, so one type can be written several ways:
+`params` is a Standard Schema of the type's parameters, and it is the only place a parameter's bound is written. The targets build it with arktype; any copy of arktype, or another Standard Schema library, works, because the framework checks parameters only through `~standard.validate`. Beside it, `paramKeys` names each parameter as `'required'` or `'optional'`: the framework reads the parameter names from it, never from the schema, and the compiler checks it against the schema's parameters. Write it inline, or as a named constant with `as const satisfies DataTypeParamKeysOf<typeof pgNumericParams.infer>`, so the compiler also refuses an extra key. A type declares both or neither. A placeholder `{name}` in a text stands for the parameter `name` and matches a whole number, with an optional leading minus (`numeric(10,-2)`); the schema refuses a negative value the parameter does not take. To write a column's type, the declaration picks the `written` text whose placeholders are exactly the parameters the column has, so one type can be written several ways:
 
 ```ts
 import { sqlDataType } from '@internal/sql-contract/data-type';
@@ -574,6 +577,7 @@ export const pgNumericParams = arktype({
 
 export const pgNumeric = sqlDataType('pg/numeric', {
   params: pgNumericParams,
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true, catalog: true },
     { text: 'numeric({precision})', written: true },
@@ -591,11 +595,21 @@ export const pgNumeric = sqlDataType('pg/numeric', {
 
 `readNumeric` refuses a value `numeric(10,2)` would round, and `spellNumeric` writes the value with exactly the scale's fraction digits, as PostgreSQL prints it. A column with `{ precision: 10 }` is written `numeric(10)`, and one with `{ precision: 10, scale: 2 }` is written `numeric(10,2)`. Parameters that fail the schema, or that no `written` text takes, are refused with `CONTRACT.TYPE_PARAMS_INVALID`. A placeholder is written only with an integer value; any other value is refused with the same code, so a parameter can never write other SQL into a migration. `normalize` returns the normal form of a type's parameters, so that two ways of writing the same database type compare equal: PostgreSQL reports `numeric(10)` as `numeric(10,0)`. A type without `normalize` keeps its parameters as they are. Schema verification writes the contract's side with the normal form, so every normal form needs a `written` text with exactly its parameters, and `sqlDataType` refuses a declaration whose `normalize` gives parameters that no `written` text takes.
 
-A codec's `paramsSchema` is its data type's `params`, referenced and never restated, so a bound has one home, as `PgCharDescriptor` sets `paramsSchema = pgCharacterLengthParams` (see [Reusing generic SQL descriptors in PostgreSQL](#reusing-generic-sql-descriptors-in-postgresql)).
+A codec's `paramsSchema` is its data type's `params`, referenced and never restated, so a bound has one home, as `PgCharDescriptor` sets `paramsSchema = pgCharacterLengthParams` (see [Reusing generic SQL descriptors in PostgreSQL](#reusing-generic-sql-descriptors-in-postgresql)). A codec without keys of its own can always reference the schema, as `paramsSchema = otherType.params`, whatever library built it. The one exception is a codec with keys of its own whose data type comes from another package that does not export its schema, or builds it with another library or copy of arktype, so the codec cannot join its keys to it with `.and`. That codec writes one schema with the type's bounds restated beside its own keys:
 
-A codec with parameters of its own sets `paramsSchema` to `dataType.params.and(ownKeys)`, or to its own keys alone when the data type declares no `params`, as `arktype/json@1` does. `postgresCodec(...)` and `sqliteCodec(...)` take the adapted codec's params schema from the data type they are given.
+```ts
+// `acme/text` belongs to another package, which exports no arktype schema for it
+override readonly paramsSchema = type({
+  'length?': 'number.integer >= 1', // restated from acme/text's own params
+  'collation?': 'string', // this codec's own key
+});
+```
 
-A type constructor maps its arguments onto the parameters and names only the codec; the data type follows from the codec. Every argument of a type constructor is a value argument, `{ kind: 'value', dataType }`, and assembly refuses any other kind with `CONTRACT.PACK_CONTRIBUTION_INVALID`. A value argument is a value of the named data type, read and cast as an attribute argument is (ADR 254), so `Vector(1536)` reads `1536` as a `pg/int2` and casts it to `pg/int4`, and `Vector("1536")` is refused. On Postgres every length, precision, scale and SRID is a `pg/int4`, the type of a typmod. A value argument carries no bounds, because the parameter's schema checks the value it gives. Assembly refuses a value argument whose data type no component registers (`CONTRACT.DATA_TYPE_UNREGISTERED`) or that no contract source can write (`CONTRACT.DATA_TYPE_NOT_WRITABLE`). In the TypeScript builder, the pack that registers a data type declares the TypeScript value an argument of it takes as `__dataTypeArguments` in its type, such as `{ 'pg/int4': { argument: number; parameter: number } }`: `argument` is what an author passes, and `parameter` is the type parameter the data type's reader gives for it, and `contract print` writes each argument as a literal of its data type. `inferred: true` marks the constructor written for a column of the data type when no schema names one: `contract infer` and the Prisma 7 reader write it. `contract print` writes it when it produces the column's codec, and otherwise the first constructor in the stack that does, so a `timestamptz` column with the `Temporal` codec prints `TimestamptzTemporal`. It is called with the fewest arguments that give the column's parameters in normal form, so a `numeric(10,0)` column's explicit type is `NumericString(10)`, which `contract print` writes as the convenience call `Decimal(precision: 10)`. Mark the constructor a convenience type's default gives for the data type, such as `Int8BigInt` for `int8` and `NumericString` for `numeric`, so the tools write the bare convenience name. The Prisma 7 reader builds a contract rather than printing PSL, so it passes every parameter the Prisma 7 column gives. At most one constructor per data type carries the mark. A data type with no marked constructor, such as `pg/tsquery`, is still recognised, but `contract infer` cannot write a column of it and fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`.
+A copy that drifts cannot let a refused value through: when a column gives type parameters, the contract check also runs the column's data type's own `params`, so the copy can only refuse more. (The DDL writer checks the type the column is stored as, which differs from the codec's data type when that type declares `storedAs`.)
+
+A codec with parameters of its own sets `paramsSchema` to the data type's arktype schema joined with its own keys, `pgCharacterLengthParams.and(ownKeys)`, or to its own keys alone when the data type declares no `params`, as `arktype/json@1` does. `dataType.params` is typed as a Standard Schema, so join the exported arktype schema, not `dataType.params`. A type constructor maps its arguments only onto keys the data type's `paramKeys` declares, never onto a key only the codec keeps; the codec's TypeScript column helper sets those. `postgresCodec(...)` and `sqliteCodec(...)` take the adapted codec's params schema from the data type they are given.
+
+A type constructor maps its arguments onto the parameters and names only the codec; the data type follows from the codec. Every argument of a type constructor is a value argument, `{ kind: 'value', dataType }`, and assembly refuses any other kind with `CONTRACT.PACK_CONTRIBUTION_INVALID`. A value argument is a value of the named data type, read and cast as an attribute argument is (ADR 254), so `Vector(1536)` reads `1536` as a `pg/int2` and casts it to `pg/int4`, and `Vector("1536")` is refused. On Postgres every length, precision, scale and SRID is a `pg/int4`, the type of a typmod. A value argument carries no bounds, because the parameter's schema checks the value it gives. Assembly refuses a value argument whose data type no component registers (`CONTRACT.DATA_TYPE_UNREGISTERED`) or that no contract source can write (`CONTRACT.DATA_TYPE_NOT_WRITABLE`). In the TypeScript builder, the pack that registers a data type declares the TypeScript value an argument of it takes as `__dataTypeArguments` in its type, such as `{ 'pg/int4': { argument: number; parameter: number } }`: `argument` is what an author passes, and `parameter` is the type parameter the data type's reader gives for it, and `contract print` writes each argument as a literal of its data type. `inferred: true` marks the constructor written for a column of the data type when no schema names one: `contract infer` and the Prisma 7 reader write it. `contract print` writes it when it produces the column's codec, and otherwise the first constructor in the stack that does, so a `timestamptz` column with the `Temporal` codec prints `TimestamptzTemporal`. It is called with the fewest arguments that give the column's parameters in normal form, so a `numeric(10,0)` column's explicit type is `NumericBigNumber(10)`, which `contract print` writes as the convenience call `Decimal(precision: 10)`. Mark the constructor a convenience type's default gives for the data type, such as `Int8BigInt` for `int8` and `NumericBigNumber` for `numeric`, so the tools write the bare convenience name. The Prisma 7 reader builds a contract rather than printing PSL, so it passes every parameter the Prisma 7 column gives. At most one constructor per data type carries the mark. A data type with no marked constructor, such as `pg/tsquery`, is still recognised, but `contract infer` cannot write a column of it and fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`.
 
 A type choice (`kind: 'typeChoice'`) is a second kind of type declaration, for a type named after what a field means rather than a column type ([ADR 279](../architecture%20docs/adrs/ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)). It names no codec. It declares option arguments, `{ kind: 'option', name, values, default, optional: true }`, written as bare names (the option kind exists only for type choice arguments), and value arguments it passes on by name, such as `precision`; and `choices`, a table whose rows map one value of each option to the name of a type constructor the same component contributes at the same level of the namespace, with `defaults` for passed-on arguments the call leaves out. A call resolves to its row's constructor, called with the passed-on arguments, so the contract records only that constructor's codec and parameters. A combination with no row, and a passed-on argument the chosen constructor does not take, are refused at the argument. Every argument is optional, so a type choice is also written bare, as its default row. Assembly refuses a table that names a constructor the component does not contribute beside the choice, a value or default an option does not list, defaults with no row, a row default for an argument the choice does not pass on, a row whose constructor requires an argument that the row gives no default and the choice does not pass on, and a passed-on argument of another data type than its constructor's. The order of the rows matters in one place: when the default type of a column cannot read the column's own default, `contract infer` takes the first row with the same storage whose type can. A type choice is never marked `inferred`. A constructor kept under an old name sets `deprecated: { replacement }`, never `inferred`, and is declared after its replacement, so `contract print` never picks it; the PSL interpreters of both families report `PSL_DEPRECATED_SCALAR_NAME` as a warning where it is written (ADR 257). Where a call of a type choice becomes the constructor that `contract print` or `contract infer` writes for a column, they write the type choice call instead, by name, with only the arguments that differ from its defaults, and only when that call gives the same column; otherwise they write the constructor. In the TypeScript builder its `type.*` helper takes the same arguments as one object keyed by name, such as `type.DateTime({ as: 'string', precision: 6 })`, and is typed as one overload per row.
 
@@ -629,6 +643,7 @@ import { sqlDataType } from '@internal/sql-contract/data-type';
 
 export const pgEnum = sqlDataType('pg/enum', {
   params: pgEnumParams,
+  paramKeys: { typeName: 'required' },
   read: (json) => readJsonString('pg/enum', json),
   claimsKind: 'enum',
   render: ({ typeName }) => {
@@ -660,6 +675,7 @@ import { pgInt2, pgInt4, pgInt8, pgNumeric } from '@internal/target-postgres/dat
 
 export const pgvectorVector = sqlDataType('pgvector/vector', {
   params: pgvectorVectorParams,
+  paramKeys: { length: 'optional' },
   texts: [{ text: 'vector({length})', written: true, catalog: true }],
   read: readVector,
   listCast: {
@@ -743,7 +759,7 @@ The control stack assembles every pack's data types, codec descriptors and autho
 
 The reverse of the fourth is not required: a type may be reachable only through casts. These checks span packs, which is why they run at assembly — `pgvector/vector` taking `pg/numeric` values is valid only when the Postgres target that owns `pg/numeric` is in the stack. Within a pack, refer to a type by its constant rather than by string, so a misspelt id fails to compile.
 
-Type constructors are checked at assembly too. Each failure is an `InternalError` naming the contributor and the id:
+Type constructors are checked at assembly too. Each failure is an `InvariantError` naming the contributor and the id:
 
 5. **A type constructor names a codec no component registers.**
 6. **A type constructor maps an argument onto a parameter** that neither the codec's data type's `params` nor the codec's own parameters declare.
@@ -751,8 +767,8 @@ Type constructors are checked at assembly too. Each failure is an `InternalError
 
 The SQL family checks its stack's data types and codecs when it creates its control instance, not during assembly. So CLI commands report these failures and the language server does not. Each failure names the contributor:
 
-8. **Two SQL data types claim the same reported type**: a claiming text of one matches a claiming text of the other, or both claim the same kind. An `InternalError`.
-9. **A codec in a SQL stack represents a data type that is not a SQL data type** (declared with plain `dataType` rather than `sqlDataType`). An `InternalError` that names the codec, its data type and the data type's contributor.
+8. **Two SQL data types claim the same reported type**: a claiming text of one matches a claiming text of the other, or both claim the same kind. An `InvariantError`.
+9. **A codec in a SQL stack represents a data type that is not a SQL data type** (declared with plain `dataType` rather than `sqlDataType`). An `InvariantError` that names the codec, its data type and the data type's contributor.
 10. **A data type casts from `sql/expression`.** `CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION`.
 
 ### A codec whose data type depends on the target

@@ -38,7 +38,7 @@ export function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -50,7 +50,7 @@ export function emptyRoot(): PostgresDatabaseSchemaNode {
     namespaces: {},
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -59,7 +59,12 @@ export function planTrees(
   startTree: PostgresDatabaseSchemaNode = emptyRoot(),
   endTree: PostgresDatabaseSchemaNode = emptyRoot(),
 ) {
-  return { startTree, endTree, foreignKeyDropAuthority: () => 'allowed' as const };
+  return {
+    startTree,
+    endTree,
+    ownedSchemas: new Set<string>(),
+    foreignKeyDropAuthority: () => 'allowed' as const,
+  };
 }
 
 export function rootOf(
@@ -75,7 +80,7 @@ export function rootOf(
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

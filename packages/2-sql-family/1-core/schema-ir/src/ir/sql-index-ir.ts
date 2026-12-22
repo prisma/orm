@@ -1,9 +1,15 @@
 import type { DiffableNode, SchemaNodeRef } from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
-import { isArrayEqual } from '@internal/utils/array-equal';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
-import { nameOf, normalizeIndexOptionValue, type SqlObjectNaming } from '../naming';
+import { InvariantError } from '@internal/utils/invariant-error';
+import {
+  type IndexColumn,
+  indexColumnName,
+  isIndexColumn,
+  nameOf,
+  normalizeIndexOptionValue,
+  type SqlObjectNaming,
+} from '../naming';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import type { SqlAnnotations } from './sql-column-ir';
 import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
@@ -18,7 +24,7 @@ import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-i
 export type SqlIndexElements =
   | {
       /** Column-tuple elements. */
-      readonly columns: readonly string[];
+      readonly columns: readonly IndexColumn[];
       readonly expression?: never;
     }
   | {
@@ -93,7 +99,7 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
   readonly name: string;
   readonly unique: boolean;
   declare readonly prefix?: string;
-  declare readonly columns?: readonly string[];
+  declare readonly columns?: readonly IndexColumn[];
   declare readonly expression?: string;
   declare readonly where?: string;
   declare readonly type?: string;
@@ -108,8 +114,13 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     super();
     const name = nameOf(input.naming);
     if ((input.columns === undefined) === (input.expression === undefined)) {
-      throw new InternalError(
+      throw new InvariantError(
         `SqlIndexIR "${name}": exactly one of columns or expression must be set.`,
+      );
+    }
+    if (input.columns !== undefined && !input.columns.every(isIndexColumn)) {
+      throw new InvariantError(
+        `SqlIndexIR "${name}": an object column must carry a direction or nulls and only name, direction and nulls keys.`,
       );
     }
     this.name = name;
@@ -191,12 +202,9 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     },
   ): boolean {
     const columnsEqual =
-      strictness.columnPresence === 'matching'
-        ? (this.columns === undefined) === (other.columns === undefined) &&
-          (this.columns === undefined || isArrayEqual(this.columns, other.columns ?? []))
-        : this.columns === undefined ||
-          other.columns === undefined ||
-          isArrayEqual(this.columns, other.columns);
+      this.columns === undefined || other.columns === undefined
+        ? strictness.columnPresence !== 'matching' || this.columns === other.columns
+        : indexColumnsEqual(this.columns, other.columns);
     const structurallyEqual =
       this.unique === other.unique &&
       normalizeIndexType(this.type) === normalizeIndexType(other.type) &&
@@ -209,6 +217,20 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
       (this.where ?? '') === (other.where ?? '')
     );
   }
+}
+
+function indexColumnsEqual(a: readonly IndexColumn[], b: readonly IndexColumn[]): boolean {
+  return a.length === b.length && a.every((column, i) => indexColumnEqual(column, b[i] ?? ''));
+}
+
+function indexColumnEqual(a: IndexColumn, b: IndexColumn): boolean {
+  if (indexColumnName(a) !== indexColumnName(b)) return false;
+  const aObject = typeof a === 'string' ? undefined : a;
+  const bObject = typeof b === 'string' ? undefined : b;
+  return (
+    (aObject?.direction ?? 'asc') === (bObject?.direction ?? 'asc') &&
+    aObject?.nulls === bObject?.nulls
+  );
 }
 
 /**

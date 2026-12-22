@@ -1,20 +1,31 @@
 import type { OperationPreview } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, TreeNode } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
+import type { MigrationPlanArguments } from '../../control-api/operations/plan-arguments';
 import { labelsText } from '../../control-api/statements/plan-questions';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
 import { skippedOperationsText } from '../../utils/applied-summary';
-import type { DataProtectionSetting } from '../../utils/data-protection-settings';
 import {
   type MigrationCommandResult,
   previewBlockHeader,
   renderPreviewStatement,
 } from '../../utils/formatters/migrations';
+import {
+  byLeftoverExtensionKind,
+  leftoverExtensionClause,
+  leftoverExtensionKind,
+} from '../../utils/leftover-extension';
 import { runCommandAction } from '../../utils/next-actions';
-import { plannerWarningText } from '../../utils/planner-warning-text';
 import { declaredSettingsText } from '../../utils/policy-errors';
-import { type CliInvocation, cliCommand, printedPlanCommand } from '../../utils/printed-command';
+import type { DataProtectionKey } from '../../utils/policy-settings';
+import {
+  type CliInvocation,
+  cliCommand,
+  printedWayToTarget,
+  quotedPlan,
+} from '../../utils/printed-command';
 import { appliedStatementBlocks } from '../statement-blocks';
 
 interface PlannedOperation {
@@ -29,12 +40,19 @@ function operationNode(operation: PlannedOperation): TreeNode {
 }
 
 function spaceLabel(space: PerSpaceExecutionEntry): string {
-  return space.kind === 'app' ? 'App space' : `Extension space: ${space.spaceId}`;
+  switch (space.kind) {
+    case 'app':
+      return 'App space';
+    case 'extension':
+      return `Extension space: ${space.spaceId}`;
+    default:
+      throw new InvariantError(`A run reported a contract space of kind "${space.kind}".`);
+  }
 }
 
 /**
  * One root per contract space, in the schedule order the runner used. A
- * space's post-apply marker is the last child of its own space, so the engine
+ * space's post-apply signature is the last child of its own space, so the engine
  * draws it under the operations it signs.
  */
 function spaceNodes(
@@ -47,18 +65,68 @@ function spaceNodes(
       ...(space.operations.length === 0
         ? [{ label: [{ text: '(no operations)', tone: 'muted' as const }] }]
         : space.operations.map(operationNode)),
-      ...(mode === 'apply' && space.marker !== undefined
+      ...(mode === 'apply' && space.signature !== undefined
         ? [
             {
               label: [
-                { text: 'marker ', tone: 'muted' as const },
-                { text: space.marker.storageHash, tone: 'identifier' as const },
+                { text: 'signed with contract ', tone: 'muted' as const },
+                { text: space.signature.storageHash, tone: 'identifier' as const },
               ],
             },
           ]
         : []),
     ],
   }));
+}
+
+/**
+ * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created.
+ */
+export function leftoverSignatureBlocks(
+  signatures:
+    | readonly {
+        readonly space: string;
+        readonly storageHash: string;
+        readonly reason?: string;
+        readonly next?: SignatureNotRemovedReport['next'];
+      }[]
+    | undefined,
+  tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
+  configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
+): readonly Block[] {
+  if (signatures === undefined || signatures.length === 0) return [];
+  if (tense === 'not removed after apply' || tense === 'not removed after sign') {
+    const done =
+      tense === 'not removed after apply' ? 'The migration was applied' : 'The database was signed';
+    return signatures.map(
+      (signature): Block => ({
+        kind: 'summary',
+        status: 'warn',
+        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", ${leftoverExtensionClause(leftoverExtensionKind(signature.space, configuredExtensionIds), true)}. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
+          signature.next === 'db-sign'
+            ? `Run \`${cliCommand(invocation, 'db sign')}\` to remove it.`
+            : `Run \`${cliCommand(invocation, 'db verify')}\` to see whether it is still there.`
+        }`,
+      }),
+    );
+  }
+  const verb = tense === 'removed' ? 'Removed' : 'Would remove';
+  return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
+    ({ kind, items }): Block => {
+      const one = items.length === 1;
+      const names = items.map(({ space }) => `"${space}"`).join(', ');
+      const what = `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at.`;
+      return {
+        kind: 'summary',
+        status: 'info',
+        text:
+          kind === 'removed'
+            ? `${what} The database objects ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
+            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A database extension such a package needs is declared by your contract now.`,
+      };
+    },
+  );
 }
 
 function destructiveWarningBlocks(hasDestructive: boolean): readonly Block[] {
@@ -108,13 +176,6 @@ function operationBlocks(result: MigrationCommandResult): readonly Block[] {
   ];
 }
 
-/** What the planner flagged without refusing to plan it, each its summary followed by its why. */
-function plannerWarningBlocks(result: MigrationCommandResult): readonly Block[] {
-  return (result.plannerWarnings ?? []).map(
-    (warning): Block => ({ kind: 'summary', status: 'warn', text: plannerWarningText(warning) }),
-  );
-}
-
 /** The statements a database would run, printed verbatim rather than laid out. */
 function previewBlocks(preview: OperationPreview | undefined): readonly Block[] {
   if (preview === undefined) {
@@ -134,18 +195,38 @@ function previewBlocks(preview: OperationPreview | undefined): readonly Block[] 
     : [header, { kind: 'drawing', lines: statements }];
 }
 
-/** The new required fields whose existing rows get a temporary value, and how to choose the value. */
+/**
+ * The new required fields whose existing rows get a temporary value, and how to choose the value:
+ * before the run, with `migrationPlan` instead; after it, by updating
+ * the rows, since the database already has the new contract.
+ */
 function temporaryValueBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
-  databaseStorageHash: string | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
 ): readonly Block[] {
+  const choose = (field: string): string => {
+    if (result.mode === 'apply') return ' To choose another value, update those rows.';
+    if (migrationPlan === undefined) return '';
+    const plan = printedWayToTarget(invocation, migrationPlan, [
+      statementFlag({ verb: 'backfill', text: field }),
+    ]);
+    switch (plan.kind) {
+      case 'on-disk':
+        return ` ${plan.reason}. To fill the rows as they do, apply them with \`${plan.apply}\` instead.`;
+      case 'none':
+      case 'at-target':
+        return ` No migration can be planned to choose it. ${plan.reason}.`;
+      default:
+        return ` To choose the value instead, plan a migration with ${quotedPlan(plan)}; then ${plan.afterPlan}.`;
+    }
+  };
   const get = result.mode === 'plan' ? 'would get' : 'got';
   return (result.temporaryValues ?? []).map(
     ({ field, value }): Block => ({
       kind: 'summary',
       status: 'warn',
-      text: `Field "${field}" ${get} the temporary value ${value} where existing data has none. To choose the value, plan a migration with ${printedPlanCommand(invocation, databaseStorageHash, [statementFlag({ verb: 'backfill', text: field })])} instead.`,
+      text: `Field "${field}" ${get} the temporary value ${value} where existing data has none.${choose(field)}`,
     }),
   );
 }
@@ -217,7 +298,7 @@ function answerGroups<TEntry extends { readonly text: string; readonly operation
  * answered by `--delete` or `--rename`, and each that would change access, answered by `--allow`.
  */
 function questionBlocks(result: MigrationCommandResult): readonly Block[] {
-  const asks = (setting: DataProtectionSetting) => result.permitted?.includes(setting) !== true;
+  const asks = (setting: DataProtectionKey) => result.permitted?.includes(setting) !== true;
   const entries = [
     ...(asks('dataLoss') ? (result.dataLoss ?? []) : []).map((entry) => ({
       entry,
@@ -252,16 +333,22 @@ function questionBlocks(result: MigrationCommandResult): readonly Block[] {
 function planBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
-  databaseStorageHash: string | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const planned = result.plannedAdvanceRef;
   return [
     { kind: 'summary', status: 'ok', text: planSummaryText(result) },
-    ...plannerWarningBlocks(result),
     ...operationBlocks(result),
-    ...temporaryValueBlocks(result, invocation, databaseStorageHash),
+    ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...questionBlocks(result),
+    ...leftoverSignatureBlocks(
+      result.signaturesToRemove,
+      'would remove',
+      configuredExtensionIds,
+      invocation,
+    ),
     {
       kind: 'fields',
       rows: [
@@ -294,25 +381,28 @@ function planBlocks(
 }
 
 /**
- * The app-space marker, for a result that carried no per-space breakdown. The
- * label names what the marker covers rather than calling it "the" signature.
+ * The app-space signature, for a result that carried no per-space breakdown. The
+ * label names what the signature covers rather than calling it "the" signature.
  */
-function fallbackMarkerBlocks(result: MigrationCommandResult): readonly Block[] {
-  const marker = result.marker;
-  if (marker === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
+function fallbackSignatureBlocks(result: MigrationCommandResult): readonly Block[] {
+  const signature = result.signature;
+  if (signature === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
     return [];
   }
   return [
     {
       kind: 'fields',
       rows: [
-        { label: 'App-space marker', value: [{ text: marker.storageHash, tone: 'identifier' }] },
-        ...(marker.profileHash === undefined
+        {
+          label: 'App-space contract signature',
+          value: [{ text: signature.storageHash, tone: 'identifier' }],
+        },
+        ...(signature.profileHash === undefined
           ? []
           : [
               {
                 label: 'Profile hash',
-                value: [{ text: marker.profileHash, tone: 'identifier' as const }],
+                value: [{ text: signature.profileHash, tone: 'identifier' as const }],
               },
             ]),
       ],
@@ -326,7 +416,7 @@ const PERMITTED_STATEMENTS = {
     verb: 'allow',
     text: 'permits changing who can read or write data, so these access changes',
   },
-} as const satisfies Record<DataProtectionSetting, { verb: string; text: string }>;
+} as const satisfies Record<DataProtectionKey, { verb: string; text: string }>;
 
 /** Says which applied statements the database's data protection policy answered, without asking. */
 function permittedStatementBlocks(result: MigrationCommandResult): readonly Block[] {
@@ -348,17 +438,29 @@ function permittedStatementBlocks(result: MigrationCommandResult): readonly Bloc
 function applyBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
-  databaseStorageHash: string | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const advanced = result.advancedRef;
   return [
     { kind: 'summary', status: 'ok', text: applySummaryText(result) },
-    ...plannerWarningBlocks(result),
     ...operationBlocks(result),
-    ...temporaryValueBlocks(result, invocation, databaseStorageHash),
+    ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
-    ...fallbackMarkerBlocks(result),
+    ...fallbackSignatureBlocks(result),
+    ...leftoverSignatureBlocks(
+      result.removedSignatures,
+      'removed',
+      configuredExtensionIds,
+      invocation,
+    ),
+    ...leftoverSignatureBlocks(
+      result.signaturesNotRemoved,
+      'not removed after apply',
+      configuredExtensionIds,
+      invocation,
+    ),
     ...(advanced === null || advanced === undefined
       ? []
       : [
@@ -376,17 +478,18 @@ function applyBlocks(
 
 /**
  * What a `db init` / `db update` result looks like in human mode. Printed commands repeat
- * `invocation`, and a printed `migration plan` starts from `databaseStorageHash`, the contract the
- * database was at before the run, when a migration on disk ends at it.
+ * `invocation`, and a printed `migration plan` is `migrationPlan`, which `db init`
+ * does not give.
  */
 export function migrationResultBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
-  databaseStorageHash: string | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   return result.mode === 'plan'
-    ? planBlocks(result, invocation, databaseStorageHash)
-    : applyBlocks(result, invocation, databaseStorageHash);
+    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds)
+    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds);
 }
 
 /** Where the user goes next, as typed actions rather than trailing prose. */

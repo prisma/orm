@@ -10,8 +10,11 @@ import { createMysqlControlTargetDescriptor } from '@internal/target-mysql/contr
 import mysqlPackRef from '@internal/target-mysql/pack';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createMysqlDefineConfig } from '../../src/config/define-config';
+import { mysql8_4, mysqlDriver } from '../../src/contract/contract-capabilities';
 
 const mariadbMeta = { ...mysqlPackRef, targetId: 'mariadb', id: 'mariadb' } as const;
+
+const { contractStore: _mysqlDeclaresNoContractStore, ...mysqlAdapterFields } = mysqlAdapter;
 
 const mariadbComponents = {
   family: sql,
@@ -20,7 +23,7 @@ const mariadbComponents = {
     descriptorMeta: mariadbMeta,
   }),
   adapter: {
-    ...mysqlAdapter,
+    ...mysqlAdapterFields,
     targetId: 'mariadb',
     id: 'mariadb',
     create: (stack) => createMysqlControlAdapter(stack, { readCatalog: readMysqlCatalog }),
@@ -32,13 +35,33 @@ const mariadbComponents = {
   typesModule: '@acme/mariadb/contract-types',
   migrationModule: '#migration-helpers',
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
+  configModule: '@prisma/orm-mariadb/config',
+  requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
+  capabilityMixins: [
+    { name: 'mariadb10_11', keys: mysql8_4, description: 'MariaDB 10.11' },
+    { name: 'mariadbDriver', keys: mysqlDriver, description: 'The MariaDB driver' },
+  ],
 };
 
 describe('createMysqlDefineConfig', () => {
+  it('refuses components whose refusal would name a list they supply no mixin for', () => {
+    expect(() =>
+      createMysqlDefineConfig({
+        ...mariadbComponents,
+        capabilityMixins: mariadbComponents.capabilityMixins.slice(1),
+      }),
+    ).toThrow(
+      'The target "mariadb" names lists it supplies no mixin for, which its refusals would tell an author to include: mariadb10_11',
+    );
+  });
+
   it('builds the defineConfig of a target that extends MySQL from its components', () => {
     const config = createMysqlDefineConfig(mariadbComponents)({
-      contract: './prisma/contract.prisma',
-      db: { connection: 'mysql://root@localhost:3306/app' },
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...mysql8_4, ...mysqlDriver],
+      },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: false },
     });
     expectTypeOf(config).toEqualTypeOf<PrismaConfig<'sql', 'mariadb'>>();
     expect({
@@ -50,6 +73,7 @@ describe('createMysqlDefineConfig', () => {
       inputs: config.contract?.source.inputs,
       typesModule: config.contract?.typesModule,
       migrations: config.migrations,
+      db: config.db,
     }).toEqual({
       family: sql,
       target: mariadbComponents.target,
@@ -59,6 +83,7 @@ describe('createMysqlDefineConfig', () => {
       inputs: ['./prisma/contract.prisma'],
       typesModule: '@acme/mariadb/contract-types',
       migrations: { module: '#migration-helpers' },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: false },
     });
   });
 
@@ -66,7 +91,9 @@ describe('createMysqlDefineConfig', () => {
     ['a glob', './prisma/**', './prisma/contract.json'],
     ['a folder', './prisma', './prisma.json'],
   ])('builds %s contract path through the Prisma schema provider', (_kind, contract, output) => {
-    const config = createMysqlDefineConfig(mariadbComponents)({ contract });
+    const config = createMysqlDefineConfig(mariadbComponents)({
+      contract: { path: contract, requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+    });
     expect({ output: config.contract?.output, inputs: config.contract?.source.inputs }).toEqual({
       output,
       inputs: [contract],
@@ -92,13 +119,17 @@ describe('createMysqlDefineConfig', () => {
   it.each(['./prisma/contract.mts', './prisma/contract.cts', './prisma/contract.tsx'])(
     'refuses the TypeScript contract %s, which is not a .ts file',
     (contract) => {
-      expect(() => createMysqlDefineConfig(mariadbComponents)({ contract })).toThrow(
+      expect(() =>
+        createMysqlDefineConfig(mariadbComponents)({
+          contract: { path: contract, requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+        }),
+      ).toThrow(
         expect.objectContaining({
           name: 'StructuredError',
           code: 'CONFIG.VALIDATION_FAILED',
           message: `The config for target "mariadb" cannot read the contract "${contract}".`,
           why: 'A TypeScript contract must be a .ts file.',
-          fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file, a folder of them, or a glob.',
+          fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
           meta: { contract },
         }),
       );

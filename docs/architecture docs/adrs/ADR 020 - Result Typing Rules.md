@@ -8,10 +8,10 @@
 
 ## Decision
 
-- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection (per ADR 037)
+- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection (per [ADR 124](ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md))
 - Standardize how the SQL DSL and ORM compute element type `T` from projections and joins
 - Define nullability propagation rules for LEFT JOIN, RIGHT JOIN, FULL OUTER JOIN, and common aggregates
-- Push dialect-specific edge cases behind adapter capabilities so the type rules remain stable while allowing adapters to refine details
+- Leave dialect-specific edge cases to the adapters so the type rules remain stable while allowing adapters to refine details
 
 ## Scope
 
@@ -32,7 +32,7 @@
 1. Projection alias types when explicitly annotated in the builder API or via codecs
 2. Column types from the data contract for fields accessed via the `(f, fns) => ...` callback proxy
 3. Expression typing rules defined below
-4. Adapter refinements where the adapter declares more precise behaviors via capabilities
+4. Adapter refinements where the adapter guarantees more precise behaviors
 
 If multiple sources disagree, the more specific one wins and the less specific is widened.
 
@@ -42,13 +42,13 @@ If multiple sources disagree, the more specific one wins and the less specific i
 - `db.user.select('alias', (_f, fns) => fns.count())` yields the count's declared result type — `{ alias: number }` on both built-in targets, with `fns.countBigInt()` yielding `{ alias: bigint }`
 - `db.order.select('alias', (f, fns) => fns.sum(f.amount))` yields the aggregate result type per the aggregate rules below
 - Duplicate aliases are a compile-time error in strict mode and produce a warning in permissive mode
-- `SELECT *` is allowed by the core but strongly discouraged and typically linted as error
+- `SELECT *` is allowed by the core but strongly discouraged
   - When used, the result is the intersection of all visible table fields with join-based nullability applied, breaking ties by last-projected table in deterministic order
 
 ### Nested projection metadata
 
 - `meta.projection` may include nested descriptors to reflect structured outputs from `nestArray` and dotted paths for `joinFlat` aliases
-- `meta.refs` remains a flat list of referenced tables/columns and includes nested/junction references for guardrails
+- `meta.refs` remains a flat list of referenced tables/columns and includes nested/junction references
 
 ## Join nullability rules
 
@@ -94,14 +94,11 @@ Assume no FILTER and no DISTINCT unless specified:
 - **COUNT(\*)** and **COUNT(expr)** yield `number` and are non-null — a count is a cardinality, and both targets answer an empty input set with `0`. A tally outside ±(2^53 − 1) raises `RUNTIME.DECODE_FAILED` rather than rounding. `countBigInt` is the lossless form and yields `bigint`
 - **SUM(int\*)** yields `number | null` on both targets, and raises `RUNTIME.DECODE_FAILED` where the total leaves the safe-integer range. `sumBigInt` is the lossless form, `bigint | null`, exact to the bound of the SQL type the total is computed in: past 2^63 over PostgreSQL's 64-bit and unbounded integer columns, whose sum the database computes as `numeric`; at 2^63 over PostgreSQL's narrower integers, whose sum is an `int8` and raises `bigint out of range` beyond it; and at 2^63 on SQLite, whose `SUM` raises `integer overflow`
   - null when the group contains zero rows or all expr are null
-- **SUM(float\*)**, **SUM(numeric)**, and **SUM(unbounded integer)** stay in the column's own family with the same nullability: `number | null`, decimal `string | null`, and `bigint | null` respectively
+- **SUM(float\*)**, **SUM(numeric)**, and **SUM(unbounded integer)** stay in the column's own family with the same nullability: `number | null`; `BigNumber | null` for a bare `Decimal` and decimal `string | null` for `Decimal(as: string)`; and `bigint | null` respectively
 - **AVG(int\*)** yields `number | null` on both targets. PostgreSQL computes the exact `numeric` mean and casts the *result* to `float8`, so the mean is rounded once; `avgDecimal` yields that `numeric` unrounded as a decimal `string | null`. SQLite's average is natively real and contributes no `avgDecimal`, having no exact decimal result codec
 - **MIN(expr)** and **MAX(expr)** yield `T | null` where `T` is the expression's own type, except where the database widens it: PostgreSQL's extremum over `varchar` returns `text`
-- **ARRAY_AGG(T)** yields `T[] | null` by default
-  - Adapters may flip to `T[]` if they guarantee `COALESCE(array_agg(...), '{}')` and must advertise `arrayAggCoalescesEmpty` capability
-- **JSON_AGG(T)** yields `unknown[] | null` by default
-  - With a typed child projection and `jsonAggTypedChildren` capability, adapters may refine to `ChildRow[] | null`
-  - Adapters may coalesce to `ChildRow[]` if they lower with `COALESCE(json_agg(...), '[]'::json)` and declare `jsonAggCoalescesEmpty`
+- **ARRAY_AGG(T)** yields `T[] | null`
+- **JSON_AGG(T)** yields `unknown[] | null`
 - **includeMany**: The SQL DSL's `includeMany` feature uses `json_agg` to return nested arrays. The runtime converts `NULL` json_agg results to empty arrays `[]` for consistency, ensuring the result type is always `Array<ChildShape>` rather than `Array<ChildShape> | null`. Include aliases are marked in plan meta with `include:alias` to enable special JSON array decoding. The builder tracks includes at the type level, maintaining a map of include aliases to their child projection types, allowing `InferNestedProjectionRow` to infer `Array<ChildShape>` instead of `Array<unknown>`.
 
 ### The defaults policy
@@ -114,7 +111,7 @@ The rules above follow one policy, which the built-in targets state in their des
 
 **Suffixed variants are lossless.** `countBigInt`, `sumBigInt`, and `avgDecimal` answer exactly at whatever magnitude the database computes. They are ordinary contributed operations — outside the AST's aggregate alphabet, so each carries a lowering hook naming the SQL aggregate it computes with — which makes them projection-only, exactly like any other contributed operation.
 
-**Bare operations over Float and Decimal columns stay in the column's own family.** A `float8` column's `sum` is a `float8`; a `numeric` column's `sum` is a `numeric`, read as a decimal string. Those authors already chose their representation, and a policy about integers has nothing to say about it.
+**Bare operations over Float and Decimal columns stay in the column's own family.** A `float8` column's `sum` is a `float8`; a `numeric` column's `sum` is in the column's own codec: a `BigNumber` for a bare `Decimal` and decimal text for `Decimal(as: string)`. Those authors already chose their representation, and a policy about integers has nothing to say about it.
 
 **`min` and `max` answer in the input's own type.** They declare `self`, so an extremum is one of the values that were read.
 
@@ -152,9 +149,18 @@ await readings.aggregate((aggregate) => ({ bits: aggregate.bitOr('weight') }));
 
 **Call shape follows row presence.** A `withoutInput` row admits the zero-argument call; `byCodec` and `anyInput` rows admit the field-taking call, over exactly the fields `AggregateFieldNames` reads off them; an operation with both kinds of row carries both overloads. `count()` and `count(field)` are that data fact rather than a special case — PostgreSQL declares `count` with `input: { kind: 'any' }`, which settles into both a `withoutInput` and an `anyInput` row.
 
-**A contributed name may not shadow a base collection member.** Include reducers install into the collection's own namespace, beside `select`, `where`, `include`, and the rest, so an operation whose name a `CollectionBase` member already owns is rejected at ORM composition (`orm(...)`) with `ORM.AGGREGATE_OPERATION_RESERVED`. The reserved set is derived for one half and pinned for the other: the prototype members come from `Object.getOwnPropertyNames(CollectionBase.prototype)`, while the instance fields are a hand-written list that a test holds to the class — it walks a live collection's own property names and fails if the set is missing one, so adding a field without listing it is caught.
+**A contributed name may not take a collection member that 8.0 has.** Include reducers install into the collection's own namespace, beside `select`, `where`, `include`, and the rest ([ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)):
 
-**A custom collection's own members take precedence over a reducer.** That check reads `CollectionBase` and nothing else, so a collection class an application registers with a client's `collections` option may declare a member whose name an operation also carries. The constructor skips any name the instance already carries, which leaves the class member in place and installs no reducer for the operation. Types are what guard the case: `Collection` is `CollectionBase & AggregateIncludeReducers<…>`, so for any contract whose emitted map carries the operation, a subclass member that does not match the reducer's signature is a type error — what passes silently is a member the types never promised. Extending the composition-time check to subclasses would not close that: a subclass instance field is invisible to a static scan of the class, and is assigned after `super()` has already installed the reducer.
+- **Reserved names.** The members a collection has in 8.0 are a committed list, `reservedCollectionMemberNames`. An operation with one of those names is rejected at ORM composition (`orm(...)`) with `ORM.AGGREGATE_OPERATION_RESERVED`: an extension contributing an operation named `where` is refused.
+- **Names every object inherits.** An operation named like a member of `Object.prototype`, such as `valueOf` or `toString`, is rejected the same way.
+- **Members added later.** Until 8.0.0 is released, a new collection member goes on the reserved list. A member added after 8.0.0 does not: an operation with its name is installed over it, so an extension that already used the name keeps working, and our new member is not reachable on that client's collections. If a later release adds a `percentile` method, an extension's `percentile` operation still answers `posts.percentile('views')` inside an `include`. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) gives the reasons.
+- **The test.** It fails when a listed name stops being a member, and when a member is not on the reserved list.
+
+**A custom collection's own members take precedence over a reducer.** A collection class an application registers with a client's `collections` option may declare a member whose name an operation also carries.
+
+- **Which member stays.** The constructor installs no reducer for a name that the instance already carries as its own property when it runs, or that a prototype between the instance's class and `CollectionBase` declares, at any depth, so that class member stays in place. This holds even when `CollectionBase` later gains a member of the same name. For example, a `PostCollection` class that declares `headcount()` keeps its own `headcount`, both when an extension contributes an operation named `headcount` and when a later release adds `headcount` to every collection.
+- **What the types check.** `Collection` is `CollectionBase & AggregateIncludeReducers<…>`, so for any contract whose emitted map carries the operation, a subclass member that does not match the reducer's signature is a type error. What passes silently is a member the types never promised.
+- **Why a subclass field is not checked earlier.** Extending the composition-time check to subclasses would not help: a subclass instance field is invisible to a static scan of the class, and is assigned after `super()` has already installed the reducer, so it replaces the reducer anyway.
 
 ### Grouping
 
@@ -168,7 +174,6 @@ For core traversal nodes lowered by adapters:
 
 - **nestArray (1:N and M:N)**
   - Yields `{ alias: ChildRow[] | null }` by default
-  - If the adapter declares `jsonAggCoalescesEmpty` (or equivalent), and the node sets `coalesceEmpty`, yields `{ alias: ChildRow[] }`
   - Child `where`, `orderBy`, and `limit` do not affect parent row nullability
 
 - **joinFlat (N:1)**
@@ -186,7 +191,7 @@ For core traversal nodes lowered by adapters:
 Adapters can narrow types only when they guarantee a specific lowering behavior:
 - Coalesced aggregates may drop `| null`
 - Known scalar function result widths may be refined to narrower branded types via codecs
-- Explicit capabilities must be documented and covered by golden tests
+- Refinements must be documented and covered by golden tests
 
 ## Examples
 
@@ -261,7 +266,7 @@ See [the aggregate descriptor guide](../../reference/aggregate-descriptor-guide.
 ## Testing
 
 - Golden typing tests mapping representative projections and joins to expected TS types
-- Adapter conformance tests asserting capability-driven refinements do not widen types unexpectedly
+- Adapter conformance tests asserting refinements do not widen types unexpectedly
 - A contributed operation exercised end to end — a descriptor with a lowering hook, a real query, a result decoded through the declared output codec — and, against a stack the contribution is absent from, no such method at all
 - Cross-lane equivalence tests ensuring ORM-lowered plans produce the same result types as hand-written DSL with equivalent SQL
 - Regression tests for LEFT/RIGHT/FULL join nullability and aggregate nullability
@@ -269,14 +274,14 @@ See [the aggregate descriptor guide](../../reference/aggregate-descriptor-guide.
 ## Backwards compatibility and evolution
 
 - These rules define typing v1 for result inference
-- Adapters may add refinements behind explicit capabilities without breaking v1
+- Adapters may add refinements without breaking v1
 - Any change that widens a type must be considered breaking at the typing level and coordinated with a major adapter version bump or a new typing profile
 
 ## Rationale
 
 - Users and agents need a small set of stable rules to predict shapes without reading adapter internals
 - Join and aggregate nullability are the primary sources of confusion; codifying them reduces surprises
-- Keeping refinements behind capabilities preserves a thin core while allowing high-fidelity adapters to improve precision
+- Keeping refinements in the adapters preserves a thin core while allowing high-fidelity adapters to improve precision
 
 ## Open questions
 

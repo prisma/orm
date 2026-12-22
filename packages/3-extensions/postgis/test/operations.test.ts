@@ -1,5 +1,5 @@
 import type { CodecRef } from '@internal/framework-components/codec';
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { ColumnRef, OperationExpr, ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import postgisDescriptor from '../src/exports/runtime';
@@ -19,18 +19,43 @@ describe('postgis operations', () => {
     expect(codecs.some((c) => c.codecId === 'pg/geometry@1')).toBe(true);
   });
 
-  it('exposes the seven geospatial operations', () => {
+  it('exposes the geospatial operations', () => {
     const operations = postgisDescriptor.queryOperations!();
     expect(Object.keys(operations).sort()).toEqual(
       [
+        'area',
+        'buffer',
+        'centroid',
         'contains',
+        'coveredBy',
+        'covers',
+        'crosses',
+        'disjoint',
         'distance',
+        'distanceMeters',
         'distanceSphere',
         'dwithin',
+        'dwithinMeters',
+        'equals',
         'intersects',
         'intersectsBbox',
+        'length',
+        'overlaps',
+        'perimeter',
+        'postgisMakeEnvelope',
+        'postgisMakePoint',
+        'setSrid',
+        'touches',
+        'transform',
         'within',
       ].sort(),
+    );
+  });
+
+  it('postgisMakePoint and postgisMakeEnvelope apply to no field, so they are called through fns', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    expect([operations['postgisMakePoint']?.self, operations['postgisMakeEnvelope']?.self]).toEqual(
+      [undefined, undefined],
     );
   });
 
@@ -38,12 +63,12 @@ describe('postgis operations', () => {
     const operations = postgisDescriptor.queryOperations!();
 
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ['distance', 'ST_Distance({{self}}, {{arg0}})'],
+      ['distance', '(({{self}}) <-> ({{arg0}}))'],
       ['distanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'],
       ['contains', 'ST_Contains({{self}}, {{arg0}})'],
       ['within', 'ST_Within({{self}}, {{arg0}})'],
       ['intersects', 'ST_Intersects({{self}}, {{arg0}})'],
-      ['intersectsBbox', '({{self}} && {{arg0}})'],
+      ['intersectsBbox', '(({{self}}) && ({{arg0}}))'],
     ];
 
     for (const [method, template] of cases) {
@@ -129,12 +154,39 @@ describe('postgis operations', () => {
     const operations = postgisDescriptor.queryOperations!();
     const registry = createSqlOperationRegistry();
     for (const [method, entry] of Object.entries(operations)) {
-      registry.register(method, entry);
+      registry.register(method, entry, 'postgis');
     }
 
-    const entries = registry.entries();
-    expect(entries['distance']).toBeDefined();
-    expect(entries['dwithin']).toBeDefined();
-    expect(entries['intersectsBbox']).toBeDefined();
+    const forGeometry = registry.settle([], 'postgres').byCodecId.get('pg/geometry@1');
+    expect(forGeometry?.get('distance')).toBeDefined();
+    expect(forGeometry?.get('dwithin')).toBeDefined();
+    expect(forGeometry?.get('intersectsBbox')).toBeDefined();
+  });
+
+  it('a result is nullable when an argument is, and a distance always is', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    const point = { type: 'Point', coordinates: [0, 0] };
+    const nullable = {
+      ...geometryExpr(point),
+      returnType: { codecId: 'pg/geometry@1', nullable: true },
+    };
+    const resultNullable = (name: string, ...args: unknown[]) =>
+      Reflect.apply(operations[name]!.impl, undefined, args).returnType.nullable;
+
+    expect({
+      required: resultNullable('contains', geometryExpr(point), point),
+      nullableReceiver: resultNullable('contains', nullable, point),
+      nullArgument: resultNullable('contains', geometryExpr(point), null),
+      pointWithoutSrid: resultNullable('postgisMakePoint', 1, 2),
+      distances: ['distance', 'distanceSphere', 'distanceMeters'].map((name) =>
+        resultNullable(name, geometryExpr(point), point),
+      ),
+    }).toEqual({
+      required: false,
+      nullableReceiver: true,
+      nullArgument: true,
+      pointWithoutSrid: false,
+      distances: [true, true, true],
+    });
   });
 });

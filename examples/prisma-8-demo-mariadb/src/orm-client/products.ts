@@ -1,7 +1,7 @@
 import type { FieldInputTypes } from '../prisma/contract.d';
 import type { Db } from '../prisma/db';
 
-type ProductInput = FieldInputTypes['__unbound__']['Product'];
+type ProductInput = FieldInputTypes['unbound']['Product'];
 
 export type NewProduct = Pick<ProductInput, 'name' | 'price' | 'rating' | 'thumbnail' | 'details'>;
 
@@ -18,7 +18,7 @@ export function createProduct(db: Db, product: NewProduct) {
 
 /** Sets how many of the product have sold and whether any are left, and returns the updated row. */
 export function updateStock(db: Db, id: number, sold: number, inStock: boolean) {
-  return db.orm.Product.where({ id }).update({ sold, inStock });
+  return db.orm.Product.where({ id }).updateFirst({ sold, inStock });
 }
 
 /** The products in stock at exactly this price, cheapest rating first. */

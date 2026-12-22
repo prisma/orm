@@ -1,7 +1,8 @@
 {
+  "formatVersion": 1,
   "from": null,
-  "to": "9ea058903cdc9636107c83c1a6bbb6c3f28d92d4515cff00c31c2b4e37bb5bd4",
+  "to": "8e3c31333cd8cfa0df3d1ec98a205ae0c5f043df4852d472114ca85318315c5a",
   "providedInvariants": ["feature-flags:create-feature_flag-v1"],
   "createdAt": "2026-05-09T04:27:33.360Z",
-  "migrationHash": "9def7926f9c9530b8dac00ed0bad00ad1cc4b1d5b41420a6e8f68ad0e9ee0177"
+  "migrationHash": "357503e29599197229e3fccf4df3680cdcb3eacecd44e11a31acc745957937c8"
 }

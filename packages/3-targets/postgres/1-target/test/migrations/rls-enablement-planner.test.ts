@@ -1,6 +1,6 @@
 /**
  * Marker-driven enablement planning: `ENABLE`/`DISABLE ROW LEVEL SECURITY`
- * derive from the table's `rlsEnabled` attribute diff (the contract marker vs
+ * derive from the table's `rlsEnabled` attribute diff (the contract's RLS marker vs
  * `pg_class.relrowsecurity`) — never from the policy set. Pins the
  * pre-investigated edges: in-sync-policies-but-RLS-off re-enables, marker
  * removal disables under the widening allowance and surfaces a conflict
@@ -99,7 +99,7 @@ function buildContract(options: {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -146,7 +146,7 @@ function actualSchema(options: {
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

@@ -4,7 +4,7 @@
  * The happy path: a dataTransform declares an `invariantId`, the resulting
  * `migration.json` carries `providedInvariants`, a ref declares the same
  * id, and `migrate --to` routes through the data-bearing path.
- * The marker write unions the applied id, so re-applying the same ref
+ * The signature write unions the applied id, so re-applying the same ref
  * subtracts already-covered invariants from the required set and the
  * second apply is a no-op.
  *
@@ -18,9 +18,12 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
+  engineDiagnostics,
   engineError,
   injectMigrationSqlDbSetup,
   type JourneyContext,
@@ -63,7 +66,11 @@ function writeRefFile(
   const refsDir = join(ctx.testDir, 'migrations', 'app', 'refs');
   mkdirSync(refsDir, { recursive: true });
   const file = join(refsDir, `${name}.json`);
-  writeFileSync(file, `${JSON.stringify({ hash, invariants }, null, 2)}\n`, 'utf-8');
+  writeFileSync(
+    file,
+    `${JSON.stringify({ formatVersion: 1, hash, invariants }, null, 2)}\n`,
+    'utf-8',
+  );
 }
 
 /**
@@ -94,7 +101,7 @@ function patchBackfillMigrationTs(
   if (opts.addInvariantId) {
     const id = opts.invariantId ?? INVARIANT_ID;
     filled = filled.replace(
-      /(this\.dataTransform\(endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
+      /(this\.dataTransform\(this\.endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
       `$1  invariantId: '${id}',\n`,
     );
   }
@@ -104,11 +111,11 @@ function patchBackfillMigrationTs(
 }
 
 withTempDir(({ createTempDir }) => {
-  describe('Journey O: invariant-aware ref routing — happy path with marker accumulation', () => {
+  describe('Journey O: invariant-aware ref routing — happy path with signature accumulation', () => {
     const db = useDevDatabase();
 
     it(
-      'invariantId on dataTransform → ref requires it → apply backfills + accumulates marker → re-apply is noop',
+      'invariantId on dataTransform → ref requires it → apply backfills + accumulates signature → re-apply is noop',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -170,20 +177,20 @@ withTempDir(({ createTempDir }) => {
         writeRefFile(ctx, 'prod', c2Hash, [INVARIANT_ID]);
 
         // apply --to prod — routes through the invariant-bearing path,
-        // backfills the data, advances the marker.
+        // backfills the data, advances the signature.
         const applyRef = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(applyRef.exitCode, 'apply --to prod').toBe(0);
         const applyResult = parseJsonOutput<{
-          ok: boolean;
-          markerHash: string;
+          mode: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
-            selectedPath: readonly { dirName: string; invariants: readonly string[] }[];
+            selectedPath: readonly { dirName: string; providedInvariants: readonly string[] }[];
           };
         }>(applyRef);
-        expect(applyResult.ok, 'O.07: ok').toBe(true);
-        expect(applyResult.markerHash, 'O.07: marker advanced to C2').toBe(c2Hash);
+        expect(applyResult.mode, 'O.07: applied').toBe('apply');
+        expect(applyResult.signature.storageHash, 'O.07: signature advanced to C2').toBe(c2Hash);
         expect(applyResult.pathDecision?.requiredInvariants, 'O.07: required reflects ref').toEqual(
           [INVARIANT_ID],
         );
@@ -192,7 +199,7 @@ withTempDir(({ createTempDir }) => {
           'O.07: satisfied = required (path covers it)',
         ).toEqual([INVARIANT_ID]);
         expect(
-          applyResult.pathDecision?.selectedPath.at(-1)?.invariants,
+          applyResult.pathDecision?.selectedPath.at(-1)?.providedInvariants,
           'O.07: selectedPath edge carries the invariant',
         ).toEqual([INVARIANT_ID]);
 
@@ -211,30 +218,31 @@ withTempDir(({ createTempDir }) => {
         const statusRef = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusRef.exitCode, 'status --to prod').toBe(0);
         const statusResult = parseMigrationStatusJson(statusRef);
-        expect(
-          statusResult.diagnostics?.some((d) => d.code === 'MIGRATION.MISSING_INVARIANTS'),
-          'O.09: status missing is empty',
-        ).toBeFalsy();
-        expect(statusResult.summary, 'O.09: status up to date').toMatch(/up to date/i);
+        expect(engineDiagnosticCodes(statusRef), 'O.09: status missing is empty').not.toContain(
+          'MIGRATION.MISSING_INVARIANTS',
+        );
+        expect(migrationStatusAppSpace(statusResult).state, 'O.09: status up to date').toBe(
+          'up-to-date',
+        );
         expect(
           migrationStatusAppSpace(statusResult).migrations.every((m) => m.status === 'applied'),
           'O.09: path migrations applied',
         ).toBe(true);
 
-        // re-apply --to prod is a no-op. The marker subtraction in
-        // the apply command (`effectiveRequired = ref.invariants − marker.invariants`)
+        // re-apply --to prod is a no-op. The signature subtraction in
+        // the apply command (`effectiveRequired = ref.invariants − signature.invariants`)
         // empties the required set, so routing falls through to the trivial
-        // marker===target case (no path selected).
+        // signature===target case (no path selected).
         const reapply = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(reapply.exitCode, 're-apply --to prod').toBe(0);
         const reapplyResult = parseJsonOutput<{
-          ok: boolean;
-          markerHash: string;
-          summary: string;
+          mode: string;
+          signature: { storageHash: string };
+          migrations: readonly unknown[];
         }>(reapply);
-        expect(reapplyResult.ok, 'O.10: ok').toBe(true);
-        expect(reapplyResult.markerHash, 'O.10: marker unchanged').toBe(c2Hash);
-        expect(reapplyResult.summary, 'O.10: noop summary').toMatch(/up to date/i);
+        expect(reapplyResult.mode, 'O.10: applied').toBe('apply');
+        expect(reapplyResult.signature.storageHash, 'O.10: signature unchanged').toBe(c2Hash);
+        expect(reapplyResult.migrations, 'O.10: nothing to apply').toEqual([]);
       },
       timeouts.spinUpPpgDev,
     );
@@ -298,7 +306,14 @@ withTempDir(({ createTempDir }) => {
         // P.03: declare a ref requiring an id no migration provides.
         writeRefFile(ctx, 'prod', c2Hash, ['typo-no-migration-declares-this']);
 
-        // apply --to prod fails fast with UNKNOWN_INVARIANT, marker untouched.
+        // the dry run refuses the same ref with the same code.
+        const dryRunFail = await runMigrate(ctx, ['--dry-run', '--to', 'prod', '--json']);
+        expect(dryRunFail.exitCode, 'P.04: dry run exits 2').toBe(2);
+        expect(engineError(dryRunFail)?.code, 'P.04: dry run error code').toBe(
+          'MIGRATION.UNKNOWN_INVARIANT',
+        );
+
+        // apply --to prod fails fast with UNKNOWN_INVARIANT, signature untouched.
         const applyFail = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(applyFail.exitCode, 'P.04: apply exits 2').toBe(2);
         const applyEnvelope = parseJsonOutput<{
@@ -313,13 +328,15 @@ withTempDir(({ createTempDir }) => {
           INVARIANT_ID,
         ]);
 
-        // P.05: marker still at C1 — UNKNOWN_INVARIANT fired before any DB write.
+        // P.05: signature still at C1 — neither the dry run nor the apply wrote anything.
         // Querying via the CLI status path (without --to so the pre-check doesn't
-        // fire) is the cleanest cross-DB-family way to read the marker.
-        const statusOffline = await runMigrationStatus(ctx, ['--json']);
-        expect(statusOffline.exitCode, 'P.05: status exit').toBe(0);
-        const offlineState = migrationStatusAppSpace(parseMigrationStatusJson(statusOffline));
-        expect(offlineState.currentContract, 'P.05: marker did not advance to C2').not.toBe(c2Hash);
+        // fire) is the cleanest cross-DB-family way to read the signature.
+        const statusAfter = await runMigrationStatus(ctx, ['--json']);
+        expect(statusAfter.exitCode, 'P.05: status exit').toBe(0);
+        const stateAfter = migrationStatusAppSpace(parseMigrationStatusJson(statusAfter));
+        expect(stateAfter.currentContract, 'P.05: signature did not advance to C2').not.toBe(
+          c2Hash,
+        );
 
         // status --to prod is fatal too (parity with apply).
         const statusFail = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
@@ -430,13 +447,13 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('Journey R: A→B→A→B — marker.invariants stays monotonic across rollback + re-apply', () => {
+  describe('Journey R: A→B→A→B — signature.invariants stays monotonic across rollback + re-apply', () => {
     const db = useDevDatabase();
 
-    // The pinned behavior: `marker.invariants` is set-semantic. Once an
+    // The pinned behavior: `signature.invariants` is set-semantic. Once an
     // invariant id has been written by a successful apply, it stays in the
     // set forever — no rollback path removes it. A second forward apply via
-    // `--to` after an out-of-band marker reset routes through the same
+    // `--to` after an out-of-band signature reset routes through the same
     // edge, the data transform is re-evaluated, and the set is unchanged
     // (already-present id is a no-op union).
     //
@@ -444,11 +461,11 @@ withTempDir(({ createTempDir }) => {
     // its `check`, which is authored per-migration. The NOT-NULL backfill
     // here checks `name IS NULL`; after the first apply the column is
     // NOT NULL so no row can satisfy that check anymore. The check fires
-    // (no violations), `run` is skipped, marker advances. That is the
+    // (no violations), `run` is skipped, signature advances. That is the
     // honest outcome — the test does not pretend the data transform's
     // body re-fires when it doesn't.
     it(
-      'rollback marker.storageHash to A → re-apply via --to selects M1 → marker advances back to B with invariants unchanged',
+      'rollback signature.storageHash to A → re-apply via --to selects M1 → signature advances back to B with invariants unchanged',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -504,57 +521,59 @@ withTempDir(({ createTempDir }) => {
         const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply1.exitCode, 'apply --to prod after rollback').toBe(0);
         expect(
-          parseJsonOutput<{ markerHash: string }>(apply1).markerHash,
-          'R.02: marker at C2',
+          parseJsonOutput<{ signature: { storageHash: string } }>(apply1).signature.storageHash,
+          'R.02: signature at C2',
         ).toBe(c2Hash);
 
-        // Out-of-band rollback: reset only the storage hash. marker.invariants
+        // Out-of-band rollback: reset only the storage hash. signature.invariants
         // is intentionally left untouched to model the "applied-at-least-once"
         // semantic — the set never shrinks, even when a structural rollback
         // moves the storage hash backward.
         await sql(
           db.connectionString,
-          `UPDATE "prisma_contract"."marker" SET core_hash = $1 WHERE space = 'app'`,
+          `UPDATE "prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
           [c1Hash],
         );
-        const markerAfterReset = await sql(
+        const signatureAfterReset = await sql(
           db.connectionString,
-          `SELECT core_hash, invariants FROM "prisma_contract"."marker" WHERE space = 'app'`,
+          `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReset.rows[0]?.['core_hash'], 'R.03: storage hash rolled back').toBe(
+        expect(signatureAfterReset.rows[0]?.['core_hash'], 'R.03: storage hash rolled back').toBe(
           c1Hash,
         );
         expect(
-          markerAfterReset.rows[0]?.['invariants'],
+          signatureAfterReset.rows[0]?.['invariants'],
           'R.03: invariants survive the rollback',
         ).toEqual([INVARIANT_ID]);
 
         const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply2.exitCode, 're-apply --to prod after rollback').toBe(0);
         const apply2Result = parseJsonOutput<{
-          markerHash: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
           };
         }>(apply2);
-        expect(apply2Result.markerHash, 'R.04: marker advanced back to C2').toBe(c2Hash);
-        // effectiveRequired empties out: the marker still has the id, so the
-        // CLI's marker-subtraction strips it from the required set before
+        expect(apply2Result.signature.storageHash, 'R.04: signature advanced back to C2').toBe(
+          c2Hash,
+        );
+        // effectiveRequired empties out: the signature still has the id, so the
+        // CLI's signature-subtraction strips it from the required set before
         // routing. requiredInvariants in pathDecision reflects the EFFECTIVE
         // required set (post-subtraction), not the ref's raw declaration.
         expect(
           apply2Result.pathDecision?.requiredInvariants,
-          'R.04: effectiveRequired empty after marker subtraction',
+          'R.04: effectiveRequired empty after signature subtraction',
         ).toEqual([]);
 
-        const markerAfterReapply = await sql(
+        const signatureAfterReapply = await sql(
           db.connectionString,
-          `SELECT core_hash, invariants FROM "prisma_contract"."marker" WHERE space = 'app'`,
+          `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReapply.rows[0]?.['core_hash'], 'R.05: marker at C2').toBe(c2Hash);
+        expect(signatureAfterReapply.rows[0]?.['core_hash'], 'R.05: signature at C2').toBe(c2Hash);
         expect(
-          markerAfterReapply.rows[0]?.['invariants'],
+          signatureAfterReapply.rows[0]?.['invariants'],
           'R.05: invariants unchanged after re-apply (set union with already-present id is a no-op)',
         ).toEqual([INVARIANT_ID]);
       },
@@ -569,10 +588,10 @@ withTempDir(({ createTempDir }) => {
 
     // Self-edges (from === to) carry only data ops. The pathfinder treats
     // them as routing-visible when they declare an invariantId, and the
-    // runner runs them on `migrate --to` even though the marker's
+    // runner runs them on `migrate --to` even though the signature's
     // storage hash never changes.
     it(
-      'migration new --from <currentHash> scaffolds self-edge → fill in dataTransform → apply normalizes data and accumulates marker.invariants',
+      'migration new --from <currentHash> scaffolds self-edge → fill in dataTransform → apply normalizes data and accumulates signature.invariants',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -654,20 +673,26 @@ MigrationCLI.run(import.meta.url, M);
           `apply --to prod (subset ref): ${applyRef.stdout}\n${applyRef.stderr}`,
         ).toBe(0);
         const applyResult = parseJsonOutput<{
-          markerHash: string;
-          applied: readonly {
+          signature: { storageHash: string };
+          migrations: readonly {
             dirName: string;
-            from: string;
+            from?: string;
             to: string;
-            operationsExecuted: number;
+            operationsExecuted?: number;
           }[];
           pathDecision?: {
             satisfiedInvariants: readonly string[];
-            selectedPath: readonly { from: string; to: string; invariants: readonly string[] }[];
+            selectedPath: readonly {
+              from?: string;
+              to: string;
+              providedInvariants: readonly string[];
+            }[];
           };
         }>(applyRef);
-        expect(applyResult.markerHash, 'S.05: marker still at C1').toBe(c1Hash);
-        expect(applyResult.applied[0]?.operationsExecuted, 'S.05: data transform executed').toBe(1);
+        expect(applyResult.signature.storageHash, 'S.05: signature still at C1').toBe(c1Hash);
+        expect(applyResult.migrations[0]?.operationsExecuted, 'S.05: data transform executed').toBe(
+          1,
+        );
         expect(
           applyResult.pathDecision?.satisfiedInvariants,
           'S.05: self-edge satisfies the invariant',
@@ -675,7 +700,7 @@ MigrationCLI.run(import.meta.url, M);
         const selectedEdge = applyResult.pathDecision?.selectedPath.at(-1);
         expect(selectedEdge?.from, 'S.05: from === c1Hash').toBe(c1Hash);
         expect(selectedEdge?.to, 'S.05: to === c1Hash (self-edge)').toBe(c1Hash);
-        expect(selectedEdge?.invariants).toEqual(['normalize-user-email']);
+        expect(selectedEdge?.providedInvariants).toEqual(['normalize-user-email']);
 
         const rows = await sql(
           db.connectionString,
@@ -686,35 +711,35 @@ MigrationCLI.run(import.meta.url, M);
           { id: 2, email: NORMALIZED_EMAIL },
         ]);
 
-        const markerRow = await sql(
+        const signatureRow = await sql(
           db.connectionString,
-          `SELECT invariants FROM "prisma_contract"."marker" WHERE space = 'app'`,
+          `SELECT invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
         expect(
-          markerRow.rows[0]?.['invariants'],
-          'S.07: marker.invariants accumulated the id',
+          signatureRow.rows[0]?.['invariants'],
+          'S.07: signature.invariants accumulated the id',
         ).toEqual(['normalize-user-email']);
       },
       timeouts.spinUpPpgDev,
     );
   });
 
-  describe('Journey T: status --to reports INVARIANTS_PENDING when marker is at target hash but missing required invariants', () => {
+  describe('Journey T: status --to reports MIGRATION.MISSING_INVARIANTS when signature is at target hash but missing required invariants', () => {
     const db = useDevDatabase();
 
     const NORMALIZED_EMAIL = 'normalized@example.com';
     const SELF_EDGE_INVARIANT = 'normalize-user-email';
 
-    // The pinned behavior: when the marker matches the structural target
+    // The pinned behavior: when the signature matches the structural target
     // (`pendingCount === 0`) but is missing required invariants the active
     // ref declares, status must NOT say "up to date". A self-edge migration
     // exists in the graph that provides the invariant, so the routing path
-    // is satisfiable — but `apply --to` hasn't been run since marker.invariants
+    // is satisfiable — but `apply --to` hasn't been run since signature.invariants
     // got out of sync (modeled here by an out-of-band UPDATE).
     //
-    // Mirrors Journey R's manual-marker-UPDATE pattern.
+    // Mirrors Journey R's manual-signature-UPDATE pattern.
     it(
-      'manually clear marker.invariants → status --to surfaces MIGRATION.INVARIANTS_PENDING and summary names the missing id',
+      'manually clear signature.invariants → status --to surfaces MIGRATION.MISSING_INVARIANTS and says data changes are pending',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -775,46 +800,84 @@ MigrationCLI.run(import.meta.url, M);
         ).toBe(0);
 
         // T.03: ref points at c1 and requires the self-edge's invariant. Apply
-        // populates marker.invariants with the id.
+        // populates signature.invariants with the id.
         writeRefFile(ctx, 'prod', c1Hash, [SELF_EDGE_INVARIANT]);
         expect((await runMigrate(ctx, ['--to', 'prod'])).exitCode, 'T.03: migrate --to prod').toBe(
           0,
         );
-        const markerAfterApply = await sql(
+        const signatureAfterApply = await sql(
           db.connectionString,
-          `SELECT invariants FROM "prisma_contract"."marker" WHERE space = 'app'`,
+          `SELECT invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
         expect(
-          markerAfterApply.rows[0]?.['invariants'],
-          'T.03: marker.invariants populated by apply',
+          signatureAfterApply.rows[0]?.['invariants'],
+          'T.03: signature.invariants populated by apply',
         ).toEqual([SELF_EDGE_INVARIANT]);
 
-        // T.04: out-of-band marker.invariants reset. core_hash stays at c1Hash
+        // T.04: out-of-band signature.invariants reset. core_hash stays at c1Hash
         // (the structural target), so pendingCount === 0. effectiveRequired now
         // is non-empty — this is the case the bug fix surfaces.
         await sql(
           db.connectionString,
-          `UPDATE "prisma_contract"."marker" SET invariants = '{}' WHERE space = 'app'`,
+          `UPDATE "prisma"."signatures" SET invariants = '{}' WHERE space = 'app'`,
         );
-        const markerAfterReset = await sql(
+        const signatureAfterReset = await sql(
           db.connectionString,
-          `SELECT core_hash, invariants FROM "prisma_contract"."marker" WHERE space = 'app'`,
+          `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReset.rows[0]?.['core_hash'], 'T.04: marker still at c1').toBe(c1Hash);
-        expect(markerAfterReset.rows[0]?.['invariants'], 'T.04: marker.invariants cleared').toEqual(
-          [],
+        expect(signatureAfterReset.rows[0]?.['core_hash'], 'T.04: signature still at c1').toBe(
+          c1Hash,
         );
+        expect(
+          signatureAfterReset.rows[0]?.['invariants'],
+          'T.04: signature.invariants cleared',
+        ).toEqual([]);
 
-        // status --to must report INVARIANTS_PENDING, NOT UP_TO_DATE.
+        // status --to must report MISSING_INVARIANTS, not up to date.
         const statusResult = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusResult.exitCode, 'T.05: status exits 0').toBe(0);
-        const envelope = parseMigrationStatusJson(statusResult);
-        const missingDiagnostic = envelope.diagnostics?.find(
+        const missingDiagnostic = engineDiagnostics(statusResult).find(
           (d) => d.code === 'MIGRATION.MISSING_INVARIANTS',
         );
         expect(missingDiagnostic, 'T.05: MISSING_INVARIANTS diagnostic present').toBeDefined();
-        expect(missingDiagnostic?.message, 'T.05: missing invariant surfaced').toMatch(
-          /missing invariant\(s\): normalize-user-email/i,
+        const appSpace = migrationStatusAppSpace(parseMigrationStatusJson(statusResult));
+        expect(
+          {
+            state: appSpace.state,
+            pending: appSpace.migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.dirName.replace(/^\d+T\d+_/, '')),
+          },
+          'T.05: the data-only migration the route runs again is pending',
+        ).toEqual({ state: 'pending', pending: ['lowercase_emails'] });
+        expect(
+          missingDiagnostic?.why,
+          'T.05: the why says the applied migration runs again',
+        ).toContain(
+          'If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.',
+        );
+        expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
+          ['normalize-user-email'],
+        );
+        expect(missingDiagnostic?.nextActions, 'T.05: the next action names the ref').toEqual([
+          {
+            kind: 'run-command',
+            label: 'Apply the migrations that provide them',
+            command: expect.stringMatching(/ db migrate --to prod\b/),
+          },
+        ]);
+
+        const statusText = await runMigrationStatus(ctx, ['--to', 'prod']);
+        const out = stripAnsi(statusText.stderr + statusText.stdout);
+        expect(out, 'T.06: status says data changes are pending').toContain(
+          '1 pending, providing data changes "normalize-user-email"',
+        );
+        expect(out, 'T.06: status gives the run that provides them').toMatch(
+          / db migrate --to prod\b/,
+        );
+        expect(out, 'T.06: not up to date').not.toContain('Up to date');
+        expect(out, 'T.06: the applied data-only migration is marked as running again').toMatch(
+          /lowercase_emails.*pending, runs again/,
         );
       },
       timeouts.spinUpPpgDev,

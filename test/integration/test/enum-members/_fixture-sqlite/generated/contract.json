@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53",
+  "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
     "readings": {
       "model": "Reading",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "BigLevel": {
             "codecId": "sqlite/bigint@1",
@@ -78,7 +78,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "BigLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -98,7 +98,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "RealLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -111,7 +111,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "TextLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -124,7 +124,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "WhenLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -148,7 +148,7 @@
                   "column": "when"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "readings"
             }
           }
@@ -158,7 +158,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "readings": {
@@ -170,7 +170,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "BigLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -186,7 +186,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "RealLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -197,7 +197,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "TextLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -208,7 +208,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "WhenLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -254,25 +254,21 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "d5cad1234972d613b97cf4c6b1469ee2273c23fc70fc8a07bc853c14ab00179b"
+    "storageHash": "c97b34427e9b593a4d0adb047848ca4b763db5367e4ebbacdf5f3c19c7616b86"
   },
-  "capabilities": {
-    "sql": {
-      "foreignKeys": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables",
+    "db.returning"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

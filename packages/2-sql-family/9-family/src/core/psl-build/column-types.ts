@@ -9,7 +9,7 @@ import {
 import type { DataType } from '@internal/framework-components/codec';
 import { resolveReportedSqlType } from '@internal/sql-contract/data-type';
 import type { ReportedSqlType, SqlColumnIR } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqlFamilyError } from '../errors';
 import {
   fewestArgumentsCall,
@@ -47,7 +47,7 @@ export interface IntrospectedTable {
 /** The type the database reported for `column`, which introspection always records. */
 function reportedTypeOf(column: SqlColumnIR, tableName: string): ReportedSqlType {
   if (column.reportedType === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `contract infer read column "${tableName}"."${column.name}" without the type the database reported for it.`,
     );
   }
@@ -200,7 +200,7 @@ export async function inferColumnTypes(input: {
   return (tableName, columnName) => {
     const type = types.get(JSON.stringify([tableName, columnName]));
     if (type === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `contract infer resolved no type for "${tableName}"."${columnName}".`,
       );
     }

@@ -8,7 +8,7 @@
  * The tests below verify:
  *
  * - **Read paths**: `.first()` and `for await (const row of c.all())` yield rows whose codec-decoded fields are plain `T` (not `Promise<T>`) and whose values round-trip through the runtime decode boundary.
- * - **Write paths**: `create()` and `update()` accept plain `T` for async-codec columns, run the value through the runtime's async encode path, and persist the wire format the codec produced (not a stringified Promise).
+ * - **Write paths**: `create()` and `updateFirst()` accept plain `T` for async-codec columns, run the value through the runtime's async encode path, and persist the wire format the codec produced (not a stringified Promise).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -144,7 +144,7 @@ describe('integration/codec-async', () => {
   );
 
   it(
-    'update() accepts plain number[] for embedding and re-encodes via the runtime async path',
+    'updateFirst() accepts plain number[] for embedding and re-encodes via the runtime async path',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await seedUsers(runtime, [{ id: 1, name: 'A', email: 'a@example.com' }]);
@@ -153,7 +153,7 @@ describe('integration/codec-async', () => {
         ]);
 
         const posts = createReturningPostsCollection(runtime);
-        const updated = await posts.where({ id: 1 }).update({ embedding: [0.4, 0.5, 0.6] });
+        const updated = await posts.where({ id: 1 }).updateFirst({ embedding: [0.4, 0.5, 0.6] });
         expect(updated).not.toBeNull();
         expect(updated?.embedding).toEqual([0.4, 0.5, 0.6]);
 

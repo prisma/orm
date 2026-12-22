@@ -62,7 +62,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
   );
 
   it(
-    'delete() returns deleted row and null when no row matches',
+    'deleteFirst() returns deleted row and null when no row matches',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -72,7 +72,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
           { id: 2, name: 'Keep', email: 'b@example.com' },
         ]);
 
-        const deleted = await users.where({ id: 1 }).delete();
+        const deleted = await users.where({ id: 1 }).deleteFirst();
         expect(deleted).toEqual({
           id: 1,
           name: 'Remove',
@@ -81,7 +81,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
           address: null,
         });
 
-        const missing = await users.where({ id: 999 }).delete();
+        const missing = await users.where({ id: 999 }).deleteFirst();
         expect(missing).toBeNull();
 
         const rows = await runtime.query<{ id: number; name: string }>(
@@ -94,7 +94,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
   );
 
   it(
-    'delete() affects only one row even when where() matches several',
+    'deleteFirst() affects only one row even when where() matches several',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -105,7 +105,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
           { id: 3, name: 'Keep', email: 'c@example.com' },
         ]);
 
-        const returned = await users.where({ name: 'Remove' }).delete();
+        const returned = await users.where({ name: 'Remove' }).deleteFirst();
 
         expect(returned).not.toBeNull();
         expect(returned?.name).toBe('Remove');
@@ -154,7 +154,46 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
   );
 
   it(
-    'delete() with include() returns the deleted row with a pre-delete snapshot of its relations',
+    'deleteAll() after two where() calls is one DELETE with RETURNING whose rows are the deleted rows',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        const users = createReturningUsersCollection(runtime, strategy);
+
+        await seedUsers(runtime, [
+          { id: 1, name: 'Remove', email: 'a@example.com' },
+          { id: 2, name: 'Remove', email: 'b@example.com' },
+          { id: 3, name: 'Remove', email: 'c@example.com' },
+          { id: 4, name: 'Keep', email: 'd@example.com' },
+        ]);
+        await seedPosts(runtime, [
+          { id: 10, title: 'Draft', userId: 1, views: 0 },
+          { id: 11, title: 'Draft', userId: 2, views: 0 },
+          { id: 12, title: 'Draft', userId: 4, views: 0 },
+        ]);
+
+        runtime.resetExecutions();
+        const deleted = await users
+          .where((user) => user.posts.some((post) => post.title.eq('Draft')))
+          .where({ name: 'Remove' })
+          .select('id', 'name')
+          .deleteAll()
+          .toArray();
+
+        expect(runtime.executions.map(({ sql }) => sql.split(' ')[0])).toEqual(['DELETE']);
+        expect(runtime.executions[0]?.sql).toContain('RETURNING');
+        expect(deleted.sort((a, b) => a.id - b.id)).toEqual([
+          { id: 1, name: 'Remove' },
+          { id: 2, name: 'Remove' },
+        ]);
+        const remaining = await runtime.query<{ id: number }>('select id from users order by id');
+        expect(remaining).toEqual([{ id: 3 }, { id: 4 }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'deleteFirst() with include() returns the deleted row with a pre-delete snapshot of its relations',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -169,7 +208,7 @@ describe.each(includeStrategies)('integration/delete (%s)', (strategy) => {
         const deleted = await users
           .where({ id: 1 })
           .include('posts', (posts) => posts.orderBy((post) => post.id.asc()))
-          .delete();
+          .deleteFirst();
         expectPerRelationStatements(runtime, strategy, 3);
 
         // The relations are read together with the row before the DELETE

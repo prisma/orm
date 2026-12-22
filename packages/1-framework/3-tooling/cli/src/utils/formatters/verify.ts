@@ -5,10 +5,10 @@ import type { VerifyDatabaseResult } from '@internal/framework-components/contro
  * its own document around it, whose `ok` carries the verdict either way.
  */
 export interface DbVerifyReport {
-  readonly mode: 'full' | 'marker-only';
+  readonly mode: 'full' | 'signature-only';
   readonly summary: string;
   readonly contract: VerifyDatabaseResult['contract'];
-  readonly marker?: VerifyDatabaseResult['marker'];
+  readonly signature?: VerifyDatabaseResult['signature'];
   readonly target: VerifyDatabaseResult['target'];
   readonly missingCodecs?: VerifyDatabaseResult['missingCodecs'];
   readonly codecCoverageSkipped?: VerifyDatabaseResult['codecCoverageSkipped'];

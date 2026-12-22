@@ -137,7 +137,7 @@ const owner = sql`"userId"::uuid = auth.uid()`;
 const ownerAlive = sql`${owner} AND "deletedAt" IS NULL`;
 ```
 
-Anything else inside `${…}` is a type error, and `CONTRACT.SQL_EXPRESSION_INTERPOLATION` for JavaScript that is not type-checked. A text holding a NUL character or larger than 65536 bytes is `CONTRACT.SQL_EXPRESSION_INVALID`. The tag checks nothing else. `.default()` refuses `` sql`now()` `` and `` sql`autoincrement()` `` with `CONTRACT.DEFAULT_INVALID` (write `.default(now())` or `.default(autoincrement())`), and a text that holds `;`, a comment token, `$$` or `SELECT`, as PSL's `@default` does. `.defaultSql('...')` still works but is deprecated and is removed in 8.0.0.
+Anything else inside `${…}` is a type error, and `CONTRACT.SQL_EXPRESSION_INTERPOLATION` for JavaScript that is not type-checked. A text holding a NUL character or larger than 65536 bytes is `CONTRACT.SQL_EXPRESSION_INVALID`. The tag checks nothing else. `.default()` refuses `` sql`now()` `` and `` sql`autoincrement()` `` with `CONTRACT.DEFAULT_INVALID` (write `.default(now())` or `.default(autoincrement())`), and a text that holds `;`, a comment token, `$$` or `SELECT`, as PSL's `@default` does.
 
 ### Callback Helper Vocabulary
 
@@ -276,6 +276,17 @@ constraints.index({ expression: sql`eql_v3.eq_term(email)`, name: 'users_email_e
 ```
 
 - **Fields form** — `constraints.index(cols | [cols...], options?)`. Options: `unique?`, `where?` (partial-index predicate, a `sql` value holding the WHERE body without the keyword), `name?` xor `map?`, and — when the target pack registers index types — `type?` paired with its `options?` (e.g. `type: 'hash', options: {}`). The pack-typed arm requires the `options` key at compile time; PSL accepts `type:` without `options:` (absent validates as `{}`) — both lower to the same IR.
+- **Ordered columns** — an element of the column list may be `sort(col, { direction?, nulls? })`, as in `constraints.index([cols.userId, sort(cols.createdAt, { direction: 'desc' })])`.
+  - `sort` is exported from this package's `contract-builder` entry and from the `contract-builder` entry of the PostgreSQL, MySQL, MariaDB and SQLite packages.
+  - `direction` is `'asc'` or `'desc'` and `nulls` is `'first'` or `'last'`. The ordering takes at least one of the two, and `sort` throws `CONTRACT.INDEX_INVALID` when it has neither: write the plain column for a column without ordering. The ordering's type refuses any other key, so a misspelt key does not compile.
+  - Each sorted column lowers to `{ name: <column>, direction?, nulls? }`, the shape PSL's `@@index([sort(createdAt, Desc)])` lowers to.
+  - When the column list is written inline or `as const`, the built contract's type gives the column the shape the emitted `contract.d.ts` gives it, with only the keys written and their literal values; in such a list, a column written plain or sorted depending on a condition is typed as either. Otherwise, as for a list held in a variable, the columns are typed `readonly string[]` when every element is a plain column, and `readonly IndexColumn[]`, each a column name or `{ name, direction?, nulls? }`, when an element may be written with `sort`.
+  - In the type of the constraint that `constraints.index` returns, each field is its name or `{ field, direction?, nulls? }`.
+  - The default name's prefix is built from column names only; the direction and nulls placement enter only its 8-hex content hash. Like an index without ordering, a sorted index on exactly a foreign key's columns backs that foreign key, so no backing index is derived.
+  - A column listed twice, sorted or not, is refused when the contract is built (`CONTRACT.VALIDATION_FAILED`, "index contains duplicate column").
+  - With `type:`, the type must be registered as ordered (on PostgreSQL only `btree`); otherwise the build throws `CONTRACT.INDEX_INVALID`.
+  - A `nulls` placement needs `db.indexNullsOrder` in the contract's `requiredCapabilities`, which `postgres15` to `postgres18` include, and so does the default the PostgreSQL `defineContract` uses when `requiredCapabilities` is left out; without it the build throws `CONTRACT.INDEX_INVALID`, naming the field and the key. The message tells the user to remove `nulls` and keep the direction, or to write the plain field if no direction is left, or, if the database provides it, to add the key to the required capabilities instead.
+  - `sort` is accepted only by `constraints.index`. The types of `constraints.id`, `constraints.unique`, `constraints.foreignKey` and an expression's `fields` refuse a sorted column. At run time `id` and `unique` also throw `CONTRACT.INDEX_INVALID` and `foreignKey` throws `CONTRACT.FOREIGN_KEY_INVALID`; an expression's `fields` is refused only by its type.
 - **Expression form** — `constraints.index({ expression, ...options })`. The expression is the whole CREATE INDEX element list as one `sql` value; `name` or `map` is required (no default name can be derived from an expression). Same remaining options as the fields form.
 
   The expression may instead be `{ fields, render }`, which defers rendering until lowering knows the storage column names: `fields` are `ColumnRef`s resolved exactly as the fields form resolves them — a `.column()` override first, then the contract's column naming convention — and `render` receives the resolved names in order and returns the element list as a string, because code generates it. Use this whenever the expression names a column, because neither the override nor the naming convention is knowable while the model is being authored; a `sql` value written by hand silently stops matching the column it names when either changes. Lowering canonicalizes the rendered string as a `sql` literal's text is canonicalized, and that text reaches the IR, so nothing downstream sees a new shape.
@@ -385,6 +396,16 @@ typescriptContractFromPath('prisma/contract.ts', 'prisma/contract.json', {
   contractBuilderModule: '@prisma/orm-postgres/contract-builder',
 });
 ```
+
+`typescriptContractFromPath` loads the contract module as an ES module, as Prisma 8 is ESM-only (ADR 222), even in a package whose `package.json` says `"type": "commonjs"`.
+
+How it loads:
+
+- On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
+- While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
+- `.cts` files and everything else load as Node decides.
+- The hook is removed when the load ends.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type.
 
 ## Editor JSON schema
 

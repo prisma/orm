@@ -35,7 +35,7 @@ describe('ports/engines/writes/nested_mutations/not_using_schema_base/nested_con
 
         const updated = await withManyB()
           .where({ id: 'A1' })
-          .update({
+          .updateFirst({
             manyB: (manyB) =>
               manyB.create([{ id: 'B2' }, { id: 'B3' }], {
                 onConflict: 'connect',
@@ -69,7 +69,7 @@ describe('ports/engines/writes/nested_mutations/not_using_schema_base/nested_con
         const updated = await db.public.ModelB.select('id')
           .include('manyA', (manyA) => manyA.select('id').orderBy((a) => a.id.asc()))
           .where({ b_u: 'B1' })
-          .update({
+          .updateFirst({
             manyA: (manyA) =>
               manyA.create([{ id: 'A3' }, { id: 'A4' }], {
                 onConflict: 'connect',
@@ -122,7 +122,7 @@ describe('ports/engines/writes/nested_mutations/not_using_schema_base/nested_con
         const updated = await db.public.ModelB.select('id')
           .include('manyA', (manyA) => manyA.select('id').orderBy((a) => a.id.asc()))
           .where({ b_u: 'B1' })
-          .update({
+          .updateFirst({
             manyA: (manyA) =>
               manyA.create([{ id: 'A3' }, { id: 'A4' }], {
                 onConflict: 'connect',
@@ -164,7 +164,7 @@ describe('ports/engines/writes/nested_mutations/not_using_schema_base/nested_con
           db.public.Parent.select('id')
             .include('child', (child) => child.select('id'))
             .where({ id: 1 })
-            .update({
+            .updateFirst({
               child: (child) =>
                 child.create({ id: 1 }, { onConflict: 'connect', conflictOn: ['id'] }),
             });

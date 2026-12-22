@@ -36,7 +36,7 @@ const closed = { code: 'DRIVER.NOT_CONNECTED', message: 'Postgres client is clos
 const alreadyBound = { code: 'DRIVER.ALREADY_CONNECTED' };
 
 function client() {
-  return postgres({ contract, url, verifyMarker: false });
+  return postgres({ contract, url, verifyContractSignature: false });
 }
 
 function query(db: ReturnType<typeof client>) {
@@ -48,15 +48,15 @@ function startQueryIgnoringItsResult(db: ReturnType<typeof client>): void {
 }
 
 async function stillPending(promise: Promise<unknown>): Promise<boolean> {
-  const marker = Symbol('pending');
+  const pending = Symbol('pending');
   const winner = await Promise.race([
     promise.then(
       () => undefined,
       () => undefined,
     ),
-    new Promise((resolve) => setTimeout(resolve, 0, marker)),
+    new Promise((resolve) => setTimeout(resolve, 0, pending)),
   ]);
-  return winner === marker;
+  return winner === pending;
 }
 
 function driverConnectsWhenReleased() {
@@ -84,7 +84,7 @@ afterEach(() => {
 
 describe('connect() on a postgres() client that is not connected', () => {
   it('binds the client to options and connects it', async () => {
-    const db = postgres({ contract, verifyMarker: false });
+    const db = postgres({ contract, verifyContractSignature: false });
 
     await expect(db.connect({ url })).resolves.toBe(db.runtime());
     await db.close();

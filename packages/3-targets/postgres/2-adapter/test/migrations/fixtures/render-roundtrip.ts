@@ -5,9 +5,9 @@ import { promisify } from 'node:util';
 import { coreHash, profileHash } from '@internal/contract/types';
 import { storageHashHex } from '@internal/framework-components/control';
 import { type SqlNamespaceBase, SqlStorage } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { join, resolve } from 'pathe';
 import { createTestPostgresControlAdapter } from '../../helpers/test-control-adapter';
@@ -92,7 +92,7 @@ function snapshotContractJson(
     storage: new SqlStorage({ storageHash: coreHash(storageHash), namespaces }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   });

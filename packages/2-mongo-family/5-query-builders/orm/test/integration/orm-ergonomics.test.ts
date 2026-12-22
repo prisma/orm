@@ -90,20 +90,20 @@ describe('ORM ergonomics integration', {
       }
     });
 
-    it('update() returns the document decoded like a read', async () => {
+    it('updateFirst() returns the document decoded like a read', async () => {
       const orm = mongoOrm({ context, runtime });
       const created = await orm.users.create(defaultUserData);
       const updated = await orm.users
         .where({ _id: created._id as string })
-        .update({ name: 'Renamed' });
+        .updateFirst({ name: 'Renamed' });
       expect(updated).not.toBeNull();
       expect((updated as Record<string, unknown>)['_id']).toBe(created._id);
     });
 
-    it('delete() returns the document decoded like a read', async () => {
+    it('deleteFirst() returns the document decoded like a read', async () => {
       const orm = mongoOrm({ context, runtime });
       const created = await orm.users.create(defaultUserData);
-      const deleted = await orm.users.where({ _id: created._id as string }).delete();
+      const deleted = await orm.users.where({ _id: created._id as string }).deleteFirst();
       expect(deleted).not.toBeNull();
       expect((deleted as Record<string, unknown>)['_id']).toBe(created._id);
     });
@@ -157,7 +157,7 @@ describe('ORM ergonomics integration', {
       const user = await orm.users.create(defaultUserData);
       const updated = await orm.users
         .where({ _id: user._id as string })
-        .update((u) => [u.tags.push('admin')]);
+        .updateFirst((u) => [u.tags.push('admin')]);
       expect(updated).not.toBeNull();
 
       const oid = getUserId(user as Record<string, unknown>);
@@ -168,7 +168,7 @@ describe('ORM ergonomics integration', {
     it('$pull removes element from array field', async () => {
       const orm = mongoOrm({ context, runtime });
       const user = await orm.users.create({ ...defaultUserData, tags: ['admin', 'editor'] });
-      await orm.users.where({ _id: user._id as string }).update((u) => [u.tags.pull('admin')]);
+      await orm.users.where({ _id: user._id as string }).updateFirst((u) => [u.tags.pull('admin')]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -178,7 +178,7 @@ describe('ORM ergonomics integration', {
     it('$inc increments numeric field', async () => {
       const orm = mongoOrm({ context, runtime });
       const user = await orm.users.create(defaultUserData);
-      await orm.users.where({ _id: user._id as string }).update((u) => [u.loginCount.inc(1)]);
+      await orm.users.where({ _id: user._id as string }).updateFirst((u) => [u.loginCount.inc(1)]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -193,7 +193,7 @@ describe('ORM ergonomics integration', {
       });
       await orm.users
         .where({ _id: user._id as string })
-        .update((u) => [u('homeAddress.city').set('NYC')]);
+        .updateFirst((u) => [u('homeAddress.city').set('NYC')]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -205,7 +205,7 @@ describe('ORM ergonomics integration', {
       const user = await orm.users.create(defaultUserData);
       await orm.users
         .where({ _id: user._id as string })
-        .update((u) => [u.tags.push('admin'), u.loginCount.inc(5)]);
+        .updateFirst((u) => [u.tags.push('admin'), u.loginCount.inc(5)]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });

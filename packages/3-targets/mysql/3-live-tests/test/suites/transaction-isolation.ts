@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { orm } from '@internal/sql-orm-client';
 import type { SqlTransactionOptions } from '@internal/sql-relational-core/ast';
 import { timeouts } from '@repo/test-utils';
@@ -44,13 +44,13 @@ export function describeTransactionIsolation(server: LiveServer): void {
   describe(`${server.displayName} client transaction ownership`, {
     timeout: timeouts.databaseOperation,
   }, () => {
-    it('uses implicit activity transactions for ORM read-back, participates in explicit transactions, and leaves manual starts unconfigured', async (test) => {
-      await withSeededDatabase(test, server, exampleDatabase, async (url) => {
+    it('uses implicit activity transactions for ORM read-back, participates in explicit transactions, and leaves manual starts unconfigured', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
         const observed = observeStarts(server);
         try {
           await using db = server.client({
             url,
-            verifyMarker: false,
+            verifyContractSignature: false,
             poolOptions: { max: 1 },
             transactionOptions: { isolationLevel: 'Serializable', timeout: 1 },
             middleware: [
@@ -126,13 +126,13 @@ export function describeTransactionIsolation(server: LiveServer): void {
       });
     });
 
-    it('discards timed callback ORM writes and uses a fresh session', async (test) => {
-      await withSeededDatabase(test, server, exampleDatabase, async (url) => {
+    it('discards timed callback ORM writes and uses a fresh session', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
         const observed = observeStarts(server);
         try {
           await using db = server.client({
             url,
-            verifyMarker: false,
+            verifyContractSignature: false,
             poolOptions: { max: 1 },
             transactionOptions: { isolationLevel: 'RepeatableRead', timeout: 100 },
           });
@@ -173,12 +173,16 @@ export function describeTransactionIsolation(server: LiveServer): void {
       });
     });
 
-    it('destroys a callback-owned connection after failed setup with a pending next-transaction setting', async (test) => {
-      await withSeededDatabase(test, server, exampleDatabase, async (url) => {
+    it('destroys a callback-owned connection after failed setup with a pending next-transaction setting', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
         const failure = new Error('BEGIN unavailable after SET');
         const observed = observeStarts(server, failure);
         try {
-          await using db = server.client({ url, verifyMarker: false, poolOptions: { max: 1 } });
+          await using db = server.client({
+            url,
+            verifyContractSignature: false,
+            poolOptions: { max: 1 },
+          });
           const identity = db.raw.sql`SELECT CONNECTION_ID() AS id`
             .returnsRow({ id: 'mysql/bigint@1' })
             .build();

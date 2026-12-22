@@ -1,6 +1,6 @@
 # ADR 210 — Index-type registry
 
-> **Decision (in one sentence):** Index types live in a per-contract registry assembled from the contract's target and extension packs; each entry names a `type` literal, an `arktype` validator for its `options` and the access method an index of the type is created with (by default the literal itself); the type and validator are what the authoring DSL narrows against, what the lowering validates against, and what the framework-owned Postgres renderer reads from when emitting `CREATE INDEX … USING <method> WITH (…)` (for a type whose access method is not its literal, such as Postgres's `fullText`, through the target's contract-to-schema conversion).
+> **Decision (in one sentence):** Index types live in a per-contract registry assembled from the contract's target and extension packs; each entry names a `type` literal, a validator for its `options` (a Standard Schema, such as an `arktype` type) and the access method an index of the type is created with (by default the literal itself); the type and validator are what the authoring DSL narrows against, what the lowering validates against, and what the framework-owned Postgres renderer reads from when emitting `CREATE INDEX … USING <method> WITH (…)` (for a type whose access method is not its literal, such as Postgres's `fullText`, through the target's contract-to-schema conversion).
 
 ## A grounding example
 
@@ -11,8 +11,9 @@ Each index method takes its own set of *storage parameters* — passed as `WITH 
 A pack contributes an index type by declaring it once, alongside an `arktype` validator describing its `options`:
 
 ```ts
-// packages/3-extensions/paradedb/src/types/index-types.ts
-import { defineIndexTypes } from '@internal/sql-contract/index-types';
+// The ParadeDB extension, maintained in its own repository (prisma/orm-extension-paradedb).
+// In this repository, the test-only pack in test/integration/test/pack-fixture/ registers an index type the same way.
+import { defineIndexTypes } from '@prisma/orm-family-sql/contract/index-types';
 import { type } from 'arktype';
 
 export const paradedbIndexTypes = defineIndexTypes().add('bm25', {
@@ -78,18 +79,27 @@ The registry resolves all three by giving the system one place that knows which 
 
 ## The registry primitive
 
-An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, and traits that the codec of every column an index of the type covers must carry.
+An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, traits that the codec of every column an index of the type covers must carry, and whether an index of the type keeps its columns in an order.
 
 ```ts
 type IndexTypeEntry<TOptions> = {
   readonly type: string;
-  readonly options: arktype.Type<TOptions>;
+  readonly options: StandardSchemaV1<TOptions, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 };
 ```
 
 The contract build checks `columnTraits` through the contract's codec lookup, beside the options, and refuses an index over a column whose codec lacks one with `CONTRACT.INDEX_INVALID`. A column whose codec the contract's codec lookup does not know never reaches this check: the build refuses it earlier, with `CONTRACT.CODEC_DESCRIPTOR_MISSING`. Postgres's `fullText` type requires `textual`, so a full-text index written through the general index API cannot cover a number column.
+
+`ordered: true` says the type's access method keeps the index's columns in an order, so a column of an index of the type may carry a `direction` or a `nulls` placement. A type without it is unordered.
+
+- The contract build refuses, with `CONTRACT.INDEX_INVALID`, an index of an unordered type that has a column with a `direction` or a `nulls` placement, naming the index, the type and the column, because the database would refuse the index.
+- An index without `type` is not checked by this rule.
+- Of Postgres's types only `btree` sets `ordered`; `hash`, `gin`, `gist`, `spgist`, `brin` and `fullText` do not.
+- A `fullText` index with an ordered column is refused earlier, by the target's own full-text check. The index is built over a search document rendered from its weight groups, so a direction or a `nulls` placement on a column would be dropped.
+- The Postgres Prisma 7 binding reads the same flag: `sort` in a Prisma 7 schema is refused on an index type that does not set it.
 
 ### Access methods and the types a target converts
 
@@ -129,15 +139,18 @@ No `declare module` augmentation is used. A global module augmentation would mea
 The validation seam is the lowering function that turns a `ContractDefinition` (the in-memory IR produced by either authoring chain) into a final `Contract<SqlStorage>`. Both authoring surfaces converge on this seam:
 
 - **TS chain**: `defineContract({…})` → `buildContractFromDsl` → `buildSqlContractFromDefinition`.
-- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering.
+- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering. Its pack list is the config's extensions: a SQL target's `defineConfig` hands them to the Prisma schema source as `composedExtensionPackRefs`. A `prismaContract(…)` built by hand and given to the config ready-made must be given them the same way, or it sees only each extension's id and none of its index types.
 
 At the seam, the lowering builds the per-contract registry from the definition's pack list, walks every index in the storage IR, and rejects:
 
 - Unregistered `type` literals.
 - `options` that fail the registered validator (missing required keys, wrong types, extra keys *if* the registrant opted into `'+': 'reject'`).
 - `options` set without `type`.
+- A column with a `direction` or a `nulls` placement on an index whose type does not set `ordered`.
 
 Errors fire at authoring time — at the line that wrote the offending model — not when a downstream consumer loads the emitted `contract.json`.
+
+The lowering asks the validator through the Standard Schema interface (`validator['~standard'].validate(options)`), never by testing the result's class. An extension can be installed with its own copy of arktype, and an error from another copy is not an instance of this copy's `type.errors`, so a class test would let invalid options through. That is also why the registry types the validator as `StandardSchemaV1<TOptions, unknown>` rather than as an arktype `Type`: a `Type` from another version of arktype is not assignable to this version's, and the input type is inferred apart from the output, so a validator that transforms what PSL wrote (a morph, a default, a pipe) still registers. A validator must answer synchronously; one that returns a promise is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
 
 ### Index-type validation is authoring-time, not JSON-loading-time
 
@@ -211,14 +224,14 @@ A contract authored half-and-half (some models in PSL, some in TS, against the s
 ### Negative
 
 - **The renderer is Postgres-shaped.** Other SQL adapters that want to read `type`/`options` need their own rendering path. The IR vocabulary is neutral; the rendering is per-adapter by design, but the cost of a new adapter going through these fields is real.
-- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface.
+- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface. A registrant whose options are numbers can avoid this by also accepting a number written as a digit string, so PSL can write it: pgvector's `hnsw` and `ivfflat` do this. The name hash and the verifier's option comparison treat `16` and `"16"` alike.
 - **Tools that bypass the lowering bypass the registry check.** A tool that produces `contract.json` directly — without going through `defineContract` or PSL interpretation — does not get index-type validation. This is consistent with the layering (the registry isn't part of the JSON), but it is a real limit on JSON-as-an-API-surface.
 
 ## Non-goals
 
 - **`ALTER INDEX` rendering paths for `type`/`options` changes.** Always `DROP` + `CREATE`. Postgres has no clean `ALTER` primitive for index method or for the heterogeneous space of `WITH` keys.
 - **Per-column index options.** `options` is a single record on the index node, not per-column. Per-column operator classes (e.g. for `gist` and `gin`) live in their own design space and would attach to the column reference, not the index.
-- **Capability gating per index type.** Capabilities describe the runtime environment (is this server version, this connection, this extension installed). The registry is the *design-time* vocabulary — it answers "can this contract name `bm25`?", not "does the database have ParadeDB installed?". The latter surfaces as a Postgres DDL error at apply time, which is the correct boundary.
+- **Capability gating per index type.** Capabilities are what a contract requires of its database and its connection. The registry is the *design-time* vocabulary — it answers "can this contract name `bm25`?", not "does the database have ParadeDB installed?". The latter surfaces as a Postgres DDL error at apply time, which is the correct boundary.
 - **Built-in registry entries seeded by the framework.** The registry is open by design; there is no fixed list of "official" types. Default-method (B-tree) indexes are expressed by *omitting* `type` entirely, which is consistent with the introspection rule that drops `'btree'` to `undefined`.
 
 ## Alternatives considered
@@ -233,7 +246,7 @@ A common TypeScript pattern: each pack augments a global type to add its entries
 
 ### Capability gating per index type
 
-The capability system ([ADR 117](ADR%20117%20-%20Extension%20capability%20keys.md)) negotiates runtime environment features (server version, installed extensions). It is not the right vocabulary for a *design-time* decision about whether a contract can name a given `type` value. A registered entry asserts a vocabulary, not a runtime property. If the database lacks the underlying server-side extension, Postgres surfaces that as a DDL error at apply time — the correct layer for a runtime failure.
+The capability system ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)) records what a contract requires of its database and connection. It is not the right vocabulary for a *design-time* decision about whether a contract can name a given `type` value. A registered entry asserts a vocabulary, not a runtime property. If the database lacks the underlying server-side extension, Postgres surfaces that as a DDL error at apply time — the correct layer for a runtime failure.
 
 ### Closed-set identifier syntax in PSL (`type: BTree`)
 
@@ -241,5 +254,5 @@ Prisma's stable PSL uses identifier values for `@@index(type:)`. Rejected becaus
 
 ## References
 
-- [ADR 117 — Extension capability keys](ADR%20117%20-%20Extension%20capability%20keys.md). The orthogonal mechanism that index types are *not*: capabilities describe the runtime environment, the registry describes the design-time vocabulary.
+- [ADR 335 — A contract lists the capabilities it requires](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md). The orthogonal mechanism that index types are *not*: capabilities are what a contract requires of the database and connection, the registry describes the design-time vocabulary.
 - [ADR 161 — Explicit foreign key constraint and index configuration](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md). Neighbouring decision in the index/constraint area; same model of explicit, contract-visible configuration with per-node fields.

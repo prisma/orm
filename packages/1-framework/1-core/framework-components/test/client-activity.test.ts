@@ -4,6 +4,7 @@ import type {
   Activity,
   ActivityContext,
   ActivityEndedResult,
+  ClientActivity,
   ClientActivityKind,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
@@ -16,6 +17,10 @@ import {
   recorder,
   yieldRows,
 } from './statement-fixtures';
+
+function isClientActivity(activity: Activity): activity is ClientActivity {
+  return activity.kind.includes('-');
+}
 
 function interceptor(
   name: string,
@@ -78,7 +83,7 @@ describe('client activity', () => {
     const asker: RuntimeMiddleware<MockExec> = {
       name: 'asker',
       async activityStarted(activity) {
-        if (activity.kind === 'statement' || activity.kind === 'transaction') return;
+        if (!isClientActivity(activity)) return;
         hashes.push(await activity.contentHash(), await activity.contentHash());
       },
     };

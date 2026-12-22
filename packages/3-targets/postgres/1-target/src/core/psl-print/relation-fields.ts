@@ -16,7 +16,6 @@ import {
   crossReferenceCoordinate,
   type ModelWithTable,
   modelCoordinate,
-  pslNamespaceName,
   type VariantInfo,
 } from './contract-model-index';
 import {
@@ -228,9 +227,7 @@ function buildRelationField(input: {
   const { entry, target, name } = input;
   const { relation } = entry;
   const typeNamespaceId =
-    target.namespaceId === entry.owner.namespaceId
-      ? undefined
-      : pslNamespaceName(target.namespaceId);
+    target.namespaceId === entry.owner.namespaceId ? undefined : target.namespaceId;
 
   const args: PslAttributeArgument[] = [];
   if (name !== undefined) {
@@ -335,9 +332,7 @@ export function resolvePinnedRelations(
 }
 
 /**
- * Relation fields in the order their foreign keys appear in storage, so the
- * `foreignKeys` the PSL source derives come back in the same order. A relation
- * that owns no foreign key keeps its place at the end.
+ * Relation fields in the order their foreign keys appear in storage, which a written contract holds by name and then by content. A relation that owns no foreign key keeps its place at the end. The order of the printed fields does not reach a hash: the family orders the `foreignKeys` the PSL source derives by name, whatever order they are derived in.
  */
 function orderedByForeignKey(
   entry: ModelWithTable,

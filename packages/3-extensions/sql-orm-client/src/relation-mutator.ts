@@ -1,11 +1,17 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
+import { withScopeCopy } from './collection-tables';
+import { createModelAccessor, createModelCallbackTools } from './model-accessor';
+import { ormError } from './orm-errors';
 import type {
   CollectionState,
   ConflictRowCreateInput,
   FilteredRelationMutator,
+  ModelCallbackTools,
   MutationCreateInput,
   NestedCreateOptions,
   RelationMutation,
@@ -15,18 +21,64 @@ import type {
   RelationMutationFilter,
   RelationMutationUpdateAllData,
   RelationMutator,
+  VariantAwareModelAccessor,
 } from './types';
+import { assertFilter, describeGiven, isPromise, markNestedWrite } from './undefined-values';
+import { isWhereDirectInput } from './where-interop';
+import { assertCreatesThroughVariant } from './write-guards';
 
 export interface RelationCollection<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
 > {
   readonly state: CollectionState;
+  readonly ctx: { readonly context: ExecutionContext<Contract<SqlStorage>> };
+  readonly modelName: string;
+  readonly namespaceId: string;
   where(
     filter: RelationMutationFilter<TContract, ModelName>,
   ): RelationCollection<TContract, ModelName>;
   variant(value: string): RelationCollection<TContract, ModelName>;
 }
+
+type RelationUpdateData<TContract extends Contract<SqlStorage>, ModelName extends string> =
+  | RelationMutationUpdateAllData<TContract, ModelName>
+  | ((
+      model: VariantAwareModelAccessor<TContract, ModelName, undefined, never>,
+      tools: ModelCallbackTools<TContract, ModelName, never>,
+    ) => RelationMutationUpdateAllData<TContract, ModelName>);
+
+function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string>(
+  related: RelationCollection<TContract, ModelName>,
+  data: RelationUpdateData<TContract, ModelName>,
+): RelationMutationUpdateAllData<TContract, ModelName> {
+  if (typeof data !== 'function') {
+    return { ...data };
+  }
+  const { context } = related.ctx;
+  const tables = withScopeCopy(related.state.tables);
+  const resolve = blindCast<
+    (
+      model: VariantAwareModelAccessor<Contract<SqlStorage>, string, undefined, string>,
+      tools: ModelCallbackTools<Contract<SqlStorage>, string, string>,
+    ) => RelationMutationUpdateAllData<TContract, ModelName>,
+    "the related collection is the relation's target model in its namespace, so the accessor and tools built from its model name and namespace are the ones the callback's ModelName and NsId describe"
+  >(data);
+  return {
+    ...resolve(
+      createModelAccessor(
+        context,
+        related.namespaceId,
+        related.modelName,
+        tables,
+        related.state.variantValue,
+      ),
+      createModelCallbackTools(context, related.modelName, tables),
+    ),
+  };
+}
+
+type DisconnectArguments = [criteria?: readonly Record<string, unknown>[]];
 
 function createFilteredRelationMutator<
   TContract extends Contract<SqlStorage>,
@@ -35,20 +87,31 @@ function createFilteredRelationMutator<
   related: RelationCollection<TContract, ModelName>,
 ): FilteredRelationMutator<TContract, ModelName> {
   return {
-    where(input: RelationMutationFilter<TContract, ModelName>) {
-      return createFilteredRelationMutator<TContract, ModelName>(related.where(input));
+    where(input) {
+      if (typeof input !== 'function' && !isWhereDirectInput(input)) {
+        assertFilter(input, { model: related.modelName, method: 'where', nestedWrite: true });
+      }
+      markNestedWrite(related);
+      return createFilteredRelationMutator<TContract, ModelName>(
+        related.where(
+          blindCast<
+            RelationMutationFilter<TContract, ModelName>,
+            'a checked filter is a filter of the same model'
+          >(input),
+        ),
+      );
     },
-    updateAll(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'updateAll', state: related.state, data: { ...data } };
+    updateAll(data: RelationUpdateData<TContract, ModelName>) {
+      return { kind: 'updateAll', state: related.state, data: dataOf(related, data) };
     },
     deleteAll() {
       return { kind: 'deleteAll', state: related.state };
     },
-    update(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'update', state: related.state, data: { ...data } };
+    updateFirst(data: RelationUpdateData<TContract, ModelName>) {
+      return { kind: 'updateFirst', state: related.state, data: dataOf(related, data) };
     },
-    delete() {
-      return { kind: 'delete', state: related.state };
+    deleteFirst() {
+      return { kind: 'deleteFirst', state: related.state };
     },
   };
 }
@@ -57,24 +120,34 @@ export function createRelationMutator<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
 >(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
+  type CreateRow =
+    | MutationCreateInput<TContract, ModelName>
+    | ConflictRowCreateInput<TContract, ModelName>;
+  const createMutation = (
+    data: CreateRow | readonly CreateRow[],
+    options: NestedCreateOptions<TContract, ModelName> | undefined,
+    variant: string | undefined,
+  ) =>
+    ({
+      kind: 'create',
+      data: Array.isArray(data) ? [...data] : [data],
+      ...ifDefined('options', options),
+      ...ifDefined('variant', variant),
+    }) as RelationMutationCreate<TContract, ModelName>;
   const mutator = {
     ...createFilteredRelationMutator<TContract, ModelName>(related),
     create(
-      data:
-        | MutationCreateInput<TContract, ModelName>
-        | ConflictRowCreateInput<TContract, ModelName>
-        | readonly (
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-          )[],
+      data: CreateRow | readonly CreateRow[],
       options?: NestedCreateOptions<TContract, ModelName>,
     ) {
-      const rows = Array.isArray(data) ? [...data] : [data];
-      return {
-        kind: 'create',
-        data: rows,
-        ...ifDefined('options', options),
-      } as RelationMutationCreate<TContract, ModelName>;
+      const { modelName, namespaceId, state } = related;
+      const { variantValue } = state;
+      assertCreatesThroughVariant(
+        related.ctx.context.contract,
+        { modelName, namespaceId, variantValue },
+        'create',
+      );
+      return createMutation(data, options, variantValue);
     },
     variant(value: string) {
       const variantCollection = related.variant(value);
@@ -83,18 +156,10 @@ export function createRelationMutator<
       return {
         ...createFilteredRelationMutator<TContract, ModelName>(variantCollection),
         create: (
-          data:
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-            | readonly (
-                | MutationCreateInput<TContract, ModelName>
-                | ConflictRowCreateInput<TContract, ModelName>
-              )[],
+          data: CreateRow | readonly CreateRow[],
           options?: NestedCreateOptions<TContract, ModelName>,
-        ): RelationMutationCreate<TContract, ModelName> => ({
-          ...mutator.create(data, options),
-          ...ifDefined('variant', variantValue),
-        }),
+        ): RelationMutationCreate<TContract, ModelName> =>
+          createMutation(data, options, variantValue),
         connect: (
           criteria: Record<string, unknown> | readonly Record<string, unknown>[],
         ): RelationMutationConnect<TContract, ModelName> => ({
@@ -102,9 +167,9 @@ export function createRelationMutator<
           state,
         }),
         disconnect: (
-          criteria?: readonly Record<string, unknown>[],
+          ...criteria: DisconnectArguments
         ): RelationMutationDisconnect<TContract, ModelName> => ({
-          ...mutator.disconnect(criteria),
+          ...mutator.disconnect(...criteria),
           state,
         }),
       };
@@ -116,8 +181,26 @@ export function createRelationMutator<
         criteria: values,
       } as RelationMutationConnect<TContract, ModelName>;
     },
-    disconnect(criteria?: readonly Record<string, unknown>[]) {
-      if (!criteria) {
+    disconnect(...args: DisconnectArguments) {
+      const [criteria] = args;
+      if (args.length > 0 && !Array.isArray(criteria)) {
+        throw ormError(
+          'ORM.ARGUMENT_INVALID',
+          `Cannot disconnect ${related.modelName}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
+          {
+            why: 'Without criteria, disconnect unlinks every related row.',
+            fix: isPromise(criteria)
+              ? 'Await the promise, and pass its result.'
+              : `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
+            meta: {
+              model: related.modelName,
+              method: 'disconnect',
+              problem: criteria === undefined ? 'undefined-filter-value' : 'not-a-filter',
+            },
+          },
+        );
+      }
+      if (criteria === undefined) {
         return {
           kind: 'disconnect',
         } as RelationMutationDisconnect<TContract, ModelName>;
@@ -140,10 +223,10 @@ export function isRelationMutationDescriptor(
   }
 
   const candidate = value as { kind?: unknown; state?: unknown; data?: unknown };
-  if (candidate.kind === 'update') {
+  if (candidate.kind === 'updateFirst') {
     return hasFilters(candidate.state) && isRecord(candidate.data);
   }
-  if (candidate.kind === 'delete') {
+  if (candidate.kind === 'deleteFirst') {
     return hasFilters(candidate.state);
   }
   return (

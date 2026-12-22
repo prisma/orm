@@ -1,6 +1,7 @@
-import type { ContractWithDomain } from '@internal/contract/types';
+import { type ContractWithDomain, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   EnumValueCoordinate,
+  FieldCoordinate,
   MigrationAccessChange,
   MigrationDataLoss,
   MigrationDataLossKind,
@@ -10,14 +11,14 @@ import type {
   ModelCoordinate,
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import { fieldOfColumn } from './field-of-column';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import { exactName, isSqlModelStorage, type ModelTable, modelsStoring } from './model-storage';
-import { modelsText } from './plan-text';
+import { joinedList, modelsText } from './plan-text';
 import type { TableRenameByHand, WorkingSchemaOrigins } from './statement-planning';
 import type { StorageRenames } from './storage-renames';
+import { isMovedVariant } from './variant-storage-moves';
 
 /**
  * What an operation is about, as the plan names it after its rename statements: a table, or a
@@ -39,6 +40,8 @@ export interface SubjectStorage {
   readonly valueObjectField?: ValueObjectFieldCoordinate;
   /** The variant the operation is about, when it deletes the rows of one variant. */
   readonly model?: ModelCoordinate;
+  /** The field the operation is about, when it clears one variant's values from a column other fields share. */
+  readonly field?: FieldCoordinate;
 }
 
 /** What a codec hook's call is about: the column of the field event it was returned for. */
@@ -112,6 +115,8 @@ interface SubjectContext {
   readonly byHand: TableRenameByHand;
   /** The variants of the origin the destination no longer has and no rename names: their columns are asked about as the variant. */
   readonly removedVariants: readonly ModelCoordinate[];
+  /** The variants of the origin that gain or lose a table of their own. The plan stops unless they have no rows, so it loses none of their values. */
+  readonly movedVariants: readonly ModelCoordinate[];
 }
 
 function isRemovedVariant(model: ModelCoordinate, context: SubjectContext): boolean {
@@ -126,6 +131,7 @@ function subjectOf(target: SubjectStorage, context: SubjectContext): MigrationSu
     return { kind: 'valueObjectField', ...target.valueObjectField };
   }
   if (target.model !== undefined) return { kind: 'model', ...target.model };
+  if (target.field !== undefined) return { kind: 'field', ...target.field };
   const storage: MigrationSubject = { kind: 'storage', name: target.storageName };
   const { fromContract } = context;
   if (target.table === undefined || fromContract === null) return storage;
@@ -133,13 +139,17 @@ function subjectOf(target: SubjectStorage, context: SubjectContext): MigrationSu
     namespaceId: target.table.namespaceId,
     table: target.table.table,
   });
-  const models = modelsStoring(fromContract, origin, exactName);
+  const rank = (model: { readonly coordinate: ModelCoordinate; readonly isRoot: boolean }) =>
+    model.isRoot ? 0 : isMovedVariant(context.movedVariants, model.coordinate) ? 2 : 1;
+  const models = [...modelsStoring(fromContract, origin, exactName)].sort(
+    (a, b) => rank(a) - rank(b),
+  );
   if (target.table.column === undefined) {
-    const model = models.find(({ isRoot }) => isRoot) ?? models[0];
+    const model = models[0];
     return model === undefined ? storage : { kind: 'model', ...model.coordinate };
   }
   const column = context.origins.originColumn(origin, target.table.column);
-  for (const model of [...models].sort((a, b) => Number(b.isRoot) - Number(a.isRoot))) {
+  for (const model of models) {
     const field = Object.entries(model.fields).find(([, stored]) => stored.column === column)?.[0];
     if (field === undefined) continue;
     return isRemovedVariant(model.coordinate, context)
@@ -176,7 +186,7 @@ function keepTableAdvice(
   });
   if (sharing !== undefined) return sharing;
   const rename = { namespaceId, from, to: storage.table };
-  return `To keep its rows, rename table "${from}" to "${storage.table}" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With db update, rename the table in the database yourself with ${context.byHand.tableRenameByHand(rename).join('; ')}, then run prisma db update. With migration plan, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract, keep only the new table name, and run prisma contract emit. Then run prisma migration new --name <name> --from <hash of the migration the database is at>, add ${context.byHand.renderTableRename(rename)} to the operations of its migration.ts, run node on that migration.ts so it writes ops.json, and run prisma db migrate. Then make the rest of the change again and plan it with prisma migration plan.`;
+  return `To keep its rows, rename table "${from}" to "${storage.table}" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With \`prisma db update\`, rename the table in the database yourself with ${joinedList(context.byHand.tableRenameByHand(rename))}; then run \`prisma db update\`. With \`prisma migration plan\`, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract source, leaving only the new table name; then run \`prisma contract emit\`. Then run \`prisma migration new --name <name> --from <hash of the migration the database is at>\`; then add ${context.byHand.renderTableRename(rename)} to the operations of its migration.ts; then run node on that migration.ts, which writes ops.json; then run \`prisma db migrate\`. Then make the rest of the change again; then run \`prisma contract emit\`; then plan it with \`prisma migration plan\`.`;
 }
 
 function byName(left: ModelCoordinate, right: ModelCoordinate): number {
@@ -212,7 +222,7 @@ function sharedStorageAdvice(
   const stated = split
     ? `The origin stores ${modelsText(models)} in table "${tables.origin.table}", and the destination stores them in different tables, so their storage is being split.`
     : `The destination stores ${modelsText(models)} in table "${tables.destination.table}", and the origin stores them in different tables, so their storage is being merged.`;
-  return `${stated} Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(moves)}`;
+  return `${stated} Keeping their rows is a data migration, which a plan does not write. With \`prisma migration plan\`, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(moves)}`;
 }
 
 /**
@@ -244,6 +254,12 @@ export function subjectsOfCalls(
     }
     for (const target of call.dataLoss) {
       const subject = subjectOf(target, context);
+      if (
+        (subject.kind === 'field' || subject.kind === 'model') &&
+        isMovedVariant(context.movedVariants, subject)
+      ) {
+        continue;
+      }
       dataLoss.push({
         operationIndex,
         subject,

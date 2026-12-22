@@ -1,9 +1,7 @@
+import { computeProfileHash } from '@internal/contract/hashing';
 import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import type { Contract } from '@internal/contract/types';
-import {
-  mergeCapabilityMatrices,
-  type TargetBoundComponentDescriptor,
-} from '@internal/framework-components/components';
+import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -59,7 +57,7 @@ function contractTypesEntry(key: string, value: unknown): [string, unknown] | un
 function extractExtensionPackMeta(
   component: TargetBoundComponentDescriptor<string, string>,
 ): Record<string, unknown> {
-  const { kind, id, version, capabilities, types } = component;
+  const { kind, id, version, types } = component;
   const base: Record<string, unknown> = {
     kind,
     id,
@@ -67,9 +65,6 @@ function extractExtensionPackMeta(
     targetId: component.targetId,
     version,
   };
-  if (capabilities) {
-    base['capabilities'] = capabilities;
-  }
   const carried = Object.entries(types ?? {}).flatMap(([key, value]) => {
     const entry = contractTypesEntry(key, value);
     return entry === undefined ? [] : [entry];
@@ -81,14 +76,12 @@ function extractExtensionPackMeta(
 }
 
 /**
- * Enriches a raw contract with framework-derived metadata: capabilities from all component descriptors and extension pack metadata from extension descriptors. Produces deterministically sorted output.
+ * Enriches a raw contract with extension pack metadata from extension descriptors, and the profile hash of the capabilities the contract requires. The required capabilities are the contract's own, the list its author wrote: no component adds to them. Produces deterministically sorted output.
  */
 export function enrichContract(
   ir: Contract,
   components: ReadonlyArray<TargetBoundComponentDescriptor<string, string>>,
 ): Contract {
-  const mergedCapabilities = mergeCapabilityMatrices(ir.capabilities, components);
-
   const extensionsMeta: Record<string, unknown> = {};
   for (const component of components) {
     if (component.kind === 'extension') {
@@ -103,7 +96,9 @@ export function enrichContract(
 
   return {
     ...ir,
-    capabilities: sortDeepTyped(mergedCapabilities),
+    profileHash: computeProfileHash({
+      requiredCapabilities: ir.requiredCapabilities,
+    }),
     extensions: sortDeepTyped(extensions),
   };
 }

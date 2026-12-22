@@ -1,8 +1,7 @@
 import type { JsonValue, ParameterizedOutputTypesFunction } from '@internal/contract/types';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
+import type { BigNumber } from '@internal/type-implementations/big-number';
 import type { Temporal } from 'temporal-spec';
-
-export type { BsonInputValue, BsonScalar, BsonValue } from '@internal/mongo-value';
 
 export type Vector<N extends number = number> = readonly number[] & {
   readonly __vectorLength?: N;
@@ -59,6 +58,11 @@ export type CodecTypes = {
     readonly output: string;
     readonly traits: 'equality' | 'order' | 'numeric';
     readonly keepsWrittenForm: true;
+  };
+  readonly 'mongo/decimal128-bignumber@1': {
+    readonly input: BigNumber;
+    readonly output: BigNumber;
+    readonly traits: 'equality' | 'order' | 'numeric';
   };
   readonly 'mongo/binary@1': {
     readonly input: Uint8Array;

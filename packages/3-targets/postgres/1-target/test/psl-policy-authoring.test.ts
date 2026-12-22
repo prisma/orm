@@ -39,6 +39,11 @@ import { PostgresSchema, postgresCreateNamespace } from '../src/core/postgres-sc
 import { computeContentHash } from '../src/core/rls/canonicalize';
 import { postgresDataTypeSupport } from './fixtures/postgres-data-type-support';
 
+/** A contract as a stored `contract.json` holds it: with its format version. */
+function storedContract(contract: unknown): unknown {
+  return { formatVersion: 1, ...(contract as Record<string, unknown>) };
+}
+
 const postgresCodecLookup = createPostgresBuiltinCodecLookup();
 
 const assembled = assembleAuthoringContributions([
@@ -56,6 +61,7 @@ function blockResolutionBinder(
   sources: Parameters<typeof interpretExtensionBlocks>[0]['sources'],
 ) {
   return createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {
@@ -148,7 +154,6 @@ namespace public {
     targetId: 'postgres' as const,
     id: 'postgres',
     version: '0.0.1',
-    capabilities: {},
     defaultNamespaceId: 'public',
   };
 
@@ -189,7 +194,6 @@ namespace public {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     };
   }
 
@@ -204,7 +208,7 @@ namespace public {
         sources: bound.sources,
         symbolTable: bound.symbolTable,
         binder: bound.binder,
-        ...sqlContextInput(bound.context),
+        ...sqlContextInput(bound.context, ['db.scalarList']),
         target: postgresTarget,
         createNamespace: postgresCreateNamespace,
       }),
@@ -246,7 +250,7 @@ namespace public {
         sources: bound.sources,
         symbolTable: bound.symbolTable,
         binder: bound.binder,
-        ...sqlContextInput(bound.context),
+        ...sqlContextInput(bound.context, ['db.scalarList']),
         target: postgresTarget,
         createNamespace: postgresCreateNamespace,
       }),
@@ -343,10 +347,10 @@ describe('PostgresContractSerializer policy round-trip', () => {
     const serializer = new PostgresContractSerializer();
     const input = makeContractWithPolicy();
 
-    const contract = serializer.deserializeContract(input);
+    const contract = serializer.deserializeContract(storedContract(input));
     const json = serializer.serializeContract(contract);
     const reparsed = JSON.parse(JSON.stringify(json)) as typeof json;
-    const roundTripped = serializer.deserializeContract(reparsed);
+    const roundTripped = serializer.deserializeContract(storedContract(reparsed));
 
     const ns = roundTripped.storage.namespaces['public'] as PostgresSchema;
     expect(ns).toBeInstanceOf(PostgresSchema);

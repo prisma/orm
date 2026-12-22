@@ -5,8 +5,6 @@ export type {
   ResolveTemplateValue,
   TupleFromArgumentDescriptors,
 } from './authoring-argument-types';
-export type { CapabilityMatrix } from './capability-registry';
-export { mergeCapabilityMatrices } from './capability-registry';
 export type {
   AuthoringNamespaceKey,
   EntityHelperFactoryOptions,
@@ -17,7 +15,7 @@ export type {
   UnionToIntersection,
 } from './composed-helpers-scaffolding';
 export { createEntityHelpersFromNamespace } from './composed-helpers-scaffolding';
-export type { ForeignKeyDefaultsState, IndexDef } from './descriptors';
+export type { ForeignKeyDefaultsState } from './descriptors';
 export { encodeEnumTypeMembers, enumMemberError } from './enum-members';
 export type {
   BoundEnumType,

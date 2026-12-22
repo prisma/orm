@@ -2,11 +2,11 @@
 
 Loaded by `drive-check-health` and (via it) `drive-deliver-workflow`. Holds prisma-next's drift-signal thresholds, pick-next heuristics, throughput baselines.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Drift-signal thresholds
 
-Threshold values for the canonical drift signals (calibrate as the team gathers data). These are *signals that trigger a recheck*, not validity criteria — the validity test is INVEST at each altitude (see [`docs/drive/principles/sizing.md`](https://github.com/prisma/ignite/blob/main/docs/drive/principles/sizing.md)).
+Threshold values for the canonical drift signals (calibrate as the team gathers data). These are *signals that trigger a recheck*, not validity criteria — the validity test is INVEST at each altitude (see [slice-INVEST](https://github.com/prisma/ignite/blob/main/skills/.pilot/drive-plan-project/SKILL.md#step-3--decompose-into-slices-checking-slice-invest) and [dispatch-INVEST](https://github.com/prisma/ignite/blob/main/skills/.pilot/drive-plan-slice/SKILL.md#step-4--check-each-dispatch-against-dispatch-invest)).
 
 - **Dispatch failed dispatch-INVEST in flight**: had to be halted or split mid-execution because the outcome turned out fuzzier than the brief named, or scope expanded beyond the brief's `In` list.
 - **Slice coherence broke down in flight**: reviewer flagged that the PR spans concerns they can't hold in one sitting; OR the dispatch sequence drifted across unrelated outcomes.

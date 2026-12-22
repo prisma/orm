@@ -18,8 +18,8 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // upstream test observes from the shared fixture.
 //
 // API translation: `findMany({ where: { firstName } })` → `.where({ firstName }).all()`;
-// `update({ where, data, select })` → `.select(...).where(...).update(...)`;
-// `delete({ where })` → `.where(...).delete()`.
+// `update({ where, data, select })` → `.select(...).where(...).updateFirst(...)`;
+// `delete({ where })` → `.where(...).deleteFirst()`.
 
 function withDollarSearch(fn: Parameters<typeof withMongoPort<Contract>>[1]) {
   return withMongoPort<Contract>({ contractJson }, async (ctx) => {
@@ -48,7 +48,7 @@ describe('ports/prisma/functional/issues-13089-dollar-in-search', () => {
         const record = await db.users
           .select('firstName')
           .where({ firstName: '$foo' })
-          .update({ firstName: '$$foo' });
+          .updateFirst({ firstName: '$$foo' });
         expect(record?.firstName).toEqual('$$foo');
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -58,8 +58,8 @@ describe('ports/prisma/functional/issues-13089-dollar-in-search', () => {
     'deletes records when using a `$` in the search string',
     () =>
       withDollarSearch(async ({ db }) => {
-        await db.users.where({ firstName: '$foo' }).update({ firstName: '$$foo' });
-        await db.users.where({ firstName: '$$foo' }).delete();
+        await db.users.where({ firstName: '$foo' }).updateFirst({ firstName: '$$foo' });
+        await db.users.where({ firstName: '$$foo' }).deleteFirst();
         const remaining = await db.users.where({ firstName: '$$foo' }).all();
         expect(remaining).toHaveLength(0);
       }),

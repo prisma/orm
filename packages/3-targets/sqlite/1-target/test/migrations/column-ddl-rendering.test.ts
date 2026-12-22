@@ -109,6 +109,7 @@ describe('the type SQLite DDL writes for a column node', () => {
     const verbatim = sqlDataType<{ name: string }>('t/verbatim', {
       read: (json) => json,
       params: type({ name: 'string' }),
+      paramKeys: { name: 'required' },
       nameIsCatalogText: true,
       render: ({ name }) => name,
     });

@@ -1,6 +1,5 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
-  MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlanner,
   SqlMigrationPlannerPlanOptions,
@@ -15,11 +14,15 @@ import {
   extractCodecControlHooks,
   fieldStatementColumns,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantStorageMoves,
+  reservedNameConflicts,
   sqlTypeLookupsOf,
   subjectsOfCalls,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -27,6 +30,7 @@ import type {
   AppliedMigrationStatement,
   MigrationAccessChange,
   MigrationDataLoss,
+  MigrationOperationPolicy,
   MigrationPlanner,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
@@ -36,7 +40,6 @@ import type {
   SchemaOwnership,
 } from '@internal/framework-components/control';
 import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   RelationalSchemaNodeKind,
   type SqlSchemaIR,
@@ -51,19 +54,22 @@ import {
   issueNode,
   planIssues,
 } from './issue-planner';
-import type {
-  RemoveStoredValueCall,
-  RenameColumnCall,
-  RenameTableCall,
-  SqliteOpFactoryCall,
+import {
+  RawSqlCall,
+  type RemoveStoredValueCall,
+  type RenameColumnCall,
+  type RenameTableCall,
+  type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
+import { requireNoVariantRows } from './operations/variant-rows';
 import {
   type SqliteMigrationDestinationInfo,
   TypeScriptRenderableSqliteMigration,
 } from './planner-produced-sqlite-migration';
 import { sqlitePlannerStrategies } from './planner-strategies';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
+import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteSchemaTables } from './schema-tables';
 import {
   sqliteStoredKeyCalls,
@@ -95,6 +101,7 @@ export type SqlitePlanResult =
       readonly dataLoss: readonly MigrationDataLoss[];
       readonly accessChanges: readonly MigrationAccessChange[];
       readonly temporaryValues: readonly MigrationTemporaryValue[];
+      readonly warnings?: readonly SqlPlannerConflict[];
     }
   | SqlPlannerFailureResult;
 
@@ -143,7 +150,7 @@ export class SqliteMigrationPlanner
     /**
      * Contract space this plan applies to. Stamped onto the produced
      * {@link TypeScriptRenderableSqliteMigration.spaceId} so the runner keys
-     * the marker row by the right space.
+     * the signature row by the right space.
      */
     readonly spaceId: string;
     /**
@@ -181,6 +188,13 @@ export class SqliteMigrationPlanner
   private planSql(options: SqlMigrationPlannerPlanOptions): SqlitePlanResult {
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) return policyResult;
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      SQLITE_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
 
     const statements = this.planStatements(options);
     if (!statements.ok) return plannerFailure([statements.failure]);
@@ -243,6 +257,7 @@ export class SqliteMigrationPlanner
       },
     });
     if (!storedRewrites.ok) return plannerFailure([storedRewrites.failure]);
+    const variantMoves = planVariantStorageMoves(options);
     const disallowedStoredValueCalls = storedRewrites.value.calls.filter(
       (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
     );
@@ -295,6 +310,7 @@ export class SqliteMigrationPlanner
     // toOp + importRequirements ride directly through the same emit path
     // as structural ops, no `RawSqlCall` wrap.
     const calls = [
+      ...variantMoves.map((move) => new RawSqlCall(requireNoVariantRows(move))),
       ...statements.value.calls,
       ...replacedIndexes.calls,
       ...result.value.calls,
@@ -324,7 +340,7 @@ export class SqliteMigrationPlanner
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantMoves.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(
@@ -343,8 +359,10 @@ export class SqliteMigrationPlanner
           storageRenames: statements.value.storageRenames,
           byHand: sqliteTableRenameByHand,
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
+      ...(variantMoves.length > 0 ? { warnings: variantMoves.map(variantStorageMoveNotice) } : {}),
     };
   }
 
@@ -392,7 +410,7 @@ export class SqliteMigrationPlanner
     if (!policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },

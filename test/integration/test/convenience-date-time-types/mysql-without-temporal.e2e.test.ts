@@ -1,5 +1,5 @@
 /**
- * Journey: a MySQL schema written with the convenience date and time types, run with no global `Temporal`. `contract emit`, `db init` and `db verify` run as child processes with no `Temporal` and read every default, the Temporal types' included, through the fallback the MySQL target's control entry sets. An application with no `Temporal` then writes the default types through the raw SQL lane and reads them through the ORM: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read strings. No process gains a global `Temporal`. Reading a Temporal type in that application raises `RUNTIME.TEMPORAL_UNAVAILABLE`. Skipped when `MYSQL_URL` is not set.
+ * Journey: a MySQL schema written with the convenience date and time types, run with no global `Temporal`. `contract emit`, `db init` and `db verify` run as child processes with no `Temporal` and read every default, the Temporal types' included, through the fallback the MySQL target's control entry sets. An application with no `Temporal` then writes the default types through the raw SQL lane and reads them through the ORM: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read strings. No process gains a global `Temporal`. Reading a Temporal type in that application raises `RUNTIME.TEMPORAL_UNAVAILABLE`. Fails when `MYSQL_URL` is not set; `docker compose up -d --wait mysql` starts the server.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
@@ -57,7 +57,7 @@ const { contractFromJson } = await import('@internal/mysql/static');
 const { ParamRef } = await import('@internal/sql-relational-core/ast');
 const contractJson = JSON.parse(readFileSync('contract.json', 'utf8'));
 const db = mysql({ contract: contractFromJson(contractJson), url: process.env.JOURNEY_DB_URL });
-const columns = contractJson.storage.namespaces.__unbound__.entries.table.event.columns;
+const columns = contractJson.storage.namespaces.unbound.entries.table.event.columns;
 const value = (column, written) => {
   const { codecId, typeParams } = columns[column];
   return ParamRef.of(written, { codec: typeParams === undefined ? { codecId } : { codecId, typeParams } });
@@ -121,14 +121,14 @@ withTempDir(({ createTempDir }) => {
   describe('Journey: the MySQL convenience date and time types in processes with no Temporal', () => {
     it(
       'emit, create and verify every default, and an application reads the default types',
-      async (test) => {
-        await withMysqlDatabase(test, async ({ url }) => {
+      async () => {
+        await withMysqlDatabase(async ({ url }) => {
           const ctx = setup(createTempDir, url);
 
           const emit = await runBin(ctx, ['contract', 'emit']);
           expect(emit, childOutput(emit)).toMatchObject({ exitCode: 0, ...NO_GLOBAL_TEMPORAL });
           const columns = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))
-            .storage.namespaces.__unbound__.entries.table.schedule.columns;
+            .storage.namespaces.unbound.entries.table.schedule.columns;
           expect({
             exactAt: columns.exactAt.default,
             dayT: columns.dayT.default,

@@ -1,5 +1,9 @@
-import type { Contract, EntityCoordinate } from '@internal/contract/types';
-import { changedElementCoordinates, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  type EntityCoordinate,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { changedElementCoordinates } from '@internal/framework-components/ir';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 
 /** The coordinate of a storage entity that changed, without the internal unbound namespace id. */

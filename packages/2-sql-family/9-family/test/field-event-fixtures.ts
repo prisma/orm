@@ -1,12 +1,17 @@
-import { type Contract, profileHash, type StorageHashBase } from '@internal/contract/types';
+import {
+  type Contract,
+  profileHash,
+  type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import type { OpFactoryCall } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
 import type {
   CodecControlHooks,
+  FieldEvent,
   FieldEventContext,
   SqlMigrationPlanOperation,
 } from '../src/core/migrations/types';
@@ -65,7 +70,7 @@ export function contract(tables: Record<string, StorageTable>): Contract<SqlStor
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -93,7 +98,7 @@ export function makeOp(id: string, label = id): OpFactoryCall {
 }
 
 export interface RecordedCall {
-  readonly event: 'added' | 'dropped' | 'altered';
+  readonly event: FieldEvent;
   readonly namespaceId: string;
   readonly tableName: string;
   readonly fieldName: string;

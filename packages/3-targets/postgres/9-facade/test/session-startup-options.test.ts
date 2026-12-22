@@ -25,7 +25,7 @@ describe('a connection the client opens from a URL', () => {
   it(
     'sets only DateStyle=ISO as a startup option',
     async () => {
-      const db = postgres({ contract, url: recorder.url, verifyMarker: false });
+      const db = postgres({ contract, url: recorder.url, verifyContractSignature: false });
       await db.execute(db.raw.sql`SELECT 1`.affectedCount().build()).catch(() => undefined);
       await db.close().catch(() => undefined);
 

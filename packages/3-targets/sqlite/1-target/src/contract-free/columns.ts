@@ -29,10 +29,10 @@ export const datetime = (opts?: ColOpts): ColumnDescriptor => desc(SQLITE_DATETI
  * are addressed by a flat name (no schema prefix).
  *
  * ```ts
- * const marker = sqliteTable('_prisma_marker', {
+ * const signatures = sqliteTable('prisma_signatures', {
  *   space:     text(),
  *   core_hash: text(),
- *   updated_at: datetime(),
+ *   signed_at: datetime(),
  * });
  * ```
  */

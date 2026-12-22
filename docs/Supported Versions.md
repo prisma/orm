@@ -10,9 +10,10 @@ See [ADR 222](./architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20pol
 |---|---|
 | Node.js | 24 |
 | Bun | 1.2 |
-| Deno | 2.0 |
 
-Node.js is the primary supported runtime. Bun and Deno are supported on a best-effort basis; if you encounter a Bun- or Deno-specific issue, please file an issue and include your runtime version.
+Node.js is the primary supported runtime. Bun is supported on a best-effort basis; if you encounter a Bun-specific issue, please file an issue and include your Bun version.
+
+Deno is not supported. Nothing tests Prisma 8 on Deno, some commands such as `prisma orm init` fail there, and Deno-specific issues will not be fixed. [ADR 222](./architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md) records why.
 
 ## Database servers
 
@@ -21,7 +22,7 @@ Node.js is the primary supported runtime. Bun and Deno are supported on a best-e
 | PostgreSQL | 15 |
 | MongoDB | 8.0 |
 
-The minimum version for each database is a constant the target package exports from its `server-version` entry point (`POSTGRES_MIN_SERVER_VERSION`, `MONGO_MIN_SERVER_VERSION`) ([ADR 222](architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md)). The `prisma orm init` scaffold takes it from the target package and generates a `.env.example` with a `# Requires <db> >= <version>` comment so fresh users see the requirement before they connect.
+The minimum version for each database is a constant the target package exports (`POSTGRES_MIN_SERVER_VERSION` from PostgreSQL's `server-version-range` entry point, `MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point) ([ADR 222](architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md)). The `prisma orm init` scaffold takes it from the target package and generates a `.env.example` with a `# Requires <db> >= <version>` comment so fresh users see the requirement before they connect.
 
 ## TypeScript
 

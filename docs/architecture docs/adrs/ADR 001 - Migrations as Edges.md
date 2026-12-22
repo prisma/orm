@@ -1,7 +1,5 @@
 # ADR 001 — Migrations as Edges
 
-> **Update — 2026-10:** the planner hints this ADR anticipates for renames are not built. A rename is stated on the command line as a statement, `--rename <old>:<new>`, which never enters the contract or the migration edge. See [Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements).
-
 ## Context
 
 Traditional migration systems rely on the order of files on disk to decide what to run next. That creates coupling to file sequencing, makes squashing brittle, and complicates collaboration when branches diverge. Agents and CI need deterministic, machine-verifiable answers to basic questions like “is it safe to apply this change” and “how do I get from here to there.”
@@ -16,22 +14,21 @@ We also want explicit safety guarantees:
 
 Represent each migration as a directed edge in a graph of data contracts:
 - an edge moves from one contract hash to another `fromHash` → `toHash`
-- edges are applicable only when the database marker equals `fromHash`
+- edges are applicable only when the database's contract signature equals `fromHash`
 - edges contain a deterministic set of schema operations plus optional node tasks for data work
 - node tasks are verified steps attached to a contract change but do not themselves define the graph topology
 - **Contract-hash self-edges.** A migration may declare `fromHash === toHash` **only when** its operation list includes at least one `data`-class operation (pure data migrations at the same contract hash). Structural-only pseudo-edges remain invalid; the invariant keeps “empty migrations as edges” from collapsing ordering guarantees.
 - **Pathfinder vs structural routing.** With non-empty required invariants ([ADR 208 — Invariant-aware migration routing](./ADR 208 - Invariant-aware migration routing.md)), the invariant-aware search may traverse a **self-edge** whose manifest lists the needed `invariantId`s; structural `findPath` still prefers the empty path when `fromHash === toHash` because zero edges is strictly shortest — structural and invariant-aware callers use distinct entry points (`findPath` / `findPathWithInvariants`).
-- **Runner upfront skip narrowed.** Matching `plan.origin === plan.destination` (marker already at destination) is **not** sufficient to skip executing work: **self-edges** (same hash on origin and destination) still run unless a **post-hoc self-edge no-op** applies.
-- **Post-hoc no-op skip (self-edge only).** After execution, implementations may skip marker and ledger writes when the plan is a self-edge with **nothing executed** (`operationsExecuted === 0`) **and** the edge brings **no new** routing invariants versus the marker (incoming `providedInvariants` ⊆ existing marker set). For non-data ops, `operationsExecuted === 0` covers both "no ops in the plan" and "every op postcheck-pre-satisfied" (skips do not increment the counter). For data ops, `executeDataTransform` always counts the op as executed regardless of whether `run` fired, so this predicate fires only for self-edges with zero data ops; tightening to “did useful work” would change the public semantics of `operationsExecuted` and is left for a deliberate follow-up.
+- **Runner upfront skip narrowed.** Matching `plan.origin === plan.destination` (signature already at destination) is **not** sufficient to skip executing work: **self-edges** (same hash on origin and destination) still run unless a **post-hoc self-edge no-op** applies.
+- **Post-hoc no-op skip (self-edge only).** After execution, implementations may skip signature and ledger writes when the plan is a self-edge with **nothing executed** (`operationsExecuted === 0`) **and** the edge brings **no new** routing invariants versus the signature (incoming `providedInvariants` ⊆ existing signature set). For non-data ops, `operationsExecuted === 0` covers both "no ops in the plan" and "every op postcheck-pre-satisfied" (skips do not increment the counter). For data ops, `executeDataTransform` always counts the op as executed regardless of whether `run` fired, so this predicate fires only for self-edges with zero data ops; tightening to “did useful work” would change the public semantics of `operationsExecuted` and is left for a deliberate follow-up.
 - **`fromHash ≠ toHash` remains the norm** for structural schema moves; self-edges are the narrow carve-out above.
 
-The database stores a contract marker:
-- current `coreHash` (and `profileHash`), marker schema version, and a ledger entry per applied edge or task
-- the runner refuses to apply an edge if the marker does not match `fromHash`
+The database stores a contract signature:
+- current `coreHash` (and `profileHash`), signature schema version, and a ledger entry per applied edge or task
+- the runner refuses to apply an edge if the signature does not match `fromHash`
 
 The planner computes edges by diffing contracts:
-- for the MVP we support additive changes
-- renames and drops follow via explicit hints to keep planning deterministic
+- renames, deletions, conversions and backfills are stated on the command line as statements (`--rename <old>:<new>`, `--delete`, `--convert`, `--backfill`), and `db update` takes `--allow` for a change to who can read or write a model's data; statements never enter the contract or the edge, so planning stays deterministic ([Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements))
 
 The runner applies edges with safety controls:
 - advisory lock per database
@@ -44,8 +41,7 @@ Squash and baseline are first-class:
 - new environments use a squashed edge to reach the latest contract in one step
 - production environments continue along existing paths because their `fromHash` will never match a squashed edge starting at empty
 
-Preflight is mandatory in CI:
-- apply edges in a shadow database or run `EXPLAIN`-only checks and return structured diagnostics
+CI checks migrations offline with `migration check`. There is no preflight and no shadow database: each migration records the contracts it starts and ends at, so nothing needs to be replayed ([CI Integration](../subsystems/8.%20CI%20Integration.md#no-shadow-database)).
 
 ## Details
 
@@ -53,10 +49,9 @@ Preflight is mandatory in CI:
 - `id` stable identifier for human reference
 - `fromHash`, `toHash` contract IDs
 - `fromContract`, `toContract` complete contract JSON for state reconstruction
-- `hints` planner hints and strategies used during planning
 - `ops[]` ordered schema operations with pre and post checks
 - `tasks[]` optional data operations with verifications and retry guidance
-- metadata author, createdAt, planner version, target capabilities used
+- metadata: createdAt and the invariants the migration provides
 
 ### Contract storage rationale
 
@@ -86,14 +81,14 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Planner responsibilities
 - compute minimal, deterministic ops for a pair of contracts
-- fail fast on non-additive changes unless supported via hints
+- plan a change that would lose data only when a statement covers it, or, for `db update`, when the database's data protection policy permits data loss; otherwise ask, or fail where nobody can answer
 - include required supporting operations such as equality indexes for foreign keys
 
 ### Runner responsibilities
-- verify database marker equals `fromHash`
+- verify contract signature equals `fromHash`
 - acquire advisory lock
 - execute ops and tasks with verifications
-- update marker to `toHash`, write ledger entry
+- update signature to `toHash`, write ledger entry
 - release lock even on failure
 
 ## Alternatives considered
@@ -112,7 +107,7 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Reject structural-only migrations with `fromHash == toHash` without a carve-out *(superseded for data ops)*
 
-The naive “never allow self-edges” rule appeared in earlier drafts to avoid collapsing graph semantics. **Amendment:** self-edges are allowed when gated by **`data`-class operations** ([ADR 208](./ADR 208 - Invariant-aware migration routing.md) — invariant-aware routing and marker merge). Structural-only duplicates remain rejected.
+The naive “never allow self-edges” rule appeared in earlier drafts to avoid collapsing graph semantics. **Amendment:** self-edges are allowed when gated by **`data`-class operations** ([ADR 208](./ADR 208 - Invariant-aware migration routing.md) — invariant-aware routing and contract signature merge). Structural-only duplicates remain rejected.
 
 ### Allowing empty migrations as edges with `fromHash == toHash` with no data ops
 
@@ -121,14 +116,14 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 ## Consequences
 
 ### Positive
-- deterministic applicability based on contract markers
+- deterministic applicability based on contract signatures
 - straightforward squashing and baselines
 - safer changes through preflight and per-operation verification
 - agents and CI can reason about paths and safety using machine-readable artifacts
 - decouples collaboration from file order and merge timing
 
 ### Negative or trade-offs
-- requires maintaining a contract marker in the database
+- requires maintaining a contract signature in the database
 - needs a planner capable of producing deterministic ops
 - some operations cannot be fully transactional and must be phased or chunked
 - teams must learn the edge vocabulary and how node tasks differ from schema ops
@@ -137,12 +132,11 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 
 ### In scope for MVP
 - additive schema changes on Postgres
-- marker, ledger, advisory locking, and preflight
+- contract signature, ledger, advisory locking, and preflight
 - squashing and baselines
 - node tasks for simple backfills
 
 ### Out of scope for MVP
-- renames and drops without hints
 - cross-database families and multi-target edges
 - UI for graph visualization
 
@@ -154,7 +148,6 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 - recommend squashing once teams adopt the new model for clean baselines
 
 ## Open questions
-- minimum hint vocabulary to make renames and drops deterministic
 - consistent error taxonomy for planner and runner diagnostics
 - retry policies and timeouts for long-running operations
 - how to handle capability changes that alter execution but not meaning, tracked via `profileHash`
@@ -162,8 +155,8 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 
 ## Decision record
 
-We adopt a contract-graph model where migrations are edges from `fromHash` to `toHash`, with node tasks for data work. Applicability is enforced by a database marker and per-operation verifications. This enables deterministic planning, safe application, squashing and baselines, and a preflight-first CI story suitable for both humans and agents.
+We adopt a contract-graph model where migrations are edges from `fromHash` to `toHash`, with node tasks for data work. Applicability is enforced by a contract signature and per-operation verifications. This enables deterministic planning, safe application, squashing and baselines, and a preflight-first CI story suitable for both humans and agents.
 
 ## References
 
-- [ADR 208 — Invariant-aware migration routing](./ADR 208 - Invariant-aware migration routing.md) — routing-visible data transforms (`invariantId`), ref-driven path selection, marker applied-invariants, and `FindPathOutcome` semantics built on this edge model.
+- [ADR 208 — Invariant-aware migration routing](./ADR 208 - Invariant-aware migration routing.md) — routing-visible data transforms (`invariantId`), ref-driven path selection, contract signature applied-invariants, and `FindPathOutcome` semantics built on this edge model.

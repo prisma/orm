@@ -22,7 +22,7 @@ u("specs.featureVector").cosineDistance([1, 0, 0]).lt(0.5)
 u("workAddress").isNull()
 
 // Mutation — per-field operations via the same accessor
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("stats.loginCount").inc(1),
   u("tags").push("premium"),
@@ -124,7 +124,7 @@ The same dot-path accessor serves mutations. The key design principle is that **
 | Operation | Semantics |
 |---|---|
 | **`create()` / `insert()`** | All required fields must be provided. Omitted optional fields get defaults. |
-| **`update()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
+| **`updateFirst()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
 | **Field accessor `.set()`** | Explicit replacement of a single field or value object. |
 | **Field accessor operations** | Targeted mutation operators — `inc()`, `push()`, `unset()`, etc. |
 
@@ -136,12 +136,12 @@ db.users.create({
 })
 
 // update — partial: only city changes, everything else untouched
-db.users.where({ id }).update({
+db.users.where({ id }).updateFirst({
   homeAddress: { city: "LA" }
 })
 
 // field accessor — explicit per-field operations
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("homeAddress.country").unset(),
   u("stats.loginCount").inc(1),
@@ -151,9 +151,9 @@ db.users.where({ id }).update(u => [
 
 This resolves the inherent ambiguity of omitted fields in mutations (don't change? set to null? apply default?) by making each form's semantics explicit and unambiguous.
 
-### Capability-gated mutation operators
+### Mutation operators differ by family
 
-The mutation operators available through the field accessor are **capability-gated by target**, using the same mechanism as query operators:
+The mutation operators available through the field accessor differ by family: each family's accessor offers the operators its database has.
 
 | Target | Available operators |
 |---|---|
@@ -188,7 +188,7 @@ The dot-path accessor translates to family-native syntax:
 The accessor serves three roles across the API:
 
 1. **Querying**: `u("homeAddress.city").eq("NYC")` — filter expressions with trait-gated operators
-2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with capability-gated operators
+2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with the family's own operators
 3. **Type-safe path references**: for anything else that needs to name a nested field (e.g., sorting, projection, indexing hints)
 
 ## Consequences

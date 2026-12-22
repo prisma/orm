@@ -17,10 +17,10 @@ import type {
 } from '@internal/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'1156c66d9347736c6a9d711596aa066afcca16ac51dde115b60a6602c073302f'>;
+  StorageHashBase<'de648b48ee2b3effab60699b3accb6b5613b421c6d9b77b9e8081ef1b0d50974'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53'>;
+  ProfileHashBase<'2f767124a94e54d3cfcd34838eada49fc7bcec40b34e2df23e8859cee71791a9'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -127,7 +127,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
   : Encoded;
 
 export type FieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Comment: {
       readonly body: CodecTypes['sqlite/text@1']['output'];
       readonly id: CodecTypes['sqlite/integer@1']['output'];
@@ -165,7 +165,7 @@ export type FieldOutputTypes = {
   };
 };
 export type FieldInputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Comment: {
       readonly body: CodecTypes['sqlite/text@1']['input'];
       readonly id: CodecTypes['sqlite/integer@1']['input'];
@@ -203,7 +203,7 @@ export type FieldInputTypes = {
   };
 };
 export type StorageColumnTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly comments: {
       readonly body: CodecTypes['sqlite/text@1']['output'];
       readonly id: CodecTypes['sqlite/integer@1']['output'];
@@ -241,7 +241,7 @@ export type StorageColumnTypes = {
   };
 };
 export type StorageColumnInputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly comments: {
       readonly body: CodecTypes['sqlite/text@1']['input'];
       readonly id: CodecTypes['sqlite/integer@1']['input'];
@@ -348,8 +348,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -549,24 +549,24 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly comments: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Comment';
     };
-    readonly items: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Item' };
-    readonly posts: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
+    readonly items: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Item' };
+    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
     readonly profiles: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Profile';
     };
     readonly typed_rows: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'TypedRow';
     };
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Comment: {
             readonly fields: {
@@ -586,7 +586,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'comments';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly body: { readonly column: 'body' };
                 readonly id: { readonly column: 'id' };
@@ -612,7 +612,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'items';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly label: { readonly column: 'label' };
@@ -642,7 +642,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -654,7 +654,7 @@ type ContractBase = Omit<
               };
               readonly comments: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Comment';
                 };
                 readonly cardinality: '1:N';
@@ -666,7 +666,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'posts';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly title: { readonly column: 'title' };
@@ -693,7 +693,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'profiles';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly bio: { readonly column: 'bio' };
                 readonly id: { readonly column: 'id' };
@@ -727,7 +727,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'typed_rows';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly active: { readonly column: 'active' };
                 readonly createdAt: { readonly column: 'created_at' };
@@ -759,7 +759,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly posts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Post';
                 };
                 readonly cardinality: '1:N';
@@ -770,7 +770,7 @@ type ContractBase = Omit<
               };
               readonly profile: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Profile';
                 };
                 readonly cardinality: '1:1';
@@ -783,7 +783,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'users';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
@@ -796,17 +796,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
 

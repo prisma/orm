@@ -28,7 +28,7 @@ function valueObjectRef(entityName: string) {
   return {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName,
   };
@@ -38,11 +38,11 @@ const contractJson = {
   target: 'mongo',
   targetFamily: 'mongo',
   storageHash: 'value-objects-hash',
-  roots: { places: { model: 'Place', namespace: '__unbound__' } },
+  roots: { places: { model: 'Place', namespace: 'unbound' } },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           collection: { places: {} },
           valueObject: {
@@ -65,7 +65,7 @@ const contractJson = {
   },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           Place: {
             storage: {
@@ -91,7 +91,7 @@ const contractJson = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'value-objects-profile',
   meta: {},
@@ -101,7 +101,7 @@ interface Places {
   create(row: Record<string, unknown>): Promise<{ readonly _id: unknown }>;
   where(filter: MongoFilterExpr | Record<string, unknown>): {
     first(): Promise<unknown>;
-    update(
+    updateFirst(
       operations: (field: (path: string) => FieldExpression) => FieldOperation[],
     ): Promise<unknown>;
   };
@@ -187,7 +187,7 @@ describe('value objects in the Mongo ORM', { timeout: timeouts.spinUpMongoMemory
 
     await places
       .where(MongoFieldFilter.eq('address.landmark.placeId', landmarkId))
-      .update((p) => [p('address.landmark.label').set('Basilique')]);
+      .updateFirst((p) => [p('address.landmark.label').set('Basilique')]);
 
     const stored = await client.db(dbName).collection('places').findOne({});
     expect(stored?.['address']).toEqual({

@@ -3,16 +3,18 @@
  * that pins a head ref but ships NO migration packages, mirroring
  * `@internal/extension-supabase` (its `auth`/`storage` tables are
  * `external`, so the space emits no DDL and has nothing to author).
- * Exercises the declarative marker advancement path in `migrate`.
+ * Exercises the declarative signature advancement path in `migrate`.
  */
 
 import { computeStorageHash } from '@internal/contract/hashing';
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
 import type { ContractSpace } from '@internal/framework-components/control';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
+import postgresTargetDescriptor from '@internal/target-postgres/control';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
+import { blindCast } from '@internal/utils/casts';
 
 const TARGET = 'postgres' as const;
 const TARGET_FAMILY = 'sql' as const;
@@ -40,16 +42,14 @@ const storageBody = {
 };
 
 export const TEST_EXTERNAL_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
-  ...sqlContractCanonicalizationHooks,
+  normalizeStorage: normalizeSqlStorage,
 });
 
 const testExternalSpaceContract: Contract<SqlStorage> = {
   target: TARGET,
   targetFamily: TARGET_FAMILY,
-  // The property the declarative marker advance keys on: every element in
+  // The property the declarative signature advance keys on: every element in
   // this space resolves to the `external` control policy.
   defaultControlPolicy: 'external',
   roots: {},
@@ -60,7 +60,7 @@ const testExternalSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-external-space-profile-v1'),
@@ -73,7 +73,10 @@ const testExternalSpaceContract: Contract<SqlStorage> = {
 };
 
 const testExternalSpace: ContractSpace<Contract<SqlStorage>> = {
-  contractJson: testExternalSpaceContract,
+  contractJson: blindCast<
+    Contract<SqlStorage>,
+    'an extension descriptor carries its stored contract.json'
+  >(postgresTargetDescriptor.contractSerializer.serializeContract(testExternalSpaceContract)),
   migrations: [],
   headRef: { hash: TEST_EXTERNAL_HEAD_HASH, invariants: [] },
 };

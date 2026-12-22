@@ -1,14 +1,12 @@
 import type { Contract } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
-import {
-  type AggregateContractSpace,
-  createAggregateContractSpace,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,6 +24,13 @@ const E = EMPTY_CONTRACT_HASH;
 const HASH_A = `${'a'.repeat(64)}`;
 const HASH_B = `${'b'.repeat(64)}`;
 const HASH_ORPHAN = `${'d'.repeat(64)}`;
+
+const NO_CONNECTION = {
+  cwd: '/work',
+  configPath: undefined,
+  dbGiven: false,
+  configLacksConnection: true,
+};
 
 let migrationCounter = 0;
 
@@ -48,7 +53,7 @@ function makePkg(from: string, to: string, dirName: string): OnDiskMigrationPack
 function sampleContractIR(storageHash: string): ContractIR {
   return {
     contract: {
-      schemaVersion: '1',
+      formatVersion: 1,
       targetFamily: 'sql',
       target: 'postgres',
       profileHash: `${'p'.repeat(64)}`,
@@ -107,11 +112,14 @@ function makeSpace(
   return space;
 }
 
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
+
 function baseInput(
   overrides: Partial<ResolveFromForPlanInput> & Pick<ResolveFromForPlanInput, 'space'>,
 ): ResolveFromForPlanInput {
   return {
     optionsFrom: undefined,
+    migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     ...overrides,
   };
 }
@@ -155,14 +163,14 @@ describe('resolveFromForPlan', () => {
     }
   });
 
-  it('suggests a contract placeholder when no ref reaches the graph', async () => {
+  it('suggests the end of the history as the origin when no ref reaches the graph', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(bundles);
     const result = await resolveFromForPlan(baseInput({ space }));
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.PLAN_ORIGIN_UNKNOWN', '--from <contract>');
+      expectRefuse(result.failure, 'MIGRATION.PLAN_ORIGIN_UNKNOWN', `--from ${HASH_A}`);
       expect(result.failure.fix).toContain('ref set db <contract>');
     }
   });
@@ -310,7 +318,7 @@ describe('resolveFromForPlan', () => {
     }
   });
 
-  it('refuses forgot-the-flag on a forked graph for a full hash outside it', async () => {
+  it('refuses a full hash outside a forked graph, offering the ref in it', async () => {
     const bundles = [makePkg(E, HASH_A, 'a'), makePkg(E, HASH_B, 'b')];
     const space = makeSpace(bundles, { topic: { hash: HASH_A, invariants: [] } });
     const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_ORPHAN }));
@@ -321,7 +329,7 @@ describe('resolveFromForPlan', () => {
     }
   });
 
-  it('refuses forgot-the-flag when db ref hash is not a graph node', async () => {
+  it('refuses a db ref whose contract is not a graph node, planning to it from the end of the graph', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1'), makePkg(HASH_A, HASH_B, 'm2')];
     const space = makeSpace(
       bundles,
@@ -335,12 +343,15 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from staging');
-      expect(result.failure.why).toContain(HASH_ORPHAN);
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2`');
+      expect(result.failure.message).toBe(
+        `The \`db\` ref points at contract \`${HASH_ORPHAN}\`, which is not present in your migration graph`,
+      );
+      expect(result.failure.fix).not.toContain('--from staging');
     }
   });
 
-  it('refuses forgot-the-flag for explicit ref name whose hash is not a graph node', async () => {
+  it('refuses an explicit ref whose contract is not a graph node, planning to that ref', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(
       bundles,
@@ -351,12 +362,17 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from <contract>');
-      expect(result.failure.fix).toContain('ref set db <contract>');
+      expectRefuse(
+        result.failure,
+        'MIGRATION.HASH_NOT_IN_GRAPH',
+        '`{bin} migration plan --from m1 --to staging --name=staging`',
+      );
+      expect(result.failure.fix).toContain('Then run `{bin} migration plan --from staging` again.');
+      expect(result.failure.fix).not.toContain('ref set');
     }
   });
 
-  it('refuses forgot-the-flag for explicit full hash not in graph on non-empty graph', async () => {
+  it('refuses an explicit full hash not in a non-empty graph', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(bundles, { tip: { hash: HASH_A, invariants: [] } });
     const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_ORPHAN }));
@@ -375,6 +391,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', HASH_ORPHAN);
+      expect(result.failure.meta).toEqual({ storageHash: HASH_ORPHAN });
     }
   });
 
@@ -404,7 +421,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
           why: 'Ref "db" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'db' },
+          meta: { ref: { name: 'db' } },
         }),
       ),
     );
@@ -413,9 +430,45 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
+      expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
       expect(result.failure.fix).toContain('ref set db');
     }
   });
+
+  it.each([
+    {
+      side: '--from',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveFromForPlan(baseInput({ space, invocation: NO_CONNECTION })),
+    },
+    {
+      side: '--to',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveToForPlan('db', baseToInput({ space, invocation: NO_CONNECTION })),
+    },
+  ])(
+    'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
+    async ({ run }) => {
+      const space = makeSpace(
+        [makePkg(E, HASH_A, 'm1')],
+        { db: { hash: HASH_ORPHAN, invariants: [] } },
+        vi.fn().mockRejectedValue(
+          new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
+            why: 'Ref "db" has no pointer file.',
+            fix: 'Create the ref.',
+            meta: { ref: { name: 'db' } },
+          }),
+        ),
+      );
+      const result = await run(space);
+
+      expect(result.ok ? undefined : result.failure.nextActions?.[1]).toEqual({
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref db --db <url>',
+      });
+    },
+  );
 
   it('falls back to graph-node bundle source when the db ref pointer is absent but the hash is a graph node', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
@@ -462,7 +515,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "staging" is not resolvable`, {
           why: 'Ref "staging" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'staging' },
+          meta: { ref: { name: 'staging' } },
         }),
       ),
     );
@@ -471,6 +524,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'advance-ref staging');
+      expect(result.failure.meta).toEqual({ ref: { name: 'staging' } });
     }
   });
 
@@ -498,6 +552,59 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(String(result.failure.why)).toContain('deserialize');
+    }
+  });
+
+  it('advises upgrading or restoring a predecessor snapshot that is not valid JSON, never emitting the contract', async () => {
+    const snapshotPath = `/project/migrations/snapshots/${HASH_A}/contract.json`;
+    const space = makeSpace(
+      [makePkg(E, HASH_A, '001_init'), makePkg(HASH_A, HASH_B, '002_next')],
+      {},
+      vi.fn().mockRejectedValue(
+        new MigrationToolsError('MIGRATION.INVALID_JSON', 'Invalid JSON', {
+          why: `Failed to parse ${snapshotPath}`,
+          fix: 'Fix the JSON.',
+          meta: { filePath: snapshotPath, parseError: 'Unexpected token' },
+        }),
+      ),
+    );
+    const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_A }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failure.why).toBe(
+        `Predecessor contract at ${snapshotPath} failed to deserialize: Unexpected token`,
+      );
+      expect(result.failure.fix).toContain('follow the app upgrade instructions');
+      expect(result.failure.fix).not.toContain('contract emit');
+      expect(result.failure.fix).not.toContain('db migrate');
+    }
+  });
+
+  it('advises deleting a predecessor snapshot at the emitted contract and writing it again with db migrate', async () => {
+    const snapshotPath = `/project/migrations/snapshots/${HASH_A}/contract.json`;
+    const space = makeSpace(
+      [makePkg(E, HASH_A, '001_init')],
+      { db: { hash: HASH_A, invariants: [] } },
+      vi.fn().mockRejectedValue(
+        new MigrationToolsError(
+          'MIGRATION.CONTRACT_DESERIALIZATION_FAILED',
+          'Contract failed to deserialize',
+          {
+            why: 'zzz must be removed',
+            fix: 'Re-emit.',
+            meta: { filePath: snapshotPath, message: 'zzz must be removed' },
+          },
+        ),
+      ),
+    );
+    const result = await resolveFromForPlan(baseInput({ space }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failure.fix).toContain(
+        `/snapshots/${HASH_A} and run \`{bin} db migrate --advance-ref db\`, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it.`,
+      );
     }
   });
 
@@ -540,7 +647,7 @@ describe('resolveFromForPlan', () => {
 function baseToInput(
   overrides: Partial<ResolveToForPlanInput> & Pick<ResolveToForPlanInput, 'space'>,
 ): ResolveToForPlanInput {
-  return { ...overrides };
+  return { migrationDirResolution: MIGRATION_DIR_RESOLUTION, ...overrides };
 }
 
 describe('resolveToForPlan', () => {
@@ -639,6 +746,19 @@ describe('resolveToForPlan', () => {
     expect(contractAt).not.toHaveBeenCalled();
   });
 
+  it('refuses the empty contract by its hash as a target, as it refuses @empty', async () => {
+    const contractAt = vi.fn();
+    const space = makeSpace([makePkg(E, HASH_A, 'm1')], {}, contractAt);
+    const result = await resolveToForPlan(E, baseToInput({ space }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expectRefuse(result.failure, 'MIGRATION.REF_WRONG_GRAMMAR', '--from @empty');
+      expect(result.failure.meta?.['input']).toBe(E);
+    }
+    expect(contractAt).not.toHaveBeenCalled();
+  });
+
   it('refuses @empty as a target on an empty graph too', async () => {
     const space = makeSpace([]);
     const result = await resolveToForPlan('@empty', baseToInput({ space }));
@@ -696,28 +816,89 @@ describe('resolveDefaultOriginHash', () => {
     }
   });
 
-  it('refuses forgot-the-flag when the db ref is not a graph node', () => {
+  it('refuses a db ref that is not a graph node, naming the ref', () => {
     const space = makeSpace([makePkg(E, HASH_A, 'a')], {
       db: { hash: HASH_ORPHAN, invariants: [] },
     });
     const result = resolveDefaultOriginHash(space);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a`');
+      expect(result.failure.meta).toMatchObject({
+        ref: { name: 'db' },
+        historyEndDirectories: ['a'],
+      });
+    }
+  });
+});
+
+describe('origin refusals under --config', () => {
+  const CONFIG = 'apps/api/prisma.config.ts';
+  const invocation = { cwd: '/work', configPath: CONFIG, dbGiven: false };
+  const commandsOf = (error: CliStructuredError) =>
+    (error.nextActions ?? []).flatMap((action) =>
+      action.kind === 'run-command' && action.command !== undefined ? [action.command] : [],
+    );
+
+  beforeEach(() => {
+    migrationCounter = 0;
+  });
+
+  it('print every command with the --config migration plan and migration new were given', async () => {
+    const staging = { staging: { hash: HASH_A, invariants: [] } };
+    const orphanDb = { db: { hash: HASH_ORPHAN, invariants: [] }, ...staging };
+    const failures = [
+      await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
+        invocation,
+      }),
+      await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
+        optionsFrom: HASH_ORPHAN,
+        invocation,
+      }),
+      await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        space: makeSpace(
+          [makePkg(E, HASH_A, 'm1')],
+          orphanDb,
+          vi.fn().mockResolvedValue(contractAtResult(HASH_ORPHAN)),
+        ),
+        invocation,
+      }),
+      resolveDefaultOriginHash(makeSpace([makePkg(E, HASH_A, 'm1')], staging), invocation),
+      resolveDefaultOriginHash(makeSpace([makePkg(E, HASH_A, 'm1')], orphanDb), invocation),
+    ].map((result) => (result.ok ? undefined : result.failure));
+
+    expect(failures.map((failure) => failure?.code)).toEqual([
+      'MIGRATION.PLAN_ORIGIN_UNKNOWN',
+      'MIGRATION.HASH_NOT_IN_GRAPH',
+      'MIGRATION.HASH_NOT_IN_GRAPH',
+      'MIGRATION.PLAN_ORIGIN_UNKNOWN',
+      'MIGRATION.HASH_NOT_IN_GRAPH',
+    ]);
+    for (const failure of failures) {
+      const commands = failure === undefined ? [] : commandsOf(failure);
+      expect(commands.length).toBeGreaterThan(0);
+      expect(commands.filter((command) => !command.endsWith(` --config ${CONFIG}`))).toEqual([]);
     }
   });
 });
 
 describe('assertFromIsGraphNode', () => {
-  it('throws forgot-the-flag CliStructuredError for a non-graph-node hash', () => {
+  it('throws a CliStructuredError for a hash that is not a graph node', () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const graph = reconstructGraph(bundles);
     const refs = { tip: { hash: HASH_A, invariants: [] } };
 
-    expect(() => assertFromIsGraphNode(HASH_ORPHAN, graph, refs)).toThrow(CliStructuredError);
+    expect(() => assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs })).toThrow(
+      CliStructuredError,
+    );
 
     try {
-      assertFromIsGraphNode(HASH_ORPHAN, graph, refs);
+      assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs });
     } catch (error) {
       if (CliStructuredError.is(error)) {
         expectRefuse(error, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from tip');

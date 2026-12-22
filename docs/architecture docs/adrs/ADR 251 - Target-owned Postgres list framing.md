@@ -41,7 +41,7 @@ The control policy's array-OID set is static and guarded. `PG_TYPES_ARRAY_OIDS` 
 
 Outbound encoding is intentionally asymmetric. `pg` can serialize a JavaScript array parameter to the Postgres array wire form without knowing the user-defined element OID, while inbound decoding depends on knowing whether the returned value is a list and which element codec to apply. The contract and target have that knowledge; the driver parser table does not.
 
-Postgres control-plane reads that bypass SQL runtime row decoding still normalize target-owned arrays before strict shared validation. Marker `invariants` is parsed from raw Postgres array text by the Postgres adapter before the SQL-family marker validator checks that the semantic row contains `string[]`. Other raw control-plane array fields, such as policy roles and index reloptions, use the same raw-text parser boundary before target-agnostic validation or IR construction.
+Postgres control-plane reads that bypass SQL runtime row decoding still normalize target-owned arrays before strict shared validation. Contract signature `invariants` is parsed from raw Postgres array text by the Postgres adapter before the SQL-family signature validator checks that the semantic row contains `string[]`. Other raw control-plane array fields, such as policy roles and index reloptions, use the same raw-text parser boundary before target-agnostic validation or IR construction.
 
 The system does not accept a dual native-array/raw-text representation at the target list-parser boundary. Accepting both would preserve the hidden split between registered builtin arrays and unregistered enum arrays, and would let one class of values bypass the target framing rule. Native arrays at that boundary are errors.
 
@@ -55,7 +55,7 @@ The Postgres driver becomes less semantically ambitious. It still owns transport
 
 The SQL runtime remains family-local. It defines the structural hook at the decode call site and always calls a selected list-decoder strategy, while the target contribution remains optional. Postgres supplies a target-owned strategy through its target-aware runtime rather than importing SQL runtime types into the target package.
 
-The Postgres adapter has a narrow control-plane responsibility for marker reads and other raw control fields that do not flow through SQL runtime decoding. It invokes target parsing before shared validation and keeps the validators target-agnostic.
+The Postgres adapter has a narrow control-plane responsibility for contract signature reads and other raw control fields that do not flow through SQL runtime decoding. It invokes target parsing before shared validation and keeps the validators target-agnostic.
 
 Numeric list values now preserve database text through the numeric scalar codec rather than undergoing the driver's numeric-array float conversion. Fixed-scale `numeric(30,10)[]` therefore returns `"1.5000000000"` where the previous path could return `"1.5"`. This is an observable string-representation change; it aligns list elements with scalar numeric decoding and avoids the driver's intermediate floating-point conversion. Consumers must not rely on the previous spelling or on preservation of the input's original decimal spelling.
 
@@ -71,7 +71,7 @@ The design does not add multidimensional array semantics. Postgres does not enco
 - SQL row decoding records `many` aliases and invokes the selected list decoder; `SqlRuntimeBase` selects the native-array default and Postgres overrides it with the target-owned text decoder: [`decoding.ts`](../../../packages/2-sql-family/5-runtime/src/codecs/decoding.ts) and [`sql-runtime.ts`](../../../packages/2-sql-family/5-runtime/src/sql-runtime.ts).
 - The Postgres runtime supplies `decodePostgresListText` as its list decoder: [`postgres-runtime.ts`](../../../packages/3-targets/postgres/9-facade/src/runtime/postgres-runtime.ts) and [`list-decoder.ts`](../../../packages/3-targets/postgres/1-target/src/core/list-decoder.ts).
 - The Postgres driver parser policy is `PG_TYPES_ARRAY_OIDS`, `controlTextTypes`, and `serverTextTypes`: [`server-text-types.ts`](../../../packages/3-targets/postgres/3-driver/src/server-text-types.ts).
-- Control-plane marker rows are normalized through `parsePostgresListText` before shared marker validation: [`control-adapter.ts`](../../../packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts).
+- Control-plane contract signature rows are normalized through `parsePostgresListText` before shared signature validation: [`control-adapter.ts`](../../../packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts).
 
 ## Alternatives considered
 

@@ -3,15 +3,20 @@
  * (in-memory) SQLite database, then the adapter introspects it back to a
  * `SqlSchemaIR` and we compare against expectations. Exercises the
  * planner ↔ adapter wiring directly — the runner's own behaviour
- * (`BEGIN EXCLUSIVE`, marker / ledger writes, idempotency, FK integrity
+ * (`BEGIN EXCLUSIVE`, signature / ledger writes, idempotency, FK integrity
  * check) lives in the `runner.*.test.ts` siblings.
  */
 
 import { DatabaseSync } from 'node:sqlite';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { index } from '@internal/sql-contract/factories';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
 import { PrimaryKey } from '@internal/sql-schema-ir/types';
@@ -77,7 +82,7 @@ function makeContract(tables: Record<string, StorageTable>): Contract<SqlStorage
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

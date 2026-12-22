@@ -77,10 +77,10 @@ describe('a SQLite rebuild on a database already further along', {
   }
 
   it('refuses the rebuild when the table has a column the rebuild does not know, and keeps its data', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const created = await run(plan(null, withViews), withViews);
     if (!created.ok) throw new Error(formatRunnerFailure(created.failure));
-    await testDb.driver.query('DELETE FROM _prisma_marker');
+    await testDb.driver.query("DELETE FROM prisma_signatures WHERE space <> '_prisma'");
     await testDb.driver.query('INSERT INTO "User" (id) VALUES (1)');
     await testDb.driver.query('INSERT INTO "Post" (id, "authorId", views) VALUES (1, 1, 5)');
 
@@ -99,7 +99,7 @@ describe('a SQLite rebuild on a database already further along', {
   });
 
   it('rebuilds a table whose columns are the ones it expects', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const created = await run(plan(null, before), before);
     if (!created.ok) throw new Error(formatRunnerFailure(created.failure));
     await testDb.driver.query('INSERT INTO "User" (id) VALUES (1)');

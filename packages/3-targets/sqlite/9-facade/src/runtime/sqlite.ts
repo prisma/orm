@@ -1,15 +1,15 @@
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqliteBinding } from '@internal/driver-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql as sqlBuilder } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
-  type OrmClientRootMembers,
   orm as ormBuilder,
   type PreparedFrom,
   type PrepareMember,
@@ -20,8 +20,10 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
+  InteractiveTransactionsListed,
   ParamsFromDeclaration,
   Runtime,
   SqlExecutionOptions,
@@ -31,6 +33,7 @@ import type {
 } from '@internal/sql-runtime';
 import {
   activitySource,
+  assertInteractiveTransactionsListed,
   createExecutionContext,
   createSqlExecutionStack,
   delegatingActivitySource,
@@ -43,55 +46,52 @@ import sqliteTarget from '@internal/target-sqlite/runtime';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqliteError } from '../errors';
 import { validateSqliteContract } from '../static/contract-from-json';
 import { buildSqliteStaticContext, type SqliteStaticContext } from '../static/sqlite-static';
 import { resolveOptionalSqliteBinding, resolveSqliteBinding } from './binding';
 import { SqliteRuntimeImpl } from './sqlite-runtime';
+import type { SqliteStackProvides } from './stack-capabilities';
 import { type SqliteTransactionOptions, validateTransactionOptions } from './transaction-options';
 
 export type SqliteTargetId = 'sqlite';
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = ReturnType<typeof ormBuilder<TContract, TCollections>>;
 
 type UnboundSql<TContract extends Contract<SqlStorage>> =
   Db<TContract>[typeof UNBOUND_NAMESPACE_ID];
 type UnboundOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
-/** The models of SQLite's single namespace, and `fragment` unless a model is named `fragment`. */
+/** The models of SQLite's single namespace. */
 export type SqliteOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
-> = 'fragment' extends keyof UnboundOrm<TContract, TCollections>
-  ? UnboundOrm<TContract, TCollections>
-  : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>;
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
+> = UnboundOrm<TContract, TCollections>;
 
-function sqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
-  orm: OrmClient<TContract, TCollections>,
-): SqliteOrm<TContract, TCollections> {
+function sqliteOrm<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+>(orm: OrmClient<TContract, TCollections>): SqliteOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a sqlite builder output');
-  const withFragment: object =
-    Reflect.get(namespace, 'fragment') === undefined
-      ? Object.create(namespace, { fragment: { value: Reflect.get(orm, 'fragment') } })
-      : namespace;
   return blindCast<
     SqliteOrm<TContract, TCollections>,
     'OrmClient<TContract> indexed by a literal key widens NsId to string; Collection is invariant in NsId via row/mutation-input types, so the indexed-access type cannot be proven to match the literal-keyed OrmNamespace without this cast'
-  >(withFragment);
+  >(namespace);
 }
 
 /** The query members of a SQLite client, which its transactions offer with the same types. */
 export interface SqliteQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: UnboundSql<TContract>;
@@ -101,7 +101,7 @@ export interface SqliteQueryMembers<
 
 export interface SqliteTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends TransactionContext,
     SqliteQueryMembers<TContract, TCollections> {
   readonly enums: SqliteStaticContext<TContract>['enums'];
@@ -110,6 +110,14 @@ export interface SqliteTransactionContext<
   ): Promise<R>;
 }
 
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
+export type SqliteTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+  R,
+> = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
+  InteractiveTransactionsListed<TContract>;
+
 export interface SqliteStaticMembers<TContract extends Contract<SqlStorage>>
   extends SqliteStaticContext<TContract> {
   readonly stack: SqlExecutionStackWithDriver<SqliteTargetId>;
@@ -117,13 +125,13 @@ export interface SqliteStaticMembers<TContract extends Contract<SqlStorage>>
 
 export interface SqliteClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends SqliteQueryMembers<TContract, TCollections>,
     SqliteStaticMembers<TContract> {
-  connect(bindingInput?: { readonly path: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly path: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
-    fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+    fn: SqliteTransactionCallback<TContract, TCollections, R>,
     options?: SqliteTransactionOptions,
   ): Promise<R>;
   close(): Promise<void>;
@@ -132,7 +140,7 @@ export interface SqliteClient<
 
 interface SqliteTransactionMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -147,7 +155,7 @@ interface SqliteTransactionMembersOptions<
  */
 function buildSqliteTransactionMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: SqliteTransactionMembersOptions<TContract, TCollections>,
   txCtx: TransactionContext,
@@ -181,6 +189,7 @@ function buildSqliteTransactionMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 
@@ -190,7 +199,7 @@ export interface SqliteOptionsBase extends SqlExecutionOptions<SqliteTargetId> {
 
 export type SqliteOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = SqliteOptionsBase & {
   readonly contract: TContract;
   readonly collections?: TCollections;
@@ -216,8 +225,10 @@ export type SqliteOptions<
  */
 export default function sqlite<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
->(options: SqliteOptions<TContract, TCollections>): SqliteClient<TContract, TCollections> {
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
+>(
+  options: SqliteOptions<TContract, TCollections> & SqliteStackProvides<TContract>,
+): SqliteClient<TContract, TCollections> {
   const transactionOptions = validateTransactionOptions(options.transactionOptions);
   const contract = validateSqliteContract(options.contract);
   let binding = resolveOptionalSqliteBinding(options);
@@ -232,23 +243,24 @@ export default function sqlite<
   const context = createExecutionContext<TContract, SqliteTargetId>({
     contract,
     stack,
-    driver: sqliteDriver,
   });
   const {
     sql,
     raw: rawSqlTag,
     enums,
     toSql,
+    fragment,
   }: SqliteStaticContext<TContract> = buildSqliteStaticContext<TContract>(contract, context, stack);
 
   let runtimeInstance: Runtime | undefined;
-  let runtimeDriver: { connect(binding: unknown): Promise<void> } | undefined;
+  let runtimeDriver:
+    | { connect(binding: unknown): Promise<void>; close(): Promise<void> }
+    | undefined;
   let driverConnected = false;
   let connectPromise: Promise<void> | undefined;
   let closePromise: Promise<void> | undefined;
   let backgroundConnectError: unknown;
   let closed = false;
-  let ownedDispose: (() => Promise<void>) | undefined;
 
   const closedError = () =>
     sqliteError('DRIVER.NOT_CONNECTED', 'SQLite client is closed', {
@@ -257,7 +269,7 @@ export default function sqlite<
 
   const connectDriver = async (resolvedBinding: SqliteBinding): Promise<void> => {
     if (driverConnected) return;
-    if (!runtimeDriver) throw new InternalError('SQLite runtime driver missing');
+    if (!runtimeDriver) throw new InvariantError('SQLite runtime driver missing');
     if (connectPromise) return connectPromise;
     connectPromise = runtimeDriver
       .connect(resolvedBinding)
@@ -289,7 +301,6 @@ export default function sqlite<
     const driverDescriptor = stack.driver;
 
     const driver = driverDescriptor.create();
-    ownedDispose = () => driver.close();
     runtimeDriver = driver;
     if (binding !== undefined) {
       void connectDriver(binding).catch(() => undefined);
@@ -354,6 +365,7 @@ export default function sqlite<
     enums,
     raw: rawSqlTag,
     toSql,
+    fragment,
     context,
     contract,
     stack,
@@ -414,6 +426,7 @@ export default function sqlite<
       fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>,
       localOptions?: SqliteTransactionOptions,
     ): Promise<R> {
+      assertInteractiveTransactionsListed(context.contract);
       const local = validateTransactionOptions(localOptions);
       const isolationLevel =
         local?.isolationLevel !== undefined
@@ -429,9 +442,10 @@ export default function sqlite<
     close(): Promise<void> {
       if (closePromise) return closePromise;
       closed = true;
+      const runtimeClosing = runtimeInstance?.close();
       closePromise = (async () => {
-        await connectPromise?.catch(() => undefined);
-        await ownedDispose?.();
+        await Promise.all([runtimeClosing, connectPromise?.catch(() => undefined)]);
+        await runtimeDriver?.close();
       })();
       return closePromise;
     },

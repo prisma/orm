@@ -17,7 +17,10 @@ import {
   gen,
   member,
   model,
+  postgres18,
+  postgresDriver,
   rel,
+  sort,
   sql,
   type,
 } from '@internal/postgres/contract-builder';
@@ -167,6 +170,21 @@ const KeyCovered = model('KeyCovered', {
   foreignKeys: [constraints.foreignKey(cols.writerId, User.refs.id)],
 }));
 
+const OrderedPost = model('OrderedPost', {
+  fields: {
+    id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
+    userId: field.column(type.Char(36)).column('user_id'),
+    createdAt: field.column(timestamptzTemporalColumn).column('created_at'),
+    title: field.column(textColumn).optional(),
+  },
+}).sql(({ cols, constraints }) => ({
+  table: 'ordered_posts',
+  indexes: [
+    constraints.index([cols.userId, sort(cols.createdAt, { direction: 'desc' })]),
+    constraints.index([sort(cols.title, { direction: 'asc', nulls: 'last' })], { unique: true }),
+  ],
+}));
+
 const Unindexed = model('Unindexed', {
   fields: {
     id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
@@ -196,6 +214,7 @@ const Profile = model('Profile', {
 });
 
 export const contract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
   extensions: { 'arktype-json': arktypeJsonPack },
   namespaces: ['auth'],
   enums: { Plan, Ratio },
@@ -219,6 +238,7 @@ export const contract = defineContract({
     PartialIndexed,
     PlainIndexed,
     KeyCovered,
+    OrderedPost,
     Unindexed,
     UserBadge: UserBadge.sql({ table: 'user_badges' }),
     Post: Post.relations({

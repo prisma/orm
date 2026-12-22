@@ -86,7 +86,7 @@ There is no codemod for this — extensions construct `SqlStorage` via too many 
 - **Codec-triple literal passed to `new SqlStorage({...})` or a builder that flattens to it** (e.g. `types: { Embedding1536: { codecId: 'pg/vector@1', nativeType: 'vector', typeParams: { length: 1536 } } }`): wrap each value with `toStorageTypeInstance(...)`:
 
   ```ts
-  import { toStorageTypeInstance } from '@internal/sql-contract';
+  import { toStorageTypeInstance } from '@prisma/orm-family-sql/contract';
 
   const storage = new SqlStorage({
     types: {
@@ -102,10 +102,9 @@ There is no codemod for this — extensions construct `SqlStorage` via too many 
 
   The helper is idempotent — input already carrying the `kind` field passes through unchanged.
 
-- **Postgres-enum literal** (e.g. `types: { user_type: { codecId: 'pg/enum@1', nativeType: 'user_type', typeParams: { values: ['admin', 'user'] } } }`): the canonical fix is to replace with a `PostgresEnumType` class instance from `@internal/postgres`:
+- **Postgres-enum literal** (e.g. `types: { user_type: { codecId: 'pg/enum@1', nativeType: 'user_type', typeParams: { values: ['admin', 'user'] } } }`): the canonical fix is to replace with a `PostgresEnumType` class instance. Prisma 8.0 no longer publishes `PostgresEnumType`, and later releases replace it with native enum handles; this step applies only to code inside the Prisma repository at 0.10:
 
   ```ts
-  import { PostgresEnumType } from '@internal/postgres';
 
   const storage = new SqlStorage({
     types: {
@@ -145,6 +144,6 @@ There is no codemod for this — extensions construct `SqlStorage` via too many 
 
 ### Validation
 
-After running the JSON codemod and applying the source-level rules above, run `pnpm typecheck && pnpm test` (or your extension's equivalent). `prisma-8-check-pins` should also pass — the pin set is unchanged for this transition; the breaking change is in runtime construction behaviour, not the dependency contract.
+After running the JSON codemod and applying the source-level rules above, run `pnpm typecheck && pnpm test` (or your extension's equivalent). The pin set is unchanged for this transition; the breaking change is in runtime construction behaviour, not the dependency contract.
 
 If your extension ships seed migrations under `packages/<extension>/migrations/`, also run the codemod with `--check` against the project root to confirm the seed snapshots all stamp correctly. The user-facing copy of the same codemod (under `../../../app/upgrades/0.9-to-0.10/`) operates on the user's app-space migrations; this copy operates on your extension's seed migrations.

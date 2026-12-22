@@ -1,8 +1,5 @@
-import {
-  freezeNode,
-  hydrateNamespaceEntities,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { tableEntityKind } from '@internal/sql-contract/entity-kinds';
 import {
   SqlNamespaceBase,
@@ -98,10 +95,11 @@ export class SqliteUnboundDatabase extends SqliteDatabase {
 /**
  * The SQLite target's rejection of expression and partial indexes: the
  * family-shared authoring surfaces parse `expression:`/`where:` for every
- * SQL target, but SQLite neither renders nor introspects them (project
- * non-goal) — a contract carrying one must fail loudly at lowering instead
- * of silently producing an unverifiable index. Target-owned so no family
- * code branches on the target.
+ * SQL target, but SQLite does not render them, so a contract carrying one
+ * fails at lowering instead of producing an index the planner cannot create.
+ * Introspection still reads an expression index that exists in the database,
+ * as an index the contract cannot declare. Target-owned so no family code
+ * branches on the target.
  */
 function rejectSqlBodyIndexes(input: SqlNamespaceInput): void {
   const tables = input.entries['table'];

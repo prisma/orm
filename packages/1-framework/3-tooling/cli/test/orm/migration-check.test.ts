@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
@@ -11,9 +11,10 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `4cb4256${'0'.repeat(57)}`;
@@ -131,7 +132,7 @@ async function seedDanglingRef(migrationsDir: string, name: string): Promise<voi
   await mkdir(refsDir, { recursive: true });
   await writeFile(
     join(refsDir, `${name}.json`),
-    JSON.stringify({ hash: HASH_UNPRODUCED, invariants: [] }),
+    JSON.stringify({ formatVersion: 1, hash: HASH_UNPRODUCED, invariants: [] }),
     'utf-8',
   );
 }
@@ -158,13 +159,10 @@ describe('migration check', () => {
 
       expect(run.exitCode).toBe(0);
       expect(diagnosticsOf(run)).toEqual([]);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: true, exitCode: 0, diagnostics: [] },
-      });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 0, diagnostics: [] });
     });
 
-    it('carries the unchanged check document', async () => {
+    it('reports the outcome passed, in a result its published schema describes', async () => {
       const dir = await projectDir();
       await seedMigration(join(dir, 'migrations'));
 
@@ -172,10 +170,8 @@ describe('migration check', () => {
         cwd: dir,
       });
 
-      expect(run.presented?.data).toEqual({
-        ok: true,
-        failures: [],
-        summary: 'All checks passed',
+      expect(resultMatchingOutputSchema('migration check', run.envelope)).toEqual({
+        outcome: 'passed',
       });
     });
 
@@ -217,10 +213,7 @@ describe('migration check', () => {
         { code: 'MIGRATION.CHECK_FILE_MISSING', severity: 'error' },
         { code: 'MIGRATION.CHECK_FILE_MISSING', severity: 'error' },
       ]);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: true, exitCode: 4 },
-      });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     });
 
     it('prints one data line per failure: space, code and the file it is about', async () => {
@@ -249,11 +242,14 @@ describe('migration check', () => {
       expect(first?.where).toEqual({
         path: 'migrations/app/20250102T0000_broken/migration.json',
       });
-      expect(first?.meta).toEqual({ space: 'app' });
+      expect(first?.meta).toEqual({ spaceId: 'app' });
       expect(first?.nextActions).toEqual([
+        { kind: 'user-choice', label: 'Restore the migration package from version control' },
         {
-          kind: 'user-choice',
-          label: 'Re-emit the migration package, or restore it from version control',
+          kind: 'run-command',
+          label:
+            'Or, if no database has applied this migration, delete its migration.json if there is one and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash',
+          command: 'node "migrations/app/20250102T0000_broken/migration.ts"',
         },
       ]);
     });
@@ -290,7 +286,31 @@ describe('migration check', () => {
       ]);
     });
 
-    it('keeps the published json document, with typed next actions and no fix prose', async () => {
+    it('advises restoring the migration an unreachable one starts after before deleting it, which a database may have applied', async () => {
+      const dir = await projectDir();
+      await seedMigration(join(dir, 'migrations'), {
+        dirName: '20250103T0000_orphan',
+        from: HASH_UNPRODUCED,
+      });
+
+      const run = await harness(ormConfig()).run(['migration', 'check', '--json'], {
+        cwd: dir,
+      });
+
+      expect(checkReportOf(run).failures[0]?.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: `Restore from version control the migration that ends at ${HASH_UNPRODUCED}, if one was deleted`,
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or, if no database has applied it, delete the unreachable migration',
+        },
+        { kind: 'user-choice', label: 'Or re-emit a migration that connects it to the graph' },
+      ]);
+    });
+
+    it('reports the outcome failed, each failure only as a diagnostic with typed next actions', async () => {
       const dir = await projectDir();
       await seedMigration(join(dir, 'migrations'));
       await seedDanglingRef(join(dir, 'migrations'), 'staging');
@@ -298,10 +318,11 @@ describe('migration check', () => {
       const run = await harness(ormConfig()).run(['migration', 'check', '--json'], {
         cwd: dir,
       });
-      const document = run.presented?.data as MigrationCheckResult;
+      const document = checkReportOf(run);
 
-      expect(document.ok).toBe(false);
-      expect(document.summary).toBe('1 integrity failure(s)');
+      expect(resultMatchingOutputSchema('migration check', run.envelope)).toEqual({
+        outcome: 'failed',
+      });
       expect(document.failures).toEqual([
         {
           space: 'app',
@@ -310,15 +331,38 @@ describe('migration check', () => {
           why: `Ref "staging" points at ${HASH_UNPRODUCED} which does not exist in the migration graph`,
           nextActions: [
             {
+              kind: 'user-choice',
+              label: `Restore from version control the migration that ends at ${HASH_UNPRODUCED}, if one was deleted`,
+            },
+            {
               kind: 'run-command',
-              label: 'Point the ref at a graph node',
-              command: '{bin} migration ref set staging <valid-hash>',
+              label:
+                'Or point the ref at a graph node. The ref then names a different contract, so whatever uses the ref, such as a deploy that migrates a database to it, changes with it',
+              command: 'prisma-test migration ref set staging <valid-hash>',
             },
             { kind: 'user-choice', label: 'Or delete the ref' },
           ],
         },
       ]);
-      expect(JSON.stringify(document)).not.toContain('"fix"');
+      expect(JSON.stringify(run.envelope)).not.toContain('"fix"');
+    });
+
+    it('does not advise naming a contract by hand for a dangling db ref', async () => {
+      const dir = await projectDir();
+      await seedMigration(join(dir, 'migrations'));
+      await seedDanglingRef(join(dir, 'migrations'), 'db');
+
+      const run = await harness(ormConfig()).run(['migration', 'check', '--json'], {
+        cwd: dir,
+      });
+
+      expect(checkReportOf(run).failures[0]?.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: `Restore from version control the migration that ends at ${HASH_UNPRODUCED}, if one was deleted`,
+        },
+        { kind: 'user-choice', label: 'Or delete the ref' },
+      ]);
     });
 
     it('names the migration package on the line the human renderer prints', async () => {
@@ -336,7 +380,7 @@ describe('migration check', () => {
       expect(run.stderr).toContain('MIGRATION.CHECK_HASH_MISMATCH');
     });
 
-    it('keeps the path in the diagnostic summary, where a hash mismatch has no other name', async () => {
+    it('names the path in the diagnostic summary and the cause in why', async () => {
       const dir = await projectDir();
       const packageDir = await seedMigration(join(dir, 'migrations'));
       await corruptStoredHash(packageDir);
@@ -348,8 +392,9 @@ describe('migration check', () => {
 
       expect(diagnosticsOf(run)[0]).toMatchObject({
         code: 'MIGRATION.CHECK_HASH_MISMATCH',
-        summary: expect.stringContaining(
-          `migrations/app/20250101T0000_initial/migration.json: Stored hash ${HASH_UNPRODUCED} does not match recomputed hash`,
+        summary: 'migrations/app/20250101T0000_initial/migration.json failed the check',
+        why: expect.stringContaining(
+          `Stored hash ${HASH_UNPRODUCED} does not match recomputed hash`,
         ),
         where: { path: 'migrations/app/20250101T0000_initial/migration.json' },
       });
@@ -384,7 +429,7 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ ok: true, failures: [] });
+      expect(checkReportOf(run)).toEqual({ outcome: 'passed', failures: [] });
     });
 
     it('names the target in the human header', async () => {
@@ -416,9 +461,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.PACKAGE_NOT_FOUND' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.PACKAGE_NOT_FOUND' },
       });
     });
 
@@ -431,14 +476,11 @@ describe('migration check', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.REF_NOT_FOUND',
-            meta: { input: 'nope', grammar: 'migration' },
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_NOT_FOUND',
+          meta: { input: 'nope', grammar: 'migration' },
         },
       });
     });
@@ -449,7 +491,11 @@ describe('migration check', () => {
       const dir = await projectDir();
       await seedMigration(join(dir, 'migrations'));
       await mkdir(join(dir, 'output'), { recursive: true });
-      await writeFile(join(dir, 'output', 'contract.json'), JSON.stringify(TEST_CONTRACT), 'utf-8');
+      await writeFile(
+        join(dir, 'output', 'contract.json'),
+        JSON.stringify({ formatVersion: 1, ...TEST_CONTRACT }),
+        'utf-8',
+      );
       const refusedDefaults = [{ namespaceId: 'public', table: 'user', column: 'id' }];
       const config = ormConfig({
         family: {
@@ -465,12 +511,9 @@ describe('migration check', () => {
       const run = await harness(config).run(['migration', 'check', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: { code: 'CONTRACT.VALIDATION_FAILED', meta: { refusedDefaults } },
-        },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CONTRACT.VALIDATION_FAILED', meta: { refusedDefaults } },
       });
     });
 
@@ -484,9 +527,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.SPACE_NOT_FOUND' },
       });
       expect(diagnosticsOf(run)).toEqual([]);
     });
@@ -501,9 +544,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.INVALID_SPACE_ID' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.INVALID_SPACE_ID' },
       });
     });
 
@@ -515,9 +558,7 @@ describe('migration check', () => {
         ['migration', 'check', '--space', 'nope', '--json'],
         { cwd: dir },
       );
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const envelope = run.envelope;
 
       expect(envelope?.nextActions.length).toBeGreaterThan(0);
       expect(envelope?.ok).toBe(false);

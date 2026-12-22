@@ -11,7 +11,7 @@
  *
  *   - **imports** — a line naming an `@internal/*` specifier.
  *   - **manifests** — an internal package a consumer's `package.json` names,
- *     as its own `name` or in `dependencies` / `devDependencies`. A consumer
+ *     as its own `name` or in any of its dependency sections. A consumer
  *     could import nothing internal and still list a dozen internal packages,
  *     and its install would look nothing like a real application's.
  *
@@ -27,9 +27,11 @@
  *     naming an `@prisma/orm-*` entry that the package's `exports` lacks.
  *
  * The prose scopes are the skill's router and references, pending upgrade
- * fragments, and the upgrade guides of every release after
- * {@link UPGRADE_GUIDES_CHECKED_AFTER}; the guides up to it stay as they
- * shipped. Two things in an upgrade guide must match what extension code
+ * fragments, every extension upgrade guide, and the application upgrade guides
+ * of every release after {@link UPGRADE_GUIDES_CHECKED_AFTER}; the application
+ * guides up to it stay as they shipped. An extension author upgrading from an
+ * old release runs every extension guide in order, and cannot import an
+ * `@internal/*` package whichever guide names it. Two things in an upgrade guide must match what extension code
  * contains, workspace names included, so they are not prose and are not read:
  * the patterns of a change's `detection` block, and the codemod scripts beside
  * the guide (only `.md` files are read).
@@ -80,12 +82,17 @@ const INTERNAL_SCOPE = '@internal/';
  * the CLI the way a user does, so both are in. `cli-journeys` owns no
  * `package.json`; its dependencies come from `test/integration`, which is out
  * of scope for the reason above.
+ *
+ * `@prisma/orm-better-auth` is a library, not an application, but it is
+ * held to the same rule: it must keep working when it moves out of this
+ * repository, so it may build only on the published packages.
  */
 export const CONSUMER_SCOPES = [
   'examples',
   'apps',
   'test/e2e/framework',
   'test/integration/test/cli-journeys',
+  'packages/9-public/@prisma/orm-better-auth',
 ];
 
 /**
@@ -187,7 +194,8 @@ export function proseScopeFiles(scanDir) {
     .concat(trackedFiles(scanDir, PENDING));
   const guides = trackedFiles(scanDir, PUBLISHED_ROOT).filter((relPath) => {
     const transition = publishedTransitionOf(relPath);
-    return transition !== undefined && isTransitionChecked(transition);
+    if (transition === undefined) return false;
+    return relPath.startsWith(`${PUBLISHED_ROOT}extension/`) || isTransitionChecked(transition);
   });
   return [...always, ...guides].filter((relPath) => relPath.endsWith('.md'));
 }
@@ -323,7 +331,12 @@ export function scanProse(scanDir) {
   );
 }
 
-const MANIFEST_FIELDS = ['dependencies', 'devDependencies'];
+const MANIFEST_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+];
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

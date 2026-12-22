@@ -6,11 +6,11 @@ import {
   type ContractReferenceRelation,
   crossRef,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { enumType, member } from '@internal/contract-authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   buildMongoNamespace,
   documentIdRefusalReason,
@@ -19,11 +19,11 @@ import {
   MongoStorage,
   MongoValidator,
 } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import {
   buildSymbolTable,
   createBinder,
-  jsonValue,
   mapBlock,
   mapPslDiagnostics,
   type SymbolTable,
@@ -31,6 +31,7 @@ import {
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import type { DocumentAst, PslSources, SyntaxNode } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import type { JsonObject } from '@internal/utils/json';
 import { describe, expect, it, vi } from 'vitest';
 import type { InterpretPslDocumentToMongoContractInput } from '../src/interpreter';
@@ -53,7 +54,7 @@ function buildSymbolTableInput(
 ): { documents: readonly DocumentAst[]; symbolTable: SymbolTable; sources: PslSources } {
   const { document, sources } = parse(schema, filename);
   const { symbolTable } = buildSymbolTable({
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     documents: [document],
     sources,
   });
@@ -238,7 +239,7 @@ model Item {
     };
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: {},
@@ -254,14 +255,14 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       documents: input.documents,
       sources: input.sources,
     });
     const { binder, diagnostics: binderDiagnostics } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources: input.sources,
       context,
@@ -1204,6 +1205,7 @@ model Item {
       // the canonicalize → on-disk contract path.
       const canonical = canonicalizeContractToObject(ir as unknown as Contract, {
         serializeContract: (c) => JSON.parse(JSON.stringify(c)) as JsonObject,
+        normalizeStorage: normalizeMongoStorage,
       });
       const namespaces = (canonical['storage'] as Record<string, Record<string, unknown>>)[
         'namespaces'
@@ -1282,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.capabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual([]);
       expect(ir.meta).toEqual({});
     });
   });
@@ -1344,7 +1346,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1374,7 +1376,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1440,7 +1442,7 @@ model Item {
               type: {
                 kind: 'valueObject',
                 plane: 'storage',
-                namespaceId: '__unbound__',
+                namespaceId: 'unbound',
                 entityKind: 'valueObject',
                 entityName: 'GeoPoint',
               },
@@ -1639,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        capabilities: {},
+        requiredCapabilities: [],
         meta: {},
       });
     });
@@ -2007,6 +2009,25 @@ model Item {
       `);
       const indexes = getIndexes(ir, 'Events');
       expect(indexes![0]!['wildcardProjection']).toEqual({ metadata: 1, 'nested.path': 1 });
+    });
+
+    it.each(['include', 'exclude'])('refuses an %s path named __proto__', (option) => {
+      const result = interpret(`
+        model Events {
+          id       ObjectId @id @map("_id")
+          metadata String
+          @@index([wildcard()], ${option}: ["__proto__", "metadata"])
+        }
+      `);
+      expect(
+        result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => ({ code, message })),
+      ).toEqual([
+        {
+          code: 'PSL_INVALID_INDEX',
+          message:
+            'A wildcard index cannot include or exclude the path "__proto__", which JavaScript reads as the prototype of an object rather than as a key',
+        },
+      ]);
     });
 
     it('rejects a non-list projection at the attribute boundary', () => {
@@ -2655,7 +2676,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2666,7 +2687,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2826,11 +2847,11 @@ model Item {
 
     it('names a rejected namespace block as it is written', () => {
       const result = interpret(
-        'namespace __unbound__ {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
+        'namespace unbound {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
       );
 
       expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
-        'Mongo does not support `namespace __unbound__ { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
+        'Mongo does not support `namespace unbound { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
       ]);
     });
 

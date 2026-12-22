@@ -1,11 +1,6 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  check,
-  defineContract,
-  field,
-  model,
-  sql,
-} from '@internal/sql-contract-ts/contract-builder';
+import { check, field, model, sql } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureInterpreterTypes, fixtureTypeLookups } from './fixture-codec-descriptors';
@@ -30,7 +25,7 @@ function interpret(schema: string) {
     controlMutationDefaults: builtinControlMutationDefaults,
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true, checkConstraint: true } },
+    requiredCapabilities: ['db.checkConstraint', 'db.scalarList'],
   });
 }
 
@@ -335,7 +330,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: {} },
+        requiredCapabilities: [],
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );
@@ -347,7 +342,7 @@ model Order {
         expect.objectContaining({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message:
-            'Model "Order" declares "@@check", but target "sqlite" does not support check constraints (the adapter does not report the "checkConstraint" capability). Remove the check or author it against a target that supports check constraints.',
+            '`@@check` on model "Order" is unavailable: your contract declares no dependency on `db.checkConstraint`. To enable it, add `db.checkConstraint` to your contract\'s required capabilities.',
         }),
       ]),
     );
@@ -369,7 +364,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: {},
+        requiredCapabilities: [],
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );

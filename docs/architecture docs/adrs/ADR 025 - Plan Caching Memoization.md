@@ -2,7 +2,7 @@
 
 ## Context
 
-Plans are immutable units of execution produced by lanes and consumed by the runtime. Lowering and compilation are deterministic but non-zero cost, especially under bursty load. Some runtime guardrails (lints, EXPLAIN budgets) and adapter work benefit from reuse across identical or structurally equivalent Plans. We must avoid caching anything that leaks secrets or ties cache entries to a specific environment, contract, or adapter version.
+Plans are immutable units of execution produced by lanes and consumed by the runtime. Lowering and compilation are deterministic but non-zero cost, especially under bursty load. Adapter work benefits from reuse across identical or structurally equivalent Plans. We must avoid caching anything that leaks secrets or ties cache entries to a specific environment, contract, or adapter version.
 
 ## Decision
 
@@ -10,7 +10,7 @@ Introduce a two-tier memoization strategy inside the runtime:
 - **Shape cache (primary)**: Reuses results for structurally equivalent Plans that differ only by parameter values. Keyed by a stable SQL fingerprint and environment guards, it stores lowered templates, parameter order, normalized annotations, and optional prepared statement handles
 - **Exact Plan cache (opportunistic)**: Reuses work for byte-identical Plans produced repeatedly within a process. Keyed by planHash, it is smaller and mostly useful for factories that emit the same Plan object across calls
 
-Both caches are strictly in-process, non-persistent, and evicted by LRU with size and TTL caps. Cache entries are invalidated on contract change or capability profile change (discovery results), or on adapter version change that affects lowering shape
+Both caches are strictly in-process, non-persistent, and evicted by LRU with size and TTL caps. Cache entries are invalidated on contract change (which covers its required capabilities), or on adapter version change that affects lowering shape
 
 ## What we cache
 
@@ -20,7 +20,6 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
   - Non-SQL targets: normalized pipeline or command array with placeholder markers
 - **Derived metadata**:
   - Normalized annotations that are parameter-independent (e.g., intent, isMutation, projection keys)
-  - Lint precomputation that does not depend on parameter values
   - Optional adapter hints such as safe prepare strategy or cursor usage
 - **Optional handles**:
   - Prepared statement handle ids per connection when the adapter supports safe reuse
@@ -28,7 +27,6 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
 
 ### Exact Plan cache entries
 - Fully lowered payload identical to the incoming Plan
-- Parameter-independent lint results and policy classification
 - Never stores the concrete parameter values for telemetry or replay
 
 ## Keys
@@ -49,7 +47,6 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
 
 ## Invalidation
 - **Contract change**: When the runtime's active contract changes, invalidate both caches
-- **Capability profile change**: On capability discovery change (profileHash differs), invalidate both caches
 - **Adapter version change**: On adapter upgrade that affects lowering shape, invalidate both caches
 - **Lane upgrade that affects shape**: If a lane release changes lowering shape, bump laneVersion so fingerprints diverge naturally
 - **Adapter signaled invalidation**: Adapters may signal a shape family is invalid (e.g., DDL that changes identifier quoting) to flush matching entries
@@ -73,7 +70,7 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
 ## What we do not cache
 - Concrete parameter values or rows
 - Raw SQL text in artifacts unless explicitly enabled for debug
-- EXPLAIN results in the Plan caches (EXPLAIN uses a separate cache keyed by sqlFingerprint + coreHash + profileHash + adapterVersion with its own TTL policy per ADR 088 and ADR 023)
+- EXPLAIN results in the Plan caches (EXPLAIN uses a separate cache keyed by sqlFingerprint + coreHash + profileHash + adapterVersion with its own TTL policy per ADR 088)
 
 ## Observability
 - **Expose counters and gauges**:

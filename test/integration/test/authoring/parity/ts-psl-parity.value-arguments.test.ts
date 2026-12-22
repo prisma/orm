@@ -13,13 +13,21 @@ import postgisControl from '@internal/extension-postgis/control';
 import postgisPack from '@internal/extension-postgis/pack';
 import sqlFamilyControl from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { defineContract as definePostgresContract } from '@internal/postgres/contract-builder';
+import {
+  defineContract as definePostgresContract,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { sql } from '@internal/sql-contract/sql-expression';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -27,6 +35,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const postgresStack = createControlStack({
   family: sqlFamilyControl,
@@ -50,7 +59,7 @@ const sqliteStack = createControlStack({
 function interpretPostgres(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'value-arguments.prisma',
-    context: contractSourceContextFromControlStack(postgresStack),
+    context: postgresPslContext(postgresStack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -58,7 +67,7 @@ function interpretPostgres(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -69,7 +78,7 @@ function interpretPostgres(schema: string) {
 function interpretPostgresWithExtensions(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'value-arguments.prisma',
-    context: contractSourceContextFromControlStack(postgresExtensionsStack),
+    context: postgresPslContext(postgresExtensionsStack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -77,7 +86,7 @@ function interpretPostgresWithExtensions(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack, postgisPack],
       createNamespace: postgresCreateNamespace,
@@ -97,7 +106,7 @@ function interpretSqlite(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -116,20 +125,23 @@ function thrownMessage(build: () => unknown): string | undefined {
 
 describe('type-constructor value arguments give the same contract from PSL and TypeScript', () => {
   it('on Postgres: sql.Varchar and Raw through TypeScript helpers that read value arguments, and Varchar and Numeric, which TypeScript writes with fixed column helpers', () => {
-    const tsContract = definePostgresContract({}, ({ field, model, type }) => ({
-      models: {
-        Account: model('Account', {
-          fields: {
-            id: field.column(int4Column).id(),
-            name: field.column(varcharColumn(255)),
-            price: field.column(numericStringColumn(10, 2)),
-            label: field.column(type.sql.Varchar(50)),
-            kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
-            shape: field.column(postgresRawColumn(sql`"MyType"[]`)).optional(),
-          },
-        }),
-      },
-    }));
+    const tsContract = definePostgresContract(
+      { requiredCapabilities: [...postgres18, ...postgresDriver] },
+      ({ field, model, type }) => ({
+        models: {
+          Account: model('Account', {
+            fields: {
+              id: field.column(int4Column).id(),
+              name: field.column(varcharColumn(255)),
+              price: field.column(numericStringColumn(10, 2)),
+              label: field.column(type.sql.Varchar(50)),
+              kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
+              shape: field.column(postgresRawColumn(sql`"MyType"[]`)).optional(),
+            },
+          }),
+        },
+      }),
+    );
 
     const interpreted = interpretPostgres(`model Account {
   id    Int @id
@@ -147,7 +159,10 @@ describe('type-constructor value arguments give the same contract from PSL and T
 
   it('on Postgres with extensions: pgvector.Vector and postgis.Geometry, through TypeScript helpers that read value arguments', () => {
     const tsContract = definePostgresContract(
-      { extensions: { pgvector: pgvectorPack, postgis: postgisPack } },
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { pgvector: pgvectorPack, postgis: postgisPack },
+      },
       ({ field, model, type }) => ({
         models: {
           Place: model('Place', {
@@ -173,18 +188,21 @@ describe('type-constructor value arguments give the same contract from PSL and T
   });
 
   it('on SQLite: sql.Varchar and Raw', () => {
-    const tsContract = defineSqliteContract({}, ({ field, model, type }) => ({
-      models: {
-        Account: model('Account', {
-          fields: {
-            id: field.column({ codecId: 'sqlite/integer@1' }).id(),
-            label: field.column(type.sql.Varchar(50)),
-            kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
-            shape: field.column(sqliteRawColumn(sql`"MyType"[]`)).optional(),
-          },
-        }),
-      },
-    }));
+    const tsContract = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ field, model, type }) => ({
+        models: {
+          Account: model('Account', {
+            fields: {
+              id: field.column({ codecId: 'sqlite/integer@1' }).id(),
+              label: field.column(type.sql.Varchar(50)),
+              kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
+              shape: field.column(sqliteRawColumn(sql`"MyType"[]`)).optional(),
+            },
+          }),
+        },
+      }),
+    );
 
     const interpreted = interpretSqlite(`model Account {
   id    Int @id
@@ -210,16 +228,19 @@ describe('a value its argument’s data type cannot hold is refused with the sam
       ? []
       : interpreted.failure.diagnostics.map(({ message }) => message);
     const tsMessage = thrownMessage(() =>
-      definePostgresContract({}, ({ field, model, type }) => ({
-        models: {
-          Account: model('Account', {
-            fields: {
-              id: field.column(int4Column).id(),
-              name: field.column(type.sql.Varchar(3000000000)),
-            },
-          }),
-        },
-      })),
+      definePostgresContract(
+        { requiredCapabilities: [...postgres18, ...postgresDriver] },
+        ({ field, model, type }) => ({
+          models: {
+            Account: model('Account', {
+              fields: {
+                id: field.column(int4Column).id(),
+                name: field.column(type.sql.Varchar(3000000000)),
+              },
+            }),
+          },
+        }),
+      ),
     );
 
     expect(pslMessages).toHaveLength(1);

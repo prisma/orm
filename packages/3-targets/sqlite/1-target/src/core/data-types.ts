@@ -12,6 +12,7 @@ import {
   castUnchanged,
   type DataType,
   type DataTypeId,
+  type DataTypeParamKeysOf,
   type DataTypeReader,
   type DataTypeSpelling,
   dateTimeStoredText,
@@ -101,8 +102,13 @@ const SQLITE_MAX_LENGTH = 2147483647;
 
 /** The length of `character` and `character varying`, which SQLite accepts and does not enforce, up to SQLite's largest string length, so a double holds every accepted length exactly. */
 export const sqliteCharacterLengthParams = arktype({
+  '+': 'reject',
   'length?': `number.integer >= 1 & number.integer <= ${SQLITE_MAX_LENGTH}`,
 });
+
+const sqliteCharacterLengthParamKeys = {
+  length: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof sqliteCharacterLengthParams.infer>;
 
 /** A character type is written without its length, so its normal form has none. */
 const withoutLength = <Params extends { readonly length?: number }>({
@@ -112,6 +118,7 @@ const withoutLength = <Params extends { readonly length?: number }>({
 
 export const sqliteCharacter = sqlDataType('sqlite/character', {
   params: sqliteCharacterLengthParams,
+  paramKeys: sqliteCharacterLengthParamKeys,
   texts: [{ text: 'character', written: true, catalog: true }],
   read: (json) => readJsonString('sqlite/character', json),
   normalize: withoutLength,
@@ -120,6 +127,7 @@ export const sqliteCharacter = sqlDataType('sqlite/character', {
 
 export const sqliteCharacterVarying = sqlDataType('sqlite/character-varying', {
   params: sqliteCharacterLengthParams,
+  paramKeys: sqliteCharacterLengthParamKeys,
   texts: [{ text: 'character varying', written: true, catalog: true }],
   read: (json) => readJsonString('sqlite/character-varying', json),
   normalize: withoutLength,

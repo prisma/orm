@@ -10,10 +10,10 @@
       "type": "string",
       "description": "Reference to this JSON schema for IDE validation"
     },
-    "schemaVersion": {
-      "type": "string",
-      "enum": ["1"],
-      "description": "Contract schema version"
+    "formatVersion": {
+      "type": "integer",
+      "enum": [1],
+      "description": "The version of the contract file's format"
     },
     "target": {
       "type": "string",
@@ -32,17 +32,15 @@
     "profileHash": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$",
-      "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
+      "description": "SHA-256 hash of the sorted list of required capability keys"
     },
-    "capabilities": {
-      "type": "object",
-      "description": "Capability flags declared by the contract",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "boolean"
-        }
-      }
+    "requiredCapabilities": {
+      "type": "array",
+      "description": "The keys of the capabilities the contract requires, sorted. Signing compares the keys that start with `db.` with the database, and the client compares those that start with `conn.` with its connection",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
     },
     "extensions": {
       "type": "object",
@@ -85,7 +83,7 @@
       "required": ["document"]
     }
   },
-  "required": ["schemaVersion", "target", "targetFamily", "storageHash", "storage"],
+  "required": ["formatVersion", "target", "targetFamily", "storageHash", "storage"],
   "$defs": {
     "DocCollection": {
       "type": "object",

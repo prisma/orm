@@ -106,7 +106,7 @@ describe('ports/prisma/functional/legacy-json', () => {
       withLegacyJson(async ({ db }) => {
         await db.public.Resource.create({ id: RESOURCE_ID, requiredJson: REQUIRED_JSON });
 
-        const result = await db.public.Resource.where({ id: RESOURCE_ID }).update({
+        const result = await db.public.Resource.where({ id: RESOURCE_ID }).updateFirst({
           requiredJson: {},
         });
 

@@ -11,6 +11,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type DataType,
+  type DataTypeParamKeysOf,
   type DataTypeReader,
   isNonFiniteText,
   refuseJsonValue,
@@ -39,8 +40,13 @@ function elementNumber(element: JsonValue): number {
 }
 
 export const pgvectorVectorParams = arktype({
+  '+': 'reject',
   'length?': `number.integer >= 1 & number.integer <= ${VECTOR_MAX_DIM}` as const,
 });
+
+const pgvectorVectorParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgvectorVectorParams.infer
+>;
 
 /** A `vector(n)` value is an array of exactly `n` finite numbers, and a `vector` value one of 1 to 16,000, each one a `real` holds exactly. */
 function isFiniteNumber(element: JsonValue): element is number {
@@ -89,6 +95,7 @@ function realText(value: number): string {
 
 export const pgvectorVector = sqlDataType('pgvector/vector', {
   params: pgvectorVectorParams,
+  paramKeys: pgvectorVectorParamKeys,
   read: readVector,
   texts: [
     { text: 'vector', written: true, catalog: true },

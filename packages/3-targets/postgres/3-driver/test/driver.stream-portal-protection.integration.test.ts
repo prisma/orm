@@ -370,7 +370,7 @@ describe('streamed execute on a shared single-session backend', () => {
         await executeSql(tx, 'insert into items (id, n) values (100, 200)');
 
         // A driver-level read on the shared socket (the runtime's lazy
-        // verify-marker read does exactly this mid-mutation). The portal
+        // signature read does exactly this mid-mutation). The portal
         // protection wrap must be skipped: its COMMIT would end the open
         // transaction and the rollback below would undo nothing.
         const rows = await queryRows(h.driver, 'select id from items where id = 100');

@@ -1,7 +1,11 @@
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { TableProperties } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { ColumnSite } from './declaration-sites';
+import { inNamespace } from './namespace-id';
 import {
   columnsPhrase,
   mergeSharedTable,
@@ -15,6 +19,7 @@ import {
   type TableDescription,
   tableKey,
 } from './storage-description';
+import { assertVariantColumnsFitBaseTable } from './variant-refusals';
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
 
@@ -52,7 +57,7 @@ export function mergeTables(
     if (tables.has(key)) {
       throw contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `buildSqlContractFromDefinition: duplicate table "${table.tableName}" in namespace "${table.namespaceId}".`,
+        `buildSqlContractFromDefinition: duplicate table "${table.tableName}"${inNamespace(table.namespaceId)}.`,
         { meta: { kind: 'table', name: table.tableName, namespaceId: table.namespaceId } },
       );
     }
@@ -71,7 +76,7 @@ export function mergeTables(
     if (tableNodeKeys.has(key)) {
       throw contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Table "${tableNode.tableName}" in namespace "${tableNode.namespaceId}" is declared by two table nodes.`,
+        `Table "${tableNode.tableName}"${inNamespace(tableNode.namespaceId)} is declared by two table nodes.`,
         { meta: { kind: 'table', name: tableNode.tableName, namespaceId: tableNode.namespaceId } },
       );
     }
@@ -96,7 +101,12 @@ export function mergeTables(
     const table = tables.get(key);
     if (table === undefined) continue;
     assertVariantColumnsOnBaseTable(variant, table);
-    variantsByTable.set(key, [...(variantsByTable.get(key) ?? []), variant]);
+    const earlierVariants = variantsByTable.get(key) ?? [];
+    const baseModel = modelOfTable.get(key);
+    if (baseModel !== undefined) {
+      assertVariantColumnsFitBaseTable(variant, table, baseModel, earlierVariants);
+    }
+    variantsByTable.set(key, [...earlierVariants, variant]);
   }
   for (const [key, sharing] of variantsByTable) {
     const table = tables.get(key);
@@ -309,6 +319,12 @@ function refusalError(
       },
     });
   }
+  if (first.kind !== 'unique' && first.kind !== 'index') {
+    const later: FutureCase = first.kind;
+    throw new InvariantError(
+      `The table merge words every shared-table refusal of its own release, not "${later}".`,
+    );
+  }
   const unscoped = refusals
     .filter(
       (refusal) =>
@@ -319,7 +335,7 @@ function refusalError(
       refusal.kind === 'unique'
         ? refusal.unique.columns
         : refusal.kind === 'index'
-          ? (refusal.index.columns ?? [])
+          ? (refusal.index.columns ?? []).map(indexColumnName)
           : [],
     );
   const listed = unscoped.map((columns) => `(${columns.join(', ')})`).join(', ');

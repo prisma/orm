@@ -6,17 +6,23 @@
  * namespace) and is correct.
  *
  * These tests pin the correct path's output for both qualified (named target
- * namespace) and unqualified (__unbound__ target namespace) cross-space FKs,
+ * namespace) and unqualified (unbound target namespace) cross-space FKs,
  * and add a local-FK regression guard.
  */
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY, type SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -40,7 +46,7 @@ const emptySchema = new PostgresDatabaseSchemaNode({
       tables: {},
     }),
   },
-  pgVersion: '',
+  serverVersionNumber: undefined,
   roles: [],
   existingSchemas: [],
 });
@@ -92,7 +98,7 @@ function buildCrossSpaceFkContract(targetNamespaceId: string): Contract<SqlStora
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -153,7 +159,7 @@ function buildLocalFkContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -189,10 +195,10 @@ describe('PostgresMigrationPlanner — cross-space FK REFERENCES DDL (AC3)', () 
     expect(sql).toContain('REFERENCES "auth"."users" ("id")');
   });
 
-  it('emits unqualified REFERENCES "users"("id") for an __unbound__ target namespace', async () => {
+  it('emits unqualified REFERENCES "users"("id") for an unbound target namespace', async () => {
     const sql = await planAndGetFkExecuteSql(buildCrossSpaceFkContract(UNBOUND_NAMESPACE_ID));
     expect(sql).toContain('REFERENCES "users" ("id")');
-    expect(sql).not.toContain('"__unbound__"');
+    expect(sql).not.toContain('"unbound"');
   });
 
   it('regression: local same-namespace FK emits correct unqualified REFERENCES', async () => {
@@ -200,6 +206,6 @@ describe('PostgresMigrationPlanner — cross-space FK REFERENCES DDL (AC3)', () 
     expect(sql).toContain('ALTER TABLE "post"');
     expect(sql).toContain('FOREIGN KEY ("user_id")');
     expect(sql).toContain('REFERENCES "user" ("id")');
-    expect(sql).not.toContain('"__unbound__"');
+    expect(sql).not.toContain('"unbound"');
   });
 });

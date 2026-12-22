@@ -88,10 +88,11 @@ withTempDir(({ createTempDir }) => {
         const apply0 = await runMigrate(ctx, ['--json']);
         expect(apply0.exitCode, 'apply initial').toBe(0);
 
-        const firstResult = parseJsonOutput<{ migrationsApplied: number; markerHash: string }>(
-          apply0,
-        );
-        expect(firstResult.migrationsApplied, 'applied 1').toBe(1);
+        const firstResult = parseJsonOutput<{
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
+        }>(apply0);
+        expect(firstResult.migrations, 'applied 1').toHaveLength(1);
 
         // Insert rows with duplicate emails
         await sql(
@@ -115,14 +116,14 @@ withTempDir(({ createTempDir }) => {
         const applyFail = await runMigrate(ctx, ['--json']);
         expect(applyFail.exitCode, 'apply fails on duplicate key').toBe(2);
 
-        // Marker stays at the first migration's target hash
-        const marker = await sql(
+        // Signature stays at the first migration's target hash
+        const signature = await sql(
           db.connectionString,
-          'SELECT core_hash FROM prisma_contract.marker WHERE space = $1',
+          'SELECT core_hash FROM prisma.signatures WHERE space = $1',
           ['app'],
         );
-        expect(marker.rows[0]?.['core_hash'], 'marker unchanged after failure').toBe(
-          firstResult.markerHash,
+        expect(signature.rows[0]?.['core_hash'], 'signature unchanged after failure').toBe(
+          firstResult.signature.storageHash,
         );
 
         // Fix: deduplicate emails
@@ -135,11 +136,14 @@ withTempDir(({ createTempDir }) => {
         const applyResume = await runMigrate(ctx, ['--json']);
         expect(applyResume.exitCode, 'resume succeeds').toBe(0);
 
-        const resumeResult = parseJsonOutput<{ migrationsApplied: number; markerHash: string }>(
-          applyResume,
+        const resumeResult = parseJsonOutput<{
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
+        }>(applyResume);
+        expect(resumeResult.migrations, 'applied 1 on resume').toHaveLength(1);
+        expect(resumeResult.signature.storageHash, 'signature advanced').not.toBe(
+          firstResult.signature.storageHash,
         );
-        expect(resumeResult.migrationsApplied, 'applied 1 on resume').toBe(1);
-        expect(resumeResult.markerHash, 'marker advanced').not.toBe(firstResult.markerHash);
       },
       timeouts.spinUpPpgDev,
     );
@@ -194,12 +198,12 @@ withTempDir(({ createTempDir }) => {
         expect(apply1.exitCode, 'apply destructive').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          markerHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(apply1);
-        expect(result.ok, 'ok flag').toBe(true);
-        expect(result.migrationsApplied, 'applied 1').toBe(1);
+        expect(result.mode, 'applied, not planned').toBe('apply');
+        expect(result.migrations, 'applied 1').toHaveLength(1);
 
         // Verify email column no longer exists
         const colsAfter = await sql(
@@ -209,13 +213,15 @@ withTempDir(({ createTempDir }) => {
         );
         expect(colsAfter.rows.length, 'email removed after drop').toBe(0);
 
-        // Verify marker updated
-        const marker = await sql(
+        // Verify signature updated
+        const signature = await sql(
           db.connectionString,
-          'SELECT core_hash FROM prisma_contract.marker WHERE space = $1',
+          'SELECT core_hash FROM prisma.signatures WHERE space = $1',
           ['app'],
         );
-        expect(marker.rows[0]?.['core_hash'], 'marker matches result').toBe(result.markerHash);
+        expect(signature.rows[0]?.['core_hash'], 'signature matches result').toBe(
+          result.signature.storageHash,
+        );
 
         // db verify passes
         const verify = await runDbVerify(ctx);
@@ -278,13 +284,15 @@ withTempDir(({ createTempDir }) => {
         expect(apply.exitCode, 'batch apply').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          applied: readonly { dirName: string; operationsExecuted: number }[];
+          mode: string;
+          migrations: readonly { dirName: string; operationsExecuted?: number }[];
         }>(apply);
-        expect(result.ok, 'ok flag').toBe(true);
-        expect(result.migrationsApplied, 'applied 3').toBe(3);
-        expect(result.applied, '3 entries').toHaveLength(3);
+        expect(result.mode, 'applied, not planned').toBe('apply');
+        expect(result.migrations, 'applied 3').toHaveLength(3);
+        expect(
+          result.migrations.every((migration) => migration.operationsExecuted !== undefined),
+          'each entry reports the operations it executed',
+        ).toBe(true);
 
         // Verify final schema: user table has id only (email dropped, name was never in destructive)
         const cols = await sql(

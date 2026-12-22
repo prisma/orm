@@ -4,18 +4,15 @@ import {
   type ContractModelBase,
   coreHash,
   profileHash,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type { CodecDescriptor, CodecTrait } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import {
-  instantiateExecutionStack,
-  type RuntimeDriverDescriptor,
-} from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { runtimeError } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';
@@ -92,7 +89,7 @@ function applicationDomainOf(params: {
 }): ApplicationDomain {
   return {
     namespaces: {
-      [params.namespaceId ?? UNBOUND_DOMAIN_NAMESPACE_ID]: { models: params.models ?? {} },
+      [params.namespaceId ?? UNBOUND_NAMESPACE_ID]: { models: params.models ?? {} },
     },
   };
 }
@@ -133,8 +130,17 @@ type CreateTestRuntimeOptions<TContract extends Contract<SqlStorage>> = Omit<
 export function createTestRuntime<TContract extends Contract<SqlStorage>>(
   options: CreateTestRuntimeOptions<TContract>,
 ): Runtime {
-  const { stackInstance, context, driver, verifyMarker, middleware, mode, log, closeRefusal } =
-    options;
+  const {
+    stackInstance,
+    context,
+    driver,
+    verifyContractSignature,
+    middleware,
+    mode,
+    log,
+    closeRefusal,
+    reportsCapabilitiesNotProvided,
+  } = options;
   const target = blindCast<
     TargetListDecoderContribution,
     'test stack target may contribute the runtime list-decoder hook structurally'
@@ -144,11 +150,12 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
       context,
       adapter: stackInstance.adapter,
       driver,
-      ...ifDefined('verifyMarker', verifyMarker),
+      ...ifDefined('verifyContractSignature', verifyContractSignature),
       ...ifDefined('middleware', middleware),
       ...ifDefined('mode', mode),
       ...ifDefined('log', log),
       closeRefusal,
+      reportsCapabilitiesNotProvided,
     },
     target.listDecoder?.() ?? sqlNativeArrayListDecoder,
   );
@@ -175,72 +182,64 @@ export async function drainPlanExecution(
 }
 
 /**
- * Sets up database schema and data, then writes the contract marker. This helper DRYs up the common pattern of database setup in tests.
+ * Sets up database schema and data, then writes the contract signature. This helper DRYs up the common pattern of database setup in tests.
  *
- * Callers must supply `bootstrapMarkerTables` (typically
- * `bootstrapPostgresSignMarkerTables` from integration `postgres-bootstrap.ts`)
+ * Callers must supply `bootstrapSignatureTables` (typically
+ * `bootstrapPostgresSignTables` from integration `postgres-bootstrap.ts`)
  * so this package does not depend on the postgres adapter/target packs.
  */
 export async function setupTestDatabase<TClient extends TestSqlClient>(
   client: TClient,
   contract: Contract<SqlStorage>,
   setupFn: (client: TClient) => Promise<void>,
-  bootstrapMarkerTables: (client: TClient) => Promise<void>,
+  bootstrapSignatureTables: (client: TClient) => Promise<void>,
 ): Promise<void> {
   await client.query('drop schema if exists prisma_contract cascade');
+  await client.query('drop schema if exists prisma cascade');
   await client.query('create schema if not exists public');
 
   await setupFn(client);
 
-  await bootstrapMarkerTables(client);
-  await writeTestContractMarker(client, contract);
+  await bootstrapSignatureTables(client);
+  await writeTestContractSignature(client, contract);
 }
 
-export interface SeedMarkerInput {
-  /** Logical space for the marker row; defaults to {@link APP_SPACE_ID}. */
+export interface SeedSignatureInput {
+  /** Logical space for the signature row; defaults to {@link APP_SPACE_ID}. */
   readonly space?: string;
   readonly storageHash: string;
   readonly profileHash: string;
-  readonly contractJson?: unknown;
-  readonly canonicalVersion?: number;
   readonly invariants?: readonly string[];
 }
 
 /**
- * Seeds a contract marker row directly via raw SQL. Test-only: the production
- * write path goes through the control adapter SPI (`initMarker`/`updateMarker`),
+ * Seeds a contract signature row directly via raw SQL. Test-only: the production
+ * write path goes through the control adapter SPI (`initSignature`/`updateSignature`),
  * which needs a `ControlDriverInstance`; these fixtures hold a raw `pg.Client`,
  * so they perform a minimal `INSERT` over the columns the runtime reads back.
  */
-export async function seedTestMarker(client: TestSqlClient, input: SeedMarkerInput): Promise<void> {
+export async function seedTestSignature(
+  client: TestSqlClient,
+  input: SeedSignatureInput,
+): Promise<void> {
   await client.query(
-    `insert into prisma_contract.marker
-       (space, core_hash, profile_hash, contract_json, canonical_version, invariants, updated_at)
-     values ($1, $2, $3, $4::jsonb, $5, $6::text[], now())`,
-    [
-      input.space ?? APP_SPACE_ID,
-      input.storageHash,
-      input.profileHash,
-      input.contractJson === undefined ? null : JSON.stringify(input.contractJson),
-      input.canonicalVersion ?? null,
-      input.invariants ?? [],
-    ],
+    `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
+     values ($1, $2, $3, $4::text[])`,
+    [input.space ?? APP_SPACE_ID, input.storageHash, input.profileHash, input.invariants ?? []],
   );
 }
 
 /**
- * Seeds the app-space marker for a contract. Thin wrapper over
- * {@link seedTestMarker} for the common "write the marker for this contract" case.
+ * Seeds the app-space signature for a contract. Thin wrapper over
+ * {@link seedTestSignature} for the common "write the signature for this contract" case.
  */
-export async function writeTestContractMarker(
+export async function writeTestContractSignature(
   client: TestSqlClient,
   contract: Contract<SqlStorage>,
 ): Promise<void> {
-  await seedTestMarker(client, {
+  await seedTestSignature(client, {
     storageHash: contract.storage.storageHash,
     profileHash: contract.profileHash,
-    contractJson: contract,
-    canonicalVersion: 1,
   });
 }
 
@@ -433,9 +432,13 @@ export function createStubAdapter(): StubAdapter {
       toWire: (value: string | number | boolean | null) => value,
       fromWire: (wire: string | number | boolean | null) => wire,
     });
+  const booleanCodec: Codec<string> & { readonly traits: readonly CodecTrait[] } = {
+    ...passthroughCodec('pg/bool@1'),
+    traits: ['equality', 'boolean'],
+  };
   const codecs: ReadonlyArray<Codec<string>> = [
     passthroughCodec('pg/bit@1'),
-    passthroughCodec('pg/bool@1'),
+    booleanCodec,
     passthroughCodec('pg/bytea@1'),
     passthroughCodec('pg/float4@1'),
     passthroughCodec('pg/float8@1'),
@@ -489,8 +492,8 @@ export function createStubAdapter(): StubAdapter {
     profile: {
       id: 'stub-profile',
       target: 'postgres',
-      capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      capabilities: [],
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst, _ctx: { contract: Contract<SqlStorage>; params?: readonly unknown[] }) {
       const sqlText = JSON.stringify(ast);
@@ -535,18 +538,18 @@ export function createTestContract(
           ...rest['storage'],
           storageHash: storageHashValue,
           namespaces: rest['storage'].namespaces ?? {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         })
       : new SqlStorage({
           storageHash: storageHashValue,
           namespaces: {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),
     roots: rest['roots'] ?? {},
-    capabilities: rest['capabilities'] ?? {},
+    requiredCapabilities: rest['requiredCapabilities'] ?? [],
     extensions: rest['extensions'] ?? {},
     meta: rest['meta'] ?? {},
     ...(execution ? { execution } : {}),

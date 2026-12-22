@@ -46,6 +46,37 @@ export interface CheckExpressionInput {
   readonly memberValues: readonly (string | number)[] | undefined;
   /** The value object the column holds, or `undefined` when it holds none. */
   readonly valueObject: ResolvedColumnValueObject | undefined;
+  /** The variants that store a required field in the column, when the column is on the table they share with their base. */
+  readonly requiredInVariants: RequiredInVariants | undefined;
+}
+
+/** The rows a column is required in: those whose discriminator column holds one of `values`. */
+export interface RequiredInVariants {
+  readonly discriminatorColumn: string;
+  readonly values: readonly string[];
+}
+
+/**
+ * For each column of a base table that a variant sharing the table stores a required field in, the variants that require it, with their values sorted so the order variants are declared in does not change the check. The contract build and `contract print` both derive it here, so print recognises exactly the check the build writes.
+ */
+export function requiredInVariantsByColumn(
+  discriminatorColumn: string,
+  variants: Iterable<{ readonly value: string; readonly requiredColumns: Iterable<string> }>,
+): ReadonlyMap<string, RequiredInVariants> {
+  const valuesByColumn = new Map<string, Set<string>>();
+  for (const { value, requiredColumns } of variants) {
+    for (const column of requiredColumns) {
+      const values = valuesByColumn.get(column) ?? new Set<string>();
+      values.add(value);
+      valuesByColumn.set(column, values);
+    }
+  }
+  return new Map(
+    [...valuesByColumn].map(([column, values]) => [
+      column,
+      { discriminatorColumn, values: [...values].sort() },
+    ]),
+  );
 }
 
 /** The value object a column holds, with the column's nullability, and whether the column's JSON value is an array of them. */
@@ -143,8 +174,8 @@ function resolveFieldType(
   const { field } = member;
   const { type } = field;
   invariant(
-    type.kind !== 'union' && field.dict !== true,
-    'a SQL value object member is never a union or a dictionary',
+    (type.kind === 'scalar' || type.kind === 'valueObject') && field.dict !== true,
+    'a SQL value object member is a scalar or a value object, never a dictionary',
   );
   if (type.kind === 'scalar') {
     return {

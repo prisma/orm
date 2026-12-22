@@ -4,8 +4,9 @@
  * the runner leaves no row holding the old value.
  */
 import { asNamespaceId, type Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { enumType, member } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -14,7 +15,7 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { buildBoundContract, enumType, member } from '@internal/sql-contract-ts/contract-builder';
+import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import sqlitePack from '@internal/target-sqlite/pack';
@@ -108,8 +109,8 @@ function rankContract(members: Readonly<Record<string, number>>): Contract<SqlSt
 describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOperation }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {
@@ -186,7 +187,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     expect(result.kind === 'success' && result.dataLoss.map(({ subject }) => subject)).toEqual([
       {
         kind: 'enumValue',
-        namespaceId: asNamespaceId('__unbound__'),
+        namespaceId: asNamespaceId('unbound'),
         enum: 'Role',
         member: 'GUEST',
       },
@@ -207,8 +208,8 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     const statement: ResolvedMigrationStatement = {
       kind: 'rename',
       entity: 'enumValue',
-      from: { namespaceId: asNamespaceId('__unbound__'), enum: 'Role', member: 'GUEST' },
-      to: { namespaceId: asNamespaceId('__unbound__'), enum: 'Role', member: 'VISITOR' },
+      from: { namespaceId: asNamespaceId('unbound'), enum: 'Role', member: 'GUEST' },
+      to: { namespaceId: asNamespaceId('unbound'), enum: 'Role', member: 'VISITOR' },
     };
 
     const result = await plan(from, to, [statement]);
@@ -304,10 +305,10 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot change the stored values of enum "Role": enum values "Role.USER" and "Role.GUEST" move stored values in a cycle, "user" to "guest" and "guest" to "user", and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.GUEST" the stored value "user", and plan and apply that; then give "Role.USER" the stored value "guest", and plan again.',
+        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.GUEST" the stored value "user"; then run `prisma contract emit`; then plan and apply that. Second, give "Role.USER" the stored value "guest"; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });
@@ -321,10 +322,10 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot change the stored value of enum value "Role.USER" from "user" to "guest": the origin enum stores "guest" as enum value "Role.GUEST"',
-        why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Role.USER" would hold "guest" as the rows of "Role.GUEST" do, and their data would merge. Make the change in two plans: first remove enum value "Role.GUEST", and plan and apply that; then give "Role.USER" the stored value "guest", and plan again. The first plan asks about the rows that hold "guest". If you answer it with --delete Role.GUEST, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "user" there to merge their data with the data of "Role.USER" on purpose.',
+        why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Role.USER" would hold "guest" as the rows of "Role.GUEST" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Role.GUEST"; then run `prisma contract emit`; then plan and apply that. Second, give "Role.USER" the stored value "guest"; then run `prisma contract emit`; then plan again. The first plan asks about the rows that hold "guest". If you answer it with --delete Role.GUEST, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "user" there to merge their data with the data of "Role.USER" on purpose.',
       },
     ]);
   });
@@ -380,7 +381,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     expect(result.dataLoss.map(({ subject }) => subject)).toEqual([
       {
         kind: 'enumValue',
-        namespaceId: asNamespaceId('__unbound__'),
+        namespaceId: asNamespaceId('unbound'),
         enum: 'Role',
         member: 'GUEST',
       },
@@ -413,7 +414,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     const to = rankContract({ HIGH: 3 });
     await apply(await plan(null, from), from);
     await testDb.driver.query(`INSERT INTO "User" (id, rank) VALUES ('1', 1), ('2', 3)`);
-    const stored = from.domain.namespaces['__unbound__']?.enum?.['Rank']?.members[0]?.value;
+    const stored = from.domain.namespaces['unbound']?.enum?.['Rank']?.members[0]?.value;
 
     const result = await plan(from, to);
     if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));

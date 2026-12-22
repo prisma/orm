@@ -1,10 +1,5 @@
-import type { Contract } from '@internal/contract/types';
-import {
-  checkContractComponentRequirements,
-  type TargetBoundComponentDescriptor,
-} from '@internal/framework-components/components';
-import type { ControlStack } from '@internal/framework-components/control';
-import { errorConfigValidation, errorContractMissingExtensions } from './cli-errors';
+import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
+import { errorConfigValidation } from './cli-errors';
 
 /**
  * Asserts that all framework components are compatible with the expected family and target.
@@ -107,76 +102,4 @@ export function assertFrameworkComponentsCompatible<
 
   // Type assertion is safe because we've validated all components above
   return frameworkComponents as ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
-}
-
-/**
- * Validates that a contract is compatible with the configured target, adapter,
- * and extension packs. Throws on family/target mismatches or missing extension packs.
- *
- * This check ensures the emitted contract matches the CLI config before running
- * commands that depend on the contract (e.g., db verify, db sign).
- *
- * @param contract - The contract to validate (must include targetFamily, target, extensions).
- * @param stack - The control plane stack (target, adapter, driver, extensions).
- *
- * @throws {CliStructuredError} errorConfigValidation when contract.targetFamily or contract.target
- *   doesn't match the configured family/target.
- * @throws {CliStructuredError} errorContractMissingExtensions when the contract requires
- *   extension packs that are not provided in the config (includes all missing packs in error.meta).
- *
- * @example
- * ```ts
- * import { assertContractRequirementsSatisfied } from './framework-components';
- *
- * const config = (await loadConfigForSections(undefined, ['family', 'target', 'adapter', 'extensions', 'contract'])).assertOk();
- * const contract = await loadContractJson(config.contract.output);
- * const stack = createControlStack({ family: config.family, target: config.target, adapter: config.adapter, ... });
- *
- * // Throws if contract is incompatible with config
- * assertContractRequirementsSatisfied({ contract, stack });
- * ```
- */
-export function assertContractRequirementsSatisfied<
-  TFamilyId extends string,
-  TTargetId extends string,
->({
-  contract,
-  stack,
-}: {
-  readonly contract: Pick<Contract, 'targetFamily' | 'target' | 'extensions'>;
-  readonly stack: ControlStack<TFamilyId, TTargetId>;
-}): void {
-  const providedComponentIds = new Set<string>([
-    stack.target.id,
-    ...(stack.adapter ? [stack.adapter.id] : []),
-  ]);
-  for (const extension of stack.extensions) {
-    providedComponentIds.add(extension.id);
-  }
-
-  const result = checkContractComponentRequirements({
-    contract,
-    expectedTargetFamily: stack.target.familyId,
-    expectedTargetId: stack.target.targetId,
-    providedComponentIds,
-  });
-
-  if (result.familyMismatch) {
-    throw errorConfigValidation('contract.targetFamily', {
-      why: `Contract was emitted for family '${result.familyMismatch.actual}' but CLI config is wired to '${result.familyMismatch.expected}'.`,
-    });
-  }
-
-  if (result.targetMismatch) {
-    throw errorConfigValidation('contract.target', {
-      why: `Contract target '${result.targetMismatch.actual}' does not match CLI target '${result.targetMismatch.expected}'.`,
-    });
-  }
-
-  if (result.missingExtensionPackIds.length > 0) {
-    throw errorContractMissingExtensions({
-      missingExtensions: result.missingExtensionPackIds,
-      providedComponentIds: [...providedComponentIds],
-    });
-  }
 }

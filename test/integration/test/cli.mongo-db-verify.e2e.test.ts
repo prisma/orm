@@ -1,25 +1,39 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { computeStorageHash } from '@internal/contract/hashing';
 import { coreHash, crossRef, profileHash } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
+import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import { MongoCollection, type MongoContract, MongoIndex } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { bringPrismaContractSpaceUpToDate } from './mongo/prisma-collections';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
-const testContract: MongoContract = {
+/** The contract with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash(contract: MongoContract): MongoContract {
+  const written = new MongoContractSerializer().serializeContract(contract) as {
+    readonly storage: Record<string, unknown>;
+  };
+  const { storageHash: _placeholder, ...storage } = written.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeMongoStorage });
+  return { ...contract, storage: { ...contract.storage, storageHash: coreHash(storageHash) } };
+}
+
+const testContract: MongoContract = withItsStorageHash({
   target: 'mongo',
   targetFamily: 'mongo',
   roots: { users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: {
@@ -46,8 +60,8 @@ const testContract: MongoContract = {
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -64,18 +78,22 @@ const testContract: MongoContract = {
         },
       },
     },
-    storageHash: coreHash('mongo-verify-test'),
+    storageHash: coreHash(''),
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: profileHash('mongo-verify-test'),
   meta: {},
-};
+});
 
 function writeContractJson(testDir: string, contract: MongoContract): void {
   const outputDir = resolve(testDir, 'output');
   mkdirSync(outputDir, { recursive: true });
-  writeFileSync(resolve(outputDir, 'contract.json'), JSON.stringify(contract, null, 2), 'utf-8');
+  writeFileSync(
+    resolve(outputDir, 'contract.json'),
+    JSON.stringify(new MongoContractSerializer().serializeContract(contract), null, 2),
+    'utf-8',
+  );
 }
 
 describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
@@ -113,9 +131,10 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
   withTempDir(({ createTempDir }) => {
     beforeEach(async () => {
       await db.dropDatabase();
+      await bringPrismaContractSpaceUpToDate(db, client);
     });
 
-    it('reports error when marker is missing', async () => {
+    it('reports error when signature is missing', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -130,16 +149,16 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'signature-mismatch' });
       expect(run.presented?.diagnostics).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.MARKER_MISSING' })]),
+        expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })]),
       );
     });
 
-    it('verifies matching marker and schema', async () => {
+    it('verifies matching signature and schema', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,
         profileHash: testContract.profileHash!,
       });
@@ -155,10 +174,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.any(String),
-      });
+      expect(run.presented?.data).toMatchObject({ mode: 'full', outcome: 'match' });
     });
 
     it('runs schema-only verification with matching schema', async () => {
@@ -177,9 +193,9 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.stringContaining('matches contract'),
-        meta: { strict: false },
+        mode: 'schema-only',
+        outcome: 'match',
+        strict: false,
       });
     });
 
@@ -197,11 +213,11 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'schema-drift' });
     });
 
-    it('runs marker-only verification with matching marker', async () => {
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    it('runs signature-only verification with matching signature', async () => {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,
         profileHash: testContract.profileHash!,
       });
@@ -214,12 +230,12 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       );
       writeContractJson(testSetup.testDir, testContract);
 
-      const run = await runOnEngine(testSetup, ['db', 'verify', '--marker-only', '--json']);
+      const run = await runOnEngine(testSetup, ['db', 'verify', '--signature-only', '--json']);
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        mode: 'marker-only',
+        mode: 'signature-only',
+        outcome: 'match',
       });
     });
   });

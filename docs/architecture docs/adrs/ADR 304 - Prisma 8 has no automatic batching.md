@@ -16,4 +16,4 @@ Prisma 7 batches `findUnique` calls made at the same time into one query. The GA
 
 ## Consequences
 
-Each call runs the statements it describes. [ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md) rejected auto-batching because it "re-introduces non-determinism and complicates budgets and lints". No revisit-if condition is recorded.
+Each call runs the statements it describes. [ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md) rejected auto-batching because it "re-introduces non-determinism". No revisit-if condition is recorded.

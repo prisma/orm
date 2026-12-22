@@ -1,7 +1,7 @@
 /**
- * Adopting a database that has two Postgres extensions: `pg_trgm`, which the app contract declares, and `vector`, which the composed pgvector pack declares. `contract emit` writes the pack's pinned files, `db sign` writes both markers without running a migration, and `db verify --strict` is clean. A later app change migrates with `db migrate`, and a fresh database built from `migrations/` alone ends up with both extensions.
+ * Adopting a database that has two Postgres extensions, `pg_trgm` and `vector`, both of which the application's contract declares; the composed pgvector package brings only the `vector` type. `contract emit` writes no pinned folder, `db sign` writes the application's signature without running a migration, and `db verify --strict` is clean. A later app change migrates with `db migrate`, and a fresh database built from `migrations/` alone ends up with both extensions.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withClient, withDevDatabase } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
@@ -48,28 +48,12 @@ async function installedExtensions(connectionString: string): Promise<readonly s
   });
 }
 
-/** The pinned pgvector head and the migration that builds a fresh database at it, which creates the extension with no schema named. */
-function pinnedPgvector(testDir: string): {
-  readonly head: string;
-  readonly freshInstall: string | undefined;
-} {
-  const dir = join(testDir, 'migrations', 'pgvector');
-  const head: string = JSON.parse(readFileSync(join(dir, 'refs', 'head.json'), 'utf-8')).hash;
-  const freshInstall = readdirSync(dir)
-    .filter((name) => existsSync(join(dir, name, 'migration.json')))
-    .find((name) => {
-      const metadata = JSON.parse(readFileSync(join(dir, name, 'migration.json'), 'utf-8'));
-      return metadata.from === null && metadata.to === head;
-    });
-  return { head, freshInstall };
-}
-
-async function markers(
+async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash, invariants FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash, invariants FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(
       result.rows.map((row) => [row.space, { hash: row.core_hash, invariants: row.invariants }]),
@@ -77,18 +61,8 @@ async function markers(
   });
 }
 
-async function appliedMigrations(connectionString: string, spaceId: string): Promise<string[]> {
-  return withClient(connectionString, async (client) => {
-    const result = await client.query(
-      'SELECT migration_name FROM prisma_contract.ledger WHERE space = $1 ORDER BY id',
-      [spaceId],
-    );
-    return result.rows.map((row) => row.migration_name);
-  });
-}
-
 withTempDir(({ createTempDir }) => {
-  describe('adopting a database with an app extension and a pack extension', () => {
+  describe('adopting a database with two extensions the application declares', () => {
     const db = useDevDatabase({
       onReady: (cs) => withClient(cs, (client) => client.query(PRISMA7_DATABASE)),
     });
@@ -106,16 +80,12 @@ withTempDir(({ createTempDir }) => {
 
         const emit = await runContractEmit(ctx);
         expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
-        const pgvectorDir = join(ctx.testDir, 'migrations', 'pgvector');
-        expect(existsSync(join(pgvectorDir, 'refs', 'head.json'))).toBe(true);
-
-        const pinned = pinnedPgvector(ctx.testDir);
+        expect(existsSync(join(ctx.testDir, 'migrations', 'pgvector'))).toBe(false);
 
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
-        expect(await markers(db.connectionString)).toEqual({
+        expect(await signatures(db.connectionString)).toEqual({
           app: { hash: expect.any(String), invariants: [] },
-          pgvector: { hash: pinned.head, invariants: [] },
         });
         const verify = await runDbVerify(ctx, ['--strict']);
         expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
@@ -134,13 +104,8 @@ withTempDir(({ createTempDir }) => {
           const fresh = await runMigrate(ctx, ['--db', connectionString]);
           expect(fresh.exitCode, `db migrate on a fresh database\n${output(fresh)}`).toBe(0);
           expect(await installedExtensions(connectionString)).toEqual(['pg_trgm', 'vector']);
-          expect(pinned.freshInstall).toBeDefined();
-          expect(await appliedMigrations(connectionString, 'pgvector')).toEqual([
-            pinned.freshInstall,
-          ]);
-          expect(await markers(connectionString)).toEqual({
+          expect(await signatures(connectionString)).toEqual({
             app: { hash: expect.any(String), invariants: [] },
-            pgvector: { hash: pinned.head, invariants: [] },
           });
           const verifyFresh = await runDbVerify(ctx, ['--strict', '--db', connectionString]);
           expect(verifyFresh.exitCode, `db verify --strict\n${output(verifyFresh)}`).toBe(0);

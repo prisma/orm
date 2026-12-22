@@ -12,15 +12,23 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
+import type {
+  ContractEntryInput,
+  InitContribution,
+} from '../../src/commands/init/init-contribution';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
-import { noRegistryLookup } from '../utils/registry-keywords';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
+import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
-// The config module the installed target package names. The fixture app installs the workspace
+// The config module the installed facade names. The fixture app installs the workspace
 // build, which names its workspace package; the published build names @prisma/orm-postgres.
 const TARGET_CONFIG = '@internal/postgres/config';
 const VIEW_DIAGNOSTIC = {
@@ -66,11 +74,15 @@ function harness(packageManager?: PackageManagerId) {
       importFromProject: (cwd, specifier) =>
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : loadTargetConfig(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
+      locateBuildScriptSetting: noBuildScriptSetting,
+      lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
     commands,
     groups: BIN_GROUPS,
+    version: '8.0.0-rc.45',
     packageManagerRunner: runner,
     ...(packageManager === undefined ? {} : { packageManager }),
   });
@@ -98,7 +110,7 @@ function fixtureFile(relative: string): string {
   return readFileSync(join(FIXTURE, relative), 'utf-8');
 }
 
-/** The target package's real `defineConfig`, with `prisma7Schema` replaced or removed. */
+/** The facade's real `defineConfig`, with `prisma7Schema` replaced or removed. */
 async function targetConfigWith(
   prisma7Schema: ((schemaPath: string) => unknown) | undefined,
 ): Promise<ImportFromProject> {
@@ -108,6 +120,32 @@ async function targetConfigWith(
     kind: 'loaded',
     module: { defineConfig, ...(prisma7Schema === undefined ? {} : { prisma7Schema }) },
   });
+}
+
+/** The facade's real init contribution, whose Prisma 7 contract entry builds `contractValue(schemaPath)`. */
+function initWithContractValue(contractValue: (schemaPath: string) => unknown): ImportFromProject {
+  return async (cwd, specifier) => {
+    const real = await importFromProject(cwd, specifier);
+    if (real.kind !== 'loaded') return real;
+    const contribution = real.module['default'] as InitContribution;
+    return {
+      kind: 'loaded',
+      module: {
+        ...real.module,
+        default: {
+          ...contribution,
+          contractEntry: (input: ContractEntryInput) => {
+            const entry = contribution.contractEntry?.(input);
+            return {
+              renderTypeScript: () => entry?.renderTypeScript() ?? '',
+              importRequirements: () => entry?.importRequirements() ?? [],
+              contractValue: () => contractValue(input.path),
+            };
+          },
+        },
+      },
+    };
+  };
 }
 
 function refusingSource(schemaPath: string) {
@@ -138,13 +176,6 @@ function prisma7Argv(...extra: string[]): string[] {
   ];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function expectProjectUnchangedApartFromTheCheckInstall(): void {
   expect(projectFile('prisma.config.ts')).toBe(fixtureFile('prisma.config.ts'));
   expect(existsSync(join(projectDir, 'prisma7.config.ts'))).toBe(false);
@@ -153,7 +184,7 @@ function expectProjectUnchangedApartFromTheCheckInstall(): void {
   );
   expect(existsSync(join(projectDir, 'src/prisma'))).toBe(false);
   expect(existsSync(join(projectDir, 'prisma-8.md'))).toBe(false);
-  expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+  expect(installs).toEqual([['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg']]);
 }
 
 describe('the Prisma 7 check before init changes the project', () => {
@@ -161,12 +192,12 @@ describe('the Prisma 7 check before init changes the project', () => {
     'refuses with the source diagnostics and leaves the project unchanged',
     async () => {
       copyFixture();
-      loadTargetConfig = await targetConfigWith(refusingSource);
+      loadInit = initWithContractValue(refusingSource);
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
@@ -201,11 +232,11 @@ describe('the Prisma 7 check before init changes the project', () => {
       const manifest = JSON.parse(projectFile('package.json'));
       manifest.dependencies = { ...manifest.dependencies, dotenv: '^17.0.0' };
       writeFileSync(join(projectDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-      loadTargetConfig = await targetConfigWith(refusingSource);
+      loadInit = initWithContractValue(refusingSource);
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
           nextActions: [
@@ -219,13 +250,13 @@ describe('the Prisma 7 check before init changes the project', () => {
           meta: { packagesAdded: ['@prisma/orm-postgres', 'pg'] },
         },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'pg']]);
+      expect(installs).toEqual([['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'pg']]);
     },
     timeouts.coldTransformImport,
   );
 
   it(
-    'refuses --from-prisma7-schema when the target package has no Prisma 7 source',
+    'refuses --from-prisma7-schema when the facade has no Prisma 7 source',
     async () => {
       copyFixture();
       loadTargetConfig = await targetConfigWith(undefined);
@@ -233,7 +264,7 @@ describe('the Prisma 7 check before init changes the project', () => {
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
@@ -251,7 +282,7 @@ describe('the Prisma 7 check before init changes the project', () => {
   );
 
   it(
-    'runs a fresh init after a yes to the question when the target package has no Prisma 7 source',
+    'runs a fresh init after a yes to the question when the facade has no Prisma 7 source',
     async () => {
       copyFixture();
       loadTargetConfig = await targetConfigWith(undefined);
@@ -264,17 +295,21 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
+        targetPackage: expect.objectContaining({ shortName: 'postgres' }),
         authoring: 'psl',
         schemaPath: 'src/prisma/contract.prisma',
-        prisma7: null,
       });
-      const warnings = Reflect.get(Object(run.presented?.data), 'warnings');
-      expect(warnings.filter((text: string) => text.includes('cannot read'))).toEqual([
-        '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs prisma@latest, which replaces the Prisma 7 CLI.',
+      expect(run.presented?.data).not.toHaveProperty('prisma7');
+      expect(initWarnings(run).filter((text) => text.includes('cannot read'))).toEqual([
+        '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs the Prisma 8 CLI, which replaces the Prisma 7 CLI.',
       ]);
       expect(projectFile('prisma.config.ts')).toContain('definePrismaConfig');
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(installs.filter((args) => args.includes('dotenv'))).toHaveLength(1);
     },
     timeouts.coldTransformImport,
@@ -291,7 +326,7 @@ describe('the Prisma 7 check before init changes the project', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.CONSENT_REQUIRED',
           nextActions: expect.arrayContaining([
@@ -319,7 +354,7 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
           summary: 'Could not load @internal/postgres/config',
@@ -348,7 +383,7 @@ describe('the Prisma 7 check before init changes the project', () => {
       'the source throws',
       'CONTRACT.SOURCE_LOAD_FAILED',
       () =>
-        targetConfigWith((schemaPath) => ({
+        initWithContractValue((schemaPath) => ({
           source: {
             format: 'psl',
             inputs: [schemaPath],
@@ -362,11 +397,11 @@ describe('the Prisma 7 check before init changes the project', () => {
     'names the packages it installed when %s',
     async (_case, code, loader) => {
       copyFixture();
-      loadTargetConfig = await loader();
+      loadInit = loader();
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code,
           nextActions: expect.arrayContaining([
@@ -394,12 +429,13 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness('pnpm').run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
-      expect(run.presented?.data).toMatchObject({ filesWritten: [] });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -409,11 +445,11 @@ describe('the Prisma 7 check before init changes the project', () => {
     async () => {
       copyFixture();
       writeFileSync(join(projectDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
-      loadTargetConfig = await targetConfigWith(refusingSource);
+      loadInit = initWithContractValue(refusingSource);
 
       const run = await harness('pnpm').run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
           nextActions: expect.arrayContaining([
@@ -428,14 +464,14 @@ describe('the Prisma 7 check before init changes the project', () => {
   );
 
   it(
-    'says the target package could not be loaded when it was installed but does not resolve',
+    'says the facade could not be loaded when it was installed but does not resolve',
     async () => {
       copyFixture();
       loadTargetConfig = async () => ({ kind: 'not-installed' });
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
           summary: 'Could not load @internal/postgres/config from the project',
@@ -455,7 +491,7 @@ describe('the Prisma 7 check before init changes the project', () => {
   );
 
   it(
-    'refuses --skip-install with nothing changed when the target package is not installed',
+    'refuses --skip-install with nothing changed when the facade is not installed',
     async () => {
       copyFixture();
       loadInit = async () => ({ kind: 'not-installed' });
@@ -465,7 +501,7 @@ describe('the Prisma 7 check before init changes the project', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -491,7 +527,7 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -517,7 +553,7 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -541,7 +577,7 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           meta: expect.objectContaining({
@@ -559,7 +595,7 @@ describe('the Prisma 7 check before init changes the project', () => {
   );
 
   it(
-    'checks the installed target package under --skip-install without installing anything',
+    'checks the installed facade under --skip-install without installing anything',
     async () => {
       copyFixture();
 
@@ -595,7 +631,12 @@ describe('the Prisma 7 check before init changes the project', () => {
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
         },
       });
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(installs.filter((args) => args.includes('dotenv'))).toHaveLength(1);
     },
     timeouts.coldTransformImport,

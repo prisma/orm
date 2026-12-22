@@ -1,6 +1,6 @@
 # @internal/sqlite
 
-One-package SQLite setup for Prisma 8. Install this single package to get config, runtime, contract authoring, control-plane access, and migration helpers — no reach-ins to internal packages required.
+SQLite setup for Prisma 8, published as `@prisma/orm-sqlite`. An application installs it beside the platform packages it names as peer dependencies (`@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-sqlite` and `@prisma/orm-toolchain`, at the same version), and gets config, runtime, contract authoring, control-plane access, and migration helpers from it — no reach-ins to internal packages required.
 
 ## Package Classification
 
@@ -12,7 +12,7 @@ One-package SQLite setup for Prisma 8. Install this single package to get config
 
 ```typescript
 // prisma.config.ts
-import { defineConfig } from '@internal/sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
   contract: './prisma/contract.prisma',
@@ -20,27 +20,50 @@ export default defineConfig({
 });
 ```
 
+```prisma
+// prisma/contract.prisma
+// use prisma-8
+
+capabilities {
+  +sqlite3_39
+  +sqliteDriver
+}
+
+model User {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+}
+```
+
+A TypeScript contract lists the same capabilities in `defineContract`:
+
 ```typescript
 // prisma/contract.ts
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
-export default defineContract({}, ({ field, model, gen, type }) => ({
-  models: {
-    User: model('User', {
-      fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
-    }),
-  },
-}));
+export default defineContract(
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
+  ({ field, model, gen, type }) => ({
+    models: {
+      User: model('User', {
+        fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
+      }),
+    },
+  }),
+);
 ```
 
 ## Exports
 
 ### `@internal/sqlite/config`
 
-Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files).
+Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
+
+- For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
+- For a Prisma schema, its path. The schema lists the capabilities the contract requires in a `capabilities` block, usually `+sqlite3_39` and `+sqliteDriver`, as `prisma orm init` writes it. Until Prisma 9.0 the schema may instead list them in the entry `{ path, requiredCapabilities }`, usually `[...sqlite3_39, ...sqliteDriver]`, but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
 
 ```typescript
-import { defineConfig } from '@internal/sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
   contract: './prisma/contract.prisma',
@@ -51,18 +74,21 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_39, ...sqliteDriver]`: what SQLite 3.39 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
 
 ```typescript
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
-export default defineContract({}, ({ field, model, gen, type }) => ({
-  models: {
-    User: model('User', {
-      fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
-    }),
-  },
-}));
+export default defineContract(
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
+  ({ field, model, gen, type }) => ({
+    models: {
+      User: model('User', {
+        fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
+      }),
+    },
+  }),
+);
 ```
 
 The entry also exports `field`, `type` and `gen`, the same helpers the callback receives, for code outside a contract, such as the fields of a query fragment: `field.column(type.sql.UuidString()).id().onCreate(gen.uuid())`.
@@ -93,7 +119,13 @@ await control.dbUpdate({
 
 ### `@internal/sqlite/init`
 
-The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`: its default export is an `InitContribution` (from `@internal/cli/init-contribution`) holding the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`). `DATABASE_URL` holds the path of the database file, `./dev.db` in `.env.example`, relative to the folder commands and the app run from: `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`. It installs no driver, since the driver is Node's `node:sqlite`, and states no server requirement and has no `--probe-db` probe. It imports no framework code that runs. Published as `@prisma/orm-sqlite/init`.
+The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`. Its default export is an `InitContribution` (from `@internal/cli/init-contribution`). Published as `@prisma/orm-sqlite/init`.
+
+- **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`).
+- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_39` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
+- **The database file:** `DATABASE_URL` holds its path, `./dev.db` in `.env.example`, relative to the folder commands and the app run from. `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`.
+- **Driver and server:** it installs no driver, since the driver is Node's `node:sqlite`, states no server requirement and has no `--probe-db` probe.
+- **Imports:** it imports no framework code that runs.
 
 ### `@internal/sqlite/migration`
 
@@ -103,7 +135,7 @@ Re-exports all migration operation helpers from `@internal/target-sqlite/migrati
 
 ### `@internal/sqlite/contract-types`
 
-Re-exports, as types only, the framework contract types, the SQL family contract types and the SQLite codec types: everything a generated `contract.d.ts` imports. `JsonValue` is the SQLite codec types one. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-sqlite/contract-types`.
+Re-exports, as types only, the framework contract types, the SQL family contract types, and the SQLite codec and operation types: everything a generated `contract.d.ts` imports. `JsonValue` is the SQLite codec types one. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-sqlite/contract-types`.
 
 ### `@internal/sqlite/runtime`
 
@@ -113,12 +145,21 @@ Reads stream row by row: the driver steps through each result with `StatementSyn
 
 Pass `collections` to give models custom collection classes: `sqlite({ contract, path, collections: { Post: PostCollection } })`, where `PostCollection` extends `Collection<Contract, 'Post'>` from `@prisma/orm-sqlite/orm-client`. `db.orm.Post`, and the ORM inside `db.transaction(...)`, then return a `PostCollection`. The client's type carries the classes as its second type parameter, which defaults to no classes.
 
-Pass `log` (an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-sqlite/family-runtime`) to receive what the runtime logs: the marker-verification warnings `CONTRACT.MARKER_MISSING` and `CONTRACT.MARKER_MISMATCH` from the first query, the warnings `lints()` emits for rules whose severity is `warn`, and the errors a middleware's `activityEnded` or `activityFinalized` hook throws, which the runtime logs and swallows. It also receives the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back. If `log` has a `debug` method, it also receives debug events, for example when a middleware intercepts a statement. `budgets()` violations reach `log` only in `mode: 'permissive'` (see *Running plans and rendering SQL*). Without `log`, the runtime drops these events.
+Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-sqlite/components/runtime`. It receives:
 
-`db.orm` offers `fragment` beside the models, unless a model is named `fragment`. A fragment is a reusable query step:
+- the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
+- the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
+- the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
+- debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
+
+Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`.
+
+`verifyContractSignature: false` turns off the contract signature check and its warnings.
+
+`db.fragment` makes a fragment, a reusable query step. It needs no database connection. `db.orm` holds only the models, so a model may be named `fragment`:
 
 ```ts
-const titled = db.orm.fragment({ title: { codecId: 'sqlite/text@1', nullable: false } }, (rows) =>
+const titled = db.fragment({ title: { codecId: 'sqlite/text@1', nullable: false } }, (rows) =>
   rows.where((r) => r.title.eq('Hello')),
 );
 await db.orm.Post.with(titled).all();
@@ -137,7 +178,7 @@ for await (const row of db.query(plan)) console.log(row);
 await db.execute(db.raw.sql`UPDATE posts SET views = 0`.affectedCount().build());
 ```
 
-`mode` is `'strict'` by default, and every `budgets()` violation throws. Pass `mode: 'permissive'` and a violation whose severity is `'warn'` goes to `log.warn` instead, and the query runs; a violation whose severity is `'error'` still throws. `budgets()` gives latency `'warn'` and the row count `'error'` by default, so a row-count limit warns only with `severities: { rowCount: 'warn' }`.
+`mode` is `'strict'` by default; the other value is `'permissive'`. A middleware reads it as `ctx.mode` and decides what each value means; no middleware Prisma 8 ships reads it.
 
 ### Transactions
 
@@ -145,7 +186,7 @@ Import `{ IsolationLevel }` from `@prisma/orm-sqlite/runtime`. `SqliteTransactio
 
 Callback options also accept `timeout` defaults and overrides independently of isolation. Local `undefined` inherits; `null` disables an inherited deadline. Synchronous SQLite calls can delay deadline observation. See [callback timeouts](../../../../docs/reference/transaction-options.md#timeout).
 
-`db.transaction(async (tx) => ...)` commits when the callback returns and rolls back when it throws. `tx` offers the client's query members, with the same types: `sql`, `orm` (with the client's custom collection classes and `fragment`), `raw`, `prepare`, `query`, `execute`, `toSql` and `enums`. Every statement they send runs inside the transaction. `tx` has no `close`, `[Symbol.asyncDispose]` or `runtime()`. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, and `inner` has the same type and members as `tx`, to any depth. When the callback throws, the work since the savepoint is rolled back, the call rejects with the same error and `tx` can be used again. The type is `SqliteTransactionContext<Contract>`.
+`db.transaction(async (tx) => ...)` commits when the callback returns and rolls back when it throws. `tx` offers the client's query members, with the same types: `sql`, `orm` (with the client's custom collection classes), `raw`, `prepare`, `fragment`, `query`, `execute`, `toSql` and `enums`. Every statement they send runs inside the transaction. `tx` has no `close`, `[Symbol.asyncDispose]` or `runtime()`. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, and `inner` has the same type and members as `tx`, to any depth. When the callback throws, the work since the savepoint is rolled back, the call rejects with the same error and `tx` can be used again. The type is `SqliteTransactionContext<Contract>`.
 
 ```ts
 await db.transaction(async (tx) => {

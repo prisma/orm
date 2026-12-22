@@ -39,7 +39,7 @@ function contractOf(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -48,8 +48,8 @@ function contractOf(
     storage: new MongoStorage({
       storageHash: coreHash('test-storage'),
       namespaces: {
-        __unbound__: buildMongoNamespace({
-          id: '__unbound__',
+        unbound: buildMongoNamespace({
+          id: 'unbound',
           entries: {
             collection: Object.fromEntries(
               Object.entries(collections).map(([name, input]) => [
@@ -74,6 +74,7 @@ function planOf(
   fromContract: MongoContract | null = null,
 ): { readonly commands: readonly string[]; readonly warnings: readonly unknown[] } {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema,
     policy: ALL_CLASSES_POLICY,
@@ -122,7 +123,7 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
     },
   );
 
-  it.each(['external', 'observed'] as const)(
+  it.each(['external', 'observed', 'archived'] as const)(
     'does not create an absent %s collection',
     (control) => {
       const contract = contractOf({ users: { ...declared, control } });
@@ -171,13 +172,13 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
       commands: [],
       warnings: [
         {
-          kind: 'controlPolicySuppressedCall',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary:
             "control policy suppressed: Create index email_1 on users (email:1) — collection \"users\" has effective control 'external' but declared 'managed'",
           meta: { controlPolicy: 'external', declaredControlPolicy: 'managed' },
         },
         {
-          kind: 'controlPolicySuppressedCall',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary:
             "control policy suppressed: Add validator on users — collection \"users\" has effective control 'external' but declared 'managed'",
           meta: { controlPolicy: 'external', declaredControlPolicy: 'managed' },
@@ -194,13 +195,13 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
 
     expect(planOf(contract, new MongoSchemaIR([live], { fromDatabase: false })).warnings).toEqual([
       {
-        kind: 'controlPolicySuppressedCall',
+        kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         summary:
           'control policy suppressed: Drop index legacy_1 on users (legacy:1) — collection "users" has effective control \'external\'',
         meta: { controlPolicy: 'external', declaredControlPolicy: 'external' },
       },
       {
-        kind: 'controlPolicySuppressedCall',
+        kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         summary:
           'control policy suppressed: Create index email_1 on users (email:1) — collection "users" has effective control \'external\'',
         meta: { controlPolicy: 'external', declaredControlPolicy: 'external' },
@@ -223,7 +224,7 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
         commands: [],
         warnings: [
           {
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
             summary: `control policy suppressed: Drop collection legacy — collection "legacy" has effective control '${control}'`,
             meta: { controlPolicy: control, declaredControlPolicy: control },
           },

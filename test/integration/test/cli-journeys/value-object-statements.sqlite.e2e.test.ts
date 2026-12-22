@@ -162,7 +162,7 @@ async function expectSettled(ctx: JourneyContext, via: Via, label: string): Prom
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -203,8 +203,8 @@ withTempDir(({ createTempDir }) => {
 
         const asked = await refusal(ctx, via, 'O1.04');
         if (via === 'db update') {
-          expect(asked, 'O1.04: one question, the rename offered').toContain(
-            '\\"GeoPoint.lat\\" needs a statement',
+          expect(asked, 'O1.04: one question, about GeoPoint.lat').toContain(
+            '"unanswered":[{"subject":"GeoPoint.lat","verbs":["rename","delete"]}]',
           );
           expect(asked, 'O1.04: what --delete leaves in the new field').toContain(
             'the existing objects get a temporary value in the new required field \\"GeoPoint.latitude\\"',

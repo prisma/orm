@@ -1,11 +1,15 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationPlanner,
   type MigrationPlannerSuccessResult,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
 import {
@@ -35,7 +39,7 @@ function createEmptyContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -61,7 +65,7 @@ describe('PostgresMigrationPlanner authoring surface', () => {
             tables: {},
           }),
         },
-        pgVersion: '',
+        serverVersionNumber: undefined,
         roles: [],
         existingSchemas: [],
       });

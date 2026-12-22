@@ -2,7 +2,7 @@
 
 Loaded by `drive-triage-work` and `drive-start-workflow`. Holds prisma-next's accumulated triage protocol — failure modes, sizing anchors, ticket-shape patterns, Linear-sync conventions.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Sizing anchors (calibration for this repo)
 
@@ -93,4 +93,4 @@ Routing per signal:
 
 The diagnostic question: *after the design settles, how many PRs will the implementation take to land?* That answer drives slice count. The design conversation's depth is a separate signal that drives project-or-orphan-slice routing.
 
-Failure mode this guards against: triaging a design-heavy discussion as a multi-slice project just because the discussion was deep, then over-decomposing the implementation into thin horizontal slices. The horizontal slices are not vertical slices — none of them alone delivers value — and the result is multiple thin PRs that should have been one. See [`docs/drive/principles/decomposition-and-cost.md § The sizing stack`](https://github.com/prisma/ignite/blob/main/docs/drive/principles/decomposition-and-cost.md#the-sizing-stack--pr-slice-project-dispatch) for the canonical sizing model.
+Failure mode this guards against: triaging a design-heavy discussion as a multi-slice project just because the discussion was deep, then over-decomposing the implementation into thin horizontal slices. The horizontal slices are not vertical slices — none of them alone delivers value — and the result is multiple thin PRs that should have been one. See [`drive-triage-work` § The seven verdicts](https://github.com/prisma/ignite/blob/main/skills/.pilot/drive-triage-work/SKILL.md#the-seven-verdicts) for the canonical sizing model.

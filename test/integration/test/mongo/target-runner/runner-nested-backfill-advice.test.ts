@@ -34,7 +34,7 @@ const address = (nullable: boolean, many: boolean) => ({
   type: {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName: 'Address',
   },
@@ -49,12 +49,12 @@ function destination(street = 'street'): MongoContract {
     { User: { collection: 'users', fields: ['_id'] } },
     { users: new MongoCollection({}) },
   );
-  const user = base.domain.namespaces['__unbound__']?.models['User'];
+  const user = base.domain.namespaces['unbound']?.models['User'];
   return {
     ...base,
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               ...user,
@@ -79,8 +79,8 @@ function destination(street = 'street'): MongoContract {
     storage: {
       ...base.storage,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: { users: new MongoCollection({}) },

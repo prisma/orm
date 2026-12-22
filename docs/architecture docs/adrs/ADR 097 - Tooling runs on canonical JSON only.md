@@ -43,7 +43,7 @@ The following components must accept canonical JSON and must not evaluate TS
 
 - Migration planner and migration graph utilities
 - Migration runner and ledger management
-- Preflight and CI integrations, including shadow DB and EXPLAIN-only modes
+- CI integrations
 - PPg contract-aware services and visualizations
 - Studio and CLI contract diff and inspectors
 - Conformance kit and certification harnesses
@@ -112,7 +112,7 @@ The following components must accept canonical JSON and must not evaluate TS
 ## References
 
 - ADR 010 — Canonicalization rules for contract.json
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 032 — Dev auto-emit integration
 - ADR 035 — Dual authoring conflict resolution
 - ADR 096 — TS-authored contract parity & purity rules

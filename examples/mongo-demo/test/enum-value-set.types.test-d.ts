@@ -8,7 +8,7 @@
  * contract`, so a divergence between authoring and emission is caught.
  */
 
-import type { EnumValues, NamespacedEnums } from '@prisma/orm-mongo/contract/enum-accessor';
+import type { NamespacedEnums } from '@prisma/orm-framework/contract/enum-accessor';
 import type { DefaultModelRow } from '@prisma/orm-mongo/orm';
 import { expectTypeOf, test } from 'vitest';
 import type { Contract, FieldOutputTypes } from '../src/contract';
@@ -17,13 +17,13 @@ const ROLE_UNION = ['admin', 'author', 'reader'] as const;
 type RoleUnion = (typeof ROLE_UNION)[number];
 
 // Emit side: the emitted FieldOutputTypes narrows the enum field to the value union.
-type EmittedRole = FieldOutputTypes['__unbound__']['User']['role'];
+type EmittedRole = FieldOutputTypes['unbound']['User']['role'];
 
 // Emit side (consumer): the ORM read row derives the same union from the emitted contract.
 type OrmRole = DefaultModelRow<Contract, 'User'>['role'];
 
 // No-emit side: the value union carried by the domain enum (`typeof contract`, via db.enums).
-type NoEmitRoleValues = EnumValues<NamespacedEnums<Contract>['__unbound__']['UserRole']>;
+type NoEmitRoleValues = NamespacedEnums<Contract>['unbound']['UserRole']['values'][number];
 
 test('emit: FieldOutputTypes types the enum field as the value union, not string', () => {
   expectTypeOf<EmittedRole>().toEqualTypeOf<RoleUnion>();

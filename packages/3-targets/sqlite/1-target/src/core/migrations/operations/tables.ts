@@ -1,12 +1,16 @@
 import {
   convertedColumnMeta,
-  type MigrationOperationClass,
   requiredColumnMeta,
   type SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { RowsWithoutValue, SchemaDiffIssue } from '@internal/framework-components/control';
-import { expectAbsent, expectPresent, issueOutcome } from '@internal/framework-components/control';
+import {
+  expectAbsent,
+  expectPresent,
+  issueOutcome,
+  type MigrationOperationClass,
+} from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import {
@@ -231,7 +235,7 @@ export async function recreateTable(
 
   const indexStatements = indexes.map((idx) => ({
     description: `recreate index "${idx.name}" on "${tableName}"`,
-    sql: buildCreateIndexSql(tableName, idx.name, idx.columns),
+    sql: buildCreateIndexSql(tableName, idx.name, idx.columns, idx.unique),
   }));
 
   // If the contract retains no columns from the live table, an `INSERT INTO
@@ -435,9 +439,14 @@ export function storageClassCheck(
   };
 }
 
-const ConversionCopyMeta = type({
-  conversionCopy: { table: 'string', expressions: 'Record<string, string>' },
+/** What a step's `meta.conversionCopy` holds in an `ops.json`. */
+export const ConversionCopyJson = type({
+  '+': 'reject',
+  table: 'string',
+  expressions: 'Record<string, string>',
 });
+
+const ConversionCopyMeta = type({ conversionCopy: ConversionCopyJson });
 
 /**
  * The table a rebuild's copy step reads and the copy expression of each column its conversions

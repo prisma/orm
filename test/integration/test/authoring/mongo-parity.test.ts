@@ -1,15 +1,15 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import mongoFamilyPack from '@internal/family-mongo/pack';
 import { createControlStack } from '@internal/framework-components/control';
 import { type } from '@internal/mongo/contract-builder';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { defineContract, field, model } from '@internal/mongo-contract-ts/contract-builder';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
@@ -41,7 +41,6 @@ const sourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 const serializeContract: SerializeContract = (contract) =>
@@ -87,10 +86,12 @@ async function loadPsl(parityCase: ParityCase) {
 async function emitContract(contract: Contract) {
   const normalized = mongoFamilyDescriptor
     .create(mongoStack)
-    .deserializeContract(enrichContract(contract, [mongoTargetDescriptor, mongoAdapter]));
+    .deserializeContract(
+      serializeContract(enrichContract(contract, [mongoTargetDescriptor, mongoAdapter])),
+    );
   return emit(normalized, mongoStack, mongoFamilyDescriptor.emission, {
     serializeContract,
-    ...mongoContractCanonicalizationHooks,
+    normalizeStorage: normalizeMongoStorage,
   });
 }
 

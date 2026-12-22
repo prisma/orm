@@ -1,37 +1,38 @@
 import { ormConfigSection } from '@internal/config-loader';
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type DatabasePolicyDifference,
   databasePoliciesOf,
   databasePolicyDifferences,
   databasePolicyValueText,
 } from '@internal/framework-components/control';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import {
-  type AggregateContractSpace,
-  type ContractMarkerRecordLike,
-  contractHashAtMarker,
-} from '@internal/migration-tools/aggregate';
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
+  lackedInvariants,
+} from '@internal/migration-tools/aggregate-verification';
+import type { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
-import type { ContractRef } from '@internal/migration-tools/ref-resolution';
+import { type ContractRef, isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations, Text } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
-import { type CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
-import type {
-  MigrationStatusResult,
-  MigrationStatusSpace,
-  StatusDiagnosticJson,
-} from '../../commands/json/schemas';
+import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   buildReadAggregate,
   loadContractRawSafely,
-  refusePackageCorruptionOnAggregate,
+  mapIntegrityViolations,
+  unreadableFiles,
+  unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
 import { hasMigrationPath } from '../../control-api/operations/graph-queries';
 import {
@@ -45,18 +46,27 @@ import {
 } from '../../control-api/operations/migration-list';
 import {
   appliedHashesFromLedger,
-  deriveStatusEdgeAnnotations,
+  deriveStatusOverlay,
   statusForMigrationHash,
 } from '../../control-api/operations/migration-status-overlay';
 import {
-  liveMarkerUse,
-  requireDatabaseForLiveMarkerUse,
+  databasePositionOf,
+  migrationPlanArguments,
+  type PlanEnd,
+} from '../../control-api/operations/plan-arguments';
+import {
+  requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
-import { readMigrationRefs } from '../../control-api/operations/refs';
-import { shellQuoted } from '../../control-api/statements/statement-flag';
-import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
+import { CliStructuredError } from '../../utils/cli-errors';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+  readContractEnvelope,
+} from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import { errorExtensionNoInvariantPath } from '../../utils/extension-path-failure';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
 import {
@@ -68,18 +78,39 @@ import { createToneMigrationListStyler } from '../../utils/formatters/migration-
 import type { MigrationListEntry } from '../../utils/formatters/migration-list-types';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
-import { dataLine } from '../data-lines';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
+import {
+  type CliInvocation,
+  cliCommand,
+  cliInvocation,
+  dbMigrateTo,
+  noSignatureText,
+  type PrintedPlan,
+  printedPlan,
+  quotedInvariants,
+  rerunFlags,
+} from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { appRefsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
+import {
+  type MigrationStatusOutput,
+  plannedMigrationOf,
+  type SpaceState,
+  type StatusOriginKind,
+} from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { databasePoliciesOutputOf } from '../output/shapes';
+import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
-  markerNotInHistoryFinding,
-  markerPoliciesUnreadableFinding,
   missingInvariantsFinding,
+  policiesUnreadableFinding,
   type StatusFinding,
+  signatureMissingFinding,
+  signatureNotInGraphFinding,
 } from './status-findings';
+import { unreadableFileDiagnostics } from './unreadable-files';
 
 const SHORT_HASH_LENGTH = 12;
 
@@ -88,14 +119,74 @@ function shortDisplayHash(hash: string): string {
 }
 
 interface DatabaseState {
-  readonly markersBySpace: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly signaturesBySpace: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
+  /**
+   * Reads the database's config once, or why a role may not read it. Status shows the policies it holds, and warns that they cannot be read only when a finding or its advice needs them, so a role that may not read the config runs plain status with no warning.
+   */
+  readonly readConfig: () => Promise<Result<DatabaseConfigRecord, CliStructuredError>>;
+  /** Closes the connection the config is read on. */
+  readonly close: () => Promise<void>;
 }
 
-const NO_DATABASE_STATE: DatabaseState = {
-  markersBySpace: new Map(),
-  ledgersBySpace: new Map(),
-};
+/** The database's config; a role that may not read it is reported, not refused. */
+async function readDatabaseConfig(
+  client: ControlClient,
+  connection: string | undefined,
+): Promise<Result<DatabaseConfigRecord, CliStructuredError>> {
+  try {
+    return ok(await client.readDatabaseConfig());
+  } catch (error) {
+    const reported = errorFromCaught(
+      error,
+      (message) => `Failed to read the database's config: ${message}`,
+      { connection },
+    );
+    if (reported.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED') {
+      return notOk(reported);
+    }
+    throw reported;
+  }
+}
+
+/** The policies in force, or why they cannot be read: the role may not read them, or they are not valid. */
+function databasePoliciesRead(
+  config: Result<DatabaseConfigRecord, CliStructuredError>,
+  databaseConfigLocation: string,
+): Result<DatabasePolicies, CliStructuredError> {
+  if (!config.ok) return notOk(config.failure);
+  const read = databasePoliciesOf(config.value);
+  return read.ok
+    ? ok(read.value)
+    : notOk(errorDatabasePoliciesCorrupt({ why: read.failure.why, databaseConfigLocation }));
+}
+
+/** The database's policies as `migration status` shows them: read, not valid, or not read because the read failed. */
+type PoliciesShown =
+  | { readonly kind: 'read'; readonly policies: DatabasePolicies }
+  | { readonly kind: 'corrupt'; readonly error: CliStructuredError }
+  | { readonly kind: 'unreadable'; readonly code: string; readonly databaseConfigLocation: string };
+
+/** Reads the policies to show them. A failed read, refused or not, is shown and never fails the command; policies that are not valid are a fault in the database, which status warns of; a fault in Prisma's own code still fails it. */
+async function policiesToShow(
+  database: DatabaseState,
+  databaseConfigLocation: string,
+): Promise<PoliciesShown> {
+  let config: Result<DatabaseConfigRecord, CliStructuredError>;
+  try {
+    config = await database.readConfig();
+  } catch (error) {
+    if (!CliStructuredError.is(error)) throw error;
+    return { kind: 'unreadable', code: error.code, databaseConfigLocation };
+  }
+  if (!config.ok) {
+    return { kind: 'unreadable', code: config.failure.code, databaseConfigLocation };
+  }
+  const read = databasePoliciesRead(config, databaseConfigLocation);
+  return read.ok
+    ? { kind: 'read', policies: read.value }
+    : { kind: 'corrupt', error: read.failure };
+}
 
 type ControlClient = ReturnType<typeof createControlClient>;
 
@@ -106,17 +197,28 @@ async function readDatabaseState(inputs: {
   readonly client: ControlClient;
   readonly connection: ConnectionInput;
   readonly spaceIds: readonly string[];
-}): Promise<Result<DatabaseState, CliStructuredError>> {
+}): Promise<Result<DatabaseState, ReturnType<typeof normalizeError>>> {
   const { client } = inputs;
   try {
     await client.connect(inputs.connection);
-    const markersBySpace = new Map(await client.readAllMarkers());
+    const signaturesBySpace = new Map(await client.readAllSignatures());
     const ledgersBySpace = new Map<string, readonly LedgerEntryRecord[]>();
     for (const spaceId of inputs.spaceIds) {
       ledgersBySpace.set(spaceId, await client.readLedger(spaceId));
     }
-    return ok({ markersBySpace, ledgersBySpace });
+    const connection = typeof inputs.connection === 'string' ? inputs.connection : undefined;
+    let config: Promise<Result<DatabaseConfigRecord, CliStructuredError>> | undefined;
+    return ok({
+      signaturesBySpace,
+      ledgersBySpace,
+      readConfig: () => {
+        config ??= readDatabaseConfig(client, connection);
+        return config;
+      },
+      close: () => closeQuietly(client),
+    });
   } catch (error) {
+    await closeQuietly(client);
     return notOk(
       normalizeError(
         errorFromCaught(error, (message) => `Failed to read database state: ${message}`, {
@@ -124,80 +226,140 @@ async function readDatabaseState(inputs: {
         }),
       ),
     );
-  } finally {
-    await closeQuietly(client);
   }
 }
 
-/** Where a space's status path starts: the marker the database holds, or a contract `--from` names. */
-export type StatusOrigin =
-  | { readonly kind: 'database'; readonly marker: ContractMarkerRecordLike | undefined }
-  | { readonly kind: 'offline'; readonly hash: string };
-
-function originHashOf(origin: StatusOrigin | undefined): string {
-  return origin?.kind === 'offline' ? origin.hash : contractHashAtMarker(origin?.marker);
+function originKindOf(
+  signature: ContractSignatureRecordLike | undefined,
+  signatureDiverged: boolean,
+): StatusOriginKind {
+  if (signature === undefined) return 'unsigned';
+  return signatureDiverged ? 'signature-not-in-graph' : 'signed';
 }
 
-function currentContractOf(origin: StatusOrigin | undefined): string | null {
-  return origin?.kind === 'offline' ? origin.hash : (origin?.marker?.storageHash ?? null);
+function spaceStateOf(inputs: {
+  readonly signatureDiverged: boolean;
+  readonly hasNoPath: boolean;
+  readonly atTarget: boolean;
+  readonly pendingCount: number;
+}): SpaceState {
+  if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
+  return inputs.atTarget && inputs.pendingCount === 0 ? 'up-to-date' : 'pending';
 }
 
-function describeOrigin(origin: StatusOrigin): string {
-  if (origin.kind === 'offline') {
-    return `the --from contract (${shortDisplayHash(origin.hash)})`;
-  }
-  return origin.marker !== undefined
-    ? `the database state (${shortDisplayHash(origin.marker.storageHash)})`
+function describeDatabaseState(signature: ContractSignatureRecordLike | undefined): string {
+  return signature !== undefined
+    ? `the database state (${shortDisplayHash(signature.storageHash)})`
     : 'the database state';
 }
 
-/** What a status path aims at: the app space's target, which `--to` may name, or an extension space's head. */
+/**
+ * What a status path aims at: the app space's target, which `--to` may name, with the
+ * `migration plan` that authors the missing path, or an extension space's head.
+ */
 export type StatusTarget =
   | {
       readonly kind: 'app';
       readonly explicitTarget: boolean;
       readonly refName: string | undefined;
+      readonly plan: PrintedPlan;
+      readonly listCommand: string;
     }
   | { readonly kind: 'extension'; readonly spaceId: string };
 
+/** Where `migration status` aims, as `migration plan` would end there: a ref, or a contract by its hash. */
+function statusPlanEnd(refName: string | undefined, targetHash: string): PlanEnd {
+  return refName === undefined
+    ? { kind: 'contract', hash: targetHash }
+    : { kind: 'ref', name: refName };
+}
+
+/** The summary with no migrations: the `migration plan` that writes the first, or why none can. */
+function firstPlanText(plan: PrintedPlan | undefined): string {
+  if (plan === undefined) return 'No migrations found';
+  switch (plan.kind) {
+    case 'runs':
+      return `No migrations found. Run \`${plan.command}\` to author the first.`;
+    case 'fill':
+      return `No migrations found. Run \`${plan.command}\` to author the first. ${plan.fill}.`;
+    case 'none':
+      return `No migrations found, and no migration plan can author the first. ${plan.reason}.`;
+  }
+}
+
+/** How the summary says to author the missing path, or why no `migration plan` can. */
+function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: string }): string {
+  const { plan } = target;
+  switch (plan.kind) {
+    case 'runs':
+      return `Run \`${plan.command}\` to author one`;
+    case 'fill':
+      return `Run \`${plan.command}\` to author one. ${plan.fill}`;
+    case 'none':
+      return `No migration plan can author one. ${plan.reason}. Inspect the graph with \`${target.listCommand}\``;
+  }
+}
+
 export function buildNoPathSummary(args: {
-  readonly origin: StatusOrigin;
+  /** The signature the database holds for the space, where the status starts. */
+  readonly signature: ContractSignatureRecordLike | undefined;
   readonly targetHash: string;
   readonly target: StatusTarget;
+  /** Whether a migration of the space could not be read: the path may be in it, so no migration is advised. */
+  readonly migrationsLeftOut?: boolean;
 }): string {
-  const markerPart = describeOrigin(args.origin);
+  const signaturePart = describeDatabaseState(args.signature);
   const targetShort = shortDisplayHash(args.targetHash);
   const { target } = args;
+  if (args.migrationsLeftOut === true) {
+    return `No migration path from ${signaturePart} to ${shortDisplayHash(args.targetHash)} among the migrations that could be read. A migration that could not be read may hold the path, so repair it first, as its warning says.`;
+  }
   if (target.kind === 'extension') {
-    return `No migration path from ${markerPart} to the head of extension space \`${target.spaceId}\` (${targetShort}).`;
+    return `No migration path from ${signaturePart} to the head of extension space \`${target.spaceId}\` (${targetShort}).`;
   }
   if (!target.explicitTarget) {
-    return `No migration path from ${markerPart} to the application's contract (${targetShort}). Run \`{bin} migration plan --name <name>\` to author one.`;
+    return `No migration path from ${signaturePart} to the application's contract (${targetShort}). ${authorText(target)}.`;
   }
   const targetLabel =
     target.refName !== undefined
       ? `the target (${targetShort} via \`${target.refName}\`)`
       : `the target (${targetShort})`;
-  return `No migration path from ${markerPart} to ${targetLabel}. Run \`{bin} migration plan --name <name>\` to author one, or pass \`--to <contract>\` to pick a reachable target.`;
+  return `No migration path from ${signaturePart} to ${targetLabel}. ${authorText(target)}, or pass \`--to <contract>\` to pick a reachable target.`;
 }
 
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
+  /** The invariants the ref requires that the database does not record, which the pending migrations provide. */
+  readonly requiredInvariants?: readonly string[];
   readonly targetHash: string;
   /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
   readonly refName?: string | undefined;
-  readonly markerDiverged: boolean;
-  readonly markerHash: string | undefined;
+  readonly signatureDiverged: boolean;
+  readonly signatureHash: string | undefined;
+  /** The database has no signature, so `db migrate` would apply every migration from the first and fits only an empty database. */
+  readonly unsigned: boolean;
+  /** The command line whose `--config` and `--db` the suggested run repeats. */
+  readonly invocation: CliInvocation | undefined;
 }): string {
-  if (args.markerDiverged && args.markerHash !== undefined) {
-    return `Database marker ${shortDisplayHash(args.markerHash)} is not in the on-disk migration graph`;
+  if (args.signatureDiverged && args.signatureHash !== undefined) {
+    return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
   }
+  const command =
+    args.refName === undefined
+      ? cliCommand(args.invocation, 'db migrate', ['--to', shortDisplayHash(args.targetHash)])
+      : dbMigrateTo(args.invocation, args.refName);
+  const migrate = `run \`${command}\``;
   if (args.pendingCount === 0) {
     return 'Up to date';
   }
-  const to =
-    args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  return `${args.pendingCount} pending — run \`{bin} db migrate --to ${to}\``;
+  const required = args.requiredInvariants ?? [];
+  const pending =
+    required.length > 0
+      ? `${args.pendingCount} pending, providing data changes ${quotedInvariants(required)}`
+      : `${args.pendingCount} pending`;
+  return args.unsigned
+    ? `${pending} — the database has no contract signature; if it is empty, ${migrate}`
+    : `${pending} — ${migrate}`;
 }
 
 interface SpaceSection {
@@ -222,10 +384,11 @@ function sectionBlock(section: SpaceSection): Block {
   return { kind: 'drawing', lines: [...heading, ...body] };
 }
 
-function policyDifferenceJson(difference: DatabasePolicyDifference) {
-  return difference.setting === 'change'
-    ? { ...difference, declared: [...difference.declared], inForce: [...difference.inForce] }
-    : difference;
+const policyValueJson = (value: DatabasePolicyDifference['declared']) =>
+  typeof value === 'string' ? value : [...value];
+
+function policyDifferenceJson({ setting, declared, inForce }: DatabasePolicyDifference) {
+  return { setting, declared: policyValueJson(declared), inForce: policyValueJson(inForce) };
 }
 
 /** Each policy setting the ref declares that differs from the one the database records. */
@@ -245,15 +408,35 @@ function differencesBlock(differences: readonly DatabasePolicyDifference[]): Blo
   };
 }
 
+function policiesRows(
+  policies: PoliciesShown | undefined,
+): readonly { readonly label: string; readonly value: string }[] {
+  if (policies === undefined || policies.kind === 'corrupt') return [];
+  if (policies.kind === 'unreadable') {
+    return [
+      { label: 'policies', value: `could not be read from ${policies.databaseConfigLocation}` },
+    ];
+  }
+  const { change, dataProtection } = policies.policies;
+  return [
+    { label: 'change policy', value: change.join(', ') },
+    {
+      label: 'data protection',
+      value: `${dataProtection.dataLoss}, ${dataProtection.accessWidening}`,
+    },
+  ];
+}
+
 function statusPresentations(inputs: {
-  readonly document: MigrationStatusResult;
+  readonly document: MigrationStatusOutput;
   readonly sections: readonly SpaceSection[];
   readonly headline: Block;
   readonly migrationsDir: string;
   readonly database: string | undefined;
+  /** The database's policies as status shows them; undefined when no database was read. */
+  readonly policies: PoliciesShown | undefined;
   readonly ref: string | undefined;
   readonly differences: readonly DatabasePolicyDifference[];
-  readonly from: string | undefined;
   readonly space: string | undefined;
   readonly legend: string | undefined;
 }): Presentations {
@@ -261,16 +444,14 @@ function statusPresentations(inputs: {
   return {
     stdout: () =>
       inputs.document.spaces.flatMap((space) =>
-        space.migrations.map((migration) =>
-          dataLine([
-            space.space,
-            migration.name,
-            migration.fromContract,
-            migration.toContract,
-            migration.operationCount,
-            migration.status,
-          ]),
-        ),
+        space.migrations.map((migration) => [
+          space.spaceId,
+          migration.dirName,
+          migration.from,
+          migration.to,
+          migration.operationCount,
+          migration.status,
+        ]),
       ),
     next: () => [],
     human: (): readonly Block[] => [
@@ -280,8 +461,8 @@ function statusPresentations(inputs: {
         rows: [
           { label: 'migrations', value: inputs.migrationsDir },
           ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
+          ...policiesRows(inputs.policies),
           ...(inputs.ref === undefined ? [] : [{ label: 'ref', value: inputs.ref }]),
-          ...(inputs.from === undefined ? [] : [{ label: 'from', value: inputs.from }]),
           ...(inputs.space === undefined ? [] : [{ label: 'space', value: inputs.space }]),
         ],
       },
@@ -298,30 +479,25 @@ export const migrationStatusCommand = defineOrmCommand({
   help: {
     summary: 'Show migration path and pending status',
     description:
-      'Shows which migrations are pending between the database marker and the\n' +
-      'target contract. Reads the database marker by default. --from names the\n' +
-      'origin instead and runs offline, unless --from or --to is @db, which reads\n' +
-      'the database. Use `migration graph` for topology, `migration log` for\n' +
-      'history, and `migration list` for on-disk enumeration.',
+      'Shows which migrations are pending between the contract the database is\n' +
+      "signed with and the target contract. Reads the database's contract\n" +
+      'signature, so it needs a database. Use `migration graph` for topology,\n' +
+      '`migration log` for history, and `migration list` for on-disk enumeration.',
     examples: [
       'migration status',
       'migration status --db $DATABASE_URL',
       'migration status --to production',
-      'migration status --from abc123 --to production',
       'migration status --ascii',
       'migration status --legend',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration status'),
   args: {
     flags: {
       db: dbFlag,
       space: flag.string({ brief: 'Narrow output to a single contract space', placeholder: 'id' }),
       to: flag.string({
         brief: `Target contract reference (${ALL_CONTRACT_REF_FORMS})`,
-        placeholder: 'contract',
-      }),
-      from: flag.string({
-        brief: `Origin contract reference (${ALL_CONTRACT_REF_FORMS}). With --from the path is computed offline, unless --from or --to is @db`,
         placeholder: 'contract',
       }),
       legend: flag.boolean({ brief: 'Print a key for the tree glyphs and lane colors' }),
@@ -333,53 +509,83 @@ export const migrationStatusCommand = defineOrmCommand({
     const migrationsDir = migrationsDirFor(ctx.config);
     const dbConnection = args.flags.db ?? ctx.config.db?.connection;
     const hasDriver = ctx.config.driver !== undefined;
-    const { from, to } = args.flags;
-    const { liveOrigin, liveTarget, needsDatabase } = liveMarkerUse({ from, to });
-    const missingDb = requireDatabaseForLiveMarkerUse({
-      from,
+    const { to } = args.flags;
+    const liveTarget = isLiveSignatureRef(to);
+    const missingDb = requireDatabaseToRead({
       to,
       dbConnection,
       hasDriver,
       commandName: 'migration status',
+      why: `migration status reports where the database stands, so it reads the database's contract signature. For the migration graph alone, run \`${cliCommand(cliInvocation(ctx, args.flags.db), 'migration graph')}\`.`,
     });
     if (missingDb !== null) {
       return notOk(normalizeError(missingDb));
     }
-
-    const refsResult = await readMigrationRefs(appRefsDirFor(ctx.config));
-    if (!refsResult.ok) {
-      return notOk(normalizeError(refsResult.failure));
+    if (dbConnection === undefined) {
+      throw new InvariantError('A database is required only once a connection is configured');
     }
-    const refs: Refs = refsResult.value;
 
     const findings: StatusFinding[] = [];
 
-    const loaded = await buildReadAggregate(ctx.config, { migrationsDir });
+    const loaded = await buildReadAggregate(ctx.config, {
+      migrationsDir,
+      whenFileUnreadable: 'report',
+    });
     if (!loaded.ok) {
       return notOk(normalizeError(loaded.failure));
     }
-    const { aggregate, contractHash, markerLocation } = loaded.value;
+    const { aggregate, contractHash, databaseConfigLocation, contractRefusal } = loaded.value;
+    const invocation = cliInvocation(ctx, args.flags.db);
+    const refs: Refs = aggregate.app.refs;
+    findings.push(...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd));
 
     const contractConfig = {
       contract: ifDefined('output', contractPathFor(ctx.config)),
     };
     try {
       await readContractEnvelope(contractConfig);
+      if (contractRefusal !== undefined) {
+        findings.push(contractUnreadableFinding(contractRefusal, invocation));
+      }
     } catch (error) {
       findings.push(
-        contractUnreadableFinding(error instanceof Error ? error.message : 'unknown error'),
+        contractUnreadableFinding(
+          contractRefusal ?? (error instanceof Error ? error.message : 'unknown error'),
+          invocation,
+        ),
       );
     }
 
     if ((await loadContractRawSafely(contractConfig)) !== null) {
-      const corruption = refusePackageCorruptionOnAggregate(aggregate, migrationsDir);
+      const corruption = mapIntegrityViolations(
+        aggregate
+          .checkIntegrity()
+          .filter(
+            (violation): violation is ViolationNotAboutAFolder =>
+              violation.kind === 'hashMismatch' || violation.kind === 'providedInvariantsMismatch',
+          ),
+        migrationsDir,
+      );
       if (corruption) {
         return notOk(normalizeError(corruption));
       }
     }
 
     const appGraph = aggregate.app.graph();
-    const refContext = { graph: appGraph, refs, contractHash };
+    const refContext = {
+      graph: appGraph,
+      refs,
+      contractHash,
+      migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
+    };
+
+    if (to !== undefined && !liveTarget) {
+      const unreadable = unreadableRefNamed(aggregate, aggregate.app.spaceId, to);
+      if (unreadable !== undefined) {
+        const refusal = mapIntegrityViolations([unreadable], migrationsDir);
+        if (refusal !== null) return notOk(normalizeError(refusal));
+      }
+    }
 
     let toRef: ContractRef | undefined;
     if (to !== undefined && !liveTarget) {
@@ -388,15 +594,6 @@ export const migrationStatusCommand = defineOrmCommand({
         return notOk(normalizeError(resolved.failure));
       }
       toRef = resolved.value;
-    }
-
-    let fromOverrideHash: string | undefined;
-    if (from !== undefined && !liveOrigin) {
-      const resolved = resolveContractRef(from, refContext);
-      if (!resolved.ok) {
-        return notOk(normalizeError(resolved.failure));
-      }
-      fromOverrideHash = resolved.value.hash;
     }
 
     const listSpaces = await migrationSpaceListEntriesFromAggregate(aggregate, migrationsDir);
@@ -409,269 +606,390 @@ export const migrationStatusCommand = defineOrmCommand({
     }
     const scopedSpaces = listed.value.spaces;
 
-    const connects = needsDatabase && dbConnection !== undefined && hasDriver;
-    let database: DatabaseState = NO_DATABASE_STATE;
-    if (connects) {
-      const read = await readDatabaseState({
-        client: createControlClient({
-          family: ctx.config.family,
-          target: ctx.config.target,
-          adapter: ctx.config.adapter,
-          ...ifDefined('driver', ctx.config.driver),
-          extensions: ctx.config.extensions ?? [],
-        }),
-        connection: dbConnection,
-        spaceIds: scopedSpaces.map((entry) => entry.space),
-      });
-      if (!read.ok) {
-        return notOk(read.failure);
-      }
-      database = read.value;
+    const read = await readDatabaseState({
+      client: createControlClient({
+        family: ctx.config.family,
+        target: ctx.config.target,
+        adapter: ctx.config.adapter,
+        ...ifDefined('driver', ctx.config.driver),
+        extensions: ctx.config.extensions ?? [],
+      }),
+      connection: dbConnection,
+      spaceIds: scopedSpaces.map((entry) => entry.space),
+    });
+    if (!read.ok) {
+      return notOk(read.failure);
     }
-
-    const appMarker = database.markersBySpace.get(aggregate.app.spaceId);
-    const activeRefHash = liveTarget ? contractHashAtMarker(appMarker) : toRef?.hash;
-    const activeRefName = toRef?.provenance.kind === 'ref' ? toRef.provenance.refName : undefined;
-    const activeRefEntry: RefEntry | undefined =
-      activeRefName === undefined ? undefined : refs[activeRefName];
-    if (activeRefEntry !== undefined && activeRefEntry.invariants.length > 0 && liveOrigin) {
-      const unknown = refuseUnknownInvariants({
-        graph: appGraph,
-        markerInvariants: appMarker?.invariants ?? [],
-        refInvariants: activeRefEntry.invariants,
-        ...ifDefined('refName', activeRefName),
-      });
-      if (unknown) {
-        return notOk(normalizeError(unknown));
-      }
-    }
-
-    const glyphMode: GlyphMode = args.flags.ascii ? 'ascii' : 'unicode';
-    const styler = createToneMigrationListStyler();
-    const showSpaceHeadings = scopedSpaces.length > 1;
-
-    const statusSpaces: MigrationStatusSpace[] = [];
-    const renderInputs: Array<RenderMigrationGraphSpaceTreeInput & { readonly spaceId: string }> =
-      [];
-    const emptySpaces: string[] = [];
-    let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
-    let noPath:
-      | {
-          readonly origin: StatusOrigin;
-          readonly targetHash: string;
-          readonly target: StatusTarget;
-        }
-      | undefined;
-    let headlineTargetHash = activeRefHash ?? contractHash;
-    let totalPending = 0;
-
-    let reportedUnreadablePolicies = false;
-    /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
-    const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      const read = databasePoliciesOf(database.markersBySpace.get(aggregate.app.spaceId));
-      if (read.ok) return read.value;
-      if (!reportedUnreadablePolicies) {
-        reportedUnreadablePolicies = true;
-        findings.push(
-          markerPoliciesUnreadableFinding(
-            errorMarkerPoliciesCorrupt({
-              why: read.failure.why,
-              space: aggregate.app.spaceId,
-              markerLocation,
-            }),
-          ),
-        );
-      }
-      return undefined;
-    };
-    for (const entry of scopedSpaces) {
-      const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
-      if (space === undefined) {
-        continue;
-      }
-      const graph = space.graph();
-      const spaceContractHash = space.contract().storage.storageHash;
-      const isAppSpace = entry.space === aggregate.app.spaceId;
-      const targetHash = isAppSpace ? (activeRefHash ?? spaceContractHash) : spaceContractHash;
-      if (isAppSpace) {
-        headlineTargetHash = targetHash;
-      }
-
-      const origin: StatusOrigin | undefined = liveOrigin
-        ? { kind: 'database', marker: database.markersBySpace.get(entry.space) }
-        : isAppSpace && fromOverrideHash !== undefined
-          ? { kind: 'offline', hash: fromOverrideHash }
-          : undefined;
-      const originHash = originHashOf(origin);
-      const markerRead = origin?.kind === 'database' || (isAppSpace && liveTarget);
-      const readMarker =
-        origin?.kind === 'database' ? origin.marker : markerRead ? appMarker : undefined;
-      const markerDiverged =
-        readMarker !== undefined &&
-        !isInSpaceHistory(readMarker.storageHash, { graph, headHash: space.headRef?.hash });
-
-      if (markerDiverged) {
-        divergedMarker ??= { space: entry.space, markerHash: readMarker.storageHash };
-        findings.push(markerNotInHistoryFinding(entry.space, appPoliciesInForce()?.change));
-      }
+    const database = read.value;
+    try {
+      const appSignature = database.signaturesBySpace.get(aggregate.app.spaceId);
+      const activeRefHash = liveTarget ? contractHashAtSignature(appSignature) : toRef?.hash;
+      const activeRefName = toRef?.provenance.kind === 'ref' ? toRef.provenance.refName : undefined;
+      const activeRefEntry: RefEntry | undefined =
+        activeRefName === undefined ? undefined : refs[activeRefName];
       if (
-        origin !== undefined &&
-        !markerDiverged &&
-        originHash !== targetHash &&
-        noPath === undefined &&
-        !hasMigrationPath(graph, originHash, targetHash)
+        activeRefName !== undefined &&
+        activeRefEntry !== undefined &&
+        activeRefEntry.invariants.length > 0
       ) {
-        noPath = {
-          origin,
-          targetHash,
-          target: isAppSpace
-            ? { kind: 'app', explicitTarget: to !== undefined, refName: activeRefName }
-            : { kind: 'extension', spaceId: entry.space },
+        const unknown = refuseUnknownInvariants({
+          graph: appGraph,
+          signatureInvariants: appSignature?.invariants ?? [],
+          refInvariants: activeRefEntry.invariants,
+          refName: activeRefName,
+        });
+        if (unknown) {
+          return notOk(normalizeError(unknown));
+        }
+      }
+
+      const glyphMode: GlyphMode = args.flags.ascii ? 'ascii' : 'unicode';
+      const styler = createToneMigrationListStyler();
+      const showSpaceHeadings = scopedSpaces.length > 1;
+
+      const statusSpaces: MigrationStatusOutput['spaces'][number][] = [];
+      const renderInputs: Array<RenderMigrationGraphSpaceTreeInput & { readonly spaceId: string }> =
+        [];
+      const emptySpaces: string[] = [];
+      let divergedSignature: { readonly space: string; readonly signatureHash: string } | undefined;
+      let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
+      let firstPlan: PrintedPlan | undefined;
+      let adoptFirst: (() => Promise<string | undefined>) | undefined;
+      let appHasMigrationsLeft = false;
+      let headlineTargetHash = activeRefHash ?? contractHash;
+      let totalPending = 0;
+      /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
+      let extensionFailure: MigrationToolsError | undefined;
+      let appDataRunsAgain = false;
+
+      let reportedUnreadablePolicies = false;
+      /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
+      const appPoliciesInForce = async (): Promise<DatabasePolicies | undefined> => {
+        const policiesRead = databasePoliciesRead(
+          await database.readConfig(),
+          databaseConfigLocation,
+        );
+        if (policiesRead.ok) return policiesRead.value;
+        if (!reportedUnreadablePolicies) {
+          reportedUnreadablePolicies = true;
+          findings.push(policiesUnreadableFinding(policiesRead.failure));
+        }
+        return undefined;
+      };
+      const held = new Set(appSignature?.invariants ?? []);
+      const appInScope = scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId);
+      const requiredInvariants = appInScope
+        ? [...(activeRefEntry?.invariants ?? [])].sort().filter((id) => !held.has(id))
+        : [];
+      for (const entry of scopedSpaces) {
+        const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
+        if (space === undefined) {
+          continue;
+        }
+        const graph = space.graph();
+        const planSpace = { graph, refs: space.refs, emittedHash: contractHash };
+        const spaceContractHash = space.contract().storage.storageHash;
+        const isAppSpace = entry.space === aggregate.app.spaceId;
+        const targetHash = isAppSpace ? (activeRefHash ?? spaceContractHash) : spaceContractHash;
+        if (isAppSpace) {
+          headlineTargetHash = targetHash;
+        }
+
+        const signature = database.signaturesBySpace.get(entry.space);
+        const originHash = contractHashAtSignature(signature);
+        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
+        const appPlanArguments = async (adopts: boolean) => {
+          const position = databasePositionOf(signature?.storageHash);
+          const policies =
+            adopts && position.kind === 'unmarked' ? await appPoliciesInForce() : undefined;
+          const signRefused = policies !== undefined && !policies.change.includes('reconcile');
+          return migrationPlanArguments(
+            planSpace,
+            position,
+            statusPlanEnd(activeRefName, targetHash),
+            signRefused ? undefined : cliCommand(invocation, 'db sign'),
+          );
         };
+        const appPlan = async () =>
+          printedPlan(invocation, await appPlanArguments(graph.nodes.size === 0), [
+            '--name',
+            '<name>',
+          ]);
+        if (isAppSpace) {
+          adoptFirst = async () => noSignatureText(invocation, await appPlanArguments(true));
+        }
+        if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
+          firstPlan = await appPlan();
+        }
+        const signatureDiverged =
+          signature !== undefined &&
+          !isInSpaceHistory(signature.storageHash, { graph, headHash: space.headRef?.hash });
+
+        if (signatureDiverged) {
+          divergedSignature ??= { space: entry.space, signatureHash: signature.storageHash };
+          findings.push(
+            signatureNotInGraphFinding({
+              spaceId: entry.space,
+              owner: isAppSpace
+                ? { kind: 'application', emittedContractHash: space.headRef?.hash ?? contractHash }
+                : { kind: 'extension' },
+              signatureHash: signature.storageHash,
+              targetHash,
+              graph,
+              migrationsDir,
+              ledger: database.ledgersBySpace.get(entry.space),
+              invocation,
+              change: (await appPoliciesInForce())?.change,
+              targetRefName: isAppSpace ? activeRefName : undefined,
+            }),
+          );
+        }
+        const hasNoPath =
+          !signatureDiverged &&
+          originHash !== targetHash &&
+          !hasMigrationPath(graph, originHash, targetHash);
+        if (hasNoPath && noPath === undefined) {
+          noPath = {
+            signature,
+            targetHash,
+            migrationsLeftOut: unreadableFiles(aggregate).some(
+              (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
+            ),
+            target: isAppSpace
+              ? {
+                  kind: 'app',
+                  explicitTarget: to !== undefined,
+                  refName: activeRefName,
+                  plan: await appPlan(),
+                  listCommand: cliCommand(invocation, 'migration list'),
+                }
+              : { kind: 'extension', spaceId: entry.space },
+          };
+        }
+
+        const ledger = database.ledgersBySpace.get(entry.space) ?? [];
+        const targetInvariants =
+          isAppSpace && activeRefEntry !== undefined
+            ? activeRefEntry.invariants
+            : (space.headRef?.invariants ?? []);
+        const required = lackedInvariants(targetInvariants, signature);
+        const { annotations, unsatisfied } = deriveStatusOverlay({
+          graph,
+          targetHash,
+          originHash,
+          appliedMigrationHashes: appliedHashesFromLedger(ledger),
+          requiredInvariants: new Set(required),
+        });
+        if (isAppSpace) {
+          appDataRunsAgain = [...annotations].some(
+            ([hash, annotation]) =>
+              annotation.runsAgain === true &&
+              (graph.migrationByHash.get(hash)?.invariants ?? []).some((id) =>
+                requiredInvariants.includes(id),
+              ),
+          );
+        }
+        if (unsatisfied !== undefined && !isAppSpace) {
+          extensionFailure ??= errorExtensionNoInvariantPath({
+            spaceId: entry.space,
+            fromHash: originHash,
+            targetHash,
+            required,
+            unsatisfied,
+            command: 'db migrate',
+            invocation: {
+              ...invocation,
+              rerunArgs: rerunFlags({
+                to,
+                advanceRef: undefined,
+                noAdvanceRef: undefined,
+                permitPolicyChange: undefined,
+              }),
+            },
+          });
+        }
+        const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
+          ...plannedMigrationOf(migration),
+          refs: [...migration.refs],
+          ...ifDefined('status', statusForMigrationHash(migration.hash, annotations) ?? undefined),
+        }));
+        const pending = migrations.filter((migration) => migration.status === 'pending').length;
+        totalPending += pending;
+        if (isAppSpace) {
+          appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+        }
+
+        statusSpaces.push({
+          spaceId: entry.space,
+          origin: originKindOf(signature, signatureDiverged),
+          state: spaceStateOf({
+            signatureDiverged,
+            hasNoPath,
+            atTarget: originHash === targetHash,
+            pendingCount: pending,
+          }),
+          ...ifDefined('currentContract', signature?.storageHash),
+          targetContract: targetHash,
+          migrations,
+        });
+
+        if (graph.nodes.size === 0) {
+          emptySpaces.push(entry.space);
+          continue;
+        }
+        renderInputs.push({
+          spaceId: entry.space,
+          graph,
+          migrations: entry.migrations,
+          liveContractHash: contractHash,
+          refsByHash: listRefsByContractHash(space),
+          statusOverlayByHash: annotations,
+          colorize: true,
+          glyphMode,
+          styler,
+          palette: TONE_MIGRATION_GRAPH_PALETTE,
+          isAppSpace,
+          dbHash: originHash,
+        });
       }
 
-      const ledger = database.ledgersBySpace.get(entry.space) ?? [];
-      const annotations = deriveStatusEdgeAnnotations({
-        graph,
-        targetHash,
-        originHash,
-        appliedMigrationHashes: liveOrigin ? appliedHashesFromLedger(ledger) : new Set<string>(),
-        showAppliedOverlay: liveOrigin,
-      });
-      const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
-        ...migration,
-        status: statusForMigrationHash(migration.hash, annotations),
-      }));
-      totalPending += migrations.filter((migration) => migration.status === 'pending').length;
-
-      statusSpaces.push({
-        space: entry.space,
-        currentContract: currentContractOf(origin),
-        targetContract: targetHash,
-        migrations,
-      });
-
-      if (graph.nodes.size === 0) {
-        emptySpaces.push(entry.space);
-        continue;
-      }
-      renderInputs.push({
-        spaceId: entry.space,
-        graph,
-        migrations: entry.migrations,
-        liveContractHash: contractHash,
-        refsByHash: listRefsByContractHash(space),
-        statusOverlayByHash: annotations,
-        colorize: true,
-        glyphMode,
-        styler,
-        palette: TONE_MIGRATION_GRAPH_PALETTE,
-        isAppSpace,
-        ...(markerRead ? { dbHash: contractHashAtMarker(readMarker) } : {}),
-      });
-    }
-
-    const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
-    if (liveOrigin && requiredInvariants.length > 0) {
-      const held = new Set(appMarker?.invariants ?? []);
-      const missing = requiredInvariants.filter((id) => !held.has(id));
-      if (missing.length > 0) {
-        findings.push(missingInvariantsFinding({ missing, refName: activeRefName }));
+      if (requiredInvariants.length > 0) {
+        findings.push(
+          missingInvariantsFinding({
+            required: requiredInvariants,
+            refName: activeRefName,
+            runsAgain: appDataRunsAgain,
+            invocation,
+          }),
+        );
         if (activeRefHash !== undefined) {
           const unreachable = refuseMissingInvariantPath({
+            spaceId: aggregate.app.spaceId,
             graph: appGraph,
-            originHash: contractHashAtMarker(appMarker),
+            originHash: contractHashAtSignature(appSignature),
             targetHash: activeRefHash,
-            missing,
+            required: requiredInvariants,
             ...ifDefined('refName', activeRefName),
+            emittedHash: contractHash,
+            apply: dbMigrateTo(invocation, activeRefName),
+            invocation,
           });
           if (unreachable) {
             return notOk(normalizeError(unreachable));
           }
         }
       }
-    }
+      if (extensionFailure !== undefined) {
+        return notOk(normalizeError(extensionFailure));
+      }
 
-    const declaredPolicies = connects ? activeRefEntry?.policies : undefined;
-    const policiesToCompare = declaredPolicies === undefined ? undefined : appPoliciesInForce();
-    const differences: readonly DatabasePolicyDifference[] | undefined =
-      declaredPolicies === undefined || policiesToCompare === undefined
-        ? undefined
-        : databasePolicyDifferences(declaredPolicies, policiesToCompare);
+      const declaredPolicies = activeRefEntry?.policies;
+      const policiesToCompare =
+        declaredPolicies === undefined ? undefined : await appPoliciesInForce();
+      const differences: readonly DatabasePolicyDifference[] | undefined =
+        declaredPolicies === undefined || policiesToCompare === undefined
+          ? undefined
+          : databasePolicyDifferences(declaredPolicies, policiesToCompare);
 
-    const rendered = renderMigrationGraphSpaceTrees(renderInputs);
-    const treesBySpace = new Map(
-      renderInputs.map((input, index) => [input.spaceId, rendered[index] ?? '']),
-    );
-    const sections: readonly SpaceSection[] = scopedSpaces.map((entry) => {
-      const tree = treesBySpace.get(entry.space) ?? '';
-      return {
-        space: entry.space,
-        tree:
-          showSpaceHeadings && tree.length > 0 ? indentMigrationGraphTreeBlock(tree, '  ') : tree,
-        showHeading: showSpaceHeadings,
-      };
-    });
+      const rendered = renderMigrationGraphSpaceTrees(renderInputs);
+      const treesBySpace = new Map(
+        renderInputs.map((input, index) => [input.spaceId, rendered[index] ?? '']),
+      );
+      const sections: readonly SpaceSection[] = scopedSpaces.map((entry) => {
+        const tree = treesBySpace.get(entry.space) ?? '';
+        return {
+          space: entry.space,
+          tree:
+            showSpaceHeadings && tree.length > 0 ? indentMigrationGraphTreeBlock(tree, '  ') : tree,
+          showHeading: showSpaceHeadings,
+        };
+      });
 
-    const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
-    const pathSummary = everySpaceEmpty
-      ? 'No migrations found'
-      : noPath !== undefined
-        ? buildNoPathSummary(noPath)
-        : buildStatusHeadline({
-            pendingCount: totalPending,
-            targetHash: headlineTargetHash,
-            refName: activeRefName,
-            markerDiverged: divergedMarker !== undefined,
-            markerHash: divergedMarker?.markerHash,
-          });
+      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      if (adoptFirstText !== undefined) {
+        findings.push(signatureMissingFinding(adoptFirstText));
+      }
 
-    const summary =
-      differences !== undefined && differences.length > 0 && activeRefName !== undefined
-        ? `${pathSummary}; policies differ from ${activeRefName}`
-        : pathSummary;
+      const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
+      const pathSummary = everySpaceEmpty
+        ? firstPlanText(firstPlan)
+        : noPath !== undefined
+          ? buildNoPathSummary(noPath)
+          : buildStatusHeadline({
+              pendingCount: totalPending,
+              requiredInvariants,
+              targetHash: headlineTargetHash,
+              refName: activeRefName,
+              signatureDiverged: divergedSignature !== undefined,
+              signatureHash: divergedSignature?.signatureHash,
+              unsigned: adoptFirstText !== undefined,
+              invocation,
+            });
 
-    const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
-    const documentDiagnostics: StatusDiagnosticJson[] = findings.map((finding) => finding.document);
-    const document: MigrationStatusResult = {
-      ok: true,
-      spaces: statusSpaces,
-      summary,
-      diagnostics: documentDiagnostics,
-      ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
-    };
-    const alarming =
-      divergedMarker !== undefined ||
-      totalPending > 0 ||
-      noPath !== undefined ||
-      (differences !== undefined && differences.length > 0);
+      const summary =
+        differences !== undefined && differences.length > 0 && activeRefName !== undefined
+          ? `${pathSummary}; policies differ from ${activeRefName}`
+          : pathSummary;
 
-    return ok(
-      ctx.present(
-        { data: document, diagnostics },
-        statusPresentations({
-          document,
-          sections,
-          headline: { kind: 'summary', status: alarming ? 'warn' : 'ok', text: summary },
-          migrationsDir: displayPath(migrationsDir, ctx.cwd),
-          database:
-            connects && typeof dbConnection === 'string'
-              ? maskConnectionUrl(dbConnection)
-              : undefined,
-          ref: activeRefName,
-          differences: differences ?? [],
-          from: args.flags.from,
-          space: args.flags.space,
-          legend: args.flags.legend
-            ? renderMigrationGraphLegend({
-                colorize: true,
-                glyphMode,
-                styler,
-                palette: TONE_MIGRATION_GRAPH_PALETTE,
-              })
+      const policiesShown = await policiesToShow(database, databaseConfigLocation);
+      if (policiesShown?.kind === 'corrupt' && !reportedUnreadablePolicies) {
+        reportedUnreadablePolicies = true;
+        findings.push(policiesUnreadableFinding(policiesShown.error));
+      }
+
+      const diagnostics: readonly Diagnostic[] = findings;
+      const document: MigrationStatusOutput = {
+        spaces: statusSpaces,
+        ...ifDefined(
+          'policies',
+          policiesShown?.kind === 'read'
+            ? databasePoliciesOutputOf(policiesShown.policies)
             : undefined,
-        }),
-      ),
-    );
+        ),
+        ...ifDefined(
+          'policiesUnreadable',
+          policiesShown?.kind === 'unreadable'
+            ? {
+                code: policiesShown.code,
+                databaseConfigLocation: policiesShown.databaseConfigLocation,
+              }
+            : undefined,
+        ),
+        ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
+      };
+      const alarming =
+        divergedSignature !== undefined ||
+        totalPending > 0 ||
+        noPath !== undefined ||
+        (differences !== undefined && differences.length > 0);
+
+      return ok(
+        ctx.present(
+          { data: document, diagnostics },
+          statusPresentations({
+            document,
+            sections,
+            headline: { kind: 'summary', status: alarming ? 'warn' : 'ok', text: summary },
+            migrationsDir: displayPath(migrationsDir, ctx.cwd),
+            database:
+              typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
+            policies: policiesShown,
+            ref: activeRefName,
+            differences: differences ?? [],
+            space: args.flags.space,
+            legend: args.flags.legend
+              ? renderMigrationGraphLegend({
+                  colorize: true,
+                  glyphMode,
+                  styler,
+                  palette: TONE_MIGRATION_GRAPH_PALETTE,
+                })
+              : undefined,
+          }),
+        ),
+      );
+    } finally {
+      await database.close();
+    }
   },
 });

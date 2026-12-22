@@ -1,5 +1,5 @@
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { executeFormat } from '../../src/control-api/operations/format';
@@ -8,17 +8,29 @@ import type {
   executeRefListCommand,
   executeRefSetCommand,
 } from '../../src/control-api/operations/ref';
+import type {
+  executeRefPolicyDelete,
+  executeRefPolicySet,
+  executeRefPolicyShow,
+} from '../../src/control-api/operations/ref-policies';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createFormatCommand } from '../../src/orm/format';
 import { createRefDeleteCommand } from '../../src/orm/ref/delete';
 import { createRefListCommand } from '../../src/orm/ref/list';
+import { createRefPolicyDeleteCommand } from '../../src/orm/ref/policy/delete';
+import { createRefPolicySetCommand } from '../../src/orm/ref/policy/set';
+import { createRefPolicyShowCommand } from '../../src/orm/ref/policy/show';
 import { createRefSetCommand } from '../../src/orm/ref/set';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 
 const operations = {
   executeFormat: vi.fn<typeof executeFormat>(),
   executeRefDeleteCommand: vi.fn<typeof executeRefDeleteCommand>(),
   executeRefListCommand: vi.fn<typeof executeRefListCommand>(),
+  executeRefPolicyDelete: vi.fn<typeof executeRefPolicyDelete>(),
+  executeRefPolicySet: vi.fn<typeof executeRefPolicySet>(),
+  executeRefPolicyShow: vi.fn<typeof executeRefPolicyShow>(),
   executeRefSetCommand: vi.fn<typeof executeRefSetCommand>(),
 };
 
@@ -26,6 +38,9 @@ const commands: MountedTree = {
   'contract format': createFormatCommand(operations.executeFormat),
   'migration ref delete': createRefDeleteCommand(operations.executeRefDeleteCommand),
   'migration ref list': createRefListCommand(operations.executeRefListCommand),
+  'migration ref policy delete': createRefPolicyDeleteCommand(operations.executeRefPolicyDelete),
+  'migration ref policy set': createRefPolicySetCommand(operations.executeRefPolicySet),
+  'migration ref policy show': createRefPolicyShowCommand(operations.executeRefPolicyShow),
   'migration ref set': createRefSetCommand(operations.executeRefSetCommand),
 };
 
@@ -59,14 +74,6 @@ function harness() {
       adapter: { ...DESCRIPTOR, kind: 'adapter', id: 'pg' },
     },
   });
-}
-
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
 }
 
 /**
@@ -104,6 +111,21 @@ const CASES: readonly BoundaryCase[] = [
     command: 'ref list',
     argv: ['migration', 'ref', 'list'],
     operation: operations.executeRefListCommand,
+  },
+  {
+    command: 'ref policy delete',
+    argv: ['migration', 'ref', 'policy', 'delete', 'staging', 'change'],
+    operation: operations.executeRefPolicyDelete,
+  },
+  {
+    command: 'ref policy set',
+    argv: ['migration', 'ref', 'policy', 'set', 'staging', '--change', 'migrate'],
+    operation: operations.executeRefPolicySet,
+  },
+  {
+    command: 'ref policy show',
+    argv: ['migration', 'ref', 'policy', 'show', 'staging'],
+    operation: operations.executeRefPolicyShow,
   },
   {
     command: 'ref set',

@@ -1,10 +1,14 @@
-import postgresAdapterControl, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import postgresAdapterControl from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { type FieldStatementColumns, sqlTypeLookupsOf } from '@internal/family-sql/control';
 import type { DataType } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   SqlStorage,
   type SqlStorageInput,
@@ -12,15 +16,13 @@ import {
 } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
 import postgresTargetControl from '@internal/target-postgres/control';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { buildPostgresPlanDiff } from '@internal/target-postgres/diff-database-schema';
 import { coalesceSubtreeIssues, planIssues } from '@internal/target-postgres/issue-planner';
 import type { CreateTableCall } from '@internal/target-postgres/op-factory-call';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import { renderCallsToTypeScript } from '@internal/target-postgres/render-typescript';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -67,7 +69,7 @@ function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -79,7 +81,7 @@ const emptyRoot = new PostgresDatabaseSchemaNode({
   namespaces: {},
   roles: [],
   existingSchemas: ['public'],
-  pgVersion: 'unknown',
+  serverVersionNumber: undefined,
 });
 
 /**
@@ -97,7 +99,7 @@ function planAgainst(
     readonly statementColumns?: FieldStatementColumns;
   } = {},
 ) {
-  const { issues, expected } = buildPostgresPlanDiff({
+  const { issues, expected, ownedSchemas } = buildPostgresPlanDiff({
     contract,
     actualSchema: actual,
     frameworkComponents,
@@ -107,6 +109,7 @@ function planAgainst(
     issues: coalesced,
     startTree: actual,
     endTree: expected,
+    ownedSchemas,
     foreignKeyDropAuthority: () => 'allowed' as const,
     toContract: contract,
     fromContract: options.fromContract ?? null,
@@ -217,7 +220,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
     }
 
@@ -298,7 +301,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const result = planAgainst(toContract, actual, { statementColumns: backfillOf('email') });
@@ -351,7 +354,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
     }
 
@@ -480,7 +483,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
     }
 
@@ -537,10 +540,10 @@ describe('planIssues', () => {
               indexes: [
                 {
                   columns: ['body'],
-                  name: 'doc_body_bm25_idx',
+                  name: 'doc_body_custom_idx',
                   unique: false,
-                  type: 'bm25',
-                  options: { key_field: 'id' },
+                  type: 'custom_am',
+                  options: { key_column: 'id' },
                 },
               ],
               foreignKeys: [],
@@ -556,9 +559,9 @@ describe('planIssues', () => {
       expect(result.value.calls[0]).toMatchObject({
         factoryName: 'createIndex',
         tableName: 'doc',
-        indexName: 'doc_body_bm25_idx',
-        indexType: 'bm25',
-        options: { key_field: 'id' },
+        indexName: 'doc_body_custom_idx',
+        indexType: 'custom_am',
+        options: { key_column: 'id' },
       });
     });
 
@@ -639,7 +642,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const result = planAgainst(toContract, actual, { strategies: [] });
@@ -699,7 +702,7 @@ describe('planIssues', () => {
         },
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const result = planAgainst(toContract, actual, { statementColumns: backfillOf('status') });
@@ -744,7 +747,7 @@ describe('planIssues', () => {
         }),
         roots: {},
         domain: applicationDomainOf({ models: {} }),
-        capabilities: {},
+        requiredCapabilities: [],
         extensions: {},
         meta: {},
       };
@@ -795,7 +798,7 @@ describe('planIssues', () => {
         namespaces: {},
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const ops = await planWithNamespaceStitch(toContract, actual);
@@ -816,7 +819,7 @@ describe('planIssues', () => {
         namespaces: {},
         roles: [],
         existingSchemas: ['public'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const ops = await planWithNamespaceStitch(toContract, actual);
@@ -858,7 +861,7 @@ describe('planIssues', () => {
         }),
         roots: {},
         domain: applicationDomainOf({ models: {} }),
-        capabilities: {},
+        requiredCapabilities: [],
         extensions: {},
         meta: {},
       };
@@ -867,7 +870,7 @@ describe('planIssues', () => {
         namespaces: {},
         roles: [],
         existingSchemas: ['public', 'tenant_a', 'tenant_b'],
-        pgVersion: 'unknown',
+        serverVersionNumber: undefined,
       });
 
       const result = planAgainst(toContract, actual);

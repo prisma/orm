@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
@@ -249,6 +249,7 @@ describe('planFieldEventOperations', () => {
   describe('parameters of a data type the stack declares', () => {
     const numeric = sqlDataType('t/numeric', {
       params: type({ 'precision?': 'number', 'scale?': 'number' }),
+      paramKeys: { precision: 'optional', scale: 'optional' },
       read: (json) => json,
       texts: [
         { text: 'numeric', written: true, catalog: true },

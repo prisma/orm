@@ -65,12 +65,13 @@ afterEach(() => {
 });
 
 describe('CONSUMER_SCOPES', () => {
-  it('covers the consumer-shaped trees and no substrate suite', () => {
+  it('covers the consumer-shaped trees, the Better Auth adapter and no substrate suite', () => {
     assert.deepEqual(CONSUMER_SCOPES, [
       'examples',
       'apps',
       'test/e2e/framework',
       'test/integration/test/cli-journeys',
+      'packages/9-public/@prisma/orm-better-auth',
     ]);
   });
 });
@@ -172,6 +173,19 @@ describe('scanManifests', () => {
     assert.deepEqual(
       scanManifests(repo, 'examples').map((r) => `${r.field}:${r.package}`),
       ['dependencies:@internal/postgres', 'devDependencies:@internal/cli'],
+    );
+  });
+
+  it('reads internal packages from peerDependencies and optionalDependencies', () => {
+    manifest('examples/app/package.json', {
+      peerDependencies: { '@internal/sql-contract': '*', '@prisma/orm-framework': '8' },
+      optionalDependencies: { '@internal/postgres': 'workspace:*' },
+    });
+    commitAll('internal peer and optional packages');
+
+    assert.deepEqual(
+      scanManifests(repo, 'examples').map((r) => `${r.field}:${r.package}`),
+      ['peerDependencies:@internal/sql-contract', 'optionalDependencies:@internal/postgres'],
     );
   });
 
@@ -429,7 +443,7 @@ describe('findProseNames', () => {
 describe('prose scopes', () => {
   const guide = 'Import it from `@internal/postgres/runtime`.\n';
 
-  it('reads the skill, pending fragments and newer guides, and skips older guides and codemods', () => {
+  it('reads the skill, pending fragments, newer guides and every extension guide, and skips older application guides and codemods', () => {
     writeRepoFile('skills/prisma-8/references/runtime.md', guide);
     writeRepoFile('upgrade-instructions/pending/renamed/app/instructions.md', guide);
     writeRepoFile(
@@ -444,6 +458,10 @@ describe('prose scopes', () => {
       'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.23-to-8.0.0-rc.24/instructions.md',
       guide,
     );
+    writeRepoFile(
+      'skills/prisma-8/upgrading/extension/upgrades/0.9-to-0.10/instructions.md',
+      guide,
+    );
     commitAll('fixture');
 
     const result = runScript('--list');
@@ -454,6 +472,7 @@ describe('prose scopes', () => {
       .map((line) => line.trim().split(':')[0]);
     assert.deepEqual(listed.sort(), [
       'skills/prisma-8/references/runtime.md',
+      'skills/prisma-8/upgrading/extension/upgrades/0.9-to-0.10/instructions.md',
       'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.24-to-8.0.0-rc.25/instructions.md',
       'upgrade-instructions/pending/renamed/app/instructions.md',
     ]);

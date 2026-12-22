@@ -1,17 +1,21 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
+  ContractSignatureReadResult,
   PreparedStatementHandle,
   SqlDriver,
   SqlExecuteRequest,
+  SqlQueryable,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
 import { SelectAst as SelectAstCtor, TableSource } from '@internal/sql-relational-core/ast';
@@ -38,11 +42,11 @@ export const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('supabase-runtime-test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -199,7 +203,9 @@ export function createRecordingDriver(
   return driver;
 }
 
-function createStubAdapter() {
+type ReadSignature = (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
+
+function createStubAdapter(readSignature: ReadSignature = async () => ({ kind: 'absent' })) {
   const codec: Codec<string> = {
     id: 'pg/int4@1',
     toWire: (v: number) => v,
@@ -214,8 +220,8 @@ function createStubAdapter() {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      capabilities: [],
+      readSignature,
     },
     lower(ast: Parameters<SqlRuntimeAdapterInstance<'postgres'>['lower']>[0]) {
       const params = [...new Set(ast.collectParamRefs())].map((ref) =>
@@ -263,12 +269,16 @@ function createTestTargetDescriptor(): SqlRuntimeTargetDescriptor<'postgres'> {
   };
 }
 
-export function createTestSetup(options?: {
+export function createTestSetup<
+  Driver extends SqlDriver | RecordingDriver = RecordingDriver,
+>(options?: {
   middleware?: readonly SqlMiddleware[];
   affectedRows?: number;
+  driver?: Driver;
+  readSignature?: ReadSignature;
 }) {
-  const adapter = createStubAdapter();
-  const driver = createRecordingDriver(undefined, options?.affectedRows);
+  const adapter = createStubAdapter(options?.readSignature);
+  const driver = options?.driver ?? createRecordingDriver(undefined, options?.affectedRows);
   const targetDescriptor = createTestTargetDescriptor();
   const adapterDescriptor = createTestAdapterDescriptor(adapter);
 
@@ -296,7 +306,7 @@ export function createTestSetup(options?: {
     context,
     adapter: stackInstance.adapter,
     driver: driver as unknown as SqlDriver,
-    verifyMarker: false,
+    verifyContractSignature: options?.readSignature === undefined ? false : 'onFirstUse',
     middleware: options?.middleware ?? [],
     closeRefusal: undefined,
   };

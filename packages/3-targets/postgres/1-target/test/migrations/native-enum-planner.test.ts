@@ -10,9 +10,10 @@
  * is never dropped.
  */
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY, type MigrationOperationPolicy } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type {
+  MigrationOperationPolicy,
   SchemaEntityCoordinate,
   SchemaOwnership,
 } from '@internal/framework-components/control';
@@ -127,7 +128,7 @@ function makeContract(options: { readonly withEnum: boolean }): Contract<SqlStor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -190,7 +191,7 @@ function liveTree(options: {
     },
     roles: [],
     existingSchemas: ['sales'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -405,7 +406,7 @@ describe('member-value mismatch is a named unsupported diagnostic', () => {
     if (result.ok) return;
     expect(result.failure).toEqual([
       expect.objectContaining({
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: expect.stringMatching(/changed beyond appending new values/),
       }),
     ]);
@@ -440,7 +441,7 @@ describe('op building (typed DDL node)', () => {
 
   it('an unbound-namespace create builds a node with no schema so search_path resolves it', async () => {
     const { lowerer, received } = recordingLowerer();
-    await new CreateNativeEnumTypeCall('__unbound__', 'mood', ['happy']).toOp(lowerer);
+    await new CreateNativeEnumTypeCall('unbound', 'mood', ['happy']).toOp(lowerer);
     const node = received.find((n): n is PostgresCreateType => n instanceof PostgresCreateType);
     expect(node?.schema).toBeUndefined();
     expect(node?.name).toBe('mood');
@@ -579,7 +580,7 @@ describe('D2-F1: enum drop-safety resolves ownership by physical type name', () 
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -617,7 +618,7 @@ describe('D2-F1: enum drop-safety resolves ownership by physical type name', () 
       },
       roles: [],
       existingSchemas: ['public'],
-      pgVersion: 'unknown',
+      serverVersionNumber: undefined,
     });
   }
 

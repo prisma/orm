@@ -6,7 +6,7 @@ The framework CLI under `packages/1-framework/3-tooling/cli/` reads configuratio
 
 Two distinct kinds of feature live on family instances:
 
-- Mandatory features every supported family must expose (introspection, validate-contract, marker read/write, schema verification, signing). These are part of the base `ControlFamilyInstance<TFamilyId, TSchemaIR>` interface.
+- Mandatory features every supported family must expose (introspection, validate-contract, contract signature read/write, schema verification, signing). These are part of the base `ControlFamilyInstance<TFamilyId, TSchemaIR>` interface.
 - **Optional features** that some families implement and others don't, surfaced to specific CLI commands or subsystems. Examples that have accumulated in the framework so far:
   - **Schema view rendering** (`db schema` consumes a tree representation of the introspected schema). SQL and Mongo families implement it; a family without a sensible tree representation could legitimately omit it.
   - **PSL contract inference** (`prisma-next contract infer` writes a PSL file derived from a live database). Only SQL families implement it. Mongo could not implement it without a PSL-for-document model and there is no plan to provide one.
@@ -68,7 +68,7 @@ if (!view) {
 
 ## Design principles
 
-1. **The base interface stays minimal.** Every family must implement introspection, marker read/write, validate-contract, schema verification, and signing. Anything beyond that — schema view, PSL inference, operation preview, future view types — is opted into via a capability and is not part of the base contract.
+1. **The base interface stays minimal.** Every family must implement introspection, contract signature read/write, validate-contract, schema verification, and signing. Anything beyond that — schema view, PSL inference, operation preview, future view types — is opted into via a capability and is not part of the base contract.
 2. **Capabilities are independent.** Implementing one does not commit a family to implementing another. A family may implement zero, one, or many. The framework discovers participation per capability.
 3. **The predicate is the discovery mechanism.** The framework does not maintain a registry of which families implement which capability. It asks the family instance directly (via `hasFooCapable`) at the moment it needs the view, and falls back gracefully when absent.
 4. **Capability error wording references the capability, not the family.** Users see "the configured family does not support this", not "family X is not supported"; the latter conflates the cause (missing capability) with a particular family identifier and dates poorly when a capability gains a second or third implementer.
@@ -89,15 +89,18 @@ if (!view) {
 
 ## Pattern adoption status
 
-Three capabilities live on this pattern at the time of writing:
+Among the capabilities on this pattern are these:
 
 | Capability                  | Module                                     | Implementing families | Consumer command(s)                                       |
 |-----------------------------|--------------------------------------------|-----------------------|-----------------------------------------------------------|
 | `SchemaViewCapable`         | `framework-components/control-capabilities` | SQL, Mongo            | `db schema` (renders tree from `CoreSchemaView`)          |
-| `PslContractInferCapable`   | `framework-components/control-capabilities` | SQL                   | `contract infer` (writes `.prisma` from `PslDocumentAst`) |
+| `PslContractInferCapable`   | `framework-components/control-capabilities` | SQL                   | `contract infer` (writes `.prisma` from `PslDocumentAst`, with the `capabilities` block of the lists the config's contract source supplies) |
 | `OperationPreviewCapable`   | `framework-components/control-capabilities` | SQL, Mongo            | `migration plan`/`show`, `db init`/`update` (plan mode)   |
+| `ContractStoreCapable`      | `framework-components/control-capabilities` | SQL, where the adapter descriptor declares a contract store (PostgreSQL) | `ControlClient.readContract`; the `db.ledgerContracts` setting of `db init`, `db update`, `db migrate` |
 
-Each follows the five-step structure verbatim. New capabilities should follow the same template; deviations should be motivated and recorded.
+The first three follow the five-step structure verbatim. New capabilities should follow the same template; deviations should be motivated and recorded.
+
+`ContractStoreCapable` departs from it in five recorded ways ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)): it is the first capability that reads the database, taking a driver; whether a SQL family instance has it depends on the target's adapter descriptor, not only on the family; it is absent where unsupported, whereas the SQL family's PSL methods are present on every SQL target and throw; the client's `readContract` reports an absent capability as `{ kind: 'unsupported' }`, not `undefined`, because `undefined` from the family already means that nothing is stored under the hash; and the operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` reach `hasContractStore` themselves, through the operations' helper `contractStoringOf`, not through the client, so each applies the setting wherever it is called from.
 
 ## Worked example — adding a hypothetical "schema diagram" capability
 
@@ -149,4 +152,4 @@ Total touchpoints: one new file in `framework-components`, the capability declar
 
 ## Status
 
-Accepted. Pattern is in active use across three capabilities on `main`.
+Accepted. Pattern is in active use on `main`.

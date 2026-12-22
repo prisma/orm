@@ -3,6 +3,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   cleanupRefProjects,
   HASH_A,
@@ -24,9 +25,9 @@ describe('ref delete', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0, result: { ok: true, ref: 'staging', deleted: true } },
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration ref delete', run.envelope)).toEqual({
+      ref: { name: 'staging' },
     });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
@@ -104,10 +105,7 @@ describe('ref delete', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } });
   });
 
   it('refuses an invalid ref name', async () => {
@@ -118,9 +116,9 @@ describe('ref delete', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.INVALID_REF_NAME' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.INVALID_REF_NAME' },
     });
   });
 });

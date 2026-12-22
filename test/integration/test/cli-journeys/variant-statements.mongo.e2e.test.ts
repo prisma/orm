@@ -88,7 +88,7 @@ model Task {
 `;
 
 const TAKEN_VALUE_WHY =
-  "MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a value another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. Make the change as two changes to the contract, and apply the first, by a migration or by db update, before you make the second: first delete the variants, or move their values to discriminator values no variant uses; then change the values to their final ones.";
+  "MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a value another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. Make the change as two changes to the contract source. First, delete the variants, or move their values to discriminator values no variant uses; then run `prisma contract emit`; then apply that, by a migration or by db update. Second, change the values to their final ones; then run `prisma contract emit`; then apply that.";
 
 const DOCUMENTS: readonly Document[] = [
   { title: 'a', type: 'bug', severity: 'high' },
@@ -264,7 +264,7 @@ describe('Journeys (MongoDB): variant statements', {
     const after = await documents(dbName);
     await verifiedAndSettled(ctx, dbName, label, async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
     return after;
   }
@@ -545,7 +545,7 @@ describe('Journeys (MongoDB): variant statements', {
     expect(applied.exitCode, `V8.04: ${applied.stdout}\n${applied.stderr}`).toBe(0);
     await verifiedAndSettled(empty, 'mongo_v8_empty', 'V8', async () => {
       const further = await runDbUpdate(empty, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     const held = setup('mongo_v8_held');
@@ -567,7 +567,11 @@ describe('Journeys (MongoDB): variant statements', {
       code: 'MIGRATION.PRECHECK_FAILED',
       summary: expect.stringContaining('not fit the new validator'),
       text: expect.stringContaining('--backfill Task.type'),
-      advice: [expect.stringMatching(/^Plan it with `[^`]*migration plan --backfill Task\.type`/)],
+      advice: [
+        expect.stringMatching(
+          /^Plan it with `[^`]*migration plan (--from \S+ )?--backfill Task\.type`/,
+        ),
+      ],
       documents: [{ title: 'a' }],
     });
   });
@@ -665,7 +669,7 @@ describe('Journeys (MongoDB): variant statements', {
     expect(await documents('mongo_v11_update')).toEqual(BUGS);
     await verifiedAndSettled(updated, 'mongo_v11_update', 'V11.06', async () => {
       const further = await runDbUpdate(updated, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     const migrated = setup('mongo_v11_migrate');

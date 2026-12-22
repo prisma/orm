@@ -1,16 +1,24 @@
-import type { AnyExpression } from '@internal/sql-relational-core/ast';
-import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-core/expression';
+import { type AnyExpression, BinaryExpr } from '@internal/sql-relational-core/ast';
+import {
+  buildOperation,
+  isExpression,
+  returnsNullOnNullInput,
+  toExpr,
+} from '@internal/sql-relational-core/expression';
+import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import { assertDefined } from '@internal/utils/assertions';
 import { type } from 'arktype';
 import type { QueryOperationTypes } from '../types/operation-types';
 import {
   PG_BOOL_CODEC_ID,
   PG_FLOAT4_CODEC_ID,
+  PG_NUMERIC_CODEC_ID,
   PG_TEXT_CODEC_ID,
   PG_TSQUERY_CODEC_ID,
+  PG_UNBOUNDED_INT_CODEC_ID,
 } from './codec-ids';
 import { postgresError } from './errors';
-import { FullTextDocument } from './full-text-document';
+import { FullTextDocument, nullSourcesOf } from './full-text-document';
 import { FULL_TEXT_INDEX_TYPE, fullTextIndexOptions } from './full-text-index-definition';
 import {
   type FullTextHeadlineOptions,
@@ -164,18 +172,31 @@ function searchDocument(
   });
   const [self, ...rest] = weightGroups.flat().map((column): AnyExpression => toExpr(column));
   assertDefined(self, `${method}: a checked document has a first column`);
-  return { self, rest, template, language: languageLiteral(method, language) };
+  return {
+    self,
+    rest,
+    template,
+    language: languageLiteral(method, language),
+    nullSources: nullSourcesOf(weightGroups),
+  };
 }
 
 export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
+    add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
+    subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),
+    multiply: numericOperationEntry((self, other) => new BinaryExpr('multiply', self, other)),
+    divide: numericOperationEntry(
+      (self, other) => new BinaryExpr('divide', self, other),
+      (codecId) => (codecId === PG_UNBOUNDED_INT_CODEC_ID ? PG_NUMERIC_CODEC_ID : undefined),
+    ),
     ilike: {
       self: { traits: ['textual'] },
-      impl: (self, pattern) =>
+      impl: (self: unknown, pattern: unknown) =>
         buildOperation({
           method: 'ilike',
           args: [toExpr(self), toExpr(pattern, TEXT_REF)],
-          returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+          returns: returnsNullOnNullInput(PG_BOOL_CODEC_ID, [self, pattern]),
           lowering: { targetFamily: 'sql', template: '{{self}} ILIKE {{arg0}}' },
         }),
     },
@@ -186,7 +207,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         return buildOperation({
           method: 'fullTextMatches',
           args: [searched.self, toExpr(query, TSQUERY_REF), searched.language, ...searched.rest],
-          returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+          returns: returnsNullOnNullInput(PG_BOOL_CODEC_ID, [...searched.nullSources, query]),
           lowering: { targetFamily: 'sql', template: `${searched.template} @@ {{arg0}}` },
         });
       },
@@ -210,7 +231,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         return buildOperation({
           method: 'fullTextRank',
           args: [searched.self, toExpr(query, TSQUERY_REF), ...fixed, ...searched.rest],
-          returns: { codecId: PG_FLOAT4_CODEC_ID, nullable: false },
+          returns: returnsNullOnNullInput(PG_FLOAT4_CODEC_ID, [...searched.nullSources, query]),
           lowering: {
             targetFamily: 'sql',
             template: `${fn}(${searched.template}, {{arg0}}${normalization === undefined ? '' : ', {{arg2}}'})`,
@@ -220,7 +241,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     },
     fullTextHeadline: {
       self: { traits: ['textual'] },
-      impl: (self, query, options: FullTextHeadlineOptions = {}) => {
+      impl: (self: unknown, query: unknown, options: FullTextHeadlineOptions = {}) => {
         const headlineOptions = headlineOptionsLiteral('fullTextHeadline', options);
         const base = 'ts_headline({{arg1}}, {{self}}, {{arg0}}';
         return buildOperation({
@@ -231,7 +252,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
             languageLiteral('fullTextHeadline', languageOf(options)),
             ...(headlineOptions === undefined ? [] : [headlineOptions]),
           ],
-          returns: { codecId: PG_TEXT_CODEC_ID, nullable: false },
+          returns: returnsNullOnNullInput(PG_TEXT_CODEC_ID, [self, query]),
           lowering: {
             targetFamily: 'sql',
             template: `${base}${headlineOptions === undefined ? '' : ', {{arg2}}'})`,

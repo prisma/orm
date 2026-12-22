@@ -1,6 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { crossRef } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { MongoIndex } from '@internal/mongo-contract';
 
 function modelsOf(ir: Contract): Record<string, unknown> {

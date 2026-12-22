@@ -182,7 +182,7 @@ MigrationCLI.run(import.meta.url, M);
 
         // -----------------------------------------------------------
         // Step 4: re-apply after the second migration must again be
-        // a no-op. This exercises both that the marker advanced past
+        // a no-op. This exercises both that the signature advanced past
         // the second migration and that the data-transform op is
         // idempotency-skipped on re-run (its `check` returns 0 rows
         // because the previous apply backfilled all NULLs).

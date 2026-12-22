@@ -16,9 +16,10 @@ import {
   SelectAst,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { isExpression } from '@internal/sql-relational-core/expression';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
@@ -77,7 +78,7 @@ function toParamAssignments(
   const table = storageTableForContract(contract, namespaceId, tableName);
 
   for (const [column, value] of Object.entries(values)) {
-    if (!table.columns[column]) {
+    if (!Object.hasOwn(table.columns, column)) {
       throw ormError('ORM.COLUMN_UNKNOWN', `Unknown column "${column}" in table "${tableName}"`, {
         meta: { namespaceId, tableName, column },
       });
@@ -101,7 +102,7 @@ function normalizeInsertRows(
   readonly rows: ReadonlyArray<Record<string, ParamRef | DefaultValueExpr>>;
 } {
   if (rows.length === 0) {
-    throw new InternalError('normalizeInsertRows requires at least one row');
+    throw new InvariantError('normalizeInsertRows requires at least one row');
   }
 
   const orderedColumns: string[] = [];
@@ -127,7 +128,7 @@ function normalizeInsertRows(
     const normalizedRow: Record<string, ParamRef | DefaultValueExpr> = {};
     for (const column of orderedColumns) {
       if (Object.hasOwn(row, column)) {
-        if (!table.columns[column]) {
+        if (!Object.hasOwn(table.columns, column)) {
           throw ormError(
             'ORM.COLUMN_UNKNOWN',
             `Unknown column "${column}" in table "${tableName}"`,
@@ -339,7 +340,13 @@ export function updateAst(
   const { root } = tables;
   const { namespaceId, tableName } = root.storage;
   const { assignments } = toParamAssignments(contract, namespaceId, tableName, setValues);
-  return UpdateAst.table(root.tableSource(contract)).withSet(assignments).withWhere(where);
+  const set = Object.fromEntries(
+    Object.entries(assignments).map(([column, param]): [string, AnyExpression] => {
+      const value = setValues[column];
+      return [column, isExpression(value) ? value.buildAst() : param];
+    }),
+  );
+  return UpdateAst.table(root.tableSource(contract)).withSet(set).withWhere(where);
 }
 
 export function deleteAst(

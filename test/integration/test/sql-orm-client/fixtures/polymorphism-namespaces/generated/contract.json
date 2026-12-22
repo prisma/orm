@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
     "a.tasks": {
       "model": "Task",
@@ -567,6 +567,11 @@
             "tasks": {
               "checks": [
                 {
+                  "expression": "\"type\" NOT IN ('bug') OR \"severity\" IS NOT NULL",
+                  "name": "tasks_severity_required_0acaa756",
+                  "prefix": "tasks_severity_required"
+                },
+                {
                   "expression": "\"type\" IN ('b-epic', 'bug', 'c-epic', 'chore', 'feature')",
                   "name": "tasks_type_check_fb4446ef",
                   "prefix": "tasks_type_check"
@@ -665,6 +670,11 @@
           "table": {
             "docs": {
               "checks": [
+                {
+                  "expression": "\"kind\" NOT IN ('memo') OR \"body\" IS NOT NULL",
+                  "name": "docs_body_required_540ebd08",
+                  "prefix": "docs_body_required"
+                },
                 {
                   "expression": "\"kind\" IN ('memo')",
                   "name": "docs_kind_check_97646eca",
@@ -863,6 +873,11 @@
             "docs": {
               "checks": [
                 {
+                  "expression": "\"kind\" NOT IN ('note') OR \"body\" IS NOT NULL",
+                  "name": "docs_body_required_c6dccf8a",
+                  "prefix": "docs_body_required"
+                },
+                {
                   "expression": "\"kind\" IN ('note')",
                   "name": "docs_kind_check_144bbad4",
                   "prefix": "docs_kind_check"
@@ -964,39 +979,33 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b4c46998d16621f5bfb704da34f41ffc3a24a4029fb2c0ef7d2c10f9878597cc"
+    "storageHash": "04537b9c77a880ceb3680d1284b82776acf2ac3684f8fd495a6d587c02223500"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
-      "forShare": true,
-      "forUpdate": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "lateral": true,
-      "lockNowait": true,
-      "lockOf": true,
-      "lockSkipLocked": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.rightJoin",
+    "db.scalarList"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

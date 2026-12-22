@@ -1,9 +1,5 @@
-import type { Contract } from '@internal/contract/types';
-import {
-  freezeNode,
-  hydrateNamespaceEntities,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
 import {
   SqlNamespaceBase,
@@ -109,7 +105,12 @@ export class PostgresSchema extends SqlNamespaceBase {
           !Object.hasOwn(rekeyed, physicalName),
           `PostgresSchema "${input.id}": two native_enum entities resolve to the same physical type name "${physicalName}". Give them distinct @@map type names.`,
         );
-        rekeyed[physicalName] = entity;
+        Object.defineProperty(rekeyed, physicalName, {
+          value: entity,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       dispatched['native_enum'] = Object.freeze(rekeyed);
     }

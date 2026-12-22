@@ -11,6 +11,8 @@ export const contractBuilderModule = `${moduleBase}/contract-builder`;
 
 export const migrationModule = `${moduleBase}/migration`;
 
+export const configModule = `${moduleBase}/config`;
+
 export const mariadbTarget: typeof mariadb = restateTypeDeclarations(mariadb, contractTypesModule);
 export const mariadbControlAdapter: typeof mariadbAdapter = restateTypeDeclarations(
   mariadbAdapter,

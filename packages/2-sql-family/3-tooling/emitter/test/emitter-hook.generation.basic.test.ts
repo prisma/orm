@@ -1,12 +1,11 @@
-import type { ExecutionHashBase } from '@internal/contract/types';
+import { type ExecutionHashBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import type {
   ControlAdapterDescriptor,
   ControlExtensionDescriptor,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { extractCodecTypeImports } from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';
@@ -27,7 +26,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -66,7 +65,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -114,7 +113,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -139,9 +138,7 @@ describe('sql-target-family-hook', () => {
         },
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-      expect(types).not.toContain('"__@internal/sql-contract/codecTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/operationTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/typeMaps@__"');
+      expect(types).not.toContain('__prismaSqlTypeMaps__');
     });
   });
 
@@ -150,7 +147,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -430,6 +427,75 @@ describe('sql-target-family-hook', () => {
     );
   });
 
+  it('generates contract types with an ordered index column as an object literal type', () => {
+    const ir = createContract({
+      targetFamily: 'sql',
+      target: 'test-db',
+      storage: {
+        tables: {
+          user: {
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              email: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+              score: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            uniques: [],
+            indexes: [
+              {
+                columns: ['email', { name: 'score', direction: 'desc', nulls: 'last' }],
+                name: 'idx_email_score',
+                unique: false,
+              },
+            ],
+            foreignKeys: [],
+          },
+        },
+      },
+    });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
+    expect(types).toContain(
+      'indexes: readonly [{ readonly name: "idx_email_score"; readonly columns: readonly ["email", { readonly name: "score"; readonly direction: "desc"; readonly nulls: "last" }]; readonly unique: false }]',
+    );
+  });
+
+  it('writes only the ordering keys an index column states', () => {
+    const ir = createContract({
+      targetFamily: 'sql',
+      target: 'test-db',
+      storage: {
+        tables: {
+          user: {
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              email: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+              score: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            uniques: [],
+            indexes: [
+              {
+                columns: [
+                  { name: 'email', nulls: 'first' },
+                  { name: 'score', direction: 'desc' },
+                ],
+                name: 'idx_email_score',
+                unique: false,
+              },
+            ],
+            foreignKeys: [],
+          },
+        },
+      },
+    });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
+    expect(types).toContain(
+      'readonly columns: readonly [{ readonly name: "email"; readonly nulls: "first" }, { readonly name: "score"; readonly direction: "desc" }]',
+    );
+  });
+
   it('generates contract types with foreignKeys in storage', () => {
     const ir = createContract({
       targetFamily: 'sql',
@@ -549,7 +615,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -596,7 +662,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -637,7 +703,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'nonexistent',
             fields: {
               id: { column: 'id' },
@@ -698,7 +764,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -743,7 +809,7 @@ describe('sql-target-family-hook', () => {
       models: {
         Embedding: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'embedding',
             fields: {
               vector: { column: 'vector' },
@@ -815,6 +881,20 @@ describe('sql-target-family-hook', () => {
     expect(types).not.toContain('export type QueryOperationTypes = TestQueryOps & Other');
   });
 
+  it('joins the query operations of several packages as a union, one record for each package', () => {
+    const ir = createContract({ storage: { tables: {} } });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE, {
+      queryOperationTypeImports: [
+        { package: '@test/target', named: 'QueryOperationTypes', alias: 'TargetOps' },
+        { package: '@test/extension', named: 'QueryOperationTypes', alias: 'ExtensionOps' },
+      ],
+    });
+    expect(types).toContain(
+      'export type QueryOperationTypes = TargetOps<CodecTypes> | ExtensionOps<CodecTypes>;',
+    );
+  });
+
   it('generates contract types with extension-owned index config in storage', () => {
     const ir = createContract({
       targetFamily: 'sql',
@@ -831,7 +911,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 name: 'search_idx',
                 options: {
                   keyField: 'id',
@@ -852,7 +932,7 @@ describe('sql-target-family-hook', () => {
     });
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-    expect(types).toContain('readonly type: "bm25"');
+    expect(types).toContain('readonly type: "custom_am"');
     expect(types).toContain('readonly keyField: "id"');
     expect(types).toContain('readonly name: "search_idx"');
     expect(types).toContain('readonly column: "description"');
@@ -876,7 +956,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   fields: [
@@ -916,7 +996,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   'min-token-size': 2,
@@ -940,7 +1020,7 @@ describe('sql-target-family-hook', () => {
       models: {
         Tag: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'tags',
             fields: { id: { column: 'id' }, name: { column: 'name' } },
           },
@@ -1010,7 +1090,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -1054,10 +1134,10 @@ describe('sql-target-family-hook', () => {
       expect(types).not.toMatch(/export type Address =/);
       // The shared field type generic types each value object from the descriptor it reads.
       expect(types).toContain(
-        'export type AddressOutput = ValueObjectOutputTypes["__unbound__"]["Address"];',
+        'export type AddressOutput = ValueObjectOutputTypes["unbound"]["Address"];',
       );
       expect(types).toContain(
-        'export type AddressInput = ValueObjectInputTypes["__unbound__"]["Address"];',
+        'export type AddressInput = ValueObjectInputTypes["unbound"]["Address"];',
       );
     });
 
@@ -1088,7 +1168,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: {
                 id: { column: 'id' },
@@ -1103,7 +1183,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -1140,7 +1220,7 @@ describe('sql-target-family-hook', () => {
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
+        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
       );
     });
 
@@ -1149,7 +1229,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: {
                 id: { column: 'id' },
@@ -1163,7 +1243,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -1201,7 +1281,7 @@ describe('sql-target-family-hook', () => {
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly addresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
+        'readonly addresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -1220,7 +1300,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'NavItem',
                 },
@@ -1235,7 +1315,7 @@ describe('sql-target-family-hook', () => {
       expect(types).toContain('export type NavItemOutput =');
       expect(types).toContain('export type NavItemInput =');
       expect(types).toContain(
-        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
+        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -1259,7 +1339,7 @@ describe('sql-target-family-hook', () => {
                 valueSet: {
                   plane: 'storage',
                   entityKind: 'valueSet',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityName: 'Kind',
                 },
               },
@@ -1268,8 +1348,8 @@ describe('sql-target-family-hook', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {},
                 valueSet: { Kind: { kind: 'valueSet', values: ['home', 'work'] } },
@@ -1288,7 +1368,7 @@ describe('sql-target-family-hook', () => {
         identityCodecLookup,
       );
       expect(types).toContain(
-        'type FieldTypeOverrides = { readonly __unbound__: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
+        'type FieldTypeOverrides = { readonly unbound: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
       );
     });
 
@@ -1308,7 +1388,7 @@ describe('sql-target-family-hook', () => {
         'readonly zip: { readonly nullable: true; readonly type: { readonly kind: "scalar"; readonly codecId: "pg/text@1" } }',
       );
       expect(types).toContain(
-        'export type AddressOutput = ValueObjectOutputTypes["__unbound__"]["Address"];',
+        'export type AddressOutput = ValueObjectOutputTypes["unbound"]["Address"];',
       );
     });
   });

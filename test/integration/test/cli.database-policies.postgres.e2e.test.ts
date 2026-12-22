@@ -1,6 +1,6 @@
 /**
  * Database policies on PostgreSQL alone: a database that changes only through migrations, whose
- * marker is outside the migration graph, is told to author migrations rather than run `db update`.
+ * signature is outside the migration graph, is told to author migrations rather than run `db update`.
  */
 
 import { readFileSync, rmSync } from 'node:fs';
@@ -12,9 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import { errorOf, MIGRATE_ONLY_DECLARED } from './utils/database-policies-journey';
 import {
+  engineDiagnostics,
   getLatestMigrationDir,
   type JourneyContext,
-  parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
   runMigrate,
@@ -33,7 +33,7 @@ function migrationTo(ctx: JourneyContext, dirName: string): string {
 withTempDir(({ createTempDir }) => {
   describe('database policies (PostgreSQL only)', () => {
     it(
-      'gives only the migrations recovery for a marker outside the graph on a migrations-only database',
+      'gives only the migrations recovery for a signature outside the graph on a migrations-only database',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
@@ -46,14 +46,19 @@ withTempDir(({ createTempDir }) => {
           expect((await runContractEmit(ctx)).exitCode).toBe(0);
           expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-name'])).exitCode).toBe(0);
           const deleted = getLatestMigrationDir(ctx)!;
-          const markerHash = migrationTo(ctx, deleted);
-          expect((await runMigrate(ctx)).exitCode).toBe(0);
+          const signatureHash = migrationTo(ctx, deleted);
+          expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
           await writeRef(join(ctx.testDir, 'migrations', 'app', 'refs'), 'production', {
-            hash: markerHash,
+            hash: signatureHash,
             invariants: [],
             policies: MIGRATE_ONLY_DECLARED,
           });
-          const recorded = await runMigrate(ctx, ['--to', 'production', '--permit-policy-change']);
+          const recorded = await runMigrate(ctx, [
+            '--to',
+            'production',
+            '--permit-policy-change',
+            '--no-advance-ref',
+          ]);
           expect(recorded.exitCode, `${recorded.stdout}\n${recorded.stderr}`).toBe(0);
 
           rmSync(join(ctx.testDir, 'migrations', 'app', deleted), { recursive: true, force: true });
@@ -68,39 +73,33 @@ withTempDir(({ createTempDir }) => {
 
           const recovery = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
-            code: 'MIGRATION.MARKER_MISMATCH',
+            code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             severity: 'error',
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.MARKER_MISMATCH',
+              'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             summary: 'The database is at a contract that is not in the migration graph',
-            why: `The database's marker names ${markerHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+            why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
             nextActions: [{ kind: 'user-choice', label: recovery }],
             meta: {
               spaceId: 'app',
-              markerHash,
+              signature: { storageHash: signatureHash },
               targetHash,
               change: ['migrate'],
               lastGraphHash: initialHash,
               missingMigrations: [deleted],
             },
           });
-          expect(parseJsonOutput(status)).toMatchObject({
-            diagnostics: [
-              {
-                code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
-                hints: [
-                  "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
-                ],
-              },
-            ],
-          });
+          const { summary, why, nextActions, meta } = errorOf(drift);
+          expect(engineDiagnostics(status)).toMatchObject([
+            { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', summary, why, nextActions, meta },
+          ]);
         });
       },
       timeouts.spinUpPpgDev,
     );
 
     it(
-      'reports a marker outside the graph before a mismatching ref, through db migrate and the control API alike',
+      'reports a signature outside the graph before a mismatching ref, through db migrate and the control API alike',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
@@ -111,7 +110,7 @@ withTempDir(({ createTempDir }) => {
           expect((await runContractEmit(ctx)).exitCode).toBe(0);
           expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-name'])).exitCode).toBe(0);
           const deleted = getLatestMigrationDir(ctx)!;
-          expect((await runMigrate(ctx)).exitCode).toBe(0);
+          expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
           rmSync(join(ctx.testDir, 'migrations', 'app', deleted), { recursive: true, force: true });
           swapContract(ctx, 'contract-phone');
           expect((await runContractEmit(ctx)).exitCode).toBe(0);
@@ -141,8 +140,8 @@ withTempDir(({ createTempDir }) => {
             cli: errorOf(throughCli)['code'],
             controlApi: throughControlApi.ok ? undefined : throughControlApi.failure.code,
           }).toEqual({
-            cli: 'MIGRATION.MARKER_MISMATCH',
-            controlApi: 'MIGRATION.MARKER_MISMATCH',
+            cli: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+            controlApi: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           });
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: expect.stringMatching(/ db update --to production --dry-run($| )/) },

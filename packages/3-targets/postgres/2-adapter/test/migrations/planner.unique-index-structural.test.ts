@@ -18,17 +18,19 @@ import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
  *   an index by its structural options, so name-only differences emit nothing.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
 import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID } from '@internal/framework-components/control';
+import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -95,7 +97,7 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
           },
         }),
       },
-      pgVersion: '',
+      serverVersionNumber: undefined,
       roles: [],
       existingSchemas: [],
     });
@@ -163,7 +165,9 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
 
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') throw new Error('expected planner failure');
-    expect(result.conflicts).toEqual([expect.objectContaining({ kind: 'indexIncompatible' })]);
+    expect(result.conflicts).toEqual([
+      expect.objectContaining({ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED' }),
+    ]);
   });
 
   it('contract @@index against a live unique constraint creates the index and suppresses the constraint drop', async () => {
@@ -239,7 +243,7 @@ function createTestContract(tables: Record<string, StorageTableInput> = {}): Con
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

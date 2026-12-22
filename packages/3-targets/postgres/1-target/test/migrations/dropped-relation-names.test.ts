@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { droppedRelationNames } from '../../src/core/migrations/dropped-relation-names';
 import {
@@ -55,7 +55,7 @@ const schema = new PostgresDatabaseSchemaNode({
   },
   roles: [],
   existingSchemas: ['public'],
-  pgVersion: 'unknown',
+  serverVersionNumber: undefined,
 });
 
 const ddlSchemaOf = (name: string) => (name === UNBOUND_NAMESPACE_ID ? 'public' : name);

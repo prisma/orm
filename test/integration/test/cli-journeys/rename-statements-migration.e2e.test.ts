@@ -43,7 +43,7 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly statement: object;
   readonly operationIndexes: readonly number[];
 }
 
@@ -105,9 +105,26 @@ function expectAppliedStatements(
   label: string,
 ): void {
   expect(
-    applied.map((entry) => entry.description),
+    applied.map(({ statement }) => ({ statement })),
     `${label}: both statements applied, in order`,
-  ).toEqual(['rename model "Profile" to "User"', 'rename field "User.name" to "User.fullName"']);
+  ).toMatchObject([
+    {
+      statement: {
+        kind: 'rename',
+        entity: 'model',
+        fromCoordinate: { model: 'Profile' },
+        toCoordinate: { model: 'User' },
+      },
+    },
+    {
+      statement: {
+        kind: 'rename',
+        entity: 'field',
+        fromCoordinate: { model: 'Profile', field: 'name' },
+        toCoordinate: { model: 'User', field: 'fullName' },
+      },
+    },
+  ]);
   expect(
     applied.map((entry) => entry.operationIndexes.length),
     `${label}: the model rename and the field rename with their companions`,
@@ -138,7 +155,7 @@ async function expectRenamedState(
        (SELECT array_agg(attname::text ORDER BY attname) FROM pg_attribute
          WHERE attrelid = '"public"."User"'::regclass AND attnum > 0 AND NOT attisdropped) AS columns,
        (SELECT array_agg(conname::text || ':' || contype::text ORDER BY conname) FROM pg_constraint
-         WHERE conrelid = '"public"."User"'::regclass) AS constraints,
+         WHERE conrelid = '"public"."User"'::regclass AND contype <> 'n') AS constraints,
        (SELECT array_agg(indexname::text ORDER BY indexname) FROM pg_indexes
          WHERE schemaname = 'public' AND tablename = 'User') AS indexes,
        (SELECT array_agg(policyname::text) FROM pg_policies
@@ -205,11 +222,11 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(plan.exitCode, `S1.05: plan with statements: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
-          ok: boolean;
+          noOp: boolean;
           operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(plan);
-        expect(planned.ok, 'S1.05: plan succeeds').toBe(true);
+        expect(planned.noOp, 'S1.05: plan writes a migration').toBe(false);
         expectOnlyRenames(planned.operations, 'S1.05');
         expectAppliedStatements(planned.appliedStatements, planned.operations, 'S1.05');
 
@@ -264,26 +281,26 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, [...RENAMES, '--json']);
         expect(update.exitCode, `S2.04: db update with statements: ${update.stderr}`).toBe(0);
         const updated = parseJsonOutput<{
-          ok: boolean;
-          plan: { operations: readonly PlannedOperation[]; destination: { storageHash: string } };
+          mode: string;
+          to: string;
+          operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
-        expect(updated.ok, 'S2.04: db update succeeds without consent').toBe(true);
-        expectOnlyRenames(updated.plan.operations, 'S2.04');
-        expectAppliedStatements(updated.appliedStatements, updated.plan.operations, 'S2.04');
+        expect(updated.mode, 'S2.04: db update applies without consent').toBe('apply');
+        expectOnlyRenames(updated.operations, 'S2.04');
+        expectAppliedStatements(updated.appliedStatements, updated.operations, 'S2.04');
         await expectRenamedState(ctx, db.connectionString, 'S2.05');
 
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S2.06: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan
-            .operations,
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
           'S2.06: db update without statements plans nothing against the live database',
         ).toEqual([]);
 
-        const markerHash = updated.plan.destination.storageHash;
+        const signatureHash = updated.to;
         expect(
-          existsSync(join(ctx.testDir, 'migrations', 'snapshots', markerHash, 'contract.json')),
+          existsSync(join(ctx.testDir, 'migrations', 'snapshots', signatureHash, 'contract.json')),
           'S2.07: db update stored the snapshot of the contract it applied',
         ).toBe(true);
         const again = await runDbUpdate(ctx, [...RENAMES, '--json']);
@@ -343,7 +360,7 @@ withTempDir(({ createTempDir }) => {
         expect(
           originError?.nextActions?.map((action) => action.label).join('\n'),
           'S3.04: advises --advance-ref on the earlier run',
-        ).toContain('--advance-ref <name>');
+        ).toContain('--advance-ref db');
 
         rmSync(join(ctx.testDir, 'migrations'), { recursive: true, force: true });
         await emitContract(ctx, 'contract-rename-statements-from', 'S3.05');

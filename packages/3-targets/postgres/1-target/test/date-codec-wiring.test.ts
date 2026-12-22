@@ -3,10 +3,15 @@ import { postgresAggregateDescriptors } from '../src/core/aggregates';
 import { postgresAuthoringTypes } from '../src/core/authoring';
 import { codecDescriptorMap } from '../src/core/codec-type-map';
 import { codecDescriptors } from '../src/core/codecs';
+import * as dateCodecs from '../src/core/date-codecs';
+import * as intervalStringCodec from '../src/core/interval-string-codec';
+import { postgresCodecRegistry } from '../src/core/registry';
 import * as codecIds from '../src/exports/codec-ids';
-import * as codecs from '../src/exports/codecs';
+import * as publishedCodecs from '../src/exports/codecs';
 
 const codecId = 'pg/timestamptz-date@1';
+
+const codecs = { ...publishedCodecs, ...dateCodecs, ...intervalStringCodec };
 
 describe('Postgres Date codec wiring', () => {
   it('exports and registers the Date descriptor without claiming native inference', () => {
@@ -14,7 +19,7 @@ describe('Postgres Date codec wiring', () => {
     expect(codecs).toHaveProperty('PgTimestamptzDateCodec');
     expect(codecs).toHaveProperty('PgTimestamptzDateDescriptor');
     expect(codecs).toHaveProperty('pgTimestamptzDateColumn');
-    const descriptor = codecs.postgresCodecRegistry.descriptorFor(codecId);
+    const descriptor = postgresCodecRegistry.descriptorFor(codecId);
     expect(descriptor).toBeDefined();
     expect(codecs).toHaveProperty('pgTimestamptzDateDescriptor', descriptor);
     expect(codecDescriptorMap).toHaveProperty('timestamptz-date', descriptor);

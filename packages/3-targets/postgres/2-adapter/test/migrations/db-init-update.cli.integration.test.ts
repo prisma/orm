@@ -1,15 +1,23 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import { executeDbInit, executeDbUpdate } from '@internal/cli/test';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
-import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type MigrationPlanOperation,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -37,7 +45,7 @@ const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: fa
  *
  * Locks the CLI-level half of:
  * - rollback — a failure in any space rolls back every space's
- *   writes and preserves pre-execution markers.
+ *   writes and preserves pre-execution signatures.
  * - AM9 (atomic init across spaces).
  * - AM10 (only the bumped extension advances on a follow-up update).
  *
@@ -51,6 +59,7 @@ const EXT_BASELINE_DIR = '20260101T0000_create_helper';
 // Stable 64-hex-char storage hashes: the contract-snapshot store keys its
 // on-disk directory by `storageHashHex(storage.storageHash)`, which requires
 // a well-formed 64-hex value.
+const serializer = new PostgresContractSerializer();
 const EXT_STORAGE_HASH_V1 = '3'.repeat(64);
 const EXT_STORAGE_HASH_V2 = '4'.repeat(64);
 
@@ -87,7 +96,7 @@ function buildExtensionContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -181,7 +190,7 @@ async function writeExtensionContractSpaceArtifacts(args: {
   await mkdir(migrationsDir, { recursive: true });
 
   await emitContractSpaceArtifacts(migrationsDir, EXT_SPACE_ID, {
-    contract: args.contract,
+    contract: serializer.serializeContract(args.contract),
     contractDts: '// placeholder\nexport {};\n',
     headRef: { hash: args.headHash, invariants: [...args.invariants] },
   });
@@ -214,7 +223,7 @@ function buildExtensionPack(args: {
     targetId: 'postgres',
     version: '0.0.0-test',
     contractSpace: {
-      contractJson: args.contractJson,
+      contractJson: serializer.serializeContract(args.contractJson),
       migrations: [],
       headRef: { hash: args.headHash, invariants: [] },
     },
@@ -243,11 +252,8 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   }, testTimeout);
 
   async function freshDriver(): Promise<PostgresControlDriver> {
-    if (driver) {
-      await resetDatabase(driver);
-      return driver;
-    }
-    driver = await createDriver(database.connectionString);
+    driver ??= await createDriver(database.connectionString);
+    await resetDatabase(driver);
     return driver;
   }
 
@@ -284,6 +290,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         contract: appContract,
         mode: 'apply',
         migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
         frameworkComponents: [...frameworkComponents],
         migrationsDir,
         targetId: 'postgres',
@@ -300,14 +307,16 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(result.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.map((r) => r.space).sort()).toEqual(['app', EXT_SPACE_ID].sort());
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.map((r) => r.space).sort()).toEqual(
+        [PRISMA_CONTRACT_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
+      );
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV1.storage.storageHash,
       );
 
@@ -339,6 +348,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         contract: appContract,
         mode: 'apply',
         migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
         frameworkComponents: [...frameworkComponents],
         migrationsDir: baseline.migrationsDir,
         targetId: 'postgres',
@@ -353,9 +363,9 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
 
       // Bump extension to v2: emit the v2 head ref and a follow-on
       // migration package. The graph now has two edges (null→v1, v1→v2);
-      // the marker is at v1 so only the second edge walks.
+      // the signature is at v1 so only the second edge walks.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
-        contract: extContractV2,
+        contract: serializer.serializeContract(extContractV2),
         contractDts: '// placeholder\nexport {};\n',
         headRef: { hash: extContractV2.storage.storageHash, invariants: [] },
       });
@@ -387,6 +397,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         contract: appContract,
         mode: 'apply',
         migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
         frameworkComponents: [...frameworkComponents],
         migrationsDir: baseline.migrationsDir,
         targetId: 'postgres',
@@ -405,13 +416,13 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(updateResult.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV2.storage.storageHash,
       );
 
@@ -424,7 +435,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   );
 
   it(
-    'rolls back ALL spaces and preserves pre-execution markers when any space fails (locks AM4-rollback)',
+    'rolls back ALL spaces and preserves pre-execution signatures when any space fails (locks AM4-rollback)',
     async () => {
       const drv = await freshDriver();
       const tmp = await freshTmpDir('rollback');
@@ -438,6 +449,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         contract: appContract,
         mode: 'apply',
         migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
         frameworkComponents: [...frameworkComponents],
         migrationsDir: baseline.migrationsDir,
         targetId: 'postgres',
@@ -450,15 +462,15 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       });
       expect(initResult.ok).toBe(true);
 
-      const markersBefore = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signaturesBefore = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      const appHashBefore = markersBefore.rows.find((r) => r.space === 'app')!.core_hash;
-      const extHashBefore = markersBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
+      const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
+      const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
 
       // Bump extension to v2 with a failing op.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
-        contract: extContractV2,
+        contract: serializer.serializeContract(extContractV2),
         contractDts: '// placeholder\nexport {};\n',
         headRef: { hash: extContractV2.storage.storageHash, invariants: [] },
       });
@@ -490,6 +502,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         contract: appContract,
         mode: 'apply',
         migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
         frameworkComponents: [...frameworkComponents],
         migrationsDir: baseline.migrationsDir,
         targetId: 'postgres',
@@ -507,13 +520,107 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       expect(updateResult.failure.code).toBe('MIGRATION.EXECUTION_FAILED');
       expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
-      const markersAfter = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signaturesAfter = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markersAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
-      expect(markersAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
+      expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extHashBefore,
       );
+    },
+    testTimeout,
+  );
+
+  it.each([
+    { ledgerContracts: false, stored: [] },
+    {
+      ledgerContracts: undefined,
+      stored: [
+        appContract.storage.storageHash,
+        extContractV1.storage.storageHash,
+        extContractV2.storage.storageHash,
+      ].sort(),
+    },
+  ])(
+    'db init and db update with ledgerContracts: $ledgerContracts store the contracts $stored',
+    async ({ ledgerContracts, stored }) => {
+      const drv = await freshDriver();
+      const tmp = await freshTmpDir('store-contracts');
+      const baseline = await setupBaseline(tmp);
+      const shared = {
+        invocation: TEST_INVOCATION,
+        driver: drv,
+        adapter: controlAdapter,
+        familyInstance,
+        contract: appContract,
+        mode: 'apply' as const,
+        migrations: postgresTargetDescriptor.migrations,
+        contractSerializer: postgresTargetDescriptor.contractSerializer,
+        frameworkComponents: [...frameworkComponents],
+        migrationsDir: baseline.migrationsDir,
+        targetId: 'postgres' as const,
+        ...(ledgerContracts === undefined ? {} : { ledgerContracts }),
+      };
+
+      const initResult = await executeDbInit({
+        ...shared,
+        extensions: [
+          buildExtensionPack({
+            contractJson: extContractV1,
+            headHash: extContractV1.storage.storageHash,
+          }),
+        ],
+      });
+      await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
+        contract: serializer.serializeContract(extContractV2),
+        contractDts: '// placeholder\nexport {};\n',
+        headRef: { hash: extContractV2.storage.storageHash, invariants: [] },
+      });
+      const baseMeta = {
+        from: extContractV1.storage.storageHash,
+        to: extContractV2.storage.storageHash,
+        providedInvariants: [],
+        createdAt: '2026-02-01T00:00:00.000Z',
+      };
+      const ops = [...buildAdvanceOps()];
+      await materialiseMigrationPackage(join(baseline.migrationsDir, EXT_SPACE_ID), {
+        dirName: '20260201T0000_add_note',
+        metadata: { ...baseMeta, migrationHash: computeMigrationHash(baseMeta, ops) },
+        ops,
+      });
+      const updateResult = await executeDbUpdate({
+        ...shared,
+        answerQuestions: async () => [],
+        extensions: [
+          buildExtensionPack({
+            contractJson: extContractV2,
+            headHash: extContractV2.storage.storageHash,
+          }),
+        ],
+      });
+
+      const contracts = await drv.query<{ core_hash: string }>(
+        'select core_hash from prisma.contract order by core_hash',
+      );
+      const ledger = await drv.query<{ space: string; destination_core_hash: string }>(
+        `select space, destination_core_hash from prisma.ledger where space <> '${PRISMA_CONTRACT_SPACE_ID}' order by space, id`,
+      );
+      expect({
+        init: initResult.ok,
+        update: updateResult.ok,
+        ledger: ledger.rows,
+        stored: contracts.rows.map((row) => row.core_hash),
+      }).toEqual({
+        init: true,
+        update: true,
+        ledger: [
+          { space: 'app', destination_core_hash: appContract.storage.storageHash },
+          { space: 'app', destination_core_hash: appContract.storage.storageHash },
+          { space: EXT_SPACE_ID, destination_core_hash: extContractV1.storage.storageHash },
+          { space: EXT_SPACE_ID, destination_core_hash: extContractV2.storage.storageHash },
+        ],
+        stored,
+      });
     },
     testTimeout,
   );

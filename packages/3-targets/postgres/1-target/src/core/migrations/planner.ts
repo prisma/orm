@@ -1,12 +1,8 @@
-import { type Contract, governingControlPolicy } from '@internal/contract/types';
-import type {
-  MigrationOperationPolicy,
-  PlannedStatements,
-  SqlMigrationPlannerPlanOptions,
-  SqlPlannerConflict,
-  SqlPlannerFailureResult,
-  SuppressionRecord,
-} from '@internal/family-sql/control';
+import {
+  type Contract,
+  governingControlPolicy,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
@@ -15,15 +11,25 @@ import {
   fieldStatementColumns,
   type NamespaceRename,
   otherSpaceDeclaring,
+  type PlannedStatements,
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantColumnClears,
+  planVariantStorageMoves,
+  reservedNameConflicts,
+  type SqlMigrationPlannerPlanOptions,
+  type SqlPlannerConflict,
+  type SqlPlannerFailureResult,
+  type SuppressionRecord,
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -42,17 +48,20 @@ import type {
   SchemaDiffIssue,
   SchemaOwnership,
 } from '@internal/framework-components/control';
-import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
+import {
+  isRenameStatement,
+  issueOutcome,
+  type MigrationOperationPolicy,
+} from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ok, type Result } from '@internal/utils/result';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
+import { ownEntry } from '../own-entry';
 import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
@@ -104,6 +113,8 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -114,6 +125,8 @@ import {
   postgresStoredKeyFillCalls,
   postgresStoredValueCallClasses,
   postgresStoredValueCalls,
+  postgresVariantColumnClears,
+  postgresVariantMoveChecks,
   postgresVariantRowCalls,
   storedValueCallsStrategy,
 } from './stored-value-calls';
@@ -209,7 +222,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
      * The "from" contract (state the planner assumes the database starts
      * at), or `null` when there is none. `migration plan` passes the
      * contract of the migration it plans from; `db update` passes the
-     * contract the database's marker names when its snapshot can be read,
+     * contract the database's signature names when its snapshot can be read,
      * and `null` otherwise; `db init` passes `null`. When present alongside the
      * `'data'` operation class, strategies that need from/to column-shape
      * comparisons (unsafe type change, nullability tightening) activate.
@@ -227,7 +240,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     /**
      * Contract space this plan applies to. Stamped onto the produced
      * {@link TypeScriptRenderablePostgresMigration.spaceId} so the runner keys
-     * the marker row by the right space.
+     * the signature row by the right space.
      */
     readonly spaceId: string;
     /**
@@ -275,10 +288,13 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (policyResult) {
       return policyResult;
     }
-    const packExtensions = extensionsDeclaredByPacks(options);
-    if (packExtensions.length > 0) {
-      return plannerFailure(packExtensions);
-    }
+    const reservedSchemas = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      POSTGRES_RESERVED_SCHEMAS,
+    );
+    if (reservedSchemas.length > 0) return plannerFailure(reservedSchemas);
 
     // The one combined tree diff drives the whole plan: relational findings
     // become structural DDL via `planIssues`, policy findings become RLS ops
@@ -292,23 +308,18 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
-    const { issues: rawIssues, expected: expectedSchema } = buildPostgresPlanDiff({
+    const {
+      issues: rawIssues,
+      expected: expectedSchema,
+      ownedSchemas,
+    } = buildPostgresPlanDiff({
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
       originSchemas: originSchemaNames(options.fromContract),
       originExtensions: originExtensionNames(options.fromContract),
     });
-    const droppedTables = rawIssues.filter(
-      (issue) =>
-        issueOutcome(issue) === 'not-expected' &&
-        issueNode(issue)?.nodeKind === PostgresSchemaNodeKind.table,
-    );
-    const policyDiffIssues = rawIssues.filter(
-      (issue) =>
-        isPolicyDiffIssue(issue) &&
-        !droppedTables.some((table) => isWithin(issue.path, table.path)),
-    );
+    const policyDiffIssues = rawIssues.filter(isPolicyDiffIssue);
     // Role diff issues resolve to the `external` control policy (see
     // `resolvePostgresNodeIssueControlPolicySubject`'s role branch), so the
     // control-policy partition below suppresses them to zero ops on its own,
@@ -398,6 +409,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!storedRewrites.ok) {
       return plannerFailure([storedRewrites.failure]);
     }
+    const variantMoves = planVariantStorageMoves(options);
+    const variantChecks = postgresVariantMoveChecks(variantMoves, options.fromContract);
+    const variantClears = postgresVariantColumnClears(
+      planVariantColumnClears(options),
+      options.fromContract,
+    );
     // Strategies get two views of the start state. `schema` is one namespace node, for probes by bare table name in the planned namespace (shared-temp-default safety, FK/unique probes); a flat merge of every namespace would collide same-named tables. `startTree` and `endTree` are the whole trees, for decisions that cross tables and namespaces, such as the foreign keys that depend on a primary key.
     const relationalSchema = relationalNamespaceNode(schema, schemaName);
 
@@ -448,7 +465,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       issues: issuePartition.plannable,
       toContract: options.contract,
       // `fromContract` is `null` for `db init`, and for `db update` when the
-      // database's marker names no readable contract. Then data-safety
+      // database's signature names no readable contract. Then data-safety
       // strategies needing from/to comparisons (unsafe type change, nullable
       // tightening) are inapplicable, and reconciliation falls through to
       // `mapNodeIssueToCall`'s direct destructive handlers.
@@ -459,6 +476,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ifDefined('schema', relationalSchema),
       startTree: schema,
       endTree: expectedSchema,
+      ownedSchemas,
       foreignKeyDropAuthority: (ddlSchemaName, tableName, foreignKey) => {
         const namespaceId = resolveNamespaceIdForDdlSchema(options.contract, ddlSchemaName);
         const ownedElsewhere =
@@ -567,13 +585,24 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
+      ...variantChecks,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
+      ...variantClears.calls,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
     ];
+    const blockedTableDrops = policyBlockedTableDrops({
+      calls,
+      schema,
+      expected: expectedSchema,
+      ddlSchemaOf,
+    });
+    if (blockedTableDrops.length > 0) {
+      return plannerFailure(blockedTableDrops);
+    }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a
     // table-level suppression beside a policy-level one naming its
@@ -592,7 +621,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         if (seenWarnings.has(key)) return false;
         seenWarnings.add(key);
         return true;
-      });
+      })
+      .concat(variantMoves.map(variantStorageMoveNotice));
 
     return Object.freeze({
       kind: 'success' as const,
@@ -608,7 +638,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(
@@ -618,6 +648,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           variantRows: storedRewrites.value.variantRows,
+          clearedFields: variantClears.clearedFields,
         }),
         {
           fromContract: options.fromContract,
@@ -626,6 +657,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storageRenames: statements.value.storageRenames,
           byHand: postgresTableRenameByHand(options.contract),
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
       namespaces: {
@@ -645,7 +677,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
    * forbids the drop, which is `widening`. It
    * does not re-diff — it consumes exactly the policy-node subset of the
    * shared diff's issues. Enablement is NOT decided here: `ENABLE`/`DISABLE
-   * ROW LEVEL SECURITY` derive from the table's marker-driven `rlsEnabled`
+   * ROW LEVEL SECURITY` derive from the table's `rlsEnabled`, which the contract's `rls` entry drives,
    * attribute diff on the relational side.
    *
    * Rename post-pass (the index pass's structure): hash pairing pairs a
@@ -895,7 +927,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           },
           moveTableCall: (move) => {
             if (options.fromContract === null) {
-              throw new InternalError('A table move is planned only from an origin contract');
+              throw new InvariantError('A table move is planned only from an origin contract');
             }
             const sourceContract =
               options.contract.storage.namespaces[move.from] === undefined
@@ -910,7 +942,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           namespaceRenameRefusal: postgresNamespaceRenameRefusal,
           renameNamespaceCall: (rename) => {
             if (options.fromContract === null) {
-              throw new InternalError('A namespace rename is planned only from an origin contract');
+              throw new InvariantError(
+                'A namespace rename is planned only from an origin contract',
+              );
             }
             return new RenameSchemaCall(
               resolveDdlSchemaForNamespaceStorage(options.fromContract.storage, rename.from),
@@ -943,7 +977,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },
@@ -951,13 +985,6 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     return null;
   }
-}
-
-/** Whether `path` lies under `ancestor`: a dropped table's policies go with it. */
-function isWithin(path: readonly string[], ancestor: readonly string[]): boolean {
-  return (
-    path.length > ancestor.length && ancestor.every((segment, index) => path[index] === segment)
-  );
 }
 
 /**
@@ -1026,7 +1053,7 @@ function removedNamespaceSchemas(
     (schemaName) =>
       schemaName !== DEFAULT_NAMESPACE_ID &&
       !destination.has(schemaName) &&
-      schema.namespaces[schemaName] !== undefined,
+      ownEntry(schema.namespaces, schemaName) !== undefined,
   );
 }
 
@@ -1189,49 +1216,11 @@ function retainUnownedExtras(
     if (node === undefined) return true;
     const coordinate = postgresNodeStorageCoordinate(node);
     if (coordinate === undefined) return true;
-    if (PostgresExtensionSchemaNode.is(node)) {
-      if (ownership.declaresEntity({ namespaceId: UNBOUND_NAMESPACE_ID, ...coordinate })) {
-        return false;
-      }
-      if (node.location.kind === 'searchPath') return true;
-      return !ownership.declaresEntity({
-        namespaceId: namespaceIdOf(node.location.schemaName),
-        ...coordinate,
-      });
-    }
+    if (PostgresExtensionSchemaNode.is(node)) return true;
     const ddlSchemaName = issueSchemaName(issue);
     if (ddlSchemaName === undefined) return true;
     return !ownership.declaresEntity({ namespaceId: namespaceIdOf(ddlSchemaName), ...coordinate });
   });
-}
-
-/**
- * Refuses each extension this contract declares in a named namespace that another contract space declares in the unbound namespace: an extension is declared once, and the pack that declares it installs it.
- */
-function extensionsDeclaredByPacks(
-  options: SqlMigrationPlannerPlanOptions,
-): readonly SqlPlannerConflict[] {
-  const { ownership } = options;
-  if (ownership === undefined) return [];
-  return Object.values(options.contract.storage.namespaces).flatMap((namespace) =>
-    namespace.id === UNBOUND_NAMESPACE_ID
-      ? []
-      : Object.keys(namespace.entries['extension'] ?? {})
-          .filter((name) =>
-            ownership.declaresEntity({
-              namespaceId: UNBOUND_NAMESPACE_ID,
-              entityKind: 'extension',
-              entityName: name,
-            }),
-          )
-          .map(
-            (name): SqlPlannerConflict => ({
-              kind: 'unsupportedOperation',
-              summary: `Extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension pack declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
-              why: 'Remove this declaration from the contract; the pack installs the extension.',
-            }),
-          ),
-  );
 }
 
 /**

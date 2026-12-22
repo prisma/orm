@@ -1,26 +1,31 @@
 import { ormConfigSection } from '@internal/config-loader';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredErrorCode } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, positional } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type { CheckFailure, MigrationCheckResult } from '../../commands/json/schemas';
-import { PRECONDITION } from '../../commands/migration-check/exit-codes';
-import { buildReadAggregate } from '../../control-api/operations/contract-space-aggregate-loader';
+import {
+  buildReadAggregate,
+  unreadableFiles,
+} from '../../control-api/operations/contract-space-aggregate-loader';
 import {
   checkSingleTarget,
   enumerateCheckSpaces,
+  isPreconditionFailure,
   loadAggregateIntegrityViolations,
   runMigrationCheck,
 } from '../../control-api/operations/migration-check';
 import { errorMigrationPackageNotFound } from '../../utils/cli-errors';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationCheckOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { appMigrationsDirFor, displayPath, migrationsDirFor } from './paths';
 
 /**
@@ -36,32 +41,31 @@ const FINDINGS_EXIT_CODE = 4;
  * makes it legal — the engine refuses a severity-`error` diagnostic only on a
  * run that exits 0.
  *
- * The summary leads with the path because the engine's diagnostic renderer
+ * The summary names the path because the engine's diagnostic renderer
  * prints `code`, `summary`, `why` and the next actions and never prints
- * `where`. Several failure texts name no package on their own — a hash
- * mismatch reads "Stored hash X does not match recomputed hash Y" — so
- * without the path a project with fifty migrations cannot be told which one
- * is broken. `where` still carries the path on its own for a `--json`
- * consumer.
+ * `where`, and several causes name no package on their own. The cause is
+ * `why`; `where` carries the path on its own for a `--json` consumer.
  */
 function failureDiagnostic(failure: CheckFailure): Diagnostic {
   if (!isStructuredErrorCode(failure.code)) {
-    throw new InternalError(
+    throw new InvariantError(
       `migration check produced the failure code "${failure.code}", which is not a dotted NAMESPACE.SUBCODE.`,
     );
   }
   return {
     code: failure.code,
     severity: 'error',
-    summary: `${failure.where}: ${failure.why}`,
+    summary: `${failure.where} failed the check`,
+    why: failure.why,
     nextActions: failure.nextActions,
     where: { path: failure.where },
-    meta: { space: failure.space },
+    meta: { spaceId: failure.space },
   };
 }
 
 function checkPresentations(inputs: {
   readonly document: MigrationCheckResult;
+  readonly output: MigrationCheckOutput;
   readonly migrationsRelative: string;
   readonly target: string | undefined;
   readonly space: string | undefined;
@@ -73,9 +77,7 @@ function checkPresentations(inputs: {
       : `${inputs.document.summary}  (space: ${inputs.resolvedSpaceId})`;
   return {
     stdout: () =>
-      inputs.document.failures.map((failure) =>
-        dataLine([failure.space, failure.code, failure.where]),
-      ),
+      inputs.document.failures.map((failure) => [failure.space, failure.code, failure.where]),
     next: () => [],
     human: (): readonly Block[] => [
       {
@@ -89,7 +91,7 @@ function checkPresentations(inputs: {
       },
       { kind: 'summary', status: inputs.document.ok ? 'ok' : 'error', text: summary },
     ],
-    json: () => inputs.document,
+    json: () => inputs.output,
   };
 }
 
@@ -114,6 +116,7 @@ export const migrationCheckCommand = defineOrmCommand({
       'migration check --json',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration check'),
   args: {
     positionals: {
       target: positional.optionalString({
@@ -138,16 +141,18 @@ export const migrationCheckCommand = defineOrmCommand({
     const loaded = await buildReadAggregate(ctx.config, {
       migrationsDir,
       ...ifDefined('verifySnapshotContent', verifySnapshotContent),
+      whenFileUnreadable: 'report',
     });
     if (!loaded.ok) {
       return notOk(normalizeError(loaded.failure));
     }
-    const spaces = await enumerateCheckSpaces(
-      loaded.value.aggregate,
-      migrationsDir,
-      ctx.cwd,
-      verifySnapshotContent,
-    );
+    const spaces = await enumerateCheckSpaces({
+      aggregate: loaded.value.aggregate,
+      projectMigrationsDir: migrationsDir,
+      cwd: ctx.cwd,
+      ...ifDefined('verifySnapshotContent', verifySnapshotContent),
+      deserializeContract: loaded.value.deserializeContract,
+    });
 
     let document: MigrationCheckResult;
     let resolvedSpaceId: string | undefined;
@@ -164,7 +169,7 @@ export const migrationCheckCommand = defineOrmCommand({
         return notOk(normalizeError(outcome.error));
       }
       const result = outcome.result;
-      if (result === undefined || outcome.exitCode === PRECONDITION) {
+      if (result === undefined || isPreconditionFailure(outcome)) {
         // The target named nothing on disk. That is a failure to run the
         // check, not a finding, so it settles errored rather than as a result
         // whose failure list is empty.
@@ -191,16 +196,34 @@ export const migrationCheckCommand = defineOrmCommand({
       if (!loadedViolations.ok) {
         return notOk(normalizeError(loadedViolations.failure));
       }
-      const violations = loadedViolations.value;
-      const scoped =
-        spaceFilter === undefined
-          ? violations
-          : violations.filter(
-              (violation) => violation.kind !== 'disjointness' && violation.spaceId === spaceFilter,
-            );
+      const violations = [
+        ...loadedViolations.value.filter(
+          (violation) =>
+            violation.kind !== 'refUnreadable' && violation.kind !== 'packageUnloadable',
+        ),
+        ...unreadableFiles(loaded.value.aggregate),
+      ];
+      const spacesNotReadInFull = new Set(
+        spaces
+          .filter((space) => space.unreadableMigrations.length > 0)
+          .map((space) => space.spaceId),
+      );
+      const scoped = violations.filter(
+        (violation) =>
+          (spaceFilter === undefined ||
+            ('spaceId' in violation && violation.spaceId === spaceFilter)) &&
+          !(violation.kind === 'headRefNotInGraph' && spacesNotReadInFull.has(violation.spaceId)),
+      );
       const failures: readonly CheckFailure[] = [
         ...checked.value.failures,
-        ...scoped.map((violation) => integrityViolationToCheckFailure(violation, migrationsDir)),
+        ...scoped.map((violation) =>
+          integrityViolationToCheckFailure(
+            violation,
+            migrationsDir,
+            ctx.cwd,
+            configuredExtensionIdsOf(ctx.config.extensions),
+          ),
+        ),
       ];
       document =
         failures.length === 0
@@ -213,16 +236,18 @@ export const migrationCheckCommand = defineOrmCommand({
     }
 
     const diagnostics = document.failures.map(failureDiagnostic);
+    const output: MigrationCheckOutput = { outcome: document.ok ? 'passed' : 'failed' };
 
     return ok(
       ctx.present(
         {
-          data: document,
+          data: output,
           exitCode: diagnostics.length === 0 ? 0 : FINDINGS_EXIT_CODE,
           diagnostics,
         },
         checkPresentations({
           document,
+          output,
           migrationsRelative: appMigrationsRelative,
           target,
           space: spaceFilter,

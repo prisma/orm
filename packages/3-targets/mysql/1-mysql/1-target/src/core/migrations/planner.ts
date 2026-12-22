@@ -1,10 +1,11 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   exactName,
-  type MigrationOperationPolicy,
   NO_RENAMED_ORIGINS,
   plannerFailure,
+  planVariantStorageMoves,
+  reservedNameConflicts,
   type SqlMigrationPlanner,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -13,6 +14,7 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TableRenameByHand,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -21,6 +23,7 @@ import {
   issueOutcome,
   type MigrationAccessChange,
   type MigrationDataLoss,
+  type MigrationOperationPolicy,
   type MigrationPlanner,
   type MigrationScaffoldContext,
   type MigrationTemporaryValue,
@@ -29,7 +32,6 @@ import {
   type SchemaDiffIssue,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { RelationalSchemaNodeKind, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlError } from '../errors';
@@ -48,6 +50,8 @@ import {
   TypeScriptRenderableMysqlMigration,
 } from './planner-produced-mysql-migration';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
+import { MYSQL_RESERVED_TABLES } from './reserved-tables';
+import { requireNoVariantRows } from './variant-rows';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -57,6 +61,7 @@ export type MysqlPlanResult<TargetId extends string = 'mysql'> =
       readonly dataLoss: readonly MigrationDataLoss[];
       readonly accessChanges: readonly MigrationAccessChange[];
       readonly temporaryValues: readonly MigrationTemporaryValue[];
+      readonly warnings?: readonly SqlPlannerConflict[];
     }
   | SqlPlannerFailureResult;
 
@@ -154,12 +159,19 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
     if (!options.policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },
       ]);
     }
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      MYSQL_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
     const [statement] = options.statements;
     if (statement !== undefined) {
       return plannerFailure([statementNotYetSupported(statement)]);
@@ -185,7 +197,13 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
     );
     const planned = planIssues({ issues, expected, actual, policy: options.policy });
     if (!planned.ok) return plannerFailure(planned.failure);
-    const calls = planned.value;
+    const variantMoves = planVariantStorageMoves(options);
+    const calls = [
+      ...variantMoves.map(
+        (move) => new RawSqlCall(requireNoVariantRows(move, this.#target.targetId)),
+      ),
+      ...planned.value,
+    ];
     return {
       kind: 'success',
       plan: new TypeScriptRenderableMysqlMigration({
@@ -216,14 +234,16 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
             : new StorageRenames([], options.fromContract, options.contract, exactName),
         byHand: tableRenameByHand(this.#target.targetId),
         removedVariants: [],
+        movedVariants: variantMoves.map(({ model }) => model),
       }),
+      ...(variantMoves.length > 0 ? { warnings: variantMoves.map(variantStorageMoveNotice) } : {}),
     };
   }
 }
 
 function statementNotYetSupported(statement: ResolvedMigrationStatement): SqlPlannerConflict {
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `A ${statement.kind} statement is not yet supported by the migration planner`,
     why: 'The migration planner plans no rename, conversion or backfill yet. Plan the change without the statement, or write it by hand in a migration of its own with `migration new`.',
     refusedStatement: statement,

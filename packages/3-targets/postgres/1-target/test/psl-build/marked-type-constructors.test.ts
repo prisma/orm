@@ -1,4 +1,5 @@
-import { fewestArgumentsCall, inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { fewestArgumentsCall } from '@internal/family-sql/test';
 import type { AuthoringTypeNamespace } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';
@@ -34,7 +35,7 @@ describe('inferredTypeConstructors', () => {
       ),
     ).toEqual({
       'pg/text': ['Text'],
-      'pg/numeric': ['NumericString'],
+      'pg/numeric': ['NumericBigNumber'],
       'pg/timestamptz': ['TimestamptzJsDate'],
       'pg/bit': ['Bit'],
       'pg/enum': ['pg', 'enum'],
@@ -62,9 +63,9 @@ describe('fewestArgumentsCall', () => {
       timestamptz3: call('pg/timestamptz', { precision: 3 }),
       text: call('pg/text', {}),
     }).toEqual({
-      numeric10: { path: ['NumericString'], args: [10] },
-      numeric10_2: { path: ['NumericString'], args: [10, 2] },
-      numeric: { path: ['NumericString'], args: [] },
+      numeric10: { path: ['NumericBigNumber'], args: [10] },
+      numeric10_2: { path: ['NumericBigNumber'], args: [10, 2] },
+      numeric: { path: ['NumericBigNumber'], args: [] },
       char1: { path: ['Char'], args: [] },
       char5: { path: ['Char'], args: [5] },
       bit1: { path: ['Bit'], args: [] },

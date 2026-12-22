@@ -29,13 +29,14 @@ export function mergeMigrationEdgeAnnotations(
     merged.set(migrationHash, {
       ...listAnnotation,
       ...(statusAnnotation?.status !== undefined ? { status: statusAnnotation.status } : {}),
+      ...(statusAnnotation?.runsAgain === true ? { runsAgain: true } : {}),
     });
   }
   return merged;
 }
 
 /**
- * Translate `migrate --show` per-edge path-highlight annotations into a
+ * Translate `migrate --dry-run` per-edge path-highlight annotations into a
  * {@link Highlight}. With any `pathHighlight` present the result is focus mode
  * (on-path lifted green, off-path dim); otherwise flat (lane-rotation colour).
  */
@@ -74,7 +75,7 @@ export interface RenderMigrationGraphSpaceTreeInput {
   /**
    * Whether this render is for the app space. When false, `contractHash` is not
    * forwarded to `buildMigrationGraphRows` (suppressing the floating working-
-   * contract node) and the `@contract` marker is suppressed. Defaults to `true`.
+   * contract node) and the `@contract` label is suppressed. Defaults to `true`.
    */
   readonly isAppSpace?: boolean;
 }

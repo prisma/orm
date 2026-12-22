@@ -11,15 +11,20 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
-import type { RefEntry } from '@internal/migration-tools/refs';
 import {
   advanceRef,
+  canonicalInvariants,
   deleteRef,
+  readExistingRef,
   readRefs,
-  validateRefName,
   validateRefValue,
-} from '@internal/migration-tools/refs';
+} from '@internal/migration-tools/ref-files';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+  parseContractRef,
+} from '@internal/migration-tools/ref-resolution';
+import { type RefEntry, validateRefName, writeRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
@@ -32,7 +37,11 @@ import {
   errorRuntime,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import { resolveMigrationPaths } from '../../utils/command-helpers';
+import { migrationDirResolutionFor, resolveMigrationPaths } from '../../utils/command-helpers';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -43,6 +52,10 @@ export interface RefSetResult {
   readonly hash: string;
   readonly invariants: readonly string[];
   readonly policies?: DeclaredDatabasePolicies;
+  /** The invariants the ref named as the contract required that this ref did not, sorted. */
+  readonly addedInvariants: readonly string[];
+  /** The ref named as the contract, when it was one. */
+  readonly fromRef?: string;
 }
 
 export interface RefDeleteResult {
@@ -66,6 +79,7 @@ function cliErrorInvalidRefName(name: string): CliStructuredError {
   return errorRuntime('MIGRATION.INVALID_REF_NAME', `Invalid ref name "${name}"`, {
     why: `Ref name "${name}" does not match the required format`,
     fix: 'Ref names must be lowercase alphanumeric with hyphens or forward slashes, no `.` or `..` segments',
+    meta: { ref: { name } },
   });
 }
 
@@ -76,6 +90,19 @@ export async function executeRefSetCommand(
 ): Promise<Result<RefSetResult, CliStructuredError>> {
   if (!validateRefName(name)) {
     return notOk(cliErrorInvalidRefName(name));
+  }
+  if (isReservedContractRef(contractInput) && contractInput !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: contractInput,
+          argument: 'the contract argument',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_CONTRACT_REF_FORMS,
+          fix: 'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
+        }),
+      ),
+    );
   }
 
   const config = options.config;
@@ -90,18 +117,25 @@ export async function executeRefSetCommand(
     const refs = loaded.value.aggregate.app.refs;
 
     let resolvedHash: string;
+    let fromRef: string | undefined;
     if (validateRefValue(contractInput)) {
       resolvedHash = contractInput;
     } else {
-      const refResult = parseContractRef(contractInput, { graph, refs });
+      const refResult = parseContractRef(contractInput, {
+        graph,
+        refs,
+        migrationDirResolution: migrationDirResolutionFor(config, options.cwd),
+      });
       if (!refResult.ok) {
         return notOk(mapRefResolutionError(refResult.failure));
       }
       resolvedHash = refResult.value.hash;
+      const { provenance } = refResult.value;
+      if (provenance.kind === 'ref') fromRef = provenance.refName;
     }
 
     if (resolvedHash === EMPTY_CONTRACT_HASH) {
-      return notOk(errorRefSetEmptySentinel(resolvedHash));
+      return notOk(errorRefSetEmptySentinel(contractInput, resolvedHash));
     }
     if (!isGraphNode(resolvedHash, graph)) {
       return notOk(errorRefSetHashNotInGraph(resolvedHash, [...graph.nodes].sort()));
@@ -126,24 +160,53 @@ export async function executeRefSetCommand(
         return notOk(
           errorFileNotFound(contractJsonPath, {
             why: `Migration bundle for hash ${resolvedHash} is missing its contract snapshot at ${contractJsonPath}`,
-            fix: 'Restore migrations/snapshots/ from version control, or re-run the command that produced this migration to regenerate its snapshot.',
+            fix: readError.fix,
           }),
         );
       }
       throw readError;
     }
 
-    const written = await advanceRef(refsDir, name, resolvedHash);
+    const promotion =
+      fromRef === undefined
+        ? { written: await advanceRef(refsDir, name, resolvedHash), addedInvariants: [] }
+        : await promoteRef(refsDir, name, resolvedHash, refs[fromRef]?.invariants ?? []);
+    const { written, addedInvariants } = promotion;
     return ok({
       ok: true as const,
       ref: name,
       hash: written.hash,
       invariants: written.invariants,
       ...ifDefined('policies', written.policies),
+      addedInvariants,
+      ...ifDefined('fromRef', fromRef),
     });
   } catch (error) {
     return notOk(errorFromCaught(error, (message) => message));
   }
+}
+
+/**
+ * Points ref `name` at `hash` and adds the invariants the other ref requires, so a promotion never drops a data change either ref requires. Keeps the ref's policies.
+ */
+async function promoteRef(
+  refsDir: string,
+  name: string,
+  hash: string,
+  fromInvariants: readonly string[],
+): Promise<{ readonly written: RefEntry; readonly addedInvariants: readonly string[] }> {
+  const existing = await readExistingRef(refsDir, name);
+  const required = existing?.invariants ?? [];
+  const addedInvariants = canonicalInvariants(fromInvariants).filter(
+    (id) => !required.includes(id),
+  );
+  const written: RefEntry = {
+    ...existing,
+    hash,
+    invariants: canonicalInvariants([...required, ...addedInvariants]),
+  };
+  await writeRef(refsDir, name, written);
+  return { written, addedInvariants };
 }
 
 export async function executeRefDeleteCommand(

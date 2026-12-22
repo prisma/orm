@@ -2,7 +2,7 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { isRuntimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
@@ -635,8 +635,8 @@ describe('decodeMongoRow', () => {
     }
   });
 
-  it('rethrows an InternalError from a codec unchanged', async () => {
-    const original = new InternalError('codec invariant broke');
+  it('rethrows an InvariantError from a codec unchanged', async () => {
+    const original = new InvariantError('codec invariant broke');
     const registry = newMongoCodecRegistry();
     registry.register(
       mongoCodec({

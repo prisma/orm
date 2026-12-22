@@ -265,9 +265,9 @@ Enum enforcement and membership lists are **storage facts**:
 - changing `checks[]`
 - changing native enum `storage.types.*.typeParams.values`
 
-All must be treated as storage changes and should affect `storageHash` (and therefore marker verification expectations).
+All must be treated as storage changes and should affect `storageHash` (and therefore contract signature verification expectations).
 
-Execution helpers derived from storage do not need to affect marker verification.
+Execution helpers derived from storage do not need to affect signature verification.
 
 ## FAQ
 
@@ -329,7 +329,7 @@ the `role` column is:
   "dataType": "mysql/enum",
   "nullable": false,
   "typeParams": { "values": ["USER", "ADMIN"] },
-  "valueSet": { "entityKind": "valueSet", "entityName": "Role", "namespaceId": "__unbound__", "plane": "storage" }
+  "valueSet": { "entityKind": "valueSet", "entityName": "Role", "namespaceId": "unbound", "plane": "storage" }
 }
 ```
 
@@ -482,6 +482,20 @@ The emitted row type has `priority: 1n | 10n` and `status: 'open' | 'closed'`.
 
 - We need execution-plane helpers that resolve enforcement → allowed values reliably.
 - Some targets have caveats around check constraints; capabilities must be honest about enforcement support.
+
+## Alternatives considered
+
+These were weighed for the realization the October 12, 2026 amendment describes.
+
+- **A field or column type that is either a codec or an enum.** Every field and column has a codec, and much of the system relies on that. A codec is the type; an enum is a restriction added on top of it, so the field keeps its codec and gains a `valueSet` reference.
+- **An enum entity in the storage plane.** Without a native type there is no database object to name, so a storage "enum" would be a domain concept in the plane that holds concrete database objects. The value set is the storage form: it states the permitted stored values and nothing else.
+- **A native `CREATE TYPE … AS ENUM` as the realization.** It exists only on Postgres, a value cannot be removed without rebuilding the type, a new value cannot be used in the transaction that adds it, and it holds only text. A value set and a check make adding, removing and renaming a value an ordinary table change on every SQL database. Native enums that a database already has are supported as externally managed types ([ADR 286](<./ADR 286 - Prisma 8 does not fully manage native Postgres enums.md>)).
+- **The permitted values written on each column or check.** That repeats the list at every use. A named value set holds the values once per namespace, and a column's reference to it resolves without leaving the storage plane.
+- **A column default that references a domain enum member.** Storage must be plannable without the domain plane, so a storage-to-domain reference is not allowed. The column carries the stored value; the member, where it is recorded, is on the domain field.
+- **A marker that names the realization.** The structure already says it: a text column with a value set and a check, or a column of a native type. A marker would be a second statement of the same fact, free to disagree with the first.
+- **Authoring an enum as a `Map`, a plain object, or an array of pairs.** A `Map` loses the literal types. A plain object reorders keys that look like integers, and its members collide with the type's own properties. An array of pairs is awkward to write. `enumType(name, codec, member(...))` keeps order and literal types and reads as a declaration.
+- **A runtime validator for each enum.** The emitted union type and the database's check already enforce membership; a third check adds nothing.
+- **An existing enum library.** Libraries such as Zod's `z.enum` and Effect's `Schema.Enums` either treat the member name as the value and allow only strings, or build runtime classes, and Prisma 8 emits no executable code for a contract, only `contract.json` and its types. None keeps order, separate names and values, and literal types together.
 
 ## Related
 

@@ -13,7 +13,7 @@ import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
  * - `_row` — phantom row type, propagated from the originating
  *   `MongoQueryPlan`
  *
- * Extends the framework-level `ExecutionPlan<Row>` marker so generic SPIs
+ * Extends the framework-level `ExecutionPlan<Row>` signature so generic SPIs
  * (`RuntimeExecutor<MongoExecutionPlan>`,
  * `RuntimeMiddleware<MongoExecutionPlan>`) can be parameterized over it.
  *

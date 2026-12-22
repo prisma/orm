@@ -23,6 +23,7 @@ const int4 = sqlDataType('t/int4', {
 const varchar = sqlDataType('t/varchar', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character varying', written: true },
     { text: 'character varying({length})', written: true },
@@ -31,6 +32,7 @@ const varchar = sqlDataType('t/varchar', {
 const enumType = sqlDataType('t/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
 });

@@ -59,7 +59,8 @@ const rows = [
   ['BigInt(as: bigint, storage: long)', 'Int64BigInt', 'mongo/int64@1'],
   ['BigInt(as: number)', 'Int64Number', 'mongo/int64Number@1'],
   ['Float', 'Double', 'mongo/double@1'],
-  ['Decimal', 'Decimal128', 'mongo/decimal128@1'],
+  ['Decimal', 'Decimal128BigNumber', 'mongo/decimal128-bignumber@1'],
+  ['Decimal(as: string)', 'Decimal128', 'mongo/decimal128@1'],
   ['Boolean', 'Bool', 'mongo/bool@1'],
   ['Bytes', 'Binary', 'mongo/binary@1'],
   ['String', 'BsonString', 'mongo/string@1'],
@@ -73,7 +74,7 @@ const model = (...fields: readonly string[]) =>
   );
 
 const fieldsOf = (contract: ReturnType<typeof emit>['contract']) =>
-  contract.domain.namespaces['__unbound__']?.models['Doc']?.fields;
+  contract.domain.namespaces['unbound']?.models['Doc']?.fields;
 
 describe('the MongoDB scalar convenience types in PSL', () => {
   it.each(rows)('%s resolves to %s, codec %s', (written, explicit, codecId) => {
@@ -154,7 +155,7 @@ model Bug {
         BigInt: 'Int64BigInt',
         BigIntNumber: 'Int64Number',
         Float: 'Double',
-        Decimal: 'Decimal128',
+        Decimal: 'Decimal128BigNumber',
         Boolean: 'Bool',
         Bytes: 'Binary',
         String: 'BsonString',
@@ -204,25 +205,16 @@ model Bug {
     },
   );
 
-  it('warns about Int64 in each place it is written, naming Int64BigInt, and emits the contract Int64BigInt emits', () => {
-    const schema = (name: string) =>
-      `types {\n  A = ${name}\n}\n\ntype Inner {\n  a ${name}\n}\n\n${model(`b ${name}`, `c ${name}()`, 'd A', 'inner Inner')}`;
-    const deprecated = emit(schema('Int64'));
-    const current = emit(schema('Int64BigInt'));
-
-    expect(deprecated.json).toBe(current.json);
-    expect(current.warnings).toEqual([]);
-    expect(
-      deprecated.warnings
-        .map((warning) => [warning.code, warning.message, warning.span?.start.line])
-        .sort((a, b) => Number(a[2]) - Number(b[2])),
-    ).toEqual(
-      [2, 6, 11, 12].map((line) => [
-        'PSL_DEPRECATED_SCALAR_NAME',
-        'Scalar type "Int64" is deprecated and will be removed; use "Int64BigInt".',
-        line,
-      ]),
-    );
+  it('refuses Int64, renamed Int64BigInt during the release candidates, at the type', () => {
+    const { result } = interpret(model('value Int64'));
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message: expect.stringContaining(
+          'Field "Doc.value" has type "Int64", which is not a scalar type, an enum, a composite type or a model.',
+        ),
+      }),
+    ]);
   });
 });
 
@@ -258,7 +250,7 @@ describe('the MongoDB scalar convenience types in a TypeScript contract', () => 
             total: field.scalar(type.Int64BigInt()),
             rank: field.scalar(type.Int64Number()),
             ratio: field.scalar(type.Double()),
-            price: field.scalar(type.Decimal128()),
+            price: field.scalar(type.Decimal128BigNumber()),
             active: field.scalar(type.Bool()),
             avatar: field.scalar(type.Binary()),
             name: field.scalar(type.BsonString()),
@@ -290,16 +282,9 @@ describe('the MongoDB scalar convenience types in a TypeScript contract', () => 
     ).toThrow(message);
   });
 
-  it('has no Int64 helper, and a read of one names Int64BigInt', () => {
+  it('has no Int64 helper', () => {
     defineContract({}, ({ type }) => {
       expect('Int64' in type).toBe(false);
-      expect(() => Reflect.get(type, 'Int64')).toThrow(
-        expect.objectContaining({
-          code: 'CONTRACT.FIELD_HELPER_UNKNOWN',
-          message:
-            'type.Int64() was removed. Int64 is a deprecated PSL name, which has no TypeScript helper. Write type.Int64BigInt().',
-        }),
-      );
       return { models: {} };
     });
   });

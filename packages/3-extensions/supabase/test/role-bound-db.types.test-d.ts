@@ -11,13 +11,13 @@ import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { expectTypeOf, test } from 'vitest';
 import type * as runtimeEntry from '../src/exports/runtime';
-import type { RoleBoundDb, SupabaseInternalDb } from '../src/runtime/supabase';
+import type { RoleBoundDb, SupabaseSchemasDb } from '../src/runtime/supabase';
 import type { RoleSession, SupabaseRuntime } from '../src/runtime/supabase-runtime';
 
 type Row = { readonly id: string };
 declare const plan: SqlQueryPlan<Row>;
 declare const roleBoundDb: RoleBoundDb<never>;
-declare const internalDb: SupabaseInternalDb;
+declare const internalDb: SupabaseSchemasDb;
 declare const session: RoleSession;
 declare const runtime: SupabaseRuntime;
 
@@ -60,8 +60,8 @@ test('role session and transaction expose row query and statistics execute', asy
 test('the role-bound and internal clients do not expose startActivity or planContentHash', () => {
   expectTypeOf<RoleBoundDb<never>>().not.toHaveProperty('startActivity');
   expectTypeOf<RoleBoundDb<never>>().not.toHaveProperty('planContentHash');
-  expectTypeOf<SupabaseInternalDb>().not.toHaveProperty('startActivity');
-  expectTypeOf<SupabaseInternalDb>().not.toHaveProperty('planContentHash');
+  expectTypeOf<SupabaseSchemasDb>().not.toHaveProperty('startActivity');
+  expectTypeOf<SupabaseSchemasDb>().not.toHaveProperty('planContentHash');
 });
 
 test('forRole is the only published way to get a role scope', () => {

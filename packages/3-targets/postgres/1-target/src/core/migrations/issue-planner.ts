@@ -16,19 +16,21 @@
  * context, per the slice's scope.
  */
 
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   CodecControlHooks,
   FieldStatementColumns,
-  MigrationOperationPolicy,
   SqlPlannerConflict,
   SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import type { DataType, TypeLookups } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
+import type {
+  DiffableNode,
+  MigrationOperationPolicy,
+  SchemaDiffIssue,
+} from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import * as contractFree from '@internal/sql-relational-core/contract-free';
@@ -48,6 +50,7 @@ import {
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
 import {
@@ -58,9 +61,9 @@ import {
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import {
-  offSearchPathText,
+  knownExtensionLocation,
   PostgresExtensionSchemaNode,
-  searchPathFix,
+  unboundMisplacement,
 } from '../schema-ir/postgres-extension-schema-node';
 import type { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import type { PostgresNativeEnumSchemaNode } from '../schema-ir/postgres-native-enum-schema-node';
@@ -209,6 +212,8 @@ function classifyCall(call: PostgresOpFactoryCall): CallCategory {
     case 'renameStoredKey':
     case 'removeStoredKey':
     case 'fillStoredKey':
+    case 'fillVariantColumn':
+    case 'clearVariantColumn':
     case 'deleteRows':
     case 'alterColumnType':
     case 'setNotNull':
@@ -278,29 +283,6 @@ function depRank(call: PostgresOpFactoryCall): number {
   }
 }
 
-function conflictKindForCall(call: PostgresOpFactoryCall): SqlPlannerConflict['kind'] {
-  switch (call.factoryName) {
-    case 'alterColumnType':
-      return 'typeMismatch';
-    case 'setNotNull':
-    case 'dropNotNull':
-      return 'nullabilityConflict';
-    case 'addForeignKey':
-    case 'dropConstraint':
-      return 'foreignKeyConflict';
-    case 'createIndex':
-    case 'renameIndex':
-    case 'dropIndex':
-      return 'indexIncompatible';
-    case 'createRlsPolicy':
-    case 'dropRlsPolicy':
-    case 'renameRlsPolicy':
-      return 'rlsPolicyIncompatible';
-    default:
-      return 'missingButNonAdditive';
-  }
-}
-
 function locationForCall(call: PostgresOpFactoryCall): SqlPlannerConflict['location'] | undefined {
   // Most Postgres call classes expose `tableName`/`columnName`/`indexName`/
   // `constraintName` as readonly fields. We avoid `toOp()` here because a
@@ -364,7 +346,7 @@ export function conflictForDisallowedCall(
   const summary = `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`;
   const location = locationForCall(call);
   return {
-    kind: conflictKindForCall(call),
+    kind: 'MIGRATION.POLICY_VIOLATION',
     summary,
     why: 'Use `migration new` to author a custom migration for this change.',
     refusedOperationClass: call.operationClass,
@@ -573,7 +555,7 @@ function buildCreateTableCallsFromNode(
     const constraintName = unique.name ?? defaultUniqueName(table.name, unique.columns);
     calls.push(new AddUniqueCall(schemaName, table.name, constraintName, [...unique.columns]));
   }
-  // Marker-driven: a newly-created table that is RLS-controlled enables RLS
+  // Driven by the contract's `rls` entry: a newly-created table that is RLS-controlled enables RLS
   // as part of its creation bundle. The policy set never decides this. The
   // resolved schema (not the emission sentinel) binds into the op's
   // relrowsecurity checks.
@@ -583,8 +565,8 @@ function buildCreateTableCallsFromNode(
   return calls;
 }
 
-function nodeConflict(kind: SqlPlannerConflict['kind'], message: string): SqlPlannerConflict {
-  return issueConflict(kind, message);
+function nodeConflict(message: string): SqlPlannerConflict {
+  return issueConflict('MIGRATION.CHANGE_CANNOT_BE_PLANNED', message);
 }
 
 /**
@@ -641,7 +623,7 @@ function mapExtensionNodeIssue(
   const actual = asNode(issue.actual);
   if (expected !== undefined) {
     PostgresExtensionSchemaNode.assert(expected);
-    const expectedLocation = expected.location;
+    const expectedLocation = knownExtensionLocation(expected.location);
     if (actual === undefined) {
       return ok([
         new CreateExtensionCall(
@@ -651,25 +633,28 @@ function mapExtensionNodeIssue(
       ]);
     }
     PostgresExtensionSchemaNode.assert(actual);
-    const actualLocation = actual.location;
+    const actualLocation = knownExtensionLocation(actual.location);
     if (expectedLocation.kind === 'searchPath') {
       invariant(
         actualLocation.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
+      const misplacement = unboundMisplacement(actual.name, actualLocation);
+      invariant(misplacement !== undefined, 'an unbound extension differs only when misplaced');
       return notOk({
-        kind: 'unsupportedOperation',
-        summary: `Extension "${actual.name}" ${offSearchPathText(actualLocation)}. The contract declares it in the unbound namespace, so the planner does not move it.`,
-        why: searchPathFix(actualLocation),
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary: `Extension "${actual.name}" ${misplacement.problem}. The contract declares it in the unbound namespace, so the planner does not move it.`,
+        why: misplacement.fix,
       });
     }
     return ok([new SetExtensionSchemaCall(expected.name, expectedLocation.schemaName)]);
   }
   invariant(actual !== undefined, 'an extension issue carries a node on one side');
   PostgresExtensionSchemaNode.assert(actual);
+  const actualLocation = knownExtensionLocation(actual.location);
   return ok([
     new DropExtensionCall(
-      actual.location.kind === 'searchPath' ? undefined : actual.location.schemaName,
+      actualLocation.kind === 'searchPath' ? undefined : actualLocation.schemaName,
       actual.name,
     ),
   ]);
@@ -681,12 +666,7 @@ function mapNativeEnumNodeIssue(
 ): Result<readonly PostgresOpFactoryCall[], SqlPlannerConflict> {
   const ddlSchemaName = issueSchemaName(issue);
   if (ddlSchemaName === undefined) {
-    return notOk(
-      nodeConflict(
-        'unsupportedOperation',
-        `Enum issue has no schema in its path: ${issue.path.join('/')}`,
-      ),
-    );
+    throw new InvariantError(`Enum issue has no schema in its path: ${issue.path.join('/')}`);
   }
   const schemaName = emissionSchemaName(ctx, ddlSchemaName);
   if (issueOutcome(issue) === 'not-found') {
@@ -721,7 +701,6 @@ function mapNativeEnumNodeIssue(
   }
   return notOk(
     nodeConflict(
-      'unsupportedOperation',
       nativeEnumMemberChangeRefusal({
         ddlSchemaName,
         typeName: expected.typeName,
@@ -761,7 +740,7 @@ function mapTableNodeIssue(
   // when it flipped on, DISABLE when it flipped off, and fail loud when
   // `rlsEnabled` matches on both sides — that means a second table attribute
   // drifted into `isEqualTo` and this mapper does not yet handle it. The
-  // expected side is authoritative (marker-driven, never the policy set).
+  // expected side is authoritative (driven by the contract's `rls` entry, never the policy set).
   const expected = blindCast<
     PostgresTableSchemaNode,
     'a not-equal table issue always carries the expected PostgresTableSchemaNode'
@@ -776,11 +755,8 @@ function mapTableNodeIssue(
   if (!expected.rlsEnabled && actual.rlsEnabled) {
     return ok([new DisableRowLevelSecurityCall(ddlSchemaName, expected.name)]);
   }
-  return notOk(
-    nodeConflict(
-      'unsupportedOperation',
-      `unhandled table-attribute drift on "${expected.name}": table not-equal with no rlsEnabled delta (a second table attribute drifted)`,
-    ),
+  throw new InvariantError(
+    `unhandled table-attribute drift on "${expected.name}": table not-equal with no rlsEnabled delta (a second table attribute drifted)`,
   );
 }
 
@@ -875,7 +851,7 @@ function mapPrimaryKeyNodeIssue(
   tableName: string,
 ): Result<readonly PostgresOpFactoryCall[], SqlPlannerConflict> {
   if (issueOutcome(issue) !== 'not-found') {
-    return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+    return notOk(nodeConflict(issue.path.join('/')));
   }
   const pk = blindCast<
     PrimaryKey,
@@ -949,7 +925,7 @@ function mapUniqueNodeIssue(
     const name = unique.name ?? defaultUniqueName(tableName, unique.columns);
     return ok([new DropConstraintCall(schemaName, tableName, name, 'unique')]);
   }
-  return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+  return notOk(nodeConflict(issue.path.join('/')));
 }
 
 /**
@@ -977,7 +953,7 @@ export function createIndexCallFromNode(
     tableName,
     index.name,
     index.columns !== undefined
-      ? { columns: [...index.columns] }
+      ? { columns: index.columns }
       : { expression: index.expression ?? '' },
     extras,
   );
@@ -1002,7 +978,7 @@ function mapIndexNodeIssue(
     >(issue.actual);
     return ok([new DropIndexCall(schemaName, tableName, index.name)]);
   }
-  return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+  return notOk(nodeConflict(issue.path.join('/')));
 }
 
 /**
@@ -1022,7 +998,9 @@ function mapCheckNodeIssue(
       SqlCheckConstraintIR,
       'a not-found check issue always carries the expected check node'
     >(issue.expected);
-    return ok([new AddCheckConstraintCall(schemaName, tableName, check.name, check.expression)]);
+    return ok([
+      new AddCheckConstraintCall(schemaName, tableName, check.name, check.expression, undefined),
+    ]);
   }
   if (issueOutcome(issue) === 'not-expected') {
     const check = blindCast<
@@ -1031,7 +1009,7 @@ function mapCheckNodeIssue(
     >(issue.actual);
     return ok([new DropCheckConstraintCall(schemaName, tableName, check.name)]);
   }
-  return notOk(nodeConflict('unsupportedOperation', issue.path.join('/')));
+  return notOk(nodeConflict(issue.path.join('/')));
 }
 
 /**
@@ -1045,18 +1023,13 @@ export function mapNodeIssueToCall(
 ): Result<readonly PostgresOpFactoryCall[], SqlPlannerConflict> {
   const node = issueNode(issue);
   if (node === undefined) {
-    return notOk(
-      nodeConflict(
-        'unsupportedOperation',
-        `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
-      ),
+    throw new InvariantError(
+      `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
     );
   }
   if (node.nodeKind === PostgresSchemaNodeKind.namespace) {
     if (issueOutcome(issue) !== 'not-found') {
-      return notOk(
-        nodeConflict('unsupportedOperation', `Unexpected namespace drift: ${issue.path.join('/')}`),
-      );
+      throw new InvariantError(`Unexpected namespace drift: ${issue.path.join('/')}`);
     }
     const namespace = blindCast<
       PostgresNamespaceSchemaNode,
@@ -1076,12 +1049,7 @@ export function mapNodeIssueToCall(
   const ddlSchemaName = issueSchemaName(issue);
   const tableName = issueTableName(issue);
   if (ddlSchemaName === undefined || tableName === undefined) {
-    return notOk(
-      nodeConflict(
-        'unsupportedOperation',
-        `Issue has no schema/table in its path: ${issue.path.join('/')}`,
-      ),
-    );
+    throw new InvariantError(`Issue has no schema/table in its path: ${issue.path.join('/')}`);
   }
   const schemaName = emissionSchemaName(ctx, ddlSchemaName);
 
@@ -1093,11 +1061,8 @@ export function mapNodeIssueToCall(
     case RelationalSchemaNodeKind.columnDefault: {
       const columnName = issueColumnName(issue);
       if (columnName === undefined) {
-        return notOk(
-          nodeConflict(
-            'unsupportedOperation',
-            `Default issue has no column in its path: ${issue.path.join('/')}`,
-          ),
+        throw new InvariantError(
+          `Default issue has no column in its path: ${issue.path.join('/')}`,
         );
       }
       return mapColumnDefaultNodeIssue(issue, schemaName, tableName, columnName, ctx.types);
@@ -1113,7 +1078,7 @@ export function mapNodeIssueToCall(
     case RelationalSchemaNodeKind.check:
       return mapCheckNodeIssue(issue, schemaName, tableName);
     default:
-      return notOk(nodeConflict('unsupportedOperation', `Unhandled node kind: ${node.nodeKind}`));
+      throw new InvariantError(`Unhandled node kind: ${node.nodeKind}`);
   }
 }
 
@@ -1137,6 +1102,7 @@ export interface IssuePlannerOptions {
   readonly startTree: PostgresDatabaseSchemaNode;
   /** The whole end tree of the plan, every namespace. */
   readonly endTree: PostgresDatabaseSchemaNode;
+  readonly ownedSchemas: ReadonlySet<string>;
   /** Whether the plan may drop a foreign key of the start tree, by the rules that filtered `issues`. */
   readonly foreignKeyDropAuthority: StrategyContext['foreignKeyDropAuthority'];
   /**
@@ -1179,6 +1145,7 @@ export function planIssues(
     schema,
     startTree: options.startTree,
     endTree: options.endTree,
+    ownedSchemas: options.ownedSchemas,
     allIssues: options.issues,
     foreignKeyDropAuthority: options.foreignKeyDropAuthority,
     policy,

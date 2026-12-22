@@ -15,9 +15,10 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
-import { declaredJsonType } from '@internal/sql-contract/codec-json-type';
+import { declaredJsonType } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { acceptedByDataType } from './accepted-by-data-type';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 import { handWrittenMigrationAdvice } from './hand-written-migration';
@@ -56,7 +57,7 @@ export interface StoredKeyFill {
  * names the statement that would fill it, and `temporaryValue` fills it with one temporary value
  * when its codec has one.
  */
-export type UnnamedFieldFill = 'refuse' | 'temporaryValue';
+export type UnnamedFieldFill = NonExhaustive<'refuse' | 'temporaryValue'>;
 
 /**
  * A policy that allows `data` operations plans a migration whose `migration.ts` the user can fill,
@@ -212,7 +213,7 @@ function needsValue(
 ): SqlPlannerConflict {
   const [place] = places;
   return {
-    kind: 'nullabilityConflict',
+    kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `Value object field "${text}" is required, and existing objects may have no value for it, at:\n${places.map((each) => `- ${placeText(each)}`).join('\n')}`,
     why,
     location: {
@@ -227,7 +228,7 @@ function needsValue(
 
 function unlisted(text: string, column: string, table: string, reason: string): SqlPlannerConflict {
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot fill value object field "${text}": column "${column}" of "${table}" holds ${reason}`,
     why: `The plan fills a key at every path from a column to its value object, and it cannot list the paths in such a column. ${handWrittenMigrationAdvice(`the JSON of column "${column}" of "${table}"`)}`,
   };

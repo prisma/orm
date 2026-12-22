@@ -1,8 +1,26 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importFromProject } from '../../src/orm/project-modules';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestProjectDir } from '../utils/test-project-dir';
+
+/** What `createRequire(…).resolve` answers in this process; the real resolution when unset. */
+const processResolution = vi.hoisted((): { answer: string | undefined } => ({ answer: undefined }));
+
+vi.mock('node:module', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:module')>();
+  const createRequire: typeof real.createRequire = (from) => {
+    const require = real.createRequire(from);
+    const { answer } = processResolution;
+    return answer === undefined
+      ? require
+      : Object.assign(() => undefined, require, { resolve: () => answer });
+  };
+  return { ...real, createRequire, default: { ...real, createRequire } };
+});
+// Test files share loaded modules, so an earlier one may have loaded this module without the mock.
+vi.resetModules();
+const { importFromProject } = await import('../../src/orm/project-modules');
+afterAll(() => vi.resetModules());
 
 let projectDir: string;
 
@@ -11,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  processResolution.answer = undefined;
   vi.unstubAllEnvs();
   rmSync(projectDir, { recursive: true, force: true });
 });
@@ -31,6 +50,19 @@ describe('importFromProject', () => {
   it('says a package the project does not have is not installed', async () => {
     await expect(importFromProject(projectDir, 'no-such-package-anywhere/init')).resolves.toEqual({
       kind: 'not-installed',
+    });
+  });
+
+  it('passes a specifier that starts with a dash to the child as a name, not an option', async () => {
+    writeFile(
+      'node_modules/-dash-db/package.json',
+      JSON.stringify({ name: '-dash-db', type: 'module', exports: { './init': './init.mjs' } }),
+    );
+    writeFile('node_modules/-dash-db/init.mjs', 'export default 7;\n');
+
+    await expect(importFromProject(projectDir, '-dash-db/init')).resolves.toMatchObject({
+      kind: 'loaded',
+      module: { default: 7 },
     });
   });
 
@@ -110,6 +142,24 @@ describe('importFromProject', () => {
 
     expect(result.kind).toBe('loaded');
     expect(result.kind === 'loaded' ? result.module['default'] : undefined).toBe(42);
+  });
+
+  it('loads the installed copy of a package with no exports field when the process resolves another, as Bun does after installing into a new folder', async () => {
+    writePackage({}, { 'init.js': 'module.exports = 42;\n' });
+    writeFile('cache/acme-db/init.js', 'module.exports = 13;\n');
+    processResolution.answer = join(projectDir, 'cache/acme-db/init.js');
+
+    const result = await importFromProject(projectDir, 'acme-db/init');
+
+    expect(result.kind === 'loaded' ? result.module['default'] : undefined).toBe(42);
+  });
+
+  it('says a subpath of a package with no exports field that has no such file is not exported', async () => {
+    writePackage({});
+
+    await expect(importFromProject(projectDir, 'acme-db/init')).resolves.toEqual({
+      kind: 'not-exported',
+    });
   });
 
   it('says an export whose file is missing cannot be loaded', async () => {

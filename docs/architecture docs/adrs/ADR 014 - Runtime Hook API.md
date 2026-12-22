@@ -4,16 +4,15 @@ Status: **Superseded by [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20o
 
 ## Context
 
-We support multiple authoring lanes that all emit a Plan: SQL DSL, ORM over DSL, Raw SQL, future TypedSQL. Guardrails, budgets, telemetry, and vendor features must attach at runtime without lane coupling. We need a stable, minimal hook API that plugins can implement once and have it work for every lane.
+We support multiple authoring lanes that all emit a Plan: SQL DSL, ORM over DSL, Raw SQL, future TypedSQL. Telemetry and vendor features must attach at runtime without lane coupling. We need a stable, minimal hook API that plugins can implement once and have it work for every lane.
 
 ## Decision
 
-Ship a lane-neutral hook API v1 with execution mode selection (per ADR 125):
-- Execution returns `AsyncIterable<Row>` immediately with runtime-managed buffering/streaming
+Ship a lane-neutral hook API v1:
+- Execution returns `AsyncIterable<Row>` immediately; how rows arrive is the driver's business ([ADR 124](ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md))
 - Four main hooks: `beforeCompile`, `beforeExecute`, `afterExecute`, `onError`, plus optional per-row `onRow`
 - Per-row `onRow` enables light, incremental observation without buffering the entire result
 - Hooks operate on immutable inputs and return derived outputs; plugins must not mutate provided objects
-- Policy outcomes are expressed via consistent lint levels and budget decisions; the runtime decides whether to allow, warn, or block based on configuration
 
 ## Data shapes
 
@@ -34,12 +33,10 @@ export interface Plan<Row = unknown> {
     annotations?: {
       intent?: 'read' | 'write' | 'admin'
       isMutation?: boolean
-      requiresWhereForMutation?: boolean
       hasWhere?: boolean
       hasLimit?: boolean
       sensitivity?: 'none' | 'pii' | 'phi' | 'secrets'
       ownerTag?: string
-      budget?: { maxRows?: number; maxLatencyMs?: number }
       ext?: Record<string, unknown>
     }
     codecs?: { params?: unknown; row?: unknown }
@@ -70,13 +67,6 @@ export interface Violation {
   ref?: { table?: string; column?: string }
   suggestion?: string
 }
-
-export interface BudgetDecision {
-  kind: 'row' | 'latency' | 'sqlLength'
-  limit: number
-  observed: number
-  level: Level
-}
 ```
 
 ## Hook result
@@ -85,10 +75,8 @@ export interface BudgetDecision {
 export interface HookResult<T = unknown> {
   // A derived DraftPlan or Plan if the plugin rewrites or annotates
   plan?: DraftPlan | Plan<T>
-  // Lint violations produced by the plugin
+  // Violations produced by the plugin
   violations?: Violation[]
-  // Budget outcomes produced by the plugin
-  budgets?: BudgetDecision[]
   // Decision hint for the runtime
   decision?: 'allow' | 'warn' | 'block'
   // Freeform diagnostics for logs and tooling
@@ -112,8 +100,8 @@ Order of execution matches registration order for all plugins
 ### beforeExecute(ctx, plan): Promise<HookResult | void>
 - Runs after compile and before initiating streaming
 - **Input**: frozen Plan with sql, params, meta.planId
-- **Allowed**: return a derived Plan with additional annotations or redactions; report violations and budget prechecks
-- **Runtime behavior**: contract verification runs here; lints and preflight budgets are evaluated here; if any plugin requests block or a violation at error level maps to block, streaming is skipped and onError is invoked with a policy error
+- **Allowed**: return a derived Plan with additional annotations or redactions; report violations
+- **Runtime behavior**: contract verification runs here; if any plugin requests block or a violation at error level maps to block, streaming is skipped and onError is invoked with a policy error
 
 ### onRow(ctx, plan, row): Promise<HookResult | void> (optional)
 - Runs for each row as it streams from the driver
@@ -124,8 +112,7 @@ Order of execution matches registration order for all plugins
 ### afterExecute(ctx, plan, result): Promise<HookResult | void>
 - Runs after the stream completes or is closed
 - **Input**: frozen Plan and a result envelope { rowCount, latencyMs, completed: boolean }
-- **Allowed**: record aggregated telemetry, emit budget violations based on observed totals, attach notes
-- **Runtime behavior**: if observed budgets exceeded error thresholds and streaming completed, violations are surfaced post-hoc
+- **Allowed**: record aggregated telemetry, attach notes
 
 ### onError(ctx, phase, planOrDraft, err): Promise<void>
 - Runs when a compile, execute, or plugin failure occurs
@@ -134,14 +121,8 @@ Order of execution matches registration order for all plugins
 
 ## Error semantics
 - **Policy violation**: produced by plugins via violations or by runtime checks; mapped by level: error blocks, warn logs and continues, off ignored
-- **Budget breach**: treated like a violation with ruleIds budget.maxRows, budget.maxLatency, budget.maxSqlLength
 - **Plugin error**: treated as phase = 'plugin' error, triggers onError, does not crash the process; runtime may disable the offending plugin instance for the request
 - **Execution error**: driver or adapter thrown errors with phase = 'execute', bubbled to caller after onError
-
-## Lint levels and configuration
-- Each rule has a level off | warn | error; configured at runtime creation and overridable per request
-- **Recommended defaults**: no-select-star: error, mutation-requires-where: error, limit-required: warn, unindexed-predicate: warn
-- **Budgets configured globally or per request**: maxRows, maxLatencyMs, maxSqlLength
 
 ## Allowed Plan modifications by plugins
 - Add or refine meta.annotations, meta.refs, meta.projection
@@ -153,7 +134,7 @@ Order of execution matches registration order for all plugins
 - Mutating the input object in place
 
 ## Why this ADR
-- Locks a lane-independent extension surface so guardrails and telemetry do not depend on how queries were authored
+- Locks a lane-independent extension surface so telemetry and other plugins do not depend on how queries were authored
 - Prevents API drift as new lanes are added
 - Ensures plugin authors have clear guarantees about when their code runs and what they may change
 
@@ -163,7 +144,7 @@ Order of execution matches registration order for all plugins
 - Fragments the ecosystem and doubles work for plugin authors
 
 ### Single monolithic aroundExecute hook
-- Harder to separate compile-time and run-time concerns and budgets
+- Harder to separate compile-time and run-time concerns
 
 ## Consequences
 

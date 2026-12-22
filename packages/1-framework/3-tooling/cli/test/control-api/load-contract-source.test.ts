@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import type * as configLoader from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import type { CliStructuredError } from '@internal/errors/control';
 import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
@@ -35,7 +35,7 @@ function configWithSource(output: string, load: () => Promise<unknown>) {
     },
     extensions: [],
     contract: { source: { format: 'typescript', load }, output },
-  } as unknown as configLoader.PrismaConfig;
+  } as unknown as PrismaConfig;
 }
 
 describe('loadContractSource', () => {
@@ -68,7 +68,7 @@ describe('loadContractSource', () => {
   });
 
   it("returns the source's contract without writing files", async () => {
-    const contract = { capabilities: {}, extensions: {} };
+    const contract = { requiredCapabilities: [], extensions: {} };
     const config = configWithSource(join(tmpDir, 'src/prisma/contract.json'), async () => ({
       ok: true,
       value: contract,
@@ -119,7 +119,7 @@ describe('loadContractSource', () => {
       };
 
     it('returns it with the contract', async () => {
-      const contract = { capabilities: {}, extensions: {} };
+      const contract = { requiredCapabilities: [], extensions: {} };
       const config = configWithSource(
         join(tmpDir, 'contract.json'),
         warningThen(() => ({ ok: true, value: contract })) as () => Promise<unknown>,
@@ -180,7 +180,7 @@ describe('executeContractEmit', () => {
     const config = {
       family: { id: 'family:test', version: '0.0.1', familyId: 'test-family', emission: {} },
       contract: {},
-    } as unknown as configLoader.PrismaConfig;
+    } as unknown as PrismaConfig;
 
     await expect(executeContractEmit({ config, cwd: tmpdir() })).rejects.toMatchObject({
       why: expect.stringContaining('must have output path'),

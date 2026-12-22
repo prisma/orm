@@ -8,6 +8,7 @@ import type {
   Cast,
   DataType,
   DataTypeId,
+  DataTypeParamKeysOf,
   DataTypeReader,
   DataTypeSpelling,
 } from '@internal/framework-components/codec';
@@ -24,7 +25,7 @@ import {
   refuseJsonValue,
   refuseWrongShape,
 } from '@internal/framework-components/codec';
-import { mongoDataType } from '@internal/mongo-contract/data-type';
+import { type MongoTemporaryValue, mongoDataType } from '@internal/mongo-contract/data-type';
 import {
   withoutZerosBelowAMillisecond,
   withThreeFractionDigits,
@@ -49,7 +50,11 @@ import {
 } from './bson-scalar-helpers';
 
 /** The vector's dimension: the TypeScript type `Vector<n>` and the type's reader read it. */
-export const mongoVectorParams = arktype({ 'length?': 'number.integer >= 1' });
+export const mongoVectorParams = arktype({ '+': 'reject', 'length?': 'number.integer >= 1' });
+
+const mongoVectorParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mongoVectorParams.infer
+>;
 
 /** Text as the ObjectId it names; {@link spellObjectIdJson} gives it the lower case the type stores. */
 const asObjectId: Cast = (value) => {
@@ -128,6 +133,12 @@ export const mongoString = mongoDataType('mongo/string', {
   temporaryValue: { expression: { $literal: '' }, text: '""' },
 });
 
+function storedTextTemporaryValue(text: string): MongoTemporaryValue {
+  return { expression: { $literal: text }, text: JSON.stringify(text) };
+}
+
+const EPOCH = { $toDate: '1970-01-01T00:00:00.000Z' };
+
 /** What `stored` writes for `text`, or `undefined` when it refuses it. */
 function storedOrUndefined(stored: (text: string) => string, text: string): string | undefined {
   try {
@@ -142,7 +153,7 @@ function storedStringDataType(
   id: string,
   stored: (text: string) => string,
   expected: string,
-  options: { readonly respell: boolean },
+  options: { readonly respell: boolean; readonly zero: string },
 ) {
   const fromString: Cast = (value) =>
     typeof value === 'string' ? stored(value) : refuseWrongShape(value, 'text');
@@ -156,6 +167,7 @@ function storedStringDataType(
     read,
     ...ifDefined('spell', options.respell ? spell : undefined),
     bsonTypes: ['string'],
+    temporaryValue: storedTextTemporaryValue(stored(options.zero)),
     casts: { [mongoString.id]: fromString },
   });
 }
@@ -191,6 +203,10 @@ export const mongoObjectId = mongoDataType('mongo/objectid', {
   read: (json) => readObjectIdJson('mongo/objectid', json),
   spell: spellObjectIdJson,
   bsonTypes: ['objectId'],
+  temporaryValue: {
+    expression: { $toObjectId: '000000000000000000000000' },
+    text: '"000000000000000000000000"',
+  },
   casts: { [mongoString.id]: asObjectId },
 });
 export const mongoBool = mongoDataType('mongo/bool', {
@@ -201,13 +217,14 @@ export const mongoBool = mongoDataType('mongo/bool', {
 export const mongoDate = mongoDataType('mongo/date', {
   read: (json) => readDateJson('mongo/date', json),
   bsonTypes: ['date'],
+  temporaryValue: { expression: EPOCH, text: '"1970-01-01T00:00:00.000Z"' },
 });
 /** A time of day, stored as a BSON string with three fraction digits, `09:30:00.000`. */
 export const mongoTime = storedStringDataType(
   'mongo/time',
   mongoTimeText,
   'ISO 8601 time of day text with at most three fraction digits, as in "09:30:00"',
-  { respell: true },
+  { respell: true, zero: '00:00:00' },
 );
 
 /** A length of time, stored as the ISO 8601 duration it was written as, `PT1H30M`. Equal durations can be written differently, `P1D` and `PT24H`, so a duration keeps its spelling. */
@@ -215,7 +232,7 @@ export const mongoDuration = storedStringDataType(
   'mongo/duration',
   mongoDurationText,
   'an ISO 8601 duration, as in "PT1H30M"',
-  { respell: false },
+  { respell: false, zero: 'PT0S' },
 );
 
 const MILLISECONDS_PER_DAY = 86_400_000;
@@ -246,6 +263,7 @@ export const mongoCalendarDate = mongoDataType('mongo/calendar-date', {
   spell: (json) =>
     typeof json === 'string' ? (storedOrUndefined(mongoCalendarDateText, json) ?? json) : json,
   bsonTypes: ['date'],
+  temporaryValue: { expression: EPOCH, text: '"1970-01-01"' },
   casts: {
     [mongoString.id]: (value) =>
       typeof value === 'string' ? mongoCalendarDateText(value) : refuseWrongShape(value, 'text'),
@@ -262,6 +280,7 @@ export const mongoVector = mongoDataType('mongo/vector', {
     ),
   bsonTypes: ['array'],
   params: mongoVectorParams,
+  paramKeys: mongoVectorParamKeys,
   listCast: {
     of: [mongoInt32.id, mongoInt64.id, mongoDecimal128.id, mongoDouble.id],
     cast: vectorElements,
@@ -275,6 +294,7 @@ export const mongoBinary = mongoDataType('mongo/binary', {
 export const mongoJson = mongoDataType('mongo/json', {
   read: (json) => json,
   bsonTypes: ['object', 'array', 'string', 'double', 'int', 'long', 'bool', 'null'],
+  temporaryValue: { expression: { $literal: {} }, text: '{}' },
 });
 export const mongoBson = mongoDataType('mongo/bson', {
   read: (json) => {

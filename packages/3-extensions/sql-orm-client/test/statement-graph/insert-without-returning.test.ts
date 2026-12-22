@@ -147,7 +147,7 @@ describe('the check of an insert', () => {
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          'createAll() on model "Counter" cannot return the rows it inserts: their key column "id" is generated, and without capability "returning" the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row.',
+          '`createAll()` on model "Counter" is unavailable: your contract declares no dependency on `db.returning`. It cannot return the rows it inserts: their key column "id" is generated, and without `db.returning` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row. To enable it, add `db.returning` to your contract\'s required capabilities.',
         meta: { capability: 'returning', action: 'createAll()' },
       }),
     );

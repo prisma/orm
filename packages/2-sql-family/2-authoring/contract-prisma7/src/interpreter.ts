@@ -58,13 +58,14 @@ import type {
 import { dottedPathsIn, printSyntax, StringLiteralExprAst } from '@internal/psl-parser/syntax';
 import { sqlCodecColumnLength, sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import {
+  type AuthoredIndexInput,
   declaredBackingObjectName,
   declaredIndexesServeForeignKey,
-} from '@internal/sql-contract/foreign-key-materialization';
-import { type AuthoredIndexInput, lowerAuthoredIndex } from '@internal/sql-contract/index-naming';
+  deriveValueSetFromEntity,
+  lowerAuthoredIndex,
+} from '@internal/sql-contract/family-wiring';
 import { storedSqlText } from '@internal/sql-contract/sql-expression';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
-import { deriveValueSetFromEntity } from '@internal/sql-contract/value-set-derivation-hook';
 import {
   buildEntityTypesByDiscriminator,
   instantiateFieldTypeConstructor,
@@ -73,15 +74,15 @@ import {
 import {
   buildSqlContractFromDefinition,
   type ColumnNode,
-  composedExtensionPackRefs,
   type FieldNode,
   type ModelNode,
   type TableNode,
   type TableProperties,
 } from '@internal/sql-contract-ts/contract-builder';
+import { composedExtensionPackRefs } from '@internal/sql-contract-ts/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
 import {
@@ -155,6 +156,8 @@ export interface InterpretPrisma7DocumentsInput {
   /** Each composed pack's contract, by the pack's id. */
   readonly composedExtensionContracts: ReadonlyMap<string, Contract>;
   readonly defaultNamespaceId: string;
+  /** The capabilities the contract requires, as one list. */
+  readonly requiredCapabilities: readonly string[];
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
@@ -403,6 +406,15 @@ export function interpretPrisma7Documents(
     for (const mixin of Object.values(symbolTable.defaultNamespace.mixins)) {
       unsupported(`${mixin.keyword} mixin`, mixin.span);
     }
+    if (symbolTable.capabilities !== undefined) {
+      diagnostics.push({
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.',
+        sourceId,
+        span: symbolTable.capabilities.span,
+      });
+    }
     unsupportedInclusions('PSL_INVALID_MODEL_MEMBER', symbolTable.defaultNamespace.models);
     unsupportedInclusions(
       'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
@@ -413,7 +425,12 @@ export function interpretPrisma7Documents(
       argumentContext ??= {
         sources,
         symbols: symbolTable,
-        binder: createBinder({ sources, symbolTable, context: ARGUMENT_BINDER_CONTEXT }).binder,
+        binder: createBinder({
+          capabilityMixins: [],
+          sources,
+          symbolTable,
+          context: ARGUMENT_BINDER_CONTEXT,
+        }).binder,
       };
       return argumentContext;
     };
@@ -453,14 +470,6 @@ export function interpretPrisma7Documents(
       datasource,
       generators,
       binding: binding.extensions,
-      composedExtensions: new Set(input.composedExtensions),
-      declaredByPack: (extensionName) =>
-        packDeclares(
-          input.composedExtensionContracts,
-          binding.extensions.entityKind,
-          extensionName,
-        ),
-      defaultNamespaceId,
       diagnostics,
     });
     lowerDatasourceExtensions(extensions, namespaceEntities, input, diagnostics);
@@ -643,6 +652,7 @@ export function interpretPrisma7Documents(
     buildSqlContractFromDefinition(
       {
         target: binding.target,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: undefined,
         createNamespace,
         ...ifDefined(
@@ -789,11 +799,10 @@ function readModelDeclaration(
   sourceId: string,
   sources: PslSources,
   defaultNamespaceId: string,
-  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'identifierMaxBytes'>,
+  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes' | 'identifierMaxBytes'>,
   diagnostics: ContractSourceDiagnostic[],
   argumentContext: () => AttributeCtx,
 ): ModelDeclaration {
-  const { indexTypes } = binding;
   let ignored = false;
   let tableName = symbol.name;
   let namespaceId = defaultNamespaceId;
@@ -820,35 +829,17 @@ function readModelDeclaration(
           requireStringArgument(attribute, symbol.name, sourceId, diagnostics) ?? namespaceId;
         break;
       case 'id': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) id = parsed;
         break;
       }
       case 'unique': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) uniqueIndexes.push(parsed);
         break;
       }
       case 'index': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) indexes.push(parsed);
         break;
       }
@@ -964,18 +955,6 @@ function readEnumDeclaration(
   return { name: block.name, typeName, namespaceId, members, span: block.span, sourceId };
 }
 
-function packDeclares(
-  packContracts: ReadonlyMap<string, Contract>,
-  entityKind: string,
-  name: string,
-): boolean {
-  return [...packContracts.values()].some((contract) =>
-    Object.values(contract.storage.namespaces).some((namespace) =>
-      Object.hasOwn(namespace.entries[entityKind] ?? {}, name),
-    ),
-  );
-}
-
 function entityContext(
   input: InterpretPrisma7DocumentsInput,
   sourceId: string,
@@ -1010,7 +989,7 @@ function lowerDatasourceExtensions(
   const { entityKind } = input.binding.extensions;
   const descriptor = buildEntityTypesByDiscriminator(input.authoringContributions).get(entityKind);
   if (descriptor === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The Prisma 7 binding names the extension entity kind "${entityKind}", which target "${input.binding.target.targetId}" does not register.`,
     );
   }
@@ -1119,8 +1098,8 @@ function chooseBindingType(
       constructorNamed: typeChoice.constructorNamed,
     });
   } catch (error) {
-    if (isInternalError(error) || !(error instanceof Error)) throw error;
-    throw new InternalError(
+    if (isInvariantError(error) || !(error instanceof Error)) throw error;
+    throw new InvariantError(
       `The Prisma 7 target binding maps ${label} to type choice "${path.join('.')}" with values it refuses: ${error.message}`,
     );
   }
@@ -1219,13 +1198,7 @@ function readField(args: ReadFieldArgs): void {
     } else if (attribute.name.startsWith('db.') && !isRelationField) {
       nativeType = { name: attribute.name.slice('db.'.length), attribute };
     } else if (attribute.name === 'id' && !isRelationField) {
-      const parsed = parseIndexAttribute(
-        attribute,
-        label,
-        sourceId,
-        binding.indexTypes,
-        diagnostics,
-      );
+      const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
       if (parsed !== undefined) {
         build.idFields = [field.name];
         build.idMap = parsed.map;
@@ -1243,13 +1216,7 @@ function readField(args: ReadFieldArgs): void {
         );
       }
     } else if (attribute.name === 'unique' && !isRelationField) {
-      const parsed = parseIndexAttribute(
-        attribute,
-        label,
-        sourceId,
-        binding.indexTypes,
-        diagnostics,
-      );
+      const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
       if (parsed !== undefined) build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
     } else if (attribute.name === 'default' && !isRelationField) {
       defaultAttribute = attribute;
@@ -1496,7 +1463,7 @@ function readField(args: ReadFieldArgs): void {
       return;
     }
     if (!instantiated.ok) {
-      throw new InternalError(
+      throw new InvariantError(
         `The Prisma 7 target binding maps ${label} to constructor "${fieldType.path.join('.')}" with arguments its codec refuses: ${instantiated.failure.message}`,
       );
     }
@@ -1512,7 +1479,7 @@ function readField(args: ReadFieldArgs): void {
       : nowGeneratorFor(input.generatorFunctions, input.dataTypes, resolved.descriptor);
   if (updatedAt !== undefined && !ignored && updatedAtGenerator === undefined) {
     if (nativeType === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `The Prisma 7 target binding has no "now" generator for codec "${resolved.descriptor.codecId}", which the DateTime scalar maps to.`,
       );
     }

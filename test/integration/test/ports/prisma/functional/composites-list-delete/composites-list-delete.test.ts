@@ -31,7 +31,7 @@ describe('ports/prisma/functional/composites/list/delete', () => {
           ],
         });
 
-        await db.comment_required_list.where({ id }).delete();
+        await db.comment_required_list.where({ id }).deleteFirst();
 
         const remaining = await db.comment_required_list.where({ id }).all();
         expect(remaining).toHaveLength(0);

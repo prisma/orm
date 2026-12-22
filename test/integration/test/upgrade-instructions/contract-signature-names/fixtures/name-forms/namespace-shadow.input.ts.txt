@@ -1,0 +1,14 @@
+import * as errors from '@prisma/orm-framework/errors';
+
+export const fail = () => errors.errorMarkerMissing();
+
+export function report(errors: { errorMarkerMissing(): Error }): Error {
+  return errors.errorMarkerMissing();
+}
+
+export function nested(): Error {
+  const errors = { errorMarkerMissing: () => new Error('local') };
+  return errors.errorMarkerMissing();
+}
+
+export type Failure = ReturnType<typeof errors.errorMarkerMissing>;

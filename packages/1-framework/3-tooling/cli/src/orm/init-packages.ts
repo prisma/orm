@@ -1,38 +1,25 @@
-import { readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
+
 /**
- * The engine dependency spec a fresh scaffold installs. The scaffolded
- * `prisma.config.ts` imports `definePrismaConfig` from `@prisma/cli-engine`, and the
- * installed `prisma` names the exact engine version it runs against — so
- * the spec is read from the manifest the install just placed, never guessed
- * from a dist-tag (whose `latest` has lagged that version before and broken
- * the very next command). A CLI without a readable engine entry falls back to
- * the `next` tag, the release train the CLI itself publishes under.
+ * Packages init never lists in the project, though `@prisma/orm-toolchain` names them as peers. The
+ * engine reaches the project through `prisma`, which depends on it at the exact version it runs on,
+ * so the config is created by the engine copy that reads it. A line the project already has is left
+ * as it is, with a warning that it can go.
  */
-export function engineDevDependencySpec(cwd: string): string {
-  try {
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(cwd, 'node_modules', 'prisma', 'package.json'), 'utf-8'),
-    );
-    if (typeof manifest === 'object' && manifest !== null) {
-      for (const field of ['dependencies', 'peerDependencies'] as const) {
-        const block = Reflect.get(manifest, field);
-        if (typeof block === 'object' && block !== null) {
-          const engine = Reflect.get(block, '@prisma/cli-engine');
-          if (typeof engine === 'string' && engine.length > 0) {
-            return `@prisma/cli-engine@${engine}`;
-          }
-        }
-      }
-    }
-  } catch {
-    // The fallback below covers an unreadable or unparseable manifest.
-  }
-  return '@prisma/cli-engine@latest';
-}
+export const PROVIDED_BY_CLI: ReadonlySet<string> = new Set(['@prisma/cli-engine']);
 
 /**
  * Adds the runtime and development dependencies through the engine's package manager. Returns the
@@ -61,4 +48,97 @@ export async function installProjectDependencies(ctx: {
     }
   }
   return undefined;
+}
+
+/** A line `writeDependencyLines` wrote, or found already written, in one field. */
+export interface WrittenLine {
+  readonly name: string;
+  readonly field: string;
+  readonly line: string;
+}
+
+export interface DependencyLinesWritten {
+  /** Whether the file changed. */
+  readonly changed: boolean;
+  /** Every field each line is in after the write. */
+  readonly written: readonly WrittenLine[];
+}
+
+/**
+ * Writes each line into the project's `package.json`, in every dependency field that already lists
+ * the package, else `devDependencies` for a name in `devNames` and `dependencies` for the rest. A
+ * `peerDependencies` line is a range the package accepts, not the one installed, so it is left
+ * alone. Keeps the file's indentation, line endings and final newline.
+ */
+export function writeDependencyLines(
+  cwd: string,
+  lines: ReadonlyMap<string, string>,
+  devNames: ReadonlySet<string>,
+): DependencyLinesWritten {
+  const path = join(cwd, 'package.json');
+  const text = readFileSync(path, 'utf-8');
+  const manifest: Record<string, unknown> = JSON.parse(text);
+  let changed = false;
+  const written: WrittenLine[] = [];
+  for (const [name, line] of lines) {
+    const listing = DEPENDENCY_FIELDS.filter(
+      (field) => sectionOf(manifest, field)[name] !== undefined,
+    );
+    const fields =
+      listing.length > 0 ? listing : [devNames.has(name) ? 'devDependencies' : 'dependencies'];
+    for (const field of fields) {
+      written.push({ name, field, line });
+      const section = sectionOf(manifest, field);
+      if (section[name] === line) continue;
+      manifest[field] = { ...section, [name]: line };
+      changed = true;
+    }
+  }
+  if (changed) {
+    const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? 2;
+    const newline = text.includes('\r\n') ? '\r\n' : '\n';
+    const body = JSON.stringify(manifest, null, indent).replaceAll('\n', newline);
+    replaceFile(path, `${body}${/\r?\n$/.test(text) ? newline : ''}`);
+  }
+  return { changed, written };
+}
+
+function sectionOf(manifest: Record<string, unknown>, field: string): Record<string, unknown> {
+  const section = manifest[field];
+  return typeof section === 'object' && section !== null && !Array.isArray(section)
+    ? { ...section }
+    : {};
+}
+
+/**
+ * Writes `content` to a temporary file beside the file `path` names, then renames it over that file,
+ * so a failed write leaves the original whole. A symlink at `path` stays a link: the file it points
+ * to is replaced. The file keeps its mode. The temporary file is removed when the write fails.
+ */
+export function replaceFile(path: string, content: string): void {
+  const target = realpathSync(path);
+  const temporary = `${target}.${process.pid}.tmp`;
+  const mode = statSync(target).mode & 0o7777;
+  try {
+    writeFileSync(temporary, content, { mode });
+    chmodSync(temporary, mode);
+    renameSync(temporary, target);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * Whether the project's `package.json` still holds every line in every field `writeDependencyLines`
+ * wrote it into; `false` when one is changed or gone, or the file cannot be read.
+ */
+export function linesStillWritten(cwd: string, written: readonly WrittenLine[]): boolean {
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
+  } catch {
+    return false;
+  }
+  return written.every(({ name, field, line }) => sectionOf(manifest, field)[name] === line);
 }

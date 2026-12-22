@@ -27,6 +27,7 @@ export const numeric = sqlDataType('t/numeric', {
     'precision?': 'number.integer >= 1 & number.integer <= 1000',
     'scale?': 'number.integer >= 0 & number.integer <= 1000',
   }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true, catalog: true },
     { text: 'numeric({precision})', written: true },
@@ -42,6 +43,7 @@ export const numeric = sqlDataType('t/numeric', {
 export const char = sqlDataType('t/char', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1 & number.integer <= 10485760' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true, catalog: true },
@@ -54,6 +56,7 @@ export const char = sqlDataType('t/char', {
 export const timestamp = sqlDataType('t/timestamp', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'timestamp', written: true },
     { text: 'timestamp({precision})', written: true },
@@ -66,6 +69,7 @@ export const timestamp = sqlDataType('t/timestamp', {
 export const timestamptz = sqlDataType('t/timestamptz', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'timestamptz', written: true },
     { text: 'timestamptz({precision})', written: true },
@@ -80,6 +84,7 @@ export const timestamptz = sqlDataType('t/timestamptz', {
 export const datetime = sqlDataType('t/datetime', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'datetime', written: true, catalog: true },
     { text: 'datetime({precision})', written: true, catalog: true },
@@ -92,6 +97,7 @@ export const datetime = sqlDataType('t/datetime', {
 export const character = sqlDataType('t/character', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [{ text: 'character', written: true }],
   normalize: ({ length: _length, ...rest }) => rest,
 });
@@ -99,12 +105,14 @@ export const character = sqlDataType('t/character', {
 export const vector = sqlDataType('t/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1 & number.integer <= 16000' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true, catalog: true }],
 });
 
 export const geometry = sqlDataType('t/geometry', {
   read: (json) => json,
   params: type({ 'srid?': 'number.integer >= 1' }),
+  paramKeys: { srid: 'optional' },
   texts: [
     { text: 'geometry', written: true, catalog: true },
     {
@@ -119,6 +127,7 @@ export const geometry = sqlDataType('t/geometry', {
 export const enumType = sqlDataType('t/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) =>
     typeName

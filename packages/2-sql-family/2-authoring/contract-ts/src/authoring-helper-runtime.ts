@@ -27,7 +27,7 @@ import {
   dataTypeId,
   numeralText,
 } from '@internal/framework-components/codec';
-import { readSqlExpression, SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
+import { readSqlExpression, SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import {
   type AuthoredStorageTypeInstance,
   CODEC_INSTANCE_KIND,

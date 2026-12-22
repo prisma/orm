@@ -4,8 +4,8 @@ import { Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
 export default class M extends Migration {
   override describe() {
     return {
-      from: '2c0677a6b6e5b60bb328a78d882483d8a00804e00c1e05fba259ff8304882558',
-      to: '269d0430c7c70fa502e75feb52d9219c0339daa041c6cc9fb4ecb5ad8d0373b6',
+      from: 'dd254567cfa1d8d92dc84ba6b5da83fd1610db7eb85adf83da58985dda6c180b',
+      to: 'f8cf5ef0c56e27d5cb0245a1f69c315ae41e90e54e5db7c2ac38eca8f5affd6c',
     };
   }
 

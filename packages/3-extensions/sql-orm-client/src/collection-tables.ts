@@ -1,12 +1,19 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
-import { resolveModelTableName, resolvePolymorphismInfo } from './collection-contract';
+import type { ColumnRef } from '@internal/sql-relational-core/ast';
+import { InvariantError } from '@internal/utils/invariant-error';
+import {
+  getAllTableColumns,
+  POLYMORPHIC_DISCRIMINATOR_ALIAS,
+  resolveModelTableName,
+  resolvePolymorphismInfo,
+} from './collection-contract';
 import {
   type AliasedTable,
   createTableScope,
   type TableScope,
   type TableStorageCoordinate,
+  untakenAlias,
 } from './table-scope';
 
 export interface CollectionTables {
@@ -88,9 +95,41 @@ export function withScopeCopy(tables: CollectionTables): CollectionTables {
 export function requireVariantTable(tables: CollectionTables, variantValue: string): AliasedTable {
   const variantTable = tables.variants.get(variantValue);
   if (variantTable === undefined) {
-    throw new InternalError(`Collection state has no aliased table for variant "${variantValue}"`);
+    throw new InvariantError(`Collection state has no aliased table for variant "${variantValue}"`);
   }
   return variantTable;
+}
+
+/** The table of `tables` a column reference names by its alias. */
+export function tableOfColumnRef(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string },
+): AliasedTable {
+  const table = [tables.root, ...tables.variants.values()].find(({ alias }) => alias === ref.table);
+  if (table === undefined) {
+    throw new InvariantError(
+      `Column reference names table alias "${ref.table}", which the collection does not have`,
+    );
+  }
+  return table;
+}
+
+/**
+ * One name for a column of any of the collection's tables: its own name on the root table, and on another table, such as a variant's own table, a name prefixed with that table's alias, so that two tables' columns of one name stay apart.
+ */
+export function columnKey(root: Pick<AliasedTable, 'alias'>, ref: ColumnRef): string {
+  return ref.table === root.alias ? ref.column : `${ref.table}__${ref.column}`;
+}
+
+/** The namespace and table name of the table that holds `ref`, or of the root table when there is no column. */
+export function storageOfColumn(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string } | undefined,
+): { readonly namespaceId: string; readonly tableName: string } {
+  const { namespaceId, tableName } = (
+    ref === undefined ? tables.root : tableOfColumnRef(tables, ref)
+  ).storage;
+  return { namespaceId, tableName };
 }
 
 export function tableAliases(
@@ -107,4 +146,26 @@ export function variantColumnLabelPrefix(variantTable: AliasedTable): string {
 
 export function variantColumnLabel(variantTable: AliasedTable, column: string): string {
   return `${variantColumnLabelPrefix(variantTable)}${column}`;
+}
+
+/** The name an include of `relationName` has in a storage row of `tables`, apart from the row's columns and its other includes. Names that differ only in case are one name to SQLite and MySQL, so they count as equal. */
+export function includeAlias(
+  contract: Contract<SqlStorage>,
+  { root, variants }: CollectionTables,
+  includes: readonly { readonly alias: string }[],
+  relationName: string,
+): string {
+  const columnsOf = ({ storage }: AliasedTable) =>
+    getAllTableColumns(contract, storage.namespaceId, storage.tableName);
+  const taken = new Set(
+    [
+      ...columnsOf(root),
+      ...[...variants.values()].flatMap((variant) =>
+        columnsOf(variant).map((column) => variantColumnLabel(variant, column)),
+      ),
+      ...includes.map(({ alias }) => alias),
+      POLYMORPHIC_DISCRIMINATOR_ALIAS,
+    ].map((name) => name.toLowerCase()),
+  );
+  return untakenAlias(relationName, (alias) => taken.has(alias.toLowerCase()));
 }

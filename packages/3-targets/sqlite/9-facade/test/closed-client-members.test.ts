@@ -4,7 +4,7 @@ import { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeQueryable } from '@internal/sql-orm-client';
 import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import { planFromAst } from '@internal/sql-relational-core/plan';
-import { startActivityOn } from '@internal/sql-runtime';
+import { type InteractiveTransactionsCapability, startActivityOn } from '@internal/sql-runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,15 +30,21 @@ vi.mock('@internal/sql-orm-client', async (importOriginal) => {
 
 import sqlite from '../src/runtime/sqlite';
 
-const contract: Contract<SqlStorage> = createContract<SqlStorage>({
+type TransactionalContract = Contract<SqlStorage> & {
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
+};
+
+// createContract types the list as any capability keys; this one lists interactive transactions.
+const contract = createContract<SqlStorage>({
   target: 'sqlite',
+  requiredCapabilities: ['conn.interactiveTransactions'],
   storage: new SqlStorage({
     storageHash: coreHash('sqlite-closed-client-members'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
-});
+}) as TransactionalContract;
 
 const notConnected = { code: 'DRIVER.NOT_CONNECTED' };
 const testCall = { kind: 'closed-client-call', contentHash: async () => 'call' } as const;
@@ -84,7 +90,7 @@ describe.each([
 });
 
 describe('the moment a sqlite() client looks up its runtime', () => {
-  it('is the call, so a result created before close() and read after it fails with the driver error', async () => {
+  it('is the call, so a result created before close() and read after it is refused by the closed runtime', async () => {
     const db = sqlite({ contract, path: ':memory:' });
     await db.query(rowsPlan()).toArray();
     const rows = db.query(rowsPlan());
@@ -92,8 +98,7 @@ describe('the moment a sqlite() client looks up its runtime', () => {
 
     await expect(rows.toArray()).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
-      message:
-        'SQLite driver not connected. Call connect(binding) before acquireConnection or execute.',
+      message: 'Runtime is closed',
     });
   });
 });

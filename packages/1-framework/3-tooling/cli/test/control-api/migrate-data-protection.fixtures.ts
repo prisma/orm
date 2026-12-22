@@ -1,5 +1,9 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -11,7 +15,6 @@ import type {
   MigrationRunnerPerSpaceOptions,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -24,7 +27,9 @@ import { ok } from '@internal/utils/result';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 export const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -117,7 +122,7 @@ async function addAuditSpace(migrationsDir: string): Promise<void> {
     invariants: [],
   });
   await writeContractSnapshot(migrationsDir, AUDIT_HEAD, {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT },
     contractDts: 'export type Contract = never;\n',
   });
 }
@@ -136,7 +141,7 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   targetId: 'postgres',
   version: '1.0.0',
   contractSpace: {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT } as Contract,
     headRef: { hash: AUDIT_HEAD, invariants: [] },
     migrations: [
       {
@@ -152,39 +157,35 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   create: () => ({ familyId: 'sql', targetId: 'postgres' }),
 };
 
-export function markerAt(
-  storageHash: string,
-  policies?: DeclaredDatabasePolicies,
-): ContractMarkerRecord {
+export function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: policies === undefined ? {} : { policies },
     invariants: [],
   };
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord>,
+  signatures: ReadonlyMap<string, ContractSignatureRecord>,
+  policies: DeclaredDatabasePolicies | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
     | 'familyId'
     | 'deserializeContract'
-    | 'readAllMarkers'
-    | 'markerLocation'
+    | 'readAllSignatures'
+    | 'signatureLocation'
     | 'storageNameOf'
     | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => markers,
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => databaseConfig(policies),
     storageNameOf: (operation) => `stored ${operation.id}`,
     accessChangesOf: (operations) =>
       operations.flatMap((operation, operationIndex): MigrationAccessChange[] =>
@@ -224,7 +225,8 @@ function recordingMigrations() {
 
 export async function migrate(args: {
   readonly appOps: readonly MigrationPlanOperation[];
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly policies?: DeclaredDatabasePolicies;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly withAuditSpace?: boolean;
@@ -240,10 +242,11 @@ export async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.signatures, args.policies),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: args.withAuditSpace === true ? [auditExtension] : [],
     targetId: 'postgres',
@@ -255,10 +258,11 @@ export async function migrate(args: {
   return { result, runnerCalls };
 }
 
-export function forbidding(
-  policies: DeclaredDatabasePolicies,
-): ReadonlyMap<string, ContractMarkerRecord> {
-  return new Map([['app', markerAt(EMPTY_CONTRACT_HASH, policies)]]);
+export function forbidding(policies: DeclaredDatabasePolicies): {
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly policies: DeclaredDatabasePolicies;
+} {
+  return { signatures: new Map([['app', signatureAt(EMPTY_CONTRACT_HASH)]]), policies };
 }
 
 export const DATA_LOSS_FORBIDDEN = { dataProtection: { dataLoss: 'data-loss-forbidden' } } as const;

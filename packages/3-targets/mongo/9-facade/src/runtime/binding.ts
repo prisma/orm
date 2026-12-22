@@ -1,5 +1,5 @@
 import type { MongoBinding } from '@internal/driver-mongo/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { MongoClient as MongoDriverClient } from 'mongodb';
 import { ConnectionString } from 'mongodb-connection-string-url';
 import { mongoError } from './mongo-errors';
@@ -141,7 +141,7 @@ export function resolveMongoBinding(options: MongoBindingInput): MongoBinding {
 
   const mongoClient = options.mongoClient;
   if (mongoClient === undefined) {
-    throw new InternalError('Invariant violation: expected mongo binding after validation');
+    throw new InvariantError('Invariant violation: expected mongo binding after validation');
   }
   const dbName = options.dbName?.trim();
   if (dbName === undefined || dbName.length === 0) {
@@ -199,5 +199,5 @@ export function resolveOptionalMongoBinding(options: MongoBindingFields): MongoB
   // `return undefined` here would silently mask a future
   // `MongoBindingFields` extension that adds a fifth input, so we
   // surface it as an invariant rather than a missing binding.
-  throw new InternalError('Invariant violation: expected one mongo binding branch');
+  throw new InvariantError('Invariant violation: expected one mongo binding branch');
 }

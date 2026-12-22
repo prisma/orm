@@ -3,7 +3,7 @@ import type { CodecDescriptor, CodecRef } from '@internal/framework-components/c
 import type { AggregateResultNullability } from '@internal/framework-components/components';
 import type { MutationDefaults } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlOperationRegistry } from '@internal/sql-operations';
+import type { SqlQueryOperations } from '@internal/sql-operations';
 import type { SqlAggregateDescriptor, SqlAggregateLowering } from './aggregate-descriptor';
 import type { ContractCodecRegistry } from './ast/codec-types';
 import type { CollectionMethodContribution } from './collection-methods';
@@ -83,7 +83,10 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
    * Aggregate result identity, resolved from the descriptors the composed stack contributes. Planners ask it what codec an aggregate's result carries instead of assuming the input codec or a fixed target codec id.
    */
   readonly aggregateDescriptors: SqlAggregateDescriptorRegistry;
-  readonly queryOperations: SqlOperationRegistry;
+  /**
+   * The query operations the composed stack contributes, keyed by name and by the codec each applies to. An ORM field offers the ones for its codec as methods; `fns.<name>` chooses among the operations with one name by the codec of its first argument.
+   */
+  readonly queryOperations: SqlQueryOperations;
   /**
    * The adapter's codec inferer, which `fns.raw` uses for a bare value interpolated into a template. An execution context built from an execution stack carries it.
    */

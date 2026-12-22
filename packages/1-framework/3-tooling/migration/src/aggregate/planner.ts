@@ -1,8 +1,11 @@
 import { notOk, ok } from '@internal/utils/result';
+import { EMPTY_CONTRACT_HASH } from '../constants';
+import { unsatisfiedInvariants } from '../migration-graph';
 import { requireHeadRef, spacesInApplyOrder } from './aggregate';
 import { allStorageElementsExternal } from './all-external';
 import { buildFabricatedMigrationEdge } from './fabricated-migration-edge';
 import type { PerSpacePlan, PlannerError, PlannerInput, PlannerOutput } from './planner-types';
+import { lackedInvariants } from './signature-types';
 import { planFromDiff } from './strategies/plan-from-diff';
 import { resolveRecordedPath } from './strategies/resolve-recorded-path';
 
@@ -17,6 +20,9 @@ export type {
   PlannerOutput,
   PlannerSuccess,
 } from './planner-types';
+
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /**
  * Plan a migration across every contract space of a {@link ContractSpaceAggregate}.
@@ -66,7 +72,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
   const perSpace = new Map<string, PerSpacePlan>();
 
   for (const space of spacesInApplyOrder(aggregate)) {
-    const currentMarker = currentDBState.markersBySpaceId.get(space.spaceId) ?? null;
+    const currentSignature = currentDBState.signaturesBySpaceId.get(space.spaceId) ?? null;
     const headRef = requireHeadRef(space);
 
     const ignoreGraph = callerPolicy.ignoreGraphFor.has(space.spaceId);
@@ -84,7 +90,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
     if (ignoreGraph) {
       const diffOutcome = await planFromDiff({
         aggregateTargetId: aggregate.targetId,
-        currentMarker,
+        currentSignature,
         space,
         ownership: aggregate,
         schemaIntrospection: currentDBState.schemaIntrospection,
@@ -112,7 +118,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       const resolved = resolveRecordedPath({
         aggregateTargetId: aggregate.targetId,
         space,
-        currentMarker,
+        currentSignature,
         storageNameOf: input.storageNameOf,
         accessChangesOf: input.accessChangesOf,
       });
@@ -127,21 +133,32 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
           target: headRef.hash,
         });
       }
-      // unsatisfiable — surface
+      if (resolved.kind !== 'unsatisfiable') {
+        const later: FutureCase = resolved.kind;
+        throw new InvariantError(`Resolving a recorded path gave an outcome of kind "${later}".`);
+      }
       return notOk({
         kind: 'extensionPathUnsatisfiable',
         spaceId: space.spaceId,
-        missingInvariants: resolved.missing,
+        required: lackedInvariants(headRef.invariants, currentSignature),
+        unsatisfied: resolved,
       });
     }
 
     // Empty graph: the space ships no migration packages at all. It can
     // only ever satisfy empty-invariant contract spaces.
     if (invariantsRequired) {
+      const required = lackedInvariants(headRef.invariants, currentSignature);
       return notOk({
         kind: 'extensionPathUnsatisfiable',
         spaceId: space.spaceId,
-        missingInvariants: [...headRef.invariants].sort(),
+        required,
+        unsatisfied: unsatisfiedInvariants(
+          space.graph(),
+          currentSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
+          headRef.hash,
+          new Set(required),
+        ),
       });
     }
 
@@ -168,7 +185,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       plan: {
         targetId: aggregate.targetId,
         spaceId: space.spaceId,
-        origin: currentMarker === null ? null : { storageHash: currentMarker.storageHash },
+        origin: currentSignature === null ? null : { storageHash: currentSignature.storageHash },
         destination: { storageHash: headRef.hash },
         operations: [],
       },
@@ -181,7 +198,8 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       temporaryValues: [],
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: currentMarker?.storageHash,
+          currentSignatureStorageHash: currentSignature?.storageHash,
+          destinationContractJson: space.contract(),
           destinationStorageHash: headRef.hash,
           operationCount: 0,
         }),

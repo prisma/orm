@@ -102,7 +102,7 @@ describe('discriminatorRefusals', () => {
         codecLookup,
         dataTypes: { lookup, textDataTypes: [] },
       }),
-    ).toThrow(expect.objectContaining({ name: 'InternalError' }));
+    ).toThrow(expect.objectContaining({ name: 'InvariantError' }));
   });
 
   it("compares a base value with the members by the field's data type's equality", () => {

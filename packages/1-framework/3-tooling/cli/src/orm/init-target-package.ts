@@ -4,20 +4,23 @@ import type { PackageOperations } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
-import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
   formatAddArgs,
+  formatInstallCommand,
   formatRemoveCommand,
   type PackageManager,
 } from '../commands/init/detect-package-manager';
 import {
   errorInitContributionUnavailable,
   errorInitInvalidManifest,
+  errorInitRequiredPeersAtAnotherVersion,
+  errorInitRequiredPeersNotInstalled,
   errorInitTargetPackageNotInstalled,
   errorInitTargetPackageNotVerified,
   type InstallReason,
   type PackagesAdded,
   packagesAddedAction,
+  type RefusedPeerCase,
 } from '../commands/init/errors';
 import type { InitContribution } from '../commands/init/init-contribution';
 import {
@@ -26,11 +29,22 @@ import {
   type TargetPackage,
 } from '../commands/init/target-packages';
 import { chooseAction } from '../utils/next-actions';
-import { installProjectDependencies } from './init-packages';
+import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
+import {
+  installedManifests,
+  type RequiredPeer,
+  type RequiredPeers,
+  requestedPeerSpecifier,
+  requirementSpecifier,
+  resolveRequiredPeers,
+} from './init-required-peers';
+import { exactVersionOf, requirementAdmits } from './init-version-lines';
+import { catalogWarnings, type InitWarning } from './init-warnings';
 import { normalizeError } from './normalize-error';
 import { keywordsOf } from './package-manifest';
 import { type ImportFromProject, installedManifest } from './project-modules';
 import type { LookUpRegistryKeywords, RegistryLookup } from './registry-keywords';
+import type { ReleaseVersions } from './release-versions';
 
 const InitContributionSchema = type({
   label: 'string',
@@ -46,13 +60,14 @@ const InitContributionSchema = type({
   'serverRequirement?': { minVersion: 'string', checkCommand: 'string' },
   'probe?': 'Function',
   'prisma7QuickReference?': 'Function',
+  'contractEntry?': 'Function',
 });
 
 /**
  * Checks the members' presence and the data members' shapes. The functions' signatures cannot be
  * checked at run time; the package's own `satisfies InitContribution` checks them when it builds.
  */
-function isInitContribution(value: unknown): value is InitContribution {
+export function isInitContribution(value: unknown): value is InitContribution {
   return !(InitContributionSchema(value) instanceof type.errors);
 }
 
@@ -92,24 +107,28 @@ export function installCommand(
   packageManager: PackageManager,
   packages: readonly string[],
 ): string {
-  return [packageManager, ...formatAddArgs(packageManager, [...packages])].join(' ');
+  return [packageManager, ...formatAddArgs([...packages])].join(' ');
 }
 
-/** The target package and the contribution it exports, with what installing it changed. */
+/** The facade and the contribution it exports, with what installing it changed. */
 export interface PreparedTargetPackage {
   readonly contribution: InitContribution;
+  readonly requiredPeers: RequiredPeers;
+  /** Whether init added the facade, so its line is init's to write; a facade the project listed keeps its own. */
+  readonly facadeAdded: boolean;
+  /** Whether `package.json` listed `dependencies` before init installed anything, which marks an existing app. */
+  readonly existingProject: boolean;
   /** Every package the step installed or found in place, so the install phase skips them. */
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
   readonly added: PackagesAdded | undefined;
-  readonly warnings: readonly string[];
 }
 
-/** Installs the target package with `dotenv` and the drivers the list names, then loads its init contribution. */
+/** Installs the facade with `dotenv` and the drivers the list names, then loads its init contribution. */
 export type PrepareTargetPackage = (target: TargetPackage) => Promise<PreparedTargetPackage>;
 
 /**
- * The target package was installed, then could not be used. The caller adds the instruction to
+ * The facade was installed, then could not be used. The caller adds the instruction to
  * undo the install, because only it knows why it installed the package.
  */
 export class TargetPackageRefusedAfterInstall extends Error {
@@ -122,7 +141,7 @@ export class TargetPackageRefusedAfterInstall extends Error {
   }
 }
 
-/** The install of the target package failed; nothing else has happened yet. */
+/** The install of the facade failed; nothing else has happened yet. */
 export class TargetPackageInstallFailed extends Error {
   constructor(readonly failure: CliStructuredError) {
     super(failure.message);
@@ -130,12 +149,18 @@ export class TargetPackageInstallFailed extends Error {
   }
 }
 
+/** `prisma` runs ORM commands only beside the ORM it carries, so a facade released with this toolchain is installed at the version it was released at, not the registry's `latest`. */
+function targetSpecifier(packageName: string, releaseVersions: ReleaseVersions): string {
+  const version = releaseVersions.get(packageName);
+  return version === undefined ? packageName : `${packageName}@${version}`;
+}
+
 /**
- * Installs the target package with `dotenv`, the package every init installs, and the driver
+ * Installs the facade with `dotenv`, the package every init installs, and the driver
  * packages its list entry names, leaving out those the project already declares, then loads the
  * package's init contribution from the project. A package in no list must first list the Prisma 8
  * keyword. Under `--skip-install` the package must already be installed. Each refusal happens
- * before any file is written.
+ * before any scaffold file is written.
  */
 export function createTargetPackagePreparation(ctx: {
   readonly cwd: string;
@@ -143,32 +168,38 @@ export function createTargetPackagePreparation(ctx: {
   readonly packages: PackageOperations;
   readonly packageManager: PackageManager;
   readonly install: boolean;
+  /** Runs once init is about to install, after every refusal that needs no install. */
+  readonly beforeInstall: () => Promise<void>;
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly signal: AbortSignal;
+  readonly releaseVersions: ReleaseVersions;
+  /** Reports a warning at once, so a refusal later in the run still carries it. */
+  readonly warn: (warning: InitWarning) => void;
 }): PrepareTargetPackage {
   return async (target) => {
     const { packageName } = target;
     const drivers = firstInstallDrivers(target);
     rejectUnparseableManifest(ctx.cwd);
     const declaredBefore = declaredPackages(ctx.cwd);
+    const existingProject = declaredPackages(ctx.cwd, ['dependencies']).size > 0;
     const manifestPath = installedManifest(ctx.cwd, packageName);
     // Asking again for a package the project declares rewrites its declared range, which a
     // refusal later would leave behind; the later install puts those in place instead. The
-    // target package is left out only when it is also on disk, since init loads it now.
+    // facade is left out only when it is also on disk, since init loads it now.
     const targetInPlace = manifestPath !== undefined && declaredBefore.has(packageName);
     const installsTarget = ctx.install && !targetInPlace;
     if (target.listed === undefined) {
       await checkTargetPackageKeyword(ctx, packageName, { manifestPath, installsTarget });
     }
-    const warnings: string[] = [];
     let installed: readonly string[] = [];
     let added: PackagesAdded | undefined;
     let ranCommand: string | undefined;
 
     if (ctx.install) {
+      await ctx.beforeInstall();
       const deps = [
-        ...(installsTarget ? [packageName] : []),
+        ...(installsTarget ? [targetSpecifier(packageName, ctx.releaseVersions)] : []),
         ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),
       ];
       const installFailure = await installProjectDependencies({
@@ -181,23 +212,153 @@ export function createTargetPackagePreparation(ctx: {
         throw new TargetPackageInstallFailed(installFailure);
       }
       if (ctx.packageManager === 'pnpm') {
-        warnings.push(...buildCatalogWarnings(ctx.cwd, deps));
+        for (const warning of catalogWarnings(ctx.cwd, deps)) ctx.warn(warning);
       }
-      // A target package already in place counts as installed, so the later install leaves it
+      // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.
       installed = installsTarget ? deps : [packageName, ...deps];
       ranCommand = deps.length === 0 ? undefined : installCommand(ctx.packageManager, deps);
+    }
+
+    const manifests = installedManifests(ctx.cwd, packageName);
+    const requiredPeers = await resolveRequiredPeers({
+      packageName,
+      read: manifests.read,
+      installedVersion: manifests.installedVersion,
+      facadeLine: declaredBefore.has(packageName) ? 'keep' : installsTarget ? 'write' : 'report',
+      providedByCli: PROVIDED_BY_CLI,
+      releaseVersions: ctx.releaseVersions,
+      declared: () => declaredPackages(ctx.cwd),
+      install: ctx.install
+        ? (specifiers) =>
+            installProjectDependencies({
+              packages: ctx.packages,
+              cwd: ctx.cwd,
+              deps: specifiers,
+              devDeps: [],
+            })
+        : undefined,
+    });
+    if (requiredPeers instanceof CliStructuredError) {
+      const addedBeforeFailure = manifestChanges(
+        ctx.packageManager,
+        declaredBefore,
+        declaredPackages(ctx.cwd),
+      );
+      throw addedBeforeFailure === undefined
+        ? new TargetPackageInstallFailed(requiredPeers)
+        : new TargetPackageRefusedAfterInstall(requiredPeers, addedBeforeFailure);
+    }
+    for (const warning of requiredPeers.warnings) ctx.warn(warning);
+    if (ctx.install) {
+      installed = [
+        ...new Set([
+          ...installed,
+          requiredPeers.facade,
+          ...requiredPeers.packages.flatMap((peer) => [
+            peer.name,
+            requestedPeerSpecifier(peer, ctx.releaseVersions),
+          ]),
+        ]),
+      ];
       added = manifestChanges(ctx.packageManager, declaredBefore, declaredPackages(ctx.cwd));
     }
 
+    const missing = requiredPeers.packages.filter(
+      (peer) => manifests.installedVersion(peer.name) === undefined,
+    );
+    if (!ctx.install && missing.length > 0) {
+      const declared = declaredPackages(ctx.cwd);
+      const toAdd = missing.filter((peer) => !declared.has(peer.name));
+      throw errorInitRequiredPeersNotInstalled({
+        packageName,
+        missing: missing.map((peer) => peer.name),
+        installCommand:
+          toAdd.length === 0
+            ? undefined
+            : installCommand(ctx.packageManager, toAdd.map(requirementSpecifier)),
+        listedMissing: missing.filter((peer) => declared.has(peer.name)).map((peer) => peer.name),
+        restoreCommand: formatInstallCommand(ctx.packageManager),
+      });
+    }
+    if (!ctx.install) {
+      refuseRequiredPeersAtAnotherVersion(ctx, packageName, requiredPeers.packages, (name) =>
+        manifests.installedVersion(name),
+      );
+    }
+
     try {
-      const contribution = await loadContribution(ctx, target, ranCommand);
-      return { contribution, installed, added, warnings };
+      const contribution = await loadContribution(ctx, target, ranCommand, missing);
+      return {
+        contribution,
+        requiredPeers,
+        facadeAdded: installsTarget && !declaredBefore.has(packageName),
+        existingProject,
+        installed,
+        added,
+      };
     } catch (error) {
       throw added === undefined ? error : new TargetPackageRefusedAfterInstall(error, added);
     }
   };
 }
+
+/**
+ * Under `--skip-install`, a required peer installed at a version its requirement does not admit
+ * cannot be corrected, and its own peers stay unknown, so init stops before it writes anything.
+ */
+function refuseRequiredPeersAtAnotherVersion(
+  ctx: { readonly cwd: string; readonly packageManager: PackageManager },
+  packageName: string,
+  peers: readonly RequiredPeer[],
+  installedVersion: (name: string) => string | undefined,
+): void {
+  const declared = declaredPackages(ctx.cwd);
+  const wrong = peers.flatMap((peer) => {
+    const found = installedVersion(peer.name);
+    const required = exactVersionOf(peer.requirement) ?? peer.requirement;
+    const checked =
+      exactVersionOf(peer.requirement) !== undefined || peer.name.startsWith('@prisma/orm-');
+    return found === undefined || !checked || requirementAdmits(peer.requirement, found) !== false
+      ? []
+      : [{ peer, found, required }];
+  });
+  if (wrong.length === 0) return;
+  throw errorInitRequiredPeersAtAnotherVersion({
+    packageName,
+    packages: wrong.map(({ peer, found, required }) => {
+      const line = declared.get(peer.name);
+      const fix = refusedPeerCase(peer, line, found);
+      return {
+        name: peer.name,
+        found,
+        required,
+        listed: fix.case === 'add' || fix.case === 'install' ? undefined : line,
+        fix,
+      };
+    }),
+    listedAtRequired: wrong
+      .filter(({ peer }) => peer.outcome === 'already-listed')
+      .map(({ peer }) => peer.name),
+    packageManager: ctx.packageManager,
+  });
+}
+
+function refusedPeerCase(
+  peer: RequiredPeer,
+  line: string | undefined,
+  found: string,
+): RefusedPeerCase {
+  if (line === undefined) return { case: 'add', specifier: requirementSpecifier(peer) };
+  const admits = requirementAdmits(line, found);
+  if (peer.outcome === 'already-listed' && admits === false) return { case: 'install' };
+  if (exactVersionOf(line) !== undefined) return { case: 'change-exact' };
+  if (admits === undefined && POINTS_ELSEWHERE.test(line.trim())) return { case: 'resolve' };
+  return { case: 'change-range', specifier: requirementSpecifier(peer) };
+}
+
+/** A line whose version is set somewhere else: a catalog, a workspace package, a path or an alias. */
+const POINTS_ELSEWHERE = /^(?:catalog|workspace|link|file|portal|npm):/;
 
 /**
  * Installing a package runs its install scripts, so a name that is not meant for Prisma 8, such as
@@ -294,6 +455,8 @@ async function loadContribution(
   target: TargetPackage,
   /** The install command init ran and that exited successfully; `undefined` under `--skip-install`. */
   ranCommand: string | undefined,
+  /** Required peers of the facade that are not installed, which a failed load names. */
+  missing: readonly RequiredPeer[],
 ): Promise<InitContribution> {
   const { packageName } = target;
   const unlisted = target.listed === undefined;
@@ -308,6 +471,7 @@ async function loadContribution(
         ]),
         ranCommand,
         unlisted,
+        packageManager: ctx.packageManager,
       });
     case 'not-exported':
       throw errorInitContributionUnavailable({
@@ -315,6 +479,8 @@ async function loadContribution(
         reason: 'no-entrypoint',
         detail: undefined,
         unlisted,
+        missingPeers: [],
+        missingPeersCommand: undefined,
       });
     case 'unloadable':
       throw errorInitContributionUnavailable({
@@ -322,6 +488,11 @@ async function loadContribution(
         reason: 'unloadable',
         detail: causeMessage(entrypoint.cause),
         unlisted,
+        missingPeers: missing.map((peer) => peer.name),
+        missingPeersCommand:
+          missing.length === 0
+            ? undefined
+            : installCommand(ctx.packageManager, missing.map(requirementSpecifier)),
       });
     case 'loaded':
       break;
@@ -333,6 +504,8 @@ async function loadContribution(
       reason: 'invalid-shape',
       detail: contributionProblems(contribution),
       unlisted,
+      missingPeers: [],
+      missingPeersCommand: undefined,
     });
   }
   return contribution;
@@ -381,8 +554,20 @@ function manifestChanges(
   };
 }
 
-/** Every package the project's `package.json` declares, in any dependency field, with its range. */
-function declaredPackages(cwd: string): ReadonlyMap<string, string> {
+/**
+ * Every package the project's `package.json` declares in `fields`, by default any dependency field,
+ * with its range. A later field wins: an installed line over a peer range, and, as npm reads it,
+ * `optionalDependencies` over `dependencies`.
+ */
+export function declaredPackages(
+  cwd: string,
+  fields: readonly string[] = [
+    'peerDependencies',
+    'devDependencies',
+    'dependencies',
+    'optionalDependencies',
+  ],
+): ReadonlyMap<string, string> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
@@ -392,12 +577,7 @@ function declaredPackages(cwd: string): ReadonlyMap<string, string> {
   if (!isRecord(manifest)) {
     return new Map();
   }
-  const entries = [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
-    'peerDependencies',
-  ].flatMap((field) => {
+  const entries = fields.flatMap((field) => {
     const section = manifest[field];
     return isRecord(section)
       ? Object.entries(section).map(([name, range]) => [name, String(range)] as const)

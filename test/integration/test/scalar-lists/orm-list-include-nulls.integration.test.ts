@@ -2,11 +2,13 @@
  * The ORM reads each value of an included row back with the column's codec, whether the row arrives as JSON the database builds (the one-query include) or as a row of its own (one query per relation). A list column may hold NULL elements, and a nullable list column may be NULL; both must come back as they are stored.
  */
 import postgresAdapter from '@internal/adapter-postgres/control';
+import postgresRuntimeAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
@@ -14,7 +16,8 @@ import postgres from '@internal/target-postgres/control';
 import postgresRuntimeTarget from '@internal/target-postgres/runtime';
 import { createDevDatabase, type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { includeStrategies, postgresAdapterFor } from '../sql-orm-client/helpers';
+import { createPrismaTables } from '../postgres-bootstrap';
+import { includeStrategies, withIncludeStrategy } from '../sql-orm-client/helpers';
 import { createTestRuntimeFromClient } from '../utils';
 import { authorSqlContractFromPsl, postgresFrameworkComponents } from './psl-list-authoring';
 
@@ -75,6 +78,7 @@ async function migrateContract(connectionString: string, contract: Contract<SqlS
     if (planResult.kind !== 'success') {
       throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
     }
+    await createPrismaTables(driver);
     const runResult = await postgres.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -83,7 +87,7 @@ async function migrateContract(connectionString: string, contract: Contract<SqlS
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -137,13 +141,13 @@ describe.each(includeStrategies)(
           );
 
           const runtime = await createTestRuntimeFromClient(contract, client, {
-            verifyMarker: false,
+            verifyContractSignature: false,
           });
           const context = createExecutionContext({
-            contract,
+            contract: withIncludeStrategy(contract, strategy),
             stack: createSqlExecutionStack({
               target: postgresRuntimeTarget,
-              adapter: postgresAdapterFor(strategy),
+              adapter: postgresRuntimeAdapter,
               extensions: [],
             }),
           });

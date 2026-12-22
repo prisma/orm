@@ -1,6 +1,6 @@
 import { asNamespaceId } from '@internal/contract/types';
 import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { applyFkDefaults } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import type { ForeignKeyNode } from './contract-definition';
@@ -16,7 +16,7 @@ import {
   type ModelLookups,
   modelNamespaceId,
 } from './model-references';
-import { namespaceIdOrDefault } from './namespace-id';
+import { inNamespace, namespaceIdOrDefault } from './namespace-id';
 import { tableKey } from './storage-description';
 
 /** The table a foreign key starts from, and the declaration that owns it. */
@@ -74,7 +74,7 @@ export function resolveForeignKey(
     if (!context.declaredTables.has(tableKey(namespaceId, references.table))) {
       throw contractError(
         'CONTRACT.TABLE_UNKNOWN',
-        `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references table "${references.table}" in namespace "${namespaceId}", which no model or table node declares. Declare the table with a model or a table node, or correct the name.`,
+        `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references table "${references.table}"${inNamespace(namespaceId)}, which no model or table node declares. Declare the table with a model or a table node, or correct the name.`,
         {
           meta: {
             ...referenceOwnerMeta(sourceTable.owner),

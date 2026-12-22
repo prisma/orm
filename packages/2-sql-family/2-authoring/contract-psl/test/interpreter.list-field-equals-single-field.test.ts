@@ -48,7 +48,7 @@ describe('interpretPslDocumentToSqlContract a list field equals the single field
         ...fixtureInterpreterTypes,
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
@@ -89,7 +89,7 @@ namespace public {
         ...fixtureInterpreterTypes,
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       },
     );
@@ -136,7 +136,7 @@ model Product {
         ...fixtureInterpreterTypes,
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       },
     );
@@ -174,7 +174,7 @@ model User {
         ...fixtureInterpreterTypes,
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       },
     );

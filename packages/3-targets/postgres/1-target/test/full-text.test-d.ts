@@ -96,7 +96,7 @@ test('ilike and the search operations take a textual column and refuse a native 
   expectTypeOf<NativeEnumColumn>().not.toExtend<SelfOf<'fullTextHeadline'>>();
 });
 
-test('ilike and fullTextMatches take a nullable textual column, rank and headline do not', () => {
+test('ilike and the full-text operations take a nullable textual column', () => {
   type Ops = QueryOperationTypes<CodecTypes>;
   type SelfOf<Name extends 'ilike' | 'fullTextMatches' | 'fullTextRank' | 'fullTextHeadline'> =
     Parameters<Ops[Name]['impl']>[0];
@@ -104,8 +104,8 @@ test('ilike and fullTextMatches take a nullable textual column, rank and headlin
 
   expectTypeOf<NullableTextColumn>().toExtend<SelfOf<'ilike'>>();
   expectTypeOf<NullableTextColumn>().toExtend<SelfOf<'fullTextMatches'>>();
-  expectTypeOf<NullableTextColumn>().not.toExtend<SelfOf<'fullTextRank'>>();
-  expectTypeOf<NullableTextColumn>().not.toExtend<SelfOf<'fullTextHeadline'>>();
+  expectTypeOf<NullableTextColumn>().toExtend<SelfOf<'fullTextRank'>>();
+  expectTypeOf<NullableTextColumn>().toExtend<SelfOf<'fullTextHeadline'>>();
 });
 
 test('ilike and fullTextMatches refuse a bare null, which has no column to read', () => {

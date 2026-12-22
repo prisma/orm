@@ -95,7 +95,7 @@ function buildContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -139,7 +139,7 @@ function actualSchema(policies: readonly PostgresRlsPolicy[]): PostgresDatabaseS
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

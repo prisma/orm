@@ -1,6 +1,13 @@
 import { byteaColumn, int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
-import { defineContract, field, model, rel } from '@internal/postgres/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+  rel,
+} from '@internal/postgres/contract-builder';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
@@ -29,7 +36,10 @@ const Document = DocumentBase.relations({
   revisions: rel.hasMany(() => Revision, { by: 'documentId' }),
 }).sql({ table: 'bpk_documents' });
 
-const documentsContract = defineContract({ models: { Document, Revision } });
+const documentsContract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
+  models: { Document, Revision },
+});
 const documentsContext = createExecutionContext({
   contract: documentsContract,
   stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),
@@ -63,13 +73,13 @@ async function readDocuments(documents: Documents) {
 
 describe('integration/mutations on a Bytes primary key', () => {
   it(
-    'update() changes and returns the matched row',
+    'updateFirst() changes and returns the matched row',
     async () => {
       await withDocuments(async (documents) => {
         const updated = await documents
           .select('id', 'title')
           .where({ id: secondId })
-          .update({ title: 'Second, edited' });
+          .updateFirst({ title: 'Second, edited' });
 
         expect(updated).toEqual({ id: secondId, title: 'Second, edited' });
         expect(await readDocuments(documents)).toEqual([
@@ -88,7 +98,7 @@ describe('integration/mutations on a Bytes primary key', () => {
         const updated = await documents
           .select('id', 'title')
           .where({ id: secondId })
-          .update({
+          .updateFirst({
             title: 'Second, revised',
             revisions: (revisions) => revisions.create([{ id: 1, body: 'draft' }]),
           });
@@ -126,10 +136,10 @@ describe('integration/mutations on a Bytes primary key', () => {
   );
 
   it(
-    'delete() removes only the matched row',
+    'deleteFirst() removes only the matched row',
     async () => {
       await withDocuments(async (documents) => {
-        const deleted = await documents.select('id', 'title').where({ id: firstId }).delete();
+        const deleted = await documents.select('id', 'title').where({ id: firstId }).deleteFirst();
 
         expect(deleted).toEqual({ id: firstId, title: 'First' });
         expect(await readDocuments(documents)).toEqual([

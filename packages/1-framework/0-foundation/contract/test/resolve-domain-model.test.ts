@@ -46,7 +46,7 @@ describe('resolveDomainModel', () => {
 
     const resolved = resolveDomainModel(domain, 'User');
 
-    expect(resolved?.namespaceId).toBe('__unbound__');
+    expect(resolved?.namespaceId).toBe('unbound');
     expect(resolved?.model).toBe(user);
   });
 
@@ -54,5 +54,11 @@ describe('resolveDomainModel', () => {
     const domain = applicationDomainOf({ models: {} });
 
     expect(resolveDomainModel(domain, 'Missing')).toBeUndefined();
+  });
+
+  it('finds no model for a name every object has as a property', () => {
+    const domain = multiNamespaceDomain({ public: { User: minimalModel('User') } });
+
+    expect(resolveDomainModel(domain, 'constructor')).toBeUndefined();
   });
 });

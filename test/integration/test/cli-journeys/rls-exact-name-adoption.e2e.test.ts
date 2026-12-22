@@ -96,7 +96,8 @@ withTempDir(({ createTempDir }) => {
           0,
         );
         expect(parseJsonOutput(applyBaseline), 'baseline: no-op').toMatchObject({
-          migrationsApplied: 0,
+          mode: 'apply',
+          migrations: [],
         });
 
         // swap to wire naming: replace @@map with the plain wire-named head (body verbatim).

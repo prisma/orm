@@ -7,7 +7,7 @@ import type {
 } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 
 const WIRE_PREVIEW_LIMIT = 100;
@@ -43,7 +43,7 @@ function describeDocumentId(id: unknown): string | undefined {
 }
 
 /**
- * Every decode failure names the collection and field, and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. A codec's own `RUNTIME.DECODE_FAILED` keeps its code and details, with the location added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InternalError` pass through unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
+ * Every decode failure names the collection and field, and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. A codec's own `RUNTIME.DECODE_FAILED` keeps its code and details, with the location added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
  */
 function wrapDecodeFailure(
   error: unknown,
@@ -55,7 +55,7 @@ function wrapDecodeFailure(
   codecId: string,
   wireValue: unknown,
 ): never {
-  if (isInternalError(error)) throw error;
+  if (isInvariantError(error)) throw error;
   const codecDetails = isStructuredError(error) ? error.meta : undefined;
   if (isStructuredError(error) && error.code !== 'RUNTIME.DECODE_FAILED') {
     throw error;
@@ -77,6 +77,19 @@ function wrapDecodeFailure(
   );
   wrapped.cause = error;
   throw wrapped;
+}
+
+function ownValue(document: Readonly<Record<string, unknown>>, key: string): unknown {
+  return Object.hasOwn(document, key) ? document[key] : undefined;
+}
+
+function defineOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 }
 
 /**
@@ -169,13 +182,11 @@ export async function decodeMongoRow(
         assign(nested);
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
           walkField(
-            vObj[fk],
+            ownValue(vObj, fk),
             fShape,
             fieldShape.row ? fk : `${path}.${fk}`,
             fieldShape.row ? describeDocumentId(vObj['_id']) : documentId,
-            (v) => {
-              nested[fk] = v;
-            },
+            (v) => defineOwn(nested, fk, v),
           );
         }
         return;
@@ -210,9 +221,7 @@ export async function decodeMongoRow(
 
   const documentId = describeDocumentId(rowObj['_id']);
   for (const [k, fShape] of Object.entries(shape.fields)) {
-    walkField(rowObj[k], fShape, k, documentId, (v) => {
-      out[k] = v;
-    });
+    walkField(ownValue(rowObj, k), fShape, k, documentId, (v) => defineOwn(out, k, v));
   }
 
   // Pass through any row fields the shape does not describe. The shape is a
@@ -223,7 +232,7 @@ export async function decodeMongoRow(
   // (`select` / `$project`), not to the structural decode path.
   for (const k of Object.keys(rowObj)) {
     if (!Object.hasOwn(shape.fields, k)) {
-      out[k] = rowObj[k];
+      defineOwn(out, k, rowObj[k]);
     }
   }
 

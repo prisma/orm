@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration plan --json",
+  "type": "object",
+  "properties": {
+    "appliedStatements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "operationIndexes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "statement": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
+              },
+              "coordinate": {
+                "type": "object",
+                "description": "What a convert or backfill statement names",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
+              "entity": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: namespace, model, field, enumValue, valueObjectField"
+              },
+              "fromCoordinate": {
+                "type": "object",
+                "description": "What a rename renames, in the origin contract",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
+              "subject": {
+                "type": "object",
+                "description": "What a delete or allow statement consents to",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "An open set: a later release may add values. Known values: model, field, enumValue, valueObjectField, storage"
+                  },
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The name the database knows a `storage` subject by"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"]
+              },
+              "toCoordinate": {
+                "type": "object",
+                "description": "What a rename names it, in the destination contract",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": ["kind"]
+          }
+        },
+        "required": ["operationIndexes", "statement"]
+      }
+    },
+    "changedStorageEntities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entityKind": {
+            "type": "string"
+          },
+          "entityName": {
+            "type": "string"
+          },
+          "plane": {
+            "enum": ["domain", "storage"]
+          },
+          "namespaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["entityKind", "entityName", "plane"]
+      }
+    },
+    "emittedExtensionMigrations": {
+      "type": "array",
+      "description": "The extension spaces' migrations this plan wrote beside the application's",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dirName": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["dirName", "spaceId"]
+      }
+    },
+    "noOp": {
+      "type": "boolean",
+      "description": "True when the destination equals the origin, so nothing was written"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+          }
+        },
+        "required": ["id", "label", "operationClass"]
+      }
+    },
+    "temporaryValues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": ["field", "value"]
+      }
+    },
+    "to": {
+      "type": "string"
+    },
+    "baselineOperations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+          }
+        },
+        "required": ["id", "label", "operationClass"]
+      }
+    },
+    "baselinePath": {
+      "type": "string",
+      "description": "The baseline migration directory written, relative to the working directory"
+    },
+    "dbRefOutsideGraph": {
+      "const": true,
+      "description": "Present when the db ref points at a contract no migration, this plan included, ends at"
+    },
+    "from": {
+      "type": "string",
+      "description": "The storage hash the plan starts from; absent for a baseline"
+    },
+    "fromDefaulted": {
+      "type": "boolean",
+      "description": "True when no --from was given and no db ref existed, so the plan starts from the empty contract"
+    },
+    "path": {
+      "type": "string",
+      "description": "The migration directory written, relative to the working directory"
+    },
+    "placeholderPaths": {
+      "type": "array",
+      "description": "The migration directories with unfilled placeholder slots, relative to the working directory",
+      "items": {
+        "type": "string"
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string",
+                "description": "The statement as the database runs it"
+              },
+              "language": {
+                "type": "string",
+                "description": "The statement's language, as the database family names it"
+              }
+            },
+            "required": ["body", "language"]
+          }
+        }
+      },
+      "required": ["statements"]
+    },
+    "removedSpaceFolders": {
+      "type": "array",
+      "description": "Pinned folders under the migrations directory that the plan removed, because no configured extension has their space any more",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "spaceId"]
+      }
+    }
+  },
+  "required": [
+    "appliedStatements",
+    "changedStorageEntities",
+    "emittedExtensionMigrations",
+    "noOp",
+    "operations",
+    "temporaryValues",
+    "to"
+  ]
+}

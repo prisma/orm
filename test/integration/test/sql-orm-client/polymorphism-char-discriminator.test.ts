@@ -4,23 +4,27 @@ import { DatabaseSync } from 'node:sqlite';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import sqliteControlAdapter from '@internal/adapter-sqlite/control';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import sqliteTargetControl from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { authorSqlContractFromPsl } from '../scalar-lists/psl-list-authoring';
@@ -135,7 +139,7 @@ describe('integration/polymorphism with a fixed-length character discriminator',
       const context = createExecutionContext({ contract, stack });
       const instance = instantiateExecutionStack(stack);
       if (instance.adapter === undefined || instance.driver === undefined) {
-        throw new InternalError('SQLite execution stack is missing its adapter or driver');
+        throw new InvariantError('SQLite execution stack is missing its adapter or driver');
       }
       await instance.driver.connect({ kind: 'path', path });
       const runtime = new SqliteRuntimeImpl({
@@ -167,6 +171,7 @@ async function authorSqliteContract(directory: string, schema: string) {
   const result = await prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,
@@ -177,13 +182,17 @@ async function authorSqliteContract(directory: string, schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   const contract = sql
     .create(stack)
     .deserializeContract(
-      enrichContract(result.value, [sqliteTargetControl, sqliteControlAdapter]),
+      sqliteTargetControl.contractSerializer.serializeContract(
+        enrichContract(result.value, [
+          sqliteTargetControl,
+          sqliteControlAdapter,
+        ]) as Contract<SqlStorage>,
+      ),
     ) as Contract<SqlStorage>;
   return { contract, namespaceId: stack.target.defaultNamespaceId };
 }

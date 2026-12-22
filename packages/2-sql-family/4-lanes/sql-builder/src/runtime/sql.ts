@@ -1,8 +1,12 @@
 import type { Contract } from '@internal/contract/types';
-import type { CodecDescriptor } from '@internal/framework-components/codec';
+import {
+  type CodecDescriptor,
+  resolveCodecDescriptorOrThrow,
+} from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, TableProxyContract } from '../types/db';
 import type { BuilderContext } from './builder-base';
@@ -14,10 +18,7 @@ export interface SqlOptions<C extends Contract<SqlStorage> & TableProxyContract>
   readonly rawCodecInferer: RawCodecInferer;
 }
 
-function descriptorMaterializesWithoutTypeParams(
-  descriptor: CodecDescriptor<unknown> | undefined,
-): boolean {
-  if (descriptor === undefined) return false;
+function descriptorMaterializesWithoutTypeParams(descriptor: CodecDescriptor<unknown>): boolean {
   const schema = descriptor.paramsSchema;
   if (schema === undefined) return true;
   const result = schema['~standard'].validate({});
@@ -29,16 +30,23 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
 ): Db<C> {
   const { context, rawCodecInferer } = options;
   const ctx: BuilderContext = {
-    capabilities: context.contract.capabilities,
-    queryOperationTypes: context.queryOperations.entries(),
+    capabilities: context.contract.requiredCapabilities,
+    queryOperationTypes: context.queryOperations,
     target: context.contract.target ?? 'unknown',
     storageHash: context.contract.storage.storageHash ?? 'unknown',
     storage: context.contract.storage,
     applyMutationDefaults: (options) => context.applyMutationDefaults(options),
     rawCodecInferer,
     aggregates: context.aggregateDescriptors,
-    materializesWithoutTypeParams: (codecId) =>
-      descriptorMaterializesWithoutTypeParams(context.codecDescriptors.descriptorFor(codecId)),
+    projectionCodecOf: (codecId) => {
+      const descriptor = resolveCodecDescriptorOrThrow(
+        (id) => context.codecDescriptors.descriptorFor(id),
+        { codecId },
+        'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+      );
+      return descriptorMaterializesWithoutTypeParams(descriptor) ? { codecId } : undefined;
+    },
+    booleanCodecId: booleanCodecIdOf(context),
   };
 
   const { storage } = context.contract;

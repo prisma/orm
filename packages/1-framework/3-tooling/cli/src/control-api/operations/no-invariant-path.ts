@@ -1,50 +1,45 @@
 import {
   errorNoInvariantPath,
   type MigrationToolsError,
-  type NoInvariantPathStructuralEdge,
+  type NoInvariantPathInput,
+  noInvariantPathOf,
 } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { findPathWithDecision } from '@internal/migration-tools/migration-graph';
+import { ifDefined } from '@internal/utils/defined';
+import { type CliInvocation, selfDataMigrationText } from '../../utils/printed-command';
+import { newMigrationAt } from './graph-queries';
 
 /**
- * The path from `fromHash` to `targetHash` when invariants are ignored, or none. A space with no
- * marker starts from the empty contract's hash, so the path is found even then.
+ * `MIGRATION.NO_INVARIANT_PATH` for the application space, which `db migrate`, its dry run and
+ * `migration status` report alike. Its advice adds a migration on every route that provides each
+ * required id the route `db migrate` takes lacks; `apply` is the `db migrate` that then runs it, and
+ * `emittedHash` the contract `migration new` writes to.
  */
-export function structuralPathOf(
-  graph: MigrationGraph,
-  fromHash: string,
-  targetHash: string,
-): readonly NoInvariantPathStructuralEdge[] {
-  const structural = findPathWithDecision(graph, fromHash, targetHash, {
-    required: new Set<string>(),
+export function errorAppSpaceNoInvariantPath(
+  input: NoInvariantPathInput & {
+    readonly graph: MigrationGraph;
+    readonly emittedHash: string | undefined;
+    readonly apply: string;
+    readonly invocation: CliInvocation | undefined;
+  },
+): MigrationToolsError {
+  const path = noInvariantPathOf(input);
+  const invariants = path.providedBy.map(({ invariantId }) => invariantId);
+  const target = input.refName === undefined ? `"${input.targetHash}"` : `\`${input.refName}\``;
+  const fix = selfDataMigrationText(input.invocation, {
+    target,
+    invariants,
+    newMigration: newMigrationAt(
+      { graph: input.graph, ...ifDefined('emittedHash', input.emittedHash) },
+      input.targetHash,
+    ),
+    apply: input.apply,
+    ...ifDefined(
+      'reason',
+      input.fromHash === input.targetHash
+        ? undefined
+        : `\`db migrate\` will run it, because every path to ${target} ends there.`,
+    ),
   });
-  return structural.kind === 'ok'
-    ? structural.decision.selectedPath.map((edge) => ({
-        dirName: edge.dirName,
-        migrationHash: edge.migrationHash,
-        from: edge.from,
-        to: edge.to,
-        invariants: edge.invariants,
-      }))
-    : [];
-}
-
-/**
- * `MIGRATION.NO_INVARIANT_PATH` for a space whose graph reaches `targetHash` from `fromHash` but
- * provides none of `missing`, naming the path that ignores invariants.
- */
-export function noInvariantPathError(input: {
-  readonly graph: MigrationGraph;
-  readonly fromHash: string;
-  readonly targetHash: string;
-  readonly required: readonly string[];
-  readonly missing: readonly string[];
-  readonly refName?: string;
-}): MigrationToolsError {
-  return errorNoInvariantPath({
-    ...(input.refName !== undefined ? { refName: input.refName } : {}),
-    required: input.required,
-    missing: input.missing,
-    structuralPath: structuralPathOf(input.graph, input.fromHash, input.targetHash),
-  });
+  return errorNoInvariantPath(path, { fix: `${fix}.` });
 }

@@ -17,10 +17,10 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'42b06daf0a9b1400be3fff8ced3f1bbdec6e2315b7b0e2fc4d73fec31dd6b24d'>;
+  StorageHashBase<'472727964f8d7f8e0954aa4c96ad25f0cc04d37c52a626caf0f23ce5be852478'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -46,28 +46,28 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Post = {
-    authorId: FieldOutputTypes['__unbound__']['Post']['authorId'];
-    content: FieldOutputTypes['__unbound__']['Post']['content'];
-    createdAt: FieldOutputTypes['__unbound__']['Post']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['Post']['id'];
-    published: FieldOutputTypes['__unbound__']['Post']['published'];
-    title: FieldOutputTypes['__unbound__']['Post']['title'];
-    updatedAt: FieldOutputTypes['__unbound__']['Post']['updatedAt'];
+    authorId: FieldOutputTypes['unbound']['Post']['authorId'];
+    content: FieldOutputTypes['unbound']['Post']['content'];
+    createdAt: FieldOutputTypes['unbound']['Post']['createdAt'];
+    id: FieldOutputTypes['unbound']['Post']['id'];
+    published: FieldOutputTypes['unbound']['Post']['published'];
+    title: FieldOutputTypes['unbound']['Post']['title'];
+    updatedAt: FieldOutputTypes['unbound']['Post']['updatedAt'];
     author: unbound_User | null;
     readonly [RelationKeys]?: 'author';
   };
   export type unbound_User = {
-    age: FieldOutputTypes['__unbound__']['User']['age'];
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    name: FieldOutputTypes['__unbound__']['User']['name'];
+    age: FieldOutputTypes['unbound']['User']['age'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    name: FieldOutputTypes['unbound']['User']['name'];
     posts: unbound_Post[];
     readonly [RelationKeys]?: 'posts';
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Post: Models.unbound_Post;
     User: Models.unbound_User;
   };
@@ -78,8 +78,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -149,12 +149,12 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly Post: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
-    readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Post: {
             readonly fields: {
@@ -190,7 +190,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -236,7 +236,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly posts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Post';
                 };
                 readonly cardinality: '1:N';
@@ -260,7 +260,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

@@ -13,8 +13,8 @@
 Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
-- **Targets** implement dialect or engine specifics behind well-defined adapter interfaces
-- **Capabilities** are declared by adapters and drive conditional behavior rather than hardcoded branches in core
+- **Targets and adapters** carry dialect and engine specifics behind well-defined interfaces. For each database, the target describes the database: its types, its storage and the table of capabilities each version provides. The adapter renders queries for it and declares no capabilities
+- **Capabilities** say what a database or a connection can do. A target declares the capabilities each database version provides and a driver those of its connection. A contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
 ## Details
@@ -33,11 +33,11 @@ Adopt a thin core, fat targets architecture:
 
 - Scalar codecs and type mappings (e.g., int4 → number, jsonb → unknown)
 - Storage constructs and constraints (tables, indexes, FK for SQL; collections, indexes for Mongo)
-- Capability flags and feature gates (e.g., lateral, jsonAgg, concurrentIndex, vector)
+- The capabilities each database version provides (e.g., `db.lateral`, `db.jsonAgg`, `db.distinctOn`)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target
-- Optional policy packs and lints that depend on target semantics
+- Optional policy packs that depend on target semantics
 
 ### Packaging model
 
@@ -53,13 +53,13 @@ Adopt a thin core, fat targets architecture:
 ### Contract extension shape
 
 - Core contract defines models, mappings, and a neutral storage description
-- Targets extend under a namespaced `capabilities` and `storage.extensions.<target>` section
+- A contract lists the capabilities it requires in `requiredCapabilities`: a sorted list of keys, each prefixed by who provides it (`db.` the database, `conn.` the connection)
 - Adapters register validators for their extension fields
-- coreHash excludes target extensions that do not change meaning, while profileHash includes them
+- The storage hash covers the `storage` section; the profile hash covers only `requiredCapabilities` ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md))
 
 ### Runtime integration
 
-- Adapters register with the runtime: codecs, lowerers, executors, analyzers, and capability flags
+- Adapters register with the runtime: codecs, lowerers, executors and analyzers. They declare no capabilities
 - Plugins can declare target affinity and receive adapter metadata for conditional checks
 - No adapter code is imported by core packages directly, only through interfaces
 
@@ -68,7 +68,7 @@ Adopt a thin core, fat targets architecture:
 - Contract conformance suite per target
 - Golden tests for AST → SQL lowering and plan hashing
 - Migration executor suite for transactional, phased, and failure scenarios
-- Capability matrix published and versioned per adapter
+- Capability lists published by targets and drivers, unchanged within a major version
 
 ## Alternatives considered
 
@@ -83,7 +83,7 @@ Adopt a thin core, fat targets architecture:
 - Clear separation of concerns and smaller blast radius for changes
 - Easier community contributions focused on adapters and plugins
 - Independent evolution of targets without destabilizing core
-- PPg can ship platform features by enriching the Postgres adapter without touching core
+- Prisma Postgres can ship platform features by enriching the Postgres adapter without touching core
 
 ### Trade-offs
 
@@ -95,9 +95,9 @@ Adopt a thin core, fat targets architecture:
 
 ### In scope for MVP
 
-- Postgres adapter with capabilities and lowerers
+- Postgres adapter with lowerers
 - Adapter interfaces for codecs, lowering, migration executors, and preflight analyzers
-- Conformance tests and capability flags honored by core
+- Conformance tests, and core reading the capabilities the contract requires
 
 ### Out of scope for MVP
 
@@ -113,12 +113,12 @@ Adopt a thin core, fat targets architecture:
 ## Open questions
 
 - Error code namespace split between core and adapters
-- Versioning policy for capability flags and extension fields
+- Versioning policy for extension fields
 - Ordering of plugin execution relative to adapter analyzers
 - How to expose adapter-specific diagnostics in a consistent developer experience
 
 ## Decision record
 
 - Keep the core minimal and stable, focused on contracts, plans, runtime lifecycle, and verification
-- Move dialect and engine specifics into fat target adapters with explicit capability flags and extension points
+- Move dialect and engine specifics into fat targets and adapters with extension points, and make behavior that differs by database depend on the capabilities a contract requires
 - Enforce this boundary in code ownership, package layout, and conformance tests

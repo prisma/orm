@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
+import type { NewestContractFormatVersion } from '@internal/contract/format-version';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
 import { hasMigrations } from '@internal/framework-components/control';
-import type { NoInvariantPathStructuralEdge } from '@internal/migration-tools/errors';
-import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
 import { APP_SPACE_ID, spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -24,6 +26,7 @@ import {
 } from './url-credentials';
 
 const PASSWORD_QUERY_KEY = /password/i;
+const PASSWORD_ASSIGNMENT = /(\b\w*password\w*\s*=\s*)('[^']*'|"[^"]*"|[^\s&'"]+)/gi;
 
 export function contractTypesModuleOf(config: {
   readonly contract?: { readonly typesModule?: string };
@@ -102,6 +105,14 @@ export function resolveMigrationPaths(
   };
 }
 
+/** What a path to an app-space migration directory, given as a contract reference, is resolved against. */
+export function migrationDirResolutionFor(
+  config: { baseDir?: string; migrations?: { dir?: string } },
+  cwd: string,
+): MigrationDirResolution {
+  return { cwd, spaceMigrationsDir: resolveMigrationPaths(config, cwd).appMigrationsDir };
+}
+
 export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<string> {
   const declared = new Set<string>();
   for (const edges of graph.forwardChain.values()) {
@@ -112,22 +123,6 @@ export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<st
     }
   }
   return declared;
-}
-
-/**
- * Maps a `MigrationEdge` to the structural-edge shape used in the
- * `MIGRATION.NO_INVARIANT_PATH` error envelope. Shared between
- * `migrate` and `migration status` so both commands surface
- * the same JSON wire shape when an invariant-aware route is unsatisfiable.
- */
-export function toStructuralEdge(edge: MigrationEdge): NoInvariantPathStructuralEdge {
-  return {
-    dirName: edge.dirName,
-    migrationHash: edge.migrationHash,
-    from: edge.from,
-    to: edge.to,
-    invariants: edge.invariants,
-  };
 }
 
 export function targetSupportsMigrations(target: ControlTargetDescriptor<string, string>): boolean {
@@ -160,7 +155,7 @@ export function getTargetMigrations(target: ControlTargetDescriptor<string, stri
  */
 export interface ContractEnvelope {
   readonly storageHash: string;
-  readonly schemaVersion: string;
+  readonly formatVersion: NewestContractFormatVersion;
   readonly target: string;
   readonly targetFamily: string;
   readonly profileHash?: string;
@@ -168,8 +163,10 @@ export interface ContractEnvelope {
 }
 
 /**
- * Reads and parses contract.json, validating the framework-level envelope
- * fields (storageHash, schemaVersion, target, targetFamily).
+ * Reads and parses contract.json, reading its format version first and
+ * converting it to the newest one, then validating the framework-level
+ * envelope fields (storageHash, target, targetFamily). A format version this
+ * release cannot read throws a format version error naming the file.
  *
  * Family-specific validation (storage structure, codec mappings, etc.)
  * happens downstream in the control client via the family instance.
@@ -179,9 +176,19 @@ export async function readContractEnvelope(config: {
 }): Promise<ContractEnvelope> {
   const contractPath = resolveContractPath(config);
   const content = await readFile(contractPath, 'utf-8');
-  const json = JSON.parse(content) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(content);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new CliStructuredError(
+      'CONTRACT.VALIDATION_FAILED',
+      `Contract at ${relative(process.cwd(), contractPath)} is not a JSON object. Run \`{bin} contract emit\` to regenerate.`,
+      { where: { path: contractPath } },
+    );
+  }
+  const { formatVersion, document: json } = readStoredDocument(parsed, CONTRACT_FORMAT, {
+    path: contractPath,
+  });
 
-  const { schemaVersion, target, targetFamily, profileHash } = json;
+  const { target, targetFamily, profileHash } = json;
   const storage = json['storage'] as Record<string, unknown> | undefined;
   const storageHash = storage?.['storageHash'];
 
@@ -189,13 +196,6 @@ export async function readContractEnvelope(config: {
     throw new CliStructuredError(
       'CONTRACT.VALIDATION_FAILED',
       `Contract at ${relative(process.cwd(), contractPath)} is missing a valid storage.storageHash. Run \`{bin} contract emit\` to regenerate.`,
-      { where: { path: contractPath } },
-    );
-  }
-  if (typeof schemaVersion !== 'string') {
-    throw new CliStructuredError(
-      'CONTRACT.VALIDATION_FAILED',
-      `Contract at ${relative(process.cwd(), contractPath)} is missing schemaVersion.`,
       { where: { path: contractPath } },
     );
   }
@@ -217,7 +217,7 @@ export async function readContractEnvelope(config: {
   return {
     ...json,
     storageHash,
-    schemaVersion,
+    formatVersion,
     target,
     targetFamily,
     ...(typeof profileHash === 'string' ? { profileHash } : {}),
@@ -258,13 +258,14 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
   if (!connectionUrl) {
     return message;
   }
-  const secrets = connectionUrlSecrets(connectionUrl);
-  if (secrets === undefined) {
+  if (!hasUrlScheme(connectionUrl)) {
     return maskKeyValueCredentials(message);
   }
-  let sanitized = message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl));
-  for (const secret of secrets.filter(Boolean).sort(longestFirst)) {
-    sanitized = sanitized.replaceAll(secret, '****');
+  let sanitized = maskPasswordAssignments(
+    redactUrlCredentials(message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl))),
+  );
+  for (const password of connectionUrlPasswords(connectionUrl).sort(longestFirst)) {
+    sanitized = sanitized.replaceAll(password, '****');
   }
   return sanitized;
 }
@@ -301,20 +302,30 @@ export function metaWithoutConnectionString(
   return Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, clean(value)]));
 }
 
-function connectionUrlSecrets(connectionUrl: string): string[] | undefined {
+function maskPasswordAssignments(text: string): string {
+  return text.replace(PASSWORD_ASSIGNMENT, (_match, key: string, value: string) => {
+    const quote = value.startsWith("'") || value.startsWith('"') ? value[0] : '';
+    return `${key}${quote}****${quote}`;
+  });
+}
+
+/**
+ * The connection's passwords, masked wherever a message contains them, even where one equals an ordinary word: a leaked password costs more than a garbled word. The user name is not secret, so it is masked only inside connection URLs.
+ */
+function connectionUrlPasswords(connectionUrl: string): string[] {
+  let passwords: string[];
   try {
-    const { username, password, searchParams } = new URL(connectionUrl);
-    const queryPasswords = [...searchParams]
-      .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
-      .map(([, value]) => value);
-    return [username, password, ...queryPasswords];
+    const { password, searchParams } = new URL(connectionUrl);
+    passwords = [
+      password,
+      ...[...searchParams]
+        .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
+        .map(([, value]) => value),
+    ];
   } catch {
-    if (!hasUrlScheme(connectionUrl)) {
-      return undefined;
-    }
-    const { username, password } = urlUserinfo(connectionUrl);
-    return [username, password, ...passwordQueryValues(connectionUrl)];
+    passwords = [urlUserinfo(connectionUrl).password, ...passwordQueryValues(connectionUrl)];
   }
+  return passwords.filter(Boolean);
 }
 
 function longestFirst(a: string, b: string): number {

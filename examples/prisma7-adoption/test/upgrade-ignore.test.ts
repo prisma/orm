@@ -71,8 +71,8 @@ function expectRecordsIgnoredObjects(plan: Record<string, unknown>, hashes: Hash
     'column.public.User.name',
     'index.Tag.Tag_name_key',
     'index._PostToTag._PostToTag_B_index',
-    'foreignKey._PostToTag._PostToTag_A_fkey',
     'foreignKey._PostToTag._PostToTag_B_fkey',
+    'foreignKey._PostToTag._PostToTag_A_fkey',
   ]);
 }
 
@@ -118,7 +118,6 @@ async function upgradeAfterHandover(
       expect(dbRefHash(dir)).toBe(upgradedHash);
       await verifyHasNoFindings(dir, connectionString);
       expect(await v8('migration', 'plan', '--name', 'after-upgrade')).toMatchObject({
-        ok: true,
         noOp: true,
         from: upgradedHash,
         to: upgradedHash,
@@ -141,11 +140,10 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
         );
         expect(await v8('db', 'sign')).toMatchObject({
           spaces: [
-            { space: 'app', status: 'updated', contract: { storageHash: hashes.upgraded } },
-            { space: 'citext', status: 'unchanged' },
+            { spaceId: 'app', outcome: 'updated', contract: { storageHash: hashes.upgraded } },
           ],
         });
-        expect(await v8('db', 'migrate')).toMatchObject({ ok: true, migrationsApplied: 0 });
+        expect(await v8('db', 'migrate')).toMatchObject({ mode: 'apply', migrations: [] });
       }),
     timeouts.spinUpPpgDev * 2,
   );
@@ -159,8 +157,8 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
           hashes,
         );
         expect(await v8('db', 'migrate', '--advance-ref', 'db')).toMatchObject({
-          ok: true,
-          markerHash: hashes.upgraded,
+          mode: 'apply',
+          signature: { storageHash: hashes.upgraded },
           advancedRef: { name: 'db', hash: hashes.upgraded },
         });
       }),
@@ -168,14 +166,17 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
   );
 
   it(
-    'records the ignored objects in a migration, which plain migrating skips and signing then catches the db ref up to',
+    'records the ignored objects in a migration, which migrating without advancing a ref skips and signing then catches the db ref up to',
     () =>
       upgradeAfterHandover(async (v8, hashes, _prisma, dbRef) => {
         expectRecordsIgnoredObjects(
           await v8('migration', 'plan', '--name', 'keep-ignored-objects'),
           hashes,
         );
-        expect(await v8('db', 'migrate')).toMatchObject({ ok: true, markerHash: hashes.upgraded });
+        expect(await v8('db', 'migrate', '--no-advance-ref')).toMatchObject({
+          mode: 'apply',
+          signature: { storageHash: hashes.upgraded },
+        });
         expect(dbRef()).toBe(hashes.earlier);
         await v8('db', 'sign');
       }),

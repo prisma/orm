@@ -102,7 +102,7 @@ Node rows show the contract hash in the label column. Overlays (same decoration 
 as `migration list`):
 
 - **`(refs)`** — ref names from `refsByHash`, sorted lexicographically.
-- **`db`** — when the node hash matches the database marker hash.
+- **`db`** — when the node hash matches the contract hash the database is signed with.
 - **`contract`** — when the node hash matches the workspace contract hash (and is not
   the empty baseline).
 
@@ -154,7 +154,7 @@ when color is enabled.
 
 ## Legend (`--legend`)
 
-`--legend` prints a compact key for the tree's visual language — the contract-node marker, the in-lane direction arrows (`↑` / `↓` / `⟲`), the empty baseline (`∅`), the data-column arrow (`→`), the system markers and user-defined refs (`<contract, db>` for live markers; `(prod, staging)` for user-defined refs), and the rotating per-column lane colors. The lane-color row is shown only when color is enabled.
+`--legend` prints a compact key for the tree's visual language — the contract-node label, the in-lane direction arrows (`↑` / `↓` / `⟲`), the empty baseline (`∅`), the data-column arrow (`→`), the system labels and user-defined refs (`<contract, db>` for live labels; `(prod, staging)` for user-defined refs), and the rotating per-column lane colors. The lane-color row is shown only when color is enabled.
 
 The flag is available on every command that draws the tree — `migration list`, `migration graph`, and `migration status` — and behaves identically across all three. The legend honors the active glyph palette (`--ascii` swaps to `* ^ v @ -`) and the same `colorize` gate as the renderer. It is decoration: it prints to **stderr** alongside the command header, so `migration list --legend | …` still pipes pure tree output on stdout. Combining `--legend` with `--json`, `--dot`, or `--quiet` is rejected (human-only).
 

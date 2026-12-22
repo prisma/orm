@@ -8,7 +8,7 @@ import { seedUsers } from './runtime-helpers';
 
 describe('integration/nested-foreign-key-with-callback', () => {
   it(
-    'update() refuses data that sets the foreign key of a relation it also has a callback on, before any statement runs',
+    'updateFirst() refuses data that sets the foreign key of a relation it also has a callback on, before any statement runs',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
@@ -29,10 +29,10 @@ describe('integration/nested-foreign-key-with-callback', () => {
 
         runtime.resetExecutions();
         await expect(
-          bob.update({ invitedById: 3, invitedBy: (inviter) => inviter.connect({ id: 1 }) }),
+          bob.updateFirst({ invitedById: 3, invitedBy: (inviter) => inviter.connect({ id: 1 }) }),
         ).rejects.toThrow(refused);
         await expect(
-          bob.update({ invitedById: 3, invitedBy: (inviter) => inviter.delete() }),
+          bob.updateFirst({ invitedById: 3, invitedBy: (inviter) => inviter.deleteFirst() }),
         ).rejects.toThrow(refused);
 
         expect(runtime.executions).toEqual([]);

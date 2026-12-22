@@ -6,7 +6,12 @@ import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { withReturningCapability } from './collection-fixtures';
 import type { MockRuntime, TestContract } from './helpers';
-import { createMockRuntime, deserializeTestContract, getTestContract } from './helpers';
+import {
+  createMockRuntime,
+  deserializeTestContract,
+  getTestContract,
+  printTestContract,
+} from './helpers';
 import { unboundTables } from './unbound-tables';
 
 // Synthetic 36-char Tag ids — Tag.id is typed `Char<36>` in the test contract.
@@ -18,7 +23,7 @@ const TAG_ID_1 =
   }
     ? string
     : string;
-type TagId = Parameters<Collection<TestContract, 'Tag'>['create']>[0]['id'];
+type TagId = NonNullable<Parameters<Collection<TestContract, 'Tag'>['create']>[0]['id']>;
 const tagId = (s: string): TagId => s as unknown as TagId;
 
 // Builds a contract clone where `Tag` has a non-nullable `updatedAt`
@@ -29,7 +34,7 @@ function buildTagWithUpdatedAtContract(
   codecId: 'pg/timestamptz-temporal@1' | 'pg/timestamptz-string@1' = 'pg/timestamptz-temporal@1',
 ): TestContract {
   const contract = JSON.parse(
-    JSON.stringify(withReturningCapability(getTestContract())),
+    JSON.stringify(printTestContract(withReturningCapability(getTestContract()))),
   ) as TestContract;
 
   const tagModel = contract.domain.namespaces['public']!.models['Tag'] as
@@ -309,7 +314,7 @@ describe('@updatedAt mutation defaults via Collection', () => {
       await collection.upsert({
         create: { id: tagId(TAG_ID_1), name: 'eng' },
         update: { name: 'eng-v2' },
-        conflictOn: { id: tagId(TAG_ID_1) },
+        conflictOn: ['id'],
       });
 
       const params = planParams(runtime.executions[0]);
@@ -326,7 +331,7 @@ describe('@updatedAt mutation defaults via Collection', () => {
       await collection.upsert({
         create: { id: tagId(TAG_ID_1), name: 'eng' },
         update: {},
-        conflictOn: { id: tagId(TAG_ID_1) },
+        conflictOn: ['id'],
       });
 
       const params = planParams(runtime.executions[0]);

@@ -13,6 +13,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { initConfigFile } from '../../src/commands/init/contract-entry';
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { resolveTargetName } from '../../src/commands/init/input-values';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
@@ -45,13 +46,6 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, dirname(relative)), { recursive: true });
   writeFileSync(join(projectDir, relative), content, 'utf-8');
@@ -79,6 +73,15 @@ function installFakePrisma7(version = '7.4.1'): void {
 }
 
 /**
+ * What installing the Prisma 8 `prisma` does to the stub: it replaces the Prisma 7 package, so the
+ * project resolves `prisma` to the workspace stand-in for the Prisma 8 package, whose
+ * `prisma/config` the config init wrote imports.
+ */
+function installPrisma8(): void {
+  rmSync(join(projectDir, 'node_modules/prisma'), { recursive: true, force: true });
+}
+
+/**
  * The fixture keeps its manifest as `package.json.fixture`: a `package.json`
  * declaring Prisma 7 inside the workspace would become a workspace package
  * and put Prisma 7 in the lockfile.
@@ -90,7 +93,10 @@ function copyFixture(): void {
 }
 
 /** The Prisma 7 fixture is an app with dependencies and no `type`, which init leaves as it is. */
-const MODULE_TYPE_KEPT = expect.stringContaining('package.json declares no "type"');
+const MODULE_TYPE_KEPT = {
+  code: 'CLI.INIT_MODULE_TYPE_KEPT',
+  summary: expect.stringContaining('package.json declares no "type"'),
+};
 
 function hashTree(dir: string): string {
   const hash = createHash('sha256');
@@ -125,8 +131,15 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       quickReference: prisma7QuickReference(),
     },
     sideBySide: null,
-    warnings: [],
     install: false,
+    requiredPeers: {
+      facade: target.packageName,
+      packages: [],
+      unread: [],
+      warnings: [],
+    },
+    facadeAdded: false,
+    existingProject: true,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,
@@ -142,6 +155,7 @@ function scaffold(overrides: Partial<ResolvedInitInputs> = {}) {
     cwd: projectDir,
     inputs: prisma7Inputs(overrides),
     packageManager: 'pnpm',
+    filesWrittenBefore: [],
   });
 }
 
@@ -164,11 +178,16 @@ describe('the Prisma 7 scaffold', () => {
 
       const outcome = scaffold();
 
-      expect(readProjectFile('prisma.config.ts')).toContain(
-        "import { defineConfig as ormConfig, prisma7Schema } from '@internal/postgres/config';",
+      expect(readProjectFile('prisma.config.ts')).toBe(
+        initConfigFile({
+          contribution,
+          input: { kind: 'prisma7-schema', path: 'prisma/schema.prisma' },
+          owner: { packageName: target.packageName, unlisted: false },
+          output: 'src/prisma',
+        }),
       );
       expect(readProjectFile('prisma.config.ts')).toContain(
-        'contract: prisma7Schema("prisma/schema.prisma"),\n    output: "src/prisma",',
+        "import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@internal/postgres/config';",
       );
       expect(readProjectFile('src/prisma/db.ts')).toContain(
         "import type { Contract } from './contract.d.js';",
@@ -315,7 +334,10 @@ describe('the Prisma 7 scaffold', () => {
         "export default { schema: 'prisma/schema.prisma' };\n",
       );
       expect(outcome.warnings).toEqual([
-        expect.stringContaining('prisma/config'),
+        {
+          code: 'CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND',
+          summary: expect.stringContaining('prisma/config'),
+        },
         MODULE_TYPE_KEPT,
       ]);
     });
@@ -400,6 +422,10 @@ describe('the Prisma 7 scaffold', () => {
         expect(hashTree(join(projectDir, 'prisma'))).toBe(before);
         expect(readProjectFile('prisma7.config.ts')).toContain("from '@prisma/prisma7/config'");
         expect(readProjectFile('prisma.config.ts')).toContain('prisma7Schema(');
+        expect(readProjectFile('prisma.config.ts')).toContain(
+          "import { definePrismaConfig } from 'prisma/config';",
+        );
+        expect(readProjectFile('prisma.config.ts')).not.toContain('@prisma/prisma7/config');
         expect(existsSync(join(projectDir, 'src/prisma/db.ts'))).toBe(true);
         expect(readManifestScripts()['migrate']).toBe('prisma7 migrate dev');
         expect(run.presented?.presentation.next).toContainEqual(
@@ -458,13 +484,13 @@ describe('the Prisma 7 scaffold', () => {
         });
         const prismaBefore = hashTree(join(projectDir, 'prisma'));
         const prisma7Config = readProjectFile('prisma7.config.ts');
+        installPrisma8();
 
         const run = await harness().run(
           ['orm', 'init', ...FROM_PRISMA7, '--confirm', token, '--confirm', token, ...SKIP_INSTALL],
           { cwd: projectDir },
         );
 
-        expect(envelopeOf(run)?.error).toBeUndefined();
         expect(run.exitCode).toBe(0);
         expect(hashTree(join(projectDir, 'prisma'))).toBe(prismaBefore);
         expect(readProjectFile('prisma7.config.ts')).toBe(prisma7Config);

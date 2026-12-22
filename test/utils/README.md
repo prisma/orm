@@ -90,7 +90,7 @@ const postgresPack: TargetPackRef<'sql', 'postgres'> = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
 };
 
 const contract = defineContract({
@@ -160,7 +160,7 @@ it('compiles TypeScript', async () => {
 }, timeouts.typeScriptCompilation);
 ```
 
-**Note**: For runtime-specific utilities (plan execution, runtime creation, contract markers), see `@internal/runtime/test/utils`. For contract-related utilities (contract loading, emission verification), see `test/e2e/framework/test/utils.ts`.
+**Note**: For runtime-specific utilities (plan execution, runtime creation, contract signatures), see `@internal/runtime/test/utils`. For contract-related utilities (contract loading, emission verification), see `test/e2e/framework/test/utils.ts`.
 
 ### Typed Expectations
 
@@ -308,6 +308,7 @@ import { loadContractFromDisk, emitAndVerifyContract } from './utils';
 ## Exports
 
 - `.`: All test utilities (database helpers, async iterable helpers, column descriptors, operation descriptors, timeouts). **Note**: Does not include utilities that import `vitest` directly - see separate export paths below.
+- `./ci`: `inCi`, whether the tests run in CI
 - `./column-descriptors`: Adapter-agnostic column type descriptors for test fixtures
 - `./operation-descriptors`: Adapter-agnostic operation type descriptors for type-level test fixtures
 - `./temporal-fallback-entries`: The published-entry check for `temporal-polyfill` each target package runs

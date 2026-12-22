@@ -4,12 +4,11 @@ to: "8.0.0-rc.24"
 changes:
   - id: engine-pin-moves-to-0-10-0
     summary: |
-      The toolchain now peers `@prisma/cli-engine@0.10.0` (up from 0.9.0). An extension package that depends on `@prisma/cli-engine` for its tests or tooling must move to `0.10.0`.
+      The toolchain now peers `@prisma/cli-engine@0.10.0` (up from 0.9.0). An extension package that depends on `@prisma/cli-engine` for its tests or tooling must move to `0.10.0`. The detection matches every declaration of `@prisma/cli-engine` in a `pnpm-workspace.yaml`, and in a `package.json` that lists an `@prisma/orm-*` package or names the engine in `overrides` or `resolutions`, unless its value is the plain version `0.10.0`, the version the toolchain peers. An exact pin in npm's object form, `{ ".": "0.10.0" }`, is matched too and needs no change.
     detection:
       glob: "**/{package.json,pnpm-workspace.yaml}"
       matches:
-        - '"@prisma/cli-engine":\s*"[^"]*(?<![\d.])0\.\d(?!\d)'
-        - '[''"]?@prisma/cli-engine[''"]?:\s*[''"]?[\^~]?0\.\d(?![\d])'
+        - '(?<![\s\S])(?:(?=\s*\{)(?=[\s\S]*(?:"@prisma/orm-[a-z-]+"\s*:|"(?:overrides|resolutions)"\s*:[\s\S]*@prisma/cli-engine(?:@[^"\s]*)?"))|(?!\s*\{))[\s\S]*@prisma/cli-engine(?:@[^''"\s:]*)?[''"]?\s*:(?!\s*[''"]?0\.10\.0[''"]?\s*(?:[,}\r\n#]|$))'
   - id: mongo-fields-take-a-type
     summary: |
       The MongoDB TypeScript builder writes a field as `field.scalar(type.X())`, where `type` holds the type constructors the target and extension packs contribute, as PSL names them: `field.objectId()` is now `field.scalar(type.ObjectId())`, `field.date()` is `field.scalar(type.DateTime())` (on MongoDB `Date` is now a calendar date), `field.vector({ typeParams: { length: 3 } })` is `field.scalar(type.Vector(3))`, and `field.scalar('mongo/string@1')` is `field.scalar(type.String())`. `field.objectId()`, `field.string()`, `field.double()`, `field.int32()`, `field.bool()`, `field.date()`, `field.int64()`, `field.int64Number()`, `field.decimal128()`, `field.binary()`, `field.json()`, `field.bson()`, `field.vector()` and `field.scalar(codecId)` are removed. `type` comes from the `defineContract` callback, or from `@prisma/orm-mongo/contract-builder`. The MongoDB target now contributes these constructors in its descriptor's `authoring.type`, which the adapter contributed before; `Vector` is new. Run `scripts/mongo-type-helpers/rewrite-mongo-field-types.ts` to rewrite them. The contract does not change. The detection matches MongoDB contract sources that call a removed helper.
@@ -69,7 +68,7 @@ changes:
     summary: Forward resolved isolation options through SQL transaction wrappers and configure ORM-owned transactions separately.
   - id: create-extension-not-exported
     summary: |
-      `@internal/target-postgres/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `createExtension`, which a `migration.ts` could not call correctly since 8.0.0-rc.22. A `migration.ts` that imports it now fails at once with `does not provide an export named 'createExtension'`. Call the method on the migration class instead: `createExtension('btree_gist')` becomes `this.createExtension({ extension: 'btree_gist' })`. The migration's `ops.json` does not change, so there is no need to run `node migration.ts` again.
+      `@prisma/orm-target-postgres/target/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `createExtension`, which a `migration.ts` could not call correctly since 8.0.0-rc.22. A `migration.ts` that imports it now fails at once with `does not provide an export named 'createExtension'`. Call the method on the migration class instead: `createExtension('btree_gist')` becomes `this.createExtension({ extension: 'btree_gist' })`. The migration's `ops.json` does not change, so there is no need to run `node migration.ts` again.
     detection:
       glob: "**/migration.{ts,mts}"
       matches:
@@ -77,14 +76,14 @@ changes:
         - '\bimport\s*\{[^}]*(?<![\w$])createExtension(?![\w$])[^}]*\}\s*from\s*[\x27"](?:@internal/target-postgres|@prisma/orm-postgres)/migration[\x27"]'
   - id: data-transform-not-exported
     summary: |
-      `@internal/target-postgres/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `dataTransform`, which took an internal fourth argument a `migration.ts` cannot pass. A `migration.ts` that imports it now fails at once with `does not provide an export named 'dataTransform'`. Call the method on the migration class instead: `this.dataTransform(endContract, name, { check, run })`. The planner writes the method. The types `DataTransformClosure` and `DataTransformOptions` are still exported.
+      `@prisma/orm-target-postgres/target/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `dataTransform`, which took an internal fourth argument a `migration.ts` cannot pass. A `migration.ts` that imports it now fails at once with `does not provide an export named 'dataTransform'`. Call the method on the migration class instead: `this.dataTransform(endContract, name, { check, run })`. The planner writes the method. The types `DataTransformClosure` and `DataTransformOptions` are still exported.
     detection:
       glob: "**/migration.{ts,mts}"
       matches:
         - '\bimport\s*\{[^}]*(?<![\w$])dataTransform(?![\w$])[^}]*\}\s*from\s*[\x27"](?:@internal/target-postgres|@prisma/orm-postgres)/migration[\x27"]'
   - id: raw-parts-hold-statement-asts
     summary: |
-      The `parts` of `RawExpr` and `RawQueryAst` (from `@internal/sql-relational-core/ast`, published as `@prisma/orm-family-sql/relational-core/ast`) are now `ReadonlyArray<RawPart>`, where `RawPart = string | AnyExpression | SelectAst | InsertAst | UpdateAst | DeleteAst`. A raw template places a builder query, or a builder mutation after `.returning()`, as one statement part. Code that walks `parts` and treats every non-string part as an expression must handle the four statement kinds. The detection matches files that import these nodes and read `.parts`.
+      The `parts` of `RawExpr` and `RawQueryAst` (from `@prisma/orm-family-sql/relational-core/ast`, published as `@prisma/orm-family-sql/relational-core/ast`) are now `ReadonlyArray<RawPart>`, where `RawPart = string | AnyExpression | SelectAst | InsertAst | UpdateAst | DeleteAst`. A raw template places a builder query, or a builder mutation after `.returning()`, as one statement part. Code that walks `parts` and treats every non-string part as an expression must handle the four statement kinds. The detection matches files that import these nodes and read `.parts`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -106,7 +105,7 @@ Make the changes below in any order, with three exceptions:
 
 ### `engine-pin-moves-to-0-10-0`
 
-For every file matched by `detection`, change the `@prisma/cli-engine` version (`0.9.0`, `^0.9.0` or any other 0.x below 0.10) to `0.10.0` and reinstall. In engine 0.10.0 a normalized redirect's `replacement` is a list of steps rather than one string, so code that reads `CommandRedirect.replacement` from a command family reads an array.
+For every file matched by `detection`, change each `@prisma/cli-engine` version that is not exactly `0.10.0`, such as `0.9.0`, `^0.9.0`, `>=0.9.0 <0.10.0` or `^0.10.0`, to `0.10.0` and reinstall. The toolchain peers that exact version, so a range that allows any other version, newer ones included, can install an engine it refuses. A package that declares `@prisma/cli-engine` without any `@prisma/orm-*` package, such as a workspace root, keeps its pin only when no package of the workspace uses that pin with the ORM toolchain; when one does, change it too. The detection does not match such a `package.json` unless it also has an `overrides` or `resolutions` field, so check the workspace root by hand. An `overrides` or `resolutions` entry for `@prisma/cli-engine` at the top level, such as npm's `"@prisma/cli-engine": "0.9.0"` or `"@prisma/cli-engine": { ".": "0.9.0" }`, or Yarn's `"**/@prisma/cli-engine"`, pins the engine for every package of the workspace, so change it even in a root `package.json` that lists no `@prisma/orm-*` package. npm refuses an override of a package that the same `package.json` also depends on directly unless both are written the same, so write such a direct dependency the same as the override. An entry scoped under another package applies only there. npm's nested form, `"some-package": { "@prisma/cli-engine": "0.9.0" }`, applies to every copy of the engine below that package: change it when that package is an `@prisma/orm-*` package, such as `@prisma/orm-toolchain`, or depends on one, and leave it otherwise. pnpm's `"some-package>@prisma/cli-engine"` applies to that package's own dependency on the engine: change it when that package is an `@prisma/orm-*` package, and leave it otherwise. A `pnpm-workspace.yaml` matches whatever its packages are, so change its pin only when a package that takes the engine from it also lists an `@prisma/orm-*` package. In engine 0.10.0 a normalized redirect's `replacement` is a list of steps rather than one string, so code that reads `CommandRedirect.replacement` from a command family reads an array.
 
 
 ## MongoDB fields take a type from `type`
@@ -238,20 +237,20 @@ Validate resolved-options forwarding, absent/default ORM policy, factory-to-acti
 
 ### `create-extension-not-exported`
 
-`@internal/target-postgres/migration` no longer exports `createExtension`. Since 8.0.0-rc.22 the free function took an internal argument that only the migration class can supply, so a `migration.ts` that called it failed with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. Now the import fails at once instead.
+`@prisma/orm-target-postgres/target/migration` no longer exports `createExtension`. Since 8.0.0-rc.22 the free function took an internal argument that only the migration class can supply, so a `migration.ts` that called it failed with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. Now the import fails at once instead.
 
 In every `migration.ts` the detection matches, call the method and remove `createExtension` from the import:
 
 ```ts
 // Before
-import { createExtension, Migration, MigrationCLI } from '@internal/target-postgres/migration';
+import { createExtension, Migration, MigrationCLI } from '@prisma/orm-target-postgres/target/migration';
 
 override get operations() {
   return [createExtension('btree_gist'), ...];
 }
 
 // After
-import { Migration, MigrationCLI } from '@internal/target-postgres/migration';
+import { Migration, MigrationCLI } from '@prisma/orm-target-postgres/target/migration';
 
 override get operations() {
   return [this.createExtension({ extension: 'btree_gist' }), ...];
@@ -262,7 +261,7 @@ Without `schema`, the method creates the extension where the old function did: i
 
 ### `data-transform-not-exported`
 
-`@internal/target-postgres/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `dataTransform`. It took an internal fourth argument that only the migration class can supply, so a `migration.ts` could not call it correctly. Remove `dataTransform` from the import and call `this.dataTransform(endContract, name, { check, run })`, as the planner writes it. The types `DataTransformClosure` and `DataTransformOptions` are still exported.
+`@prisma/orm-target-postgres/target/migration` and its public entrypoint `@prisma/orm-postgres/migration` no longer export the free function `dataTransform`. It took an internal fourth argument that only the migration class can supply, so a `migration.ts` could not call it correctly. Remove `dataTransform` from the import and call `this.dataTransform(endContract, name, { check, run })`, as the planner writes it. The types `DataTransformClosure` and `DataTransformOptions` are still exported.
 
 
 ## Raw parts can hold a statement AST

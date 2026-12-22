@@ -85,6 +85,43 @@ describe('resolvePostgresBinding', () => {
     });
   });
 
+  it('accepts a duck-typed pool and a duck-typed client in an explicit binding', () => {
+    const pool = duckPool() as unknown as Pool;
+    const client = duckClient() as unknown as Client;
+    expect(resolvePostgresBinding({ binding: { kind: 'pgPool', pool } })).toEqual({
+      kind: 'pgPool',
+      pool,
+    });
+    expect(resolvePostgresBinding({ binding: { kind: 'pgClient', client } })).toEqual({
+      kind: 'pgClient',
+      client,
+    });
+  });
+
+  it.each([
+    [
+      'an empty object as pool',
+      { kind: 'pgPool', pool: {} },
+      'The pool in the binding option must be a pg.Pool',
+    ],
+    [
+      'a client as pool',
+      { kind: 'pgPool', pool: duckClient() },
+      'The pool in the binding option must be a pg.Pool',
+    ],
+    [
+      'a pool as client',
+      { kind: 'pgClient', client: duckPool() },
+      'The client in the binding option must be a pg.Client',
+    ],
+  ])('refuses an explicit binding with %s', (_name, binding, message) => {
+    expect(() =>
+      resolvePostgresBinding({ binding } as unknown as Parameters<
+        typeof resolvePostgresBinding
+      >[0]),
+    ).toThrow(expect.objectContaining({ code: 'RUNTIME.BINDING_INVALID', message }));
+  });
+
   it('throws when pg input is neither Pool nor Client', () => {
     expect(() => resolvePostgresBinding({ pg: { query: () => {} } as unknown as Client })).toThrow(
       'Unable to determine pg binding type from pg input',

@@ -26,6 +26,7 @@ const numeric = sqlDataType('t/numeric', {
     'precision?': 'number.integer >= 1',
     'scale?': 'number.integer >= 0',
   }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true, catalog: true },
     { text: 'numeric({precision})', written: true },
@@ -48,6 +49,7 @@ const int = sqlDataType('t/int', {
 const stamp = sqlDataType('t/stamp', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'stamp', written: true, catalog: true },
     { text: 'stamp({precision})', written: true, catalog: true },
@@ -58,6 +60,7 @@ const stamp = sqlDataType('t/stamp', {
 const clock = sqlDataType('t/clock', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'clock', written: true, catalog: true },
     { text: 'clock({precision})', written: true, catalog: true },
@@ -68,6 +71,7 @@ const clock = sqlDataType('t/clock', {
 const labelled = sqlDataType('t/labelled', {
   read: (json) => json,
   params: type({ label: 'string' }),
+  paramKeys: { label: 'required' },
   claimsKind: 'labelled',
   fromReported: (reported) => ({ label: reported.name ?? '' }),
   render: ({ label }) => label,

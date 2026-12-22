@@ -11,6 +11,10 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/contract/contract-capabilities';
 
 const stack = createControlStack({
   family: sql,
@@ -23,7 +27,7 @@ const REPRESENTATIVE_SCHEMA = `model sample {
   id        Int      @id
   name      String
   big       BigInt
-  bounded   BigIntNumber
+  bounded   IntegerNumber
   ratio     Float
   price     Decimal
   createdAt DateTime
@@ -43,7 +47,7 @@ function emit() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -70,7 +74,6 @@ describe('sqlite scalar types derived from the unified namespace', () => {
       String: { codecId: 'sqlite/text@1' },
       Int: { codecId: 'sqlite/integer@1' },
       BigInt: { codecId: 'sqlite/bigint@1' },
-      BigIntNumber: { codecId: 'sqlite/integer@1' },
       Float: { codecId: 'sqlite/real@1' },
       Decimal: { codecId: 'sqlite/decimal@1' },
       Boolean: { codecId: 'sqlite/boolean@1' },
@@ -94,7 +97,6 @@ describe('sqlite scalar types derived from the unified namespace', () => {
   it('exposes the derived scalar names as controlStack.scalarTypes', () => {
     expect([...stack.scalarTypes].sort()).toEqual([
       'BigInt',
-      'BigIntNumber',
       'Blob',
       'Boolean',
       'Bytes',
@@ -133,7 +135,7 @@ describe('sqlite scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               table: {
                 sample: {

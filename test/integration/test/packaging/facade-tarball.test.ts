@@ -32,13 +32,13 @@ function pack(scratch: string, names: readonly ShellName[]): PackedShell[] {
   });
 }
 
-describe('an application that installs only the Postgres facade', () => {
+describe('an application that lists the Postgres facade and its platform shells', () => {
   let scratch: string;
   let installedDir: string;
 
   beforeAll(() => {
     scratch = mkdtempSync(join(tmpdir(), 'orm-postgres-facade-'));
-    installShells(scratch, pack(scratch, [facade, ...platform]), { direct: [facade] });
+    installShells(scratch, pack(scratch, [facade, ...platform]), { direct: [facade, ...platform] });
     installedDir = join(scratch, 'node_modules', '@prisma', 'orm-postgres');
   });
 
@@ -48,20 +48,17 @@ describe('an application that installs only the Postgres facade', () => {
 
   it('resolves and imports every facade entrypoint', () => {
     const subpaths = importSubpaths(installedDir);
-    expect(subpaths.length).toBeGreaterThan(60);
     // The surfaces an application reaches for by hand, as opposed to the ones
-    // only generated files name. An application depends on the facade and
-    // nothing else, so a missing name here is a package it cannot import at
-    // all (ADR 242).
+    // only generated files name. An application imports these from the
+    // facade, so a missing name here is one it has to reach into a platform
+    // shell for (ADR 242).
     expect(subpaths).toEqual(
       expect.arrayContaining([
         './orm-client',
-        './builder',
-        './relational-core',
+        './builder/runtime',
         './family-runtime',
         './family/control',
         './contract-types',
-        './utils/casts',
         './vite-plugin-contract-emit',
       ]),
     );
@@ -77,8 +74,8 @@ describe('an application that installs only the Postgres facade', () => {
 
   it('names its own published modules in the config its defineConfig returns', () => {
     const script = [
-      `const { defineConfig } = await import('${facade}/config');`,
-      "const config = defineConfig({ contract: './prisma/contract.prisma' });",
+      `const { defineConfig, postgres18, postgresDriver } = await import('${facade}/config');`,
+      "const config = defineConfig({ contract: { path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] } });",
       'console.log(JSON.stringify([config.contract.typesModule, config.migrations.module]));',
     ].join('\n');
     expect(JSON.parse(runInScratch(scratch, script))).toEqual([
@@ -87,12 +84,17 @@ describe('an application that installs only the Postgres facade', () => {
     ]);
   });
 
-  it('pulls every platform shell in transitively', () => {
+  it('resolves each platform shell it names as a peer to the copy the application lists', () => {
     const script = [
+      "import { strict as assert } from 'node:assert';",
       "import { createRequire } from 'node:module';",
-      `const require = createRequire(import.meta.resolve('${facade}/package.json'));`,
+      `const fromFacade = createRequire(import.meta.resolve('${facade}/package.json'));`,
+      'const fromApplication = createRequire(import.meta.url);',
       `const shells = ${JSON.stringify(platform)};`,
-      'for (const shell of shells) require.resolve(shell + "/package.json");',
+      'for (const shell of shells) {',
+      '  const manifest = shell + "/package.json";',
+      '  assert.equal(fromFacade.resolve(manifest), fromApplication.resolve(manifest), shell);',
+      '}',
       `console.log('platform ok');`,
     ].join('\n');
     expect(runInScratch(scratch, script)).toContain('platform ok');
@@ -152,21 +154,17 @@ describe('the Postgres facade alongside its platform shells', () => {
   it('shares one module instance across every facade to shell boundary', () => {
     const script = `
       import { strict as assert } from 'node:assert';
-      const facadeContract = await import('${facade}/contract/is-plain-record');
-      const frameworkContract = await import('@prisma/orm-framework/contract/is-plain-record');
-      assert.equal(facadeContract.isPlainRecord, frameworkContract.isPlainRecord);
+      const facadeComponents = await import('${facade}/components/runtime');
+      const frameworkComponents = await import('@prisma/orm-framework/components/runtime');
+      assert.equal(facadeComponents.AsyncIterableResult, frameworkComponents.AsyncIterableResult);
 
-      const facadeComponents = await import('${facade}/components/execution');
-      const frameworkComponents = await import('@prisma/orm-framework/components/execution');
-      assert.equal(facadeComponents.instantiateExecutionStack, frameworkComponents.instantiateExecutionStack);
+      const facadeRuntime = await import('${facade}/family-runtime');
+      const familyShell = await import('@prisma/orm-family-sql/runtime');
+      assert.equal(facadeRuntime.delegatingRuntime, familyShell.delegatingRuntime);
 
-      const facadeFamily = await import('${facade}/family-contract/entity-kinds');
-      const familyShell = await import('@prisma/orm-family-sql/contract/entity-kinds');
-      assert.equal(facadeFamily.tableEntityKind, familyShell.tableEntityKind);
-
-      const facadeAdapter = await import('${facade}/adapter/runtime');
-      const targetAdapter = await import('@prisma/orm-target-postgres/adapter/runtime');
-      assert.equal(facadeAdapter.default, targetAdapter.default);
+      const facadeAdapter = await import('${facade}/adapter/column-types');
+      const targetAdapter = await import('@prisma/orm-target-postgres/adapter/column-types');
+      assert.equal(facadeAdapter.textColumn, targetAdapter.textColumn);
 
       const facadeTarget = await import('${facade}/target');
       const targetPack = await import('@prisma/orm-target-postgres/target/pack');
@@ -199,9 +197,10 @@ describe('the Postgres facade alongside its platform shells', () => {
         ['orm-client', '@prisma/orm-family-sql/orm-client', 'orm'],
         ['builder/runtime', '@prisma/orm-family-sql/builder/runtime', 'sql'],
         ['family-runtime', '@prisma/orm-family-sql/runtime', 'withTransaction'],
-        ['relational-core/ast', '@prisma/orm-family-sql/relational-core/ast', 'SelectAst'],
+        ['runtime', '@prisma/orm-family-sql/relational-core/expression', 'param'],
+        ['runtime', '@prisma/orm-framework/utils/structured-error', 'isStructuredError'],
         ['family/control', '@prisma/orm-family-sql/family/control', 'default'],
-        ['utils/casts', '@prisma/orm-framework/utils/casts', 'castAs'],
+        ['components/runtime', '@prisma/orm-framework/components/runtime', 'AsyncIterableResult'],
       ];
       for (const [subpath, platform, name] of pairs) {
         const viaFacade = await import('@prisma/orm-postgres/' + subpath);

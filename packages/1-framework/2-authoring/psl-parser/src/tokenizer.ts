@@ -1,6 +1,7 @@
 import { blindCast } from '@internal/utils/casts';
+import type { NonExhaustive } from '@internal/utils/types';
 
-export type TokenKind =
+export type TokenKind = NonExhaustive<
   | 'Ident'
   | 'StringLiteral'
   | 'NumberLiteral'
@@ -22,7 +23,8 @@ export type TokenKind =
   | 'Newline'
   | 'Comment'
   | 'Invalid'
-  | 'Eof';
+  | 'Eof'
+>;
 
 export interface Token {
   readonly kind: TokenKind;
@@ -89,6 +91,12 @@ export class Tokenizer {
 export function isPslIdentifier(text: string): boolean {
   const token = scan(text, 0);
   return token.kind === 'Ident' && token.text === text;
+}
+
+/** Whether a `capabilities` block can write `text` as a key: two identifiers joined by one dot, such as `db.returning`. */
+export function isCapabilityKey(text: string): boolean {
+  const dot = text.indexOf('.');
+  return dot > 0 && isPslIdentifier(text.slice(0, dot)) && isPslIdentifier(text.slice(dot + 1));
 }
 
 function scan(source: string, pos: number): Token {

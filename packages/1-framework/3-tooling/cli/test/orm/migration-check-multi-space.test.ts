@@ -2,8 +2,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   contractJson,
@@ -91,9 +91,7 @@ async function corruptStoredHash(packageDir: string): Promise<void> {
   );
 }
 
-function documentOf(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  return run.presented?.data as MigrationCheckResult;
-}
+const documentOf = checkReportOf;
 
 describe('migration check across spaces', () => {
   it('surfaces a dangling ref planted in a non-app space on the no-arg check', async () => {
@@ -126,7 +124,32 @@ describe('migration check across spaces', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toEqual({ ok: true, failures: [], summary: 'All checks passed' });
+    expect(documentOf(run)).toEqual({ outcome: 'passed', failures: [] });
+  });
+
+  it('reports an unreadable extension migration alone, not the head ref it leaves outside the graph', async () => {
+    const project = await twoSpaceProject({});
+    await seedMigrationPackage({
+      appMigrationsDir: project.extMigrationsDir,
+      dirName: '20260602T0000_other',
+      from: null,
+      to: HASH_DANGLING,
+    });
+    const manifestPath = join(
+      project.extMigrationsDir,
+      '20260601T0000_install_postgis',
+      'migration.json',
+    );
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf-8')) as Record<string, unknown>;
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, zzz: 1 }), 'utf-8');
+
+    const run = await harness(project).run(['migration', 'check', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(documentOf(run).failures.map(({ space, code }) => ({ space, code }))).toEqual([
+      { space: 'postgis', code: 'MIGRATION.CHECK_PACKAGE_UNLOADABLE' },
+    ]);
   });
 
   it('surfaces an unreachable migration planted in a non-app space', async () => {
@@ -226,7 +249,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true, failures: [] });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed', failures: [] });
   });
 
   it('resolves the target inside the named space under --space', async () => {
@@ -238,7 +261,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed' });
   });
 
   it('errors when --space narrows to a space that does not hold the target', async () => {
@@ -250,7 +273,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 
   it('errors on a dirName that resolves in two spaces, telling the user to qualify with --space', async () => {
@@ -265,9 +288,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.AMBIGUOUS_MIGRATION_REF' },
@@ -288,7 +309,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 
   it('reports the wrong-grammar failure over an earlier space answering not-found', async () => {
@@ -301,9 +322,7 @@ describe('migration check with a single target across spaces', () => {
     const run = await harness(project).run(['migration', 'check', 'dbref', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     const meta = envelope !== undefined && envelope.ok === false ? (envelope.error.meta ?? {}) : {};
 
     expect(run.exitCode).toBe(2);
@@ -322,7 +341,7 @@ describe('migration check with a path target', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true, failures: [] });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed', failures: [] });
   });
 
   it('errors on a path naming no package on disk', async () => {
@@ -334,7 +353,7 @@ describe('migration check with a path target', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 });
 

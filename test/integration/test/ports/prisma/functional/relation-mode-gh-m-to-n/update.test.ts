@@ -63,7 +63,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.PostManyToMany.where({ id: '1' }).update({ published: true });
+            await db.public.PostManyToMany.where({ id: '1' }).updateFirst({ published: true });
 
             expect(await allPosts(db)).toEqual([
               { id: '1', published: true },
@@ -81,7 +81,9 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).update({ published: true });
+            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).updateFirst({
+              published: true,
+            });
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
             expect(await allCategories(db)).toEqual([
@@ -105,7 +107,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
               db.public.CategoriesOnPostsManyToMany.where({
                 postId: '1',
                 categoryId: '1-cat-a',
-              }).update({
+              }).updateFirst({
                 postId: '99',
               }),
             ).rejects.toThrow();
@@ -127,7 +129,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
               db.public.CategoriesOnPostsManyToMany.where({
                 postId: '1',
                 categoryId: '1-cat-a',
-              }).update({
+              }).updateFirst({
                 categoryId: '99',
               }),
             ).rejects.toThrow();
@@ -148,7 +150,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
             await db.public.CategoriesOnPostsManyToMany.where({
               postId: '1',
               categoryId: '1-cat-a',
-            }).update({
+            }).updateFirst({
               postId: '2',
             });
 
@@ -175,7 +177,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.PostManyToMany.where({ id: '1' }).update({ id: '3' });
+            await db.public.PostManyToMany.where({ id: '1' }).updateFirst({ id: '3' });
 
             expect(await allPosts(db)).toEqual([
               { id: '2', published: null },
@@ -198,7 +200,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).update({
+            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).updateFirst({
               id: '1-cat-a-updated',
             });
 
@@ -234,7 +236,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
             await seedTwoPostsWithTwoCategories(db);
 
             await expect(
-              db.public.PostManyToMany.where({ id: '1' }).update({ id: '3' }),
+              db.public.PostManyToMany.where({ id: '1' }).updateFirst({ id: '3' }),
             ).rejects.toThrow();
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
@@ -251,7 +253,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
             await seedTwoPostsWithTwoCategories(db);
 
             await expect(
-              db.public.CategoryManyToMany.where({ id: '1-cat-a' }).update({
+              db.public.CategoryManyToMany.where({ id: '1-cat-a' }).updateFirst({
                 id: '1-cat-a-updated',
               }),
             ).rejects.toThrow();
@@ -287,7 +289,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.PostManyToMany.where({ id: '1' }).update({ id: '3' });
+            await db.public.PostManyToMany.where({ id: '1' }).updateFirst({ id: '3' });
 
             expect(await allPosts(db)).toEqual([
               { id: '2', published: null },
@@ -309,7 +311,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [update]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).update({
+            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).updateFirst({
               id: '1-cat-a-updated',
             });
 

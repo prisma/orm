@@ -49,6 +49,7 @@ describe('RLS helper invisibility off Postgres', () => {
 
     expect(() =>
       sqliteContractBuilder.defineContract({
+        requiredCapabilities: sqliteContractBuilder.sqlite3_38,
         models: { Profile },
         entities: [
           rlsEnabled(Profile),

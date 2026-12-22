@@ -19,7 +19,7 @@ The pattern: the framework declares an `EmissionSpi` interface in its own layer;
 ## When NOT to use
 
 - **The framework can model the variation directly** via abstract methods on a class hierarchy — then use [Three-layer polymorphic IR](./three-layer-polymorphic-ir.md). An SPI declared just to avoid extending a class is over-abstraction.
-- **The variation is target-specific behaviour** (dialect emission, capability discovery, error mapping) — that's [Adapter SPI](./adapter-spi.md), a specialised application of this pattern with a stronger naming convention.
+- **The variation is target-specific behaviour** (dialect emission, error mapping, contract signature reading) — that's [Adapter SPI](./adapter-spi.md), a specialised application of this pattern with a stronger naming convention.
 - **There is exactly one implementer and no plausible second one.** An SPI with a single permanent implementer is a misnamed concrete type.
 
 ## Structure
@@ -67,7 +67,7 @@ The SPI module imports only types that exist at its layer or below. The caller i
 
 ## Related rules
 
-- [`.cursor/rules/import-validation.mdc`](../../../.cursor/rules/import-validation.mdc) — `pnpm lint:deps` enforces the layering rule that makes this pattern necessary in the first place. If an SPI's module imports something it shouldn't, `lint:deps` catches the leak.
+- [`.agents/rules/import-validation.mdc`](../../../.agents/rules/import-validation.mdc) — `pnpm lint:deps` enforces the layering rule that makes this pattern necessary in the first place. If an SPI's module imports something it shouldn't, `lint:deps` catches the leak.
 
 ## Cautions / common mistakes
 

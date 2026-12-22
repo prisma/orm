@@ -32,12 +32,14 @@ import {
 } from '@internal/psl-parser/syntax';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
 import { defaultFunctionCall } from '@internal/sql-contract-psl/attribute-specs';
-import { type DefaultRefusal, readDataTypeDefault } from '@internal/sql-contract-psl/resolution';
+import { readDataTypeDefault } from '@internal/sql-contract-psl/resolution';
 import type {
   AuthoredColumnDefault,
   AuthoredColumnDefaultLiteralValue,
 } from '@internal/sql-contract-ts/contract-builder';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
+import { refusalReason } from './default-refusal-reason';
 import { prisma7Diagnostic } from './diagnostics';
 import type { Prisma7LiteralDefaultForm } from './target-binding';
 
@@ -328,34 +330,6 @@ function jsonDocumentOf(
   }
 }
 
-/** Why the column refused the value, as a phrase following `@default `. */
-function refusalReason(refusal: DefaultRefusal): string {
-  const at = refusal.elementIndex === undefined ? '' : ` at element ${refusal.elementIndex + 1}`;
-  switch (refusal.kind) {
-    case 'unreadable':
-      return `holds text${at} that this contract source does not read: ${refusal.message}`;
-    case 'unknown-tag':
-      return `holds a ${refusal.tag} literal${at}, which this stack does not register.`;
-    case 'unwritable':
-      return `holds a ${refusal.syntax} value${at}, which this target has no data type for.`;
-    case 'not-a-list':
-      return 'holds a single value on a list column, which takes a list literal.';
-    case 'no-cast':
-      return `holds a ${refusal.valueType} value${at}, which ${refusal.receivingType} has no cast from; ${describeCasts(refusal.casts)}.`;
-    case 'no-list-cast':
-      return `holds a list, which ${refusal.receivingType} has no cast from; ${describeCasts(refusal.casts)}.`;
-    case 'no-element-cast':
-      return `holds a ${refusal.valueType} value${at}, which the list cast of ${refusal.receivingType} does not take; it takes ${refusal.elementTypes.join(', ')}.`;
-    case 'refused-by-column':
-    case 'refused-by-codec':
-      return `holds a value${at} that ${refusal.codecId} does not read: ${refusal.message}`;
-  }
-}
-
-function describeCasts(casts: readonly string[]): string {
-  return casts.length === 0 ? 'it casts from nothing' : `it casts from ${casts.join(', ')}`;
-}
-
 function lowerFunction(
   call: FunctionCallAst,
   expression: ExpressionAst,
@@ -463,7 +437,7 @@ function nowOnAColumnThatIsNotADateOrTime(input: LowerPrisma7DefaultInput): stri
   }
   const nativeType = input.nativeTypeName;
   if (nativeType === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The Prisma 7 target binding has no "now" generator for codec "${input.codecId}", which the DateTime scalar maps to.`,
     );
   }
@@ -488,20 +462,28 @@ function resolveGenerator(
     },
   );
   if (resolution.ok) return resolution.generator;
-  if (resolution.reason === 'refused') {
-    const written =
-      input.attribute.args.find((arg) => arg.kind === 'positional')?.value.trim() ?? `${fn}()`;
-    input.diagnostics.push(
-      prisma7Diagnostic(
-        'PSL.PRISMA7_GENERATOR_REFUSED',
-        `${label}: @default(${written}) cannot fill its column: ${resolution.message}`,
-        input.sourceId,
-        span,
-      ),
-    );
-    return undefined;
+  switch (resolution.reason) {
+    case 'refused': {
+      const written =
+        input.attribute.args.find((arg) => arg.kind === 'positional')?.value.trim() ?? `${fn}()`;
+      input.diagnostics.push(
+        prisma7Diagnostic(
+          'PSL.PRISMA7_GENERATOR_REFUSED',
+          `${label}: @default(${written}) cannot fill its column: ${resolution.message}`,
+          input.sourceId,
+          span,
+        ),
+      );
+      return undefined;
+    }
+    case 'not-bound':
+    case 'unknown-function':
+      return unknown(`function "${fn}()" cannot fill a column of codec "${input.codecId}".`, span);
+    default: {
+      const later: FutureCase = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
   }
-  return unknown(`function "${fn}()" cannot fill a column of codec "${input.codecId}".`, span);
 }
 
 /**

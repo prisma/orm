@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
     "accounts": {
       "model": "Account",
@@ -1200,25 +1200,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "task_labels_task_id_idx_5d5ac774"
-                  },
-                  "source": {
-                    "columns": [
-                      "task_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "task_labels"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "tasks"
-                  }
-                },
-                {
-                  "index": {
                     "name": "task_labels_label_id_idx_c7720d3e"
                   },
                   "source": {
@@ -1234,6 +1215,25 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "labels"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "task_labels_task_id_idx_5d5ac774"
+                  },
+                  "source": {
+                    "columns": [
+                      "task_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "task_labels"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
                   }
                 }
               ],
@@ -1265,6 +1265,11 @@
             },
             "tasks": {
               "checks": [
+                {
+                  "expression": "\"type\" NOT IN ('bug') OR \"severity\" IS NOT NULL",
+                  "name": "tasks_severity_required_0acaa756",
+                  "prefix": "tasks_severity_required"
+                },
                 {
                   "expression": "\"type\" IN ('bug', 'epic', 'feature')",
                   "name": "tasks_type_check_b3d5b43f",
@@ -1326,6 +1331,25 @@
               "foreignKeys": [
                 {
                   "index": {
+                    "name": "tasks_bug_assignee_person_id_idx_ce44cebc"
+                  },
+                  "source": {
+                    "columns": [
+                      "bug_assignee_person_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "people"
+                  }
+                },
+                {
+                  "index": {
                     "name": "tasks_project_id_idx_6ad92603"
                   },
                   "source": {
@@ -1371,25 +1395,6 @@
                   "source": {
                     "columns": [
                       "pinned_by_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "tasks"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "people"
-                  }
-                },
-                {
-                  "index": {
-                    "name": "tasks_bug_assignee_person_id_idx_ce44cebc"
-                  },
-                  "source": {
-                    "columns": [
-                      "bug_assignee_person_id"
                     ],
                     "namespaceId": "public",
                     "tableName": "tasks"
@@ -1508,6 +1513,11 @@
                   "expression": "\"kind\" IN ('admin', 'regular')",
                   "name": "users_kind_check_dc69a8d4",
                   "prefix": "users_kind_check"
+                },
+                {
+                  "expression": "\"kind\" NOT IN ('admin') OR \"role\" IS NOT NULL",
+                  "name": "users_role_required_0ecbe93e",
+                  "prefix": "users_role_required"
                 }
               ],
               "columns": {
@@ -1618,39 +1628,33 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5e1e59007251086853ee4ed0aafbb7c0a1153034d8c68e9d58c19e7c693cdbf9"
+    "storageHash": "7483bd0acc7280f37247fd158d8f358a9cce72cc9e4daf83474e4ff413e640ff"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
-      "forShare": true,
-      "forUpdate": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "lateral": true,
-      "lockNowait": true,
-      "lockOf": true,
-      "lockSkipLocked": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.rightJoin",
+    "db.scalarList"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

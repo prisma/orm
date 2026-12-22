@@ -1,11 +1,11 @@
 #!/usr/bin/env -S node
 import { col, lit, Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
-import type { Contract as End } from '../../snapshots/1fb95fa184d8fbead2f8147baf16641eaeabc51459616611882ee00d85addea3/contract';
-import endContract from '../../snapshots/1fb95fa184d8fbead2f8147baf16641eaeabc51459616611882ee00d85addea3/contract.json' with {
+import type { Contract as End } from '../../snapshots/5e96c1f1633addfa8ff1bf2fc4ae5ea8f8c7b69504069123fcc3bfa9feafb284/contract';
+import endContract from '../../snapshots/5e96c1f1633addfa8ff1bf2fc4ae5ea8f8c7b69504069123fcc3bfa9feafb284/contract.json' with {
   type: 'json',
 };
-import type { Contract as Start } from '../../snapshots/f894c02864e197d491f40111ceb9ec48d78de76f4462835c22a3c1f9d68f881f/contract';
-import startContract from '../../snapshots/f894c02864e197d491f40111ceb9ec48d78de76f4462835c22a3c1f9d68f881f/contract.json' with {
+import type { Contract as Start } from '../../snapshots/89819c2ac777fd7ce527924268f516f504b6be5aef3dacfb3c60bb5ba3262d9c/contract';
+import startContract from '../../snapshots/89819c2ac777fd7ce527924268f516f504b6be5aef3dacfb3c60bb5ba3262d9c/contract.json' with {
   type: 'json',
 };
 
@@ -15,11 +15,11 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
-      this.addColumn({ schema: '__unbound__', table: 'account', column: col('bio', 'text') }),
-      this.addColumn({ schema: '__unbound__', table: 'account', column: col('locale', 'text') }),
-      this.addColumn({ schema: '__unbound__', table: 'account', column: col('phone', 'text') }),
+      this.addColumn({ schema: 'unbound', table: 'account', column: col('bio', 'text') }),
+      this.addColumn({ schema: 'unbound', table: 'account', column: col('locale', 'text') }),
+      this.addColumn({ schema: 'unbound', table: 'account', column: col('phone', 'text') }),
       this.addColumn({
-        schema: '__unbound__',
+        schema: 'unbound',
         table: 'account',
         column: col('verified', 'bool', { notNull: true, default: lit(true) }),
       }),

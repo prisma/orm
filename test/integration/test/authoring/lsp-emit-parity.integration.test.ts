@@ -359,7 +359,6 @@ namespace billing {
         controlMutationDefaults: stack.controlMutationDefaults,
         generatorFunctions: stack.generatorFunctions,
         resolvedInputs: await expandContractInputs(contract.source.inputs),
-        capabilities: stack.capabilities,
         reportWarning: (diagnostic) => warnings.push({ ...diagnostic, severity: 'warning' }),
       });
       expect(result.ok).toBe(false);

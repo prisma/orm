@@ -1,8 +1,8 @@
 # Prisma 8 Demo (MySQL)
 
-A minimal demo showing how to use `@prisma/orm-mysql`, the one package a MySQL application installs. It has a PSL contract with four models, a relation, an enum, the convenience date and time types and the scalar convenience types, and three committed migrations written by `prisma migration plan`.
+A minimal demo showing how to use `@prisma/orm-mysql`, the package a MySQL application installs for its database, beside the platform packages it names as peer dependencies. It has a PSL contract with four models, a relation, an enum, the convenience date and time types and the scalar convenience types, and three committed migrations written by `prisma migration plan`.
 
-MySQL support is early, and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MySQL database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. MariaDB has an example of its own, [`prisma-8-demo-mariadb`](../prisma-8-demo-mariadb/README.md), because the target id is part of the contract and every migration.
+`@prisma/orm-mysql` is Early Access from release 8.0 (see [maturity levels](https://www.prisma.io/docs/versioning-and-support#maturity-levels)), and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MySQL database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. MariaDB has an example of its own, [`prisma-8-demo-mariadb`](../prisma-8-demo-mariadb/README.md), because the target id is part of the contract and every migration.
 
 ## Reading
 
@@ -35,13 +35,13 @@ await db.query(db.sql.User.select('id', 'email').where((f, fns) => fns.eq(f.role
 
 ```ts
 const user = await db.orm.User.create({ email: 'a@example.com', role: 'USER' });
-await db.orm.User.where({ id: user.id }).update({ role: 'ADMIN' });
+await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' });
 await db.orm.User.upsert({
   create: { email: 'a@example.com', role: 'USER' },
   update: { role: 'ADMIN' },
-  conflictOn: { email: 'a@example.com' },
+  conflictOn: ['email'],
 });
-await db.orm.User.where({ id: user.id }).delete();
+await db.orm.User.where({ id: user.id }).deleteFirst();
 const n = await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });
 ```
 
@@ -64,7 +64,7 @@ model Event {
 
 `src/raw/create-event.ts` inserts an event through the raw SQL lane. Each
 value is a parameter, wrapped in `param(value, { codecId })` from
-`@prisma/orm-mysql/relational-core/expression`, so the column's codec
+`@prisma/orm-mysql/runtime`, so the column's codec
 encodes it: the `Date` is written in UTC, and a date or time MySQL does not
 hold is refused before it reaches the database. `src/orm-client/get-events-on.ts`
 reads the events on a day through the ORM.
@@ -77,7 +77,7 @@ reads the events on a day through the ORM.
 model Product {
   id        Int                              @id @default(autoincrement())
   name      String                           // varchar(191)
-  price     Decimal(precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
+  price     Decimal(as: string, precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
   rating    Float                            // double
   sold      BigInt(as: number)               @default(0) // bigint, read as a number
   inStock   Boolean                          @default(true) // tinyint(1), 0 or 1
@@ -87,7 +87,7 @@ model Product {
 }
 ```
 
-`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
+`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal(as: string)` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it; a bare `Decimal` reads a `BigNumber` instead. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
 
 ## Setup
 
@@ -106,7 +106,7 @@ Against a server reached over a network, use TLS (`sslmode=verify-full`, or
 password.
 
 ```bash
-docker compose up -d mysql
+docker compose up -d --wait mysql
 docker compose exec mysql mysql -uroot -proot -e 'CREATE DATABASE prisma_demo'
 pnpm install
 pnpm emit                                   # generates src/prisma/contract.json + contract.d.ts
@@ -127,11 +127,11 @@ which contract the database is at.
 | `emit:check` | `emit`, then `git diff` | Fails when the committed contract is out of date |
 | `migration:plan` | `prisma migration plan` | Writes a new migration under `migrations/app/` when the contract has changed; name it with `pnpm migration:plan --name <name>` |
 | `db:migrate` | `prisma db migrate` | Applies the migrations the database does not have yet |
-| `db:verify` | `prisma db verify` | Checks the database's marker and schema against the contract |
+| `db:verify` | `prisma db verify` | Checks the database's contract signature and schema against the contract |
 | `db:sign` | `prisma db sign` | Signs a database whose schema satisfies the contract |
 | `test` | `vitest run` | The whole flow against fresh databases at `MYSQL_URL` |
 
-`pnpm test` uses only the server part of `MYSQL_URL`. For each test file it creates a uniquely named database on that server and drops it afterwards. `test/migrations.test.ts` runs `db migrate`, `db verify`, `db sign` and `migration plan` through the `prisma` CLI. `test/reads.test.ts` migrates with `db migrate`, seeds the rows and checks the whole result of each read. `test/events.test.ts` writes events and reads back their dates and times, and `test/products.test.ts` does the same for products. Without `MYSQL_URL` the tests are skipped.
+`pnpm test` uses only the server part of `MYSQL_URL`. For each test file it creates a uniquely named database on that server and drops it afterwards. `test/migrations.test.ts` runs `db migrate`, `db verify`, `db sign` and `migration plan` through the `prisma` CLI. `test/reads.test.ts` migrates with `db migrate`, seeds the rows and checks the whole result of each read. `test/events.test.ts` writes events and reads back their dates and times, and `test/products.test.ts` does the same for products. The tests need the MySQL server and fail when `MYSQL_URL` is not set; `docker compose up -d --wait mysql` starts it.
 
 ## What the migrations create
 

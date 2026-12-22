@@ -14,8 +14,8 @@ import type { SqlMigrationPlanOperation } from '@prisma/orm-postgres/family/cont
 import { Migration, MigrationCLI, rawSql } from '@prisma/orm-postgres/target/migration';
 import type { PostgresPlanTargetDetails } from '@prisma/orm-postgres/target/planner-target-details';
 import { FEATURE_FLAG_TABLE, FEATURE_FLAGS_BASELINE_INVARIANT_ID } from '../../src/constants';
-import type { Contract as End } from '../snapshots/9ea058903cdc9636107c83c1a6bbb6c3f28d92d4515cff00c31c2b4e37bb5bd4/contract';
-import endContract from '../snapshots/9ea058903cdc9636107c83c1a6bbb6c3f28d92d4515cff00c31c2b4e37bb5bd4/contract.json' with {
+import type { Contract as End } from '../snapshots/8e3c31333cd8cfa0df3d1ec98a205ae0c5f043df4852d472114ca85318315c5a/contract';
+import endContract from '../snapshots/8e3c31333cd8cfa0df3d1ec98a205ae0c5f043df4852d472114ca85318315c5a/contract.json' with {
   type: 'json',
 };
 

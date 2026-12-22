@@ -69,7 +69,7 @@ describe('the "now" generator of every Postgres date and time codec', () => {
         const clock = db.public.Clock;
         vi.useFakeTimers({ toFake: ['Date'], now: LAST_MILLISECOND_OF_THE_DAY });
         const created = await clock.create({ id: 1, label: 'a' });
-        const updated = await clock.where({ id: 1 }).update({ label: 'b' });
+        const updated = await clock.where({ id: 1 }).updateFirst({ label: 'b' });
         vi.useRealTimers();
         const [read] = await clock.all();
 

@@ -18,10 +18,10 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'13f511b3546f6aed2860b7b49d3b140f649a3574f3602a0b1a483445e5c74419'>;
+  StorageHashBase<'b16e6b86eb5edcfc809fee670c0559a619fef826ed3bb006f76a210b4d90caf8'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -40,10 +40,10 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type CompositeOutput = ValueObjectOutputTypes['__unbound__']['Composite'];
-export type CompositeInput = ValueObjectInputTypes['__unbound__']['Composite'];
+export type CompositeOutput = ValueObjectOutputTypes['unbound']['Composite'];
+export type CompositeInput = ValueObjectInputTypes['unbound']['Composite'];
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Model: {
         readonly enum: { readonly output: 'A' | 'B'; readonly input: 'A' | 'B' };
@@ -71,25 +71,25 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Model = {
-    composite: FieldOutputTypes['__unbound__']['Model']['composite'];
-    enum: FieldOutputTypes['__unbound__']['Model']['enum'];
-    enumList: FieldOutputTypes['__unbound__']['Model']['enumList'];
-    id: FieldOutputTypes['__unbound__']['Model']['id'];
-    list: FieldOutputTypes['__unbound__']['Model']['list'];
-    otherId: FieldOutputTypes['__unbound__']['Model']['otherId'];
-    value: FieldOutputTypes['__unbound__']['Model']['value'];
+    composite: FieldOutputTypes['unbound']['Model']['composite'];
+    enum: FieldOutputTypes['unbound']['Model']['enum'];
+    enumList: FieldOutputTypes['unbound']['Model']['enumList'];
+    id: FieldOutputTypes['unbound']['Model']['id'];
+    list: FieldOutputTypes['unbound']['Model']['list'];
+    otherId: FieldOutputTypes['unbound']['Model']['otherId'];
+    value: FieldOutputTypes['unbound']['Model']['value'];
     relation: unbound_Other;
     readonly [RelationKeys]?: 'relation';
   };
   export type unbound_Other = {
-    id: FieldOutputTypes['__unbound__']['Other']['id'];
+    id: FieldOutputTypes['unbound']['Other']['id'];
     model: unbound_Model | null;
     readonly [RelationKeys]?: 'model';
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Model: Models.unbound_Model;
     Other: Models.unbound_Other;
   };
@@ -100,8 +100,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -195,12 +195,12 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly Model: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Model' };
-    readonly Other: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Other' };
+    readonly Model: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Model' };
+    readonly Other: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Other' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Model: {
             readonly fields: {
@@ -209,7 +209,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Composite';
                 };
@@ -244,7 +244,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly relation: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Other';
                 };
                 readonly cardinality: 'N:1';
@@ -278,7 +278,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly model: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Model';
                 };
                 readonly cardinality: '1:1';
@@ -313,7 +313,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

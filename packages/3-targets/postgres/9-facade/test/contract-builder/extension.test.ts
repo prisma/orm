@@ -7,6 +7,8 @@ import {
   extension,
   field,
   model,
+  postgres18,
+  postgresDriver,
   unbound,
 } from '../../src/exports/contract-builder';
 
@@ -18,7 +20,11 @@ function extensionsIn(contract: { storage: { namespaces: Record<string, unknown>
 
 describe('extension() in the Postgres contract builder', () => {
   it('files an extension under the default namespace', () => {
-    const contract = defineContract({ models: { User }, entities: [extension('pg_trgm')] });
+    const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: { User },
+      entities: [extension('pg_trgm')],
+    });
     expect(extensionsIn(contract, 'public')).toEqual({
       pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
     });
@@ -26,6 +32,7 @@ describe('extension() in the Postgres contract builder', () => {
 
   it('files an extension under the namespace it names', () => {
     const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       namespaces: ['extensions'],
       models: { User },
       entities: [extension('postgis', { namespace: 'extensions' })],
@@ -37,7 +44,11 @@ describe('extension() in the Postgres contract builder', () => {
   });
 
   it('builds the same contract JSON a PSL extension block does', () => {
-    const contract = defineContract({ models: { User }, entities: [extension('pg_trgm')] });
+    const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: { User },
+      entities: [extension('pg_trgm')],
+    });
     const json = JSON.parse(
       JSON.stringify(new PostgresContractSerializer().serializeContract(contract)),
     );
@@ -53,44 +64,47 @@ describe('extension() in the Postgres contract builder', () => {
 
   it('stores the unbound namespace id, not the symbol, on the handle', () => {
     const handle = extension('vector', { namespace: unbound });
-    expect(handle).toEqual({ entityKind: 'extension', name: 'vector', namespace: '__unbound__' });
+    expect(handle).toEqual({ entityKind: 'extension', name: 'vector', namespace: 'unbound' });
     expect(Object.getOwnPropertySymbols(handle)).toEqual([]);
   });
 
   it('files an extension declared with unbound under the unbound namespace', () => {
     const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       models: { User },
       entities: [extension('vector', { namespace: unbound })],
     });
-    expect(extensionsIn(contract, '__unbound__')).toEqual({
+    expect(extensionsIn(contract, 'unbound')).toEqual({
       vector: new PostgresExtension({ name: 'vector' }),
     });
     expect(extensionsIn(contract, 'public')).toEqual({});
   });
 
-  it('writes an unbound extension under __unbound__ in contract JSON', () => {
+  it('writes an unbound extension under unbound in contract JSON', () => {
     const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       models: { User },
       entities: [extension('vector', { namespace: unbound })],
     });
     const json = JSON.parse(
       JSON.stringify(new PostgresContractSerializer().serializeContract(contract)),
     );
-    expect(json.storage.namespaces.__unbound__.entries.extension).toEqual({
+    expect(json.storage.namespaces.unbound.entries.extension).toEqual({
       vector: { kind: 'extension', name: 'vector' },
     });
     expect(json.storage.namespaces.public.entries.extension).toBeUndefined();
   });
 
-  it.each(['unbound', '__unbound__'])('refuses the reserved namespace string "%s"', (namespace) => {
-    expect(() => extension('vector', { namespace })).toThrow(
-      `extension("vector"): namespace "${namespace}" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.`,
+  it('refuses the reserved namespace string "unbound"', () => {
+    expect(() => extension('vector', { namespace: 'unbound' })).toThrow(
+      'extension("vector"): namespace "unbound" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.',
     );
   });
 
   it('refuses one extension declared in two namespaces', () => {
     expect(() =>
       defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         namespaces: ['extensions'],
         models: { User },
         entities: [extension('postgis'), extension('postgis', { namespace: 'extensions' })],
@@ -103,6 +117,7 @@ describe('extension() in the Postgres contract builder', () => {
   it('writes the unbound namespace as unbound when one extension is declared in two namespaces', () => {
     expect(() =>
       defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         models: { User },
         entities: [extension('vector'), extension('vector', { namespace: unbound })],
       }),
@@ -113,7 +128,11 @@ describe('extension() in the Postgres contract builder', () => {
 
   it('refuses one extension declared twice in one namespace', () => {
     expect(() =>
-      defineContract({ models: { User }, entities: [extension('vector'), extension('vector')] }),
+      defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        models: { User },
+        entities: [extension('vector'), extension('vector')],
+      }),
     ).toThrow('defineContract: extension "vector" is declared more than once.');
   });
 

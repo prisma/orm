@@ -1,6 +1,6 @@
 # ADR 316 — PostgreSQL scalars get convenience types
 
-**Status:** Accepted, amended 2026-11-17: `Json` is a convenience type too, and `sql.String(n)` is renamed `sql.Varchar(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) gives the other targets the same convenience types, starting with MongoDB, and its rule 4 replaces this ADR's suffix rule: an explicit type carries a suffix where its database type is read by more than one codec of its data type.
+**Status:** Accepted, amended 2026-11-17: `Json` is a convenience type too, and `sql.String(n)` is renamed `sql.Varchar(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) gives the other targets the same convenience types, starting with MongoDB, and its rule 4 replaces this ADR's suffix rule: an explicit type carries a suffix where its database type is read by more than one codec of its data type. Amended 2026-12-03 by [ADR 322's amendment of 2026-12-03](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bignumber): `Decimal` has an `as` option, and a bare `Decimal` is `NumericBigNumber`, read as a `BigNumber`; `Decimal(as: string)` is `NumericString`.
 **Amends:** [ADR 257 — Scalar types are named after the target on every surface](ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md), [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)
 
 ## At a glance
@@ -11,7 +11,7 @@ model Account {
   visits  Int(storage: int2)                        // exactly Int2
   balance BigInt                                    // exactly Int8BigInt
   rank    BigInt(as: number)                        // exactly Int8Number
-  price   Decimal(precision: 10, scale: 2)          // exactly NumericString(10, 2)
+  price   Decimal(precision: 10, scale: 2)          // exactly NumericBigNumber(10, 2)
   name    String                                    // exactly Text
   code    String(storage: varchar, length: 12)      // exactly Varchar(12)
   ratio   Float                                     // exactly Float8
@@ -26,7 +26,7 @@ model Account {
 
 ## Decision
 
-PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON types get convenience types, built with the type choice mechanism of ADR 279. Every option is optional and has a default, so the bare name is a working type. An argument that is not an option is passed on to the explicit type the row names. Positional arguments fill the arguments in their declared order, and the options come first, so `Decimal(10, 2)` sets `storage` to `10` and is refused at `storage`. Precision, scale and length are therefore written by name, such as `Decimal(precision: 10, scale: 2)`.
+PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON types get convenience types, built with the type choice mechanism of ADR 279. Every option is optional and has a default, so the bare name is a working type. An argument that is not an option is passed on to the explicit type the row names. Positional arguments fill the arguments in their declared order, and the options come first, so `Decimal(10, 2)` sets `as`, `Decimal`'s first option since [ADR 322's amendment of 2026-12-03](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bignumber), to `10` and is refused there. Precision, scale and length are therefore written by name, such as `Decimal(precision: 10, scale: 2)`.
 
 | Convenience type | `as` | `storage` | Becomes |
 | --- | --- | --- | --- |
@@ -37,7 +37,8 @@ PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON ty
 | | `bigint` | `numeric` | `NumericBigInt` |
 | `Float(storage?)` | | `float8` (default) | `Float8` |
 | | | `float4` | `Float4` |
-| `Decimal(storage?, precision?, scale?)` | | `numeric` (default) | `NumericString` |
+| `Decimal(as?, storage?, precision?, scale?)` | `bigNumber` (default) | `numeric` (default) | `NumericBigNumber` |
+| | `string` | `numeric` | `NumericString` |
 | `String(storage?, length?)` | | `text` (default) | `Text` |
 | | | `varchar` | `Varchar` |
 | | | `char` | `Char` |
@@ -56,6 +57,7 @@ The PSL name of an explicit type is the database type, plus a suffix naming the 
 | `Int4` | `pg/int4@1` | `int4` | `number` |
 | `Int8BigInt` | `pg/int8@1` | `int8` | `bigint` |
 | `Int8Number` | `pg/int8number@1` | `int8` | `number` in the safe-integer range |
+| `NumericBigNumber(p?, s?)` | `pg/numeric-bignumber@1` | `numeric` | `BigNumber` from `bignumber.js` |
 | `NumericString(p?, s?)` | `pg/numeric@1` | `numeric` | `string`, decimal text |
 | `NumericBigInt` | `pg/unboundedint@1` | `numeric` | `bigint` |
 | `Float4` | `pg/float4@1` | `float4` | `number` |
@@ -76,11 +78,11 @@ A convenience type and an explicit type cannot share a name, because a type choi
 
 PostgreSQL's `json` type has no second name, and the suffix rule would give `JsonJson`, which says nothing about the column. So the explicit type of a `json` column is `PlainJson`: plain JSON as opposed to `jsonb`. Users meet it in hover text, in the scalar type reference, and in the refusal of `@db.Json`, which names the explicit type as `@db.Integer` names `Int4`. `contract infer` and `contract print` write `Json`.
 
-The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, stay for one release line as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes.
+The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, were kept during the release candidates as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, and were removed before release 8.0 under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bignumber@1`.
 
 A TypeScript column helper is named after the explicit type it gives: `int8Column` becomes `int8BigIntColumn`, `numericColumn` becomes `numericStringColumn` and `jsonColumn` becomes `plainJsonColumn`, with no alias. The other helpers, such as `int2Column`, `textColumn` and `varcharColumn`, already match.
 
-The family's `sql.String(n)` is renamed `sql.Varchar(n)`. It is a family-wide explicit type for a `varchar` column with a required length, shared with SQLite and MySQL, and it shared a name with the `String` convenience type while meaning something else: `sql.String(12)` was `Varchar(12)`, not the `String` convenience type. `sql.String` stays for one release line as a deprecated alias of `sql.Varchar`, which warns in PSL and compiles in TypeScript as the other aliases do. `sql.Char(n)` keeps its name, so the namespace ends as `sql.Varchar(n)` and `sql.Char(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) records the rename as one of the rules every target follows.
+The family's `sql.String(n)` is renamed `sql.Varchar(n)`. It is a family-wide explicit type for a `varchar` column with a required length, shared with SQLite and MySQL, and it shared a name with the `String` convenience type while meaning something else: `sql.String(12)` was `Varchar(12)`, not the `String` convenience type. `sql.String` was kept as a deprecated alias of `sql.Varchar` during the release candidates, and was removed with the other aliases. `sql.Char(n)` keeps its name, so the namespace ends as `sql.Varchar(n)` and `sql.Char(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) records the rename as one of the rules every target follows.
 
 `Json` means a `json` column, as it did before it was a convenience type, and `Jsonb` keeps its name as the explicit type of a `jsonb` column. Types that already name one concept keep a single explicit name and get no convenience type: `Uuid`, `Inet`, `Bit`, `Varbit`, `Xml`, `Oid`, `Money`, `citext.Citext` and `pg.enum(...)`.
 
@@ -94,7 +96,7 @@ A name such as `Int` should mean "an integer", not "a PostgreSQL `int4`". ADR 25
 
 The concepts are the ones other data tools use. Every tool that names concepts rather than column types has separate names for an integer and a big integer (SQLAlchemy `Integer` and `BigInteger`, Django `IntegerField` and `BigIntegerField`, Rails `:integer` and `:bigint`, Prisma 7 `Int` and `BigInt`), so `Int` covers integers within 32 bits and `BigInt` integers that may exceed them. Drizzle (`mode: 'bigint'`), MikroORM (`new DecimalType('number')`) and SQLAlchemy (`asdecimal=False`) choose the application value with an option, as `as:` does.
 
-A convenience type has an `as` option only where some target offers more than one application value for it, and then it has the option on every target, even with one value, as SQLite's `Duration` has `as: string` ([ADR 315](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). Among these types, today only `BigInt` has one. `Int8Number` is reached only through `BigInt(as: number)`, so each explicit type has one convenience call. Adding an application value later, such as a decimal library value for `Decimal`, adds an option and rows without renaming anything.
+A convenience type has an `as` option only where some target offers more than one application value for it, and then it has the option on every target, even with one value, as SQLite's `Duration` has `as: string` ([ADR 315](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). Among these types, today `BigInt` and `Decimal` have one; SQLite's `Decimal` has none, an exception ADR 322's rule 1 records. `Int8Number` is reached only through `BigInt(as: number)`, so each explicit type has one convenience call. Adding an application value later, such as a decimal library value for `Decimal`, adds an option and rows without renaming anything.
 
 ## How it works
 
@@ -130,15 +132,15 @@ The type choice mechanism is not changed, so two of its rules shape these types:
 
 The SQL family's PSL interpreter reports `PSL_DEPRECATED_SCALAR_NAME` wherever a constructor marked deprecated is written, as ADR 257 states: with or without arguments, as the type of a field, a value object member or a `types {}` alias. It goes through the contract source's warning channel. `contract emit` prints the warning and still emits; the language server shows it.
 
-The warning names the explicit replacement, such as `use "Int2"` for `SmallInt`, because that is the exact replacement for the old name. The convenience call `Int(storage: int2)` is the form the tools write. Both emit the same contract.
+The warning names the explicit replacement, because that is the exact replacement for the old name: while `SmallInt` was kept, it said `use "Int2"`. The convenience call `Int(storage: int2)` is the form the tools write. Both emit the same contract.
 
 ### Deprecated names in TypeScript
 
-The aliases are in the same `type` namespace, so `type.SmallInt()`, `type.VarChar(64)`, `type.VarBit(16)` and the others still compile in a TypeScript contract and give the same type. So does `type.sql.String(64)`, which gives the type of `type.sql.Varchar(64)` on every SQL target. Nothing warns where they are called. They are removed in the same release as the PSL aliases.
+While the aliases were kept, they were in the same `type` namespace, so `type.SmallInt()`, `type.VarChar(64)`, `type.VarBit(16)`, `type.sql.String(64)` and the others compiled in a TypeScript contract and gave the same type, with no warning where they were called. They were removed with the PSL aliases.
 
 ### The tools
 
-For each database type, the explicit type marked `inferred` is the one the convenience default gives: `Int8BigInt` for `int8`, `NumericString` for `numeric`, `Text` for `text`. `contract infer`, `contract print` and the Prisma 7 schema reader then write the convenience call with only the arguments that differ from the defaults, as ADR 279 describes:
+For each database type, the explicit type marked `inferred` is the one the convenience default gives: `Int8BigInt` for `int8`, `NumericBigNumber` for `numeric`, `Text` for `text`. `contract infer`, `contract print` and the Prisma 7 schema reader then write the convenience call with only the arguments that differ from the defaults, as ADR 279 describes:
 
 | Database column | Written as |
 | --- | --- |
@@ -158,7 +160,7 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 ## Consequences
 
 - A user writes `Int`, `String` or `Decimal` and gets the usual column, as before. A different column or application value is an argument, and the explicit type says exactly what a column is.
-- Existing schemas and contracts do not change. A schema that names a deprecated alias emits the same contract and warns.
+- Existing contracts do not change. A schema that names an old explicit name warned while its alias was kept; since the aliases were removed before release 8.0 it is refused, and the upgrade instructions rewrite it to the new name, which emits the same contract.
 - `contract infer` and `contract print` write different text for some columns, such as `Int(storage: int2)` where they wrote `SmallInt`. The contract they describe is the same.
 - In a TypeScript contract, `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json({ storage: 'jsonb' })` and so on are typed as the explicit type they choose, and a combination with no row does not compile.
 - A bare `Json` field cannot be filtered by equality, indexed or made unique, as before. The convenience type makes the fix one argument: `Json(storage: jsonb)`.
@@ -177,4 +179,4 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 
 **Name the `json` explicit type `JsonJson`, by the suffix rule.** It follows the rule mechanically, but it repeats one word and does not tell `json` from `jsonb`. `PlainJson` is recorded as an exception instead.
 
-**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names are in released schemas, so ADR 257's one-release-line alias rule applies.
+**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names were in schemas written against the release candidates, so they were kept as deprecated aliases that warned, and were removed before release 8.0, so the release starts with one name for each type.

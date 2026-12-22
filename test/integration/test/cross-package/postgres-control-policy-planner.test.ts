@@ -1,18 +1,19 @@
-import postgresAdapterControl, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import postgresAdapterControl from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { DataType } from '@internal/framework-components/codec';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
 import postgresTargetControl from '@internal/target-postgres/control';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -49,7 +50,7 @@ function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     ...(defaultControlPolicy !== undefined ? { defaultControlPolicy } : {}),
@@ -79,7 +80,7 @@ const emptySchema = new PostgresDatabaseSchemaNode({
   },
   roles: [],
   existingSchemas: [],
-  pgVersion: '',
+  serverVersionNumber: undefined,
 });
 
 function liveSchemaWithUsers(
@@ -107,7 +108,7 @@ function liveSchemaWithUsers(
     },
     roles: [],
     existingSchemas: [],
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -183,9 +184,9 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
             summary: expect.stringContaining(
-              "namespace '__unbound__' has effective control 'tolerated'",
+              "namespace 'unbound' has effective control 'tolerated'",
             ),
           }),
         ]),
@@ -218,9 +219,9 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
             summary: expect.stringContaining(
-              "namespace '__unbound__' has effective control 'external'",
+              "namespace 'unbound' has effective control 'external'",
             ),
           }),
         ]),
@@ -245,9 +246,9 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
             summary: expect.stringContaining(
-              "namespace '__unbound__' has effective control 'observed'",
+              "namespace 'unbound' has effective control 'observed'",
             ),
           }),
         ]),
@@ -274,7 +275,7 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
             summary: expect.stringContaining(
               "has effective control 'external' but declared 'managed'",
             ),
@@ -332,7 +333,7 @@ describe('PostgresMigrationPlanner.plan tolerated vs managed add-column', async 
     expect(operations).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'column.__unbound__.users.email',
+          id: 'column.unbound.users.email',
           operationClass: 'additive',
         }),
       ]),

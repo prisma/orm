@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import { isDate } from './date';
 import type { TemporalImplementation } from './temporal';
 
@@ -35,10 +36,12 @@ export function temporalFromText<T>(
   }
 }
 
-export type TemporalToTextResult =
+export type TemporalToTextResult = NonExhaustive<
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'wrong-type'; readonly received: string }
-  | { readonly kind: 'non-iso-calendar'; readonly calendarId: string };
+  | { readonly kind: 'non-iso-calendar'; readonly calendarId: string },
+  'kind'
+>;
 
 /**
  * The ISO text of a Temporal value of the kind `temporalTag` names, as `isoText` writes it, by default its own `toString()`. A value of another kind, or in a calendar other than ISO 8601, is refused. The kind is read from `Symbol.toStringTag`, so a value made by any Temporal implementation is accepted.

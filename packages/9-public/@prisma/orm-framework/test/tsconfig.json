@@ -4,5 +4,6 @@
     "noEmit": true,
     "rootDir": ".."
   },
-  "include": ["./**/*.test-d.ts"]
+  "include": ["./**/*.test-d.ts", "./**/*.test.ts"],
+  "exclude": ["./fixtures/**"]
 }

@@ -163,7 +163,7 @@ Whether to apply content-addressing to a given object kind is a separate decisio
 
 The normalizer is a **stability commitment** with the same status as the contract storage hash (ADR 004). Changing it changes the suffix of every existing wire name whose normalized body changes, so a normalizer change must say which bodies it affects.
 
-This works without an explicit version marker because the contract-hash machinery already signals the change. A normalizer update re-emits different `contract.json`; the storage hash changes; `VERIFY_CODE_HASH_MISMATCH` fires; the user re-emits and re-applies migrations. A `_v1_` marker in the name would carry the same information twice.
+This works without an explicit version marker because the contract-hash machinery already signals the change. A normalizer update re-emits different `contract.json`; the storage hash changes; `VERIFY_CODE_SIGNATURE_MISMATCH` fires; the user re-emits and re-applies migrations. A `_v1_` marker in the name would carry the same information twice.
 
 The normalizer is also **deliberately minimal** (trim + internal-whitespace collapse of the authored input, keeping every line break in a body that contains a line comment). The wire name is only ever compared against other wire names — the hash is never recomputed from an introspected policy body — so there is no need to match Postgres's reprinted form. Minimal normalization also protects the no-collision property: aggressive rewriting (lowercasing, paren-stripping, cast-alias folding) risks collapsing two distinct predicates onto one hash.
 

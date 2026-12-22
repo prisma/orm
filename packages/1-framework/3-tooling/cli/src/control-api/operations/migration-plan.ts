@@ -25,14 +25,17 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { isGraphNode } from '@internal/migration-tools/migration-graph';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import {
@@ -48,6 +51,7 @@ import {
 import {
   contractTypesModuleOf,
   getTargetMigrations,
+  migrationDirResolutionFor,
   migrationModuleOf,
   resolveContractPath,
   resolveMigrationPaths,
@@ -58,7 +62,12 @@ import { assertFrameworkComponentsCompatible } from '../../utils/framework-compo
 import { migrationPlanKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
-import { type CliInvocation, selfEmitCommand } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  cliInvocation,
+  selfEmitCommand,
+} from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
@@ -74,10 +83,11 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
+import { shellQuoted, statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
-import { errorFromCaught } from './caught-errors';
+import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
   type ChangedStorageEntity,
   changedStorageEntities,
@@ -89,10 +99,17 @@ import {
 } from './contract-space-aggregate-loader';
 import {
   type ContractSpaceSeedPhaseRecord,
+  type ContractSpaceSeedPhaseResult,
   runContractSpaceSeedPhase,
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
-import { resolveFromForPlan, resolveToForPlan } from './plan-resolution';
+import { migrationPlanFromRun, migrationPlanTo } from './plan-arguments';
+import {
+  type DefaultOriginForks,
+  type FromResolution,
+  resolveFromForPlan,
+  resolveToForPlan,
+} from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 function isEnoent(error: unknown): boolean {
@@ -116,6 +133,11 @@ export interface MigrationPlanOptions {
    * asks for, fails with `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`.
    */
   readonly statements?: readonly StatementText[];
+  /**
+   * Every statement flag the command line gave, `--delete` and `--allow` included, repeated in the
+   * commands a refusal prints. Defaults to the flags of `statements`.
+   */
+  readonly statementArgs?: readonly string[];
   /**
    * Asks what each operation that would lose data means, before anything is
    * written. A delete answer consents to the loss; a rename answer is planned
@@ -157,12 +179,19 @@ function placeholderSummary(
   return `Planned ${planned} with placeholder(s) — edit migration.ts, then run ${commands} to self-emit`;
 }
 
-/** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: {
-  readonly cwd: string;
-  readonly configPath?: string;
-}): CliInvocation {
-  return { cwd: options.cwd, configPath: options.configPath, dbGiven: false };
+/**
+ * The command line the plan's printed commands repeat: `migration plan` takes no `--db`; the run's
+ * `--to` as given, and the ref it resolved to once known.
+ */
+function invocationOf(options: MigrationPlanOptions, toRef?: NamedRef): CliInvocation {
+  return {
+    ...cliInvocation(
+      { cwd: options.cwd, configPath: options.configPath, config: options.config },
+      undefined,
+    ),
+    ...ifDefined('targetArgument', options.to),
+    ...ifDefined('targetRef', toRef?.name),
+  };
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */
@@ -181,6 +210,39 @@ type PlanLegOrigin =
   | { readonly kind: 'empty' }
   | { readonly kind: 'baseline' }
   | { readonly kind: 'contract'; readonly contract: Contract };
+
+/** Where a plan starts, as the resolution of its origin gives it. */
+export function planOrigin(resolution: FromResolution): {
+  readonly fromHash: string | null;
+  readonly fromContract: Contract | null;
+  readonly fromContractInStore: boolean;
+  readonly isAutoBaseline: boolean;
+  readonly fromDefaulted: boolean;
+  readonly forks: DefaultOriginForks | undefined;
+} {
+  const start = {
+    fromHash: resolution.fromHash,
+    fromContract: resolution.fromContract,
+    fromContractInStore: false,
+    isAutoBaseline: false,
+    fromDefaulted: false,
+    forks: undefined,
+  };
+  switch (resolution.kind) {
+    case 'greenfield':
+      return { ...start, fromDefaulted: resolution.defaulted };
+    case 'graph-node':
+      return { ...start, forks: resolution.defaultOriginForks };
+    case 'ref':
+      return { ...start, fromContractInStore: true, forks: resolution.defaultOriginForks };
+    case 'auto-baseline':
+      return { ...start, fromContractInStore: true, isAutoBaseline: true };
+    default: {
+      const later: FutureCase = resolution.kind;
+      throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
+    }
+  }
+}
 
 async function runPlannerLeg(
   planner: ReturnType<TargetMigrationsApi['createPlanner']>,
@@ -277,7 +339,7 @@ async function runPlannerLeg(
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
       const label = listed[operationIndex]?.label;
       if (label === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Unreachable: the planner lists an access change at operation ${operationIndex}, which it did not plan`,
         );
       }
@@ -407,6 +469,7 @@ async function answerPlannedDataLoss(input: {
     destination: input.destination,
     answer: input.answer,
     keepDataEditAdvice: migrationPlanKeepDataEditAdvice(input.invocation),
+    invocation: input.invocation,
     replan: async (statements) => {
       const replanned = await input.planDelta(statements);
       return replanned.ok ? ok(legs(replanned.value)) : replanned;
@@ -472,13 +535,16 @@ export interface MigrationPlanResult {
   readonly preview?: OperationPreview;
   readonly summary: string;
   /**
-   * Origin-resolution caveats the user must see, e.g. the default `db` ref
-   * sitting behind the graph tip. Rendered as warn summaries by the human
-   * presentation and carried verbatim for JSON consumers.
+   * Present when the plan starts from the default origin ref and that ref's contract already has
+   * migrations leading from it, so planning from it forks the migration graph.
    */
-  readonly warnings?: readonly string[];
+  readonly originForks?: DefaultOriginForks;
   /** What the planner flagged without refusing to plan it, as `db update` and `db init` list it. */
   readonly plannerWarnings?: readonly MigrationPlannerConflict[];
+  /** Present when the `db` ref points at a contract that no migration, this plan's included, ends at. */
+  readonly dbRefOutsideGraph?: true;
+  /** Present beside `dbRefOutsideGraph` when `--to` named the emitted contract. */
+  readonly toEmitted?: true;
   /**
    * When true, `migration.ts` was written but contains unfilled
    * `placeholder(...)` calls. The user must edit the file and then run
@@ -519,6 +585,10 @@ export async function executeMigrationPlanCommand(
       readonly appMigrationsRelative: string;
     }) => void;
     readonly onSeeded?: (record: ContractSpaceSeedPhaseRecord) => void;
+    /** The pinned folders of spaces no configured extension has any more: those the seed phase removed, and those it could not. */
+    readonly onSpaceFoldersRemoved?: (
+      folders: Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>,
+    ) => void;
   },
 ): Promise<Result<MigrationPlanResult, CliStructuredError>> {
   // Guard the whole command, including the mutation prologue (context
@@ -544,6 +614,10 @@ async function executeMigrationPlanCommandInner(
       readonly appMigrationsRelative: string;
     }) => void;
     readonly onSeeded?: (record: ContractSpaceSeedPhaseRecord) => void;
+    /** The pinned folders of spaces no configured extension has any more: those the seed phase removed, and those it could not. */
+    readonly onSpaceFoldersRemoved?: (
+      folders: Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>,
+    ) => void;
   },
 ): Promise<Result<MigrationPlanResult, CliStructuredError>> {
   const config = options.config;
@@ -573,7 +647,7 @@ async function executeMigrationPlanCommandInner(
       return notOk(
         errorFileNotFound(contractPathAbsolute, {
           why: `Contract file not found at ${contractPathAbsolute}`,
-          fix: `Run \`{bin} contract emit\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
+          fix: `Run \`${cliCommand(invocationOf(options), 'contract emit')}\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
         }),
       );
     }
@@ -593,6 +667,8 @@ async function executeMigrationPlanCommandInner(
     emittedContractJson = castAs<unknown>(JSON.parse(contractJsonContent));
     toContract = familyInstance.deserializeContract(emittedContractJson);
   } catch (error) {
+    const asItself = readFailureReportedAsItself(error, contractPathAbsolute);
+    if (asItself !== undefined) return notOk(asItself);
     return notOk(
       errorContractValidationFailed(
         `Contract at ${contractPathAbsolute} failed to deserialize: ${error instanceof Error ? error.message : String(error)}`,
@@ -615,12 +691,6 @@ async function executeMigrationPlanCommandInner(
   // entry already exists; only the emitted contract needs a snapshot written.
   let destinationInStore = false;
 
-  let fromContract: Contract | null = null;
-  let fromHash: string | null = null;
-  let fromContractInStore = false;
-  let isAutoBaseline = false;
-  let fromDefaulted = false;
-
   const verifySnapshotContent = snapshotVerifierFor(config);
   const tolerantAggregateResult = await loadContractSpaceAggregateForCli({
     targetId: config.target.targetId,
@@ -634,57 +704,46 @@ async function executeMigrationPlanCommandInner(
     return notOk(tolerantAggregateResult.failure);
   }
   const resolutionSpace = tolerantAggregateResult.value.app;
+  const dbRefHash = resolutionSpace.refs['db']?.hash;
+  const dbRefOutsideGraph =
+    dbRefHash !== undefined && !isGraphNode(dbRefHash, resolutionSpace.graph());
+  const withDbRefPosition = (result: MigrationPlanResult): MigrationPlanResult =>
+    dbRefOutsideGraph && result.from !== dbRefHash && result.to !== dbRefHash
+      ? {
+          ...result,
+          dbRefOutsideGraph: true,
+          ...(options.to !== undefined && result.to === rawStorageHash
+            ? { toEmitted: true as const }
+            : {}),
+        }
+      : result;
 
+  const migrationDirResolution = migrationDirResolutionFor(config, cwd);
   const resolutionResult = await resolveFromForPlan({
     optionsFrom: options.from,
     space: resolutionSpace,
+    migrationDirResolution,
+    invocation: invocationOf(options),
+    rerunTo: options.to,
+    rerunName: options.name,
+    rerunFlags: [
+      ...(options.statementArgs ?? (options.statements ?? []).map(statementFlag)),
+      ...(options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`]),
+    ],
   });
 
   if (!resolutionResult.ok) {
     return notOk(resolutionResult.failure);
   }
+  const fromResolution = resolutionResult.value;
 
-  const warnings: string[] = [];
   const plannerWarnings: MigrationPlannerConflict[] = [];
-  const warnForks = (forks: {
-    readonly refName: string;
-    readonly refHash: string;
-    readonly outgoingTo: readonly string[];
-  }): void => {
-    warnings.push(
-      `The default origin ref '${forks.refName}' points at ${forks.refHash}, which already has a migration leading to ${forks.outgoingTo.join(', ')}. Planning from it forks the migration graph; pass --from to choose the origin explicitly.`,
-    );
-  };
 
-  switch (resolutionResult.value.kind) {
-    case 'greenfield':
-      fromDefaulted = resolutionResult.value.defaulted;
-      break;
-    case 'graph-node':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'ref':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'auto-baseline':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      isAutoBaseline = true;
-      break;
-  }
+  const { fromHash, fromContract, fromContractInStore, isAutoBaseline, fromDefaulted, forks } =
+    planOrigin(fromResolution);
   const resolvedFrom = resolutionResult.value;
   const fromOrigin: PlanLegOrigin =
-    resolvedFrom.kind === 'greenfield'
+    resolvedFrom.fromContract === null
       ? { kind: 'empty' }
       : { kind: 'contract', contract: resolvedFrom.fromContract };
 
@@ -696,6 +755,8 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
+      migrationDirResolution,
+      invocation: invocationOf(options),
     });
     if (!toResolution.ok) {
       return notOk(toResolution.failure);
@@ -727,10 +788,16 @@ async function executeMigrationPlanCommandInner(
     (conflicts: readonly MigrationPlannerConflict[]) =>
       planningRefusedError(conflicts, {
         invocation: invocationOf(options),
-        from: fromHash ?? undefined,
-        to: options.to,
+        migrationPlan: {
+          from: migrationPlanFromRun(options.from, fromResolution),
+          to:
+            options.to === undefined
+              ? { kind: 'default' }
+              : { kind: 'reference', reference: options.to },
+        },
         statements: texts,
         resolved,
+        targetId: config.target.targetId,
       });
 
   let destinationDeclarations: string | null = null;
@@ -760,13 +827,16 @@ async function executeMigrationPlanCommandInner(
   for (const record of seedResult.seeded) {
     callbacks?.onSeeded?.(record);
   }
+  if (seedResult.removed.length > 0 || seedResult.notRemoved.length > 0) {
+    callbacks?.onSpaceFoldersRemoved?.(seedResult);
+  }
   const emittedExtensionDirs = seedResult.seeded.flatMap((r) =>
     r.newMigrationDirs.map((dirName) => ({ spaceId: r.spaceId, dirName })),
   );
 
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
-  // null → fromHash baseline bundle so migrate can anchor the marker.
+  // null → fromHash baseline bundle so migrate can anchor the signature.
   if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
     const result: MigrationPlanResult = {
       ok: true,
@@ -775,7 +845,7 @@ async function executeMigrationPlanCommandInner(
       to: toStorageHash,
       operations: [],
       emittedExtensionDirs,
-      ...(warnings.length > 0 ? { warnings } : {}),
+      ...ifDefined('originForks', forks),
       ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
       appliedStatements: [],
       temporaryValues: [],
@@ -783,7 +853,7 @@ async function executeMigrationPlanCommandInner(
       summary: 'No changes detected between contracts',
       timings: { total: Date.now() - startTime },
     };
-    return ok(result);
+    return ok(withDbRefPosition(result));
   }
 
   // Check target supports migrations
@@ -858,7 +928,17 @@ async function executeMigrationPlanCommandInner(
         : refuseForbiddenChanges({
             appSpaceId: aggregate.app.spaceId,
             command: 'migration plan',
-            invocation: invocationOf(options),
+            invocation: {
+              ...invocationOf(options, toRef),
+              statementArgs: options.statementArgs ?? statementTexts.map(statementFlag),
+            },
+            migrationPlan: {
+              from: migrationPlanFromRun(options.from, fromResolution),
+              to: migrationPlanTo(
+                { graph: resolutionSpace.graph(), refs: resolutionSpace.refs },
+                { kind: 'ref', name: toRef.name },
+              ),
+            },
             forbidden: forbiddingSettingsOfRef(toRef),
             dataLoss: plannedOperations(leg, leg.dataLoss, planned),
             accessChanges: plannedOperations(leg, leg.accessChanges, planned),
@@ -927,6 +1007,7 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(baselinePackageDir, migrationsDir),
         migrationModule.value,
+        refusedWith([], []),
       );
       if (!baselineLeg.ok) {
         return baselineLeg;
@@ -1002,7 +1083,7 @@ async function executeMigrationPlanCommandInner(
             baselineDir,
             operations: baselineLeg.value.listedOps,
             emittedExtensionDirs,
-            ...(warnings.length > 0 ? { warnings } : {}),
+            ...ifDefined('originForks', forks),
             ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
             pendingPlaceholders: true,
             placeholderDirs: [baselineDir],
@@ -1012,7 +1093,7 @@ async function executeMigrationPlanCommandInner(
             summary: placeholderSummary('baseline', [baselinePackageDir], invocationOf(options)),
             timings: { total: Date.now() - startTime },
           };
-          return ok(result);
+          return ok(withDbRefPosition(result));
         }
 
         const preview = hasOperationPreview(familyInstance)
@@ -1031,7 +1112,7 @@ async function executeMigrationPlanCommandInner(
           })),
           emittedExtensionDirs,
           ...(preview !== undefined ? { preview } : {}),
-          ...(warnings.length > 0 ? { warnings } : {}),
+          ...ifDefined('originForks', forks),
           ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
           appliedStatements: [...statementsWithoutOperations, ...deletes],
           temporaryValues: baselineLeg.value.temporaryValues,
@@ -1039,7 +1120,7 @@ async function executeMigrationPlanCommandInner(
           summary: buildAutoBaselinePlanSummary(baselineOps.length, 0, emittedExtensionDirs.length),
           timings: { total: Date.now() - startTime },
         };
-        return ok(result);
+        return ok(withDbRefPosition(result));
       }
 
       await writePlannedMigrationPackage(
@@ -1066,7 +1147,7 @@ async function executeMigrationPlanCommandInner(
           operations: deltaLeg.listedOps,
           baselineOperations: baselineLeg.value.listedOps,
           emittedExtensionDirs,
-          ...(warnings.length > 0 ? { warnings } : {}),
+          ...ifDefined('originForks', forks),
           ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
           pendingPlaceholders: true,
           placeholderDirs: [
@@ -1083,7 +1164,7 @@ async function executeMigrationPlanCommandInner(
           ),
           timings: { total: Date.now() - startTime },
         };
-        return ok(result);
+        return ok(withDbRefPosition(result));
       }
 
       // The preview covers both legs — the consented destructive baseline DDL
@@ -1110,7 +1191,7 @@ async function executeMigrationPlanCommandInner(
         })),
         emittedExtensionDirs,
         ...(preview !== undefined ? { preview } : {}),
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
@@ -1126,7 +1207,7 @@ async function executeMigrationPlanCommandInner(
         ),
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     const timestamp = new Date();
@@ -1177,7 +1258,7 @@ async function executeMigrationPlanCommandInner(
         to: toStorageHash,
         operations: [],
         emittedExtensionDirs,
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
@@ -1185,7 +1266,7 @@ async function executeMigrationPlanCommandInner(
         summary: 'No changes to plan: the statements need no operations',
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     await writePlannedMigrationPackage(packageDir, fromHash, toStorageHash, timestamp, deltaLeg);
@@ -1201,7 +1282,7 @@ async function executeMigrationPlanCommandInner(
         dir,
         operations: deltaLeg.listedOps,
         emittedExtensionDirs,
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         pendingPlaceholders: true,
         placeholderDirs: [relative(cwd, packageDir)],
@@ -1212,7 +1293,7 @@ async function executeMigrationPlanCommandInner(
         summary: placeholderSummary('migration', [packageDir], invocationOf(options)),
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     const plannedOps = deltaLeg.plannedOps;
@@ -1233,7 +1314,7 @@ async function executeMigrationPlanCommandInner(
       emittedExtensionDirs,
       ...(preview !== undefined ? { preview } : {}),
       ...(fromDefaulted ? { fromDefaulted } : {}),
-      ...(warnings.length > 0 ? { warnings } : {}),
+      ...ifDefined('originForks', forks),
       ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
       appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
       temporaryValues: deltaLeg.temporaryValues,
@@ -1245,7 +1326,7 @@ async function executeMigrationPlanCommandInner(
       ),
       timings: { total: Date.now() - startTime },
     };
-    return ok(result);
+    return ok(withDbRefPosition(result));
   } catch (error) {
     return notOk(
       errorFromCaught(error, (message) => `Unexpected error during migration plan: ${message}`),

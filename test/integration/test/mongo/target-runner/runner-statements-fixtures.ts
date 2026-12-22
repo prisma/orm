@@ -4,9 +4,10 @@ import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type {
   MigrationOperationPolicy,
   MigrationPlan,
+  MigrationPlanOperation,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -18,9 +19,10 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
-export const NS = asNamespaceId('__unbound__');
+export const NS = asNamespaceId('unbound');
 const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
 };
@@ -35,6 +37,10 @@ export function closedSchema(fields: readonly string[]) {
     ]),
     additionalProperties: false,
   };
+}
+
+export interface MigrationRunnerCallbacks {
+  onOperationStart?(operation: MigrationPlanOperation): void;
 }
 
 export interface ModelSpec {
@@ -60,13 +66,13 @@ export function contract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: Object.fromEntries(
             Object.entries(models).map(([name, spec]) => [
               name,
@@ -88,7 +94,7 @@ export function contract(
                 ...(spec.owner === undefined ? {} : { owner: spec.owner }),
                 ...(spec.base === undefined
                   ? {}
-                  : { base: { namespace: '__unbound__', model: spec.base } }),
+                  : { base: { namespace: 'unbound', model: spec.base } }),
                 ...(spec.variants === undefined
                   ? {}
                   : {
@@ -96,7 +102,7 @@ export function contract(
                       variants: Object.fromEntries(
                         Object.entries(spec.variants).map(([variant, value]) => [
                           value,
-                          { namespace: '__unbound__', model: variant },
+                          { namespace: 'unbound', model: variant },
                         ]),
                       ),
                     }),
@@ -109,8 +115,8 @@ export function contract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: collections },
         },
@@ -171,6 +177,7 @@ export function useStatementsDatabase(dbName: string) {
       const name = col['name'] as string;
       if (!name.startsWith('system.')) await live().dropCollection(name);
     }
+    await createPrismaCollections(live());
   });
 
   async function createClosed(
@@ -194,17 +201,24 @@ export function useStatementsDatabase(dbName: string) {
       .insertMany(documents.map((document) => ({ ...document })));
   }
 
+  /** Signs the database as being at `contract`. */
+  async function initSignature(contract: MongoContract) {
+    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
+      storageHash: contract.storage.storageHash,
+      profileHash: 'p1',
+    });
+  }
+
   async function planAndRun(
     from: MongoContract,
     to: MongoContract,
     statements: readonly ResolvedMigrationStatement[] = [],
     frameworkComponents: Parameters<MongoMigrationPlanner['plan']>[0]['frameworkComponents'] = [],
+    options: { readonly initSignature: boolean } = { initSignature: true },
   ) {
-    await controlAdapter.initMarker(new MongoControlDriver(live(), connected()), 'app', {
-      storageHash: from.storage.storageHash,
-      profileHash: 'p1',
-    });
+    if (options.initSignature) await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,
@@ -216,32 +230,54 @@ export function useStatementsDatabase(dbName: string) {
     });
     if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts, null, 2));
     const operations = planned.plan.operations as readonly AnyMongoMigrationOperation[];
+    return { planned, result: await runOperations(operations, from, to) };
+  }
+
+  /** Runs `operations`, serialized as `ops.json` holds them, as the migration from `from` to `to`. */
+  async function runOperations(
+    operations: readonly AnyMongoMigrationOperation[],
+    from: MongoContract,
+    to: MongoContract,
+    options: {
+      readonly policy?: MigrationOperationPolicy;
+      readonly callbacks?: MigrationRunnerCallbacks;
+      readonly client?: MongoClient;
+      readonly dirName?: string;
+    } = {},
+  ) {
+    const client = options.client ?? connected();
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
       origin: { storageHash: from.storage.storageHash },
       destination: { storageHash: to.storage.storageHash },
     };
-    const result = await new MongoMigrationRunner(
-      controlAdapter.createRunnerDependencies(new MongoControlDriver(live(), connected())),
+    return new MongoMigrationRunner(
+      controlAdapter.createRunnerDependencies(
+        new MongoControlDriver(client.db(live().databaseName), client),
+      ),
     ).execute({
       plan,
       migrationEdges: [
-        buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: from.storage.storageHash,
-          destinationStorageHash: to.storage.storageHash,
-          operationCount: operations.length,
-        }),
+        {
+          ...buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: from.storage.storageHash,
+            destinationStorageHash: to.storage.storageHash,
+            operationCount: operations.length,
+          }),
+          ...dirNameOf(options.dirName, operations),
+        },
       ],
       destinationContract: to,
-      policy,
+      policy: options.policy ?? policy,
+      ...(options.callbacks === undefined ? {} : { callbacks: options.callbacks }),
       frameworkComponents: [],
     });
-    return { planned, result };
   }
 
   async function furtherPlanLabels(to: MongoContract): Promise<readonly string[]> {
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,
@@ -264,5 +300,33 @@ export function useStatementsDatabase(dbName: string) {
       .toArray();
   }
 
-  return { db: live, createClosed, planAndRun, furtherPlanLabels, documents };
+  const uri = (): string => {
+    if (replSet === undefined) throw new Error('The database is not started');
+    return replSet.getUri();
+  };
+
+  return {
+    db: live,
+    uri,
+    createClosed,
+    planAndRun,
+    initSignature,
+    runOperations,
+    furtherPlanLabels,
+    documents,
+  };
+}
+
+/**
+ * The migration directory to run `operations` from: the one given, or, for operations with a
+ * dataTransform, which only a migration.ts on disk holds, an application migration's.
+ */
+function dirNameOf(
+  dirName: string | undefined,
+  operations: readonly AnyMongoMigrationOperation[],
+): { readonly dirName?: string } {
+  if (dirName !== undefined) return { dirName };
+  return operations.some((operation) => operation.operationClass === 'data')
+    ? { dirName: '20261201T0000_change' }
+    : {};
 }

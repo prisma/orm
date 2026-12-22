@@ -2,7 +2,7 @@ import pgvector from '@internal/extension-pgvector/runtime';
 import {
   extractCodecTypeImports,
   extractParameterizedOutputTypeImports,
-} from '@internal/framework-components/control';
+} from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { getSqlDescriptorBundle, pgvectorExtensionDescriptor } from '../utils/framework-components';
 
@@ -60,7 +60,19 @@ describe('pgvector extension pack integration', () => {
   it('descriptor provides query operations', () => {
     const operations = pgvector.queryOperations!();
     expect(operations).toBeDefined();
-    expect(Object.keys(operations).sort()).toEqual(['cosineDistance', 'cosineSimilarity']);
+    expect(Object.keys(operations).sort()).toEqual([
+      'binaryQuantize',
+      'cosineDistance',
+      'cosineSimilarity',
+      'innerProduct',
+      'l1Distance',
+      'l2Distance',
+      'l2Normalize',
+      'negativeInnerProduct',
+      'subvector',
+      'vectorDims',
+      'vectorNorm',
+    ]);
     expect(operations['cosineDistance']).toBeDefined();
     expect(operations['cosineSimilarity']).toBeDefined();
   });

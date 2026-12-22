@@ -1,3 +1,4 @@
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { LockOptionCapabilities, LockWaitOptions } from '@internal/sql-relational-core/ast';
 import type { Subquery } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
@@ -64,22 +65,30 @@ export interface WithJoin<QC extends QueryContext, AvailableScope extends Scope,
     on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
   ): JoinedTables<QC, MergeScopes<AvailableScope, NullableScope<Other[typeof JoinOuterScope]>>>;
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>>;
+  outerRightJoin: GatedMethod<
+    Capabilities,
+    'db.rightJoin',
+    <Other extends JoinSource<ScopeTable, string | never>>(
+      other: Other,
+      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+    ) => JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>>
+  >;
 
-  outerFullJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<
-    QC,
-    MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
+  outerFullJoin: GatedMethod<
+    Capabilities,
+    'db.fullJoin',
+    <Other extends JoinSource<ScopeTable, string | never>>(
+      other: Other,
+      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+    ) => JoinedTables<
+      QC,
+      MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
+    >
   >;
 
   lateralJoin: GatedMethod<
     Capabilities,
-    { sql: { lateral: true } },
+    'db.lateral',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
       builder: (lateral: LateralBuilder<QC, AvailableScope>) => Subquery<LateralRow>,
@@ -91,7 +100,7 @@ export interface WithJoin<QC extends QueryContext, AvailableScope extends Scope,
 
   outerLateralJoin: GatedMethod<
     Capabilities,
-    { sql: { lateral: true } },
+    'db.lateral',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
       builder: (lateral: LateralBuilder<QC, AvailableScope>) => Subquery<LateralRow>,
@@ -109,14 +118,12 @@ export type PaginationValue<QC extends QueryContext> =
   | number
   | TraitExpression<readonly ['numeric'], false, QC['codecTypes']>;
 
-type LockOf<
-  QC extends QueryContext,
-  S extends Scope,
-> = QC['capabilities'] extends LockOptionCapabilities['of']
-  ? { readonly of?: ReadonlyArray<keyof S['namespaces'] & string> }
-  : { readonly of?: never };
+type LockOf<QC extends QueryContext, S extends Scope> =
+  HasCapabilities<QC['capabilities'], LockOptionCapabilities['of']> extends true
+    ? { readonly of?: ReadonlyArray<keyof S['namespaces'] & string> }
+    : { readonly of?: never };
 
-/** Options for the row-locking methods; each key exists only when the adapter reports its capability. */
+/** Options for the row-locking methods; each key exists only when the contract requires its capability. */
 export type LockOptions<QC extends QueryContext, S extends Scope> = LockOf<QC, S> &
   LockWaitOptions<QC['capabilities']>;
 

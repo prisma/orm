@@ -16,7 +16,7 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { ColumnRef, IndexConstraint } from '@internal/sql-contract-ts/contract-builder';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import postgresTargetControl from '@internal/target-postgres/control';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
@@ -30,6 +30,8 @@ import {
   model,
   nativeEnum,
   pg,
+  postgres18,
+  postgresDriver,
   rel,
 } from '../../src/exports/contract-builder';
 
@@ -104,7 +106,6 @@ function pslIndexes() {
       controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(
@@ -113,7 +114,7 @@ function pslIndexes() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -136,6 +137,7 @@ type MessageColumns = { readonly [K in keyof typeof messageFields]: ColumnRef<K>
 
 function indexesOf(indexes: (cols: MessageColumns) => readonly IndexConstraint[]) {
   const contract = defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models: {
       Message: model('Message', { fields: messageFields }).sql(({ cols }) => ({
         table: 'message',
@@ -311,6 +313,7 @@ describe('fullTextIndex, the TypeScript twin of @@fullTextIndex', () => {
 
     expect(() =>
       defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         models: {
           Message: model('Message', {
             fields: { id: field.column(intColumn).id(), mood: field.column(pg.enum(Mood)) },
@@ -398,7 +401,12 @@ describe('fullTextIndex, the TypeScript twin of @@fullTextIndex', () => {
       ],
     }));
 
-    expect(() => defineContract({ models: { Author, Message } })).toThrow(
+    expect(() =>
+      defineContract({
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        models: { Author, Message },
+      }),
+    ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
         message: expect.stringContaining(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import { defineContract, mariadb10_11, mariadbDriver } from '../src/exports/contract-builder';
 import { emitFixture } from './emit';
 
 const tenZero = {
@@ -13,16 +13,19 @@ const tenZero = {
 function storageWith(args: readonly [] | readonly [number] | readonly [number, number]) {
   return JSON.parse(
     JSON.stringify(
-      defineContract({}, ({ type, field, model }) => ({
-        models: {
-          Price: model('Price', {
-            fields: {
-              id: field.column(type.Int()).id(),
-              v: field.column(type.NumericString(...args)).default('12.0'),
-            },
-          }),
-        },
-      })).storage,
+      defineContract(
+        { requiredCapabilities: [...mariadb10_11, ...mariadbDriver] },
+        ({ type, field, model }) => ({
+          models: {
+            Price: model('Price', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                v: field.column(type.NumericString(...args)).default('12.0'),
+              },
+            }),
+          },
+        }),
+      ).storage,
     ),
   );
 }
@@ -33,7 +36,7 @@ describe('NumericString on MariaDB without a precision or a scale', () => {
     expect(contractJson).toMatchObject({
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               table: {
                 Price: {
@@ -49,7 +52,7 @@ describe('NumericString on MariaDB without a precision or a scale', () => {
 
   it('builds in TypeScript the storage and storage hash of NumericString(10, 0)', () => {
     const written = storageWith([10, 0]);
-    expect(written.namespaces['__unbound__'].entries.table.Price.columns.v).toMatchObject(tenZero);
+    expect(written.namespaces['unbound'].entries.table.Price.columns.v).toMatchObject(tenZero);
     expect([storageWith([]), storageWith([10])]).toEqual([written, written]);
   });
 });

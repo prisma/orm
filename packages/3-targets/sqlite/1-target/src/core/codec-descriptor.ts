@@ -15,7 +15,7 @@ import {
 } from '@internal/framework-components/codec';
 import type { ProjectionExpr } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
@@ -136,7 +136,7 @@ class SqliteCodecDescriptorAdapter<
     }
 
     if (descriptor.renderValueLiteral !== undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `${descriptor.codecId} is a family codec template with its own renderValueLiteral. A family template renders no literal, because only the target knows the form its data type stores a value in; pass renderValueLiteral in the options instead.`,
       );
     }

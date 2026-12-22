@@ -1,13 +1,15 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { createDevDatabase, type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import {
   authorSqlContractFromPsl,
   postgresFrameworkComponents,
@@ -54,6 +56,7 @@ async function apply(connectionString: string, contract: Contract<SqlStorage>) {
     if (planResult.kind !== 'success') {
       throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
     }
+    await createPrismaTables(driver);
     return await postgres.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -62,7 +65,7 @@ async function apply(connectionString: string, contract: Contract<SqlStorage>) {
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -114,7 +117,7 @@ describe('a raw SQL default the database stores in its own form', { concurrent: 
     await withClient(connectionString(), async (client) => {
       await client.query('DROP SCHEMA IF EXISTS public CASCADE');
       await client.query('CREATE SCHEMA public');
-      await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
+      await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
     });
   }, timeouts.spinUpPpgDev);
 

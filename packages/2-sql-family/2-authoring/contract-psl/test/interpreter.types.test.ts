@@ -22,7 +22,7 @@ const baseInput = {
   },
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 describe('interpretPslDocumentToSqlContract types', () => {

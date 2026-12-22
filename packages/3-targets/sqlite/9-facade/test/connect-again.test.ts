@@ -14,7 +14,7 @@ const contract: Contract<SqlStorage> = createContract<SqlStorage>({
   storage: new SqlStorage({
     storageHash: coreHash('sqlite-connect-again'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
 });
@@ -37,15 +37,15 @@ function startQueryIgnoringItsResult(db: ReturnType<typeof client>): void {
 }
 
 async function stillPending(promise: Promise<unknown>): Promise<boolean> {
-  const marker = Symbol('pending');
+  const pending = Symbol('pending');
   const winner = await Promise.race([
     promise.then(
       () => undefined,
       () => undefined,
     ),
-    new Promise((resolve) => setTimeout(resolve, 0, marker)),
+    new Promise((resolve) => setTimeout(resolve, 0, pending)),
   ]);
-  return winner === marker;
+  return winner === pending;
 }
 
 function driverConnectCalls() {

@@ -109,6 +109,7 @@ describe('resolveReportedSqlType', () => {
     const range = sqlDataType<{ readonly precision?: number }>('t/range', {
       read: (json) => json,
       params: type({ 'precision?': 'number.integer >= 0' }),
+      paramKeys: { precision: 'optional' },
       claimsKind: 'range',
       fromReported: () => ({}),
       normalize: (params) =>
@@ -127,6 +128,7 @@ describe('resolveReportedSqlType', () => {
         precision: 'number.integer >= 1 & number.integer <= 1000',
         scale: 'number.integer >= -1000 & number.integer <= 1000',
       }),
+      paramKeys: { precision: 'required', scale: 'required' },
       texts: [{ text: 'numeric({precision},{scale})', written: true, catalog: true }],
     });
     expect(resolveReportedSqlType(reported('numeric(10,-2)'), [signedNumeric])).toEqual({
@@ -136,7 +138,20 @@ describe('resolveReportedSqlType', () => {
     expect(resolveReportedSqlType(reported('numeric(-10,2)'), [signedNumeric])).toBeUndefined();
   });
 
-  it('reads no minus in a placeholder whose schema forbids negative integers', () => {
+  it('tries the next text when an earlier text matches with parameters the schema refuses', () => {
+    const swapped = sqlDataType('t/swapped', {
+      read: (json) => json,
+      params: type({ x: 'number.integer', y: 'number.integer >= 0' }),
+      paramKeys: { x: 'required', y: 'required' },
+      texts: [{ text: 'f({x},{y})', written: true, catalog: true }, { text: 'f({y},{x})' }],
+    });
+    expect(resolveReportedSqlType(reported('f(1,-2)'), [swapped])).toEqual({
+      dataType: 't/swapped',
+      typeParams: { x: -2, y: 1 },
+    });
+  });
+
+  it('reads no type from a negative parameter its schema refuses', () => {
     expect(resolveReportedSqlType(reported('numeric(10,-2)'), allTypes)).toBeUndefined();
   });
 

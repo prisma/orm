@@ -1,4 +1,5 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type {
   AnyExpression,
   InsertAst,
@@ -6,7 +7,7 @@ import type {
   ProjectionItem,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import {
@@ -26,7 +27,7 @@ export function givesOwnValues(
   context: ExecutionContext,
   returns: readonly ProjectionItem[],
 ): boolean {
-  return returns.length > 0 && !hasContractCapability(context.contract, 'returning');
+  return returns.length > 0 && !hasContractCapability(context.contract, 'db.returning');
 }
 
 export function checkOwnValues(
@@ -49,7 +50,11 @@ export function checkOwnValues(
   if (asts.some((ast) => ast.onConflict?.action.kind === 'do-nothing')) {
     throw ormError(
       'ORM.CAPABILITY_MISSING',
-      `${method} with onConflict "skip" on model "${owner.modelName}" requires contract capability "returning": without it the rows are read back by key, which finds a skipped row's existing match. Use createAndCount() to skip conflicting rows.`,
+      capabilityUnavailableMessage(
+        `\`${method}\` with onConflict "skip" on model "${owner.modelName}"`,
+        ['db.returning'],
+        "Without it the rows are read back by key, which finds a skipped row's existing match. Use createAndCount() to skip conflicting rows.",
+      ),
       { meta: { capability: 'returning', action: method } },
     );
   }
@@ -77,13 +82,17 @@ function refuseUpsertOfColumnsReadBack(
   const refused = (problem: string) =>
     ormError(
       'ORM.CAPABILITY_MISSING',
-      `${method} on model "${owner.modelName}" ${problem}; without capability "returning" the row is read back by the create's values for the conflict columns.`,
+      capabilityUnavailableMessage(
+        `\`${method}\` on model "${owner.modelName}"`,
+        ['db.returning'],
+        `It ${problem}, and without \`db.returning\` the row is read back by the create's values for the conflict columns.`,
+      ),
       { meta: { capability: 'returning', action: method } },
     );
   const read = returns.map((column) => column.alias);
   const unchanged = new Set(['excluded', ast.table.alias ?? ast.table.name]);
   const updated = read.filter((column) => {
-    const value = action.set[column];
+    const value = Object.hasOwn(action.set, column) ? action.set[column] : undefined;
     return (
       value !== undefined &&
       !(value.kind === 'column-ref' && unchanged.has(value.table) && value.column === column)

@@ -1,6 +1,6 @@
 import type { ContractEnumAccessor } from '@internal/contract/enum-accessor';
 import type { ProfileHashBase, StorageHashBase } from '@internal/contract/types';
-import type { AsyncIterableResult } from '@internal/framework-components/runtime';
+import type { AsyncIterableResult, RuntimeLog } from '@internal/framework-components/runtime';
 import type { MongoContractWithTypeMaps, MongoTypeMaps } from '@internal/mongo-contract';
 import type {
   CreateInput,
@@ -21,7 +21,7 @@ import {
   model,
   type,
 } from '../src/exports/contract-builder';
-import type { MongoClient } from '../src/runtime/mongo';
+import type { MongoClient, MongoOptions } from '../src/runtime/mongo';
 import type { MongoStaticContext } from '../src/static/mongo-static';
 
 type UserRow = IncludedRow<Contract, 'User', NoIncludes>;
@@ -86,13 +86,13 @@ type EnumContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'enum-facade-test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly enum: { readonly Role: RoleEnum };
           readonly models: Record<string, never>;
           readonly valueObjects: Record<string, never>;
@@ -101,8 +101,8 @@ type EnumContract = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: Record<string, never> };
         };
@@ -119,7 +119,7 @@ type EnumContract = MongoContractWithTypeMaps<
 
 declare const enumDb: MongoClient<EnumContract>;
 
-test('db.enums.Role is a ContractEnumAccessor (unbound projection, no __unbound__ key needed)', () => {
+test('db.enums.Role is a ContractEnumAccessor (unbound projection, no unbound key needed)', () => {
   expectTypeOf<(typeof enumDb)['enums']['Role']>().toMatchTypeOf<ContractEnumAccessor<RoleEnum>>();
 });
 
@@ -165,7 +165,7 @@ test('TS DSL defineContract: db.enums.Role.members.User resolves to "user" liter
 test('TS DSL defineContract: namespace enum slot is typed without a cast', () => {
   // MongoDomainNamespaceFromDefinition now includes enum?, so reading the
   // entries from a built contract doesn't need a RuntimeNs cast.
-  type Ns = (typeof dslContract)['domain']['namespaces']['__unbound__'];
+  type Ns = (typeof dslContract)['domain']['namespaces']['unbound'];
   type RoleEntry = NonNullable<Ns['enum']>['Role'];
   type MemberValue = RoleEntry['members'][number]['value'];
   expectTypeOf<MemberValue>().toEqualTypeOf<'user' | 'admin'>();
@@ -273,4 +273,8 @@ test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
   const runtime = await enumDb.runtime();
   const result = runtime.query(queryPlan);
   expectTypeOf(result).toEqualTypeOf<AsyncIterableResult<QueryRow>>();
+});
+
+test('mongo() takes the same log as the SQL clients', () => {
+  expectTypeOf<MongoOptions<Contract>['log']>().toEqualTypeOf<RuntimeLog | undefined>();
 });

@@ -1,4 +1,9 @@
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
   isAuthoringEntityTypeDescriptor,
@@ -8,12 +13,13 @@ import type {
   TargetDescriptor,
 } from '@internal/framework-components/components';
 import type {
+  ContractSignatureDestination,
+  ContractSignatureHashes,
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   DiffSubjectGranularity,
-  MarkerDestination,
-  MarkerHashes,
   MigrationAccessChange,
   MigrationPlanOperation,
   OperationPreview,
@@ -21,33 +27,34 @@ import type {
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   SchemaDiffIssue,
   SchemaViewCapable,
-  SpaceSignature,
+  SignSpacesResult,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
+  isPrismaContractSpace,
+  type LeftoverSignature,
   SchemaTreeNode,
-  sameMarkerHashes,
-  VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  sameContractSignatureHashes,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { isPlainRecord, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import {
-  type PslDocumentAst,
-  UNBOUND_PSL_NAMESPACE_NAME,
-} from '@internal/framework-components/psl-ast';
+import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
-import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
+import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/family-wiring';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import type {
   AnyQueryAst,
   DdlNode,
@@ -57,12 +64,12 @@ import type {
 import type { SqlSchemaIRNode, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { JsonObject } from '@internal/utils/json';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { enforceSqlDataTypeInvariants } from './assembly';
 import { assertContractMatchesStack } from './contract-stack-checks';
-import type { SqlControlAdapter } from './control-adapter';
+import type { SqlContractStore, SqlControlAdapter } from './control-adapter';
 import type {
   SqlControlTargetDescriptor,
   SqlDescribedContractSpace,
@@ -76,6 +83,7 @@ import {
 import { sqlFamilyError } from './errors';
 import { SqlContractSerializer } from './ir/sql-contract-serializer';
 import { storageNameOfOperation } from './migrations/operation-storage-name';
+import type { SqlOperationsReader } from './migrations/operations-reader';
 import type { SqlSchemaDiffFn } from './migrations/schema-differ';
 import type {
   SqlControlAdapterDescriptor,
@@ -156,7 +164,7 @@ function createVerifyResult(options: {
   summary: string;
   contractStorageHash: string;
   contractProfileHash?: string;
-  marker?: ContractMarkerRecord;
+  signature?: ContractSignatureRecord;
   expectedTargetId: string;
   actualTargetId?: string;
   missingCodecs?: readonly string[];
@@ -196,11 +204,11 @@ function createVerifyResult(options: {
       total: options.totalTime,
     },
     ...ifDefined('code', options.code),
-    ...(options.marker
+    ...(options.signature
       ? {
-          marker: {
-            storageHash: options.marker.storageHash,
-            profileHash: options.marker.profileHash,
+          signature: {
+            storageHash: options.signature.storageHash,
+            profileHash: options.signature.profileHash,
           },
         }
       : {}),
@@ -280,7 +288,10 @@ export interface SqlControlFamilyInstance
     readonly contract?: unknown;
   }): Promise<SqlSchemaIRNode>;
 
-  inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst>;
+  inferPslContract(
+    schemaIR: SqlSchemaIRNode,
+    options?: PslContractInferOptions,
+  ): Promise<PslDocumentAst>;
 
   lowerAst(
     ast: AnyQueryAst | DdlNode,
@@ -288,30 +299,45 @@ export interface SqlControlFamilyInstance
   ): Promise<SqlExecuteRequest>;
 
   /**
-   * Inserts the initial marker row for `space` (upsert on `space`).
+   * Inserts the initial signature row for `space` (upsert on `space`).
    * Delegates to the target control adapter's write SPI; see
-   * `SqlControlAdapter.initMarker`.
+   * `SqlControlAdapter.initSignature`.
    */
-  initMarker(options: {
+  initSignature(options: {
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
-    readonly destination: MarkerDestination;
+    readonly destination: ContractSignatureDestination;
   }): Promise<void>;
 
   /**
-   * Compare-and-swap advance of the marker row for `space`. Returns `true`
-   * when the swap matched a row; see `SqlControlAdapter.updateMarker`.
+   * Compare-and-swap advance of the signature row for `space`. Returns `true`
+   * when the swap matched a row; see `SqlControlAdapter.updateSignature`.
    */
-  updateMarker(options: {
+  updateSignature(options: {
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
     readonly expectedFrom: string;
-    readonly destination: MarkerDestination;
+    readonly destination: ContractSignatureDestination;
   }): Promise<boolean>;
 
   /**
-   * Appends a ledger entry for `space`; see
-   * `SqlControlAdapter.writeLedgerEntry`.
+   * Removes each of `signatures` while it still holds the storage hash given, and never the Prisma contract space's, and returns those it removed. A migration runner calls it after the last signature it writes, under its signature lock and in that write's transaction. See `SqlControlAdapter.deleteSignature`.
+   */
+  removeLeftoverSignatures(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly signatures: readonly LeftoverSignature[];
+  }): Promise<readonly LeftoverSignature[]>;
+
+  /**
+   * Records the database's policies without signing any space, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`.
+   */
+  recordDatabasePolicies(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly policies: DatabasePolicies;
+  }): Promise<void>;
+
+  /**
+   * Appends a ledger entry for `space`. When `entry.destinationContractJson` is present and the target's adapter descriptor declares a contract store, the contract is stored first, on the same driver, so a failed store leaves no ledger row. See `SqlControlAdapter.writeLedgerEntry`.
    */
   writeLedgerEntry(options: {
     readonly driver: SqlControlDriverInstance<string>;
@@ -323,22 +349,27 @@ export interface SqlControlFamilyInstance
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
+      readonly destinationContractJson: unknown;
     };
   }): Promise<void>;
-
-  bootstrapControlTableQueries(): readonly DdlNode[];
 
   toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview;
 
   storageNameOf(operation: MigrationPlanOperation): string;
+
+  /** Present only when the target's adapter descriptor declares a contract store; see `ContractStoreCapable`. */
+  readContract?(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
 }
 
 export type SqlFamilyInstance = SqlControlFamilyInstance;
 
-/** A composed extension pack's id and the JSON of its contract space, as the configuration-load checks read them. */
+/** A composed extension pack's id, version and the JSON of its contract space, as the configuration-load checks read them. */
 interface ComposedPackView {
   readonly id: string;
+  readonly version: string;
   readonly contractSpace?: {
     readonly contractJson?: {
       readonly extensions?: Readonly<Record<string, unknown>>;
@@ -459,39 +490,28 @@ function entityKindsNamedOnce(entityTypes: AuthoringEntityTypeNamespace): readon
 }
 
 /**
- * Checks the packs' entities of a kind whose names are unique across namespaces, such as a Postgres extension: each must be in the unbound namespace, and no two packs may declare the same one.
+ * Refuses a pack whose contract declares an entity of a kind whose name is unique across the database's namespaces, such as a Postgres extension: the application declares each one in its own contract. Stops at the first such declaration.
  */
-export function assertPackEntitiesDeclaredOnce(
+export function refusePackDeclarationsOfDatabaseWideEntities(
   extensions: readonly ComposedPackView[],
   entityTypes: AuthoringEntityTypeNamespace,
 ): void {
-  for (const kind of entityKindsNamedOnce(entityTypes)) {
-    const declaringPack = new Map<string, string>();
-    for (const ext of extensions) {
-      const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
-      if (!isObjectRecord(namespaces)) continue;
-      for (const [namespaceId, ns] of Object.entries(namespaces)) {
-        if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+  const kinds = entityKindsNamedOnce(entityTypes);
+  for (const ext of extensions) {
+    const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
+    if (!isObjectRecord(namespaces)) continue;
+    for (const [namespaceId, ns] of Object.entries(namespaces)) {
+      if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+      for (const kind of kinds) {
         const declared = ns['entries'][kind];
         if (!isObjectRecord(declared)) continue;
-        for (const name of Object.keys(declared)) {
-          if (namespaceId !== UNBOUND_NAMESPACE_ID) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_PSL_NAMESPACE_NAME}", so the connection's search path finds it.`,
-              { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
-            );
-          }
-          const earlier = declaringPack.get(name);
-          if (earlier !== undefined && earlier !== ext.id) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension packs "${earlier}" and "${ext.id}" both declare ${kind} "${name}". Each ${kind} can be declared by one contract space only; compose only one of these packs.`,
-              { meta: { entityKind: kind, entityName: name, packIds: [earlier, ext.id] } },
-            );
-          }
-          declaringPack.set(name, ext.id);
-        }
+        const [name] = Object.keys(declared);
+        if (name === undefined) continue;
+        throw sqlFamilyError(
+          'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          `The extension package "${ext.id}" (version ${ext.version}) in your extensions list declares the database ${kind} "${name}" in its contract, but Prisma expects your contract to declare each database ${kind} and an extension package to declare none. Upgrade the package that provides "${ext.id}" to a version that does not declare it, such as the one released with your prisma version, and add \`namespace unbound { ${kind} ${name} {} }\` to your contract, which keeps the ${kind} wherever the search path finds it, as the package did, or \`${kind} ${name} {}\` to put it in your default namespace.`,
+          { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
+        );
       }
     }
   }
@@ -502,7 +522,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 ): SqlFamilyInstance {
   enforceSqlDataTypeInvariants(stack.declaredDataTypes, stack.codecDescriptors);
   if (!stack.adapter) {
-    throw new InternalError('SQL family requires an adapter descriptor in ControlStack');
+    throw new InvariantError('SQL family requires an adapter descriptor in ControlStack');
   }
 
   const target = blindCast<
@@ -523,7 +543,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   // `headRef.hash` that matches the canonical hash recomputed from its
   // `contractJson`. A stale value would silently corrupt every downstream
   // boundary that trusts `headRef.hash` as the canonical identity (drift
-  // detection, on-disk artefact emission, runner marker writes). Failing
+  // detection, on-disk artefact emission, runner signature writes). Failing
   // fast at descriptor-load time turns "extension author shipped an
   // inconsistent descriptor" into an explicit, actionable error
   // (`MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`) rather than a confusing
@@ -533,17 +553,29 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       const { contractJson, headRef } = extension.contractSpace;
       assertDescriptorSelfConsistency({
         extensionId: extension.id,
-        target: contractJson.target,
-        targetFamily: contractJson.targetFamily,
-        storage: contractJson.storage,
+        contractJson,
         headRefHash: headRef.hash,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
     }
   }
 
   assertNoCrossSpaceFkReverseReferences(extensions);
-  assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
+  refusePackDeclarationsOfDatabaseWideEntities(
+    extensions,
+    stack.authoringContributions.entityTypes,
+  );
+  settleSqlQueryOperations(
+    {
+      target: blindCast<
+        SqlControlTargetDescriptor<TTargetId, unknown>,
+        'reading the optional target-descriptor queryOperations hook'
+      >(target),
+      adapter,
+      extensions,
+    },
+    stack.codecDescriptors,
+  );
 
   const { codecTypeImports, extensionIds } = stack;
 
@@ -561,6 +593,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   let controlAdapter: SqlControlAdapter<string> | undefined;
   const getControlAdapter = (): SqlControlAdapter<string> =>
     (controlAdapter ??= adapter.create(stack));
+  const contractStore = blindCast<
+    SqlContractStore<string> | undefined,
+    'the adapter descriptor contract store works on the same adapter and driver as getControlAdapter, widened to string'
+  >(adapter.contractStore);
 
   const targetSerializer = blindCast<
     {
@@ -600,6 +636,12 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     { readonly diffSchema?: SqlSchemaDiffFn },
     'reading the target-descriptor diffSchema hook'
   >(target).diffSchema;
+  // The target's check of the database's capabilities. Optional: a target that declares none of its
+  // database's capabilities omits it.
+  const targetDatabaseCapabilitiesNotProvided = blindCast<
+    SqlControlTargetDescriptor<TTargetId, unknown>,
+    'reading the optional target-descriptor databaseCapabilitiesNotProvided hook'
+  >(target).databaseCapabilitiesNotProvided;
   // The target's nodeKind → granularity classifier, resolved on demand by the
   // verdict and by the instance's `classifySubjectGranularity` method below —
   // never stamped onto an issue. Read lazily for the same
@@ -624,6 +666,19 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     },
     'the stack target is this SQL target descriptor, whose accessChangesOf a construction-only stub may omit'
   >(target).accessChangesOf;
+  // Read lazily, like `accessChangesOf`: construction-only stub descriptors omit it.
+  const targetReadOperations = blindCast<
+    { readonly readOperations?: SqlOperationsReader<unknown> },
+    'the stack target is this SQL target descriptor, whose readOperations a construction-only stub may omit'
+  >(target).readOperations;
+  const readOperations = (
+    operations: readonly MigrationPlanOperation[],
+  ): readonly MigrationPlanOperation[] => {
+    if (targetReadOperations === undefined) {
+      throw missingDescriptorOperationError(target.targetId, 'readOperations');
+    }
+    return targetReadOperations(operations);
+  };
   // `contract infer` needs each extension pack's already-assembled contract,
   // carried as-is (no merging — that is the contract-spaces machinery's
   // concern), paired with the `spaceId` its descriptor was registered under
@@ -636,23 +691,26 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         ? [{ spaceId: extension.id, contract: extension.contractSpace.contractJson }]
         : [],
   );
-  const loadContract = (contractOrJson: unknown): Contract<SqlStorage> => {
-    const serializer = targetSerializer ?? new SqlContractSerializer();
-    const json =
-      targetSerializer !== undefined && !isPlainRecord(contractOrJson)
-        ? targetSerializer.serializeContract(
-            blindCast<
-              Contract<SqlStorage>,
-              'isPlainRecord returned false, so contractOrJson is a class instance, not raw JSON'
-            >(contractOrJson),
-          )
-        : contractOrJson;
-    const contract = serializer.deserializeContract(json);
+  const contractSerializer = targetSerializer ?? new SqlContractSerializer();
+  const loadContract = (json: unknown): Contract<SqlStorage> => {
+    const contract = contractSerializer.deserializeContract(json);
     assertContractMatchesStack(contract, stack);
     return contract;
   };
+  /** A contract Prisma built in memory is validated again from what it prints; anything else is a stored document, read through its format version. */
+  const loadContractOrDocument = (contractOrJson: unknown): Contract<SqlStorage> =>
+    loadContract(
+      isContractBuiltInMemory(contractOrJson)
+        ? contractSerializer.serializeContract(
+            blindCast<
+              Contract<SqlStorage>,
+              'isContractBuiltInMemory accepted it as a contract Prisma built'
+            >(contractOrJson),
+          )
+        : contractOrJson,
+    );
 
-  const contractHashesOf = (contract: SpaceToSign['contract']): MarkerHashes => {
+  const contractHashesOf = (contract: SpaceToSign['contract']): ContractSignatureHashes => {
     const storageHash = contract.storage.storageHash;
     const profileHash =
       'profileHash' in contract && typeof contract.profileHash === 'string'
@@ -661,32 +719,32 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     return { storageHash, profileHash };
   };
 
-  const signSpaceMarker = async (
+  const signSpace = async (
     controlAdapter: SqlControlAdapter<string>,
     driver: SqlControlDriverInstance<string>,
     { space, contract, expected }: SpaceToSign,
-  ): Promise<SpaceSignature> => {
+  ): Promise<SpaceSignOutcome> => {
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
 
-    const readHashes = async (): Promise<MarkerHashes | null> => {
-      const marker = await controlAdapter.readMarker(driver, space);
-      return marker === null
+    const readHashes = async (): Promise<ContractSignatureHashes | null> => {
+      const signature = await controlAdapter.readSignature(driver, space);
+      return signature === null
         ? null
-        : { storageHash: marker.storageHash, profileHash: marker.profileHash };
+        : { storageHash: signature.storageHash, profileHash: signature.profileHash };
     };
     const existing = await readHashes();
-    if (!sameMarkerHashes(existing, expected)) {
+    if (!sameContractSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      await controlAdapter.insertMarker(driver, space, { storageHash, profileHash });
+      await controlAdapter.insertSignature(driver, space, { storageHash, profileHash });
       return { ...signed, status: 'created' };
     }
     if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     }
-    const updated = await controlAdapter.updateMarker(driver, space, existing.storageHash, {
+    const updated = await controlAdapter.updateSignature(driver, space, existing.storageHash, {
       storageHash,
       profileHash,
     });
@@ -706,9 +764,9 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     controlAdapter: SqlControlAdapter<string>,
     driver: SqlControlDriverInstance<string>,
     checked: DatabasePolicies,
-  ): Promise<SpaceSignature | undefined> => {
-    const comparison = compareMarkerDatabasePolicies(
-      await controlAdapter.readMarker(driver, APP_SPACE_ID),
+  ): Promise<SpaceSignOutcome | undefined> => {
+    const comparison = compareDatabasePolicies(
+      await controlAdapter.readDatabaseConfig(driver),
       checked,
     );
     if (comparison.kind === 'held') return undefined;
@@ -721,50 +779,58 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     };
   };
 
+  const removeLeftoverSignatures = async (
+    controlAdapter: SqlControlAdapter<string>,
+    driver: SqlControlDriverInstance<string>,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<readonly LeftoverSignature[]> => {
+    const removed: LeftoverSignature[] = [];
+    for (const signature of signatures) {
+      if (isPrismaContractSpace(signature.space)) continue;
+      if (await controlAdapter.deleteSignature(driver, signature.space, signature.storageHash)) {
+        removed.push(signature);
+      }
+    }
+    return removed;
+  };
+
   const signSpaces = async (
     driver: SqlControlDriverInstance<string>,
     spaces: readonly SpaceToSign[],
     expectedDatabasePolicies: DatabasePolicies | undefined,
-  ): Promise<readonly SpaceSignature[]> => {
-    const [first] = spaces;
-    if (first === undefined) {
-      return [];
+    leftoverSignatures: readonly LeftoverSignature[],
+  ): Promise<SignSpacesResult> => {
+    if (spaces.length === 0) {
+      return { outcomes: [], removedSignatures: [] };
     }
     const controlAdapter = getControlAdapter();
-    const createMarkerTable = async () => {
-      for (const query of controlAdapter.bootstrapSignMarkerQueries()) {
-        const lowered = await controlAdapter.lowerToExecuteRequest(query, {
-          contract: first.contract,
-        });
-        await driver.query(lowered.sql, lowered.params);
-      }
-    };
-    const writeMarkers = async (): Promise<readonly SpaceSignature[]> => {
+    const writeSignatures = async (): Promise<SignSpacesResult> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
           controlAdapter,
           driver,
           expectedDatabasePolicies,
         );
-        if (conflict !== undefined) return [conflict];
+        if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
       }
-      const signatures: SpaceSignature[] = [];
+      const outcomes: SpaceSignOutcome[] = [];
       for (const space of spaces) {
-        signatures.push(await signSpaceMarker(controlAdapter, driver, space));
+        outcomes.push(await signSpace(controlAdapter, driver, space));
       }
-      return signatures;
+      const removedSignatures = outcomes.some((outcome) => outcome.status === 'conflict')
+        ? []
+        : await removeLeftoverSignatures(controlAdapter, driver, leftoverSignatures);
+      return { outcomes, removedSignatures };
     };
-    if (controlAdapter.holdMarkerLock === undefined) {
+    if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
-        await controlAdapter.lockMarker(driver);
-        await createMarkerTable();
-        return writeMarkers();
+        await controlAdapter.lockSignature(driver);
+        return writeSignatures();
       });
     }
-    return controlAdapter.holdMarkerLock(driver, async () => {
-      await createMarkerTable();
-      return controlAdapter.withTransaction(driver, writeMarkers);
-    });
+    return controlAdapter.holdSignatureLock(driver, () =>
+      controlAdapter.withTransaction(driver, writeSignatures),
+    );
   };
 
   return {
@@ -772,8 +838,12 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     codecTypeImports,
     extensionIds,
 
-    get markerLocation(): string {
-      return getControlAdapter().markerLocation;
+    get signatureLocation(): string {
+      return getControlAdapter().signatureLocation;
+    },
+
+    get databaseConfigLocation(): string {
+      return getControlAdapter().databaseConfigLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {
@@ -796,13 +866,13 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       } = verifyOptions;
       const startTime = Date.now();
 
-      const contract = loadContract(rawContract);
+      const contract = loadContractOrDocument(rawContract);
 
       const contractStorageHash = contract.storage.storageHash;
       const contractProfileHash = contract.profileHash;
       const contractTarget = contract.target;
 
-      const marker = await getControlAdapter().readMarker(driver, APP_SPACE_ID);
+      const signature = await getControlAdapter().readSignature(driver, APP_SPACE_ID);
 
       let missingCodecs: readonly string[] | undefined;
       let codecCoverageSkipped = false;
@@ -818,12 +888,12 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         }
       }
 
-      if (!marker) {
+      if (!signature) {
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_MARKER_MISSING,
-          summary: 'Marker missing',
+          code: VERIFY_CODE_SIGNATURE_MISSING,
+          summary: 'Contract signature missing',
           contractStorageHash,
           expectedTargetId,
           contractPath,
@@ -842,7 +912,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           code: VERIFY_CODE_TARGET_MISMATCH,
           summary: 'Target mismatch',
           contractStorageHash,
-          marker,
+          signature,
           expectedTargetId,
           actualTargetId: contractTarget,
           contractPath,
@@ -854,14 +924,14 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         });
       }
 
-      if (marker.storageHash !== contractStorageHash) {
+      if (signature.storageHash !== contractStorageHash) {
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed with a different contract',
           contractStorageHash,
-          marker,
+          signature,
           expectedTargetId,
           contractPath,
           totalTime,
@@ -872,15 +942,15 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         });
       }
 
-      if (contractProfileHash && marker.profileHash !== contractProfileHash) {
+      if (contractProfileHash && signature.profileHash !== contractProfileHash) {
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed for other capabilities',
           contractStorageHash,
           contractProfileHash,
-          marker,
+          signature,
           expectedTargetId,
           contractPath,
           totalTime,
@@ -895,7 +965,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         ok: true,
         summary: 'Database matches contract',
         contractStorageHash,
-        marker,
+        signature,
         expectedTargetId,
         contractPath,
         totalTime,
@@ -912,7 +982,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly strict: boolean;
       readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>;
     }): VerifyDatabaseSchemaResult {
-      const contract = loadContract(options.contract);
+      const contract = loadContractOrDocument(options.contract);
       if (!diffSchema) {
         throw missingDescriptorOperationError(target.targetId, 'diffSchema');
       }
@@ -930,6 +1000,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         frameworkComponents: options.frameworkComponents,
         diffSchema,
         granularityOf: targetGranularityOf,
+        databaseCapabilitiesNotProvided: targetDatabaseCapabilitiesNotProvided,
       });
     },
 
@@ -965,19 +1036,42 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
       readonly spaces: readonly SpaceToSign[];
       readonly expectedDatabasePolicies?: DatabasePolicies;
-    }): Promise<readonly SpaceSignature[]> {
-      return signSpaces(options.driver, options.spaces, options.expectedDatabasePolicies);
+      readonly leftoverSignatures?: readonly LeftoverSignature[];
+    }): Promise<SignSpacesResult> {
+      return signSpaces(
+        options.driver,
+        options.spaces,
+        options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
+      );
     },
-    async readMarker(options: {
+    async removeLeftoverSignatures(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly signatures: readonly LeftoverSignature[];
+    }): Promise<readonly LeftoverSignature[]> {
+      return removeLeftoverSignatures(getControlAdapter(), options.driver, options.signatures);
+    },
+    async readSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
-    }): Promise<ContractMarkerRecord | null> {
-      return getControlAdapter().readMarker(options.driver, options.space);
+    }): Promise<ContractSignatureRecord | null> {
+      return getControlAdapter().readSignature(options.driver, options.space);
     },
-    async readAllMarkers(options: {
+    async readAllSignatures(options: {
       readonly driver: SqlControlDriverInstance<string>;
-    }): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-      return getControlAdapter().readAllMarkers(options.driver);
+    }): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+      return getControlAdapter().readAllSignatures(options.driver);
+    },
+    async readDatabaseConfig(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+    }): Promise<DatabaseConfigRecord> {
+      return getControlAdapter().readDatabaseConfig(options.driver);
+    },
+    async recordDatabasePolicies(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly policies: DatabasePolicies;
+    }): Promise<void> {
+      await getControlAdapter().recordDatabasePolicies(options.driver, options.policies);
     },
     async readLedger(options: {
       readonly driver: SqlControlDriverInstance<string>;
@@ -985,20 +1079,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     }): Promise<readonly LedgerEntryRecord[]> {
       return getControlAdapter().readLedger(options.driver, options.space);
     },
-    async initMarker(options: {
+    async initSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
-      readonly destination: MarkerDestination;
+      readonly destination: ContractSignatureDestination;
     }): Promise<void> {
-      return getControlAdapter().initMarker(options.driver, options.space, options.destination);
+      return getControlAdapter().initSignature(options.driver, options.space, options.destination);
     },
-    async updateMarker(options: {
+    async updateSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
       readonly expectedFrom: string;
-      readonly destination: MarkerDestination;
+      readonly destination: ContractSignatureDestination;
     }): Promise<boolean> {
-      return getControlAdapter().updateMarker(
+      return getControlAdapter().updateSignature(
         options.driver,
         options.space,
         options.expectedFrom,
@@ -1015,10 +1109,19 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         readonly migrationName: string;
         readonly migrationHash: string;
         readonly operations: readonly unknown[];
-        readonly destinationContractJson?: unknown;
+        readonly destinationContractJson: unknown;
       };
     }): Promise<void> {
-      return getControlAdapter().writeLedgerEntry(options.driver, options.space, options.entry);
+      const { destinationContractJson, ...ledgerEntry } = options.entry;
+      if (destinationContractJson !== undefined && contractStore !== undefined) {
+        await contractStore.storeContract({
+          adapter: getControlAdapter(),
+          driver: options.driver,
+          storageHash: ledgerEntry.to,
+          contractJson: destinationContractJson,
+        });
+      }
+      return getControlAdapter().writeLedgerEntry(options.driver, options.space, ledgerEntry);
     },
     async introspect(options: {
       readonly driver: SqlControlDriverInstance<string>;
@@ -1027,7 +1130,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return getControlAdapter().introspect(options.driver, options.contract);
     },
 
-    async inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst> {
+    async inferPslContract(
+      schemaIR: SqlSchemaIRNode,
+      options?: PslContractInferOptions,
+    ): Promise<PslDocumentAst> {
       if (!targetInferPslContract) {
         throw sqlFamilyError(
           'CONTRACT.INFER_UNSUPPORTED',
@@ -1039,7 +1145,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           },
         );
       }
-      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts);
+      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts, options);
     },
 
     buildPslContract(contract: Contract<SqlStorage>): PslContractDocument {
@@ -1067,16 +1173,13 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return getControlAdapter().lowerToExecuteRequest(ast, context);
     },
 
-    bootstrapControlTableQueries(): readonly DdlNode[] {
-      return getControlAdapter().bootstrapControlTableQueries();
-    },
-
     toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview {
-      return sqlOperationsToPreview(operations);
+      return sqlOperationsToPreview(readOperations(operations));
     },
 
     storageNameOf(operation: MigrationPlanOperation): string {
-      return storageNameOfOperation(operation);
+      const [read = operation] = readOperations([operation]);
+      return storageNameOfOperation(read);
     },
 
     accessChangesOf(
@@ -1085,7 +1188,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       if (targetAccessChangesOf === undefined) {
         throw missingDescriptorOperationError(target.targetId, 'accessChangesOf');
       }
-      return targetAccessChangesOf(operations);
+      return targetAccessChangesOf(readOperations(operations));
     },
 
     toSchemaView(schema: SqlSchemaIRNode): CoreSchemaView {
@@ -1263,5 +1366,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         }),
       };
     },
+
+    ...(contractStore === undefined
+      ? {}
+      : {
+          readContract(options: {
+            readonly driver: SqlControlDriverInstance<string>;
+            readonly storageHash: string;
+          }): Promise<unknown> {
+            return contractStore.readContract({
+              adapter: getControlAdapter(),
+              driver: options.driver,
+              storageHash: options.storageHash,
+            });
+          },
+        }),
   };
 }

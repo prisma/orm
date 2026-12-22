@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
+import type { SuppliedCapabilityList } from '@internal/framework-components/control';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
-import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -16,21 +17,18 @@ import {
 } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import { publishTextArtifact } from '../../utils/publish-text-artifact';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import type { ContractInferOutput } from '../output/contract';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
+import { importFromProject } from '../project-modules';
+import { createIsInitStarter, type IsInitStarter } from './init-starter';
 import { inferredContractPathFor } from './paths';
 
-interface InferDocument {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: { readonly familyId: string; readonly id: string };
-  readonly psl: { readonly path: string };
-  readonly meta: { readonly dbUrl?: string };
-  readonly timings: { readonly total: number };
-}
+type InferDocument = ContractInferOutput;
 
 function inferPresentations(inputs: {
   readonly document: InferDocument;
@@ -38,7 +36,7 @@ function inferPresentations(inputs: {
 }): Presentations {
   const { document, database } = inputs;
   return {
-    stdout: () => valueLines([document.psl.path]),
+    stdout: () => [[document.psl.path]],
     next: () => [],
     human: (): readonly Block[] => [
       ...(database === undefined
@@ -60,6 +58,26 @@ function inferPresentations(inputs: {
   };
 }
 
+/**
+ * The lists the configured PSL source supplies, from which the inferred `capabilities` block names the database's version list and the driver list, in the form `init` writes. None when the config lists the capabilities beside the schema's path: a schema that lists them too is refused, so the inferred schema keeps the config's list and has no block.
+ */
+function suppliedCapabilityLists(
+  source:
+    | {
+        readonly format: string;
+        readonly capabilityMixins?: readonly SuppliedCapabilityList[] | undefined;
+        readonly requiredCapabilitiesInConfig?: boolean | undefined;
+      }
+    | undefined,
+): readonly SuppliedCapabilityList[] {
+  if (source?.format !== 'psl' || source.requiredCapabilitiesInConfig === true) return [];
+  return source.capabilityMixins ?? [];
+}
+
+function overwriteQuestion(displayPath: string): string {
+  return `contract infer replaces ${displayPath} with the contract it reads from the database, losing anything you wrote in it.`;
+}
+
 /** What `contract infer` uses of the control client; doubles implement just this. */
 export type InferControlClient = Pick<
   ControlClient,
@@ -69,11 +87,13 @@ export type InferControlClient = Pick<
 export interface ContractInferCommandDeps {
   readonly createControlClient: (options: ControlClientOptions) => InferControlClient;
   readonly printPsl: typeof printPslFromAst;
+  readonly isInitStarter: IsInitStarter;
 }
 
 export function createContractInferCommand({
   createControlClient,
   printPsl,
+  isInitStarter,
 }: ContractInferCommandDeps) {
   return defineOrmCommand({
     help: {
@@ -81,14 +101,17 @@ export function createContractInferCommand({
       description:
         'Reads the live database schema and writes an inferred PSL contract to\n' +
         'disk. This command stops at contract.prisma; follow it with\n' +
-        '`contract emit` and `db sign` as separate steps. An existing file at the\n' +
-        'output path is overwritten, with a warning.',
+        '`contract emit` and `db sign` as separate steps. It replaces the\n' +
+        'starter contract `orm init` wrote without asking. Before replacing any\n' +
+        'other file at the output path, it asks you to type that path, or to\n' +
+        'pass it as `--confirm <path>`.',
       examples: [
         'contract infer --db $DATABASE_URL',
         'contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma',
         'contract infer --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('contract infer'),
     args: {
       flags: {
         db: dbFlag,
@@ -100,7 +123,6 @@ export function createContractInferCommand({
     },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
-      const startedAt = Date.now();
       const dbConnection = args.flags.db ?? ctx.config.db?.connection;
       if (dbConnection === undefined) {
         return notOk(
@@ -121,6 +143,25 @@ export function createContractInferCommand({
         );
       }
 
+      const outputPath = inferredContractPathFor({
+        config: ctx.config,
+        cwd: ctx.cwd,
+        output: args.flags.output,
+      });
+      const displayPath = relative(ctx.cwd, outputPath);
+      const starterDir = ctx.config.baseDir ?? ctx.cwd;
+      const consentToOverwrite = async () => {
+        if (!(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))) {
+          throw new InvariantError('A consent with a token either returns true or throws.');
+        }
+      };
+      const needsConsent = async () =>
+        existsSync(outputPath) && !(await isInitStarter(outputPath, starterDir));
+      const askedEarly = await needsConsent();
+      if (askedEarly) {
+        await consentToOverwrite();
+      }
+
       const client = createControlClient({
         family: ctx.config.family,
         target: ctx.config.target,
@@ -135,7 +176,9 @@ export function createContractInferCommand({
           connection: dbConnection,
           onProgress: controlProgressReporter(ctx.report),
         });
-        const pslContractAst = await client.inferPslContract(schema);
+        const pslContractAst = await client.inferPslContract(schema, {
+          capabilityMixins: suppliedCapabilityLists(ctx.config.contract?.source),
+        });
         if (pslContractAst === undefined) {
           return notOk(
             normalizeError(
@@ -172,18 +215,8 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
-      const outputPath = inferredContractPathFor({
-        config: ctx.config,
-        cwd: ctx.cwd,
-        output: args.flags.output,
-      });
-      const displayPath = relative(ctx.cwd, outputPath);
-      if (existsSync(outputPath)) {
-        ctx.report({
-          kind: 'message',
-          severity: 'warn',
-          text: `Overwriting existing file: ${displayPath}`,
-        });
+      if (!askedEarly && (await needsConsent())) {
+        await consentToOverwrite();
       }
       await publishTextArtifact({
         path: outputPath,
@@ -194,12 +227,11 @@ export function createContractInferCommand({
       const database =
         typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined;
       const document: InferDocument = {
-        ok: true,
-        summary: 'Contract inferred successfully',
-        target: { familyId: ctx.config.family.familyId, id: ctx.config.target.targetId },
+        target: targetOf({
+          familyId: ctx.config.family.familyId,
+          targetId: ctx.config.target.targetId,
+        }),
         psl: { path: displayPath },
-        meta: { ...ifDefined('dbUrl', database) },
-        timings: { total: Date.now() - startedAt },
       };
 
       return ok(ctx.present({ data: document }, inferPresentations({ document, database })));
@@ -210,4 +242,5 @@ export function createContractInferCommand({
 export const contractInferCommand = createContractInferCommand({
   createControlClient: createDefaultControlClient,
   printPsl: printPslFromAst,
+  isInitStarter: createIsInitStarter(importFromProject),
 });

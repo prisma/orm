@@ -7,7 +7,7 @@ import { contractFromJson } from '../src/exports/static';
 const contract = contractFromJson<Contract>(contractJson);
 
 function createClient() {
-  return sqlite({ contract, path: ':memory:', verifyMarker: false });
+  return sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 }
 
 type Client = ReturnType<typeof createClient>;
@@ -90,7 +90,7 @@ describe('parameters bind to the placeholder they belong to on SQLite', () => {
       )
       .toArray();
 
-    expect(rows).toEqual([{ popular: 1, total: 3 }]);
+    expect(rows).toEqual([{ popular: true, total: 3 }]);
   });
 
   it('binds a distinct-wrapped where parameter and an include where parameter', async () => {

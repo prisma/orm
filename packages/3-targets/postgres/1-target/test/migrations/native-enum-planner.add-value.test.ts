@@ -8,9 +8,13 @@
  * `AddNativeEnumValueCall` op's rendering, prechecks/postchecks, and
  * non-transactional-caveat description.
  */
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -64,7 +68,7 @@ function makeContract(members: readonly string[]): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -107,7 +111,7 @@ function liveTree(actualMembers: readonly string[]): PostgresDatabaseSchemaNode 
     },
     roles: [],
     existingSchemas: ['sales'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -190,7 +194,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -205,7 +209,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -220,7 +224,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -235,7 +239,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },

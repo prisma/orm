@@ -11,6 +11,7 @@ import type {
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
+import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { driverError } from '../driver-error';
 import {
@@ -53,6 +54,7 @@ const notConnectedMessages: Record<DisconnectedState, string> = {
 class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
+  readonly capabilities = postgresDriverCapabilities;
 
   #delegate: SqlDriver<PostgresBinding> | null = null;
   #disconnectedState: DisconnectedState = 'unbound';
@@ -172,13 +174,12 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
   }
 }
 
-const postgresRuntimeDriverDescriptor: RuntimeDriverDescriptor<
-  'sql',
-  'postgres',
-  PostgresDriverCreateOptions,
-  PostgresRuntimeDriver
-> = {
+const postgresRuntimeDriverDescriptor: Omit<
+  RuntimeDriverDescriptor<'sql', 'postgres', PostgresDriverCreateOptions, PostgresRuntimeDriver>,
+  'capabilities'
+> & { readonly capabilities: typeof postgresDriverCapabilities } = {
   ...postgresDriverDescriptorMeta,
+  capabilities: postgresDriverCapabilities,
   create(
     options?: PostgresDriverCreateOptions,
     sessionSettings?: SessionSettings,
@@ -191,10 +192,9 @@ const postgresRuntimeDriverDescriptor: RuntimeDriverDescriptor<
 };
 
 export default postgresRuntimeDriverDescriptor;
-export { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
+export type { PostgresPassword } from '../connection-password';
 export type {
   PostgresBinding,
   PostgresDriverCreateOptions,
-  QueryResult,
 } from '../postgres-driver';
 export { createPgClient, createPgPool } from '../session-settings';

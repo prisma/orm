@@ -1,21 +1,23 @@
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { isStorageValueSet, type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer } from './test-sql-contract-serializer';
 
 function makeContractJson(entries: Record<string, Record<string, unknown>>) {
-  return createSqlContract({
-    storage: {
-      namespaces: {
-        [UNBOUND_NAMESPACE_ID]: {
-          id: UNBOUND_NAMESPACE_ID,
-          entries,
+  return {
+    formatVersion: 1,
+    ...createSqlContract({
+      storage: {
+        namespaces: {
+          [UNBOUND_NAMESPACE_ID]: {
+            id: UNBOUND_NAMESPACE_ID,
+            entries,
+          },
         },
       },
-    },
-  });
+    }),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -76,6 +78,7 @@ describe('SqlContractSerializer — fail-closed at validation boundary', () => {
 describe('SqlContractSerializer — fail-closed at hydration boundary', () => {
   it('throws on a raw namespace with an unregistered entries key, error names the kind', () => {
     const json = {
+      formatVersion: 1,
       targetFamily: 'sql',
       target: 'sql',
       profileHash: 'test',
@@ -96,7 +99,7 @@ describe('SqlContractSerializer — fail-closed at hydration boundary', () => {
         namespaces: {},
         models: {},
         valueObjects: {},
-        capabilities: {},
+        capabilities: [],
       },
     };
     const serializer = new TestSqlContractSerializer();

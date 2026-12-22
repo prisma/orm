@@ -87,7 +87,7 @@ async function readUsersThroughPostgres(cursor?: PostgresCursorOptions): Promise
   await using db = postgres({
     contract: fixtureContract,
     url,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...ifDefined('cursor', cursor),
   });
   await db.runtime().query(db.sql.public.users.select('id').build()).toArray();
@@ -96,7 +96,7 @@ async function readUsersThroughPostgres(cursor?: PostgresCursorOptions): Promise
 async function readUsersThroughServerless(cursor?: PostgresCursorOptions): Promise<void> {
   const serverless = postgresServerless({
     contract: fixtureContract,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...ifDefined('cursor', cursor),
   });
   await using db = await serverless.connect({ url });

@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "from": null,
+  "to": "9b6222c72679e44d63da5530c9f7bf673a409bc08bfa8033374c6d0ae3c55086",
+  "providedInvariants": ["pgvector:install-vector-v1"],
+  "createdAt": "2026-06-01T00:00:00.000Z",
+  "migrationHash": "02e4146734d4bc3be721dedda221892e427d5b00218588a9fb2a2b65bb670675"
+}

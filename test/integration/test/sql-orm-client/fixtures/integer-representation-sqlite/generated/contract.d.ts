@@ -10,20 +10,21 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as SqliteTargetQueryOps,
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d76e5ce464ac6a431bf83515d7da1eb4cbd1f9157ee5bbee598b181952b1cf3e'>;
+  StorageHashBase<'82d7d1a8252583d28a6cebd05cd81f53637d14b9fb04a03a4d65e58322438a70'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53'>;
+  ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -213,16 +214,16 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Meter = {
-    id: FieldOutputTypes['__unbound__']['Meter']['id'];
-    peak: FieldOutputTypes['__unbound__']['Meter']['peak'];
+    id: FieldOutputTypes['unbound']['Meter']['id'];
+    peak: FieldOutputTypes['unbound']['Meter']['peak'];
     samples: Sample[];
     readonly [RelationKeys]?: 'samples';
   };
   export type Sample = {
-    id: FieldOutputTypes['__unbound__']['Sample']['id'];
-    meterId: FieldOutputTypes['__unbound__']['Sample']['meterId'];
-    rank: FieldOutputTypes['__unbound__']['Sample']['rank'];
-    reading: FieldOutputTypes['__unbound__']['Sample']['reading'];
+    id: FieldOutputTypes['unbound']['Sample']['id'];
+    meterId: FieldOutputTypes['unbound']['Sample']['meterId'];
+    rank: FieldOutputTypes['unbound']['Sample']['rank'];
+    reading: FieldOutputTypes['unbound']['Sample']['reading'];
     meter: Meter;
     readonly [RelationKeys]?: 'meter';
   };
@@ -246,8 +247,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -311,12 +312,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'int_repr_samples';
                     readonly columns: readonly ['meter_id'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'int_repr_meters';
                     readonly columns: readonly ['id'];
                   };
@@ -335,17 +336,17 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly int_repr_meters: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Meter';
     };
     readonly int_repr_samples: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Sample';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Meter: {
             readonly fields: {
@@ -361,7 +362,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly samples: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Sample';
                 };
                 readonly cardinality: '1:N';
@@ -373,7 +374,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'int_repr_meters';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly peak: { readonly column: 'peak' };
@@ -402,7 +403,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly meter: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Meter';
                 };
                 readonly cardinality: 'N:1';
@@ -415,7 +416,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'int_repr_samples';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly meterId: { readonly column: 'meter_id' };
@@ -428,20 +429,16 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

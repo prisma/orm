@@ -15,13 +15,13 @@ This package provides `CliStructuredError` (the shared error class) and factory 
 
 ```ts
 import { CliStructuredError, errorConfigFileNotFound } from '@internal/errors/control';
-import { errorHashMismatch } from '@internal/errors/execution';
+import { errorSignatureMismatch } from '@internal/errors/execution';
 
 // Create a CLI error
 throw errorConfigFileNotFound('/path/to/config.ts');
 
 // Create a runtime error
-throw errorHashMismatch({ expected: 'abc123', actual: 'def456' });
+throw errorSignatureMismatch({ expected: 'abc123', actual: 'def456' });
 
 // Type-guard check
 if (CliStructuredError.is(caught)) {

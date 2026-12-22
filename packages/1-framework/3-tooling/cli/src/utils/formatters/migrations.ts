@@ -1,14 +1,14 @@
 import type {
   DatabasePolicyDifference,
-  MigrationPlannerConflict,
+  LeftoverSignature,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
 import type { ChangedStorageEntity } from '../../control-api/operations/changed-storage-entities';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import type { TemporaryValueReport } from '../../control-api/statements/temporary-values';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
-import type { DataProtectionSetting } from '../data-protection-settings';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
+import type { DataProtectionKey } from '../policy-settings';
 
 /**
  * Render a single statement of an `OperationPreview` for the human-readable
@@ -37,7 +37,9 @@ export function renderPreviewStatement(text: string, language: string): string |
  * empty arrays, but we have no evidence the preview is SQL-only when no
  * statements are present, so the family-agnostic label is the safer default.
  */
-export function previewBlockHeader(preview: OperationPreview): string {
+export function previewBlockHeader(preview: {
+  readonly statements: readonly { readonly language: string }[];
+}): string {
   const allSql =
     preview.statements.length > 0 && preview.statements.every((s) => s.language === 'sql');
   return allSql ? 'DDL preview' : 'Operation preview';
@@ -62,6 +64,8 @@ export interface PlannedSubjectJson {
   readonly answeredBy?: { readonly verb: 'delete' | 'allow'; readonly text: string };
   /** The subject's namespace when the destination removed it: `--delete` of it answers the question. */
   readonly removedNamespace?: string;
+  /** How the operation loses the subject's data, in a data-loss entry; absent when the operation does not say. */
+  readonly loss?: string;
 }
 
 /** A namespace the plan removes, as a dry run lists it, with the `--delete` given for it, if any. */
@@ -71,10 +75,8 @@ export interface RemovedNamespaceJson {
 }
 
 export interface MigrationCommandResult {
-  readonly ok: true;
   readonly mode: 'plan' | 'apply';
   readonly plan: {
-    readonly targetId: string;
     readonly destination: {
       readonly storageHash: string;
       readonly profileHash?: string;
@@ -95,7 +97,7 @@ export interface MigrationCommandResult {
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
@@ -103,9 +105,9 @@ export interface MigrationCommandResult {
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
   /**
    * Per-space execution breakdown in canonical schedule order
-   * (extensions alphabetically, then app). Surfaces per-space markers
+   * (extensions alphabetically, then app). Surfaces per-space signatures
    * and the ops grouped by space, so the CLI summary can name which
-   * space each op and marker belongs to instead of flattening them
+   * space each op and signature belongs to instead of flattening them
    * into a single ambiguous list. See {@link PerSpaceExecutionEntry}.
    */
   readonly perSpace?: ReadonlyArray<PerSpaceExecutionEntry>;
@@ -120,17 +122,19 @@ export interface MigrationCommandResult {
   /** `db update --dry-run` only: the operations an apply would ask about because they change access. */
   readonly accessChanges?: readonly PlannedSubjectJson[];
   /** `db update` only: the data protection settings at their `permitted` level, so an apply asks nothing about the operations they cover. */
-  readonly permitted?: readonly DataProtectionSetting[];
+  readonly permitted?: readonly DataProtectionKey[];
   /** `db update --dry-run` only: the namespaces the plan removes, each answered by a `--delete` of it. */
   readonly removedNamespaces?: readonly RemovedNamespaceJson[];
   /** `db update --dry-run` only: the namespaces the destination adds, which a rename of a removed one may name. */
   readonly addedNamespaces?: readonly string[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run was to remove and did not. */
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef?: { readonly name: string; readonly hash: string } | null;
+  /** The run's one-line outcome, for people. */
   readonly summary: string;
-  /** What the planner flagged without refusing to plan it. */
-  readonly plannerWarnings?: readonly MigrationPlannerConflict[];
-  readonly timings: {
-    readonly total: number;
-  };
 }

@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   fieldEventStorage,
@@ -30,6 +30,7 @@ describe('subjectsOfCalls', () => {
         ),
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: NO_RENAMED_ORIGINS,
       }),
     ).toEqual({
@@ -75,6 +76,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).dataLoss,
@@ -105,6 +107,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).dataLoss,
@@ -138,6 +141,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).temporaryValues,
@@ -169,6 +173,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).dataLoss,
@@ -196,6 +201,7 @@ describe('subjectsOfCalls', () => {
         storageRenames: renamesBetween(from, destination),
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: {
           originTable: (current) =>
             current.table === 'account' ? { namespaceId: app, table: 'user' } : current,
@@ -231,6 +237,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).dataLoss,
@@ -255,6 +262,7 @@ describe('subjectsOfCalls', () => {
         storageRenames: renamesBetween(origin, destination),
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: NO_RENAMED_ORIGINS,
       }).dataLoss.map(({ subject }) => subject),
     ).toEqual([{ kind: 'field', namespaceId: app, model: 'User', field: 'name' }]);
@@ -270,6 +278,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ).dataLoss,
@@ -297,6 +306,7 @@ describe('subjectsOfCalls', () => {
         storageRenames: undefined,
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: NO_RENAMED_ORIGINS,
       }).dataLoss,
     ).toEqual([
@@ -323,6 +333,7 @@ describe('subjectsOfCalls', () => {
         storageRenames: renamesBetween(origin, origin),
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: NO_RENAMED_ORIGINS,
       }).dataLoss,
     ).toEqual([
@@ -354,6 +365,7 @@ describe('subjectsOfCalls', () => {
           storageRenames: renamesBetween(origin, origin),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         },
       ),
@@ -401,6 +413,7 @@ describe('fieldEventStorage', () => {
         storageRenames: renamesBetween(origin, origin),
         byHand,
         removedVariants: [],
+        movedVariants: [],
         origins: NO_RENAMED_ORIGINS,
       },
     );

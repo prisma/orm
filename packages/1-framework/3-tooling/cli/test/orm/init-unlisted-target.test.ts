@@ -4,7 +4,8 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { configFile } from '../../src/commands/init/templates/code-templates';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
+import { initConfigFile } from '../../src/commands/init/contract-entry';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
@@ -13,8 +14,13 @@ import {
   type RegistryLookup,
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { erroredEnvelope } from '../helpers/envelope';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
+import { noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const UNLISTED = 'prisma-orm-somedb';
@@ -83,6 +89,9 @@ function harness(
       emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
       importFromProject: loadModule,
       lookUpRegistryKeywords,
+      locateBuildScriptSetting: noBuildScriptSetting,
+      lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
@@ -91,13 +100,6 @@ function harness(
     packageManagerRunner: runner,
     packageManager: 'pnpm',
   });
-}
-
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -133,7 +135,7 @@ const starter = (target: string) => [
   '--json',
 ];
 
-describe('init with a target package that is in no list', () => {
+describe('init with a facade that is in no list', () => {
   it(
     'installs the package and dotenv first, and the drivers its contribution names later',
     async () => {
@@ -146,8 +148,7 @@ describe('init with a target package that is in no list', () => {
       expect(installs[0]).toEqual(['add', UNLISTED, 'dotenv']);
       expect(installs[1]).toEqual(['add', 'somedb-driver']);
       expect(run.presented?.data).toMatchObject({
-        target: UNLISTED,
-        package: UNLISTED,
+        targetPackage: { name: UNLISTED },
         packagesInstalled: {
           status: 'installed',
           deps: [UNLISTED, 'dotenv', 'somedb-driver'],
@@ -169,7 +170,7 @@ describe('init with a target package that is in no list', () => {
       expect(run.exitCode).toBe(0);
       expect(installs[0]).toEqual(['add', UNLISTED, 'dotenv']);
       expect(installs[1]).toEqual(['add', 'somedb-driver']);
-      expect(run.presented?.data).toMatchObject({ target: UNLISTED, package: UNLISTED });
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: UNLISTED } });
     },
     timeouts.coldTransformImport,
   );
@@ -182,7 +183,7 @@ describe('init with a target package that is in no list', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_INVALID_FLAG_VALUE',
@@ -211,11 +212,11 @@ describe('init with a target package that is in no list', () => {
         answers: ['another-package', '../outside'],
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_INVALID_FLAG_VALUE',
-          summary: 'Invalid target package name',
+          summary: 'Invalid package name',
           meta: { value: '../outside' },
         },
       });
@@ -226,24 +227,18 @@ describe('init with a target package that is in no list', () => {
   );
 
   it(
-    'reports a failed first install with the package as target and package, and writes nothing',
+    'fails with the install error when the first install fails, and writes nothing',
     async () => {
       installsFail = true;
       const run = await harness(await unlistedPackage()).run(starter(UNLISTED), {
         cwd: projectDir,
       });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
-      });
-      expect(run.presented?.data).toMatchObject({
-        target: UNLISTED,
-        package: UNLISTED,
-        filesWritten: [],
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
       expect(installs).toEqual([['add', UNLISTED, 'dotenv']]);
       expect(loaded).toEqual([]);
@@ -266,7 +261,7 @@ describe('init with a target package that is in no list', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(JSON.parse(readProjectFile('package.json'))).toMatchObject({
         dependencies: { [UNLISTED]: '^1.0.0' },
       });
@@ -286,7 +281,7 @@ describe('an unlisted package that cannot be used', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([['add', NO_INIT, 'dotenv']]);
       expect(loaded).toEqual(['prisma-orm-noinit/init']);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -294,7 +289,7 @@ describe('an unlisted package that cannot be used', () => {
           nextActions: expect.arrayContaining([
             expect.objectContaining({
               label:
-                'Write prisma.config.ts by hand, with the defineConfig import the README of prisma-orm-noinit shows. To use a target package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.',
+                'Write prisma.config.ts by hand, with the defineConfig import the README of prisma-orm-noinit shows. To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.',
             }),
           ]),
           meta: {
@@ -319,7 +314,7 @@ describe('an unlisted package that cannot be used', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(lookups).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -328,7 +323,7 @@ describe('an unlisted package that cannot be used', () => {
           ),
           nextActions: [
             expect.objectContaining({
-              label: `Run \`prisma orm init\` again without \`--skip-install\`: it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it. To use a target package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.`,
+              label: `Run \`prisma orm init\` again without \`--skip-install\`: it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it. To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.`,
             }),
           ],
           meta: { packageName: NO_INIT, takenAsPackageName: true },
@@ -341,7 +336,7 @@ describe('an unlisted package that cannot be used', () => {
 });
 
 const LISTED_INSTEAD =
-  'To use a target package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.';
+  'To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.';
 
 const TAKEN = (name: string) =>
   `\`${name}\` is not one of the short names (postgres, mongodb), so init took it as a package name.`;
@@ -373,12 +368,12 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(installs).toEqual([]);
       expect(loaded).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           summary: `${value} does not list the keyword \`${KEYWORD}\``,
-          why: `${TAKEN(value)} The latest version of ${value} on ${REGISTRY} does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a target package before it installs or uses one, so it did not install ${value}. Nothing was changed.`,
+          why: `${TAKEN(value)} The latest version of ${value} on ${REGISTRY} does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a database package before it installs or uses one, so it did not install ${value}. Nothing was changed.`,
           nextActions: [
             expect.objectContaining({
               label: `Check the package name. If you maintain ${value}, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version. ${LISTED_INSTEAD}`,
@@ -410,7 +405,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
 
       expect(lookups).toEqual(['sqlite']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -428,10 +423,10 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual(['acmedb']);
       expect(installs[0]).toEqual(['add', 'acmedb', 'dotenv']);
-      expect(run.presented?.data).toMatchObject({ target: 'acmedb', package: 'acmedb' });
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: 'acmedb' } });
     },
     timeouts.coldTransformImport,
   );
@@ -446,7 +441,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -484,12 +479,12 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           summary: 'Could not read the keywords of acmedb',
-          why: `${TAKEN('acmedb')} init requires the keyword \`${KEYWORD}\` of a target package before it installs or uses one, and it could not read the keywords of acmedb from ${REGISTRY}: the registry answered with status 403. Nothing was changed.`,
+          why: `${TAKEN('acmedb')} init requires the keyword \`${KEYWORD}\` of a database package before it installs or uses one, and it could not read the keywords of acmedb from ${REGISTRY}: the registry answered with status 403. Nothing was changed.`,
           nextActions: [
             expect.objectContaining({
               label: `Check the package name. If it is right and acmedb lists \`${KEYWORD}\`, install it yourself with \`pnpm add acmedb\` and run \`prisma orm init\` again: init reads the keywords of an installed package from disk. ${LISTED_INSTEAD}`,
@@ -527,7 +522,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
 
       expect(lookups).toEqual(['acmedb']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
     },
     timeouts.coldTransformImport,
   );
@@ -543,7 +538,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       });
 
       const output = JSON.stringify(run.json);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: { code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED', meta: { reason: 'lookup-failed' } },
       });
       expect(output).not.toContain('token');
@@ -562,7 +557,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         env: { npm_config_registry: 'https://user:token@registry.example/' },
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           why: `${TAKEN('acmedb')} No package named acmedb was found on https://registry.example. Nothing was changed.`,
           nextActions: [
@@ -606,7 +601,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual([]);
       expect(installs[0]).toEqual(['add', 'dotenv']);
       expect(loaded).toEqual(['acmedb/init']);
@@ -625,7 +620,7 @@ describe('which copy of an unlisted package init checks', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual([]);
       expect(installs).toEqual([]);
     },
@@ -641,7 +636,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual(['acmedb']);
       expect(installs[0]).toEqual(['add', 'acmedb', 'dotenv']);
     },
@@ -660,7 +655,7 @@ describe('which copy of an unlisted package init checks', () => {
 
       expect(lookups).toEqual(['acmedb']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           meta: { reason: 'keyword-missing', registry: REGISTRY },
@@ -688,11 +683,11 @@ describe('which copy of an unlisted package init checks', () => {
       expect(lookups).toEqual([]);
       expect(installs).toEqual([]);
       expect(loaded).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
-          why: `${TAKEN('acmedb')} The installed acmedb does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a target package before it installs or uses one, so it did not use acmedb. Nothing was changed.`,
+          why: `${TAKEN('acmedb')} The installed acmedb does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a database package before it installs or uses one, so it did not use acmedb. Nothing was changed.`,
           nextActions: [
             expect.objectContaining({
               label: `Check the package name. If a newer version of acmedb lists the keyword, update it with \`pnpm add acmedb@latest\` and run \`prisma orm init\` again. If you maintain acmedb, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version. ${LISTED_INSTEAD}`,
@@ -701,7 +696,7 @@ describe('which copy of an unlisted package init checks', () => {
           meta: { reason: 'keyword-missing', packageName: 'acmedb', keyword: KEYWORD },
         },
       });
-      expect(Reflect.get(envelopeOf(run).error.meta, 'registry')).toBeUndefined();
+      expect(erroredEnvelope(run).error.meta?.['registry']).toBeUndefined();
     },
     timeouts.coldTransformImport,
   );
@@ -718,7 +713,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           meta: { reason: 'keyword-missing' },
@@ -738,7 +733,7 @@ describe('which copy of an unlisted package init checks', () => {
       });
 
       expect(lookups).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           why: expect.stringContaining(
@@ -752,7 +747,7 @@ describe('which copy of an unlisted package init checks', () => {
           meta: { reason: 'lookup-failed', packageName: 'acmedb' },
         },
       });
-      expect(Reflect.get(envelopeOf(run).error.meta, 'registry')).toBeUndefined();
+      expect(erroredEnvelope(run).error.meta?.['registry']).toBeUndefined();
     },
     timeouts.coldTransformImport,
   );
@@ -775,14 +770,14 @@ describe('an unlisted --target in a Prisma 7 project', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
-          why: `${UNLISTED} is not one of the target packages in Prisma's list (postgres, mongodb), and only a package in that list can keep ${PRISMA7_SCHEMA} as the contract source. Nothing was changed.`,
+          why: `${UNLISTED} is not one of the database packages in Prisma's list (postgres, mongodb), and only a package in that list can keep ${PRISMA7_SCHEMA} as the contract source. Nothing was changed.`,
           nextActions: [
             expect.objectContaining({
-              label: `Run \`prisma orm init\` without \`--from-prisma7-schema\` to start a fresh contract on ${UNLISTED}. To keep ${PRISMA7_SCHEMA}, name a target package from the list instead.`,
+              label: `Run \`prisma orm init\` without \`--from-prisma7-schema\` to start a fresh contract on ${UNLISTED}. To keep ${PRISMA7_SCHEMA}, name a database package from the list instead.`,
             }),
           ],
           meta: { schemaPath: PRISMA7_SCHEMA, packageName: UNLISTED, reason: 'unlisted' },
@@ -808,34 +803,32 @@ describe('an unlisted --target in a Prisma 7 project', () => {
         },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        authoring: 'psl',
-        prisma7: null,
-        warnings: expect.arrayContaining([
-          `${UNLISTED} is not in the list of target packages that can keep a Prisma 7 schema, so init sets up a fresh Prisma 8 project instead and leaves ${PRISMA7_SCHEMA} alone.`,
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+      expect(run.presented?.data).toMatchObject({ authoring: 'psl' });
+      expect(run.presented?.data).not.toHaveProperty('prisma7');
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
+          `${UNLISTED} is not in the list of database packages that can keep a Prisma 7 schema, so init sets up a fresh Prisma 8 project instead and leaves ${PRISMA7_SCHEMA} alone.`,
         ]),
-      });
+      );
       expect(readProjectFile(PRISMA7_SCHEMA)).toContain('provider = "postgresql"');
     },
     timeouts.coldTransformImport,
   );
 });
 
-describe('init with a listed target package', () => {
+describe('init with a listed facade', () => {
   it(
-    'reports a failed first install with the short name as target and the package name as package',
+    'fails with the install error when the first install of a listed facade fails, and writes nothing',
     async () => {
       installsFail = true;
       const run = await harness().run(starter('postgres'), { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-      });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_INSTALL_FAILED' } });
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -850,8 +843,7 @@ describe('init with a listed target package', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
+        targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });
     },
     timeouts.coldTransformImport,
@@ -863,17 +855,21 @@ describe('init with a listed target package', () => {
       const run = await harness().run(starter('@prisma/orm-postgres'), { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
+        targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });
     },
     timeouts.coldTransformImport,
   );
 });
 
-describe('init with the published target packages that are in no list', () => {
+describe('init with the published facades that are in no list', () => {
   it.each([
     ['@prisma/orm-sqlite', '@internal/sqlite'],
     ['@prisma/orm-mysql', '@internal/mysql'],
@@ -884,8 +880,8 @@ describe('init with the published target packages that are in no list', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
-      expect(run.presented?.data).toMatchObject({ target: packageName, package: packageName });
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: packageName } });
       expect(readFileSync(join(projectDir, 'prisma.config.ts'), 'utf-8')).toContain(
         `from '${moduleBase}/config'`,
       );
@@ -915,10 +911,15 @@ describe('init with the published target packages that are in no list', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(readProjectFile(schemaPath)).toBe(contribution.starterContract(authoring));
       expect(readProjectFile('prisma.config.ts')).toBe(
-        configFile(`./${schemaPath}`, contribution.configModule),
+        initConfigFile({
+          contribution,
+          input: { kind: 'starter', mode: authoring, path: `./${schemaPath}` },
+          owner: { packageName, unlisted: true },
+          output: undefined,
+        }),
       );
       expect(readProjectFile('src/prisma/db.ts')).toBe(contribution.databaseFile());
       expect(readProjectFile('.env')).toBe(contribution.envExample());

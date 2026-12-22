@@ -1,23 +1,24 @@
 {
-  "targetFamily": "mongo",
+  "formatVersion": 1,
   "target": "mongo",
+  "targetFamily": "mongo",
   "roots": {
     "User": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "User"
     },
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     },
     "Profile": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Profile"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "User": {
             "fields": {
@@ -26,22 +27,20 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "email": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
               "posts": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "Post"
                 },
                 "cardinality": "1:N",
@@ -52,7 +51,7 @@
               },
               "profile": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "Profile"
                 },
                 "cardinality": "1:1",
@@ -64,7 +63,7 @@
               },
               "written": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "Post"
                 },
                 "cardinality": "1:N",
@@ -93,30 +92,27 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "coauthorId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               }
             },
             "relations": {
               "author": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "User"
                 },
                 "cardinality": "N:1",
@@ -128,7 +124,7 @@
               },
               "coauthor": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "User"
                 },
                 "cardinality": "N:1",
@@ -161,22 +157,20 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "userId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
               "user": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "User"
                 },
                 "cardinality": "N:1",
@@ -203,15 +197,15 @@
       }
     }
   },
+  "requiredCapabilities": [],
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "1f9627f7b4b1f564e1a141ae9a59068771907656768dc33918bef27d9b5f99d9",
+    "storageHash": "76b158338401450a4eed4af31ad05fcaf5b5c7011bc8146ad012ddc85f06290d",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

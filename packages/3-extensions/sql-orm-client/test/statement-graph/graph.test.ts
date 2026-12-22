@@ -1,5 +1,5 @@
 import { TableSource } from '@internal/sql-relational-core/ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { CrossJoin } from '../../src/statement-graph/cross-join';
 import type { NodeId } from '../../src/statement-graph/edge';
@@ -346,7 +346,7 @@ describe('Graph', () => {
     ])('has its id refused by %s', (_, use) => {
       const { graph, find } = replaced();
 
-      expect(() => use(graph, find)).toThrow(InternalError);
+      expect(() => use(graph, find)).toThrow(InvariantError);
     });
   });
 

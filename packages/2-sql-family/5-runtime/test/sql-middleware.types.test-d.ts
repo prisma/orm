@@ -3,6 +3,7 @@ import type {
   ActivityEndedResult,
   CrossFamilyMiddleware,
 } from '@internal/framework-components/runtime';
+import type { SqlParamRefMutator } from '@internal/sql-relational-core/middleware';
 import { assertType, expectTypeOf, test } from 'vitest';
 import type { SqlMiddleware, SqlMiddlewareContext } from '../src/middleware/sql-middleware';
 
@@ -16,7 +17,9 @@ test('a cross-family middleware with only lifecycle events is a SQL middleware',
       }
     },
     async activityFinalized(_activity, result) {
-      expectTypeOf(result.outcome).toEqualTypeOf<'committed' | 'rolled-back' | 'unknown'>();
+      expectTypeOf(result.outcome).toEqualTypeOf<
+        'committed' | 'rolled-back' | 'unknown' | (string & {})
+      >();
     },
   };
 
@@ -52,6 +55,16 @@ test('intercept.onQuery returning statistics does not compile on a SQL middlewar
       async onQuery() {
         return { stats: { affectedRows: 1 } };
       },
+    },
+  };
+  void middleware;
+});
+
+test('beforeEncode always receives the param mutator', () => {
+  const middleware: SqlMiddleware = {
+    name: 'params',
+    beforeEncode(_plan, _ctx, params) {
+      expectTypeOf(params).toEqualTypeOf<SqlParamRefMutator<Record<string, unknown>>>();
     },
   };
   void middleware;

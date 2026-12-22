@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration list --json",
+  "type": "object",
+  "properties": {
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "migrations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "dirName": {
+                  "type": "string"
+                },
+                "migrationHash": {
+                  "type": "string"
+                },
+                "operationCount": {
+                  "type": "number"
+                },
+                "providedInvariants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "to": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "dirName",
+                "migrationHash",
+                "operationCount",
+                "providedInvariants",
+                "refs",
+                "to"
+              ]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["migrations", "spaceId"]
+      }
+    }
+  },
+  "required": ["spaces"]
+}

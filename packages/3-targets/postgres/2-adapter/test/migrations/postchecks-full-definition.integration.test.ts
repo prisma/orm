@@ -1,7 +1,7 @@
 /**
  * The runner skips an operation whose postchecks all hold before it runs. So a postcheck may hold only once the operation's full effect is in place. Each case below prepares a database holding an object with the operation's name but another definition, and asserts the postchecks do not all hold there; then it runs the operation on a database without that object and asserts they all hold.
  */
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { col, fn, primaryKey } from '@internal/sql-relational-core/contract-free';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
@@ -240,7 +240,7 @@ const cases: readonly PostcheckCase[] = [
     before: [ITEM],
     conflicting: ['alter table public.item add constraint item_price_check unique (price)'],
     operation: () =>
-      new AddCheckConstraintCall('public', 'item', 'item_price_check', 'price > 0').toOp(
+      new AddCheckConstraintCall('public', 'item', 'item_price_check', 'price > 0', undefined).toOp(
         controlAdapter,
       ),
   },

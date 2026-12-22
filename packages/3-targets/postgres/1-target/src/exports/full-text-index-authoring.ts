@@ -3,7 +3,6 @@ export {
   FULL_TEXT_INDEX_TYPE,
   type FullTextColumnCodecs,
   type FullTextIndexCandidate,
-  type FullTextIndexDefinition,
   type FullTextIndexProblem,
   fullTextIndexProblems,
 } from '../core/full-text-index-definition';

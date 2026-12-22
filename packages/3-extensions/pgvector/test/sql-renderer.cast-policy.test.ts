@@ -1,5 +1,5 @@
 import type { PostgresContract } from '@internal/adapter-postgres/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   BinaryExpr,
   ColumnRef,
@@ -21,11 +21,12 @@ describe('pgvector cast policy', () => {
     const adapter = createComposedPostgresAdapter({ extensions: [pgvectorRuntime] });
 
     const vectorContract = new SqlContractSerializer().deserializeContract({
+      formatVersion: 1,
       target: 'postgres',
       targetFamily: 'sql',
       profileHash: 'vector-cast-policy',
       roots: {},
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
       storage: {

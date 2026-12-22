@@ -1,5 +1,7 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import stringWidth from 'string-width';
+import type { MigrationLogOutput } from '../../orm/output/migration';
+import { migrationEndsOf } from '../../orm/output/shapes';
 import type { GlyphMode } from '../glyph-mode';
 import {
   abbreviateContractHash,
@@ -14,16 +16,6 @@ export interface RenderMigrationLogTableOptions {
   readonly utc?: boolean;
   readonly styler?: MigrationListStyler;
   readonly glyphMode?: GlyphMode;
-}
-
-export interface SerializedLedgerEntryRecord {
-  readonly space: string;
-  readonly name: string;
-  readonly hash: string;
-  readonly fromContract: string | null;
-  readonly toContract: string;
-  readonly appliedAt: string;
-  readonly operationCount: number;
 }
 
 const HEADING_APPLIED_AT = 'Applied at';
@@ -190,13 +182,15 @@ export function renderMigrationLogTable(
 
 export function serializeLedgerEntriesForJson(
   entries: readonly LedgerEntryRecord[],
-): SerializedLedgerEntryRecord[] {
+): MigrationLogOutput['records'] {
   return sortLedgerEntries(entries).map((entry) => ({
-    space: entry.space,
-    name: entry.migrationName,
-    hash: entry.migrationHash,
-    fromContract: entry.from,
-    toContract: entry.to,
+    spaceId: entry.space,
+    ...migrationEndsOf({
+      dirName: entry.migrationName,
+      migrationHash: entry.migrationHash,
+      from: entry.from,
+      to: entry.to,
+    }),
     appliedAt: formatLedgerAppliedAt(entry.appliedAt, 'iso'),
     operationCount: entry.operationCount,
   }));

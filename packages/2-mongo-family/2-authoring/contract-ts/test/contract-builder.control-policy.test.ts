@@ -1,6 +1,5 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import { effectiveControlPolicy } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { effectiveControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   createMongoContractSchema,
   type MongoCollection,

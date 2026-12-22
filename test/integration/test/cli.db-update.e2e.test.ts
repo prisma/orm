@@ -111,25 +111,18 @@ withTempDir(({ createTempDir }) => {
           const payload = run.document as Record<string, unknown>;
 
           expect(payload).toMatchObject({
-            ok: true,
             mode: 'plan',
-            plan: {
-              targetId: expect.any(String),
-              destination: { storageHash: expect.any(String) },
-              operations: expect.any(Array),
-              preview: { statements: expect.any(Array) },
-            },
+            target: { familyId: 'sql', id: 'postgres' },
+            to: expect.any(String),
+            operations: expect.any(Array),
+            preview: { statements: expect.any(Array) },
           });
 
           const previewStatements = (
             payload as {
-              plan: {
-                preview: {
-                  statements: ReadonlyArray<{ language: string; text: string }>;
-                };
-              };
+              preview: { statements: ReadonlyArray<{ language: string; body: string }> };
             }
-          ).plan.preview.statements;
+          ).preview.statements;
           const sqlStatements = previewStatements.filter((s) => s.language === 'sql');
           expect(sqlStatements.length).toBeGreaterThan(0);
         });
@@ -223,7 +216,7 @@ withTempDir(({ createTempDir }) => {
 
     // Scenario 3: Apply the update
     it(
-      'applies contract changes and writes marker',
+      'applies contract changes and writes signature',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup, configPath } = await setupDbUpdateFixture(
@@ -239,8 +232,8 @@ withTempDir(({ createTempDir }) => {
           const applyOutput = stripAnsi(apply.stderr);
 
           expect(applyOutput).toContain('Applied');
-          // The per-space tree ends on the marker the space was signed with.
-          expect(applyOutput).toMatch(/marker /);
+          // The per-space tree ends on the contract the space was signed with.
+          expect(applyOutput).toMatch(/signed with contract /);
 
           // Verify slug column exists in database
           await withClient(connectionString, async (client) => {
@@ -487,21 +480,14 @@ withTempDir(({ createTempDir }) => {
           const payload = run.document as Record<string, unknown>;
 
           expect(payload).toMatchObject({
-            ok: true,
             mode: 'plan',
-            plan: {
-              targetId: expect.any(String),
-              destination: { storageHash: expect.any(String) },
-              operations: expect.any(Array),
-            },
-            summary: expect.any(String),
-            timings: {
-              total: expect.any(Number),
-            },
+            target: { familyId: 'sql', id: 'postgres' },
+            to: expect.any(String),
+            operations: expect.any(Array),
           });
           expect(payload).not.toHaveProperty('origin');
 
-          const operations = (payload as { plan: { operations: unknown[] } }).plan.operations;
+          const operations = (payload as { operations: unknown[] }).operations;
           expect(operations.length).toBeGreaterThan(0);
         });
       },

@@ -2,7 +2,7 @@
  * Brownfield Adoption (Journeys F + G)
  *
  * F — Adopt Prisma on an existing database: infer a PSL contract from the live
- *     schema, emit from that inferred PSL, verify --schema-only, sign the marker,
+ *     schema, emit from that inferred PSL, verify --schema-only, sign the database,
  *     then evolve via db update.
  *
  * G — Brownfield with schema mismatch: emit a PSL contract that doesn't match the
@@ -17,6 +17,7 @@ import { withTempDir } from '../utils/cli-test-helpers';
 import {
   engineDiagnosticCodes,
   engineDocument,
+  engineError,
   type JourneyContext,
   runContractEmit,
   runContractInfer,
@@ -78,7 +79,9 @@ withTempDir(({ createTempDir }) => {
 
         const signJson = await runDbSign(ctx, ['--json']);
         expect(signJson.exitCode, 'F.08: db sign json').toBe(0);
-        expect(engineDocument(signJson), 'F.08: json ok').toMatchObject({ ok: true });
+        expect(engineDocument(signJson), 'F.08: the app space is signed').toMatchObject({
+          spaces: [{ spaceId: 'app', outcome: 'unchanged' }],
+        });
       },
       timeouts.spinUpPpgDev,
     );
@@ -112,25 +115,28 @@ withTempDir(({ createTempDir }) => {
         );
 
         const signFail = await runDbSign(ctx);
-        expect(signFail.exitCode, 'G.04: db sign refuses to sign').toBe(4);
+        expect(signFail.exitCode, 'G.04: db sign refuses to sign').toBe(2);
 
         const signJsonFail = await runDbSign(ctx, ['--json']);
-        expect(signJsonFail.exitCode, 'G.05: db sign json refuses to sign').toBe(4);
-        expect(engineDiagnosticCodes(signJsonFail), 'G.05: the refusal is the finding').toEqual([
-          'CONTRACT.SCHEMA_VERIFICATION_FAILED',
-        ]);
+        expect(signJsonFail.exitCode, 'G.05: db sign json refuses to sign').toBe(2);
         expect(
-          engineDocument(signJsonFail),
+          signJsonFail.envelope?.diagnostics.map(({ code }) => code),
+          'G.05: the refusal is the finding',
+        ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED']);
+        expect(
+          engineError(signJsonFail),
           'G.05: the app space is reported with its verify result',
         ).toMatchObject({
-          ok: false,
-          spaces: [
-            {
-              space: 'app',
-              status: 'failed',
-              schema: { ok: false, code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED' },
-            },
-          ],
+          code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+          meta: {
+            spaces: [
+              {
+                spaceId: 'app',
+                outcome: 'failed',
+                issues: expect.arrayContaining([expect.anything()]),
+              },
+            ],
+          },
         });
 
         swapPslContract(ctx, 'contract-base');

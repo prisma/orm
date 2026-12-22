@@ -1,7 +1,7 @@
 {
   "name": "@internal/driver-sqlite",
   "private": true,
-  "version": "8.0.0-rc.24",
+  "version": "8.0.0-rc.29",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -15,21 +15,21 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.24",
-    "@internal/errors": "workspace:8.0.0-rc.24",
-    "@internal/framework-components": "workspace:8.0.0-rc.24",
-    "@internal/sql-contract": "workspace:8.0.0-rc.24",
-    "@internal/sql-errors": "workspace:8.0.0-rc.24",
-    "@internal/sql-operations": "workspace:8.0.0-rc.24",
-    "@internal/sql-relational-core": "workspace:8.0.0-rc.24",
-    "@internal/target-sqlite": "workspace:8.0.0-rc.24",
-    "@internal/utils": "workspace:8.0.0-rc.24",
+    "@internal/contract": "workspace:8.0.0-rc.29",
+    "@internal/errors": "workspace:8.0.0-rc.29",
+    "@internal/framework-components": "workspace:8.0.0-rc.29",
+    "@internal/sql-contract": "workspace:8.0.0-rc.29",
+    "@internal/sql-errors": "workspace:8.0.0-rc.29",
+    "@internal/sql-operations": "workspace:8.0.0-rc.29",
+    "@internal/sql-relational-core": "workspace:8.0.0-rc.29",
+    "@internal/target-sqlite": "workspace:8.0.0-rc.29",
+    "@internal/utils": "workspace:8.0.0-rc.29",
     "pathe": "^2.0.3"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.24",
-    "@repo/tsconfig": "workspace:8.0.0-rc.24",
-    "@repo/tsdown": "workspace:8.0.0-rc.24",
+    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsdown": "workspace:8.0.0-rc.29",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -47,6 +47,7 @@
     "src"
   ],
   "exports": {
+    "./capabilities": "./dist/capabilities.mjs",
     "./control": "./dist/control.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./package.json": "./package.json"

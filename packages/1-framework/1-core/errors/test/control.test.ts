@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { NextAction } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
@@ -15,15 +15,14 @@ import {
   errorDatabaseConnectionRequired,
   errorDriverRequired,
   errorEnumCodecNotInPackStack,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
-  errorJsonFormatNotSupported,
   errorMigrationCliConfigNotFound,
   errorMigrationCliInvalidConfigArg,
   errorMigrationCliUnknownFlag,
   errorMigrationPlanningFailed,
   errorOutputFormatMutex,
+  errorPrismaContractSpaceBehind,
   errorQueryRunnerFactoryRequired,
   errorTargetMigrationNotSupported,
   errorUnexpected,
@@ -309,17 +308,6 @@ describe('Config Errors', () => {
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorFamilyReadMarkerSqlRequired creates correct error', () => {
-    const error = errorFamilyReadMarkerSqlRequired();
-    expect(error.code).toBe('CONFIG.FAMILY_READ_MARKER_REQUIRED');
-    expect(error.message).toBe('Family readMarker() is required');
-  });
-
-  it('errorFamilyReadMarkerSqlRequired with custom why', () => {
-    const error = errorFamilyReadMarkerSqlRequired({ why: 'Custom reason' });
-    expect(error.why).toBe('Custom reason');
-  });
-
   it('errorDriverRequired creates correct error', () => {
     const error = errorDriverRequired();
     expect(error.code).toBe('CONFIG.DRIVER_REQUIRED');
@@ -356,7 +344,7 @@ describe('Config Errors', () => {
     const error = errorMigrationPlanningFailed({
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary: 'Cannot rename',
           location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'users' },
           refusedStatement,
@@ -365,7 +353,7 @@ describe('Config Errors', () => {
     });
     expect(error.meta?.['conflicts']).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot rename',
         location: { entityKind: 'table', entityName: 'users' },
         refusedStatement: {
@@ -381,10 +369,10 @@ describe('Config Errors', () => {
   it('errorMigrationPlanningFailed keeps the namespace of a location in a named namespace', () => {
     const location = { namespaceId: 'auth', entityKind: 'table', entityName: 'users' };
     const error = errorMigrationPlanningFailed({
-      conflicts: [{ kind: 'statementRefused', summary: 'Cannot rename', location }],
+      conflicts: [{ kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Cannot rename', location }],
     });
     expect(error.meta?.['conflicts']).toEqual([
-      { kind: 'statementRefused', summary: 'Cannot rename', location },
+      { kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Cannot rename', location },
     ]);
   });
 
@@ -409,22 +397,6 @@ describe('Config Errors', () => {
   it('errorTargetMigrationNotSupported with custom why', () => {
     const error = errorTargetMigrationNotSupported({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
-  });
-
-  it('errorJsonFormatNotSupported creates correct error', () => {
-    const error = errorJsonFormatNotSupported({
-      command: 'db verify',
-      format: 'unknown',
-      supportedFormats: ['compact', 'detailed'],
-    });
-    expect(error.code).toBe('CLI.JSON_FORMAT_UNSUPPORTED');
-    expect(error.message).toBe('Unsupported JSON format');
-    expect(error.why).toContain('db verify');
-    expect(error.why).toContain('unknown');
-    expect(error.fix).toContain('compact or detailed');
-    expect(error.meta?.['command']).toBe('db verify');
-    expect(error.meta?.['format']).toBe('unknown');
-    expect(error.meta?.['supportedFormats']).toEqual(['compact', 'detailed']);
   });
 
   it('errorContractMissingExtensions with single pack', () => {
@@ -495,7 +467,7 @@ describe('Config Errors', () => {
     const error = errorConfigVersionMarkerMissing('/project/prisma.config.ts');
     expect(error.code).toBe('CONFIG.VERSION_MARKER_MISSING');
     expect(error.message).toBe('Config is not a definePrismaConfig result');
-    expect(error.fix).toContain('definePrismaConfig');
+    expect(error.fix).toContain("definePrismaConfig from 'prisma/config'");
     expect(error.where?.path).toBe('/project/prisma.config.ts');
     expect(error.docsUrl).toBe(docsUrlFor('CONFIG.VERSION_MARKER_MISSING'));
   });
@@ -640,5 +612,50 @@ describe('Generic Error', () => {
   it('errorUnexpected without cause leaves no own cause property', () => {
     const error = errorUnexpected('Unexpected error occurred');
     expect(Object.hasOwn(error, 'cause')).toBe(false);
+  });
+});
+
+describe('errorPrismaContractSpaceBehind', () => {
+  it('says the records are not up to date, keeps the explanation it is given, and names the command for each way a project changes its database', () => {
+    const error = errorPrismaContractSpaceBehind({
+      why: 'The row records an earlier contract.',
+      meta: { spaceId: '_prisma' },
+    });
+
+    expect({
+      code: error.code,
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      nextActions: error.nextActions,
+      meta: error.meta,
+    }).toEqual({
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      message:
+        'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
+      why: 'The row records an earlier contract.',
+      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that applies migrations',
+          command: '{bin} db migrate',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that changes its database with db update',
+          command: '{bin} db update',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that only signs its database',
+          command: '{bin} db sign',
+        },
+      ],
+      meta: { spaceId: '_prisma' },
+    });
   });
 });

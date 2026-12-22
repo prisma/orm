@@ -39,7 +39,7 @@ describe('ports/engines/writes/top_level_mutations/delete_many', () => {
           .include('children', (children) =>
             children.select('name').orderBy((child) => child.name.asc()),
           )
-          .update({
+          .updateFirst({
             children: (children) => [
               children.where((child) => child.name.like('%Daughter%')).deleteAll(),
               children.where((child) => child.name.like('%Son%')).deleteAll(),

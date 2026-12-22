@@ -3,11 +3,8 @@
  *
  * Drives the middleware's `beforeEncode` and `activityEnded` hooks directly with a hand-built execution plan, statement activity and context — no database required. The plan's `ast` and `meta` come from a real DSL build so the shapes match what the runtime hands to middleware.
  */
-import type {
-  SqlMiddlewareContext,
-  StatementActivity,
-  StatementEnded,
-} from '@prisma/orm-postgres/family-runtime';
+import type { StatementActivity, StatementEnded } from '@prisma/orm-postgres/components/runtime';
+import type { SqlMiddlewareContext } from '@prisma/orm-postgres/family-runtime';
 import { describe, expect, it } from 'vitest';
 import { db } from '../src/prisma/db';
 import { slowQueryWarning } from '../src/prisma/slow-query-warning';
@@ -74,7 +71,12 @@ async function runStatement(
   warnEvents: unknown[],
 ): Promise<void> {
   const ctx = makeContext(warnEvents);
-  await middleware.beforeEncode?.(makeExecutionPlan(), ctx);
+  const noParams: Parameters<NonNullable<typeof middleware.beforeEncode>>[2] = {
+    entries: () => [].values(),
+    replaceValue: () => {},
+    replaceValues: () => {},
+  };
+  await middleware.beforeEncode?.(makeExecutionPlan(), ctx, noParams);
   await middleware.activityEnded?.(makeActivity(), makeResult(latencyMs), ctx);
 }
 

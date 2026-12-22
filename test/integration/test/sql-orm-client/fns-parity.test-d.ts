@@ -1,4 +1,3 @@
-import type { QueryOperationTypes as ParadeDbOperations } from '@internal/extension-paradedb/operation-types';
 import type { QueryOperationTypes as PgvectorOperations } from '@internal/extension-pgvector/operation-types';
 import type { QueryOperationTypes as PostgisOperations } from '@internal/extension-postgis/operation-types';
 import type { ExtractCodecTypes, QueryOperationTypesBase } from '@internal/sql-contract/types';
@@ -6,6 +5,7 @@ import type { Orderable, OrmFunctionsOf } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
+import type { FixtureQueryOperationTypes as FixtureOperations } from '../pack-fixture/pack';
 import type { Contract } from '../sql-builder/fixtures/generated/contract';
 
 type CT = ExtractCodecTypes<Contract>;
@@ -15,11 +15,34 @@ type Equal<A, B> =
 
 /** The operations whose ORM function does not keep the SQL query builder's signatures. */
 type Mismatches<OT extends QueryOperationTypesBase> = {
-  [K in keyof OT]: OrmFunctionsOf<CT, OT>[K] extends OT[K]['impl']
-    ? Equal<Parameters<OrmFunctionsOf<CT, OT>[K]>, Parameters<OT[K]['impl']>> extends true
+  [K in keyof OT]: OrmFunction<OT, K> extends OT[K]['impl']
+    ? Equal<Parameters<OrmFunction<OT, K>>, Parameters<OT[K]['impl']>> extends true
       ? never
       : K
     : K;
+}[keyof OT];
+
+type OrmFunction<OT extends QueryOperationTypesBase, K> = K extends keyof OrmFunctionsOf<CT, OT>
+  ? OrmFunctionsOf<CT, OT>[K]
+  : never;
+
+type NullableOf<Result> = Result extends { readonly returnType: { readonly nullable: infer N } }
+  ? N
+  : never;
+
+/** The nullability of an operation's first and last overload. */
+type FirstAndLast<Impl> = Impl extends {
+  (...args: infer _1): infer First;
+  (...args: infer _2): infer _Second;
+  (...args: infer _3): infer _Third;
+  (...args: infer _4): infer Last;
+}
+  ? [NullableOf<First>, NullableOf<Last>]
+  : never;
+
+/** The operations without a first overload that is never null and a last one that can be. */
+type WithoutBothOverloads<OT extends QueryOperationTypesBase> = {
+  [K in keyof OT]: Equal<FirstAndLast<OT[K]['impl']>, [false, true]> extends true ? never : K;
 }[keyof OT];
 
 type Text = Expression<{ codecId: 'pg/text@1'; nullable: false }>;
@@ -85,12 +108,12 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     expectTypeOf<Mismatches<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
   });
 
-  test('for ParadeDB', () => {
-    expectTypeOf<Mismatches<ParadeDbOperations<CT>>>().toEqualTypeOf<never>();
-  });
-
   test('for PostGIS', () => {
     expectTypeOf<Mismatches<PostgisOperations<CT>>>().toEqualTypeOf<never>();
+  });
+
+  test('for the test-only pack', () => {
+    expectTypeOf<Mismatches<FixtureOperations<CT>>>().toEqualTypeOf<never>();
   });
 
   test('for an operation with one to four overloads', () => {
@@ -115,8 +138,8 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
 
   test('and keep the methods of a result', () => {
     expectTypeOf<
-      ReturnType<OrmFunctionsOf<CT, ParadeDbOperations<CT>>['paradeDbProximity']>
-    >().toHaveProperty('within');
+      ReturnType<OrmFunctionsOf<CT, FixtureOperations<CT>>['fixtureChain']>
+    >().toHaveProperty('and');
   });
 
   test('except the type parameters of a generic operation, which take their constraints', () => {
@@ -125,4 +148,51 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
       [first: string, second: string]
     >();
   });
+});
+
+test("a result in the ORM's fns is nullable when an operand is, and a PostGIS distance always is", () => {
+  type Operand<CodecId extends string, N extends boolean> = Expression<{
+    codecId: CodecId;
+    nullable: N;
+  }>;
+  const vectors = null as unknown as OrmFunctionsOf<CT, PgvectorOperations<CT>>;
+  const texts = null as unknown as OrmFunctionsOf<CT, PostgresOperations<CT>>;
+  const geometries = null as unknown as OrmFunctionsOf<CT, PostgisOperations<CT>>;
+  const vector = null as unknown as Operand<'pg/vector@1', false>;
+  const nullableVector = null as unknown as Operand<'pg/vector@1', true>;
+  const text = null as unknown as Operand<'pg/text@1', false>;
+  const nullableText = null as unknown as Operand<'pg/text@1', true>;
+  const geometry = null as unknown as Operand<'pg/geometry@1', false>;
+  const nullableGeometry = null as unknown as Operand<'pg/geometry@1', true>;
+
+  expectTypeOf(vectors.cosineDistance(vector, vector).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(
+    vectors.cosineDistance(nullableVector, vector).returnType.nullable,
+  ).toEqualTypeOf<true>();
+  expectTypeOf(vectors.cosineDistance(vector, null).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(texts.ilike(text, '%a%').returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(texts.ilike(nullableText, '%a%').returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(geometries.area(geometry).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(geometries.area(nullableGeometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(geometries.contains(geometry, geometry).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(geometries.distance(geometry, geometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(
+    geometries.distanceSphere(geometry, geometry).returnType.nullable,
+  ).toEqualTypeOf<true>();
+  expectTypeOf(
+    geometries.distanceMeters(geometry, geometry).returnType.nullable,
+  ).toEqualTypeOf<true>();
+});
+
+test('every operation has an overload that is never null and one that can be, but for those listed', () => {
+  expectTypeOf<WithoutBothOverloads<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
+  expectTypeOf<WithoutBothOverloads<PostgisOperations<CT>>>().toEqualTypeOf<
+    'distance' | 'distanceSphere' | 'distanceMeters'
+  >();
+  expectTypeOf<
+    Exclude<
+      WithoutBothOverloads<PostgresOperations<CT>>,
+      'add' | 'subtract' | 'multiply' | 'divide'
+    >
+  >().toEqualTypeOf<'websearchToTsquery' | 'toTsquery' | 'plaintoTsquery' | 'phrasetoTsquery'>();
 });

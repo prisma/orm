@@ -1,17 +1,17 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -99,7 +99,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "posts": {
@@ -148,14 +148,14 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "46b55670c51d3a4e85d0f979b35da09a5e6aad0924b005261cfdebfc938e0141"
+    "storageHash": "6e2ee4e7fde9809b2a7b5481acf75be59f5d5e872a38656ada558d3c7853a2f7"
   },
   "execution": {
-    "executionHash": "a68d361f8d7acf657ab4ec6c801d9ecae3c3881eb3886dcd406eb5030dcfa34e",
+    "executionHash": "845a192e37aac0f76f7fe8ad0041b3b8eb48f2ddcc996bf5da57290b64ef9660",
     "mutations": {
       "defaults": [
         {
@@ -166,7 +166,7 @@
           "ref": {
             "entry": "posts",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -177,7 +177,7 @@
           "ref": {
             "entry": "posts",
             "field": "seenAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -188,7 +188,7 @@
           "ref": {
             "entry": "posts",
             "field": "touchedAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -203,13 +203,13 @@
           "ref": {
             "entry": "posts",
             "field": "updated_at",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

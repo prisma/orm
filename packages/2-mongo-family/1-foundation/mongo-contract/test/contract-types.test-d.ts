@@ -26,13 +26,13 @@ type ContractWithEnum = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'enum-test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly enum: { readonly Role: RoleEnum };
           readonly models: {
             readonly Account: {
@@ -49,7 +49,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
                   readonly valueSet: {
                     readonly plane: 'domain';
                     readonly entityKind: 'enum';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityName: 'Role';
                   };
                 };
@@ -60,7 +60,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
                   readonly valueSet: {
                     readonly plane: 'domain';
                     readonly entityKind: 'enum';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityName: 'Role';
                   };
                 };
@@ -71,7 +71,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
                   readonly valueSet: {
                     readonly plane: 'domain';
                     readonly entityKind: 'enum';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityName: 'Role';
                   };
                 };
@@ -82,7 +82,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
                   readonly valueSet: {
                     readonly plane: 'domain';
                     readonly entityKind: 'enum';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityName: 'Role';
                   };
                 };
@@ -97,8 +97,8 @@ type ContractWithEnum = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: Record<string, never> };
         };
@@ -112,7 +112,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
       readonly 'mongo/string@1': { readonly input: string; readonly output: string };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly Account: {
           readonly _id: string;
           readonly role: 'user' | 'admin';
@@ -123,7 +123,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
       };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly Account: {
           readonly _id: string;
           readonly role: 'user' | 'admin';
@@ -180,13 +180,13 @@ type ContractWithVO = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: { readonly users: CrossReference & { readonly model: 'User' } };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly User: {
               readonly fields: {
@@ -201,7 +201,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Address';
                   };
@@ -212,7 +212,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Address';
                   };
@@ -222,7 +222,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Address';
                   };
@@ -238,8 +238,8 @@ type ContractWithVO = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: {
             readonly collection: { readonly users: MongoCollection };
@@ -273,7 +273,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
   MongoTypeMaps<
     TestCodecTypes,
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly User: {
           readonly _id: string;
           readonly homeAddress: { street: string; city: string; zip: string | null };
@@ -283,7 +283,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
       };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly User: {
           readonly _id: string;
           readonly homeAddress: { street: string; city: string; zip: string | null };
@@ -334,7 +334,7 @@ test('ExtractMongoFieldOutputTypes extracts fieldOutputTypes from contract', () 
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: readonly never[];
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -361,7 +361,7 @@ test('ExtractMongoFieldInputTypes extracts fieldInputTypes from contract', () =>
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: readonly never[];
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -383,7 +383,7 @@ test('ExtractMongoFieldInputTypes extracts fieldInputTypes from contract', () =>
 
 // The emitter nests `FieldOutputTypes`/`FieldInputTypes` by namespace id; Mongo
 // is structurally single-namespace, so its refined per-model map lives under
-// `__unbound__`. A refined (e.g. parameterized) field type carried in the map
+// `unbound`. A refined (e.g. parameterized) field type carried in the map
 // must survive resolution verbatim.
 type RefinedAge = number & { readonly __unit: 'years' };
 
@@ -393,7 +393,7 @@ type MinimalContractWithFieldTypes<TFieldTypes extends Record<string, Record<str
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: readonly never[];
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -411,7 +411,7 @@ type MinimalContractWithFieldTypes<TFieldTypes extends Record<string, Record<str
     MongoTypeMaps<TestCodecTypes, TFieldTypes, TFieldTypes>
   >;
 
-type NestedFieldTypes = { readonly __unbound__: { readonly User: { readonly age: RefinedAge } } };
+type NestedFieldTypes = { readonly unbound: { readonly User: { readonly age: RefinedAge } } };
 
 test('MongoUnboundFieldOutputTypes reads the per-model map under the unbound namespace', () => {
   type Resolved = MongoUnboundFieldOutputTypes<MinimalContractWithFieldTypes<NestedFieldTypes>>;
@@ -508,13 +508,13 @@ type BigContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'stress'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly enum: { readonly Status: BigModelEnum };
           readonly models: {
             readonly BigModel: {
@@ -522,37 +522,37 @@ type BigContract = MongoContractWithTypeMaps<
               readonly storage: { readonly collection: 'big' };
               readonly fields: {
                 readonly f01: ScalarField<'mongo/objectId@1'>;
-                readonly f02: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f03: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f04: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f05: ManyEnumField<'mongo/string@1', '__unbound__', 'Status', true>;
+                readonly f02: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f03: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f04: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f05: ManyEnumField<'mongo/string@1', 'unbound', 'Status', true>;
                 readonly f06: ScalarField<'mongo/string@1'>;
                 readonly f07: ScalarField<'mongo/string@1', true>;
-                readonly f08: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f09: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f10: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
+                readonly f08: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f09: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f10: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
                 readonly f11: ScalarField<'mongo/objectId@1'>;
-                readonly f12: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f13: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f14: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f15: ManyEnumField<'mongo/string@1', '__unbound__', 'Status', true>;
+                readonly f12: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f13: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f14: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f15: ManyEnumField<'mongo/string@1', 'unbound', 'Status', true>;
                 readonly f16: ScalarField<'mongo/string@1'>;
                 readonly f17: ScalarField<'mongo/string@1', true>;
-                readonly f18: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f19: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f20: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
+                readonly f18: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f19: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f20: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
                 readonly f21: ScalarField<'mongo/objectId@1'>;
-                readonly f22: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f23: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f24: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f25: ManyEnumField<'mongo/string@1', '__unbound__', 'Status', true>;
+                readonly f22: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f23: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f24: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f25: ManyEnumField<'mongo/string@1', 'unbound', 'Status', true>;
                 readonly f26: ScalarField<'mongo/string@1'>;
                 readonly f27: ScalarField<'mongo/string@1', true>;
-                readonly f28: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
-                readonly f29: EnumField<'mongo/string@1', '__unbound__', 'Status', true>;
-                readonly f30: ManyEnumField<'mongo/string@1', '__unbound__', 'Status'>;
+                readonly f28: EnumField<'mongo/string@1', 'unbound', 'Status'>;
+                readonly f29: EnumField<'mongo/string@1', 'unbound', 'Status', true>;
+                readonly f30: ManyEnumField<'mongo/string@1', 'unbound', 'Status'>;
                 readonly f31: ScalarField<'mongo/string@1'>;
-                readonly f32: EnumField<'mongo/string@1', '__unbound__', 'Status'>;
+                readonly f32: EnumField<'mongo/string@1', 'unbound', 'Status'>;
               };
             };
           };
@@ -562,8 +562,8 @@ type BigContract = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: Record<string, never> };
         };
@@ -577,7 +577,7 @@ type BigContract = MongoContractWithTypeMaps<
       readonly 'mongo/string@1': { readonly input: string; readonly output: string };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly BigModel: {
           readonly f01: string;
           readonly f02: 'a' | 'b' | 'c';
@@ -615,7 +615,7 @@ type BigContract = MongoContractWithTypeMaps<
       };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly BigModel: {
           readonly f01: string;
           readonly f02: 'a' | 'b' | 'c';
@@ -676,13 +676,13 @@ type ContractNoMap = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'no-map'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Item: {
               readonly relations: Record<string, never>;
@@ -705,8 +705,8 @@ type ContractNoMap = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: Record<string, never> };
         };
@@ -717,7 +717,7 @@ type ContractNoMap = MongoContractWithTypeMaps<
   MongoTypeMaps<
     FallbackCodecTypes,
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly Item: {
           readonly _id: string;
           readonly name: string;
@@ -727,7 +727,7 @@ type ContractNoMap = MongoContractWithTypeMaps<
       };
     },
     {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly Item: {
           readonly _id: string;
           readonly name: string;

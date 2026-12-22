@@ -10,7 +10,8 @@ const recorded = vi.hoisted(() => ({
   disposals: [] as unknown[],
 }));
 
-vi.mock('pg', () => {
+vi.mock('pg', async () => {
+  const { EventEmitter } = await import('node:events');
   function recordingQuery(connection: number) {
     return vi.fn(async (request: string | { readonly text: string }) => {
       recorded.statements.push({
@@ -22,14 +23,18 @@ vi.mock('pg', () => {
       return { rows: [], rowCount: 0 };
     });
   }
-  class Pool {
-    on = vi.fn().mockReturnThis();
-    connect = vi.fn(async () => ({
-      query: recordingQuery(++recorded.connections),
-      release: vi.fn((reason?: unknown) => recorded.disposals.push(reason)),
-      on: vi.fn(),
-      off: vi.fn(),
-    }));
+  /** Opens a client on each checkout and, as pg-pool does, emits `connect` for it. */
+  class Pool extends EventEmitter {
+    connect = vi.fn(async () => {
+      const client = {
+        query: recordingQuery(++recorded.connections),
+        release: vi.fn((reason?: unknown) => recorded.disposals.push(reason)),
+        on: vi.fn(),
+        off: vi.fn(),
+      };
+      this.emit('connect', client);
+      return client;
+    });
     end = vi.fn().mockResolvedValue(undefined);
     totalCount = 0;
     idleCount = 0;
@@ -47,12 +52,13 @@ vi.mock('pg', () => {
   return { Pool, Client };
 });
 
+import { defineContract, postgres18 } from '../src/exports/contract-builder';
 import postgres, {
   type PostgresTransactionContext,
   type PostgresTransactionOptions,
 } from '../src/exports/runtime';
 import postgresServerless from '../src/exports/serverless';
-import { contractFromJson } from '../src/exports/static';
+import postgresStatic, { contractFromJson } from '../src/exports/static';
 
 class PostCollection extends Collection<Contract, 'Post'> {
   titled(title: string) {
@@ -117,7 +123,12 @@ afterEach(() => {
 
 describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (transport) => {
   async function client(transactionOptions?: PostgresTransactionOptions) {
-    const options = { contract, verifyMarker: false as const, collections, transactionOptions };
+    const options = {
+      contract,
+      verifyContractSignature: false as const,
+      collections,
+      transactionOptions,
+    };
     return transport === 'pooled'
       ? postgres({ ...options, url })
       : postgresServerless(options).connect({ url });
@@ -288,7 +299,7 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
 
 describe('a postgres transaction', () => {
   it('offers sql, raw, prepare and orm, and runs every statement inside the transaction', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     await db.transaction(useEveryMember);
     await db.close();
@@ -297,7 +308,7 @@ describe('a postgres transaction', () => {
   });
 
   it("offers the client's toSql, sql and raw", async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     const members = await db.transaction(async (tx) => ({
       toSql: tx.toSql,
@@ -312,7 +323,7 @@ describe('a postgres transaction', () => {
   });
 
   it('runs a statement prepared on the client inside the transaction it is given', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const byId = await db.prepare({ id: 'pg/int4@1' }, (params) =>
       db.sql.public.posts
         .select('id')
@@ -329,7 +340,7 @@ describe('a postgres transaction', () => {
   });
 
   it('runs a prepared ORM read inside the transaction it is given', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const ids = await db.prepare({}, () => db.orm.public.Post.select('id').prepared.all());
 
     await db.transaction(async (tx) => ids.query(tx, {}));
@@ -341,7 +352,7 @@ describe('a postgres transaction', () => {
   });
 
   it('refuses a prepared statement run on the transaction after it ends', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const byId = await db.prepare({ id: 'pg/int4@1' }, (params) =>
       db.sql.public.posts
         .select('id')
@@ -358,12 +369,93 @@ describe('a postgres transaction', () => {
 
 describe('a transaction on a serverless connection', () => {
   it('offers sql, raw, prepare and orm, and runs every statement inside the transaction', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;
 
     await db.transaction(useEveryMember);
 
     expect(recorded.statements).toEqual(onOneConnection(everyStatementInTheTransaction));
+  });
+});
+
+describe('fragment', () => {
+  it('is one function on every client, connection and transaction, and on the static entry', async () => {
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
+    await using connection = await serverless.connect({ url });
+    const inTransactions = await db.transaction(async (tx) => [
+      tx.fragment,
+      await tx.transaction(async (nested) => nested.fragment),
+    ]);
+    const onConnectionTransaction = await connection.transaction(async (tx) => tx.fragment);
+
+    const others = [
+      serverless.fragment,
+      connection.fragment,
+      onConnectionTransaction,
+      postgresStatic({ contract }).fragment,
+      ...inTransactions,
+    ];
+    expect(typeof db.fragment).toBe('function');
+    expect(others.filter((fragment) => fragment !== db.fragment)).toEqual([]);
+    expect(Reflect.get(db.orm, 'fragment')).toBeUndefined();
+    await db.close();
+  });
+
+  it('applies a fragment made on the client to a collection inside a transaction', async () => {
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
+    const titled = db.fragment({ title: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
+      rows.where((r) => r.title.eq('Hello')),
+    );
+    recorded.statements.length = 0;
+
+    await db.transaction((tx) => tx.orm.public.Post.with(titled).all());
+
+    expect(recorded.statements.map(({ text }) => text)).toEqual(['BEGIN', selectTitled, 'COMMIT']);
+    await db.close();
+  });
+});
+
+describe('transaction() for a contract that does not list interactive transactions', () => {
+  const withoutInteractiveTransactions = defineContract({ requiredCapabilities: postgres18 });
+  const refusal = {
+    code: 'ORM.CAPABILITY_MISSING',
+    meta: { capability: 'conn.interactiveTransactions', method: 'transaction' },
+  };
+
+  it('is refused on the client, before it begins one', async () => {
+    const db = postgres({
+      contract: withoutInteractiveTransactions,
+      url,
+      verifyContractSignature: false,
+    });
+    recorded.statements.length = 0;
+
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
+    await expect(db.transaction(async () => 1)).rejects.toMatchObject(refusal);
+    expect(recorded.statements).toEqual([]);
+    await db.close();
+  });
+
+  it('is refused on a serverless connection, before it begins one', async () => {
+    const serverless = postgresServerless({
+      contract: withoutInteractiveTransactions,
+      verifyContractSignature: false,
+    });
+    await using db = await serverless.connect({ url });
+    recorded.statements.length = 0;
+
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
+    await expect(db.transaction(async () => 1)).rejects.toMatchObject(refusal);
+    expect(recorded.statements).toEqual([]);
   });
 });

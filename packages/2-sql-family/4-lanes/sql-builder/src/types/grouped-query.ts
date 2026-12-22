@@ -54,7 +54,7 @@ export interface GroupedQuery<
     expr: (
       fields: FieldProxy<OrderByScope<AvailableScope, RowType>>,
       fns: AggregateFunctions<QC>,
-    ) => Expression<BooleanCodecType>,
+    ) => Expression<BooleanCodecType<QC['codecTypes']>>,
   ): GroupedQuery<QC, AvailableScope, RowType>;
 
   orderBy(
@@ -72,7 +72,7 @@ export interface GroupedQuery<
 
   distinctOn: GatedMethod<
     QC['capabilities'],
-    { postgres: { distinctOn: true } },
+    'db.distinctOn',
     {
       (
         ...fields: ((keyof RowType | keyof AvailableScope['topLevel']) & string)[]

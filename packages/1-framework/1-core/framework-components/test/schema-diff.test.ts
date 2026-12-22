@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type {
   DiffableNode,
-  MismatchExplanation,
+  NodeMismatchExplanation,
   SchemaDiffIssue,
   SchemaNodeRef,
 } from '../src/control/schema-diff';
-import { diffSchemas, issueOutcome, SchemaDiff } from '../src/control/schema-diff';
+import { diffSchemas, issueOutcome } from '../src/control/schema-diff';
 
 /** A synthetic root node whose `isEqualTo` is always true — used to wrap flat node lists. */
 function rootOf(nodes: readonly DiffableNode[]): DiffableNode {
@@ -409,43 +409,16 @@ describe('diffSchemas', () => {
   });
 });
 
-function makeSchemaDiffIssue(path: readonly string[]): SchemaDiffIssue {
-  return { path };
-}
-
-describe('SchemaDiff', () => {
-  it('filter narrows the issue list', () => {
-    const keep = makeSchemaDiffIssue(['root', 'keep']);
-    const drop = makeSchemaDiffIssue(['root', 'drop']);
-    const diff = new SchemaDiff([keep, drop]);
-
-    const filtered = diff.filter((issue) => issue.path.includes('keep'));
-
-    expect(filtered.issues).toEqual([keep]);
-  });
-
-  it('filter returns a new SchemaDiff, not a mutation of the original', () => {
-    const diff = new SchemaDiff([makeSchemaDiffIssue(['root', 'a'])]);
-    const filtered = diff.filter(() => false);
-    expect(filtered).not.toBe(diff);
-    expect(diff.issues).toHaveLength(1);
-    expect(filtered.issues).toHaveLength(0);
-  });
-
-  it('filter on an empty diff returns an empty diff', () => {
-    const diff = new SchemaDiff([]);
-    const filtered = diff.filter(() => true);
-    expect(filtered.issues).toEqual([]);
-  });
-});
-
 describe('diffSchemas mismatch explanations', () => {
-  const refused: MismatchExplanation = {
+  const refused: NodeMismatchExplanation = {
     text: 'the contract text is refused',
     cause: 'differs',
   };
 
-  function explainedNode(body: string, explanation: MismatchExplanation | undefined): DiffableNode {
+  function explainedNode(
+    body: string,
+    explanation: NodeMismatchExplanation | undefined,
+  ): DiffableNode {
     return {
       id: 'default',
       nodeKind: 'widget',

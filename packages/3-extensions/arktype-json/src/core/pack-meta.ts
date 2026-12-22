@@ -16,7 +16,6 @@ const arktypeJsonPackMetaBase = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   types: {
     codecTypes: {
       codecDescriptors: Array.from(arktypeJsonCodecRegistry.values()),

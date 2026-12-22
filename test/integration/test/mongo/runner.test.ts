@@ -25,6 +25,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -106,8 +107,8 @@ function buildAppContract(): MongoContract {
     }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -139,7 +140,7 @@ function buildAppContract(): MongoContract {
       },
       storageHash: coreHash('app-contract-multi-space'),
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('app-profile'),
     meta: {},
@@ -184,8 +185,8 @@ function buildAppContractMissingPosts(): MongoContract {
     }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -206,7 +207,7 @@ function buildAppContractMissingPosts(): MongoContract {
       },
       storageHash: coreHash('app-contract-trimmed'),
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('app-profile'),
     meta: {},
@@ -221,8 +222,8 @@ function buildExtContract(): MongoContract {
     domain: applicationDomainOf({ models: {} }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -243,7 +244,7 @@ function buildExtContract(): MongoContract {
       },
       storageHash: coreHash('ext-contract-multi-space'),
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('ext-profile'),
     meta: {},
@@ -253,6 +254,7 @@ function buildExtContract(): MongoContract {
 function planFor(contract: MongoContract, fromContract: MongoContract | null) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(fromContract),
     policy: ALL_POLICY,
@@ -300,6 +302,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   it('runs both spaces in caller order under strict per-space verify', async () => {
@@ -350,10 +353,10 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
       if (!result.ok) throw new Error('unreachable');
       expect(result.value.perSpaceResults.map((r) => r.space)).toEqual([EXT_SPACE, APP_SPACE_ID]);
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
-      expect(markers.size).toBe(2);
-      expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
-      expect(markers.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);
+      const signatures = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
+      expect(signatures.size).toBe(2);
+      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
+      expect(signatures.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);
     } finally {
       await driver.close();
     }
@@ -407,7 +410,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
     }
   });
 
-  it('mid-run failure surfaces failingSpace and leaves earlier markers advanced; resume re-applies the failed space and skips already-at-head spaces', async () => {
+  it('mid-run failure surfaces failingSpace and leaves earlier signatures advanced; resume re-applies the failed space and skips already-at-head spaces', async () => {
     // The contract under test: per-space verify projects the live
     // schema to the slice the destination contract claims, then verifies.
     // We manufacture a per-space contract violation by applying a plan
@@ -473,22 +476,22 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
       });
       expect(failingResult.failure.message).not.toBe('');
 
-      const extMarkerAfterFail = await controlAdapter.readMarker(
+      const extSignatureAfterFail = await controlAdapter.readSignature(
         new MongoControlDriver(db, client),
         EXT_SPACE,
       );
-      expect(extMarkerAfterFail?.storageHash).toBe(extContract.storage.storageHash);
-      const appMarkerAfterFail = await controlAdapter.readMarker(
+      expect(extSignatureAfterFail?.storageHash).toBe(extContract.storage.storageHash);
+      const appSignatureAfterFail = await controlAdapter.readSignature(
         new MongoControlDriver(db, client),
         APP_SPACE_ID,
       );
-      expect(appMarkerAfterFail).toBeNull();
+      expect(appSignatureAfterFail).toBeNull();
 
       // Re-run with the corrected app plan (covers both
       // collections). ext is already at head — the runner's no-op
       // path skips it. App applies its full plan: `users` is
       // postcheck-idempotent-skipped, `posts` is created. Per-space
-      // verify against the full contract passes; app marker advances.
+      // verify against the full contract passes; app signature advances.
       const appOpsFull = planFor(appContractFull, null);
       const resumePerSpaceOptions: readonly PerSpaceOptions[] = [
         withSynthEdges({
@@ -531,10 +534,10 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
         APP_SPACE_ID,
       ]);
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
-      expect(markers.size).toBe(2);
-      expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContractFull.storage.storageHash);
-      expect(markers.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);
+      const signatures = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
+      expect(signatures.size).toBe(2);
+      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(appContractFull.storage.storageHash);
+      expect(signatures.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);
     } finally {
       await driver.close();
     }

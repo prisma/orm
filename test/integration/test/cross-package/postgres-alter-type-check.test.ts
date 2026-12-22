@@ -1,7 +1,7 @@
 import postgresAdapterControl from '@internal/adapter-postgres/control';
-import paradedbControl from '@internal/extension-paradedb/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import postgisControl from '@internal/extension-postgis/control';
+import { dataTypeParamsProblem } from '@internal/framework-components/codec';
 import {
   isSqlDataType,
   renderSqlCatalogText,
@@ -11,21 +11,14 @@ import {
 } from '@internal/sql-contract/data-type';
 import postgresTargetControl from '@internal/target-postgres/control';
 import { alterTypeCheck, stackDataTypes } from '@internal/target-postgres/planner-sql-checks';
-import { type as arktype } from 'arktype';
 import { describe, expect, it } from 'vitest';
 
-const components = [
-  postgresTargetControl,
-  postgresAdapterControl,
-  pgvectorControl,
-  postgisControl,
-  paradedbControl,
-];
+const components = [postgresTargetControl, postgresAdapterControl, pgvectorControl, postgisControl];
 const dataTypes = stackDataTypes(components);
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
 function accepts(type: SqlDataType, params: SqlTypeParams): boolean {
-  return type.params === undefined || !(type.params(params) instanceof arktype.errors);
+  return dataTypeParamsProblem(type, params) === undefined;
 }
 
 /** Parameters for each written text of `type` its schema accepts; enum-like names for a type that claims a kind. */

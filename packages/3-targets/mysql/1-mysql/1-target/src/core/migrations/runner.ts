@@ -1,7 +1,8 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
-  type MigrationOperationPolicy,
+  ensureNoSpaceDeclaresReservedName,
+  prismaTablesMissingFailure,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -12,11 +13,18 @@ import {
   type SqlMigrationRunnerFailure,
   type SqlMigrationRunnerResult,
   type SqlMigrationRunnerSuccessValue,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import {
+  type BlockingObject,
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
+  isPrismaContractSpace,
+  type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
+  type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
@@ -25,15 +33,47 @@ import {
   withFailingSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
-import { withMarkerLock } from '../marker-lock';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  type PrismaTableName,
+} from '../prisma-tables';
+import { isNoSuchTableError } from '../server-errors';
+import { withSignatureLock } from '../signature-lock';
+import { firstValueHolds, quoteIdentifier } from '../sql-utils';
+import {
+  blockingObjects,
+  CONSTRAINT_NAME_TAKEN_SQL,
+  constraintNameTakenOf,
+  constraintNameTakenSummary,
+  dependentsSummary,
+  NAME_TAKEN_SQL,
+  nameTakenSummary,
+  TABLE_DEPENDENTS_SQL,
+  tableDependentsOf,
+  tableDependentsParams,
+  tableHoldsOnlyColumnsOf,
+  tableNameTakenOf,
+  type UnexpectedColumn,
+  unexpectedColumnObjects,
+  unexpectedColumnsSql,
+  unexpectedColumnsSummary,
+} from './blocking-objects';
+import {
+  ensureMysqlDatabaseProvidesCapabilities,
+  type MysqlDatabaseVersions,
+  mysqlDatabaseVersions,
+} from './database-capabilities';
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
+import { readMysqlOperations } from './read-operations';
+import { MYSQL_RESERVED_TABLES } from './reserved-tables';
+import { variantRowsCondition } from './variant-rows';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -70,10 +110,15 @@ function withSpaceFacts<T extends StructuredError>(
   return Object.assign(error, { meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged } });
 }
 
-function stepHolds(rows: readonly Record<string, unknown>[]): boolean {
-  const value = rows[0] === undefined ? undefined : Object.values(rows[0])[0];
-  if (typeof value === 'string') return value !== '0' && value.length > 0;
-  return Boolean(value);
+/** Whether the database lacks `table`. The server is asked to open it, since `information_schema` also hides a table the role holds no grant on: only its answer that no such table exists means the table is missing, and any other failure is thrown. */
+async function prismaTableMissing(driver: Driver, table: PrismaTableName): Promise<boolean> {
+  try {
+    await driver.query(`SELECT 1 FROM ${quoteIdentifier(table)} LIMIT 0`);
+    return false;
+  } catch (error) {
+    if (isNoSuchTableError(error)) return true;
+    throw error;
+  }
 }
 
 function skipRecord(operation: Op): Op {
@@ -94,21 +139,32 @@ function skipRecord(operation: Op): Op {
 }
 
 /**
- * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space, not only the app space), and only then writes the space's marker and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the marker lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
+ * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space but the `_prisma` space, whose tables introspection hides and whose first migration checks their columns itself), and only then writes the space's signature and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the signature lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
  */
 class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails> {
-  constructor(private readonly family: SqlControlFamilyInstance) {}
+  constructor(
+    private readonly family: SqlControlFamilyInstance,
+    private readonly versions: MysqlDatabaseVersions,
+  ) {}
 
   async execute(options: {
     readonly driver: Driver;
     readonly perSpaceOptions: ReadonlyArray<Options>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
-    return withMarkerLock(
+    ensureNoSpaceDeclaresReservedName(perSpaceOptions, MYSQL_RESERVED_TABLES);
+    return withSignatureLock(
       driver,
       async () => {
+        const capabilitiesCheck = await ensureMysqlDatabaseProvidesCapabilities(
+          driver,
+          perSpaceOptions,
+          this.versions,
+        );
+        if (!capabilitiesCheck.ok) return capabilitiesCheck;
         if (expectedDatabasePolicies !== undefined) {
           const policiesCheck = await checkDatabasePoliciesHeld(
             this.family,
@@ -117,13 +173,20 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           );
           if (!policiesCheck.ok) return notOk(withDatabaseUnchanged(policiesCheck.failure, true));
         }
-        return this.#applySpaces(driver, perSpaceOptions);
+        const applied = await this.#applySpaces(driver, perSpaceOptions);
+        if (!applied.ok) return applied;
+        const removal = await this.#removeLeftoverSignatures(
+          driver,
+          options.leftoverSignatures ?? [],
+        );
+        return ok({ ...applied.value, ...removal });
       },
       (result) => result.ok,
     );
   }
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
+    ensureNoSpaceDeclaresReservedName([options], MYSQL_RESERVED_TABLES);
     return this.#applySpace(options, { changedDatabase: false });
   }
 
@@ -140,7 +203,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       try {
         result = await this.#applySpace({ ...spaceOptions, driver, space }, progress);
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
         if (isStructuredError(error)) throw withSpaceFacts(error, space, databaseUnchanged);
         result = notOk(failureFromThrown(error));
@@ -165,14 +228,14 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       throw mysqlError(
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
         `SqlMigrationRunner: options.space (${options.space}) does not match plan.spaceId (${options.plan.spaceId})`,
-        { meta: { space: options.space, planSpaceId: options.plan.spaceId } },
+        { meta: { spaceId: options.space, planSpaceId: options.plan.spaceId } },
       );
     }
     const space = options.plan.spaceId;
-    const operations = blindCast<
-      readonly Op[],
-      'the MySQL planner and migration class produce MySQL operations; MigrationPlan.operations uses the wider framework type to admit promises'
-    >(await Promise.all(options.plan.operations));
+    const operations = readMysqlOperations(await Promise.all(options.plan.operations), {
+      space,
+      migrations: options.migrationEdges,
+    });
 
     const destinationCheck = this.#checkDestination(
       options.plan.destination,
@@ -182,17 +245,20 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const policyCheck = this.#checkPolicy(options.policy, operations);
     if (!policyCheck.ok) return policyCheck;
 
-    await this.#ensureControlTables(driver, options);
-    const existingMarker = await this.family.readMarker({ driver, space });
-    const originCheck = this.#checkOrigin(existingMarker, options.plan.origin ?? null);
+    const existingSignature = await this.family.readSignature({ driver, space });
+    if (!isPrismaContractSpace(space)) {
+      const tablesCheck = await this.#ensurePrismaTablesExist(driver);
+      if (!tablesCheck.ok) return tablesCheck;
+    }
+    const originCheck = this.#checkOrigin(existingSignature, options.plan.origin ?? null);
     if (!originCheck.ok) return originCheck;
 
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const atDestination =
-      existingMarker !== null &&
-      existingMarker.storageHash === options.plan.destination.storageHash &&
+      existingSignature !== null &&
+      existingSignature.storageHash === options.plan.destination.storageHash &&
       (options.plan.destination.profileHash === undefined ||
-        existingMarker.profileHash === options.plan.destination.profileHash);
+        existingSignature.profileHash === options.plan.destination.profileHash);
     const skipOperations = atDestination && options.plan.origin != null && !isSelfEdge;
 
     const applied: AppliedOperations = skipOperations
@@ -200,36 +266,28 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       : await this.#applyOperations(driver, options, operations, progress);
     if (!applied.result.ok) return applied.result;
 
-    const schema = await this.family.introspect({ driver, contract: options.destinationContract });
-    const verified = this.family.verifySchema({
-      contract: options.destinationContract,
-      schema,
-      strict: options.strictVerification ?? true,
-      frameworkComponents: options.frameworkComponents,
-    });
-    if (!verified.ok) {
-      return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', verified.summary, {
-        why: schemaCheckWhy(verified.schema.issues),
-        meta: { schemaIssues: verified.schema.issues },
-      });
+    if (!isPrismaContractSpace(space)) {
+      const verified = await this.#verifySchema(driver, options);
+      if (!verified.ok) return verified;
     }
 
-    const existingInvariants = new Set(existingMarker?.invariants ?? []);
+    const existingInvariants = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = options.plan.providedInvariants.every((id) =>
       existingInvariants.has(id),
     );
     const isSelfEdgeNoOp = isSelfEdge && applied.executedCount === 0 && incomingIsSubsetOfExisting;
-    const recordsPoliciesOnly =
-      options.databasePolicies !== undefined &&
-      applied.executedCount === 0 &&
-      atDestination &&
-      incomingIsSubsetOfExisting;
-    if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
-      const written = await this.#writeMarkerAndLedger(
+    const onlyPolicies =
+      applied.executedCount === 0 && atDestination && incomingIsSubsetOfExisting
+        ? options.databasePolicies
+        : undefined;
+    if (onlyPolicies !== undefined) {
+      await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
+    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
+      const written = await this.#writeSignatureAndLedger(
         driver,
         options,
-        existingMarker,
-        isSelfEdgeNoOp || recordsPoliciesOnly ? undefined : applied.executed,
+        existingSignature,
+        isSelfEdgeNoOp ? undefined : applied.executed,
         progress,
       );
       if (!written.ok) return written;
@@ -240,13 +298,37 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     });
   }
 
-  async #ensureControlTables(driver: Driver, options: Options): Promise<void> {
-    for (const query of this.family.bootstrapControlTableQueries()) {
-      const statement = await this.family.lowerAst(query, {
-        contract: options.destinationContract,
-      });
-      await driver.query(statement.sql, statement.params);
+  async #verifySchema(driver: Driver, options: Options): Promise<Checked> {
+    const schema = await this.family.introspect({ driver, contract: options.destinationContract });
+    const verified = this.family.verifySchema({
+      contract: options.destinationContract,
+      schema,
+      strict: options.strictVerification ?? true,
+      frameworkComponents: options.frameworkComponents,
+    });
+    if (verified.ok) return okVoid();
+    return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', verified.summary, {
+      why: schemaCheckWhy(verified.schema.issues),
+      meta: { schemaIssues: verified.schema.issues },
+    });
+  }
+
+  /**
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail. Runs after the space's signature read, which reports a database whose Prisma contract space is at its earlier contract, the release candidates', as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, whether the space's migration has not run or stopped part way, so this reports only a database the space was never applied to.
+   */
+  async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
+    const missing: PrismaTableName[] = [];
+    for (const table of Object.values(PRISMA_TABLE_NAMES)) {
+      if (await prismaTableMissing(driver, table)) missing.push(table);
     }
+    if (missing.length === 0) return okVoid();
+    return notOk(
+      prismaTablesMissingFailure({
+        missing,
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
+    );
   }
 
   async #applyOperations(
@@ -294,7 +376,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<boolean> {
     if (steps.length === 0) return false;
     for (const step of steps) {
-      if (!stepHolds((await driver.query(step.sql, step.params ?? [])).rows)) return false;
+      if (!firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) return false;
     }
     return true;
   }
@@ -305,13 +387,38 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     phase: 'precheck' | 'postcheck',
   ): Promise<Checked> {
     for (const step of operation[phase]) {
-      if (stepHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
+      if (firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
+      const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+      if (notMoved !== undefined) {
+        const counted = await driver.query<{ rows: number | string }>(
+          `SELECT COUNT(*) AS \`rows\` FROM ${quoteIdentifier(notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+        );
+        return runnerFailure(
+          'MIGRATION.PRECHECK_FAILED',
+          variantRowsNotMovedSummary(
+            notMoved,
+            Number(counted.rows[0]?.rows ?? 0),
+            step.description,
+          ),
+          { meta: { variantRowsNotMoved: notMoved } },
+        );
+      }
       const failedCheck = {
         operationId: operation.id,
         phase,
         description: step.description,
         ...ifDefined('expectation', step.expectation),
       };
+      const blocking =
+        phase === 'precheck'
+          ? await this.#blockingObjectsFailure(driver, step, operation)
+          : undefined;
+      if (blocking !== undefined) {
+        return runnerFailure('MIGRATION.PRECHECK_FAILED', blocking.summary, {
+          why: `Operation ${operation.id} failed during ${phase}: ${step.description}`,
+          meta: { failedCheck, blockingObjects: blocking.objects },
+        });
+      }
       return runnerFailure(
         phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED',
         `Operation ${operation.id} failed during ${phase}: ${step.description}`,
@@ -323,6 +430,79 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       );
     }
     return okVoid();
+  }
+
+  /** The objects in the database a failed check of the first migration of the `_prisma` space names in its meta, with a summary that names them, as PostgreSQL's runner gives them. */
+  async #blockingObjectsFailure(
+    driver: Driver,
+    step: SqlMigrationPlanOperationStep,
+    operation: Op,
+  ): Promise<
+    { readonly summary: string; readonly objects: readonly BlockingObject[] } | undefined
+  > {
+    if (tableDependentsOf(step) !== undefined) {
+      const dependents = await this.#dependentsOfEveryTable(driver, operation);
+      if (dependents.length > 0) {
+        return {
+          summary: dependentsSummary(dependents),
+          objects: dependents.flatMap(({ objects }) => blockingObjects(objects)),
+        };
+      }
+    }
+    const nameTaken = tableNameTakenOf(step);
+    if (nameTaken !== undefined) {
+      const { rows } = await driver.query<BlockingObject>(NAME_TAKEN_SQL, [nameTaken.table]);
+      if (rows.length > 0) {
+        return { summary: nameTakenSummary(nameTaken.table, rows), objects: blockingObjects(rows) };
+      }
+    }
+    const constraintTaken = constraintNameTakenOf(step);
+    if (constraintTaken !== undefined) {
+      const { rows } = await driver.query<BlockingObject>(CONSTRAINT_NAME_TAKEN_SQL, [
+        constraintTaken.constraint,
+        constraintTaken.table,
+      ]);
+      if (rows.length > 0) {
+        return {
+          summary: constraintNameTakenSummary(
+            constraintTaken.table,
+            constraintTaken.constraint,
+            rows,
+          ),
+          objects: blockingObjects(rows),
+        };
+      }
+    }
+    const holdsOnly = tableHoldsOnlyColumnsOf(step);
+    if (holdsOnly !== undefined) {
+      const { rows } = await driver.query<UnexpectedColumn>(
+        unexpectedColumnsSql(holdsOnly.columns),
+        [holdsOnly.table, ...holdsOnly.columns.map((column) => column.toLowerCase())],
+      );
+      if (rows.length > 0) {
+        return { summary: unexpectedColumnsSummary(rows), objects: unexpectedColumnObjects(rows) };
+      }
+    }
+    return undefined;
+  }
+
+  /** What depends on each table whose own check of `operation` against dropping it fails, so one failed run names them all, and never a table the check passes, such as one that does not exist. */
+  async #dependentsOfEveryTable(
+    driver: Driver,
+    operation: Op,
+  ): Promise<readonly { readonly table: string; readonly objects: readonly BlockingObject[] }[]> {
+    const found: { readonly table: string; readonly objects: readonly BlockingObject[] }[] = [];
+    for (const check of operation.precheck) {
+      const dependedOn = tableDependentsOf(check);
+      if (dependedOn === undefined) continue;
+      if (firstValueHolds((await driver.query(check.sql, check.params ?? [])).rows)) continue;
+      const { rows } = await driver.query<BlockingObject>(
+        TABLE_DEPENDENTS_SQL,
+        tableDependentsParams(dependedOn.table),
+      );
+      if (rows.length > 0) found.push({ table: dependedOn.table, objects: rows });
+    }
+    return found;
   }
 
   /** Runs an operation's steps, and records in `progress` each one that reached the database, which a DDL statement changes for good. */
@@ -346,10 +526,56 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
-  async #writeMarkerAndLedger(
+  /**
+   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none and reports every row as not removed, with the cause.
+   */
+  async #removeLeftoverSignatures(
+    driver: Driver,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<{
+    readonly removedSignatures: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  }> {
+    if (signatures.length === 0) return { removedSignatures: [] };
+    try {
+      await driver.query('START TRANSACTION');
+      const removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+      await driver.query('COMMIT');
+      return { removedSignatures: removed };
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      await driver.query('ROLLBACK').catch(() => undefined);
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        removedSignatures: [],
+        signaturesNotRemoved: signatures
+          .filter(({ space }) => !isPrismaContractSpace(space))
+          .map((signature) => ({ ...signature, reason })),
+      };
+    }
+  }
+
+  /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */
+  async #recordPoliciesOnly(
+    driver: Driver,
+    policies: DatabasePolicies,
+    progress: SpaceProgress,
+  ): Promise<void> {
+    await driver.query('START TRANSACTION');
+    try {
+      await this.family.recordDatabasePolicies({ driver, policies });
+    } catch (error) {
+      await driver.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+    progress.changedDatabase = true;
+    await driver.query('COMMIT');
+  }
+
+  async #writeSignatureAndLedger(
     driver: Driver,
     options: Options,
-    existingMarker: ContractMarkerRecord | null,
+    existingSignature: ContractSignatureRecord | null,
     /** The operations to record in the ledger, or `undefined` when the run applied none to record. */
     executed: readonly Op[] | undefined,
     progress: SpaceProgress,
@@ -366,26 +592,26 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     };
     await driver.query('START TRANSACTION');
     try {
-      if (existingMarker === null) {
-        await this.family.initMarker({ driver, space: plan.spaceId, destination });
+      if (existingSignature === null) {
+        await this.family.initSignature({ driver, space: plan.spaceId, destination });
       } else {
-        const swapped = await this.family.updateMarker({
+        const swapped = await this.family.updateSignature({
           driver,
           space: plan.spaceId,
-          expectedFrom: existingMarker.storageHash,
+          expectedFrom: existingSignature.storageHash,
           destination,
         });
         if (!swapped) {
           await driver.query('ROLLBACK');
-          const found = await this.family.readMarker({ driver, space: plan.spaceId });
+          const found = await this.family.readSignature({ driver, space: plan.spaceId });
           return runnerFailure(
-            'MIGRATION.MARKER_CAS_FAILURE',
-            'Marker was modified by another process during migration execution.',
+            'MIGRATION.CONCURRENT_CHANGE',
+            'The contract signature was modified by another process during migration execution.',
             {
               meta: {
                 reason: 'storageHash',
-                space: plan.spaceId,
-                expectedStorageHash: existingMarker.storageHash,
+                spaceId: plan.spaceId,
+                expectedStorageHash: existingSignature.storageHash,
                 foundStorageHash: found?.storageHash ?? null,
                 destinationStorageHash: plan.destination.storageHash,
               },
@@ -407,7 +633,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const { plan, migrationEdges } = options;
     const edgeOperations = migrationEdges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (edgeOperations !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${edgeOperations})`,
       );
     }
@@ -425,6 +651,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           migrationName: edge.dirName,
           migrationHash: edge.migrationHash,
           operations,
+          destinationContractJson: edge.destinationContractJson,
         },
       });
     }
@@ -484,36 +711,36 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   #checkOrigin(
-    marker: ContractMarkerRecord | null,
+    signature: ContractSignatureRecord | null,
     origin: SqlMigrationPlanContractInfo | null,
   ): Checked {
     if (origin === null) return okVoid();
-    if (marker === null) {
+    if (signature === null) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },
       );
     }
-    if (origin.profileHash !== undefined && marker.profileHash !== origin.profileHash) {
+    if (origin.profileHash !== undefined && signature.profileHash !== origin.profileHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            markerProfileHash: marker.profileHash,
+            signature: { storageHash: signature.storageHash, profileHash: signature.profileHash },
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -523,8 +750,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 }
 
+/**
+ * @param versions The database's name and table of versions the runner checks the database against; MariaDB passes its own, and tests pass a table whose rows differ.
+ */
 export function createMysqlMigrationRunner(
   family: SqlControlFamilyInstance,
+  versions: MysqlDatabaseVersions = mysqlDatabaseVersions,
 ): SqlMigrationRunner<MysqlPlanTargetDetails> {
-  return new MysqlMigrationRunner(family);
+  return new MysqlMigrationRunner(family, versions);
 }

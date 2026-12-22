@@ -5,7 +5,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import {
   type AnyMongoMigrationOperation,
@@ -23,6 +23,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -53,7 +54,8 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await createPrismaCollections(db);
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -73,13 +75,13 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -98,8 +100,8 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -147,11 +149,14 @@ async function run(operations: readonly AnyMongoMigrationOperation[], contract: 
   return runner.execute({
     plan,
     migrationEdges: [
-      buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
-        destinationStorageHash: 'dest',
-        operationCount: operations.length,
-      }),
+      {
+        ...buildFabricatedMigrationEdge({
+          currentSignatureStorageHash: 'origin',
+          destinationStorageHash: 'dest',
+          operationCount: operations.length,
+        }),
+        dirName: '20261201T0000_change',
+      },
     ],
     destinationContract: contract,
     policy,
@@ -227,7 +232,7 @@ describe('MongoMigrationRunner, a cast of a field', () => {
           failedTypeChange: {
             field: {
               kind: 'field',
-              namespaceId: asNamespaceId('__unbound__'),
+              namespaceId: asNamespaceId('unbound'),
               model: 'User',
               field: 'age',
             },
@@ -309,10 +314,15 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
       const contract = usersContract(properties);
 
       const first = await run(operations, contract);
-      await controlAdapter.updateMarker(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
       const again = await run(operations, contract);
 
       expect({
@@ -320,6 +330,74 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
         again: again.ok ? again.value.operationsExecuted : again.failure,
         ages: await types('age'),
       }).toEqual({ first: 2, again: 0, ages: ['int', 'int'] });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'converts each document once when a --convert update that stopped part way runs again',
+    async () => {
+      await db.createCollection('users');
+      await db.collection('users').insertMany([
+        { name: 'Ada', age: '42' },
+        { name: 'Bo', age: 'forty' },
+        { name: 'Cy', age: '7' },
+      ]);
+      const properties = {
+        name: { bsonType: 'string' },
+        age: { bsonType: 'int' },
+        conversions: { bsonType: 'int' },
+      };
+      const notInt = { age: { $ne: null, $not: { $type: ['int'] } } };
+      const operations = [
+        dataTransform('User.age', {
+          check: { source: () => rawAggregate('users', [{ $match: notInt }, { $limit: 1 }]) },
+          run: () =>
+            rawUpdateMany(
+              'users',
+              notInt,
+              [
+                {
+                  $set: {
+                    age: { $toInt: '$age' },
+                    conversions: { $add: [{ $ifNull: ['$conversions', 0] }, 1] },
+                  },
+                },
+              ],
+              { bypassDocumentValidation: true },
+            ),
+        }),
+        validatorChange(properties),
+      ];
+      const contract = usersContract(properties);
+
+      const stopped = await run(operations, contract);
+      const convertedBeforeTheStop = await db
+        .collection('users')
+        .find({ age: { $type: 'int' } }, { projection: { _id: 0, name: 1 } })
+        .toArray();
+      await db.collection('users').updateOne({ name: 'Bo' }, { $set: { age: '40' } });
+      const finished = await run(operations, contract);
+
+      expect({
+        stopped: stopped.ok ? 'ok' : stopped.failure.code,
+        convertedBeforeTheStop,
+        finished: finished.ok ? finished.value.operationsExecuted : finished.failure,
+        documents: await db
+          .collection('users')
+          .find({}, { projection: { _id: 0 } })
+          .sort({ name: 1 })
+          .toArray(),
+      }).toEqual({
+        stopped: 'MIGRATION.EXECUTION_FAILED',
+        convertedBeforeTheStop: [{ name: 'Ada' }],
+        finished: 2,
+        documents: [
+          { name: 'Ada', age: 42, conversions: 1 },
+          { name: 'Bo', age: 40, conversions: 1 },
+          { name: 'Cy', age: 7, conversions: 1 },
+        ],
+      });
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -339,7 +417,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB cannot con
     };
   };
   const conversionWhy = (reason: string) =>
-    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. Fix the update in the migration's migration.ts, run the file with node, then run the command again. The operations that ran before the failure stay applied.`;
+    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`;
 
   it(
     "reports the user's update failing, not a type change, for a filled --convert",
@@ -476,7 +554,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB refuses fo
         why: result.failure.why,
       }).toEqual({
         message: 'Operation data_transform.User.code failed',
-        why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. Fix what MongoDB names; when it comes from the update, change the update in the migration's migration.ts so its filter and update work on a re-run, and run the file with node. Then run the command again. The operations that ran before the failure stay applied.",
+        why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.",
       });
     },
     timeouts.spinUpMongoMemoryServer,

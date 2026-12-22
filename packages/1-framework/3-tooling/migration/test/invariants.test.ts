@@ -60,7 +60,7 @@ describe('deriveProvidedInvariants', () => {
 
   it('includes invariantIds from additive ops alongside data ops', () => {
     // Both data-class and additive-class ops may declare invariantIds for
-    // marker bookkeeping. operationClass governs policy gating; invariantId
+    // signature bookkeeping. operationClass governs policy gating; invariantId
     // governs replay tracking. Cipherstash's `installEqlBundle` and
     // structural `create-*` ops are the canonical additive-with-invariantId
     // case (sub-spec § 3 / cipherstash-migration.spec.md).

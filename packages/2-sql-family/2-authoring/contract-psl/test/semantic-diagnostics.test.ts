@@ -34,7 +34,7 @@ it('pushes owned default diagnostics with filename and range rather than a provi
     model,
     symbolTable,
     sources,
-    binder: createBinder({ symbolTable, sources, context }).binder,
+    binder: createBinder({ capabilityMixins: [], symbolTable, sources, context }).binder,
     columnDescriptor: { codecId: 'pg/text@1' },
     columnTypeParams: undefined,
     isListColumn: false,

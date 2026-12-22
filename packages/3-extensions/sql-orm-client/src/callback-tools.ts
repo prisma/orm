@@ -1,23 +1,40 @@
 import type { Contract } from '@internal/contract/types';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type {
+  ExtractCodecTypes,
+  ExtractQueryOperationTypes,
+  SqlStorage,
+} from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
+  type CodecExpression,
   type Expression,
-  ExpressionImpl,
   isExpression,
   type RawCodecInferer,
   type RawSqlBuilder,
   type RawSqlInterpolation,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
-import { createFunctions } from '@internal/sql-relational-core/functions';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
+import {
+  type BooleanCodecId,
+  booleanCodecIdOf,
+  createFunctions,
+  isExpressionNode,
+} from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import type { ModelCallbackTools, ModelIndexReferences, OrderOptions, OrmFunctions } from './types';
+import {
+  assertBoundOperands,
+  assertConditionPart,
+  assertOperand,
+  type ComparisonPlace,
+  isBuiltinComparison,
+} from './undefined-values';
 
 /**
  * Refuses a bare value in `fns.raw` when the execution context has no raw codec inferer, as a hand-built context may not.
@@ -73,32 +90,45 @@ function orderableRaw(
   };
 }
 
-const CONDITION_FIELD = Object.freeze({ codecId: 'pg/bool@1', nullable: false });
+type CodecTypes = Record<string, { readonly input: unknown }>;
+
+type ConditionOperand<CT extends CodecTypes> = CodecExpression<BooleanCodecId<CT>, boolean, CT>;
 
 /** An ORM condition as an argument of `fns.and` or `fns.or`, which read an expression. */
-function asFunctionArgument(argument: unknown): unknown {
-  return isOrmCondition(argument) ? new ExpressionImpl(argument, CONDITION_FIELD) : argument;
+function asFunctionArgument<CT extends CodecTypes>(
+  argument: AnyExpression | ConditionOperand<CT>,
+  booleanCodecId: BooleanCodecId<CT>,
+): ConditionOperand<CT> {
+  return isExpressionNode(argument)
+    ? new ExpressionImpl(argument, { codecId: booleanCodecId, nullable: true })
+    : argument;
 }
 
-function isOrmCondition(value: unknown): value is AnyExpression {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !isExpression(value) &&
-    'accept' in value &&
-    typeof value.accept === 'function'
-  );
-}
-
-function logical(fn: (...conditions: unknown[]) => unknown) {
-  return (...conditions: unknown[]) => fn(...conditions.map(asFunctionArgument));
+function logical<CT extends CodecTypes>(
+  method: 'and' | 'or',
+  fn: (...conditions: ConditionOperand<CT>[]) => unknown,
+  booleanCodecId: BooleanCodecId<CT>,
+) {
+  return (...conditions: (AnyExpression | ConditionOperand<CT>)[]) => {
+    for (const condition of conditions) {
+      // `true` is the query builder's literal for "no condition"; `value && condition` never gives it.
+      if (condition !== true) assertConditionPart(condition, method);
+    }
+    return fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
+  };
 }
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
+  place: ComparisonPlace,
 ): OrmFunctions<TContract> {
-  const operations = context.queryOperations.entries();
-  const fns = createFunctions(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable);
+  type CT = ExtractCodecTypes<TContract>;
+  const operations = context.queryOperations;
+  const booleanCodecId = booleanCodecIdOf(context);
+  const fns = createFunctions<{
+    readonly codecTypes: CT;
+    readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
+  }>(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable, booleanCodecId);
   const raw = orderableRaw(fns.raw);
   return new Proxy(
     blindCast<OrmFunctions<TContract>, 'the handler answers every function name'>({}),
@@ -106,10 +136,24 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
       get(_target, prop) {
         if (typeof prop !== 'string') return undefined;
         if (prop === 'raw') return raw;
-        if (prop === 'and' || prop === 'or') return logical(Reflect.get(fns, prop));
+        if (prop === 'and' || prop === 'or') return logical(prop, fns[prop], booleanCodecId);
         const fn: unknown = Reflect.get(fns, prop);
-        if (typeof fn !== 'function' || !Object.hasOwn(operations, prop)) return fn;
-        return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));
+        if (typeof fn !== 'function') return fn;
+        if (operations.byName.has(prop)) {
+          return (...args: unknown[]) => {
+            const result: unknown = Reflect.apply(fn, undefined, args);
+            if (isExpression(result)) {
+              assertBoundOperands(result.buildAst(), prop, place);
+            }
+            return orderableValue(context, result);
+          };
+        }
+        if (!isBuiltinComparison(prop)) return fn;
+        return (left: unknown, right: unknown) => {
+          assertOperand(left, prop, place);
+          assertOperand(right, prop, place);
+          return Reflect.apply(fn, undefined, [left, right]);
+        };
       },
     },
   );
@@ -125,10 +169,11 @@ export function createCallbackTools<
 >(
   context: ExecutionContext<TContract>,
   indexes: () => Readonly<Record<string, IndexReference>>,
+  place: ComparisonPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   let resolved: Readonly<Record<string, IndexReference>> | undefined;
   return Object.freeze({
-    fns: createOrmFunctions(context),
+    fns: createOrmFunctions(context, place),
     get indexes() {
       resolved ??= indexes();
       return blindCast<

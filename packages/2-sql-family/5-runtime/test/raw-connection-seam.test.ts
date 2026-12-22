@@ -1,16 +1,18 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
+import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
-import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
-  MarkerReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -42,11 +44,11 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('queryable-seam-test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -64,8 +66,8 @@ function createStubAdapter() {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
-      readMarker: async (_queryable: SqlQueryable): Promise<MarkerReadResult> => ({
+      capabilities: [],
+      readSignature: async (_queryable: SqlQueryable): Promise<ContractSignatureReadResult> => ({
         kind: 'absent',
       }),
     },
@@ -156,11 +158,11 @@ function createTestAdapterDescriptor(
  */
 class TestRuntime extends SqlRuntimeBase {
   acquireRawConn(activityParent?: ActivityParent): Promise<SqlConnection> {
-    return this.acquireRawConnection({ activityParent });
+    return this.ea_acquireRawConnection({ activityParent });
   }
 
   beginOn(connection: SqlConnection): Promise<RuntimeTransaction> {
-    return this.beginTransactionOn(
+    return this.ea_beginTransactionOn(
       connection,
       { [transactionStart]: createTransactionStart() },
       undefined,
@@ -168,11 +170,11 @@ class TestRuntime extends SqlRuntimeBase {
   }
 
   runQueryAgainstQueryable<Row>(
-    plan: Parameters<SqlRuntimeBase['queryAgainstQueryable']>[0],
-    queryable: Parameters<SqlRuntimeBase['queryAgainstQueryable']>[1],
+    plan: Parameters<SqlRuntimeBase['ea_queryAgainstQueryable']>[0],
+    queryable: Parameters<SqlRuntimeBase['ea_queryAgainstQueryable']>[1],
     options?: RuntimeExecuteOptions,
   ) {
-    return this.queryAgainstQueryable<Row>(plan, queryable, options);
+    return this.ea_queryAgainstQueryable<Row>(plan, queryable, options);
   }
 }
 
@@ -195,16 +197,16 @@ function afterIdleTurns(): Promise<void> {
 
 function createTestSetup(options?: {
   middleware?: readonly SqlMiddleware[];
-  readMarker?: (queryable: SqlQueryable) => Promise<MarkerReadResult>;
+  readSignature?: (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
   closeRefusal?: CloseRefusal;
   ownsDriver?: boolean;
   log?: RuntimeOptions['log'];
 }) {
   const base = createStubAdapter();
   const adapter =
-    options?.readMarker === undefined
+    options?.readSignature === undefined
       ? base
-      : { ...base, profile: { ...base.profile, readMarker: options.readMarker } };
+      : { ...base, profile: { ...base.profile, readSignature: options.readSignature } };
   const { driver, connection, acquireConnectionSpy } = createRecordingDriver();
 
   const targetDescriptor = createTestTargetDescriptor();
@@ -234,7 +236,7 @@ function createTestSetup(options?: {
     context,
     adapter: stackInstance.adapter,
     driver: driver as unknown as SqlDriver,
-    verifyMarker: options?.readMarker === undefined ? false : 'onFirstUse',
+    verifyContractSignature: options?.readSignature === undefined ? false : 'onFirstUse',
     middleware: options?.middleware ?? [],
     closeRefusal: options?.closeRefusal,
     ownsDriver: options?.ownsDriver,
@@ -264,7 +266,7 @@ function rawPlan<Row = Record<string, unknown>>(
   };
 }
 
-describe('acquireRawConnection', () => {
+describe('ea_acquireRawConnection', () => {
   it('releases and destroys the driver connection', async () => {
     const { runtime, connection } = createTestSetup();
     const released = await runtime.acquireRawConn();
@@ -303,6 +305,50 @@ describe('acquireRawConnection', () => {
     await runtime.acquireRawConn(activityParent({ open: true }));
 
     expect(acquireConnectionSpy).toHaveBeenCalledOnce();
+  });
+
+  function pendingSignatureReader() {
+    let finishRead: () => void = () => {};
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
+      () =>
+        new Promise((resolve) => {
+          finishRead = () => resolve({ kind: 'absent' });
+        }),
+    );
+    return { readSignature, finishRead: () => finishRead() };
+  }
+
+  it('reads the signature through the driver before it is admitted after close() beneath an open activity', async () => {
+    const { readSignature, finishRead } = pendingSignatureReader();
+    const { runtime, driver, acquireConnectionSpy } = createTestSetup({
+      readSignature,
+      closeRefusal: 'at-once',
+    });
+    void runtime.close();
+
+    const acquiring = runtime.acquireRawConn(activityParent({ open: true }));
+    await afterIdleTurns();
+    expect(acquireConnectionSpy).not.toHaveBeenCalled();
+
+    finishRead();
+    await (await acquiring).release();
+    expect(readSignature.mock.calls).toEqual([[driver]]);
+    expect(acquireConnectionSpy).toHaveBeenCalledOnce();
+  });
+
+  it('keeps close() waiting while the signature read it starts runs', async () => {
+    const { readSignature, finishRead } = pendingSignatureReader();
+    const { runtime, driver } = createTestSetup({ readSignature });
+
+    const acquiring = runtime.acquireRawConn();
+    const closing = runtime.close();
+    expect(await settlesWithin(closing)).toBe('pending');
+    expect(driver.close).not.toHaveBeenCalled();
+
+    finishRead();
+    await (await acquiring).release();
+    await closing;
+    expect(driver.close).toHaveBeenCalledOnce();
   });
 
   it('is refused after close() has started beneath an activity that has ended', async () => {
@@ -611,7 +657,7 @@ describe('a runtime that does not own its driver', () => {
   });
 });
 
-describe('queryAgainstQueryable', () => {
+describe('ea_queryAgainstQueryable', () => {
   it('runs a typed plan through middleware against the supplied queryable', async () => {
     const observedSqls: string[] = [];
     const observer: SqlMiddleware = {
@@ -632,18 +678,20 @@ describe('queryAgainstQueryable', () => {
     expect(connection.query).toHaveBeenCalledOnce();
   });
 
-  it('reads the contract marker through the driver, not the raw connection a subclass supplies', async () => {
-    const readMarker = vi.fn<(queryable: SqlQueryable) => Promise<MarkerReadResult>>(async () => ({
-      kind: 'absent',
-    }));
-    const { runtime, driver, connection } = createTestSetup({ readMarker });
+  it('reads the contract signature through the driver, not the raw connection a subclass supplies', async () => {
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
+      async () => ({
+        kind: 'absent',
+      }),
+    );
+    const { runtime, driver, connection } = createTestSetup({ readSignature });
     const raw = await runtime.acquireRawConn();
 
     await runtime.runQueryAgainstQueryable(rawPlan(), raw).toArray();
 
-    expect(readMarker).toHaveBeenCalledOnce();
-    expect(readMarker).toHaveBeenCalledWith(driver);
-    expect(readMarker).not.toHaveBeenCalledWith(connection);
+    expect(readSignature).toHaveBeenCalledOnce();
+    expect(readSignature).toHaveBeenCalledWith(driver);
+    expect(readSignature).not.toHaveBeenCalledWith(connection);
   });
 
   it('sticks to the connection supplied — not the driver root', async () => {

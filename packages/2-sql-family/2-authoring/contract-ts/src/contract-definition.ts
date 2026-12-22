@@ -9,7 +9,7 @@ import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
+import type { AuthoredIndexMethod, IndexColumn } from '@internal/sql-contract/index-naming';
 import type {
   AuthoredStorageTypeInstance,
   ReferentialAction,
@@ -106,7 +106,7 @@ export interface UniqueConstraintNode {
 export type IndexNodeElements =
   | {
       /** Column tuple. */
-      readonly columns: readonly string[];
+      readonly columns: readonly IndexColumn[];
       readonly expression?: never;
     }
   | {
@@ -311,7 +311,7 @@ export interface ModelNode extends TableProperties {
   readonly discriminator?: ContractDiscriminator;
   /** The variants of this model, keyed by the discriminator value as the column stores it. */
   readonly variants?: Readonly<Record<string, CrossReference>>;
-  /** The model this one is a variant of. */
+  /** The model this one is a variant of. A variant with a table of its own declares the base's primary key columns as its primary key, and a foreign key on them to the base's table. */
   readonly base?: CrossReference;
 }
 
@@ -325,17 +325,12 @@ export interface TableNode extends TableProperties {
   readonly columns: readonly ColumnNode[];
 }
 
-/** A component whose capabilities a contract carries, such as an adapter. */
-export type CapabilityContributor = {
-  readonly capabilities: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
-};
-
 export interface ContractDefinition {
   readonly target: TargetPackRef<'sql', string>;
   readonly defaultControlPolicy?: ControlPolicy;
   readonly extensions?: Record<string, ExtensionPackRef<'sql', string>>;
-  /** Capabilities of the stack the contract runs with beyond its target's and extensions', such as its adapter's. They join the target's and the extensions', as `prisma contract emit` joins them. */
-  readonly capabilities?: CapabilityContributor['capabilities'];
+  /** The capabilities the contract requires: the author's list, and nothing a component provides. */
+  readonly requiredCapabilities?: readonly string[];
   /**
    * Test-fixture escape hatch: pins the emitted `storage.storageHash`
    * instead of computing it from content. A pinned hash is not

@@ -6,6 +6,7 @@ import type { ColumnDefault } from '@internal/contract/types';
 import { resolveIntrospectedColumnType } from '@internal/family-sql/control-adapter';
 import type { DataType } from '@internal/framework-components/codec';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlColumnIRInput,
@@ -36,6 +37,7 @@ export interface MysqlIndexRow {
   readonly seq_in_index: string;
   readonly column_name: string | null;
   readonly expression: string | null;
+  readonly collation?: string | null;
 }
 
 export interface MysqlConstraintRow {
@@ -64,6 +66,8 @@ export interface MysqlCatalogRows {
   readonly indexes: readonly MysqlIndexRow[];
   readonly constraints: readonly MysqlConstraintRow[];
   readonly foreignKeys: readonly MysqlForeignKeyRow[];
+  /** The server's version text, such as `8.4.3-log`, or `undefined` when it reports none. */
+  readonly databaseVersionText?: string | undefined;
 }
 
 /** The indexes the contract declares, which introspection tells apart from the ones MySQL reports on its own. */
@@ -95,6 +99,16 @@ const REFERENTIAL_ACTIONS: Readonly<Record<string, SqlReferentialAction>> = {
   'SET NULL': 'setNull',
   'SET DEFAULT': 'setDefault',
 };
+
+/** Stores `value` as an own key of `target`, so a name the database returns, such as `__proto__`, is a key rather than the prototype. */
+function defineOwn<Value>(target: Record<string, Value>, key: string, value: Value): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
 
 /** A rule `REFERENTIAL_CONSTRAINTS` reports, with `NO ACTION`, MySQL's default, as no action at all. */
 function referentialAction(rule: string): SqlReferentialAction | undefined {
@@ -179,8 +193,16 @@ async function columnOf(
 interface IndexShape {
   readonly name: string;
   readonly unique: boolean;
-  readonly columns: readonly string[];
+  readonly columns: readonly IndexColumn[];
   readonly expression: string | undefined;
+}
+
+function indexColumnOf(name: string, collation: string | null | undefined): IndexColumn {
+  return collation === 'D' ? { name, direction: 'desc' } : name;
+}
+
+function isOrdered(index: IndexShape): boolean {
+  return index.columns.some((column) => typeof column !== 'string');
 }
 
 function indexesOf(rows: readonly MysqlIndexRow[]): IndexShape[] {
@@ -192,7 +214,9 @@ function indexesOf(rows: readonly MysqlIndexRow[]): IndexShape[] {
     return {
       name,
       unique: ordered[0]?.non_unique === '0',
-      columns: ordered.flatMap((part) => (part.column_name === null ? [] : [part.column_name])),
+      columns: ordered.flatMap((part) =>
+        part.column_name === null ? [] : [indexColumnOf(part.column_name, part.collation)],
+      ),
       expression: expressions.length === 0 ? undefined : expressions.join(', '),
     };
   });
@@ -237,7 +261,7 @@ function foreignKeysOf(
 }
 
 /**
- * The index InnoDB creates for a foreign key that no index already serves: it carries the key's name and exactly the key's columns. Introspection leaves it out, because the contract describes the key, not that index. An explicit index can look the same, so one the contract declares is kept.
+ * The index InnoDB creates for a foreign key that no index already serves: it carries the key's name and exactly the key's columns, ascending. Introspection leaves it out, because the contract describes the key, not that index. An explicit index can look the same, so one the contract declares, or one that orders a column, is kept.
  */
 function isForeignKeyIndex(
   tableName: string,
@@ -250,7 +274,8 @@ function isForeignKeyIndex(
     (fk) =>
       fk.name === index.name &&
       index.expression === undefined &&
-      sameColumns(fk.columns, index.columns),
+      !isOrdered(index) &&
+      sameColumns(fk.columns, index.columns.map(indexColumnName)),
   );
 }
 
@@ -268,20 +293,22 @@ async function tableOf(
 ): Promise<SqlTableIR> {
   const columns: Record<string, SqlColumnIRInput> = {};
   for (const row of [...rows.columns].sort(byPosition((column) => column.ordinal_position))) {
-    columns[row.column_name] = await columnOf(row, dataTypes, readLiteralDefault);
+    defineOwn(columns, row.column_name, await columnOf(row, dataTypes, readLiteralDefault));
   }
 
   const foreignKeys = foreignKeysOf(tableName, rows.foreignKeys);
   const indexes = indexesOf(rows.indexes);
-  const expressionIndexNames = new Set(
-    indexes.filter((index) => index.expression !== undefined).map((index) => index.name),
+  const indexOnlyNames = new Set(
+    indexes
+      .filter((index) => index.expression !== undefined || isOrdered(index))
+      .map((index) => index.name),
   );
   const uniqueConstraintNames = new Set(
     rows.constraints
       .filter(
         (constraint) =>
           constraint.constraint_type === 'UNIQUE' &&
-          !expressionIndexNames.has(constraint.constraint_name) &&
+          !indexOnlyNames.has(constraint.constraint_name) &&
           !declared.declaresUniqueIndex(tableName, constraint.constraint_name),
       )
       .map((constraint) => constraint.constraint_name),
@@ -291,14 +318,17 @@ async function tableOf(
   const primaryKey: PrimaryKeyInput | undefined =
     primary === undefined
       ? undefined
-      : { columns: primary.columns, dependsOn: columnDependsOn(tableName, primary.columns) };
+      : {
+          columns: primary.columns.map(indexColumnName),
+          dependsOn: columnDependsOn(tableName, primary.columns.map(indexColumnName)),
+        };
 
   const uniques: SqlUniqueIRInput[] = indexes
     .filter((index) => uniqueConstraintNames.has(index.name))
     .map((index) => ({
-      columns: index.columns,
+      columns: index.columns.map(indexColumnName),
       name: index.name,
-      dependsOn: columnDependsOn(tableName, index.columns),
+      dependsOn: columnDependsOn(tableName, index.columns.map(indexColumnName)),
     }));
 
   const plainIndexes: SqlIndexIRInput[] = indexes
@@ -317,7 +347,7 @@ async function tableOf(
         type: undefined,
         options: undefined,
         annotations: undefined,
-        dependsOn: columnDependsOn(tableName, index.columns),
+        dependsOn: columnDependsOn(tableName, index.columns.map(indexColumnName)),
       };
       return index.expression === undefined
         ? { ...base, columns: index.columns }
@@ -335,7 +365,7 @@ async function tableOf(
 }
 
 /**
- * The schema IR of the database the rows describe: one flat tree of its tables. MySQL lists every unique index as a UNIQUE constraint, so one is reported as a unique constraint unless the contract declares a unique index of that name on the table, or it indexes an expression. The index InnoDB creates for a foreign key is left out, unless the contract declares an index of that name on the table.
+ * The schema IR of the database the rows describe: one flat tree of its tables. MySQL lists every unique index as a UNIQUE constraint, so one is reported as a unique constraint unless the contract declares a unique index of that name on the table, or it indexes an expression or sorts a column descending, which a unique constraint cannot. A column `information_schema` reports with collation `D` is read as descending; one with `A` or none, by its name. The index InnoDB creates for a foreign key is left out, unless the contract declares an index of that name on the table or it sorts a column descending, which InnoDB's index never does.
  */
 export async function buildMysqlSchemaIR(
   rows: MysqlCatalogRows,
@@ -349,18 +379,22 @@ export async function buildMysqlSchemaIR(
   const foreignKeysByTable = groupBy(rows.foreignKeys, (row) => row.table_name);
   const tables: Record<string, SqlTableIR> = {};
   for (const tableName of rows.tables) {
-    tables[tableName] = await tableOf(
+    defineOwn(
+      tables,
       tableName,
-      {
-        columns: columnsByTable.get(tableName) ?? [],
-        indexes: indexesByTable.get(tableName) ?? [],
-        constraints: constraintsByTable.get(tableName) ?? [],
-        foreignKeys: foreignKeysByTable.get(tableName) ?? [],
-      },
-      dataTypes,
-      readLiteralDefault,
-      declared,
+      await tableOf(
+        tableName,
+        {
+          columns: columnsByTable.get(tableName) ?? [],
+          indexes: indexesByTable.get(tableName) ?? [],
+          constraints: constraintsByTable.get(tableName) ?? [],
+          foreignKeys: foreignKeysByTable.get(tableName) ?? [],
+        },
+        dataTypes,
+        readLiteralDefault,
+        declared,
+      ),
     );
   }
-  return new SqlSchemaIR({ tables });
+  return new SqlSchemaIR({ tables, databaseVersionText: rows.databaseVersionText });
 }

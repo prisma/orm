@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Visit {
+  id     Int @id
+  visits SmallInt
+}

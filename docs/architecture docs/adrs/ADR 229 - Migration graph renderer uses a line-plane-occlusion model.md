@@ -122,7 +122,7 @@ interface NodeRef {
 }
 
 interface Cell {
-  readonly node?: NodeRef;               // a contract marker; never shares a cell with a line
+  readonly node?: NodeRef;               // a contract node glyph; never shares a cell with a line
   readonly lines: readonly CellLine[];   // ordered set of lines present
 }
 

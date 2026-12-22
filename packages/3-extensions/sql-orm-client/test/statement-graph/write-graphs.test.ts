@@ -14,6 +14,7 @@ import {
 } from '../../src/statement-graph/collection-graphs';
 import type { Graph } from '../../src/statement-graph/graph';
 import { executeGraph, queryGraph } from '../../src/statement-graph/run-graph';
+import { updateValuesOf } from '../../src/statement-graph/storage-rows';
 import { emptyState, type RelationMutator } from '../../src/types';
 import {
   baseContract,
@@ -22,9 +23,18 @@ import {
   withoutCapabilityKeys,
   withReturningCapability,
 } from '../collection-fixtures';
-import { buildMixedPolyContract, createMockRuntime, getTestContext } from '../helpers';
+import {
+  buildMixedPolyContract,
+  createMockRuntime,
+  getTestContext,
+  withCapabilities,
+} from '../helpers';
 import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
+
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
 
 type Mutator = RelationMutator<Contract<SqlStorage>, string>;
 
@@ -46,6 +56,13 @@ function usersOf(context: typeof withReturning, includePosts = false) {
   return { context, state, modelName: 'User', namespaceId: 'public' };
 }
 
+/** The collection a create runs on: a filter would add a check of the written rows, which filtered-writes-graph.test.ts covers. */
+function allUsersOf(context: typeof withReturning, includePosts = false) {
+  const users = createCollectionFor('User', context.contract).collection;
+  const state = includePosts ? users.include('posts').state : users.state;
+  return { context, state, modelName: 'User', namespaceId: 'public' };
+}
+
 function parsed(context: typeof withReturning, data: Record<string, unknown>) {
   return parseMutationInput(
     context.contract,
@@ -61,7 +78,15 @@ function asRun(graph: Graph, state = false): string {
   return printGraph(graph, { state });
 }
 
-function generatedTarget(modelName: 'Counter' | 'Note' | 'Owner') {
+function generatedTarget(
+  modelName:
+    | 'Counter'
+    | 'CodedCounter'
+    | 'PartlyCodedCounter'
+    | 'LowerCodedCounter'
+    | 'Note'
+    | 'Owner',
+) {
   return {
     context: generatedContext,
     state: emptyState(createCollectionTables(generatedContext.contract, 'public', modelName)),
@@ -109,13 +134,13 @@ describe('write graphs as they run, on a contract with returning', () => {
   const context = withReturning;
 
   it('create() is one Insert that returns the row', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, ada)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, ada)))).toBe(
       lines('n1 Insert users', 'result: n1'),
     );
   });
 
   it('create() with includes reads its row back by key with its includes, after the Insert', () => {
-    expect(asRun(createGraph(usersOf(context, true), parsed(context, ada)), true)).toBe(
+    expect(asRun(createGraph(allUsersOf(context, true), parsed(context, ada)), true)).toBe(
       lines(
         'n1 State users',
         'n2 Insert users <- state n1',
@@ -128,7 +153,7 @@ describe('write graphs as they run, on a contract with returning', () => {
   });
 
   it('create() with relation operations inserts the related rows around the row', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, nestedCreate)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, nestedCreate)))).toBe(
       lines(
         'n1 Insert users',
         'n2 Insert users <- PayloadData n1 (id->invited_by_id)',
@@ -140,8 +165,8 @@ describe('write graphs as they run, on a contract with returning', () => {
 
   it('createAll() is one Insert that returns the rows, and createAndCount() the Insert alone', () => {
     expect({
-      rows: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'rows')),
-      count: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'count')),
+      rows: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'rows')),
+      count: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'count')),
     }).toEqual({
       rows: lines('n1 Insert users 2 rows', 'result: n1'),
       count: lines('n1 Insert users 2 rows', 'result: n1'),
@@ -149,22 +174,22 @@ describe('write graphs as they run, on a contract with returning', () => {
   });
 
   it('upsert() is one Insert that returns the row', () => {
-    expect(asRun(upsertGraph(usersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
+    expect(asRun(upsertGraph(allUsersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
       lines('n1 Insert users on conflict (email) do update', 'result: n1'),
     );
   });
 
   it('updateAll() is one Update, and updateAndCount() too', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
       count: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
     });
   });
 
-  it('update() finds the row and updates it, and the Update returns it', () => {
+  it('updateFirst() finds the row and updates it, and the Update returns it', () => {
     expect(asRun(updateFirstGraph(usersOf(context), { name: 'Grace' }))).toBe(
       lines(
         "n1 Find users where name = 'Ada' limit 1",
@@ -174,7 +199,7 @@ describe('write graphs as they run, on a contract with returning', () => {
     );
   });
 
-  it('update() with relation operations runs them with the key of the Update', () => {
+  it('updateFirst() with relation operations runs them with the key of the Update', () => {
     expect(
       asRun(
         updateFirstGraph(
@@ -193,6 +218,21 @@ describe('write graphs as they run, on a contract with returning', () => {
     );
   });
 
+  it('updateFirst() after distinct with only a relation callback takes no lock', () => {
+    const users = createCollectionFor('User', context.contract)
+      .collection.where({ name: 'Ada' })
+      .orderBy((user) => user.id.asc())
+      .distinct('email');
+    const target = { context, state: users.state, modelName: 'User', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(target, {}, parsed(context, nestedUpdate).relationMutations)),
+    ).toMatchInlineSnapshot(`
+      "n1 Find users where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Update posts set nothing where id = 10 <- PayloadData n1 (id->user_id)
+      result: n1"
+    `);
+  });
+
   it('deleteAll() is one Delete, and deleteAndCount() too', () => {
     expect({
       rows: asRun(deleteAllGraph(usersOf(context), 'rows')),
@@ -203,12 +243,13 @@ describe('write graphs as they run, on a contract with returning', () => {
     });
   });
 
-  it('delete() finds the row, which is the result, and deletes it', () => {
+  it('deleteFirst() finds the row, deletes it, and returns it only if the Delete removed it', () => {
     expect(asRun(deleteFirstGraph(usersOf(context)))).toBe(
       lines(
         "n1 Find users where name = 'Ada' limit 1",
         'n2 Delete users <- FilterData n1 (id->id)',
-        'result: n1',
+        'n3 DeletedRows <- WholeRows n1, Rows n2',
+        'result: n3',
       ),
     );
   });
@@ -218,13 +259,13 @@ describe('write graphs as they run, on a contract without returning', () => {
   const context = withoutReturning;
 
   it('create() inserts the row and reads it back by key', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, ada)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, ada)))).toBe(
       lines('n1 Insert users', 'n2 FindByKeys users by (id) for create <- Rows n1', 'result: n2'),
     );
   });
 
   it('create() with relation operations reads back the rows later nodes and the result read, after the writes they read', () => {
-    expect(asRun(createGraph(usersOf(context, true), parsed(context, nestedCreate)), true)).toBe(
+    expect(asRun(createGraph(allUsersOf(context, true), parsed(context, nestedCreate)), true)).toBe(
       lines(
         'n1 State users',
         'n2 Insert users <- state n1',
@@ -243,8 +284,8 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('createAll() inserts the rows and reads them back by key, and createAndCount() only inserts', () => {
     expect({
-      rows: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'rows')),
-      count: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'count')),
+      rows: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'rows')),
+      count: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'count')),
     }).toEqual({
       rows: lines(
         'n1 Insert users 2 rows',
@@ -256,7 +297,7 @@ describe('write graphs as they run, on a contract without returning', () => {
   });
 
   it('createAll() that skips conflicting rows is refused before running anything, and createAndCount() counts', async () => {
-    const target = usersOf(context);
+    const target = allUsersOf(context);
     const runtime = createMockRuntime();
     runtime.setNextStats([{ affectedRows: 1 }]);
     const count = createAllGraph(target, [ada], { columns: [] }, 'count');
@@ -269,7 +310,7 @@ describe('write graphs as they run, on a contract without returning', () => {
         error: {
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            'create() with onConflict "skip" on model "User" requires contract capability "returning": without it the rows are read back by key, which finds a skipped row\'s existing match. Use createAndCount() to skip conflicting rows.',
+            '`create()` with onConflict "skip" on model "User" is unavailable: your contract declares no dependency on `db.returning`. Without it the rows are read back by key, which finds a skipped row\'s existing match. Use createAndCount() to skip conflicting rows. To enable it, add `db.returning` to your contract\'s required capabilities.',
           meta: { capability: 'returning', action: 'create()' },
         },
         executions: [],
@@ -317,7 +358,7 @@ describe('write graphs as they run, on a contract without returning', () => {
       error: {
         code: 'ORM.CAPABILITY_MISSING',
         message: expect.stringContaining(
-          'create() on model "Folder" cannot find the row it inserts',
+          '`create()` on model "Folder" is unavailable: your contract declares no dependency on `db.returning`. It cannot find the row it inserts',
         ),
       },
       executions: [],
@@ -325,7 +366,7 @@ describe('write graphs as they run, on a contract without returning', () => {
   });
 
   it('upsert() reads its row back by the conflict columns', () => {
-    expect(asRun(upsertGraph(usersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
+    expect(asRun(upsertGraph(allUsersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
       lines(
         'n1 Insert users on conflict (email) do update',
         'n2 FindByKeys users by (email) for upsert <- Rows n1',
@@ -352,7 +393,7 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('upsert() without insertOnConflictTarget is refused when the create values can collide on another unique key', () => {
     expect(() =>
-      upsertGraph(usersOf(withoutConflictTarget), ada, { name: 'b' }, ['email']),
+      upsertGraph(allUsersOf(withoutConflictTarget), ada, { name: 'b' }, ['email']),
     ).toThrow(
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',
@@ -360,6 +401,30 @@ describe('write graphs as they run, on a contract without returning', () => {
       }),
     );
   });
+
+  it.each([
+    ['a unique index over plain columns', 'CodedCounter', '(code)'],
+    ['a partial unique index, which may cover the row', 'PartlyCodedCounter', '(code)'],
+    [
+      'an expression unique index, whose values it cannot tell',
+      'LowerCodedCounter',
+      '(lower(code))',
+    ],
+  ] as const)(
+    'upsert() without insertOnConflictTarget is refused when the create values can collide on %s',
+    (_case, modelName, key) => {
+      expect(() =>
+        upsertGraph(generatedTarget(modelName), { slug: 'a', code: 'x' }, { code: 'y' }, ['slug']),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.CAPABILITY_MISSING',
+          message: expect.stringContaining(
+            `can also collide on ${key}, which would update a row other than the one conflictOn names`,
+          ),
+        }),
+      );
+    },
+  );
 
   it.each([
     ['updates a conflict column', { label: 'a', slug: 'a' }, { slug: 'b' }],
@@ -378,8 +443,8 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('updateAll() finds the keys, updates and reads the rows back, and updateAndCount() only updates', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines(
         "n1 Find users where name = 'Ada'",
@@ -391,7 +456,7 @@ describe('write graphs as they run, on a contract without returning', () => {
     });
   });
 
-  it('update() with relation operations runs them, then reads the row back by the key the Update gives, after the writes', () => {
+  it('updateFirst() with relation operations runs them, then reads the row back by the key the Update gives, after the writes', () => {
     expect(
       asRun(
         updateFirstGraph(
@@ -416,7 +481,7 @@ describe('write graphs as they run, on a contract without returning', () => {
     );
   });
 
-  it('deleteAll() and delete() read the rows before deleting the rows they found by key, and deleteAndCount() only deletes', () => {
+  it('deleteAll() and deleteFirst() read the rows before deleting the rows they found by key, and deleteAndCount() only deletes', () => {
     expect({
       all: asRun(deleteAllGraph(usersOf(context, true), 'rows'), true),
       first: asRun(deleteFirstGraph(usersOf(context)), true),
@@ -449,12 +514,132 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
   const target = { context, state: tasks.state, modelName: 'Task', namespaceId: 'public' };
 
   it('reads the rows back with the variant joins after updateAll()', () => {
-    expect(asRun(updateAllGraph(target, { title: 'Crash!' }, 'rows'))).toBe(
+    expect(asRun(updateAllGraph(target, baseOnly({ title: 'Crash!' }), 'rows'))).toBe(
       lines(
         "n1 Update tasks set title = 'Crash!' where title = 'Crash'",
         'n2 Find tasks <- FilterData n1 (id->id)',
         'result: n2',
       ),
     );
+  });
+
+  it('updateFirst() after distinct finds the rows again, locked, before writing both tables', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(narrowed, { title: 'Dark theme', priority: 2 })),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update tasks set title = 'Dark theme' <- FilterData n2 (id->id)
+      n4 Update features set priority = 2 <- FilterData n3 (id->id)
+      n5 Find tasks <- FilterData n3 (id->id)
+      result: n5"
+    `);
+  });
+
+  it('updateFirst() after distinct writes related rows by the row found again, when only the variant table changes', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    const { relationMutations } = parseMutationInput(
+      contract,
+      'public',
+      'Task',
+      { subtasks: (subtasks: Mutator) => subtasks.connect({ id: 2 }) } as never,
+      relatedCollectionOf(context),
+    );
+    expect(
+      asRun(updateFirstGraph(narrowed, { priority: 2 }, relationMutations)),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Update tasks set nothing where id = 2 <- PayloadData n2 (id->parent_id)
+      n5 Find tasks <- FilterData n2 (id->id)
+      result: n5"
+    `);
+  });
+
+  it('without db.forUpdate, keeps the filter on the base UPDATE and writes the variant table by its keys', () => {
+    const unlocking = withCapabilities(
+      contract,
+      contract.requiredCapabilities.filter((capability) => capability !== 'db.forUpdate'),
+    );
+    const features = createCollectionFor('Task' as never, unlocking)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = {
+      context: { ...context, contract: unlocking },
+      state: features.state,
+      modelName: 'Task',
+      namespaceId: 'public',
+    };
+    expect(
+      asRun(
+        updateAllGraph(
+          narrowed,
+          updateValuesOf(narrowed, { title: 'Dark theme', priority: 2 }),
+          'count',
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      "n1 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
+      n2 Update features set priority = 2 <- FilterData n1 (id->id)
+      result: n1"
+    `);
+  });
+
+  it('after distinct, which cannot carry a lock, finds the rows again with the filter and locks them', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(asRun(updateFirstGraph(narrowed, { priority: 2 }))).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
+      result: n4"
+    `);
+  });
+
+  it('updates the base table and the variant table by the keys it found, then reads the rows back', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    const set = updateValuesOf(narrowed, { title: 'Dark theme', priority: 2 });
+    expect({
+      rows: asRun(updateAllGraph(narrowed, set, 'rows')),
+      count: asRun(updateAllGraph(narrowed, set, 'count')),
+      variantOnly: asRun(
+        updateAllGraph(narrowed, updateValuesOf(narrowed, { priority: 2 }), 'count'),
+      ),
+    }).toMatchInlineSnapshot(`
+      {
+        "count": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      result: n2",
+        "rows": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
+      result: n4",
+        "variantOnly": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update features set priority = 2 <- FilterData n1 (id->id)
+      result: n2",
+      }
+    `);
   });
 });

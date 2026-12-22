@@ -4,7 +4,7 @@
 
 ## Context
 
-Prisma Next spans lanes (DSL, ORM, raw), runtimes, adapters, migrations, and PPg preflight. Users and agents need machine-parsable, stable errors with actionable detail. Today, SQLSTATEs, driver exceptions, lint violations, and budget overages surface inconsistently. We need a single envelope and a stable code registry so policies, dashboards, and retries work uniformly.
+Prisma Next spans lanes (DSL, ORM, raw), runtimes, adapters, migrations, and PPg preflight. Users and agents need machine-parsable, stable errors with actionable detail. Today, SQLSTATEs and driver exceptions surface inconsistently. We need a single envelope and a stable code registry so policies, dashboards, and retries work uniformly.
 
 ## Decision
 
@@ -22,12 +22,10 @@ export type ErrorSeverity = 'error' | 'warn' | 'info'
 export type ErrorCategory =
   | 'PLAN'       // Plan construction, validation, hashing
   | 'RUNTIME'    // Execution pipeline and hooks
-  | 'ADAPTER'    // Driver, connectivity, protocol, capability
-  | 'BUDGET'     // Time/rows/size budgets and EXPLAIN policies
-  | 'LINT'       // Guardrail rule violations
+  | 'ADAPTER'    // Driver, connectivity, protocol
   | 'MIGRATION'  // Planner, runner, pre/post checks
   | 'PREFLIGHT'  // CI and PPg preflight
-  | 'CONTRACT'   // Contract hash, marker, capability negotiation
+  | 'CONTRACT'   // Contract hash, contract signature, capabilities not provided
   | 'CONFIG'     // Misconfiguration, unsupported options
 
 export interface RuntimeError {
@@ -45,8 +43,6 @@ export interface RuntimeError {
   coreHash?: string
   profileHash?: string
   lane?: string                // 'dsl' | 'orm' | 'raw' | external
-  ruleId?: string              // For LINT.* codes
-  budgetId?: string            // For BUDGET.* codes
   migration?: { edgeId?: string; opId?: string }
   environment?: { project?: string; env?: string; tenantId?: string }
 
@@ -73,7 +69,7 @@ export interface RuntimeErrorCause {
 ## Stable code registry
 
 ### Format
-NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MIGRATION, PREFLIGHT, CONTRACT, CONFIG } and SUBCODE is UPPER_SNAKE_CASE
+NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, MIGRATION, PREFLIGHT, CONTRACT, CONFIG } and SUBCODE is UPPER_SNAKE_CASE
 
 ### Core set v1
 
@@ -95,19 +91,6 @@ NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MI
 - **ADAPTER.CONNECTION_FAILED**: could not acquire or initialize connection
 - **ADAPTER.TIMEOUT**: driver or server timeout distinct from runtime timeout
 - **ADAPTER.SYNTAX_ERROR**: target rejected payload as invalid
-- **ADAPTER.CAPABILITY_MISSING**: capability required not available
-
-#### BUDGET
-- **BUDGET.TIME_EXCEEDED**: elapsed time over budget
-- **BUDGET.ROWS_EXCEEDED**: returned or estimated rows over budget
-- **BUDGET.SIZE_EXCEEDED**: payload size over budget
-- **BUDGET.EXPLAIN_RISK**: normalized EXPLAIN indicates risk per policy
-
-#### LINT
-- **LINT.NO_LIMIT**: select lacks LIMIT where required
-- **LINT.NO_WHERE_MUTATION**: mutation lacks WHERE
-- **LINT.SELECT_STAR**: projection uses *
-- **LINT.UNINDEXED_PREDICATE**: predicate lacks supporting index
 
 #### MIGRATION
 - **MIGRATION.PRECHECK_FAILED**: preconditions not met
@@ -121,16 +104,14 @@ NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MI
 - **MIGRATION.INVALID_NAME**: migration name/slug empty after sanitization
 - **MIGRATION.SAME_SOURCE_AND_TARGET**: migration edge has from === to (graph invariant violation)
 
-#### PN-MIG (Migration Authoring)
+#### Migration authoring
 
-The migration authoring subsystem uses a separate error construction (`CliStructuredError` with `domain: 'MIG'`) and a numeric code range `2000–2999`. The envelope format is `PN-MIG-{code}` (e.g. `PN-MIG-2001`). These codes cover authoring, planning, and emit-level errors, complementing the runner-level `MIGRATION.*` codes above.
+Errors raised while a migration is authored or emitted use the same `MIGRATION.` namespace as the runner:
 
-- **PN-MIG-2001**: unfilled placeholder thrown at emit time when scaffolded `placeholder(slot)` was not replaced (see [ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md))
-- **PN-MIG-2002**: `migration.ts` not found in the migration package directory (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2003**: invalid default export — `migration.ts` does not default-export a `Migration` subclass or a factory function returning `{ plan() }` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2004**: `plan()` returned a non-array value (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2010**: plan does not support TypeScript authoring surface (see [ADR 194](ADR%20194%20-%20Plans%20carry%20their%20own%20authoring%20surface.md))
-- **PN-MIG-2011**: target registers a migrations capability but implements neither `resolveDescriptors` nor `emit` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.UNFILLED_PLACEHOLDER**: thrown at emit time when a scaffolded `placeholder(slot)` was not replaced (see [ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md))
+- **MIGRATION.FILE_MISSING**: `migration.ts` not found in the migration package directory (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.INVALID_DEFAULT_EXPORT**: `migration.ts` does not default-export a `Migration` subclass or a factory function returning `{ plan() }` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.PLAN_NOT_ARRAY**: `plan()` returned a non-array value (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
 
 #### PREFLIGHT
 - **PREFLIGHT.SHADOW_FAILED**: shadow DB provision or migrate failed
@@ -138,9 +119,12 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - **PREFLIGHT.INSUFFICIENT_SIGNAL**: explain-only mode lacks required fields
 
 #### CONTRACT
-- **CONTRACT.MARKER_MISSING**: DB not stamped with contract marker
-- **CONTRACT.MARKER_MISMATCH**: DB marker hash differs from app
-- **CONTRACT.NEGOTIATION_FAILED**: profile capability negotiation failed
+- **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract signature
+- **CONTRACT.SIGNATURE_MISMATCH**: contract hash the database is signed with differs from app
+- **CONTRACT.CAPABILITIES_NOT_PROVIDED**: the client's connection does not provide a `conn.` capability the contract requires (a warning)
+- **CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED**: `db verify` or `db sign` found that the database's version does not provide a `db.` capability the contract requires
+- **MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED**: the same finding, from the migration commands
+- **ORM.CAPABILITY_MISSING**: a feature was used without the capability it needs. `ORM` is a namespace that [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) added to the list above
 
 #### CONFIG
 - **CONFIG.INVALID**: invalid project or runtime configuration
@@ -158,11 +142,6 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - Driver errors map to ADAPTER.* using adapter-specific tables
 - SQLSTATE classification informs subcode and severity where applicable
 - Adapter attaches cause.origin = 'db' | 'driver' and cause.sqlState for SQL
-
-### From budgets and lints
-- Policy decides whether a rule is warn or error and sets severity accordingly
-- Violations become LINT.* or BUDGET.* with ruleId or budgetId populated
-- When severity is warn, runtime continues and attaches the envelope to diagnostics
 
 ### From migrations and preflight
 - Runner emits MIGRATION.* with op context and idempotency classification
@@ -213,12 +192,10 @@ throw err('ADAPTER.TIMEOUT', {
 ## Observability
 - All envelopes are emitted to telemetry with code, category, severity, and selected context fields
 - Dashboards group by code and category for SLOs and incident runbooks
-- Budgets and lints expose top offenders by sqlFingerprint and ruleId
 
 ## Acceptance criteria
 - All errors thrown by lanes, runtime, adapters, migrations, and preflight are wrapped in RuntimeError
 - Stable mapping tables exist for each adapter and are covered by conformance tests
-- Lint and budget plugins consistently use LINT.* and BUDGET.* codes with severity from policy
 - PPg services accept and persist envelopes without modification and surface them in UI
 
 ## Alternatives considered

@@ -1,25 +1,33 @@
-import { numericStringColumn, varcharColumn } from '@internal/adapter-postgres/column-types';
+import {
+  numericBigNumberColumn,
+  numericStringColumn,
+  varcharColumn,
+} from '@internal/adapter-postgres/column-types';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, postgres18, postgresDriver } from '../../src/exports/contract-builder';
 
 function buildWithColumn(descriptor: ColumnTypeDescriptor) {
-  return defineContract({}, ({ field, model, gen, type }) => ({
-    models: {
-      Item: model('Item', {
-        fields: {
-          id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
-          value: field.column(descriptor),
-        },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...postgres18, ...postgresDriver] },
+    ({ field, model, gen, type }) => ({
+      models: {
+        Item: model('Item', {
+          fields: {
+            id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
+            value: field.column(descriptor),
+          },
+        }),
+      },
+    }),
+  );
 }
 
 describe('column type parameters', () => {
   it.each([
     ['varcharColumn(0)', varcharColumn(0), 'pg/varchar', 'length'],
     ['numericStringColumn(2000)', numericStringColumn(2000), 'pg/numeric', 'precision'],
+    ['numericBigNumberColumn(2000)', numericBigNumberColumn(2000), 'pg/numeric', 'precision'],
   ])('%s fails when the contract is built', (_, descriptor, dataType, parameter) => {
     expect(() => buildWithColumn(descriptor)).toThrow(
       expect.objectContaining({
@@ -31,5 +39,6 @@ describe('column type parameters', () => {
 
   it('builds a column whose parameters its data type accepts', () => {
     expect(() => buildWithColumn(varcharColumn(255))).not.toThrow();
+    expect(() => buildWithColumn(numericBigNumberColumn(10, 2))).not.toThrow();
   });
 });

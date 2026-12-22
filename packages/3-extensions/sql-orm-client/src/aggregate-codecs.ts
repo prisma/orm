@@ -9,15 +9,14 @@ import type { CodecRef } from '@internal/framework-components/codec';
 import type { AggregateResultNullability } from '@internal/framework-components/components';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { AggregateExpr, type AnyExpression } from '@internal/sql-relational-core/ast';
 import {
-  AggregateExpr,
-  type AnyExpression,
+  codecRefForStorageColumn,
   isAggregateFn,
-} from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+} from '@internal/sql-relational-core/family-wiring';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ormError } from './orm-errors';
 
 export type ResolvedAggregate = AggregateResultNullability & {
@@ -64,7 +63,7 @@ export function resolveAggregate(query: AggregateCodecQuery): ResolvedAggregate 
  */
 export function plainAggregateExpr(fn: string, expr: AnyExpression | undefined): AggregateExpr {
   if (!isAggregateFn(fn)) {
-    throw new InternalError(
+    throw new InvariantError(
       `aggregate operation '${fn}' is outside the SQL aggregate alphabet and resolved without a lowering hook`,
     );
   }

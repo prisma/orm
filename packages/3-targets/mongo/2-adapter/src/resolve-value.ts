@@ -14,7 +14,7 @@ import {
 import { dateOfThisRealm, isDate } from '@internal/type-implementations/date';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 
 /**
@@ -46,7 +46,7 @@ function isWireScalar(value: object): boolean {
  * and the original error attached on `cause`. A structured envelope (any error
  * with a dotted `code`, per `isStructuredError`) is re-thrown verbatim so
  * codec-raised envelopes and nested resolvers don't get double-wrapped, and
- * so is an `InternalError`.
+ * so is an `InvariantError`.
  *
  * `ctx: CodecCallContext` is forwarded verbatim to every
  * `codec.toWire(value, ctx)` call. The same `ctx` reference is also passed
@@ -190,10 +190,10 @@ function paramRefLabel(ref: MongoParamRef, codecId: string): string {
 }
 
 /**
- * Every encode failure names the parameter, or the field and collection when the ORM supplied them. A codec's own `RUNTIME.ENCODE_FAILED` keeps its code and details, with the label added; any other structured envelope and an `InternalError` pass through unchanged; everything else is wrapped in a `RUNTIME.ENCODE_FAILED` envelope. The original error is the `cause`.
+ * Every encode failure names the parameter, or the field and collection when the ORM supplied them. A codec's own `RUNTIME.ENCODE_FAILED` keeps its code and details, with the label added; any other structured envelope and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.ENCODE_FAILED` envelope. The original error is the `cause`.
  */
 function wrapEncodeFailure(error: unknown, ref: MongoParamRef, codecId: string): never {
-  if (isInternalError(error)) throw error;
+  if (isInvariantError(error)) throw error;
   const codecDetails = isStructuredError(error) ? error.meta : undefined;
   if (isStructuredError(error) && error.code !== 'RUNTIME.ENCODE_FAILED') {
     throw error;

@@ -1,8 +1,10 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
-import { ok } from '@internal/utils/result';
-import type { StreamEvent } from '@prisma/cli-engine';
+import { writeRef } from '@internal/migration-tools/refs';
+import { notOk, ok } from '@internal/utils/result';
+import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
+import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessChangeQuestion,
@@ -12,12 +14,13 @@ import {
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlClient, DbUpdateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { errorStatementOriginUnknown } from '../../src/utils/cli-errors';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
 const mocks = {
   connect: vi.fn(),
-  readMarker: vi.fn(),
+  readSignature: vi.fn(),
   dbUpdate: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -28,7 +31,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readMarker: mocks.readMarker,
+      readSignature: mocks.readSignature,
       dbUpdate: mocks.dbUpdate,
       renderContractDts: mocks.renderContractDts,
       close: mocks.close,
@@ -45,7 +48,7 @@ afterAll(() => {
 const DESCRIPTOR = { familyId: 'sql', targetId: 'postgres', version: '1.0.0', create: () => ({}) };
 
 const DEST_HASH = 'd'.repeat(64);
-const MARKER_HASH = 'a'.repeat(64);
+const SIGNATURE_HASH = 'a'.repeat(64);
 const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 let projectDir: string;
@@ -129,12 +132,12 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ storage: { storageHash: MARKER_HASH } }),
+    JSON.stringify({ formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   answers.splice(0);
   mocks.connect.mockReset().mockResolvedValue(undefined);
-  mocks.readMarker.mockReset().mockResolvedValue(null);
+  mocks.readSignature.mockReset().mockResolvedValue(null);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.dbUpdate.mockReset().mockImplementation(askThenApply(planQuestions));
   mocks.renderContractDts
@@ -173,7 +176,7 @@ function applySuccess(mode: 'plan' | 'apply'): Record<string, unknown> {
       operations: [{ id: 'op-2', label: 'Drop table "Legacy"', operationClass: 'destructive' }],
     },
     ...(mode === 'apply' ? { execution: { operationsPlanned: 1, operationsExecuted: 1 } } : {}),
-    marker: { storageHash: MARKER_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     appliedStatements: [],
     dataLoss: [],
     accessChanges: [],
@@ -186,17 +189,12 @@ function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
-}
-
 describe('db update questions', () => {
   it('refuses where nobody can answer, listing every question across spaces with its flags', async () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    const envelope = envelopeOf(run.json) as {
+    const envelope = run.envelope as {
       readonly error: { readonly code: string; readonly nextActions: unknown };
     };
     expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
@@ -211,6 +209,70 @@ describe('db update questions', () => {
     }
     expect(actions).not.toContain('--rename audit_old');
     expect(actions).not.toContain('--delete User');
+  });
+
+  it('says in --json that Prisma brought its own records up to date before nobody could answer', async () => {
+    const apply = askThenApply(planQuestions);
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      options.onPrismaContractSpaceApplied?.({ outcome: 'applied', operationsExecuted: 1 });
+      return apply(options);
+    });
+
+    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+    expect({ exitCode: run.exitCode, envelope: run.envelope }).toMatchObject({
+      exitCode: 2,
+      envelope: {
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED', meta: { prismaContractSpaceApplied: true } },
+      },
+    });
+  });
+
+  it('gives each step that records the contract a database with no signature is at as a next action when it refuses a rename', async () => {
+    mocks.dbUpdate.mockResolvedValue(
+      notOk(
+        errorStatementOriginUnknown(
+          {
+            hash: null,
+            snapshotDirectory: join(projectDir, 'migrations', 'snapshots'),
+            unreadable: undefined,
+          },
+          undefined,
+        ),
+      ),
+    );
+
+    const run = await harness().run(['db', 'update', '--rename', 'Profile:User', '--json'], {
+      cwd: projectDir,
+    });
+
+    const envelope = run.envelope as {
+      readonly error: {
+        readonly code: string;
+        readonly nextActions: readonly { readonly label: string; readonly command?: string }[];
+      };
+    };
+    expect(envelope.error.code).toBe('MIGRATION.STATEMENT_ORIGIN_UNKNOWN');
+    expect(
+      envelope.error.nextActions.map((action) =>
+        action.command === undefined ? [action.label] : [action.label, action.command],
+      ),
+    ).toEqual([
+      [
+        'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+      ],
+      [
+        'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      ],
+      [
+        "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+        'prisma-test db sign --advance-ref db',
+      ],
+      [
+        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+      ],
+    ]);
   });
 
   it('gives a value the subject it equals when another subject is its prefix', async () => {
@@ -269,7 +331,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CLI.CONSENT_REQUIRED',
         meta: { unanswered: [{ subject: 'User', verbs: ['allow'] }] },
@@ -297,7 +359,7 @@ describe('db update questions', () => {
       isTty: { stdin: true },
     });
 
-    expect([envelopeOf(confirmed.json), envelopeOf(yes.json)]).toMatchObject([
+    expect([confirmed.envelope, yes.envelope]).toMatchObject([
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
     ]);
@@ -318,7 +380,7 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_INVALID',
         why: '--delete Status.ARCHIVED names what --rename Status.ARCHIVED:Status.RETIRED renames in the same run, so it cannot also be deleted.',
@@ -328,7 +390,11 @@ describe('db update questions', () => {
   });
 
   it('refuses --backfill before it plans anything, naming migration plan and keeping a two-name --convert for the control API to resolve', async () => {
-    mocks.readMarker.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
+    mocks.readSignature.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
+    await writeRef(join(projectDir, 'migrations', 'app', 'refs'), 'db', {
+      hash: 'c'.repeat(64),
+      invariants: [],
+    });
     const run = await harness().run(
       [
         'db',
@@ -347,13 +413,13 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         nextActions: [
           expect.objectContaining({
             command:
-              'prisma-test migration plan --rename User.years:User.age --convert User.age --backfill User.email',
+              'prisma-test migration plan --from db --rename User.years:User.age --convert User.age --backfill User.email',
           }),
           expect.anything(),
         ],
@@ -361,6 +427,115 @@ describe('db update questions', () => {
       },
     });
     expect(mocks.dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it('names the migration it could not read when it cannot suggest a migration plan', async () => {
+    mocks.readSignature.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
+    const packageDir = join(projectDir, 'migrations', 'app', '20260101T0000_init');
+    mkdirSync(packageDir, { recursive: true });
+    writeFileSync(join(packageDir, 'migration.json'), '{ not json');
+    writeFileSync(join(packageDir, 'ops.json'), '[]');
+    const run = await harness().run(['db', 'update', '--backfill', 'User.email', '--json'], {
+      cwd: projectDir,
+    });
+
+    expect(JSON.stringify(run.envelope)).toContain(
+      `The CLI could not read the migrations: Failed to parse \\"${join(packageDir, 'migration.json')}\\"`,
+    );
+  });
+
+  it('warns that it plans without the origin snapshot it could not read, in words for every family', async () => {
+    const snapshotPath = join(
+      projectDir,
+      'migrations',
+      'snapshots',
+      SIGNATURE_HASH,
+      'contract.json',
+    );
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      options.onUnreadableOrigin?.({ path: snapshotPath, reason: 'zzz must be removed' });
+      return ok(applySuccess(options.mode));
+    });
+
+    const run = await harness().run(['db', 'update', '--dry-run', '--json'], { cwd: projectDir });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
+        severity: 'warn',
+        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at`,
+        why: 'zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.',
+        nextActions: [],
+        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
+      },
+    ]);
+  });
+
+  describe('a migration the run applies whose snapshot it cannot read', () => {
+    const snapshotPath = () =>
+      join(projectDir, 'migrations', 'snapshots', SIGNATURE_HASH, 'contract.json');
+    const shownPath = `migrations/snapshots/${SIGNATURE_HASH}/contract.json`;
+    const reportUnreadable = (settle: () => Promise<unknown>) =>
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: `Failed to parse "${snapshotPath()}": Unexpected token`,
+        });
+        return settle();
+      });
+    const warning = {
+      code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+      severity: 'warn',
+      summary: `Could not read the contract snapshot ${shownPath}, where the migration pgvector/20260101T0000_init ends`,
+      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
+      nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+      where: { path: shownPath },
+      meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
+    };
+
+    it('is a warning of the result of a successful run', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope?.diagnostics).toEqual([warning]);
+    });
+
+    it('is a warning of the error of a run whose call returns a failure', async () => {
+      reportUnreadable(async () =>
+        notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied')),
+      );
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(JSON.stringify(run.envelope)).toContain('MIGRATION.SNAPSHOT_UNRECORDED');
+      expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
+    });
+
+    it('is a warning of the error, once, of a run whose call throws', async () => {
+      reportUnreadable(async () => {
+        throw new Error('COMMIT refused');
+      });
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).not.toBe(0);
+      expect(JSON.stringify(run.envelope).split('MIGRATION.SNAPSHOT_UNRECORDED')).toHaveLength(2);
+    });
+
+    it('is printed with the warning marker and its code', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update'], { cwd: projectDir });
+
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.SNAPSHOT_UNRECORDED]'));
+      expect(lines[start]).toBe(`⚠ [MIGRATION.SNAPSHOT_UNRECORDED] ${warning.summary}`);
+    });
   });
 
   it('refuses --convert and --backfill within a few seconds when the database never answers', async () => {
@@ -371,13 +546,13 @@ describe('db update questions', () => {
     });
 
     expect(Date.now() - started).toBeLessThan(5000);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
-        nextActions: [
-          expect.objectContaining({ command: 'prisma-test migration plan --backfill User.email' }),
-          expect.anything(),
-        ],
+        why: expect.stringContaining(
+          'The CLI could not read the database within 3 seconds to find the contract it is at. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
+        ),
+        nextActions: [{ kind: 'user-choice', label: 'Run db update without these statements' }],
       },
     });
   }, 10_000);
@@ -388,13 +563,13 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
-        nextActions: [
-          expect.objectContaining({ command: 'prisma-test migration plan --backfill User.email' }),
-          expect.anything(),
-        ],
+        why: expect.stringContaining(
+          'The CLI could not read the database: connect ECONNREFUSED 127.0.0.1:1. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
+        ),
+        nextActions: [{ kind: 'user-choice', label: 'Run db update without these statements' }],
       },
     });
     expect(mocks.connect).toHaveBeenCalledWith(expect.anything(), {
@@ -411,7 +586,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
+    expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
   });
 
   it('hands a --convert with one or two names to the control API, which tells a variant from a field', async () => {
@@ -436,7 +611,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         meta: { statements: [{ verb: 'convert', text: 'app.User.age' }] },
@@ -480,7 +655,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         nextActions: [
