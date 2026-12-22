@@ -93,6 +93,8 @@ A step's `<to>` need not be `latest` on npm, now or ever: `8.0.0-rc.30` may neve
 
 Apply each step in order, fully: bump, install, run instructions, validate, commit — before moving to the next. The one exception is [steps taken together](#steps-taken-together), which the pre-flight, or a step's own guide, decides. Halt the chain on the first failed step; do not skip ahead.
 
+**Deploy once, after the last step.** Each step is a commit, not a deploy. Leave out a guide's deploy steps, such as migrating or signing the databases other than your own development one, until the chain is done; then do them in the chain's order, in one deploy, with the last step's release installed. Before you start, read every guide's order section. The exception is a guide that says to deploy something before you upgrade, or with the release you are on now: do that deploy when the guide says.
+
 The chain order does not depend on which extensions are installed; the pre-flight works out how far it can go and which steps are taken together, and a step's own guide can add to that.
 
 ### Steps taken together
@@ -142,6 +144,8 @@ Before the bump, read the step's guide, `<skill>/upgrading/app/upgrades/<from>-t
      - Then the update that later moves the Prisma packages to a new release moves `prisma` too, to a version that carries it. An exact `prisma` line would stay on the old release, and every ORM command would stop with `CLI.SECOND_PACKAGE_COPY`.
      - If the range on `prisma` would also accept a published `prisma` version that carries another release, or the range on `@prisma/orm-toolchain` or `@prisma/orm-framework` would accept a version other than the one the chosen `prisma` depends on, write all three exactly instead: `prisma` at the chosen version, and the toolchain and framework at the versions it depends on. The install takes the newest version a range accepts, and an exact line beside a ranged one would split on the next update.
      - If you wrote those three lines exactly, say so in the final report, and say that the next move to a new release has to go through this upgrade flow, because an ordinary update does not move them.
+
+   **Commands that name a version.** A CI workflow, a script or a Dockerfile may run `prisma` by version, such as `npx prisma@8.0.0-rc.45 db migrate`. That is a copy apart from the project's, and stops with `CLI.SECOND_PACKAGE_COPY`. Change it to the project's own `prisma`, run after an install.
 
    The skill itself ships inside the Prisma packages, so bumping them is what updates the project's copy, which you sync when the chain is done. There is no separate skill package to bump.
 

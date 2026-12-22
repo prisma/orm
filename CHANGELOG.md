@@ -8,16 +8,18 @@ Changelog tracking starts at **v0.12.0**, the first release cut after this conve
 
 ## v8.0.1
 
-This is release 8.0, the first stable release of Prisma 8. It is published as `8.0.1`; there is no `8.0.0`. It is the code of `8.0.0-rc.30`, so between those two only package versions change, and every project edits its Prisma entries in `package.json` once, as [below](#what-to-write-in-packagejson). An ordinary update does not do it.
+This is release 8.0, the first stable release of Prisma 8. It is published as `8.0.1`; there is no `8.0.0`. It is the code of `8.0.0-rc.30`, so between those two only package versions change. Every project writes new Prisma entries in `package.json` by hand, as [below](#what-to-write-in-packagejson).
 
 **Coming from `8.0.0-rc.29` or earlier?** Most projects are, because `8.0.0-rc.30` came out just before this release. Upgrade in this order:
 
-1. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). From a release before `8.0.0-rc.29`, follow each [earlier guide](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/app/upgrades) first, in order. These steps change code, and most existing databases need signing once.
+1. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). From a release before `8.0.0-rc.29`, follow each earlier guide first, in order ([app](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/app/upgrades), [extension](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/extension/upgrades)). Install every `@prisma/orm-*` package at exactly `8.0.0-rc.30`, and the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`. This step changes code, and most existing databases need signing once.
 2. Follow the guide to 8.0: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.30-to-8.0/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/).
+
+Deploy once, after the last step, and sign the databases in that deploy, unless a guide says to deploy something earlier.
 
 The breaking changes since `8.0.0-rc.29` are listed in the [v8.0.0-rc.30 release notes](https://github.com/prisma/orm/releases/tag/v8.0.0-rc.30). The `prisma-8` agent skill, which ships inside the Prisma packages, applies the guides for you: ask your agent to upgrade Prisma to 8.0.
 
-The ORM commands of this release need a `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. The first is published shortly after this release.
+The ORM commands of this release need a `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. The first is published shortly after this release. `pnpm view prisma versions --json` lists the versions, and `pnpm view prisma@<version> dependencies` shows what one depends on. If none depends on `8.0.1` yet, wait before you upgrade.
 
 ## Maturity levels
 
@@ -35,7 +37,11 @@ Only the newest release of Prisma 8 receives fixes. The release candidates are n
 
 ## What to write in `package.json`
 
-The release candidates were listed at one exact version, which never moves. If your entries have a caret, such as `^8.0.0-rc.29`, an update moves the GA packages to `8.0.1` and leaves the Early Access ones on a release candidate, a mix that does not work. So write the new entries by hand, then install. In the examples, `prisma` is a development dependency, and its `8.0.1` stands for the version you found as described above.
+The release candidates were listed at one exact version, which never moves. So write the new entries by hand, then install.
+
+If your entries have a caret, such as `^8.0.0-rc.29`, do not run an update first. It moves the GA packages to `8.0.1` without the steps of the guides, and leaves the Early Access ones on a release candidate, a mix that does not work.
+
+In the examples, `prisma` is a development dependency, and its `8.0.1` stands for the version whose `@prisma/orm-toolchain` dependency is `8.0.1`.
 
 ### With PostgreSQL
 

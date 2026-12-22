@@ -61,6 +61,8 @@ A step's `<to>` need not be `latest` on npm, now or ever: `8.0.0-rc.30` may neve
 
 Apply each step in order, fully: bump, install, run instructions, check pins, validate, commit — before moving to the next. The one exception is a step that a package with versions of its own, or `prisma`, has no release for; the bump step says when to take steps together. A step's own guide can also tell you to take it together with a later step; do so, as [Steps taken together](upgrade-app.md#steps-taken-together) describes for an application and the bump step below describes for this flow. Before the one bump of steps taken together, read every grouped step's guide and do the steps each one's order section puts before the upgrade or before the install, in the chain's order, with the release installed now; if one of them needs a release in between installed, stop and tell the user. Halt the chain on the first failed step.
 
+**Publish once, after the last step.** When a guide says to publish the extension, or to write its release notes, do it for the version built on the last step's release. The notes then cover every step.
+
 ## Per-step flow
 
 This flow assumes you are an **external extension author**: your extension lives in its own repository and gets `@prisma/orm-*` from npm. Extensions inside the Prisma ORM repository do not run this skill. Their versions and ranges are written by `pnpm bump-version` and `scripts/set-version.ts`, from the repository's release plan.
@@ -162,7 +164,7 @@ An application must have one copy of each Prisma package, and peer dependencies 
 
 To list every copy and the package that brought it, run `npm ls @prisma/orm-framework`, `pnpm why @prisma/orm-framework` or `bun why @prisma/orm-framework`. [ADR 329](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) explains the reasons, and the one case peer dependencies do not cover, a monorepo with applications on different Prisma releases.
 
-The one-line check in step 3 of the per-step flow enforces the rule. If the extension's CI runs that check, remove it at the step to release 8.0, where it would fail on the ranges.
+The one-line check in step 3 of the per-step flow enforces the rule. If the extension's CI runs that check, change the version it passes at each release-candidate step, and remove the check at the step to release 8.0, where it would fail on the ranges.
 
 ## From release 8.0: number your package and declare ranges
 

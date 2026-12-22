@@ -31,14 +31,14 @@ changes:
 
 Release 8.0 is published as `8.0.1`. It is the code of `8.0.0-rc.30`, so nothing changes in your code, your contract or your databases. What changes is which versions your project lists.
 
-Coming from an earlier release candidate, do the steps up to `8.0.0-rc.30` first: their changes are the ones that affect code and databases. `8.0.0-rc.30` may never have been npm's `latest`; install it by its exact version, with the `prisma` version that carries it. If you do that step and this one together in one release of the application, deploy once, at the end, and do what the earlier guide says to do at the deploy, such as signing a database, with release 8.0 installed.
+Coming from an earlier release candidate, do the steps up to `8.0.0-rc.30` first: their changes are the ones that affect code and databases. `8.0.0-rc.30` may never have been npm's `latest`; install it by its exact version, with the `prisma` version that carries it. Each step has its own install and commit, but deploy once, after this one: do then what the earlier guide says to do at the deploy, such as signing a database with `prisma db sign`, with release 8.0 installed.
 
 # Order of the steps
 
 1. Write the entries (`entries-get-their-release-8-0-ranges`) and install.
 2. Change commands that name a release candidate (`commands-name-release-8-0`).
 3. With the Supabase extension, emit the contract and commit it (`supabase-contract-names-release-8-0`).
-4. Type-check, test and deploy as usual.
+4. Type-check, test and deploy. This step adds nothing to the deploy, but the step to `8.0.0-rc.30` may: see the deploy section of its guide.
 
 ## `entries-get-their-release-8-0-ranges`
 
