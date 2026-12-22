@@ -1,6 +1,6 @@
 {
   "name": "telemetry-backend",
-  "version": "8.0.0-rc.30",
+  "version": "8.0.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,11 +22,11 @@
     "clean": "rm -rf dist coverage"
   },
   "dependencies": {
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.30",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.30",
-    "@prisma/orm-postgres": "workspace:8.0.0-rc.30",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.30",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.30",
+    "@prisma/orm-family-sql": "workspace:*",
+    "@prisma/orm-framework": "workspace:*",
+    "@prisma/orm-postgres": "workspace:*",
+    "@prisma/orm-target-postgres": "workspace:*",
+    "@prisma/orm-toolchain": "workspace:*",
     "arktype": "catalog:",
     "evlog": "^2.24.0"
   },
@@ -34,9 +34,9 @@
     "@prisma/cli-engine": "0.12.5",
     "@prisma/compute-sdk": "^0.43.0",
     "@prisma/management-api-sdk": "^1.76.0",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.30",
-    "@repo/test-utils": "workspace:8.0.0-rc.30",
-    "@repo/tsconfig": "workspace:8.0.0-rc.30",
+    "@repo/prisma-bin": "workspace:8.0.1",
+    "@repo/test-utils": "workspace:8.0.1",
+    "@repo/tsconfig": "workspace:8.0.1",
     "@types/bun": "^1.2.18",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
