@@ -29,7 +29,7 @@
 (not exported) type GeometryResult = Expression<{ codecId: 'pg/geometry@1'; nullable: false; }>
 (not exported) type GeometrySelf = { readonly codecId: 'pg/geometry@1'; }
 (not exported) type Int4Argument<CT extends CodecTypesBase> = CodecExpression<'pg/int4@1', boolean, CT>
-(not exported) type NearestMethodTable<Model extends CollectionMethodModelType> = { readonly [Name in GeometryFieldNames<Model['fields']> & string as `${Name}_nearest`]: { readonly parameters: readonly [geometry: GeometryValue, options?: NearestOptions]; readonly filters: false; readonly orders: true; }; }
+(not exported) type NearestMethodTable<Model extends CollectionMethodModelType> = { readonly [Name in GeometryFieldNames<Model['fields']> & string as `${Name}_nearest`]: { readonly parameters: readonly [geometry: GeometryValue, maxDistanceOrOptions?: NearestOptions | number]; readonly filters: false; readonly orders: true; }; }
 (not exported) type Unary<CT extends CodecTypesBase, Result> = { readonly self: GeometrySelf; readonly impl: (self: GeometryArgument<CT>) => Result; }
 (not exported) type WithDistance<CT extends CodecTypesBase> = { readonly self: GeometrySelf; readonly impl: (self: GeometryArgument<CT>, other: GeometryArgument<CT>, distance: Float8Argument<CT>) => Bool; }
 (not exported) type WithSrid<CT extends CodecTypesBase> = { readonly self: GeometrySelf; readonly impl: (self: GeometryArgument<CT>, srid: Int4Argument<CT>) => GeometryResult; }
