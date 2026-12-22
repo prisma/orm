@@ -4,10 +4,10 @@ This package measures how much work TypeScript does to check Prisma 8 queries, a
 
 ## What it measures
 
-- **Schemas.** `src/schema.ts` generates PSL schemas with 10 and 500 models: groups of ten related models (organizations, users, projects, tasks and so on). The check emits them with the workspace CLI into `.generated/`, which is not committed.
+- **Schemas.** `src/schema.ts` generates PSL schemas with 10 and 500 models: groups of ten related models (organizations, users, projects, tasks and so on). Each also has one model outside the groups, `Handover`, with eight required keys. The check emits them with the workspace CLI into `.generated/`, which is not committed.
 - **Cases.** Each file under `cases/` is one query. `cases/client.ts` creates the client and runs one nested create and one insert, and every other case imports it. A case's program therefore contains the client plus one query, and the work TypeScript does once per contract for writes, such as finding the relations that point at each model, counts towards the client, not towards whichever query uses it first.
 - **Programs.** Every case is checked as its own program, on each schema and with TypeScript 5.9 and 7. TypeScript 7 runs with `--checkers 1`, because with several checkers it instantiates shared types once per checker.
-- **Cost.** A case's cost is the number of type instantiations its program needs on top of the client program for the same schema and compiler. The client case's cost is its own count. The client is expected to grow with the schema, so the scaling rule below does not apply to it; its budget does. Instantiation counts are exact and the same on every run for a given compiler version, so the check needs no tolerance for noise.
+- **Cost.** A case's cost is the number of type instantiations its program needs on top of the client program for the same schema and compiler. The client case's cost is its own count. The client is expected to grow with the schema, so the scaling rule below does not apply to it; its budget does. Instantiation counts are exact and the same on every run for a given compiler version, so the check needs no tolerance for noise. The count does not show every kind of work: comparing a value with a large union takes time and adds few instantiations. The type tests of `create()` in `packages/3-extensions/sql-orm-client/test/create-keys.types.test-d.ts` hold the size of its union in place.
 
 ## Budgets
 

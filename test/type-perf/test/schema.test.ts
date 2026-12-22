@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { schemaFor } from '../src/schema';
 
 describe('schemaFor', () => {
-  it('declares the requested number of models in groups of ten linked organizations', () => {
+  it('declares the requested number of models in groups of ten linked organizations, and one with eight required keys', () => {
     const schema = schemaFor(20);
     expect(schema.match(/^model \w+ \{$/gm)).toEqual([
       'model Organization0 {',
@@ -25,6 +25,7 @@ describe('schemaFor', () => {
       'model Attachment1 {',
       'model Invoice1 {',
       'model InvoiceLine1 {',
+      'model Handover {',
     ]);
     expect(schema).toContain('next         Organization1[]');
     expect(schema).toContain(

@@ -662,7 +662,7 @@ On a runtime that provides transactions, a write that takes more than one statem
 
 ### Required keys in `create()`
 
-A `create()` row gives each required key field, or the callback of a relation whose foreign key uses the field. The types refuse any other row, because nothing would supply the key and the database would refuse the row. With a required `Post.authorId`:
+A `create()` row gives each required key field, or the callback of a relation whose foreign key uses the field. A row that leaves out both is a type error, because nothing would supply the key and the database would refuse the row. With a required `Post.authorId`:
 
 ```ts
 await db.Post.create({ title: 'Hello', authorId: 1 });
@@ -673,9 +673,16 @@ await db.Post.create({ title: 'Hello', comments: (comments) => comments.create([
 ```
 
 - When two relations use the same field, the callback of either supplies it. When a relation uses several fields, its callback supplies all of them.
+- On a variant, the callback of a base model's relation supplies the base model's key, and the callback of the variant's own relation supplies the variant's own key. Neither supplies the other's. `variant(value)` sets the discriminator, also when it is a foreign key.
 - A field that other models' relations point to, such as an `id` without a default, is always required: a callback on such a relation copies the value from this row, and never supplies it.
-- The types check each key on its own in a row with at most eight required fields that a relation can supply. With more, they accept a row that gives all of the fields, or the callback of at least one relation that supplies one, and the database refuses the row when another key is missing.
-- The types do not check the keys of a row in a nested `create()`: a row there may leave out any field that a relation in the contract points to, and the database refuses it when nothing supplies the field.
+
+**Reading the error.** The compiler prints one message for each form of `create()`. Read the list of missing fields under "Overload 1". Ignore each field whose own relation has a callback in the row, and supply the others. The messages after it can name a relation that the row does not need.
+
+**What the types do not check.** In these cases the row compiles, and the database refuses it when a key is missing:
+
+- A callback that returns an empty array, as in `author: (author) => (id ? author.connect({ id }) : [])`, supplies no key.
+- A row with very many ways to give its keys. The compiler has to try every combination: each key field has one way, plus one for each relation that uses it, and these numbers are multiplied. Ten keys with one relation each give 1,024 combinations. Above 1,024, a row needs only all of the key fields, or the callback of one relation that uses any of them.
+- A row in a nested `create()` may leave out any field that a relation in the contract points to.
 
 ### Several operations on one relation
 

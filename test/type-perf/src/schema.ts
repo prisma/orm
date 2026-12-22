@@ -142,6 +142,29 @@ model InvoiceLine${g} {
 `;
 }
 
+/** A row with eight required keys, each held by one relation, for the case that creates one from callbacks. */
+const EIGHT_KEYS = `model Handover {
+  id           Uuid   @id @onCreate(uuid())
+  note         String
+  orgId        Uuid
+  fromUserId   Uuid
+  toUserId     Uuid
+  approverId   Uuid
+  projectId    Uuid
+  taskId       Uuid
+  commentId    Uuid
+  attachmentId Uuid
+  org          Organization0 @relation(fields: [orgId], references: [id])
+  fromUser     User0         @relation("HandoverFrom", fields: [fromUserId], references: [id])
+  toUser       User0         @relation("HandoverTo", fields: [toUserId], references: [id])
+  approver     User0         @relation("HandoverApprover", fields: [approverId], references: [id])
+  project      Project0      @relation(fields: [projectId], references: [id])
+  task         Task0         @relation(fields: [taskId], references: [id])
+  comment      Comment0      @relation(fields: [commentId], references: [id])
+  attachment   Attachment0   @relation(fields: [attachmentId], references: [id])
+}
+`;
+
 export function schemaFor(models: number): string {
   if (models % MODELS_PER_GROUP !== 0) {
     throw new Error(`${models} is not a multiple of ${MODELS_PER_GROUP}`);
@@ -159,5 +182,6 @@ export function schemaFor(models: number): string {
     const text = group(g);
     parts.push(g === groups - 1 ? text.replace(/\n {2}next +Organization\d+\[\]/, '') : text);
   }
+  parts.push(EIGHT_KEYS);
   return parts.join('\n');
 }
