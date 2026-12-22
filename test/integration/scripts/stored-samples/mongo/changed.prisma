@@ -1,0 +1,73 @@
+// use prisma-8
+
+enum ProductStatus {
+  @@type("mongo/string@1")
+  Active       = "active"
+  Discontinued = "discontinued"
+}
+
+type Price {
+  amount   Decimal
+  currency String
+}
+
+type StatusEntry {
+  status    String
+  timestamp DateTime
+}
+
+model User {
+  id        ObjectId @id @map("_id")
+  email     String   @unique
+  age       Int?
+  plan String
+  visits    BigInt?
+  nicknames String[]
+  scores    Int?[]
+  orders    Order[]
+
+  @@map("users")
+}
+
+model Product {
+  id          ObjectId      @id @map("_id")
+  name        String
+  description String?
+  code        String
+  price       Price
+  embedding   Float[]?
+  status      ProductStatus
+  metadata    Json?
+
+  @@textIndex([name, description], weights: { name: 10, description: 1 })
+  @@index([code], type: "hashed")
+  @@map("products")
+}
+
+model Order {
+  id      ObjectId      @id @map("_id")
+  userId  ObjectId
+  history StatusEntry[]
+  user    User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model Event {
+  id        ObjectId @id @map("_id")
+  userId    String
+  type      String
+  timestamp DateTime
+
+  @@discriminator(type)
+  @@index([userId, sort(timestamp, Desc)])
+  @@index([timestamp], expireAfterSeconds: 7776000)
+  @@map("events")
+}
+
+model SearchEvent {
+  query String
+
+  @@base(Event, "search")
+}

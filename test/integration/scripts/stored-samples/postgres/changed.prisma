@@ -1,0 +1,76 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension vector {}
+
+types {
+  Embedding = pgvector.Vector(3)
+}
+
+type Address {
+  street String
+  city   String
+  zip    String?
+}
+
+enum Priority {
+  @@type("pg/int4@1")
+  Low  = 0
+  High = 1
+}
+
+namespace public {
+  model User {
+    id        Uuid     @id @onCreate(uuid())
+    email     String   @unique
+    age       Int?
+    plan String
+    nicknames String[]
+    scores    Int?[]
+    address   Address?
+    createdAt DateTime @default(now())
+    posts     Post[]
+    tasks     Task[]
+
+    @@check(expression: sql`age >= 0`, name: "age_not_negative")
+    @@map("user")
+  }
+
+  model Post {
+    id        BigInt                      @id @default(autoincrement())
+    title     String
+    priority  Priority                    @default(Low)
+    price     Decimal(precision: 10, scale: 2)?
+    metadata  Json?
+    embedding Embedding?
+    authorId  Uuid
+    expiresAt DateTime                    @default(sql`(now() + '7 days'::interval)`)
+    author    User                        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+    @@index([authorId, sort(expiresAt, Desc)])
+    @@fullTextIndex([title], name: "post_title_search")
+    @@map("post")
+  }
+
+  model Task {
+    id     Uuid   @id @onCreate(uuid())
+    title  String
+    type   String
+    userId Uuid
+    user   User   @relation(fields: [userId], references: [id])
+
+    @@discriminator(type)
+    @@map("task")
+  }
+
+  model Bug {
+    severity String
+
+    @@base(Task, "bug")
+    @@map("bug")
+  }
+}
