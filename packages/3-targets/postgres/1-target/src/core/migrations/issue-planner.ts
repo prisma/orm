@@ -213,6 +213,7 @@ function classifyCall(call: PostgresOpFactoryCall): CallCategory {
     case 'removeStoredKey':
     case 'fillStoredKey':
     case 'fillVariantColumn':
+    case 'clearVariantColumn':
     case 'deleteRows':
     case 'alterColumnType':
     case 'setNotNull':

@@ -18504,6 +18504,15 @@
     "reason": "`CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
   },
   {
+    "path": "./family/control",
+    "export": "subjectsOfCalls",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e1d4d85a840842c1",
+    "reason": "`subjectsOfCalls` takes `movedVariants` in its context: the variants of the origin that gain or lose a table of their own, whose storage only they use the plan does not ask about, since a check stops it while they have rows."
+  },
+  {
     "path": "./orm-client",
     "export": "CollectionState",
     "test": "type",

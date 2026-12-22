@@ -18,7 +18,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | 2b, 4, 3 | Not started (after step 0) |
 | 3a | Merged (#31516) |
 | 5 | Building |
-| 6 | Not started (after slice 1) |
+| 6 | Merged (#31541) |
 | 7 | Not started |
 
 ## Pull requests from another author
@@ -169,6 +169,7 @@ Before each slice opens, check these for overlap and merge `main` in after any o
 - 2026-12-22: after `variant()`, an update value that reads the other table of a variant stored in its own table (such as `priority: f.id`) is refused with `ORM.OPERATION_UNSUPPORTED` before any statement, because each table is written by its own statement; a value that reads its own table works. Support can come later without breaking anyone; the owner of orm-update-expressions, whose decision 6 assumed update data takes the base model's fields only, is told by the coordinator. An update of a variant's row applies the update defaults of both tables the row lives in. Aggregate selectors and include reducers hold a `ColumnRef`, like `distinct` and `groupBy`.
 - 2026-12-22: a fragment for any model matches a narrowed variant's own field on the field's declared nullability, not its shared column's. A required variant field is required in the types, the client and the database (on PostgreSQL slice 1's check keeps it non-null), so the body sees it as never null; matching the column made a user declare `.optional()` for a field that is never null. Slice 4 moves create input to the domain field for the same reason.
 - 2026-12-22: slice 2 also covers include reducers, `orderByField`, the declared fields of `db.fragment` and a variant's own relations in `updateFirst` data after `variant()`, found by its review; the own relations because `db.Feature.updateFirst` with one compiles on main.
+- 2026-12-22: slice 6 decisions. A variant's move asks no `--delete` question about columns or a table only that variant uses, because the check that it has no rows already guarantees they hold none of its values; the notice and the check's message say plainly that its values are not moved. A variant field that leaves a column another variant keeps (`Bug.note` renamed or removed while `Chore.note` stays in `note`) is cleared from that variant's rows by `clearVariantColumn`, asked as `--delete Bug.note`, with the hand-written route as its advice; this clear is PostgreSQL only for now, and SQLite and MySQL behave as before. On PostgreSQL the plan also clears a variant that moves to a table of its own from the columns other variants keep, after the hand-written copy and with no question; on SQLite and MySQL the move's message says the copy does it. `packages/1-framework` stays unchanged: the check's message names `migration plan` and `migration new` for `db update` users.
 - 2026-12-21: the author of #31105, #31117 and #31118 is on other work, so we finish them ourselves, credited to him.
 - 2026-12-21: an exact restatement of a base field is accepted and emitted once, and one that differs is refused with `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`, matching MongoDB PSL, so the same schema means the same thing in both families.
 - 2026-12-21: writing every row is `where(all())`, not `everyRow()`, after the undefined-filters work changed its design.
