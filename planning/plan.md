@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
-| Work found along the way | 14 of 20 (70%) | `███████░░░` | 5 | 1 |
+| Work found along the way | 14 of 21 (67%) | `███████░░░` | 5 | 2 |
 | Compatibility policy | 8 of 8 (100%) | `██████████` | 0 | 0 |
-| **All streams** | **62 of 68 (91%)** | `█████████░` | **5** | **1** |
+| **All streams** | **62 of 69 (90%)** | `█████████░` | **5** | **2** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 14 of 20 Must projects done (70%). 5 in progress (rows 20, 22, 27, 29, 33), 1 not started (row 34).
+**GA readiness:** 14 of 21 Must projects done (67%). 5 in progress (rows 20, 22, 27, 29, 33), 2 not started (rows 34, 35).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -166,7 +166,8 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 31 | ⏳ | Per-column operator classes on index columns (`vector_cosine_ops`, `gin_trgm_ops`, `gin__int_ops`), verified like `sort()`. Today an operator class can only be written in an `expression` index, and `db verify` compares an expression index by its name only (ADR 243), so an index recreated by hand with a different operator class passes verification and queries silently stop using it. Additive, so it can ship in any 8.x. Do not instead start comparing expression bodies after 8.0: that makes `db verify` reject databases it accepts today | Later | Will | Not started. Raised by portia-56 (Postgres extensions planning), 2026-12-21. Until then the docs say expression indexes are verified by name only. |  |
 | 32 | ⏳ | PostgreSQL introspection loses an index's operator class when it is not the column type's default (pgvector `vector_cosine_ops`, pg_trgm `gin_trgm_ops`, intarray `gin__int_ops`). `contract infer` then writes `@@index([embedding], type: "hnsw", map: "…")`, which signs the existing database but cannot build a new one (hnsw and trigram fail; intarray silently gets the default `array_ops`), and a `map:` index declared with an expression never matches. Exists today for any adopted Prisma 7 or hand-made database with such an index. A bug fix, so it can ship in any 8.x, but only if `db verify` keeps accepting the column-form contracts `contract infer` already wrote; otherwise it rejects databases it accepts today and must land before 8.0 | Later | Will | Not started. Raised by portia-56 (Postgres extensions planning), 2026-12-21. Needs a change to the PostgreSQL target. |  |
 | 33 | 🔄 | PostgreSQL introspection reports tables an extension owns, such as PostGIS's `spatial_ref_sys`, as ordinary tables the contract doesn't declare. So after `db init` on any PostGIS database, the next `db update` or `migration plan` against it plans `dropTable.spatial_ref_sys`, and applying it fails because PostgreSQL won't drop a table an extension owns. Fix: introspection skips relations an extension owns (`pg_depend` with `deptype = 'e'`). Fixing it after 8.0 would not break anyone, but PostGIS is GA at 8.0 and every PostGIS user hits this on day one, and the fix is small | Must | Will | In progress: marvin-76 (GA checklist code changes) built the fix on branch wmadden-electric/postgres-skip-extension-owned-tables; in review. Raised by portia-56 (Postgres extensions project), 2026-12-22. |  |
-| 34 | ⏳ | When a contract declares a table an extension owns, which a Prisma 7 project gets for PostGIS's `spatial_ref_sys` from `db pull`, the planner migrates it like any other table. Against PostGIS 15 a plain `db update` plans `ALTER TABLE "public"."spatial_ref_sys" DROP CONSTRAINT "spatial_ref_sys_srid_check"`, classed as widening, so PostgreSQL allows it and PostGIS's own check is silently removed. The planner must leave out or refuse to change an extension-owned table even when the contract declares it, which needs a design. Required for GA because PostGIS is GA at 8.0 and every Prisma 7 PostGIS project that upgrades hits it | Must | Will | Not started. Found by marvin-76 while fixing row 33; marvin-76 builds it next, with a Linear ticket. |  |
+| 34 | ⏳ | When a contract declares a table an extension owns, which a Prisma 7 project gets for PostGIS's `spatial_ref_sys` from `db pull`, the planner migrates it like any other table. Against PostGIS 15 a plain `db update` plans `ALTER TABLE "public"."spatial_ref_sys" DROP CONSTRAINT "spatial_ref_sys_srid_check"`, classed as widening, so PostgreSQL allows it and PostGIS's own check is silently removed. The planner must leave out or refuse to change an extension-owned table even when the contract declares it, which needs a design. Required for GA because PostGIS is GA at 8.0 and every Prisma 7 PostGIS project that upgrades hits it | Must | Will | Not started. Linear TML-4248 (High). Found by marvin-76 while fixing row 33; marvin-76 builds it next. A test marked as a known gap is in prisma/orm#31548. |  |
+| 35 | ⏳ | `prisma orm init` fails under pnpm 12 with `ERR_PNPM_IGNORED_BUILDS`, and the advice it prints hits the same error. Init is every new project's first step, so every pnpm 12 user's first hour fails. A fix after 8.0 breaks nobody, but a broken first command for a major package manager should not ship as GA. Linear TML-4249 | Must | Will | Not started; a session is starting on it. Found 2026-12-22 while testing Supabase's Prisma guide. |  |
 
 ## Stream 7: Compatibility policy
 
