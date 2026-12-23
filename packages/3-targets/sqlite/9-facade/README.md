@@ -12,23 +12,37 @@ SQLite setup for Prisma 8, published as `@prisma/orm-sqlite`. An application ins
 
 ```typescript
 // prisma.config.ts
-import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
-  contract: {
-    path: './prisma/contract.prisma',
-    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
-  },
+  contract: './prisma/contract.prisma',
   db: { connection: 'path/to/app.db' },
 });
 ```
 
+```prisma
+// prisma/contract.prisma
+// use prisma-8
+
+capabilities {
+  +sqlite3_39
+  +sqliteDriver
+}
+
+model User {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+}
+```
+
+A TypeScript contract lists the same capabilities in `defineContract`:
+
 ```typescript
 // prisma/contract.ts
-import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
-  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -46,16 +60,13 @@ export default defineContract(
 Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
 
 - For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
-- For a Prisma schema, the entry `{ path, requiredCapabilities }`, with the capabilities the contract requires. A bare Prisma schema path is refused with the entry to write.
+- For a Prisma schema, its path. The schema lists the capabilities the contract requires in a `capabilities` block, usually `+sqlite3_39` and `+sqliteDriver`, as `prisma orm init` writes it. Until Prisma 9.0 the schema may instead list them in the entry `{ path, requiredCapabilities }`, usually `[...sqlite3_39, ...sqliteDriver]`, but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
 
 ```typescript
-import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
-  contract: {
-    path: './prisma/contract.prisma',
-    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
-  },
+  contract: './prisma/contract.prisma',
   db: { connection: 'path/to/app.db' },
   migrations: { dir: 'migrations/app' },
 });
@@ -63,13 +74,13 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_38, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_39, ...sqliteDriver]`: what SQLite 3.39 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
 
 ```typescript
-import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
-  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -108,7 +119,13 @@ await control.dbUpdate({
 
 ### `@internal/sqlite/init`
 
-The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`: its default export is an `InitContribution` (from `@internal/cli/init-contribution`) holding the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`). `DATABASE_URL` holds the path of the database file, `./dev.db` in `.env.example`, relative to the folder commands and the app run from: `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`. It installs no driver, since the driver is Node's `node:sqlite`, and states no server requirement and has no `--probe-db` probe. It imports no framework code that runs. Published as `@prisma/orm-sqlite/init`.
+The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`. Its default export is an `InitContribution` (from `@internal/cli/init-contribution`). Published as `@prisma/orm-sqlite/init`.
+
+- **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`).
+- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_39` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
+- **The database file:** `DATABASE_URL` holds its path, `./dev.db` in `.env.example`, relative to the folder commands and the app run from. `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`.
+- **Driver and server:** it installs no driver, since the driver is Node's `node:sqlite`, states no server requirement and has no `--probe-db` probe.
+- **Imports:** it imports no framework code that runs.
 
 ### `@internal/sqlite/migration`
 
@@ -131,8 +148,6 @@ Pass `collections` to give models custom collection classes: `sqlite({ contract,
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-sqlite/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
-- the warnings `lints()` emits for rules whose severity is `warn`;
-- `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
 - the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
 - debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
@@ -163,7 +178,7 @@ for await (const row of db.query(plan)) console.log(row);
 await db.execute(db.raw.sql`UPDATE posts SET views = 0`.affectedCount().build());
 ```
 
-`mode` is `'strict'` by default, and every `budgets()` violation throws. Pass `mode: 'permissive'` and a violation whose severity is `'warn'` goes to `log.warn` instead, and the query runs; a violation whose severity is `'error'` still throws. `budgets()` gives latency `'warn'` and the row count `'error'` by default, so a row-count limit warns only with `severities: { rowCount: 'warn' }`.
+`mode` is `'strict'` by default; the other value is `'permissive'`. A middleware reads it as `ctx.mode` and decides what each value means; no middleware Prisma 8 ships reads it.
 
 ### Transactions
 

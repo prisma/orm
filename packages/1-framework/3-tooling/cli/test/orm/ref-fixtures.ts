@@ -21,6 +21,13 @@ const ADDITIVE_OP = blindCast<
   'The ref commands read only the graph edges a package declares'
 >({ id: 'schema.add_column', label: 'Add column', operationClass: 'additive' });
 
+function dataTransformOp(invariantId: string): MigrationPlanOperation {
+  return blindCast<
+    MigrationPlanOperation,
+    'The ref commands read only the invariant ids a package provides'
+  >({ id: `data.${invariantId}`, label: invariantId, operationClass: 'data', invariantId });
+}
+
 const created: string[] = [];
 
 export async function cleanupRefProjects(): Promise<void> {
@@ -92,16 +99,17 @@ async function writeSeededMigration(
     readonly slug: string;
     readonly at: Date;
   },
-  options: { readonly withSnapshot: boolean },
+  options: { readonly withSnapshot: boolean; readonly invariants?: readonly string[] },
 ): Promise<string> {
-  const ops = [ADDITIVE_OP];
+  const invariants = options.invariants ?? [];
+  const ops = [ADDITIVE_OP, ...invariants.map(dataTransformOp)];
   const base = blindCast<
     Omit<MigrationMetadata, 'migrationHash'>,
     'The ref commands read only from/to, createdAt and providedInvariants'
   >({
     from: edge.from,
     to: edge.to,
-    providedInvariants: [],
+    providedInvariants: [...invariants].sort(),
     createdAt: edge.at.toISOString(),
   });
   const metadata: MigrationMetadata = { ...base, migrationHash: computeMigrationHash(base, ops) };
@@ -124,8 +132,11 @@ export interface RefProject {
   readonly secondDirName: string;
 }
 
-/** A project with a two-edge graph, both destinations carrying a snapshot. */
-export async function seedRefProject(migrationsDirName = 'migrations'): Promise<RefProject> {
+/** A project with a two-edge graph, both destinations carrying a snapshot. The second migration provides `invariants`. */
+export async function seedRefProject(
+  migrationsDirName = 'migrations',
+  invariants: readonly string[] = [],
+): Promise<RefProject> {
   const dir = await emptyProject();
   const migrationsDir = join(dir, migrationsDirName);
   const initialDirName = await writeSeededMigration(
@@ -136,7 +147,7 @@ export async function seedRefProject(migrationsDirName = 'migrations'): Promise<
   const secondDirName = await writeSeededMigration(
     migrationsDir,
     { from: HASH_A, to: HASH_B, slug: 'add_post', at: new Date(2025, 0, 2, 10, 0) },
-    { withSnapshot: true },
+    { withSnapshot: true, invariants },
   );
   return { dir, initialDirName, secondDirName };
 }

@@ -18,6 +18,7 @@ function combinedInclude(relationName: string, branchName: string): IncludeExpr 
   return {
     ...relation,
     relationName,
+    alias: relationName,
     nested: state,
     scalar: undefined,
     combine: { [branchName]: { kind: 'rows', state } },
@@ -25,10 +26,14 @@ function combinedInclude(relationName: string, branchName: string): IncludeExpr 
 }
 
 describe('relatedReadsOf', () => {
-  it('names an include without combine() by its relation', () => {
-    const include: IncludeExpr = { ...combinedInclude('posts', 'rows'), combine: undefined };
+  it('names an include without combine() by its alias', () => {
+    const include: IncludeExpr = {
+      ...combinedInclude('posts', 'rows'),
+      alias: 'posts_2',
+      combine: undefined,
+    };
 
-    expect(relatedReadsOf(include).map((read) => read.name)).toEqual(['posts']);
+    expect(relatedReadsOf(include).map((read) => read.name)).toEqual(['posts_2']);
   });
 
   it('gives branches of different relations different names when their joined names are equal', () => {

@@ -76,13 +76,13 @@ An earlier team decision covered models only: `mixin Name { … }`, included wit
 
 ## Decision
 
-**Declaration: `<keyword> mixin <Name> { … }`.** A mixin starts with the keyword of the block it is for, and its body is read exactly as the body of a block with that keyword. A mixin is for one keyword and always has a name. The keyword may be any block keyword except `namespace` and `types`.
+**Declaration: `<keyword> mixin <Name> { … }`.** A mixin starts with the keyword of the block it is for, and its body is read exactly as the body of a block with that keyword. A mixin is for one keyword and always has a name. The keyword may be any block keyword except `namespace` and `types`, including `capabilities` (see [below](#capabilities-mixins-and-mixins-a-contract-source-supplies)).
 
 **Inclusion: `+<Name>` as a body member.** The mixin's keyword must equal the keyword of the including block: `OwnerRead` above can be included only in `policy_select` blocks, and a `policy_update` block needs a mixin of its own. `+` is a new token that no member could start with before, so no existing schema changes meaning. Directly before a digit it is still the sign of a number: `@default(+1)` is `1`.
 
 **`mixin` is reserved as a block keyword and as a block name.** `mixin X { … }` and `model mixin { … }` are errors that say what a mixin declaration needs, and no extension can define a block kind named `mixin`. Field names, entry keys and attribute arguments spelled `mixin` are unaffected. PSL syntax freezes at the release candidate: reserving the word before then breaks nothing, and reserving it later would be a breaking change.
 
-**Mixins are namespace members.** A mixin shares its namespace's names with models, composite types and blocks, so a mixin and a model of one name are a duplicate declaration. The name of an inclusion is looked up like any other name: an unqualified name in the including block's namespace, then at the top level, and a nearer declaration of any kind hides an outer one of the same name. So `+Timestamps` in a namespace that has a model `Timestamps` does not reach a top-level mixin `Timestamps`. `+auth.Timestamps` is looked up among the members of the namespace `auth` only. A name that refers to anything other than a mixin is reported as a mixin that cannot be found.
+**Mixins are namespace members.** A mixin shares its namespace's names with models, composite types and blocks, so a mixin and a model of one name are a duplicate declaration. The name of an inclusion is looked up like any other name: an unqualified name in the including block's namespace, then at the top level, and a nearer declaration of any kind hides an outer one of the same name. So `+Timestamps` in a namespace that has a model `Timestamps` does not reach a top-level mixin `Timestamps`. `+auth.Timestamps` is looked up among the members of the namespace `auth` only. A name that refers to anything other than a mixin is reported as a mixin that cannot be found, unless it hides a mixin the contract source supplies (see below).
 
 **Position decides order.** The mixin's members are placed where the inclusion is written, and that is the order the symbol table, the binder and the interpreters read. Where the contract keeps order, the position shows: an enum's members are an ordered list, so moving an inclusion in an enum changes the emitted contract, and `contract print` lists fields in this order. A model's fields and a table's columns are keyed and sorted in the emitted `contract.json`, and tables are created with their columns in that order, so moving an inclusion in a model changes neither, with or without mixins.
 
@@ -115,6 +115,54 @@ The parser builds a syntax tree, the symbol table collects every declaration wit
 **Mixed-in members are shared, not copied.** A mixin's field is one symbol however many blocks include it. A reference to it from an including block resolves to the mixin's field, so go-to-definition and rename work across all including blocks.
 
 **One exception: family code is handed a mixin while its body is bound.** The family's attribute specifications for a `model` mixin's body are built with the mixin in the place of the model. Each family also words the binder's messages for an unsupported attribute and an unresolved type; it receives the mixin as the member's owner and may check for it, to say `Mixin "Timestamps"` where it would say `Model "User"`. Only that wording depends on the check.
+
+## `capabilities` mixins, and mixins a contract source supplies
+
+A contract lists the capabilities it requires in its `capabilities` block ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), and that block takes mixins like any other:
+
+```prisma
+capabilities mixin Postgres17WithoutJsonAgg {
+  db.checkConstraint
+  db.lateral
+  // …the other keys of postgres17, without db.jsonAgg…
+}
+
+capabilities {
+  +Postgres17WithoutJsonAgg
+  +postgresDriver
+}
+```
+
+**A `capabilities` mixin's body is read as a `capabilities` block's body:** capability keys such as `db.lateral`, one per line. The rules above apply to it as written: it is a namespace member, it can be included only in a `capabilities` block, and a key provided twice is an error.
+
+**A contract source may supply `capabilities` mixins.** `+postgresDriver` above is not declared in the schema. Each SQL facade supplies the capability lists it exports, under the same names, to the contract source it builds. A supplied mixin is data, a name, its keys and a one-line description, not schema text, so it has no file and no syntax node. Its keyword is `capabilities`, so it can be included only in a `capabilities` block; in a `model` block, `+postgresDriver` is refused as a mixin for `capabilities` blocks.
+
+**A supplied mixin answers only a name the schema leaves free.** The binder treats an inclusion's name in this order:
+
+- **Lookup.** The name is looked up as above. Only when that finds nothing, and the name is not qualified, does the binder look among the supplied mixins. A qualified name never reaches a supplied mixin: `+public.postgres17` is looked up in the namespace `public` only, finds nothing there, and is reported as a mixin that cannot be found.
+- **Hiding.** A schema's own declaration of the name, of any kind, hides the supplied mixin, as a model named `Timestamptz` hides the contributed type.
+- **Types stay apart.** A supplied mixin is not a kind of scope entry. Contributed types are never candidates for an inclusion, and a supplied mixin is never a candidate for a field's type, so the two never compete for a name.
+- **Diagnostics.** When the declaration that hides a supplied mixin is not a mixin, the message says so instead of saying the mixin cannot be found: `"postgres17" here is the model declared in contract.prisma, not a mixin. It hides the mixin Prisma supplies under that name.`
+- **Asking the binder.** `suppliedMixinOf(node)`, where `node` is the inclusion's name, answers which supplied mixin an inclusion names. `symbolForNode` has no resolution for it.
+
+**Where the keys are anchored.** A declared mixin's keys are shared, as every mixed-in member is: each keeps its position in the mixin. A supplied mixin's keys have no position of their own, so each is placed at the inclusion, `+postgresDriver`. Every diagnostic about them, and every position an interpreter records for them, is then in the author's file.
+
+**A key provided twice** follows the rule for members provided twice. An inclusion that repeats keys gets one error, at the inclusion, listing the repeated keys. A key written in the block after an inclusion that provided it is reported at that key. So `+postgres17` followed by `+postgres18` is an error at `+postgres18`.
+
+**The binder is built with the source's supplied mixins.** `createBinder` takes them as a required input:
+
+```ts
+const { binder, diagnostics } = createBinder({
+  sources,
+  symbolTable,
+  context,
+  capabilityMixins: source.capabilityMixins ?? [],
+});
+```
+
+Before the SQL family's contract source interprets a schema, it checks that the binder it was given was built with the source's own mixins, compared by name and keys, in order, and throws if not. A binder built without them would report every supplied inclusion as a mixin it cannot find.
+
+**Reserving `capabilities` as a keyword breaks no schema of Prisma's own block kinds.** A top-level `capabilities { … }` with no name was read before as a block with no name, which the symbol table dropped silently. A named `capabilities Foo { … }` was an unsupported top-level block, because no family or extension in this repository claims the keyword. An extension elsewhere could have registered a block descriptor with the keyword `capabilities`. A schema using that extension's block now fails: the parser reads the block as the contract's `capabilities` block, and its entries are not capability keys. Such an extension must claim another keyword. The keyword is reserved for the block; field names, entry keys and model names spelled `capabilities` are unaffected.
 
 ## Consequences
 

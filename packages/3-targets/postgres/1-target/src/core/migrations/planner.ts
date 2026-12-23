@@ -15,9 +15,12 @@ import {
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantColumnClears,
+  planVariantStorageMoves,
   reservedNameConflicts,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -26,7 +29,7 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
-  thenEmit,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -62,10 +65,7 @@ import { ownEntry } from '../own-entry';
 import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
-import {
-  knownExtensionLocation,
-  PostgresExtensionSchemaNode,
-} from '../schema-ir/postgres-extension-schema-node';
+import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
@@ -113,6 +113,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { policyBlockedTableDrops } from './policy-blocked-table-drops';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -124,6 +125,8 @@ import {
   postgresStoredKeyFillCalls,
   postgresStoredValueCallClasses,
   postgresStoredValueCalls,
+  postgresVariantColumnClears,
+  postgresVariantMoveChecks,
   postgresVariantRowCalls,
   storedValueCallsStrategy,
 } from './stored-value-calls';
@@ -292,10 +295,6 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       POSTGRES_RESERVED_SCHEMAS,
     );
     if (reservedSchemas.length > 0) return plannerFailure(reservedSchemas);
-    const packExtensions = extensionsDeclaredByPacks(options);
-    if (packExtensions.length > 0) {
-      return plannerFailure(packExtensions);
-    }
 
     // The one combined tree diff drives the whole plan: relational findings
     // become structural DDL via `planIssues`, policy findings become RLS ops
@@ -309,23 +308,18 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
-    const { issues: rawIssues, expected: expectedSchema } = buildPostgresPlanDiff({
+    const {
+      issues: rawIssues,
+      expected: expectedSchema,
+      ownedSchemas,
+    } = buildPostgresPlanDiff({
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
       originSchemas: originSchemaNames(options.fromContract),
       originExtensions: originExtensionNames(options.fromContract),
     });
-    const droppedTables = rawIssues.filter(
-      (issue) =>
-        issueOutcome(issue) === 'not-expected' &&
-        issueNode(issue)?.nodeKind === PostgresSchemaNodeKind.table,
-    );
-    const policyDiffIssues = rawIssues.filter(
-      (issue) =>
-        isPolicyDiffIssue(issue) &&
-        !droppedTables.some((table) => isWithin(issue.path, table.path)),
-    );
+    const policyDiffIssues = rawIssues.filter(isPolicyDiffIssue);
     // Role diff issues resolve to the `external` control policy (see
     // `resolvePostgresNodeIssueControlPolicySubject`'s role branch), so the
     // control-policy partition below suppresses them to zero ops on its own,
@@ -415,6 +409,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!storedRewrites.ok) {
       return plannerFailure([storedRewrites.failure]);
     }
+    const variantMoves = planVariantStorageMoves(options);
+    const variantChecks = postgresVariantMoveChecks(variantMoves, options.fromContract);
+    const variantClears = postgresVariantColumnClears(
+      planVariantColumnClears(options),
+      options.fromContract,
+    );
     // Strategies get two views of the start state. `schema` is one namespace node, for probes by bare table name in the planned namespace (shared-temp-default safety, FK/unique probes); a flat merge of every namespace would collide same-named tables. `startTree` and `endTree` are the whole trees, for decisions that cross tables and namespaces, such as the foreign keys that depend on a primary key.
     const relationalSchema = relationalNamespaceNode(schema, schemaName);
 
@@ -476,6 +476,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ifDefined('schema', relationalSchema),
       startTree: schema,
       endTree: expectedSchema,
+      ownedSchemas,
       foreignKeyDropAuthority: (ddlSchemaName, tableName, foreignKey) => {
         const namespaceId = resolveNamespaceIdForDdlSchema(options.contract, ddlSchemaName);
         const ownedElsewhere =
@@ -584,13 +585,24 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
+      ...variantChecks,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
+      ...variantClears.calls,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
     ];
+    const blockedTableDrops = policyBlockedTableDrops({
+      calls,
+      schema,
+      expected: expectedSchema,
+      ddlSchemaOf,
+    });
+    if (blockedTableDrops.length > 0) {
+      return plannerFailure(blockedTableDrops);
+    }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a
     // table-level suppression beside a policy-level one naming its
@@ -609,7 +621,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         if (seenWarnings.has(key)) return false;
         seenWarnings.add(key);
         return true;
-      });
+      })
+      .concat(variantMoves.map(variantStorageMoveNotice));
 
     return Object.freeze({
       kind: 'success' as const,
@@ -625,7 +638,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(
@@ -635,6 +648,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           variantRows: storedRewrites.value.variantRows,
+          clearedFields: variantClears.clearedFields,
         }),
         {
           fromContract: options.fromContract,
@@ -643,6 +657,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storageRenames: statements.value.storageRenames,
           byHand: postgresTableRenameByHand(options.contract),
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
       namespaces: {
@@ -962,7 +977,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },
@@ -970,13 +985,6 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     return null;
   }
-}
-
-/** Whether `path` lies under `ancestor`: a dropped table's policies go with it. */
-function isWithin(path: readonly string[], ancestor: readonly string[]): boolean {
-  return (
-    path.length > ancestor.length && ancestor.every((segment, index) => path[index] === segment)
-  );
 }
 
 /**
@@ -1208,50 +1216,11 @@ function retainUnownedExtras(
     if (node === undefined) return true;
     const coordinate = postgresNodeStorageCoordinate(node);
     if (coordinate === undefined) return true;
-    if (PostgresExtensionSchemaNode.is(node)) {
-      if (ownership.declaresEntity({ namespaceId: UNBOUND_NAMESPACE_ID, ...coordinate })) {
-        return false;
-      }
-      const location = knownExtensionLocation(node.location);
-      if (location.kind === 'searchPath') return true;
-      return !ownership.declaresEntity({
-        namespaceId: namespaceIdOf(location.schemaName),
-        ...coordinate,
-      });
-    }
+    if (PostgresExtensionSchemaNode.is(node)) return true;
     const ddlSchemaName = issueSchemaName(issue);
     if (ddlSchemaName === undefined) return true;
     return !ownership.declaresEntity({ namespaceId: namespaceIdOf(ddlSchemaName), ...coordinate });
   });
-}
-
-/**
- * Refuses each extension this contract declares in a named namespace that another contract space declares in the unbound namespace: an extension is declared once, and the pack that declares it installs it.
- */
-function extensionsDeclaredByPacks(
-  options: SqlMigrationPlannerPlanOptions,
-): readonly SqlPlannerConflict[] {
-  const { ownership } = options;
-  if (ownership === undefined) return [];
-  return Object.values(options.contract.storage.namespaces).flatMap((namespace) =>
-    namespace.id === UNBOUND_NAMESPACE_ID
-      ? []
-      : Object.keys(namespace.entries['extension'] ?? {})
-          .filter((name) =>
-            ownership.declaresEntity({
-              namespaceId: UNBOUND_NAMESPACE_ID,
-              entityKind: 'extension',
-              entityName: name,
-            }),
-          )
-          .map(
-            (name): SqlPlannerConflict => ({
-              kind: 'unsupportedOperation',
-              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_NAMESPACE_ID}".`,
-              why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
-            }),
-          ),
-  );
 }
 
 /**

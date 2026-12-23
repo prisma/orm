@@ -190,16 +190,14 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
       }
 
       // Upstream: `[create] child with undefined parent should throw with type error`.
-      // Upstream passes `userId: undefined` (a `@ts-expect-error`) and asserts a
-      // runtime throw "Argument `user` is missing". Prisma 8's create input
-      // accepts omitting the FK scalar `userId` at the TYPE level (it can be
-      // supplied instead via the `user`/`profile` relation), so there is no
-      // compile-time type error to assert — that half of the upstream subject is
-      // not reproducible. The runtime NOT NULL / FK violation IS reproduced.
+      // Upstream passes `userId: undefined` behind a `@ts-expect-error` and asserts a
+      // runtime throw. Here too the type needs `userId` or a `user` callback, and the
+      // database refuses the row.
       it(
         '[create] child with missing required FK throws at runtime',
         () =>
           run(CASCADE.plain, async (ctx) => {
+            // @ts-expect-error userId is required
             await expect(ctx.db.public.ProfileOneToOne.create({ id: '1' })).rejects.toThrow();
 
             expect(await ctx.db.public.ProfileOneToOne.orderBy((p) => p.id.asc()).all()).toEqual(

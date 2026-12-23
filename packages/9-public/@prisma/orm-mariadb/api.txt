@@ -11,8 +11,9 @@
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
 ./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: const capabilityMixins: readonly CapabilityMixin[]
 ./config: const defineConfig: MysqlDefineConfig<'mariadb'>
-./config: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
+./config: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg", "db.rightJoin"]
 ./config: const mariadbDriver: readonly ["conn.interactiveTransactions"]
 ./config: export type FutureCase from @prisma/orm-framework/utils/types
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -20,7 +21,7 @@
 ./config: type MariadbConfigOptions<Path extends string = string> = MysqlConfigOptions<'mariadb', Path>
 ./config: type MariadbContractEntry<Path extends string = string> = MysqlContractEntry<Path>
 ./contract-builder: const defineContract: MysqlDefineContract<typeof mariadbPackRef, typeof mariadbAdapterContractContributions>
-./contract-builder: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
+./contract-builder: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg", "db.rightJoin"]
 ./contract-builder: const mariadbDriver: readonly ["conn.interactiveTransactions"]
 ./contract-builder: export autoincrement from @prisma/orm-mysql/contract-builder
 ./contract-builder: export enumType from @prisma/orm-mysql/contract-builder
@@ -30,6 +31,7 @@
 ./contract-builder: export model from @prisma/orm-mysql/contract-builder
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
+./contract-builder: export sort from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
@@ -121,19 +123,21 @@
 ./runtime: export isStructuredError from @prisma/orm-mysql/runtime
 ./runtime: export param from @prisma/orm-mysql/runtime
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type InteractiveTransactionsCapability from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbBindingInput = MysqlBindingInput from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbPoolOptions = MysqlPoolOptions from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbRuntime = MysqlRuntime from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbTransactionOptions = MysqlTransactionOptions from @prisma/orm-mysql/runtime
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./runtime: type MariadbClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlClient<TContract, TCollections, MariadbTargetId>
-./runtime: type MariadbOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlOptions<TContract, TCollections, MariadbTargetId>
+./runtime: type MariadbClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = MysqlClient<TContract, TCollections, MariadbTargetId>
+./runtime: type MariadbOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = MysqlOptions<TContract, TCollections, MariadbTargetId>
 ./runtime: type MariadbOptionsBase = MysqlOptionsBase<MariadbTargetId>
-./runtime: type MariadbOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlOrm<TContract, TCollections>
-./runtime: type MariadbQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlQueryMembers<TContract, TCollections>
+./runtime: type MariadbOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = MysqlOrm<TContract, TCollections>
+./runtime: type MariadbQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = MysqlQueryMembers<TContract, TCollections>
 ./runtime: type MariadbStaticMembers<TContract extends Contract<SqlStorage>> = MysqlStaticMembers<TContract, MariadbTargetId>
 ./runtime: type MariadbTargetId = typeof mariadbTarget.targetId
-./runtime: type MariadbTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlTransactionContext<TContract, TCollections>
+./runtime: type MariadbTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>, R> = MysqlTransactionCallback<TContract, TCollections, R>
+./runtime: type MariadbTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = MysqlTransactionContext<TContract, TCollections>
 ./static: const contractFromJson: <TContract extends Contract<SqlStorage>>(json: unknown) => TContract
 ./static: export default = const mariadbStatic: MysqlStaticFactory<MariadbTargetId>
 ./static: export type FutureCase from @prisma/orm-framework/utils/types

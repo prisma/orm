@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { IF_SOMETHING_PINS_IT } from '../../src/commands/init/errors';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -12,10 +13,13 @@ import {
   importFromProject,
   type ProjectImport,
 } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { errorCodeOf } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -56,7 +60,9 @@ async function harness(loaded?: ProjectImport) {
       importFromProject: (cwd, specifier) =>
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
@@ -124,7 +130,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         [
           'add',
           `@prisma/orm-postgres@${VERSION}`,
@@ -134,8 +140,10 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         ],
       ]);
       expect(
-        installs.flat().filter((arg) => arg === 'pg' || arg.startsWith('@prisma/cli-engine')),
-      ).toEqual(['pg']);
+        installs
+          .flat()
+          .filter((arg) => arg.startsWith('pg') || arg.startsWith('@prisma/cli-engine')),
+      ).toEqual([PG]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           requiredPeers: [
@@ -356,7 +364,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, pg, \\"temporal-polyfill@^1.0.8\\"`,
+        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, \\"pg@^8.22.0\\", \\"temporal-polyfill@^1.0.8\\"`,
       );
     },
     timeouts.coldTransformImport,

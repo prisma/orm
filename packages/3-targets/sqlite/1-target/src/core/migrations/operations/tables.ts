@@ -235,7 +235,7 @@ export async function recreateTable(
 
   const indexStatements = indexes.map((idx) => ({
     description: `recreate index "${idx.name}" on "${tableName}"`,
-    sql: buildCreateIndexSql(tableName, idx.name, idx.columns),
+    sql: buildCreateIndexSql(tableName, idx.name, idx.columns, idx.unique),
   }));
 
   // If the contract retains no columns from the live table, an `INSERT INTO

@@ -21,6 +21,10 @@
       "!**/migrations/*/*/migration.json",
       "!**/migrations/*/*/ops.json",
       "!**/planner-golden/fixtures/*/planned.golden.json",
+      // Files a release wrote, kept as it wrote them.
+      "!**/fixtures/stored-by-release",
+      // Written by `pnpm type-perf:update`.
+      "!test/type-perf/budgets.json",
       // Declaration files written the way the bundler writes them, as input to scripts/public-api.
       "!scripts/public-api/fixtures/**/*.d.mts",
       // A package.json that cannot be parsed, as input to scripts/public-api.
@@ -104,13 +108,6 @@
     // code, which may import what it never uses, as the code the script rewrites does.
     {
       "includes": ["**/upgrade-instructions/*/fixtures/**"],
-      "formatter": { "enabled": false },
-      "linter": { "enabled": false },
-      "assist": { "enabled": false }
-    },
-    // A project a release candidate wrote, kept byte for byte as test input.
-    {
-      "includes": ["**/release-candidate-projects/fixtures/**"],
       "formatter": { "enabled": false },
       "linter": { "enabled": false },
       "assist": { "enabled": false }

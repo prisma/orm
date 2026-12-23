@@ -164,6 +164,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       spaceOrder: [APP_SPACE_ID],
       appSpaceId: APP_SPACE_ID,
       signatureDrift: null,
+      leftoverSignatures: [],
     }),
     dbSign: ok({
       spaces: [
@@ -174,6 +175,8 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
         },
       ],
       changePolicy: ['migrate', 'reconcile'],
+      removedSignatures: [],
+      signaturesNotRemoved: [],
     }),
     bringPrismaContractSpaceUpToDate: undefined,
     readSignature: fixtureSignature(),
@@ -193,7 +196,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
     readContract: { kind: 'missing' },
     migrate: ok({
       migrationsApplied: 1,
-      signatureHash: FIXTURE_STORAGE_HASH,
+      signature: { storageHash: FIXTURE_STORAGE_HASH },
       applied: [
         {
           spaceId: APP_SPACE_ID,

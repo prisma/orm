@@ -99,11 +99,11 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
   },
   {
     path: 'packages/3-targets/sqlite/1-target/migrations/snapshots/9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507/',
-    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.27 and rc.28 wrote it, which the migration that renames the namespace starts from",
+    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.26 to rc.28 wrote it, which the migration that renames the namespace starts from",
   },
   {
     path: `${upgrade}/contract-hash-inputs/fixtures/`,
-    why: 'the fixtures of the contract hash script: copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
+    why: 'the fixtures of the contract hash script: projects 8.0.0-rc.25 wrote, copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
   },
   ...telemetrySnapshots.map((file) => ({
     path: `apps/telemetry-backend/${file}`,
@@ -119,7 +119,7 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     'wide-fan',
   ].map((graph) => ({
     path: `examples/prisma-8-demo/fixtures/${graph}/`,
-    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (see gotchas.md)',
+    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (TML-4004)',
   })),
   {
     path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/prisma7-rc18-stored/',
@@ -134,19 +134,6 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: `${upgrade}/stored-files-format-version/fixtures/after/${dir}`,
     why: 'the contracts after the format version script, which keep `capabilities` until the contract hash script renames it',
   })),
-  ...[
-    'postgres-app/src/',
-    'postgres-app/migrations/snapshots/',
-    'mongo-app/src/',
-    'mongo-app/migrations/snapshots/',
-    'postgres-emptied-value/src/',
-    'postgres-emptied-value/migrations/snapshots/',
-    'postgres-emptied-value-and-policy/src/',
-    'postgres-emptied-value-and-policy/migrations/snapshots/',
-  ].map((dir) => ({
-    path: `test/integration/test/release-candidate-projects/fixtures/8.0.0-rc.25/${dir}`,
-    why: 'the contracts 8.0.0-rc.25 wrote, kept as it wrote them: this release refuses them until the contract hash script renames their capabilities',
-  })),
   {
     path: 'test/e2e/framework/test/fixtures/release-candidate/',
     why: 'the files 8.0.0-rc.25 stored, which a test shows are refused and rewritten by the contract hash script',
@@ -159,10 +146,6 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: 'packages/2-mongo-family/7-runtime/test/fixtures/contract.json',
     why: 'a type test fixture: only its contract.d.ts is used',
   },
-  ...['mixed', 'upgraded'].map((project) => ({
-    path: `packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/${project}/migrations/snapshots/`,
-    why: 'snapshots in contract shapes an earlier release wrote, kept so the loader test reads a project holding files of both format versions',
-  })),
 ];
 
 function savedFiles(name: string): readonly string[] {
@@ -233,16 +216,12 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
     why: 'a contract as a release before the family normal form emitted it',
   },
   {
-    path: 'test/integration/test/release-candidate-projects/fixtures/',
-    why: 'projects as release candidates wrote them',
+    path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/',
+    why: 'what each release wrote, which stored-by-release.test.ts reads',
   },
   {
     path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
     why: 'projects before the unbound-namespace-id script, as 8.0.0-rc.28 wrote them',
-  },
-  {
-    path: 'packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/mixed/',
-    why: 'a project before the format version script, as a release candidate wrote it',
   },
 ];
 

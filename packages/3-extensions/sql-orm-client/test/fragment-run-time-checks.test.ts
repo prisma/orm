@@ -79,7 +79,7 @@ describe('a fragment for any model checks what it is given and what its body ret
     );
   });
 
-  it('refuses a field that only a variant has, on the base model and on the variant', () => {
+  it('accepts a field of the variant the collection is narrowed to, and refuses it on the base model and on another variant', () => {
     const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
       polyContractJson,
     );
@@ -92,14 +92,31 @@ describe('a fragment for any model checks what it is given and what its body ret
       (rows) => rows.where((r) => r.severity.eq('high')),
     );
     const tasks = client.public.Task;
-    for (const collection of [tasks, tasks.variant('bug')]) {
+    expect(untyped(bySeverity)(tasks.variant('bug'))).toMatchObject({
+      state: { variantValue: 'bug' },
+    });
+    for (const [model, collection] of [
+      ['Task', tasks],
+      ['Feature', tasks.variant('feature')],
+    ] as const) {
       expect(() => untyped(bySeverity)(collection)).toThrow(
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
-          message: 'Cannot apply a fragment to Task: it has no field severity',
+          message: `Cannot apply a fragment to ${model}: it has no field severity`,
         }),
       );
     }
+    const optionalSeverity = fragmentMember<PolyContract>().fragment(
+      { severity: field.column(textColumn).optional() },
+      (rows) => rows.where((r) => r.severity.isNull()),
+    );
+    expect(() => untyped(optionalSeverity)(tasks.variant('bug'))).toThrow(
+      expect.objectContaining({
+        code: 'ORM.FIELD_UNKNOWN',
+        message:
+          'Cannot apply a fragment to Bug: its field severity does not match the declaration',
+      }),
+    );
   });
 });
 
@@ -117,6 +134,42 @@ describe('a fragment for one model checks the collection it is applied to', () =
           receivedModel: 'Comment',
           receivedNamespace: 'public',
         },
+      }),
+    );
+  });
+
+  it('made from a variant, applies to that variant and refuses the base and another variant', () => {
+    const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
+      polyContractJson,
+    );
+    const tasks = orm({
+      runtime: createMockRuntime(),
+      context: buildTestContextFromContract(contract),
+    }).public.Task;
+    const severe = tasks.variant('bug').fragment((bugs) => bugs.where({ severity: 'high' }));
+    expect(untyped(severe)(tasks.variant('bug').where({ id: 1 }))).toMatchObject({
+      modelName: 'Task',
+      state: { variantValue: 'bug' },
+    });
+    expect(() => untyped(severe)(tasks)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          "Cannot apply a fragment for public.Task.variant('bug') to a collection of public.Task",
+        meta: {
+          model: 'Task',
+          namespace: 'public',
+          receivedModel: 'Task',
+          receivedNamespace: 'public',
+          variant: 'bug',
+        },
+      }),
+    );
+    expect(() => untyped(severe)(tasks.variant('feature'))).toThrow(
+      expect.objectContaining({
+        message:
+          "Cannot apply a fragment for public.Task.variant('bug') to a collection of public.Task.variant('feature')",
+        meta: expect.objectContaining({ variant: 'bug', receivedVariant: 'feature' }),
       }),
     );
   });

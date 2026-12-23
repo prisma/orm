@@ -194,7 +194,7 @@ describe('Postgres planner, field statements', () => {
     const result = plan(from, to, [renameEmail], otherSchema);
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         refusedStatement: renameEmail,
         summary: expect.stringContaining('has no column "email"'),
       }),

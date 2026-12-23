@@ -53,7 +53,7 @@ Before opening the PR, check:
 - **One logical change.** The same bug in several places is one logical change. If the diff includes unrelated cleanup or "while I was here" fixes, ask the user whether to split them into separate PRs. Mixed-scope PRs almost always trigger a "please split this" review comment.
 - **Substantive change?** If the change is more than a typo / doc fix / obvious bug fix, ask the user whether they opened a tracking issue first per `CONTRIBUTING.md`. If not, recommend they do — maintainers will respond within 5 business days, and a half-day issue conversation can prevent a one-week PR rewrite when the design direction differs from what they expect.
 - **Tests updated.** If the change has any behavioural delta and there are no test changes in the diff, push back on the user before opening the PR. "Why aren't there tests?" is the most common reason a PR gets bounced.
-- **No backward-compat shims.** Prisma 8 is RC; if the change renames or removes an API, the call sites should be updated, not aliased.
+- **A Generally Available (GA) API keeps working.** If the change renames or replaces one, the old form stays beside the new one, marked deprecated, until the next major version. Internal code and anything below GA is changed outright, with its call sites, and gets no alias.
 
 ### Step 3 — Run the right test suites
 
@@ -124,6 +124,16 @@ Fill in the [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) sect
 
 - **Linked issue**: `Fixes #N` / `Refs #N`. If no issue exists because the change is small, write `n/a — small change`.
 - **Summary**: one or two sentences focused on *why*, not file-by-file *what*. "Adds X because Y was broken" rather than "Adds X function in foo.ts and modifies bar.ts".
+- **Kind of change**: tick every kind of change the PR contains, at least one, by changing `[ ]` to `[x]`. The release notes list each change under its kind, and the `Kind of change stated` check fails the PR until a kind is ticked. It skips bot accounts, and passes a pull request opened before the check started that has no section at all; the release-notes drafter judges the kind of those itself. Choose from what a user can observe, not from the title's type: a `fix:` title can be a breaking change, and a `refactor:` can change behaviour. The boxes, with the same conditions as the template:
+  - **No change to behaviour**: refactoring, tests, docs, CI or internal code. Tick no other box with it.
+  - **New feature**: something new; existing behaviour is unchanged.
+  - **Bug fix**: the old behaviour was a mistake, against the reference documentation or the plain intent.
+  - **Change to undocumented detail**: detail the reference documentation does not describe, such as the SQL Prisma sends or an error message's wording.
+  - **Breaking change**: changes or removes behaviour the reference documentation describes. Allowed only in a new major version, or to something below GA, so maintainers will usually ask for another approach.
+  - **Rejects input that an earlier release accepted**: tick it as well as a kind whenever something that worked before now fails. For a contract, config or command, the kind is **Bug fix** when the input was accepted by mistake; otherwise, for a contribution, it is **Breaking change** instead, never a change to undocumented detail. This holds even when nothing documented the input, because the compatibility promise covers whatever an earlier release accepted there. Other input, such as query arguments, follows the usual rule: breaking only if the reference documentation described it as accepted. For example, refusing a config key that was silently ignored by mistake is a bug fix; refusing one the docs described is a breaking change. [Rejected input](../../docs/releases/README.md#rejected-input) has the full rule and more examples.
+  - The template's other two kinds rarely apply to a contribution: a **Security fix** goes through private vulnerability reporting, not a public PR (Step 1), and **Dropped support** is a maintainer decision. If yours is one, tick it instead of **Breaking change**.
+
+  [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you are unsure, tick your best guess and say so under Notes for the reviewer.
 - **Testing performed**: list the actual `pnpm test:*` commands you ran. If you ran a manual repro (e.g. against the demo), say so.
 - **Skill update**: say which agent skill the change teaches. Write `n/a — internal only` only when the change is purely internal or a refactor with no user-visible delta. A user-facing change that teaches no existing skill still needs a sentence saying why no skill update is required. The checklist below asks you to confirm this section.
 - **Checklist**: confirm DCO signoff, tests, and the Skill update section.

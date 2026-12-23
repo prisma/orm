@@ -2091,7 +2091,7 @@ describe('PostgresControlAdapter', () => {
         expect(envelope).toMatchObject({
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
           why: expect.stringContaining('Invalid contract signature row'),
-          meta: { space: 'app' },
+          meta: { spaceId: 'app' },
         });
         expect(envelope.why).toContain('expected raw text for a Postgres array, got object');
         expect(JSON.stringify(envelope)).toContain('prisma.signatures');
@@ -2224,9 +2224,10 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readAllSignatures(driver)).rejects.toSatisfy((err: unknown) => {
         expect(CliStructuredError.is(err)).toBe(true);
-        expect((err as unknown as CliStructuredError).toEnvelope().code).toBe(
-          'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        );
+        expect((err as unknown as CliStructuredError).toEnvelope()).toMatchObject({
+          code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+          meta: { spaceId: 'app' },
+        });
         return true;
       });
     });

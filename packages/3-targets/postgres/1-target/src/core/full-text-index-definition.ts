@@ -1,4 +1,5 @@
 import type { Index as StorageIndex, StorageTable } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
@@ -213,8 +214,16 @@ function assertFullTextIndex(
       'A full-text index is a gin index over text columns, in one to four weight groups that name each column once.',
     );
   }
+  const ordered = (index.columns ?? []).find((column) => typeof column !== 'string');
+  if (ordered !== undefined) {
+    throw invalidFullTextIndex(
+      index,
+      `Full-text index "${index.name}" orders the column "${indexColumnName(ordered)}".`,
+      'A full-text index is a gin index, which has no column order: the search document is rendered from the weight groups, so a direction or nulls placement on a column would be dropped.',
+    );
+  }
   const fields = definition.weightGroups.flat();
-  const columns = index.columns ?? [];
+  const columns = (index.columns ?? []).map(indexColumnName);
   if (columns.length !== fields.length || columns.some((column, i) => column !== fields[i])) {
     throw invalidFullTextIndex(
       index,

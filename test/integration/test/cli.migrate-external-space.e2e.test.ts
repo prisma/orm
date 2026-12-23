@@ -1,5 +1,5 @@
 /**
- * `migrate` with an all-external contract space (the Supabase shape):
+ * `migrate` with an all-external contract space:
  * the space pins a head ref but ships zero migration packages, so there
  * is nothing to author and nothing to replay — migrate must advance the
  * space's signature to its head declaratively (mirroring the db-init

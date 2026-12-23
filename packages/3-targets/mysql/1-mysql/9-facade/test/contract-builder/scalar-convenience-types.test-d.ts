@@ -63,3 +63,11 @@ test('a scalar convenience call with no row does not compile', () => {
     return { models: {} };
   });
 });
+
+test('sql.String, renamed sql.Varchar during the release candidates, does not compile', () => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
+    // @ts-expect-error sql.String is sql.Varchar
+    type.sql.String(12);
+    return { models: {} };
+  });
+});

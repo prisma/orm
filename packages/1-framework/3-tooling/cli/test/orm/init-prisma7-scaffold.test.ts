@@ -73,7 +73,7 @@ function installFakePrisma7(version = '7.4.1'): void {
 }
 
 /**
- * What installing `prisma@latest` does to the stub: it replaces the Prisma 7 package, so the
+ * What installing the Prisma 8 `prisma` does to the stub: it replaces the Prisma 7 package, so the
  * project resolves `prisma` to the workspace stand-in for the Prisma 8 package, whose
  * `prisma/config` the config init wrote imports.
  */
@@ -93,7 +93,10 @@ function copyFixture(): void {
 }
 
 /** The Prisma 7 fixture is an app with dependencies and no `type`, which init leaves as it is. */
-const MODULE_TYPE_KEPT = expect.stringContaining('package.json declares no "type"');
+const MODULE_TYPE_KEPT = {
+  code: 'CLI.INIT_MODULE_TYPE_KEPT',
+  summary: expect.stringContaining('package.json declares no "type"'),
+};
 
 function hashTree(dir: string): string {
   const hash = createHash('sha256');
@@ -128,7 +131,6 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       quickReference: prisma7QuickReference(),
     },
     sideBySide: null,
-    warnings: [],
     install: false,
     requiredPeers: {
       facade: target.packageName,
@@ -136,6 +138,8 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       unread: [],
       warnings: [],
     },
+    facadeAdded: false,
+    existingProject: true,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,
@@ -151,6 +155,7 @@ function scaffold(overrides: Partial<ResolvedInitInputs> = {}) {
     cwd: projectDir,
     inputs: prisma7Inputs(overrides),
     packageManager: 'pnpm',
+    filesWrittenBefore: [],
   });
 }
 
@@ -329,7 +334,10 @@ describe('the Prisma 7 scaffold', () => {
         "export default { schema: 'prisma/schema.prisma' };\n",
       );
       expect(outcome.warnings).toEqual([
-        expect.stringContaining('prisma/config'),
+        {
+          code: 'CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND',
+          summary: expect.stringContaining('prisma/config'),
+        },
         MODULE_TYPE_KEPT,
       ]);
     });

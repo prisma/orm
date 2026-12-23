@@ -572,9 +572,10 @@ export interface ConflictLocation extends ModelTable {
 }
 
 /**
- * Refuses a rename. With the statement that asks for it, the conflict carries the statement; a
- * rename no statement asks for is refused as a contract change the plan cannot make, and its text
- * names that change.
+ * Refuses a rename. A rename the operation policy does not allow is a policy violation; otherwise,
+ * with the statement that asks for it, the conflict refuses the statement; a rename no statement
+ * asks for is refused as a contract change the plan cannot make, and its text names that change.
+ * The conflict carries the statement whenever one asked for the rename.
  */
 export function renameRefused(
   statement: ResolvedMigrationStatement | undefined,
@@ -584,9 +585,13 @@ export function renameRefused(
   refusedOperationClass?: MigrationOperationClass,
 ): SqlPlannerConflict {
   return {
-    ...(statement === undefined
-      ? { kind: 'unsupportedOperation' as const }
-      : { kind: 'statementRefused' as const, refusedStatement: statement }),
+    kind:
+      refusedOperationClass !== undefined
+        ? 'MIGRATION.POLICY_VIOLATION'
+        : statement !== undefined
+          ? 'MIGRATION.STATEMENT_REFUSED'
+          : 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+    ...(statement === undefined ? {} : { refusedStatement: statement }),
     summary,
     why,
     ...(refusedOperationClass === undefined ? {} : { refusedOperationClass }),

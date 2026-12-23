@@ -21,7 +21,12 @@ import {
   sqlAttributeSpecs,
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { type SqlColumnIRInput, SqlSchemaIR } from '@internal/sql-schema-ir/types';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
+import {
+  type SqlColumnIRInput,
+  type SqlIndexIRInput,
+  SqlSchemaIR,
+} from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import {
@@ -32,6 +37,7 @@ import { postgresDataTypeEntries } from '../../src/core/data-type-entries';
 import { postgresDataTypes } from '../../src/core/data-types';
 import { type PostgresSchema, postgresCreateNamespace } from '../../src/core/postgres-schema';
 import { postgresCodecRegistry } from '../../src/core/registry';
+import { postgresCapabilitiesByVersion } from '../../src/core/server-version';
 import { postgresScalarTypes } from '../../src/core/type-constructors';
 import { printPslFromFlat } from './fixtures';
 
@@ -80,8 +86,11 @@ function introspected(
   };
 }
 
-/** The `default` each column carries after printing the schema and interpreting what was printed. */
-async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
+/** The account table after printing the schema and interpreting what was printed. */
+async function roundTrippedTable(
+  columns: readonly SqlColumnIRInput[],
+  indexes: readonly SqlIndexIRInput[] = [],
+) {
   const printed = await printPslFromFlat(
     new SqlSchemaIR({
       tables: {
@@ -96,7 +105,7 @@ async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
           primaryKey: { columns: ['id'] },
           foreignKeys: [],
           uniques: [],
-          indexes: [],
+          indexes,
         },
       },
     }),
@@ -130,7 +139,7 @@ async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, ['db.scalarList']),
+      ...sqlContextInput(bound.context, postgresCapabilitiesByVersion[18]),
       target,
       createNamespace: postgresCreateNamespace,
     }),
@@ -141,8 +150,14 @@ async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
   }
   const storage = emitted.value.storage as SqlStorage;
   const namespace = storage.namespaces['public'] as PostgresSchema;
+  return { printed, table: namespace.entries.table?.['account'] };
+}
+
+/** The `default` each column carries after printing the schema and interpreting what was printed. */
+async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
+  const { table } = await roundTrippedTable(columns);
   return Object.fromEntries(
-    Object.entries(namespace.entries.table?.['account']?.columns ?? {}).flatMap(([name, column]) =>
+    Object.entries(table?.columns ?? {}).flatMap(([name, column]) =>
       column.default === undefined ? [] : [[name, column.default]],
     ),
   );
@@ -248,5 +263,41 @@ two lines é'::text`,
       clock: { kind: 'literal', value: '12:00:00' },
       zoned: { kind: 'literal', value: '12:00:00Z' },
     });
+  });
+});
+
+describe('a printed index with ordered columns reads back as the columns the database reported', () => {
+  const ordered = (columns: readonly IndexColumn[], name: string): SqlIndexIRInput => ({
+    naming: { kind: 'exact', name },
+    columns,
+    where: undefined,
+    unique: false,
+    type: undefined,
+    options: undefined,
+    annotations: undefined,
+    dependsOn: undefined,
+    partial: false,
+  });
+
+  it.each([
+    [[{ name: 'a', direction: 'desc' }]],
+    [[{ name: 'a', direction: 'desc', nulls: 'last' }]],
+    [[{ name: 'a', direction: 'asc' }]],
+    [[{ name: 'a', direction: 'asc', nulls: 'first' }]],
+    [[{ name: 'a', nulls: 'first' }]],
+    [['a', { name: 'b', direction: 'desc' }, 'c']],
+  ] as const)('round-trips %j', async (columns) => {
+    const { printed, table } = await roundTrippedTable(
+      [
+        introspected('a', 'int4', '0'),
+        introspected('b', 'int4', '0'),
+        introspected('c', 'int4', '0'),
+      ],
+      [ordered(columns, 'account_ordered_idx')],
+    );
+    expect(printed).toContain('sort(');
+    expect(table?.indexes).toEqual([
+      { name: 'account_ordered_idx', columns: [...columns], unique: false },
+    ]);
   });
 });

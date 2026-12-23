@@ -1,7 +1,7 @@
 /**
  * `contract infer` writes a pgvector column through the pgvector pack's data type: with the pack in
- * the config it prints `pgvector.Vector(3)`; without it, no data type claims the column, so infer
- * fails and names it.
+ * the config it prints `pgvector.Vector(3)` and declares the installed `vector` extension; without
+ * the pack, no data type claims the column, so infer fails and names it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -46,6 +46,7 @@ withTempDir(({ createTempDir }) => {
         expect(infer.exitCode, `contract infer\n${stripAnsi(infer.stderr)}`).toBe(0);
         const psl = readFileSync(join(ctx.testDir, 'contract.prisma'), 'utf-8');
         expect(psl).toMatch(/\bembedding\s+pgvector\.Vector\(3\)/);
+        expect(psl).toMatch(/^extension vector \{/m);
       },
       timeouts.spinUpPpgDev,
     );

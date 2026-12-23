@@ -29,7 +29,7 @@ const plan = db.raw.sql`
   .build();
 ```
 
-`plan` is an ordinary `SqlQueryPlan<{ id: string; email: string; postCount: bigint }>`. It flows through the same lowering, guardrail, decode, and execution machinery as a builder-produced plan, because it is the same kind of value.
+`plan` is an ordinary `SqlQueryPlan<{ id: string; email: string; postCount: bigint }>`. It flows through the same lowering, decode, and execution machinery as a builder-produced plan, because it is the same kind of value.
 
 A statement that reports how many rows it touched terminates differently and declares nothing:
 
@@ -122,7 +122,7 @@ A mutation without `RETURNING` terminates with `.affectedCount()`, which is a pl
 - **Lane (`@internal/sql-relational-core`)** owns the node, the terminators, spec normalization (a bare codec id becomes `{ codecId, nullable: false }`), the splice of a raw row query, and the placement of a builder statement's AST as one part, including the runtime refusal of a mutation without `RETURNING`.
 - **Contract-typed lane (`@internal/sql-builder`)** owns the lane type and its factory (`createRawLane`, which each facade composes as `db.raw`), the table proxy's `columns` accessor, the resolution of spec entries to TypeScript row types, and the mutation builders' `buildAst()` and row-returning marker.
 - **Adapters** render the node by walking its parts. A string is written as is, an expression part goes through the same expression renderer that serves `RawExpr`, and a statement part goes through the adapter's own statement renderer. Each target writes its own placeholder form (`$N` for Postgres, `?N` for SQLite and MySQL).
-- **Runtime** reads the node's `result` twice: where it decodes, a row spec becomes the decode context's aliases and per-column codecs; where it prepares, the declared result picks which prepared handle the statement earns. Which runtime operation a plan belongs to needs no raw-specific code — a row-returning statement is run through `runtime.query(plan)`, which streams decoded rows, and a statement declaring an affected-row count through `runtime.execute(plan)`, which resolves to `SqlStatementStats`. Guardrails run over the SQL text via `evaluateRawGuardrails`, because a raw statement has no structural shape for the AST lints to inspect.
+- **Runtime** reads the node's `result` twice: where it decodes, a row spec becomes the decode context's aliases and per-column codecs; where it prepares, the declared result picks which prepared handle the statement earns. Which runtime operation a plan belongs to needs no raw-specific code — a row-returning statement is run through `runtime.query(plan)`, which streams decoded rows, and a statement declaring an affected-row count through `runtime.execute(plan)`, which resolves to `SqlStatementStats`.
 
 ## Result semantics
 
@@ -138,7 +138,7 @@ A mutation without `RETURNING` terminates with `.affectedCount()`, which is a pl
 
 ## Deliberate limitations
 
-**Raw statement plans carry no annotations.** `.annotations()` is not part of this surface. One consequence is concrete: `evaluateRawGuardrails` reads `meta.annotations.intent` to decide whether a mutation contradicts a read-only intent, so `LINT.READ_ONLY_MUTATION` cannot fire for a raw statement plan until annotations reach it. The text-derived lints do apply: `LINT.SELECT_STAR` and `LINT.NO_LIMIT` both fire for a raw statement. `evaluateRawGuardrails` also computes an unbounded-select budget finding, but the lint middleware reads only the lints it returns, so that finding reaches no consumer — for raw statements as for any other plan the function evaluates.
+**Raw statement plans carry no annotations.** `.annotations()` is not part of this surface.
 
 **The lane is composed, not derived.** The client builds `db.raw` alongside `sql`, `runtime()` and `prepare`. It is not a key the namespace map answers, so nothing a contract declares can collide with it, and a storage namespace may be named `raw` like any other. The lane holds one key today: `sql`. That is the key an editor keys its SQL highlighting on, and the name the plans' `lane: 'raw'` already uses. Anything else raw authoring needs can join it later, without moving the address again.
 
@@ -195,14 +195,14 @@ The builder query's parameters take their place in template order. The two `fns.
 
 ## Consequences
 
-- A raw statement is subject to the same lints, budgets, middleware, telemetry, and abort handling as any other plan. Raw is an escape hatch from the *builder*, not from the runtime.
+- A raw statement is subject to the same middleware, telemetry, and abort handling as any other plan. Raw is an escape hatch from the *builder*, not from the runtime.
 - `SqlQueryPlan.ast` is populated for raw plans, so every consumer that branches on `plan.ast` sees a node it can dispatch on. Any target renderer that walks `AnyQueryAst` exhaustively must handle `raw-query`.
 - Column-level codec identity is resolved from the spec's codec ids, not from contract storage lookup, so a computed column decodes exactly as declared.
 - Nullability in a spec is carried for the TypeScript row type. It is not enforced at decode: a `null` in a column declared non-nullable passes through, matching how the builder path treats a contract column.
 
 ## Alternatives considered
 
-**A separate raw execution surface (a `$queryRaw`-style client method).** Rejected: it would need its own decode, guardrail, and telemetry integration, and raw plans would stop being composable with anything. Making raw a node keeps one pipeline.
+**A separate raw execution surface (a `$queryRaw`-style client method).** Rejected: it would need its own decode and telemetry integration, and raw plans would stop being composable with anything. Making raw a node keeps one pipeline.
 
 **Reusing the AST-less plan shape from ADR 012.** Rejected: a plan with no AST cannot carry per-column codecs, so results come back as wire values, and nothing downstream can dispatch on what the statement is. The declared row spec is precisely the metadata an AST-less plan lacked, and once the plan carries it, it is an AST.
 

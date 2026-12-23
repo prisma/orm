@@ -34,6 +34,9 @@ import {
   type SqlMigrationPlanOperation,
   type SqlPlannerConflict,
   type StatementColumn,
+  UnfilledValue,
+  type VariantRequiredColumn,
+  variantRequiredColumn,
 } from '@internal/family-sql/control';
 import type { DataType, TypeLookups } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -45,13 +48,20 @@ import {
 import type { SqlStorage, StorageTable, StorageTypeInstance } from '@internal/sql-contract/types';
 import * as contractFree from '@internal/sql-relational-core/contract-free';
 import {
+  composeCheckWirePrefix,
+  computeCheckContentHash,
+  formatWireName,
+} from '@internal/sql-schema-ir/naming';
+import {
   RelationalSchemaNodeKind,
+  type SqlCheckConstraintIR,
   type SqlColumnIR,
   type SqlForeignKeyIR,
   type SqlSchemaIR,
   sqlColumnTypesEqual,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { postgresRenderCheckExpressions } from '../check-expressions';
 import { isPostgresSchema } from '../postgres-schema';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { hasAutoincrementDefault } from './autoincrement-widths';
@@ -61,18 +71,27 @@ import {
   resolveColumnTemporaryDefault,
 } from './column-ddl-rendering';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
-import { emissionSchemaName, issueNode, issueSchemaName, issueTableName } from './issue-planner';
 import {
+  emissionSchemaName,
+  issueColumnName,
+  issueNode,
+  issueSchemaName,
+  issueTableName,
+} from './issue-planner';
+import {
+  AddCheckConstraintCall,
   AddColumnCall,
   AddColumnWithTemporaryDefaultCall,
   AddRequiredColumnToEmptyTableCall,
   AlterColumnTypeCall,
   DataTransformCall,
   DropNotNullCall,
+  FillVariantColumnCall,
   type PostgresOpFactoryCall,
   RawSqlCall,
   SetNotNullCall,
 } from './op-factory-call';
+import type { CheckRequiredColumn } from './operations/constraints';
 import { buildTargetDetails, type PostgresPlanTargetDetails } from './planner-target-details';
 import { primaryKeyChangeStrategy } from './primary-key-change';
 import { isSafeTypeWidening } from './safe-widenings';
@@ -156,6 +175,8 @@ export interface StrategyContext {
   readonly startTree: PostgresDatabaseSchemaNode;
   /** The whole end tree of the plan, every namespace. */
   readonly endTree: PostgresDatabaseSchemaNode;
+  /** The DDL schemas whose live objects the plan owns: a live table in one that the contract leaves out is dropped when the policy allows it. */
+  readonly ownedSchemas: ReadonlySet<string>;
   /** Every issue of the plan, including those earlier strategies consumed. */
   readonly allIssues: readonly SchemaDiffIssue[];
   /** Whether the plan may drop a foreign key of the start tree, by the control policy and contract-space ownership rules that filtered the plan's issues. */
@@ -415,6 +436,168 @@ export const nullableTighteningCallStrategy: CallMigrationStrategy = (issues, ct
   };
 };
 
+/** A derived check that requires a column in the rows of variants, with what its precheck reads. */
+interface VariantRequiredCheck {
+  readonly issue: SchemaDiffIssue;
+  readonly schemaName: string;
+  readonly namespaceId: string;
+  readonly tableName: string;
+  readonly check: SqlCheckConstraintIR;
+  readonly required: VariantRequiredColumn;
+  readonly requiredColumn: CheckRequiredColumn;
+}
+
+/**
+ * The check a `not-found` issue adds, when it is the derived check that requires a column in the rows of variants sharing their base's table (ADR 309): for some column, the destination contract has variants whose required field it stores, and the check the target derives for them has this check's whole name, its prefix and the hash of its expression. A prefix alone can be cut short and shared by two columns or two kinds of check. The column is new when the plan also adds it.
+ */
+function variantRequiredCheckOf(
+  issue: SchemaDiffIssue,
+  ctx: StrategyContext,
+): VariantRequiredCheck | undefined {
+  if (issueOutcome(issue) !== 'not-found') return undefined;
+  const node = issueNode(issue);
+  if (node === undefined || node.nodeKind !== RelationalSchemaNodeKind.check) return undefined;
+  const check = blindCast<
+    SqlCheckConstraintIR,
+    'a not-found check issue always carries the expected check node'
+  >(issue.expected);
+  const ddlSchemaName = issueSchemaName(issue);
+  const tableName = issueTableName(issue);
+  if (check.prefix === undefined || ddlSchemaName === undefined || tableName === undefined) {
+    return undefined;
+  }
+  const namespaceId = namespaceIdForDdlSchema(ctx, ddlSchemaName);
+  const table = tableAt(ctx.toContract.storage, namespaceId, tableName);
+  const matches = Object.keys(table?.columns ?? {}).flatMap((column) => {
+    const required = variantRequiredColumn(ctx.toContract, namespaceId, tableName, column);
+    if (required === undefined) return [];
+    const derived = postgresRenderCheckExpressions({
+      tableName,
+      columnName: column,
+      many: false,
+      memberValues: undefined,
+      valueObject: undefined,
+      requiredInVariants: required.rows,
+    }).map(({ kind, expression }) =>
+      formatWireName(
+        composeCheckWirePrefix(tableName, column, kind),
+        computeCheckContentHash(expression),
+      ),
+    );
+    return derived.includes(check.name) ? [{ column, required }] : [];
+  });
+  const [match] = matches;
+  if (match === undefined || matches.length > 1) return undefined;
+  const { column, required } = match;
+  const columnIsNew = ctx.allIssues.some(
+    (other) =>
+      issueOutcome(other) === 'not-found' &&
+      issueSchemaName(other) === ddlSchemaName &&
+      issueTableName(other) === tableName &&
+      issueColumnName(other) === column &&
+      issueNode(other)?.nodeKind === RelationalSchemaNodeKind.column,
+  );
+  return {
+    issue,
+    schemaName: emissionSchemaName(ctx, ddlSchemaName),
+    namespaceId,
+    tableName,
+    check,
+    required,
+    requiredColumn: {
+      column,
+      variants: required.rows,
+      ...(columnIsNew ? { newColumn: true as const } : {}),
+    },
+  };
+}
+
+/** Each variant whose field a `--backfill` statement names, of the variants a check requires its column for, with the statement. */
+function backfilledVariantFields(
+  ctx: StrategyContext,
+  check: VariantRequiredCheck,
+): readonly { readonly value: string; readonly named: StatementColumn }[] {
+  return check.required.fields.flatMap(({ value, field }) => {
+    const named = ctx.statementColumns.backfill.find(
+      (statement) =>
+        statement.namespaceId === check.namespaceId &&
+        statement.table === check.tableName &&
+        statement.column === check.requiredColumn.column &&
+        statement.field.namespaceId === field.namespaceId &&
+        statement.field.model === field.model &&
+        statement.field.field === field.field,
+    );
+    return named === undefined ? [] : [{ value, named }];
+  });
+}
+
+function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstraintCall {
+  return new AddCheckConstraintCall(
+    check.schemaName,
+    check.tableName,
+    check.check.name,
+    check.check.expression,
+    check.requiredColumn,
+  );
+}
+
+/**
+ * Handles the derived check that requires a column in the rows of variants, when a `--backfill` statement names the field of one of them, in a plan that may include `data` operations: for each named field, a fill of the column in its own variant's rows only, whose value the user supplies, then the check. The calls are not a recipe, so a change of the column's type runs before the fills, and the check runs after them with the other checks. A variant whose field no statement names keeps its rows, so the check's precheck still stops on them and names that field. Every other such check is left to `variantRequiredCheckCallStrategy`.
+ */
+export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issues, ctx) => {
+  if (!ctx.policy.allowedOperationClasses.includes('data')) return { kind: 'no_match' };
+
+  const matched: SchemaDiffIssue[] = [];
+  const calls: PostgresOpFactoryCall[] = [];
+
+  for (const issue of issues) {
+    const check = variantRequiredCheckOf(issue, ctx);
+    if (check === undefined) continue;
+    const named = backfilledVariantFields(ctx, check);
+    if (named.length === 0) continue;
+    const { column, variants } = check.requiredColumn;
+    matched.push(issue);
+    calls.push(
+      ...named.map(
+        ({ value, named: statement }) =>
+          new FillVariantColumnCall(
+            check.schemaName,
+            check.tableName,
+            column,
+            { ...variants, values: [value] },
+            new UnfilledValue(`${statement.text}:value`),
+          ),
+      ),
+      addVariantRequiredCheck(check),
+    );
+  }
+
+  if (matched.length === 0) return { kind: 'no_match' };
+  return {
+    kind: 'match',
+    issues: issues.filter((i) => !matched.includes(i)),
+    calls,
+  };
+};
+
+/**
+ * Handles the derived check that requires a column in the rows of variants sharing their base's table (ADR 309) as `SET NOT NULL` is handled: its precheck finds the rows of those variants that hold NULL in the column, and when there are any the apply stops before changing anything, counts them and names the variant's field.
+ */
+export const variantRequiredCheckCallStrategy: CallMigrationStrategy = (issues, ctx) => {
+  const matched: SchemaDiffIssue[] = [];
+  const calls: PostgresOpFactoryCall[] = [];
+
+  for (const issue of issues) {
+    const check = variantRequiredCheckOf(issue, ctx);
+    if (check === undefined) continue;
+    matched.push(issue);
+    calls.push(addVariantRequiredCheck(check));
+  }
+
+  if (matched.length === 0) return { kind: 'no_match' };
+  return { kind: 'match', issues: issues.filter((i) => !matched.includes(i)), calls };
+};
+
 /**
  * Dispatches codec-typed storage types through their codec's
  * `planTypeOperations` hook (the authoritative source for codec-driven DDL
@@ -554,7 +737,8 @@ export const notNullAddColumnCallStrategy: CallMigrationStrategy = (issues, ctx)
  * left through `mapNodeIssueToCall`.
  *
  * The strategies that write a placeholder (`notNullBackfillCallStrategy`,
- * `typeChangeCallStrategy`, `nullableTighteningCallStrategy`) act only on a
+ * `typeChangeCallStrategy`, `nullableTighteningCallStrategy`,
+ * `variantRequiredBackfillCallStrategy`) act only on a
  * field a `--backfill` or `--convert` statement names, and only when the
  * policy allows `data` (`migration plan`). Every other required field added to
  * an existing table gets the temporary default of
@@ -568,6 +752,8 @@ export const postgresPlannerStrategies: readonly CallMigrationStrategy[] = [
   notNullBackfillCallStrategy,
   typeChangeCallStrategy,
   nullableTighteningCallStrategy,
+  variantRequiredBackfillCallStrategy,
+  variantRequiredCheckCallStrategy,
   storageTypePlanCallStrategy,
   notNullAddColumnCallStrategy,
   primaryKeyChangeStrategy,

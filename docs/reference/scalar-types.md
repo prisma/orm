@@ -78,8 +78,6 @@ A field the ORM fills, such as `temporal.CreatedAt` or `DateTime @onCreate(now()
 
 A contract written in Prisma 8 PSL and one built with the TypeScript builder get the same collection validator, derived from the contract. A contract read from a Prisma 6 schema (`prisma6Schema`) gets no validator, so there the codecs' checks on read and write are the only ones.
 
-The PSL name `Int64` is a deprecated alias of `Int64BigInt`; it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning, gives the same contract, and will be removed. It has no TypeScript helper: write `type.BigInt()` or `type.Int64BigInt()`.
-
 One limitation to know about:
 
 - `Binary` reads every binData subtype back as its bytes and writes subtype 0, so a UUID stored as subtype 4 round-trips as subtype 0. Use `Bson` to keep the subtype.
@@ -141,7 +139,24 @@ Positional arguments fill the arguments in the order the table shows, options fi
 
 The arguments are written as bare names, by name or in this order: `DateTime(as: string, precision: 6)`, `DateTime(temporal, timestamp)`. A combination the table does not list, such as `Time(as: temporal, storage: timetz)` or `Date(as: jsDate)`, is refused at the argument that makes it invalid, naming the values it accepts; so is a `precision` the chosen type does not take. No default needs a global `Temporal`. In a TypeScript contract the helpers take the same arguments as one object, `type.DateTime({ as: 'string', precision: 6 })`, and are typed as the explicit type they choose; a combination the table does not list, or an argument the chosen type does not take, does not compile. An options object kept in a variable needs `as const`, so each option keeps its literal value: `const options = { as: 'string' } as const; type.DateTime(options)`.
 
-The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`; they give the same codec, report `PSL_DEPRECATED_SCALAR_NAME` as a warning, and will be removed. The date and time types' old names `Timestamptz`, `Timestamp` and `Interval` were removed with no deprecated alias. `sql.String(n)` is a deprecated alias of `sql.Varchar(n)`; it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning and will be removed.
+The built-in names renamed during the release candidates are removed:
+
+| Removed name | Replacement |
+| --- | --- |
+| `SmallInt` | `Int2` |
+| `BigIntNumber` | `Int8Number` |
+| `Numeric` | `NumericString` |
+| `UnboundedInt` | `NumericBigInt` |
+| `Real` | `Float4` |
+| `VarChar` | `Varchar` |
+| `VarBit` | `Varbit` |
+| `sql.String(n)`, on every SQL target | `sql.Varchar(n)` |
+
+The date and time types' old names `Timestamptz`, `Timestamp` and `Interval` are removed too. A schema may still declare a model, type, enum or `types {}` alias with one of these names, and then the name means that declaration. Where no declaration has the name, writing it is refused:
+
+- As a field type, with `PSL_UNRESOLVED_REFERENCE`.
+- As the base of a `types {}` alias written as a call, with or without arguments, such as `Numeric(10, 2)` or `Numeric()`, with `PSL_UNSUPPORTED_NAMED_TYPE_CONSTRUCTOR`.
+- As the base of a `types {}` alias written as a bare name, such as `Numeric`, with `PSL_UNSUPPORTED_NAMED_TYPE_BASE`.
 
 | PSL name | TS helper | Codec id | Storage type | Application type |
 | --- | --- | --- | --- | --- |
@@ -224,7 +239,7 @@ SQLite has convenience types for its scalars. Each is a type choice ([ADR 279](.
 | `Bytes(storage?)` | | `blob` | `Blob` |
 | `Json(storage?)` | | `text` | `PlainJson` |
 
-In TypeScript the same calls are `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json()` and so on. `Int` and `BigInt(as: number)` are the same explicit type, `IntegerNumber`: a SQLite `integer` holds 64 bits either way, and both read a JavaScript `number` within its safe integer range. Its codec refuses a write that is not an integer within that range, such as `1.5`. A read of a stored number that is not an integer, such as a `real`, or of a stored blob raises `RUNTIME.DECODE_FAILED` naming the table and column. A stored integer outside the range raises `RUNTIME.DECODE_FAILED` naming the table and column too, in a row and through an `include()`. `BigInt` reads every 64-bit integer SQLite stores, in a row and through an `include()`, and refuses to write a `bigint` outside that range. A value read without an integer codec, such as a column of a raw SQL query, is a `number` within the safe integer range and an exact `bigint` outside it; reading an integer outside the range used to throw. `JSON.stringify` throws on a `bigint`, so print one with `String(value)`. `BigIntNumber` is a deprecated alias of `IntegerNumber`: it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning, gives `sqlite/integer@1`, and will be removed. Write `BigInt(as: number)` or `IntegerNumber` instead, which the warning names; both give the same contract. `sql.Varchar(n)` and `sql.Char(n)` exist on every SQL target; SQLite accepts their length and does not enforce it. `sql.String(n)` is a deprecated alias of `sql.Varchar(n)`; it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning and will be removed.
+In TypeScript the same calls are `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json()` and so on. `Int` and `BigInt(as: number)` are the same explicit type, `IntegerNumber`: a SQLite `integer` holds 64 bits either way, and both read a JavaScript `number` within its safe integer range. Its codec refuses a write that is not an integer within that range, such as `1.5`. A read of a stored number that is not an integer, such as a `real`, or of a stored blob raises `RUNTIME.DECODE_FAILED` naming the table and column. A stored integer outside the range raises `RUNTIME.DECODE_FAILED` naming the table and column too, in a row and through an `include()`. `BigInt` reads every 64-bit integer SQLite stores, in a row and through an `include()`, and refuses to write a `bigint` outside that range. A value read without an integer codec, such as a column of a raw SQL query, is a `number` within the safe integer range and an exact `bigint` outside it; reading an integer outside the range used to throw. `JSON.stringify` throws on a `bigint`, so print one with `String(value)`. The name `BigIntNumber`, which `IntegerNumber` replaced, is no longer accepted. `sql.Varchar(n)` and `sql.Char(n)` exist on every SQL target; SQLite accepts their length and does not enforce it. SQLite does not pad a `sql.Char(n)` value, so it is stored, compared and read with the spaces it was written with: `'a '` is read as `'a '`, and a filter on `'a'` does not find it. PostgreSQL pads the value to its length and the codec reads it without the padding, so there the same value is read as `'a'`.
 
 SQLite has the convenience date and time types too ([ADR 315](../architecture%20docs/adrs/ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). SQLite has no date or time column types, so every one is stored as `text`, `storage` takes only `text`, and none takes a precision. The defaults need no `Temporal`. A bare `DateTime` is `DatetimeJsDate`, the type `DateTime` named before, so its contract is unchanged.
 
@@ -270,7 +285,7 @@ A `DateTime` default is written with the `datetime` tag, as in ``@default(dateti
 
 ## MySQL and MariaDB
 
-MariaDB shares MySQL's types, so everything in this section holds for both servers unless it names one. Write a TypeScript field as `field.column(type.X())` with the type of the PSL name, such as `field.column(type.Decimal({ precision: 10, scale: 2 }))` or `field.column(type.Bool())`. `sql.Varchar(n)` and `sql.Char(n)` exist on every SQL target. `sql.String(n)` is a deprecated alias of `sql.Varchar(n)`; it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning and will be removed.
+MariaDB shares MySQL's types, so everything in this section holds for both servers unless it names one. Write a TypeScript field as `field.column(type.X())` with the type of the PSL name, such as `field.column(type.Decimal({ precision: 10, scale: 2 }))` or `field.column(type.Bool())`. `sql.Varchar(n)` and `sql.Char(n)` exist on every SQL target.
 
 MySQL has convenience types for its scalars. Each is a type choice ([ADR 279](../architecture%20docs/adrs/ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)): its `storage` and `as` arguments choose one explicit type below, and the contract stores only that type ([ADR 322](../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md)). `storage` names the MySQL column type. An explicit type is named after its column type, or, where that would be a convenience name, after the second name MySQL also gives the column type and PostgreSQL's explicit type already uses: `INT4`, `INT8`, `FLOAT8`, `NUMERIC` and `BOOL`. So a `storage` value and the explicit type it gives often differ: `Float(storage: double)` is `Float8`. `Int`, `BigInt` and `String` give the codecs they gave before, so no contract changes.
 

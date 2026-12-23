@@ -31,6 +31,7 @@ import { storedAsListColumn } from '@internal/sql-contract-ts/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
+import { fieldConstraintSortDiagnostics } from './constraint-sort';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -107,7 +108,8 @@ export interface CollectResolvedFieldsInput {
   readonly binder: Binder;
   readonly scalarColumnDescriptors: ReadonlyMap<string, ColumnDescriptor>;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: readonly string[];
+  /** `undefined` when the list is not known; the checks that read it are then skipped. */
+  readonly capabilities: readonly string[] | undefined;
   /** The model's resolved namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref value-set scoping. */
   readonly namespaceId?: string;
   /** Extension entities already lowered, keyed by namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
@@ -206,6 +208,15 @@ function extractFieldConstraintNames(input: {
 } {
   const idAttribute = getAttribute(input.field.attributes, 'id');
   const uniqueAttribute = getAttribute(input.field.attributes, 'unique');
+  const sortRefusals = [idAttribute, uniqueAttribute].flatMap((attribute) =>
+    attribute === undefined
+      ? []
+      : fieldConstraintSortDiagnostics(attribute, input.field.name, input.sources),
+  );
+  if (sortRefusals.length > 0) {
+    input.diagnostics.push(...sortRefusals);
+    return { idAttribute, uniqueAttribute, idName: undefined, uniqueName: undefined };
+  }
   const idNode = getAttribute(input.field.attributes, 'id')?.node;
   const idName =
     idNode === undefined
@@ -334,7 +345,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (!capabilities.includes(`${DATABASE}.scalarList`)) {
+      if (capabilities !== undefined && !capabilities.includes(`${DATABASE}.scalarList`)) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(

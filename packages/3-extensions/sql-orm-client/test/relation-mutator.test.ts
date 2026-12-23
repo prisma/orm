@@ -113,7 +113,7 @@ describe('relation-mutator', () => {
     });
   });
 
-  it('updateAll() and deleteAll() carry the state of the related collection every preceding where() filtered', () => {
+  it('updateAll() and deleteAll() carry the state of the related collection every preceding where() filtered, and whether where() was called in that state', () => {
     const mutator: RelationMutator<TestContract, 'Post'> = createRelationMutator(posts);
 
     expect(mutator.updateAll({ id: 2 })).toEqual({
@@ -121,7 +121,14 @@ describe('relation-mutator', () => {
       state: posts.state,
       data: { id: 2 },
     });
-    expect(mutator.deleteAll()).toEqual({ kind: 'deleteAll', state: posts.state });
+    expect(mutator.deleteAll()).toEqual({
+      kind: 'deleteAll',
+      state: posts.state,
+    });
+    expect(mutator.where({}).deleteAll()).toEqual({
+      kind: 'deleteAll',
+      state: { ...posts.state, whereCalled: true },
+    });
     expect(mutator.where({ id: 1 }).updateAll({ id: 2 })).toEqual({
       kind: 'updateAll',
       state: posts.where({ id: 1 }).state,
@@ -142,7 +149,10 @@ describe('relation-mutator', () => {
     const base = createRelationMutator(posts).where({ id: 1 });
     base.where({ id: 2 });
 
-    expect(base.deleteAll()).toEqual({ kind: 'deleteAll', state: posts.where({ id: 1 }).state });
+    expect(base.deleteAll()).toEqual({
+      kind: 'deleteAll',
+      state: posts.where({ id: 1 }).state,
+    });
   });
 
   it('variant().create() carries the variant value with one row or an array', () => {
@@ -197,7 +207,10 @@ describe('relation-mutator', () => {
       state: variantTasks.state,
       data: { title: 'Seen' },
     });
-    expect(bugs.deleteAll()).toEqual({ kind: 'deleteAll', state: variantTasks.state });
+    expect(bugs.deleteAll()).toEqual({
+      kind: 'deleteAll',
+      state: variantTasks.state,
+    });
     expect(bugs.where({ title: 'Crash' }).deleteAll()).toEqual({
       kind: 'deleteAll',
       state: variantTasks.where({ title: 'Crash' }).state,

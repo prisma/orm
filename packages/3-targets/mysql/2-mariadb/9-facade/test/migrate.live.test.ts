@@ -183,7 +183,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
               frameworkComponents,
             });
             const again = await plan(driver, family, contract);
-            const signed = await family.signSpaces({
+            const { outcomes: signed } = await family.signSpaces({
               driver,
               spaces: [
                 {
@@ -303,7 +303,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             \`day\` date NOT NULL DEFAULT curdate(),
             PRIMARY KEY (\`id\`)
           )`);
-          const signed = await family.signSpaces({
+          const { outcomes: signed } = await family.signSpaces({
             driver,
             spaces: [{ space: 'app', contract, expected: null }],
           });
@@ -378,7 +378,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             changedScaledIssue: false,
             planAfterChange: [
               {
-                kind: 'unsupportedOperation',
+                kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
                 summary:
                   "Changing a column's default is not yet supported by the migration planner (Price)",
               },

@@ -40,125 +40,96 @@ import {
   errorSameSourceAndTarget,
   errorSpaceHeadRefMissing,
   errorUnknownInvariant,
+  errorUnknownInvariantToAdd,
   MigrationToolsError,
 } from '../src/errors';
 import type { MigrationGraph } from '../src/graph';
 
 describe('errorNoInvariantPath', () => {
-  const baseStructural = [
+  const structuralPath = [
     {
       dirName: '20260424T0900_add_posts_table',
       migrationHash: 'mh:abc',
-      from: 'empty',
-      to: 'a94b',
+      from: 'a94b',
+      to: 'c3d0',
       invariants: [],
     },
   ];
+  const path = {
+    spaceId: 'app',
+    fromHash: 'a94b',
+    targetHash: 'c3d0',
+    required: ['backfill-user-phone', 'normalize-email'],
+    missing: ['backfill-user-phone'],
+    providedBy: [
+      { invariantId: 'backfill-user-phone', migrations: ['20260425T0900_backfill_phone'] },
+    ],
+    structuralPath,
+  };
 
-  it('builds a MigrationToolsError tagged with MIGRATION.NO_INVARIANT_PATH', () => {
-    const err = errorNoInvariantPath({
-      required: ['backfill-user-phone'],
-      missing: ['backfill-user-phone'],
-      structuralPath: baseStructural,
+  it("says which data changes no path provides and which migrations provide them, with the caller's fix", () => {
+    const err = errorNoInvariantPath(
+      { ...path, refName: 'production' },
+      { fix: 'Add a migration.' },
+    );
+
+    expect({
+      isToolsError: MigrationToolsError.is(err),
+      code: err.code,
+      message: err.message,
+      why: err.why,
+      fix: err.fix,
+      meta: err.meta,
+    }).toEqual({
+      isToolsError: true,
+      code: 'MIGRATION.NO_INVARIANT_PATH',
+      message: 'No migration path to `production` provides every data change it requires',
+      why: 'Ref `production` requires data changes the database\'s contract signature does not record: "backfill-user-phone", "normalize-email". No path from the database\'s contract ("a94b") to `production` ("c3d0") provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone", but it is not on any such path.',
+      fix: 'Add a migration.',
+      meta: { ...path, ref: { name: 'production' } },
     });
-    expect(MigrationToolsError.is(err)).toBe(true);
-    expect(err.code).toBe('MIGRATION.NO_INVARIANT_PATH');
-    expect(err.category).toBe('MIGRATION');
   });
 
-  it('puts required, missing, and structuralPath on meta', () => {
-    const err = errorNoInvariantPath({
-      required: ['X', 'Y'],
-      missing: ['Y'],
-      structuralPath: baseStructural,
-    });
-    expect(err.meta).toMatchObject({
-      required: ['X', 'Y'],
-      missing: ['Y'],
-      structuralPath: baseStructural,
+  it('says when no migration provides a data change, and omits the ref when there is none', () => {
+    const err = errorNoInvariantPath(
+      { ...path, providedBy: [{ invariantId: 'backfill-user-phone', migrations: [] }] },
+      { fix: 'Add a migration.' },
+    );
+
+    expect({ why: err.why, hasRef: 'ref' in (err.meta ?? {}) }).toEqual({
+      why: 'The target requires data changes the database\'s contract signature does not record: "backfill-user-phone", "normalize-email". No path from the database\'s contract ("a94b") to the target "c3d0" provides "backfill-user-phone". No migration provides "backfill-user-phone".',
+      hasRef: false,
     });
   });
 
   it('names an extension space and carries the advice written for it', () => {
     const nextActions = [{ kind: 'user-choice', label: 'Install another version' }] as const;
-    const err = errorNoInvariantPath({
-      required: ['X'],
-      missing: ['X'],
-      structuralPath: baseStructural,
-      extensionSpace: { spaceId: 'audit', why: 'Why for audit', fix: 'Fix for audit', nextActions },
-    });
+    const err = errorNoInvariantPath(
+      { ...path, spaceId: 'audit' },
+      { extension: { why: 'Why for audit' }, fix: 'Fix for audit', nextActions },
+    );
+
     expect({
-      isToolsError: MigrationToolsError.is(err),
       message: err.message,
       why: err.why,
       fix: err.fix,
       nextActions: err.nextActions,
-      meta: err.meta,
+      spaceId: err.meta?.['spaceId'],
     }).toEqual({
-      isToolsError: true,
-      message: 'No path covers the required invariants of extension space "audit"',
+      message:
+        'The migrations of extension space "audit" have no path that provides every data change the extension requires',
       why: 'Why for audit',
       fix: 'Fix for audit',
       nextActions,
-      meta: { spaceId: 'audit', required: ['X'], missing: ['X'], structuralPath: baseStructural },
+      spaceId: 'audit',
     });
-  });
-
-  it('includes refName on meta when provided', () => {
-    const err = errorNoInvariantPath({
-      refName: 'prod',
-      required: ['X'],
-      missing: ['X'],
-      structuralPath: baseStructural,
-    });
-    expect(err.meta?.['refName']).toBe('prod');
-  });
-
-  it('omits refName from meta when not provided', () => {
-    const err = errorNoInvariantPath({
-      required: ['X'],
-      missing: ['X'],
-      structuralPath: baseStructural,
-    });
-    expect(err.meta).not.toHaveProperty('refName');
-  });
-
-  it('quotes the missing ids in the why message so a typo is readable', () => {
-    const err = errorNoInvariantPath({
-      required: ['backfill-user-phone'],
-      missing: ['backfill-user-phone'],
-      structuralPath: baseStructural,
-    });
-    expect(err.why).toContain('backfill-user-phone');
-  });
-
-  it('fix text names a concrete remediation', () => {
-    const err = errorNoInvariantPath({
-      required: ['X'],
-      missing: ['X'],
-      structuralPath: baseStructural,
-    });
-    expect(err.fix).toMatch(/dataTransform/i);
-  });
-
-  it('renders required and missing distinctly under partial coverage', () => {
-    // Partial coverage: required covers 3, structuralPath only provides 2.
-    // The why message must list the full required set and the missing
-    // subset separately so an operator can tell at a glance which ones
-    // failed.
-    const err = errorNoInvariantPath({
-      required: ['a', 'b', 'c'],
-      missing: ['c'],
-      structuralPath: baseStructural,
-    });
-    expect(err.why).toContain('required=["a", "b", "c"]');
-    expect(err.why).toContain('missing=["c"]');
   });
 });
 
 describe('errorUnknownInvariant', () => {
   it('builds a MigrationToolsError tagged with MIGRATION.UNKNOWN_INVARIANT', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
@@ -169,6 +140,7 @@ describe('errorUnknownInvariant', () => {
 
   it('puts unknown and declared on meta', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['typo-id'],
       declared: ['real-id-1', 'real-id-2'],
     });
@@ -178,29 +150,71 @@ describe('errorUnknownInvariant', () => {
     });
   });
 
-  it('includes refName on meta when provided', () => {
+  it('names the ref in meta', () => {
     const err = errorUnknownInvariant({
       refName: 'prod',
       unknown: ['x'],
       declared: [],
     });
-    expect(err.meta?.['refName']).toBe('prod');
+    expect(err.meta?.['ref']).toEqual({ name: 'prod' });
   });
 
   it('quotes unknown ids in the why message so a typo is readable', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
     expect(err.why).toContain('backfill-user-status');
   });
 
-  it('fix text names typo-or-unattested as the two failure modes', () => {
+  it('lists the ids migrations provide in the why message', () => {
     const err = errorUnknownInvariant({
-      unknown: ['x'],
-      declared: [],
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone', 'split-user-name'],
     });
-    expect(err.fix).toMatch(/typo|attest/i);
+    expect(err.why).toBe(
+      'Ref "production" requires invariants no migration provides: "backfill-user-status". Migrations provide "backfill-user-phone", "split-user-name".',
+    );
+  });
+
+  it('says to run the migration, or to replace a misspelt id, naming no id to delete', () => {
+    const err = errorUnknownInvariant({
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone'],
+    });
+    expect(err.fix).toBe(
+      "If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node. If an id is misspelt, replace it: {bin} migration ref invariant delete production <misspelt-id>, then {bin} migration ref invariant add production <id>.",
+    );
+  });
+
+  it('says when no migration provides any invariant', () => {
+    const err = errorUnknownInvariant({ refName: 'production', unknown: ['x'], declared: [] });
+    expect(err.why).toBe(
+      'Ref "production" requires invariants no migration provides: "x". No migration provides an invariant.',
+    );
+  });
+});
+
+describe('errorUnknownInvariantToAdd', () => {
+  it('gives an id named to ref invariant add advice to run its migration, never to delete', () => {
+    const err = errorUnknownInvariantToAdd({
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone'],
+      addCommand: '{bin} migration ref invariant add production backfill-user-status',
+    });
+    expect(err.message).toBe('No migration provides this invariant');
+    expect(err.why).toBe(
+      'No migration provides "backfill-user-status", so the ref cannot require it. Migrations provide "backfill-user-phone".',
+    );
+    expect(err.fix).toBe(
+      "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node, then run {bin} migration ref invariant add production backfill-user-status again. If an id is misspelt, name the id a migration provides.",
+    );
+    expect(err.code).toBe('MIGRATION.UNKNOWN_INVARIANT');
+    expect(err.fix).not.toMatch(/delete/);
   });
 });
 
@@ -243,8 +257,25 @@ describe('MigrationToolsError base type', () => {
     errorInvalidInvariantId('has a space'),
     errorDuplicateInvariantInEdge('shared'),
     errorProvidedInvariantsMismatch('/tmp/m/20260101_init/migration.json', ['a'], ['b']),
-    errorNoInvariantPath({ required: ['x'], missing: ['x'], structuralPath: [structuralEdge] }),
-    errorUnknownInvariant({ unknown: ['x'], declared: [] }),
+    errorNoInvariantPath(
+      {
+        spaceId: 'app',
+        fromHash: 'a',
+        targetHash: 'b',
+        required: ['x'],
+        missing: ['x'],
+        providedBy: [],
+        structuralPath: [structuralEdge],
+      },
+      { fix: 'Add a migration.' },
+    ),
+    errorUnknownInvariant({ refName: 'prod', unknown: ['x'], declared: [] }),
+    errorUnknownInvariantToAdd({
+      refName: 'prod',
+      unknown: ['x'],
+      declared: [],
+      addCommand: '{bin} migration ref invariant add prod x',
+    }),
     errorMigrationHashMismatch('/tmp/m/20260101_init', 'a'.repeat(64), 'b'.repeat(64)),
     errorRefNotResolvable('prod'),
     errorBundleNotFoundForGraphNode('a'.repeat(64)),
@@ -425,18 +456,33 @@ describe('errorContractSnapshotContentMismatch', () => {
   });
 });
 
+describe('errorSameSourceAndTarget', () => {
+  it('names the migration and the contract it starts and ends at', () => {
+    const error = errorSameSourceAndTarget('/tmp/m/20260101_init', 'a'.repeat(64));
+    expect({ code: error.code, meta: error.meta }).toEqual({
+      code: 'MIGRATION.SAME_SOURCE_AND_TARGET',
+      meta: { dirName: '20260101_init', storageHash: 'a'.repeat(64) },
+    });
+  });
+});
+
 describe('errorInstalledSpaceUnreachable', () => {
   const args = { spaceId: '_prisma', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
   const recorded =
     'The records Prisma keeps for itself in this database are at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
 
-  it("names Prisma's own records in its summary, and the space in its meta", () => {
+  it("names Prisma's own records in its summary, and the space and signature in its meta", () => {
     const error = errorInstalledSpaceUnreachable({ ...args, reason: 'unknownContract' });
 
-    expect({ message: error.message, spaceId: error.meta?.['spaceId'] }).toEqual({
+    expect({ message: error.message, meta: error.meta }).toEqual({
       message:
         'The records Prisma keeps for itself in this database are at a contract the installed Prisma does not know',
-      spaceId: '_prisma',
+      meta: {
+        spaceId: '_prisma',
+        signature: { storageHash: 'sha256:a' },
+        headRefHash: 'sha256:b',
+        reason: 'unknownContract',
+      },
     });
   });
 

@@ -10,6 +10,7 @@ import {
   errorDriverRequired,
   errorPathUnreachable,
   errorPlanOriginUnknown,
+  errorRefSetBundleNotFound,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
   errorSnapshotMissing,
@@ -275,7 +276,7 @@ describe('errorRefSetHashNotInGraph', () => {
   it('emits MIGRATION.HASH_NOT_IN_GRAPH with the reachable hashes', () => {
     const envelope = errorRefSetHashNotInGraph(resolvedHash, reachableHashes).toEnvelope();
     expect(envelope.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
-    expect(envelope.meta).toEqual({ resolvedHash, reachableHashes });
+    expect(envelope.meta).toEqual({ storageHash: resolvedHash, reachableHashes });
     expect(envelope.fix).toContain('`to` hash of an on-disk migration');
     expect(envelope.fix).toContain('{bin} migration list');
   });
@@ -430,7 +431,7 @@ describe('errorContractNotInGraph', () => {
         },
       ],
       meta: {
-        resolvedHash: OFF_GRAPH,
+        storageHash: OFF_GRAPH,
         ref: { name: 'db' },
         reachableRefs: [],
         historyEndDirectories: ['second'],
@@ -718,13 +719,23 @@ describe('errorContractNotInGraph', () => {
   });
 });
 
+describe('errorRefSetBundleNotFound', () => {
+  it('names the contract no bundle ends at', () => {
+    const envelope = errorRefSetBundleNotFound('a'.repeat(64)).toEnvelope();
+    expect({ code: envelope.code, meta: envelope.meta }).toEqual({
+      code: 'MIGRATION.REF_SET_BUNDLE_NOT_FOUND',
+      meta: { storageHash: 'a'.repeat(64) },
+    });
+  });
+});
+
 describe('errorRefSetEmptySentinel', () => {
   it('emits MIGRATION.REF_SET_EMPTY_SENTINEL', () => {
     const envelope = errorRefSetEmptySentinel('@empty', 'empty').toEnvelope();
     expect(envelope).toMatchObject({
       code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
       summary: 'A ref cannot point at the empty contract: "@empty"',
-      meta: { input: '@empty', hash: 'empty' },
+      meta: { input: '@empty', storageHash: 'empty' },
     });
   });
 });

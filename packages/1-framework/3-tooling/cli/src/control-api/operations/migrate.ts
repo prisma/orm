@@ -11,6 +11,7 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   DatabasePolicies,
+  LeftoverSignature,
   MigrationAccessChange,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -23,7 +24,7 @@ import type {
   ContractSpaceAggregate,
 } from '@internal/migration-tools/aggregate-loading';
 import {
-  allStorageElementsExternal,
+  allStorageElementsWithoutDdl,
   buildFabricatedMigrationEdge,
   type PerSpacePlan,
   type ResolveRecordedPathOutcome,
@@ -34,10 +35,17 @@ import {
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  lackedInvariants,
+  signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
-import { isGraphNode } from '@internal/migration-tools/migration-graph';
+import type { MigrationToolsError } from '@internal/migration-tools/errors';
+import {
+  isGraphNode,
+  type UnsatisfiedInvariants,
+  unsatisfiedInvariants,
+} from '@internal/migration-tools/migration-graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -56,12 +64,18 @@ import {
 } from '../../utils/cli-errors';
 import {
   errorExtensionNeverPlanned,
+  errorExtensionNoInvariantPath,
   errorExtensionPathUnreachable,
 } from '../../utils/extension-path-failure';
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  dbMigrateRerun,
+  dbMigrateTo,
+} from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
@@ -73,13 +87,15 @@ import type {
   MigrateTarget,
   OnControlProgress,
   PerSpaceExecutionEntry,
+  SignatureNotRemovedReport,
+  UnrecordedSnapshot,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
-import { checkContractsToStore, contractStoringOf } from './contract-storing';
+import { type ContractStoring, checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   type CheckedDatabasePolicies,
   checkRunPolicies,
@@ -88,7 +104,7 @@ import {
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
-import { noInvariantPathError } from './no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
   type DatabasePosition,
@@ -102,6 +118,7 @@ import {
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
+  type OrderedResolution,
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
@@ -138,6 +155,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /** See {@link MigrateOptions.target}. */
   readonly target?: MigrateTarget;
+  /** See {@link MigrateOptions.emittedContractHash}. */
+  readonly emittedContractHash?: string;
   /** See {@link MigrateOptions.permitPolicyChange}. */
   readonly permitPolicyChange?: boolean;
   /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
@@ -215,6 +234,11 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   const aggregate = loaded.value;
 
   const signatureRows = await familyInstance.readAllSignatures({ driver });
+  const { leftover: leftoverSignatures } = await signaturesOutsideAggregate({
+    aggregate,
+    signatures: signatureRows,
+    migrationsDir,
+  });
   const appTargetHash =
     target === undefined
       ? requireHeadRef(aggregate.app).hash
@@ -276,11 +300,10 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   }
   const policiesToWrite = checkedPolicies.value.toWrite;
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
-  const perSpacePlans = new Map<string, PerSpacePlan>();
-  // An empty-graph space already at its target, or a space with no signature
-  // whose plan moves nothing. The runner would write a signature for each, so
-  // they stay out of its schedule; the success envelope still lists them.
-  const plansKeptFromRunner = new Map<string, PerSpacePlan>();
+  const movingPlans = new Map<string, PerSpacePlan>();
+  // An empty-graph space already at its target is kept from the runner, which would write a
+  // signature for it; the success envelope still lists it.
+  const plansAtHead = new Map<string, PerSpacePlan>();
   for (const space of allSpaces) {
     const outcome = planned.value.get(space.spaceId);
     if (outcome === undefined) {
@@ -288,7 +311,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     }
 
     if (outcome.kind === 'at-head') {
-      plansKeptFromRunner.set(space.spaceId, outcome.plan);
+      plansAtHead.set(space.spaceId, outcome.plan);
       continue;
     }
     if (outcome.kind === 'never-planned') {
@@ -323,44 +346,28 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       );
     }
     if (outcome.kind === 'unsatisfiable') {
-      // Surface the canonical MIGRATION.NO_INVARIANT_PATH envelope
-      // (the error rendering pipeline maps it to meta.code +
-      // meta.required + meta.missing + meta.structuralPath that the
-      // cli-journeys invariant suite asserts on).
-      // Greenfield runs (no signature yet) use the canonical empty-hash
-      // sentinel so the structural path stays attached to the
-      // `MIGRATION.NO_INVARIANT_PATH` error envelope. Using an empty
-      // string here would leave the structural lookup with a hash that
-      // is never a graph node, producing an empty `structuralPath` and
-      // a less actionable diagnostic.
-      throw noInvariantPathError({
-        graph: outcome.targetSpace.graph(),
-        fromHash: outcome.liveHash,
-        targetHash: outcome.targetHash,
-        required: outcome.targetInvariants,
-        missing: outcome.missing,
-        ...(outcome.refName !== undefined ? { refName: outcome.refName } : {}),
-      });
+      return notOk(
+        unsatisfiableSpaceFailure(outcome, {
+          appSpace: appSpaceOf(
+            aggregate,
+            options.emittedContractHash === undefined
+              ? undefined
+              : { hash: options.emittedContractHash },
+          ),
+          invocation: options.invocation,
+        }),
+      );
     }
 
-    if (leavesUnmarkedSpaceUntouched(outcome.plan)) {
-      plansKeptFromRunner.set(space.spaceId, outcome.plan);
-    } else {
-      perSpacePlans.set(space.spaceId, outcome.plan);
-    }
+    movingPlans.set(space.spaceId, outcome.plan);
   }
 
-  const canonicalOrder = spacesInApplyOrder(aggregate).map((space) => space.spaceId);
-  const applyOrder = canonicalOrder.filter((spaceId) => perSpacePlans.has(spaceId));
+  const schedule = runnerScheduleOf(aggregate, movingPlans);
+  const { perSpacePlans, canonicalOrder, applyOrder, hasPendingWork } = schedule;
+  const plansKeptFromRunner = new Map([...plansAtHead, ...schedule.keptFromRunner]);
 
   // Short-circuit when no space has work. `perSpace[]` still lists every
-  // loaded space, including those kept from the runner. A zero-op plan
-  // counts as work when it advances a signature (declared-state resolution for
-  // an all-external extension space).
-  const hasPendingWork = applyOrder.some((spaceId) => {
-    const entry = perSpacePlans.get(spaceId);
-    return entry !== undefined && planRequiresExecution(entry);
-  });
+  // loaded space, including those kept from the runner.
   if (!hasPendingWork && policiesToWrite !== undefined) {
     return runPolicyOnly({
       ...options,
@@ -369,6 +376,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       canonicalOrder,
       policiesToWrite,
       inForce,
+      leftoverSignatures,
     });
   }
   if (!hasPendingWork) {
@@ -401,16 +409,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     );
   }
 
-  const unfilled = await migrationWithUnfilledPlaceholders(
-    perSpacePlans,
-    applyOrder,
-    migrationsDir,
-  );
-  if (unfilled !== undefined) {
-    return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
-  }
-
-  const contractsChecked = await checkContractsToStore({
+  const applicable = await refuseMigrationsThatCannotApply({
     storing: contractStoring,
     resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
@@ -418,7 +417,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     onUnrecordedSnapshot: options.onUnrecordedSnapshot,
     invocation: options.invocation,
   });
-  if (!contractsChecked.ok) return contractsChecked;
+  if (!applicable.ok) return applicable;
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -430,6 +429,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     policy: MIGRATE_POLICY,
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: inForce,
+    leftoverSignatures,
     action: 'migrate',
     contractStoring,
     contractSerializer: options.contractSerializer,
@@ -500,7 +500,21 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       summary,
     }),
     ...ifDefined('databasePoliciesUpdated', policiesToWrite?.differences),
+    ...removedSignaturesOf(applied.value),
   });
+}
+
+function removedSignaturesOf({
+  removedSignatures,
+  signaturesNotRemoved,
+}: {
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
+}): Pick<MigrateSuccess, 'removedSignatures' | 'signaturesNotRemoved'> {
+  return {
+    ...(removedSignatures.length === 0 ? {} : { removedSignatures }),
+    ...(signaturesNotRemoved.length === 0 ? {} : { signaturesNotRemoved }),
+  };
 }
 
 /** The migration of `edges` that holds the operation at `operationIndex` of their joined operations. */
@@ -530,12 +544,66 @@ function recordedOperations(
     }
     return {
       spaceId,
-      ...ifDefined('migration', migrationAt(entry.migrationEdges, operationIndex)),
+      ...ifDefined('dirName', migrationAt(entry.migrationEdges, operationIndex)),
       operationId: operation.id,
       subject: subjectText(subject, { origin: entry.destinationContract, statements: [] }),
       label: operation.label,
     };
   });
+}
+
+/** The plans `db migrate` hands to its runner, and those it keeps from it. */
+export interface RunnerSchedule {
+  readonly perSpacePlans: ReadonlyMap<string, PerSpacePlan>;
+  /** A space with no signature whose plan moves nothing: the runner would write a signature for it. */
+  readonly keptFromRunner: ReadonlyMap<string, PerSpacePlan>;
+  /** Every loaded space, in the order the runner applies spaces. */
+  readonly canonicalOrder: readonly string[];
+  /** The spaces of {@link perSpacePlans}, in that order. */
+  readonly applyOrder: readonly string[];
+  /** Whether a plan for the runner runs operations or advances a signature, as a zero-op plan for an extension space Prisma emits no DDL for does. */
+  readonly hasPendingWork: boolean;
+}
+
+/** Chooses, from the plans of the spaces not already at their target, what `db migrate` hands to its runner; its dry run checks the same plans. */
+export function runnerScheduleOf(
+  aggregate: ContractSpaceAggregate,
+  plans: ReadonlyMap<string, PerSpacePlan>,
+): RunnerSchedule {
+  const perSpacePlans = new Map<string, PerSpacePlan>();
+  const keptFromRunner = new Map<string, PerSpacePlan>();
+  for (const [spaceId, plan] of plans) {
+    (leavesUnmarkedSpaceUntouched(plan) ? keptFromRunner : perSpacePlans).set(spaceId, plan);
+  }
+  const canonicalOrder = spacesInApplyOrder(aggregate).map((space) => space.spaceId);
+  const applyOrder = canonicalOrder.filter((spaceId) => perSpacePlans.has(spaceId));
+  const hasPendingWork = applyOrder.some((spaceId) => {
+    const entry = perSpacePlans.get(spaceId);
+    return entry !== undefined && planRequiresExecution(entry);
+  });
+  return { perSpacePlans, keptFromRunner, canonicalOrder, applyOrder, hasPendingWork };
+}
+
+/**
+ * Refuses migrations the run would apply but cannot: one whose `migration.ts` still has placeholders, or, under `db.ledgerContracts: true`, one whose contract cannot be stored. `db migrate` and its dry run both call it once they know which migrations the run applies.
+ */
+export async function refuseMigrationsThatCannotApply(args: {
+  readonly storing: ContractStoring;
+  readonly resolutions: readonly OrderedResolution[];
+  readonly migrationsDir: string;
+  readonly verifySnapshotContent: SnapshotContentVerifier | undefined;
+  readonly onUnrecordedSnapshot: ((unrecorded: UnrecordedSnapshot) => void) | undefined;
+  readonly invocation: CliInvocation;
+}): Promise<Result<void, CliStructuredError>> {
+  const unfilled = await migrationWithUnfilledPlaceholders(
+    new Map(args.resolutions.map(({ spaceId, entry }) => [spaceId, entry])),
+    args.resolutions.map(({ spaceId }) => spaceId),
+    args.migrationsDir,
+  );
+  if (unfilled !== undefined) {
+    return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, args.invocation));
+  }
+  return checkContractsToStore(args);
 }
 
 /**
@@ -583,6 +651,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     readonly canonicalOrder: readonly string[];
     readonly policiesToWrite: DatabasePoliciesToWrite;
     readonly inForce: DatabasePolicies;
+    readonly leftoverSignatures: readonly LeftoverSignature[];
   },
 ): Promise<MigrateResult> {
   const { aggregate, plans, policiesToWrite } = args;
@@ -603,6 +672,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     policy: MIGRATE_POLICY,
     databasePolicies: policiesToWrite.policies,
     expectedDatabasePolicies: args.inForce,
+    leftoverSignatures: args.leftoverSignatures,
     action: 'migrate',
     contractStoring: 'none',
     contractSerializer: args.contractSerializer,
@@ -639,6 +709,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
       summary: `Policies updated: ${declaredSettingsText(policiesToWrite.differences)}`,
     }),
     databasePoliciesUpdated: policiesToWrite.differences,
+    ...removedSignaturesOf(applied.value),
   });
 }
 
@@ -673,8 +744,10 @@ export type SpacePathOutcome =
       readonly spaceId: string;
       readonly isAppSpace: boolean;
       readonly targetHash: string;
-      readonly missing: readonly string[];
-      readonly targetInvariants: readonly string[];
+      /** The invariants the target requires that the database does not record. */
+      readonly required: readonly string[];
+      /** The pathfinder's account of why no route provides them. */
+      readonly unsatisfied: UnsatisfiedInvariants;
       readonly targetSpace: AggregateContractSpace;
       readonly liveHash: string;
       readonly refName: string | undefined;
@@ -750,22 +823,27 @@ export function planSpacePath({
     // Empty-graph extension space not yet at head: the space ships no
     // migration packages at all. Advancing the signature without migrations
     // (the db-init aggregate planner's declared-state strategy, mirrored
-    // here) is valid exclusively when every element the space declares is
-    // externally managed — nothing Prisma ORM owns exists in such a space
-    // (e.g. Supabase's auth/storage), so its declared state needs no
-    // migration to be true, and there is no command that could author an
-    // edge for it. A space that declares a managed element but ships no
-    // migration graph is an authoring bug: it falls through to the
+    // here) is valid only when Prisma emits no DDL for any element the
+    // space declares (e.g. Supabase's auth/storage), so its declared state needs
+    // no migration to be true, and there is no command that could author an
+    // edge for it. A space that declares an element Prisma emits DDL for, but
+    // ships no migration graph, is an authoring bug: it falls through to the
     // never-planned failure, like an app space with no authored graph.
-    if (!isAppSpace && allStorageElementsExternal(space.contract())) {
+    if (!isAppSpace && allStorageElementsWithoutDdl(space.contract())) {
       if (headRef.invariants.length > 0) {
+        const required = lackedInvariants(headRef.invariants, liveSignature);
         return {
           kind: 'unsatisfiable',
           spaceId: space.spaceId,
           isAppSpace,
           targetHash,
-          missing: [...headRef.invariants].sort(),
-          targetInvariants: headRef.invariants,
+          required,
+          unsatisfied: unsatisfiedInvariants(
+            graph,
+            liveHash ?? EMPTY_CONTRACT_HASH,
+            targetHash,
+            new Set(required),
+          ),
           targetSpace: space,
           liveHash: liveHash ?? EMPTY_CONTRACT_HASH,
           refName: undefined,
@@ -811,6 +889,43 @@ export function planSpacePath({
   });
 }
 
+/**
+ * `MIGRATION.NO_INVARIANT_PATH` for a space no route of whose migrations provides the invariants
+ * its target requires. The run and its dry run report the same error: the app space's advice adds a
+ * migration and runs the user's `db migrate` again; an extension's migrations come with the
+ * extension.
+ */
+export function unsatisfiableSpaceFailure(
+  outcome: Extract<SpacePathOutcome, { readonly kind: 'unsatisfiable' }>,
+  run: { readonly appSpace: PlanSpace; readonly invocation: CliInvocation },
+): MigrationToolsError {
+  const input = {
+    spaceId: outcome.spaceId,
+    fromHash: outcome.liveHash,
+    targetHash: outcome.targetHash,
+    required: outcome.required,
+    unsatisfied: outcome.unsatisfied,
+  };
+  if (!outcome.isAppSpace) {
+    return errorExtensionNoInvariantPath({
+      ...input,
+      command: 'db migrate',
+      invocation: run.invocation,
+    });
+  }
+  return errorAppSpaceNoInvariantPath({
+    ...input,
+    graph: outcome.targetSpace.graph(),
+    refName: outcome.refName,
+    emittedHash: run.appSpace.emittedHash,
+    apply:
+      run.invocation.rerunArgs === undefined && outcome.refName !== undefined
+        ? dbMigrateTo(run.invocation, outcome.refName)
+        : dbMigrateRerun(run.invocation),
+    invocation: run.invocation,
+  });
+}
+
 /** A space's path from the outcome of resolving its recorded path. */
 export function spacePathOfRecordedPath(
   walked: ResolveRecordedPathOutcome,
@@ -835,8 +950,8 @@ export function spacePathOfRecordedPath(
       spaceId,
       isAppSpace,
       targetHash,
-      missing: walked.missing,
-      targetInvariants,
+      required: lackedInvariants(targetInvariants, liveSignature),
+      unsatisfied: walked,
       targetSpace,
       liveHash: liveSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,
@@ -879,7 +994,7 @@ interface PlanSpacesInputs {
 }
 
 /** Every contract space's outcome, keyed by space, the application space first. */
-export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePathOutcome> {
+function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePathOutcome> {
   const { aggregate, appTarget } = args;
   return new Map(
     [aggregate.app, ...aggregate.extensions].map((space) => {
@@ -951,7 +1066,7 @@ export async function planEverySpace(
 /**
  * Build a zero-op {@link PerSpacePlan} for an empty-graph space —
  * either one whose live signature already matches the target (at-head), or
- * an all-external extension space whose signature must advance to the head
+ * an extension space Prisma emits no DDL for, whose signature must advance to the head
  * ref with no DDL (declared-state). Lets the apply pipeline thread the
  * space through `perSpacePlans` -> `applyOrder` -> the success
  * envelope's `perSpace[]` block so the result reflects every loaded
@@ -1040,9 +1155,6 @@ export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision |
 }
 
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
-  // The signature hash surfaced at the top level is the **app space's**
-  // post-migrate signature (the top-level `signatureHash` field).
-  // Per-space signatures live on `perSpace[].signature.storageHash`.
   const appResolution = args.orderedResolutions.find(
     (r) => r.spaceId === args.aggregate.app.spaceId,
   );
@@ -1050,7 +1162,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
   // One entry per migration directory that ran. A space with no migration directory, such as an
-  // all-external one, moves its signature through a fabricated edge with no `dirName`; that is not
+  // one Prisma emits no DDL for, moves its signature through a fabricated edge with no `dirName`; that is not
   // a migration, and `perSpace[]` reports it.
   const applied = args.orderedResolutions.flatMap((r) => {
     const edges = r.entry.migrationEdges.filter((edge) => edge.dirName !== '');
@@ -1069,7 +1181,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
 
   return {
     migrationsApplied: applied.length,
-    signatureHash: appSignatureHash,
+    signature: { storageHash: appSignatureHash },
     applied,
     summary: args.summary,
     perSpace: args.perSpace,
@@ -1135,7 +1247,7 @@ export function neverPlannedSpaceFailure(
  * `MIGRATION.PATH_UNREACHABLE` for a space with no path from its signature to its target. The
  * application space is advised to plan the missing migration; an extension space's migrations come
  * with the extension, so its advice is to install a version that has them. `fromHash` is the
- * contract the path would start from: the one the signature names, or an offline `--from`.
+ * contract the path would start from: the one the signature names.
  */
 export function unreachableSpaceFailure(
   space: {
@@ -1187,7 +1299,7 @@ export function planEndOf(target: MigrateTarget | undefined): PlanEnd {
 /**
  * Build the `neverPlanned` failure raised when a contract space that
  * declares managed storage elements has no on-disk migration graph but
- * migrate was asked to reach a target hash. All-external spaces never reach
+ * migrate was asked to reach a target hash. Extension spaces Prisma emits no DDL for never reach
  * this: they resolve declaratively (signature advances to the head ref with
  * zero operations). The `why` states only the condition; the recovery
  * sequence is `planThenApply`'s.

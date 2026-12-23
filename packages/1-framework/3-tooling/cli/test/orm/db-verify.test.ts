@@ -141,8 +141,10 @@ function aggregateOk(inputs: {
   readonly perSpace?: ReadonlyArray<readonly [string, VerifyDatabaseSchemaResult]>;
   readonly unclaimed?: readonly string[];
   readonly signatureDrift?: CliStructuredError;
+  readonly leftoverSignatures?: readonly { readonly space: string; readonly storageHash: string }[];
 }) {
   return ok({
+    leftoverSignatures: inputs.leftoverSignatures ?? [],
     schemaResults: new Map(inputs.perSpace ?? [['app', schemaResult()]]),
     unclaimed: inputs.unclaimed ?? [],
     spaceOrder: ['app'],
@@ -239,6 +241,17 @@ describe('db verify', () => {
       expect(mocks.verify).toHaveBeenCalledWith(
         expect.objectContaining({ connection: 'postgres://other/db' }),
       );
+    });
+
+    it('hands the driver a connection object from the config as it is', async () => {
+      const dir = await projectDir();
+      const connection = { url: 'postgres://app@db/app', password: async () => 'token' };
+
+      await harness(ormConfig({ db: { connection } })).run(['db', 'verify', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.verify).toHaveBeenCalledWith(expect.objectContaining({ connection }));
     });
   });
 
@@ -548,6 +561,52 @@ describe('db verify', () => {
         spaces: [{ spaceId: 'app', issues: [MISSING_COLUMN] }],
       });
     });
+  });
+
+  describe('signatures of spaces the project no longer has', () => {
+    const leftoverSignatures = [{ space: 'pgvector', storageHash: 'h' }];
+    const DRIFT = new CliStructuredError(
+      'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      'Contract-space verifier found a violation',
+      { meta: { violations: [{ kind: 'hashMismatch', spaceId: 'audit' }] } },
+    );
+    const DRIFTED = schemaResult({
+      ok: false,
+      code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+      summary: 'Database schema does not satisfy contract',
+      schema: { issues: [MISSING_COLUMN] },
+    });
+
+    it.each([
+      ['passes', {}, 0],
+      ['fails on schema drift', { perSpace: [['app', DRIFTED]] as const }, 4],
+      ['fails on a signature violation', { signatureDrift: DRIFT }, 4],
+    ] as const)(
+      'names them in --json and to a person when it %s',
+      async (_case, inputs, exitCode) => {
+        const dir = await projectDir();
+        mocks.dbVerify.mockResolvedValue(aggregateOk({ ...inputs, leftoverSignatures }));
+
+        const json = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+        const human = await harness(ormConfig()).run(['db', 'verify'], {
+          cwd: dir,
+          isTty: { stdout: true, stderr: true },
+        });
+        const shown = stripAnsi(`${human.stderr}\n${human.stdout}`).replace(/\s+/g, ' ');
+
+        expect({
+          exitCode: json.exitCode,
+          leftover: Reflect.get(Object(json.presented?.data), 'leftoverSignatures'),
+          named: shown.includes('signature of extension "pgvector"'),
+          removedBy: shown.includes('To remove it now, run `prisma-test db sign`'),
+        }).toEqual({
+          exitCode,
+          leftover: [{ spaceId: 'pgvector', storageHash: 'h' }],
+          named: true,
+          removedBy: true,
+        });
+      },
+    );
   });
 
   describe('schema drift', () => {

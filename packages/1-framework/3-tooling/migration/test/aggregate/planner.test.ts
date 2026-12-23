@@ -484,12 +484,15 @@ describe('planMigration', () => {
     expect(failure.kind).toBe('extensionPathUnsatisfiable');
     if (failure.kind !== 'extensionPathUnsatisfiable') return;
     expect(failure.spaceId).toBe('cipherstash');
-    expect(failure.missingInvariants).toEqual(['cipher:create-v1']);
+    expect({ required: failure.required, missing: failure.unsatisfied.missing }).toEqual({
+      required: ['cipher:create-v1'],
+      missing: ['cipher:create-v1'],
+    });
   });
 
   it('rejects with extensionPathUnreachable when an empty-graph space declares a managed element', async () => {
     // Advancing a signature without migrations (declared-state) is valid only
-    // for an all-external space: nothing Prisma 8 owns exists there. An
+    // for a space Prisma emits no DDL for. An
     // extension that declares a managed element but ships no migrations is
     // an authoring bug and must fail loudly, not silently advance.
     const managedContract = createSqlContract({
@@ -547,63 +550,66 @@ describe('planMigration', () => {
     });
   });
 
-  it('declares the no-op state for an empty-graph space whose elements are all external', async () => {
-    const externalContract = {
-      ...createSqlContract({
-        target: 'postgres',
-        storage: {
-          namespaces: {
-            unbound: {
-              id: 'unbound',
-              entries: { table: { platform_users: {} } },
+  it.each(['external', 'observed'] as const)(
+    'declares the no-op state for an empty-graph space whose elements are all %s',
+    async (control) => {
+      const contractWithoutDdl = {
+        ...createSqlContract({
+          target: 'postgres',
+          storage: {
+            namespaces: {
+              unbound: {
+                id: 'unbound',
+                entries: { table: { platform_users: {} } },
+              },
             },
           },
+        }),
+        defaultControlPolicy: control,
+      };
+      const extension = makeSpace({
+        spaceId: 'supabase-like',
+        contract: contractWithoutDdl,
+        headRef: { hash: 'supabase-like-head', invariants: [] },
+      });
+      const aggregate = makeAggregate({
+        app: makeSpace({ spaceId: 'app' }),
+        extensions: [extension],
+      });
+
+      const planner = makeStubPlanner({
+        kind: 'success',
+        plan: makeSyntheticPlan('postgres'),
+        appliedStatements: [],
+        dataLoss: [],
+        accessChanges: [],
+        temporaryValues: [],
+      });
+
+      const result = await planMigration({
+        aggregate,
+        currentDBState: {
+          signaturesBySpaceId: new Map(),
+          schemaIntrospection: { tables: {} },
         },
-      }),
-      defaultControlPolicy: 'external' as const,
-    };
-    const extension = makeSpace({
-      spaceId: 'supabase-like',
-      contract: externalContract,
-      headRef: { hash: 'supabase-like-head', invariants: [] },
-    });
-    const aggregate = makeAggregate({
-      app: makeSpace({ spaceId: 'app' }),
-      extensions: [extension],
-    });
+        adapter: STUB_ADAPTER,
+        migrations: makeStubMigrations(planner),
+        frameworkComponents: [],
+        callerPolicy: { ignoreGraphFor: new Set(['app']) },
+        operationPolicy: POLICY,
+        appSpace: { fromContract: null, statements: [] },
+        storageNameOf: (operation) => operation.id,
+        accessChangesOf: () => [],
+      });
 
-    const planner = makeStubPlanner({
-      kind: 'success',
-      plan: makeSyntheticPlan('postgres'),
-      appliedStatements: [],
-      dataLoss: [],
-      accessChanges: [],
-      temporaryValues: [],
-    });
-
-    const result = await planMigration({
-      aggregate,
-      currentDBState: {
-        signaturesBySpaceId: new Map(),
-        schemaIntrospection: { tables: {} },
-      },
-      adapter: STUB_ADAPTER,
-      migrations: makeStubMigrations(planner),
-      frameworkComponents: [],
-      callerPolicy: { ignoreGraphFor: new Set(['app']) },
-      operationPolicy: POLICY,
-      appSpace: { fromContract: null, statements: [] },
-      storageNameOf: (operation) => operation.id,
-      accessChangesOf: () => [],
-    });
-
-    expect(result.ok).toBe(true);
-    const success = result.assertOk();
-    const plan = success.perSpace.get('supabase-like');
-    expect(plan?.strategy).toBe('declared-state');
-    expect(plan?.plan.operations).toEqual([]);
-    expect(plan?.plan.destination.storageHash).toBe('supabase-like-head');
-  });
+      expect(result.ok).toBe(true);
+      const success = result.assertOk();
+      const plan = success.perSpace.get('supabase-like');
+      expect(plan?.strategy).toBe('declared-state');
+      expect(plan?.plan.operations).toEqual([]);
+      expect(plan?.plan.destination.storageHash).toBe('supabase-like-head');
+    },
+  );
 
   it('forwards plan-from-diff planner failures as planFromDiffFailed', async () => {
     const aggregate = makeAggregate({
@@ -611,7 +617,9 @@ describe('planMigration', () => {
     });
     const failingPlanner = makeStubPlanner({
       kind: 'failure',
-      conflicts: [{ kind: 'typeMismatch', summary: 'incompatible column type' }],
+      conflicts: [
+        { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible column type' },
+      ],
     });
 
     const result = await planMigration({

@@ -16,10 +16,8 @@
  * AND grants, so a test database more permissive than a real project would
  * let tests pass that fail in production (and did — see TML-3035 findings
  * §6/§8). Notably `service_role` has NO table privileges on `auth.*` (only
- * schema USAGE) — a test that exercises the `.supabase` admin root must
- * issue the narrow grant it needs in its own setup (e.g. `GRANT SELECT ON
- * TABLE auth.users TO service_role`), the same grant a real project
- * requires. Tables an app contract creates in `public` afterwards (e.g. via
+ * schema USAGE), which is why the `.supabase` admin root runs as the login
+ * role instead. Tables an app contract creates in `public` afterwards (e.g. via
  * dbInit) pick up the platform roles' access through the fixture's default
  * privileges for the `postgres` role — the role tests connect as.
  *

@@ -1,5 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type {
+  LeftoverSignature,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -28,6 +29,11 @@ import {
 } from '../../utils/combine-verify-results';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import type { DbVerifyReport } from '../../utils/formatters/verify';
+import {
+  byLeftoverExtensionKind,
+  configuredExtensionIdsOf,
+  leftoverExtensionClause,
+} from '../../utils/leftover-extension';
 import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -36,7 +42,7 @@ import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbVerifyOutput, spaceSchemaOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
-import { type TargetOutput, targetOf } from '../output/shapes';
+import { leftoverSignaturesOf, type TargetOutput, targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
 import {
   readEmittedContract,
@@ -255,6 +261,7 @@ function verifyOutput(inputs: {
         readonly unclaimed: readonly string[];
       }
     | undefined;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
 }): DbVerifyOutput {
   const { verified, schema } = inputs;
   const signature = verified?.signature;
@@ -288,6 +295,7 @@ function verifyOutput(inputs: {
       verified?.missingCodecs === undefined ? undefined : [...verified.missingCodecs],
     ),
     ...ifDefined('codecCoverageSkipped', verified?.codecCoverageSkipped),
+    ...ifDefined('leftoverSignatures', leftoverSignaturesOf(inputs.leftoverSignatures)),
   };
 }
 
@@ -334,7 +342,7 @@ function headerBlock(inputs: {
   readonly contractPath: string;
   readonly mode: DbVerifyMode;
   readonly strict: boolean;
-  readonly database: string;
+  readonly database: string | undefined;
 }): Block {
   return {
     kind: 'fields',
@@ -342,15 +350,37 @@ function headerBlock(inputs: {
     rows: [
       { label: 'contract', value: inputs.contractPath },
       { label: 'mode', value: modeLabel(inputs.mode, inputs.strict) },
-      { label: 'database', value: inputs.database },
+      ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
     ],
   };
+}
+
+/** Says that the database still holds signatures of spaces the project no longer has, and what removes them. */
+function leftoverSignatureNote(
+  signatures: readonly LeftoverSignature[],
+  configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
+): readonly Block[] {
+  return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
+    ({ kind, items }): Block => {
+      const one = items.length === 1;
+      const names = items.map(({ space }) => `"${space}"`).join(', ');
+      return {
+        kind: 'summary',
+        status: 'info',
+        text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`${cliCommand(invocation, 'db migrate')}\` applies a migration, or \`${cliCommand(invocation, 'db update')}\` or \`${cliCommand(invocation, 'db init')}\` runs. To remove ${one ? 'it' : 'them'} now, run \`${cliCommand(invocation, 'db sign')}\`.`,
+      };
+    },
+  );
 }
 
 function verifyPresentations(inputs: {
   readonly document: DbVerifyDocument;
   readonly output: DbVerifyOutput;
   readonly header: Block;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const document = inputs.document;
   const warnings = document.schema?.warnings ?? [];
@@ -412,6 +442,11 @@ function verifyPresentations(inputs: {
       ...(document.warning === undefined
         ? []
         : [{ kind: 'summary' as const, status: 'warn' as const, text: document.warning }]),
+      ...leftoverSignatureNote(
+        inputs.leftoverSignatures ?? [],
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => inputs.output,
   };
@@ -422,6 +457,9 @@ function schemaPresentations(inputs: {
   readonly output: DbVerifyOutput;
   readonly header: Block;
   readonly strict: boolean;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   return {
     stdout: noDataLines(
@@ -440,6 +478,11 @@ function schemaPresentations(inputs: {
         status: inputs.document.ok ? 'ok' : 'error',
         text: inputs.document.summary,
       },
+      ...leftoverSignatureNote(
+        inputs.leftoverSignatures ?? [],
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => inputs.output,
   };
@@ -575,7 +618,7 @@ export function createDbVerifyCommand(
         contractPath: emitted.value.displayPath,
         mode,
         strict,
-        database: maskConnectionUrl(dbConnection),
+        database: typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
       });
       const migrationsDir = migrationsDirFor(ctx.config);
       const invocation = cliInvocation(ctx, args.flags.db);
@@ -640,7 +683,14 @@ export function createDbVerifyCommand(
                       invocation,
                     }),
               },
-              schemaPresentations({ document, output, header, strict }),
+              schemaPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+                strict,
+              }),
             ),
           );
         }
@@ -683,7 +733,13 @@ export function createDbVerifyCommand(
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+              }),
             ),
           );
         }
@@ -741,6 +797,7 @@ export function createDbVerifyCommand(
               driftCombined === undefined
                 ? undefined
                 : { results: aggregate.value.schemaResults, unclaimed: driftCombined.unclaimed },
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
@@ -758,7 +815,14 @@ export function createDbVerifyCommand(
                     : []),
                 ],
               },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }
@@ -783,11 +847,19 @@ export function createDbVerifyCommand(
             contract: verified.contract,
             verified,
             schema: undefined,
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
               { data: output, exitCode: 0 },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }
@@ -811,6 +883,7 @@ export function createDbVerifyCommand(
             contract: verified.contract,
             verified,
             schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
@@ -823,7 +896,15 @@ export function createDbVerifyCommand(
                   invocation,
                 }),
               },
-              schemaPresentations({ document, output, header, strict }),
+              schemaPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+                strict,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }
@@ -847,11 +928,19 @@ export function createDbVerifyCommand(
           contract: verified.contract,
           verified,
           schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+          leftoverSignatures: aggregate.value.leftoverSignatures,
         });
         return ok(
           ctx.present(
             { data: output, exitCode: 0 },
-            verifyPresentations({ document, output, header }),
+            verifyPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+              document,
+              output,
+              header,
+              leftoverSignatures: aggregate.value.leftoverSignatures,
+            }),
           ),
         );
       } catch (error) {

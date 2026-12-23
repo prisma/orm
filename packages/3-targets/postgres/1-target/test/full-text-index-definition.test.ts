@@ -146,6 +146,19 @@ describe('assertFullTextIndexes', () => {
     );
   });
 
+  it.each([
+    ['a direction', { name: 'title', direction: 'desc' }],
+    ['a nulls placement', { name: 'title', nulls: 'first' }],
+  ] as const)('refuses a column with %s, naming the column', (_label, column) => {
+    expect(() => assertFullTextIndexes(tableWith({ columns: [column, 'body'] }))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message: expect.stringContaining('"post_search" orders the column "title"'),
+        why: expect.stringContaining('no column order'),
+      }),
+    );
+  });
+
   describe('a foreign key', () => {
     const foreignKeyIndexedBy = (name: string) => ({
       source: { namespaceId: asNamespaceId('public'), tableName: 'post', columns: ['title'] },

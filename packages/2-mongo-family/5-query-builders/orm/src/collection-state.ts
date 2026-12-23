@@ -5,6 +5,8 @@ import type { MongoPreparedParamRef } from '@internal/mongo-value';
 
 export interface MongoIncludeExpr {
   readonly relationName: string;
+  /** The key the related documents have in a document the pipeline returns; the row has them under `relationName`. It must differ from every name the model or one of its variants stores a field or an embed under, and from the alias of every include of another relation: `relationName`, with a number when that is taken. */
+  readonly alias: string;
   readonly targetModelName: string;
   readonly targetModel: ContractModel<MongoModelStorage>;
   readonly from: string;
@@ -15,6 +17,10 @@ export interface MongoIncludeExpr {
 
 export interface MongoCollectionState {
   readonly filters: readonly MongoFilterExpr[];
+  /** The condition `variant()` added to `filters`, which names a kind of document and is not a condition a write counts. */
+  readonly variantFilter: MongoFilterExpr | undefined;
+  /** Whether `where(all())` was called, which lets a bulk write change every document. */
+  readonly whereAll: boolean;
   readonly includes: readonly MongoIncludeExpr[];
   readonly orderBy: Readonly<Record<string, 1 | -1>> | undefined;
   readonly selectedFields: readonly string[] | undefined;
@@ -25,6 +31,8 @@ export interface MongoCollectionState {
 export function emptyCollectionState(): MongoCollectionState {
   return {
     filters: [],
+    variantFilter: undefined,
+    whereAll: false,
     includes: [],
     orderBy: undefined,
     selectedFields: undefined,

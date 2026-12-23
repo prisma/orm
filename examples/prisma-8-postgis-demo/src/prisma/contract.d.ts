@@ -20,11 +20,11 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'6b846ef43be2036e3b0b75292d2645a62e297e69e2a763c76e71ac83e41a53b6'>;
+  StorageHashBase<'0097c896403793109598876756f140478e3d72ac0af7ff9cae8752b6e317131c'>;
 export type ExecutionHash =
   ExecutionHashBase<'02d8180372ad17ddee18873a5d617cb3c458dfbfd5e8d15df9caa2bb6e3d9564'>;
 export type ProfileHash =
-  ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
+  ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
 export type CodecTypes = PgTypes & PostgisTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -238,6 +238,21 @@ export type AggregateTypes = {
       readonly 'sql/int@1': { readonly output: 'sql/int@1'; readonly nullable: true };
       readonly 'sql/text@1': { readonly output: 'sql/text@1'; readonly nullable: true };
       readonly 'sql/varchar@1': { readonly output: 'pg/text@1'; readonly nullable: true };
+    };
+  };
+  readonly stCollect: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly stExtent: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly stUnion: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
     };
   };
   readonly sum: {
@@ -594,6 +609,8 @@ type ContractBase = Omit<
     | 'db.forNoKeyUpdate'
     | 'db.forShare'
     | 'db.forUpdate'
+    | 'db.fullJoin'
+    | 'db.indexNullsOrder'
     | 'db.insertOnConflictSkip'
     | 'db.insertOnConflictTarget'
     | 'db.insertOnConflictWithoutTarget'
@@ -605,6 +622,7 @@ type ContractBase = Omit<
     | 'db.lockSkipLocked'
     | 'db.outerReferencesInDerivedTables'
     | 'db.returning'
+    | 'db.rightJoin'
     | 'db.scalarList'
   )[];
   readonly extensions: {
@@ -613,6 +631,31 @@ type ContractBase = Omit<
       readonly id: 'postgis';
       readonly kind: 'extension';
       readonly targetId: 'postgres';
+      readonly types: {
+        readonly aggregateDescriptors: readonly [
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stExtent';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stUnion';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stCollect';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+        ];
+      };
       readonly version: '0.0.1';
     };
   };

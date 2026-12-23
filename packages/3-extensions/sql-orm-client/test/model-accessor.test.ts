@@ -129,9 +129,8 @@ describe('createModelAccessor', () => {
       createCollectionTables(context.contract, 'public', 'User'),
     );
     const ilike = user['name']!.ilike;
-    const result = ilike('%ali%');
-    expect(result).toBeInstanceOf(OperationExpr);
-    const op = result as OperationExpr;
+    const op = ilike('%ali%').buildAst() as OperationExpr;
+    expect(op).toBeInstanceOf(OperationExpr);
     expect(op.method).toBe('ilike');
     expect(op.self).toEqual(ColumnRef.of('users', 'name'));
   });
@@ -475,7 +474,7 @@ describe('createModelAccessor', () => {
     );
   });
 
-  it('keeps proxy symbol access undefined and relation shorthand maps null and undefined', () => {
+  it('keeps proxy symbol access undefined and relation shorthand maps null', () => {
     const user = createModelAccessor(
       context,
       'public',
@@ -485,21 +484,9 @@ describe('createModelAccessor', () => {
     expect((user as Record<PropertyKey, unknown>)[Symbol.iterator]).toBeUndefined();
 
     // Unknown fields in a shorthand predicate are surfaced loudly — silent skip would drop user intent (a typo'd filter would match every row).
+    // @ts-expect-error Post has no such field
     expect(() => user['posts']!.some({ unknown: 'value' })).toThrow(
       fieldUnknown('Post', 'unknown'),
-    );
-
-    // Undefined values are skipped before the field lookup, so a shorthand with an unknown field and undefined value is a no-op.
-    const someUndefined = createModelAccessor(
-      context,
-      'public',
-      'User',
-      createCollectionTables(context.contract, 'public', 'User'),
-    )['posts']!.some({
-      unknown: undefined,
-    }) as ExistsExpr;
-    expect(someUndefined.subquery.where).toEqual(
-      BinaryExpr.eq(ColumnRef.of('posts', 'user_id'), ColumnRef.of('users', 'id')),
     );
 
     const post = createModelAccessor(
@@ -1380,9 +1367,9 @@ describe('createModelAccessor', () => {
         'public',
         'Post',
         createCollectionTables(context.contract, 'public', 'Post'),
-      ) as unknown as Record<string, { gt(): unknown }>;
+      ) as unknown as Record<string, { gt(): { buildAst(): unknown } }>;
 
-      expect(post['views']!.gt()).toEqual(
+      expect(post['views']!.gt().buildAst()).toEqual(
         new OperationExpr({
           method: 'gt',
           self: ColumnRef.of('posts', 'views'),
@@ -1423,9 +1410,9 @@ describe('createModelAccessor', () => {
         'public',
         'Post',
         tables,
-      ) as unknown as Record<string, { near(): unknown }>;
+      ) as unknown as Record<string, { near(): { buildAst(): unknown } }>;
 
-      expect([post['views']!.near(), post['title']!.near()]).toEqual([
+      expect([post['views']!.near().buildAst(), post['title']!.near().buildAst()]).toEqual([
         new OperationExpr({
           method: 'near',
           self: ColumnRef.of('posts', 'views'),

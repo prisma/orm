@@ -23,6 +23,7 @@ import {
   AddRequiredColumnToEmptyTableCall,
   AddUniqueCall,
   AlterColumnTypeCall,
+  ClearVariantColumnCall,
   CreateExtensionCall,
   CreateIndexCall,
   CreateNativeEnumTypeCall,
@@ -45,6 +46,7 @@ import {
   DropTableCall,
   EnableRowLevelSecurityCall,
   FillStoredKeyCall,
+  FillVariantColumnCall,
   RawSqlCall,
   RemoveStoredKeyCall,
   RemoveStoredValueCall,
@@ -250,7 +252,13 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
       references: { schema: 'auth', table: 'users', columns: ['id'] },
     }),
     new AddUniqueCall('public', 'note', 'note_kind_key', ['kind']),
-    new AddCheckConstraintCall('public', 'note', 'note_kind_check', `"kind" IN ('draft')`),
+    new AddCheckConstraintCall(
+      'public',
+      'note',
+      'note_kind_check',
+      `"kind" IN ('draft')`,
+      undefined,
+    ),
     new DropCheckConstraintCall('public', 'note', 'note_kind_check'),
     new RenameConstraintCall(
       'public',
@@ -277,6 +285,17 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
     new RenameStoredKeyCall('public', 'note', 'body', '$.a', 'b'),
     new RemoveStoredKeyCall('public', 'note', 'body', '$.a'),
     new FillStoredKeyCall('public', 'note', 'body', '$.a', 1),
+    new FillVariantColumnCall(
+      'public',
+      'note',
+      'kind',
+      { discriminatorColumn: 'type', values: ['bug'] },
+      'x',
+    ),
+    new ClearVariantColumnCall('public', 'note', 'kind', {
+      discriminatorColumn: 'type',
+      values: ['bug'],
+    }),
     new DeleteRowsCall('public', 'note', 'kind', 'a'),
     new CreateNativeEnumTypeCall('public', 'mood', ['happy']),
     new DropNativeEnumTypeCall('public', 'mood'),
@@ -378,7 +397,13 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
   ];
 
   const fallbackOnlyCalls = [
-    new AddCheckConstraintCall('public', 'note', 'note_kind_check', '  "kind" IN (\'draft\')'),
+    new AddCheckConstraintCall(
+      'public',
+      'note',
+      'note_kind_check',
+      '  "kind" IN (\'draft\')',
+      undefined,
+    ),
     new CreateIndexCall(
       'public',
       'note',
@@ -471,5 +496,16 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
       'this.dropRlsPolicy({ schema: "public", table: "note", policy: "p_stale" })',
     );
     expect(output).toContain('this.disableRowLevelSecurity({ schema: "public", table: "note" })');
+  });
+});
+
+describe('CreateIndexCall rendering of ordered columns', () => {
+  it('writes an object column as an object literal with name, direction and nulls in that order', () => {
+    const call = new CreateIndexCall('public', 'note', 'note_ordered_idx', {
+      columns: ['kind', { nulls: 'last', direction: 'desc', name: 'created' }],
+    });
+    expect(call.renderTypeScript()).toContain(
+      'columns: ["kind", { name: "created", direction: "desc", nulls: "last" }]',
+    );
   });
 });

@@ -1,4 +1,3 @@
-import type { ContractRelation } from '@internal/contract/types';
 import type {
   ExtensionPackRef,
   FamilyPackRef,
@@ -36,8 +35,8 @@ type Contract = SqlContractResult<{
 }>;
 type Relations = Contract['domain']['namespaces']['public']['models']['Profile']['relations'];
 
-test('a relation to a model of another contract space keeps the general type', () => {
-  expectTypeOf<Relations['account']>().toEqualTypeOf<ContractRelation>();
+test('a relation to a model of another contract space is typed never, so queries cannot follow it', () => {
+  expectTypeOf<Relations['account']>().toBeNever();
 });
 
 test('a relation to a model of this contract with the same name is typed from it', () => {

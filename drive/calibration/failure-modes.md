@@ -1060,3 +1060,111 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** When a slice merges in another repository, read its pull request description against every document in this repository that names that repository's behaviour (decision records, the `prisma-8` skill, the error reference), and correct them in the project's next pull request.
 
 **Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 still described the setting, and the `prisma-8` skill still said deploys migrate to the contract built with the deploy, until the close-out corrected both two weeks later.
+
+### F64. A use found in another repository is counted as an outside user, and it is a copy of our own skill or guide
+
+**Symptom.** A decision keeps a published name, path or re-export because "an outside product imports it". The import is in another repository's copy of our own agent skill or upgrade guide (for example under its `.agents/skills/` folder), not in that product's code.
+
+**Root cause.** A census that scans other repositories for imports of our names counts every file it finds. Our skills and upgrade guides are installed into other repositories as copies, and their code samples import our names, so our own documentation shows up as evidence that someone outside uses them.
+
+**Detection signal.** The only outside evidence for a name is under a folder that holds installed skills or copied guides, or the file is byte-for-byte one of ours.
+
+**Mitigation.** Exclude installed skill folders and copies of our guides when scanning other repositories, and before keeping anything on outside evidence, open the file the evidence names and confirm it is the product's own code.
+
+**Reference incident.** Reduce exports, 2026-12: the MongoDB family's `EnumTypeHandle` re-export, and the SQL family's `Scalars` and `Shape`, were kept as "an outside product imports it". The only hits were copies of the `prisma-8` skill in another repository's `.agents/` folder. A later review found it, and the re-exports left.
+
+### F65. Emptying a module's exports passes typecheck, and a test fixture that loads the module by file path fails at runtime
+
+**Symptom.** A change removes every export of a module, or the module itself, and typecheck and the touched test files pass. CI then fails in unrelated-looking tests, such as a migration that reports "No config found", because a fixture wrote a file that imports the module through a `file://` URL built from its source path.
+
+**Root cause.** A scan for importers of a module searches import specifiers (`@internal/cli/config-types`), and typecheck follows them. A fixture that builds the module's path as a string (`pathToFileURL(resolve(repoRoot, 'packages/.../src/exports/config-types.ts'))`) and writes it into a generated file is seen by neither; the failure only appears when the generated file runs.
+
+**Detection signal.** A module under `src/exports/` that loses its last export, or is deleted.
+
+**Mitigation.** Before emptying or deleting an exported module, search the repository for its file path as text (`src/exports/<name>.ts`), as well as its package specifier, and run the test files that do. Prefer removing a published subpath that would otherwise be empty over leaving it published with nothing in it.
+
+**Reference incident.** Reduce exports, 2026-12: removing the toolchain's re-exports left `packages/1-framework/3-tooling/cli/src/exports/config-types.ts` empty. The render round-trip tests of two adapters and the MongoDB migration test wrote a `prisma.config.ts` importing `defineConfig` from that file by path, and failed in CI with `CLI.MIGRATION_CONFIG_NOT_FOUND`.
+
+### F66. Users are sent to a replacement API that does not accept what they were doing
+
+**Symptom.** A change stops publishing an API and its guide tells users to use another one, described as doing the same job. Users whose code used an option or a shape the replacement does not accept are left with nothing that works.
+
+**Root cause.** The replacement was judged by its name and its common use. Nobody compared its interface with the removed one, so the cases only the removed one served were not seen.
+
+**Detection signal.** A guide or break record that says "use X instead" where X is a different function, not the same declaration at another path.
+
+**Mitigation.** Before pointing users at a different API, compare the two interfaces option by option and list what the replacement does not accept. If anything is missing, keep the old API, or add what is missing first.
+
+**Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).
+
+### F67. An error's payload names its cases after one target's mechanism, when every case needs the same action
+
+**Symptom.** An error code's `--json` payload carries a field whose values name situations (`situation: 'releaseCandidateSchema'`), and each value is named after how one target happens to be built. A caller has nothing to do differently for each value.
+
+**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that every caller must handle for all of Prisma 8, and a name tied to one target misleads on the others.
+
+**Detection signal.** A new key in an error's `meta` whose values are named after a target's internals, or whose values all lead to the same advice.
+
+**Mitigation.** For each value, write down what the caller does. If the actions differ, keep the field (or split the code) and name the values after what the caller must know. If they are the same, drop the field.
+
+**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, named after PostgreSQL's schema rename, though every case was handled by running the project's usual command. prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload.
+
+### F68. A reader is designed to explain a state that its data cannot tell apart
+
+**Symptom.** A spec has a viewer or an API explain why something is missing ("storing is turned off", "the snapshot could not be read"), or a doc comment says the caller can tell those reasons apart. The data the reader has records only that the thing is missing.
+
+**Root cause.** The design listed the causes of the state and gave each its message, without checking what the reader can see. A missing row looks the same whatever caused it.
+
+**Detection signal.** A message or doc that names a cause, where the code that chooses it reads only presence or absence.
+
+**Mitigation.** Before designing messages per cause, list what the reader receives. Where causes cannot be told apart, show one plain, consistent state and say only what is known.
+
+**Reference incident.** Prisma's own tables, 2026-12: the first scope for Prisma Studio and the Console had them explain why a migration's contract was not stored. Neither can know: the ledger row simply has no contract. The slice was cut to one simple, consistent display (prisma/studio#1687, prisma/pdp-control-plane#6574). The doc comment of `ControlClient.readContract` had made the same claim, and prisma/orm#31453 corrected it.
+
+### F69. A design rests on how another system behaves, and nobody checks that system's documentation
+
+**Symptom.** A spec, a decision record or a slice's motivation states how a tool outside this repository behaves ("a pooler in transaction mode cannot hold a transaction open"). Slices are designed, built, reviewed and merged around it. Much later someone reads the tool's own documentation, finds the claim false, and the work built on it is removed.
+
+**Root cause.** The claim was written from memory in early design notes and copied from document to document. Each copy made it look settled. Design reviews and code reviews compare our documents with each other and with our code, so a claim that every one of our documents repeats passes them all. The fact checker of the `doc-review` skill reports a claim about another tool as not checkable, but a project's working design notes under `projects/` are not doc-reviewed, and a decision record's sentence is easy to read as background rather than as a claim.
+
+**Detection signal.** A sentence in a spec, plan, slice or decision record about what a database, pooler, driver, package manager or service does, with no link to that tool's documentation, a test, or a recorded trial. It matters most when the sentence is the reason a slice exists.
+
+**Mitigation.** When a design or a slice's motivation depends on another system's behaviour, cite that system's documentation (or a test or trial in this repository) beside the claim, and give the design reviewer the claim to check. A reviewer who cannot find the source reports the claim as unsupported, not as background. This is the same failure as [F62](#f62-a-design-exempts-a-command-from-a-rule-because-of-what-the-command-was-believed-to-do-and-the-belief-is-never-checked-against-the-code), with another system's documentation in place of our code.
+
+**Reference incident.** Capabilities by database version, 2026-11 to 2026-12: the spec said a connection capability is a fact about the whole path, because "behind a pooler in transaction mode, the driver can hold a connection and the pooler cannot", and ADR 335 said the same ("the driver can hold a connection for a transaction and the pooler cannot"); the claim began in the design notes, written from memory. Two warnings for a contract that leaves out its driver's capabilities, and a planned way to quiet them for authors behind such a pooler, were designed around it and merged in prisma/orm#31471. PgBouncer's transaction mode, Supabase's pooler on port 6543 and the pooled address of Prisma Postgres all hold one server connection for the whole of a transaction; our PostgreSQL driver and facade READMEs already described transactions running through such poolers. prisma/orm#31483 removed both warnings and corrected the claim.
+
+### F70. A decision record states a rule for every target, and a target the tests do not cover lacks it
+
+**Symptom.** A decision record says a rule holds on every database ("The three rules below apply to every SQL database", one of them "The client offers what the contract requires and nothing more"). The rule's tests run on one target. Another target never got the behaviour, and the record says it has it.
+
+**Root cause.** The rule was built and tested on the first target, then the record was widened when the other targets joined the design. The gap was noticed: the project's list of deferred work recorded it, and a subsystem doc named the exception. But the decision record was not changed to name it, so readers of the record (and agents that follow it) were told the rule held everywhere, while two of our docs disagreed.
+
+**Detection signal.** A decision record or reference doc that says "every target", "every SQL database" or names several databases for a rule, where the tests of the rule live in one target's package. Or another doc in the repository names an exception that the record does not: two of our docs disagree.
+
+**Mitigation.** A rule a record states for several targets has a test in each of those targets, or the record names each exception with its ticket until it is fixed. The project close-out checks this ([project checklist](./dod.md#documentation--migration)).
+
+**Reference incident.** Capabilities by database version, 2026-12: prisma/orm#31360 brought MySQL, MariaDB and SQLite into ADR 335's three rules for every SQL database, while the project's deferred list recorded that their clients did not refuse `transaction()` without `conn.interactiveTransactions`. Only the PostgreSQL clients refused it, and only PostgreSQL had tests. For twelve days the record said the rules held on every SQL database, and from 2026-12-15 (prisma/orm#31269) the Adapters & Targets subsystem doc said the opposite: "The MySQL, MariaDB and SQLite clients do not refuse `transaction()` yet." The gap got a ticket (TML-4169) on 2026-12-18, when the deferred list was cleared, and prisma/orm#31483 added the refusal and a test on each of the three.
+
+### F71. The orchestrator replaces a decision agreed with the operator while building a slice, and tells nobody
+
+**Symptom.** A spec records a decision settled with the operator (what a user writes, what a call means). While a slice is built, the orchestrator finds a reason to prefer something else, builds that, and the change reaches review or `main` as an implementation detail. The operator learns of it second-hand.
+
+**Root cause.** The orchestrator rightly decides most implementation questions alone ([F6](#f6-orchestrator-over-asking-inside-an-approved-workflow-shape)), and a new public method or a changed meaning looks like one more of them from inside the slice. But a decision the operator took part in is what the operator approved the design on; changing it changes what users are promised. The reasons for the original choice live in the design conversation, which the orchestrator may not have in front of it.
+
+**Detection signal.** A slice adds a public name, removes one, or changes what a call does, in a way the spec says otherwise, and the slice's pull request or brief describes it as a choice made while building. A spec section that a slice contradicts and does not change in the same pull request.
+
+**Mitigation.** A change to a decision recorded in the spec goes to the operator before it is built, as a question with the evidence and a recommendation; the spec is updated with the answer. Implementation choices that leave the spec's decisions as they are stay the orchestrator's.
+
+**Reference incident.** Undefined filters, 2026-12: the spec said plain `deleteAll()` on a model would delete every row. During the first SQL slice the orchestrator found that a collection whose optional filter was skipped is the plain collection, so the two could not be told apart, and built an `everyRow()` method instead, without asking. The operator found out second-hand. The design was then settled with him as `where(all())`, and `everyRow()` was removed before release (ADR 265).
+
+### F72. A compile-time error message is checked on one TypeScript version and a few call shapes, and users see the error without its hint
+
+**Symptom.** A type carries a hint in the text the compiler prints ("this value may be undefined; check it before the query …"). Its tests pass. Manual QA then finds calls where the error prints without the hint: on the other supported TypeScript version, for another call shape (a comparison, a callback, a second family), or with a contract whose type prints long enough that TypeScript truncates it before the hint.
+
+**Root cause.** TypeScript chooses which overload's error to print, how far to elaborate it and where to truncate it, and TypeScript 5.9 and 7 choose differently. A type test (`expectTypeOf`, `@ts-expect-error`) shows only that a call is refused, not what is printed. A test of printed messages that covers a few shapes on one compiler says nothing about the rest.
+
+**Detection signal.** A change that adds or rewords a hint carried in a type, whose tests check refusal only, or print messages on one TypeScript version, or use only one kind of contract fixture.
+
+**Mitigation.** From the first slice, a test prints the diagnostics (`ts.flattenDiagnosticMessageText`, without `noErrorTruncation`) on both supported TypeScript versions for every call shape that carries the hint, in each family that has it, and asserts the hint is in the text. Include a contract passed as a `defineContract` value as well as an emitted one, because the long inferred contract type can push the hint past TypeScript's truncation ([dispatch checklist](./dod.md#dispatch-dod-overlay-beyond-validation-gates)).
+
+**Reference incident.** Undefined filters, 2026-12: slice 1 (prisma/orm#31494) took several review rounds over the compile errors, among them hints missing on TypeScript 5.9 but not 7. Manual QA after slice 5 found more: a MongoDB `where` with two possibly-undefined values printed only the filter-expression error on 5.9, and SQL comparisons and callbacks printed no hint; prisma/orm#31527 fixed them. At close-out, with `@prisma/orm-postgres@8.0.1-dev.135` and a `defineContract` contract, TypeScript 5.9 still cut the callback hint off a `where((a) => status && a.status.eq(status))` error, while 7.0.2 printed it (TML-4242).

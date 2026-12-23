@@ -9,7 +9,7 @@ This skill takes the user from zero (or near-zero) to a first working query agai
 - **Greenfield** — new project, fresh database. User runs `prisma orm init` themselves. `init` seeds a starter contract with a sample model, so the path joins the first-touch orientation arc as soon as the database is initialised.
 - **Brownfield-DB** — existing database, no contract yet. Infer the contract from the database with `contract infer`, sign the database with `db sign`, then write queries against one of the existing tables.
 
-This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, Sequelize, TypeORM, Kysely, Knex, raw drivers). Those are separately-installable skills.
+This skill does **not** cover migrating from another ORM (Drizzle, Sequelize, TypeORM, Kysely, Knex, raw drivers). To move a Prisma 6 or 7 PostgreSQL project to Prisma 8, follow the [upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql); a Prisma 6 MongoDB project has [its own](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb). If the Prisma 7 schema has an `Unsupported("vector(...)")` or `Unsupported("geometry(...)")` column, also read the Prisma 7 section of that extension package's README.
 
 ## When to Use
 
@@ -33,7 +33,7 @@ This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, S
 - **Target**: the backing store. Today: `postgres` or `mongodb`. Picked at `init` time; baked into the `@prisma/orm-<target>` package the scaffold imports from.
 - **Authoring mode**: how you write the contract. `psl` (Prisma Schema Language, default) or `typescript` (programmatic builder, optionally paired with the Vite plugin for auto-emit during `vite dev` — see `references/build.md`).
 - **Database packages.** The scaffold installs one database package for your target: `@prisma/orm-postgres` or `@prisma/orm-mongo`. User code imports from its subpaths: `@prisma/orm-postgres/config`, `@prisma/orm-postgres/runtime`, `@prisma/orm-postgres/static` and `@prisma/orm-postgres/contract-builder`. The database package already contains the wiring of family, target, adapter and driver, so never import from the platform packages directly. See `references/contract.md` for the full list.
-  - **The packages beside it.** The scaffold also installs the platform packages that the database package requires as peer dependencies: `@prisma/orm-framework`, the family, the target and `@prisma/orm-toolchain`. They are from the same release as the database package: one `8.0.0-rc.N` until release 8.0, and from release 8.0 each package's own version in that release. `init` writes these lines for you, together with the other packages the database package requires, such as `temporal-polyfill`. If you install by hand, list every one of them.
+  - **The packages beside it.** The scaffold also installs the platform packages that the database package requires as peer dependencies: `@prisma/orm-framework`, the family, the target and `@prisma/orm-toolchain`. They are from the same release as the database package, each at its own version in that release, such as `8.0.1` beside `8.0.1-ea.0`. `init` writes these lines for you, together with the other packages the database package requires, such as `temporal-polyfill`. If you install by hand, list every one of them.
   - **Why the application lists them.** The application must have exactly one copy of each. Prisma does not accept a value that another copy of its own code created, and a package manager takes a peer dependency only from the application's own list. A monorepo whose applications are on different Prisma releases can still get two copies under npm workspaces and under Bun's hoisted linker; keep such applications on one release, or use pnpm, Yarn or Bun's isolated linker.
   - **Yarn Plug'n'Play.** `prisma orm init` does not support it. With Yarn, set `nodeLinker: node-modules` in `.yarnrc.yml` first.
 - **`db.ts`**: the runtime entry point. Lives next to the contract source at `src/prisma/db.ts`. Imports the contract artefacts and exports a `db` value the rest of the app uses.
@@ -209,7 +209,8 @@ The flags `init` accepts (run `prisma orm init --help` for the source of truth):
 - `prisma-8.md` — a human quick-reference.
 - `.env.example` (and `.env` if `--write-env`).
 - Updates `package.json` (deps + a `contract:emit` script) and `tsconfig.json` (required compiler options).
-- Installs deps and runs `prisma contract emit` once. If the install or the emit fails, init fails at exit `2` with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED`; the scaffold is still on disk, the error's `meta` names what init changed, and its next action is the step to re-run.
+- Under pnpm 11 and later, sets `allowBuilds.esbuild` to `false` in `pnpm-workspace.yaml` (the workspace root's, or the project's own, created if missing), because pnpm otherwise fails the install on esbuild's build script, a script a package runs when it is installed. Keep that line; commit the file.
+- Installs deps and runs `prisma contract emit` once. If the install or the emit fails, init fails at exit `2` with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED`; the error's `meta.filesWritten` lists the files on disk, and its next actions are the steps to run. When the first install fails, the scaffold is not written yet, and the last step is to run `init` again.
 
 After init succeeds, the path converges on *Your first arc — connect, write, read* above. `init` has already seeded a starter contract with `User` and `Post` models (with a relation between them) and run `contract emit` once; the only remaining prerequisites are setting `DATABASE_URL` and initialising the database. Two commands:
 
@@ -231,26 +232,40 @@ pnpm dlx prisma@latest orm init --yes --target postgres --authoring psl
 # scaffold lands at src/prisma/; you'll overwrite the starter schema below
 ```
 
+Then add the pack of each extension whose types the database uses, before you infer. `SELECT extname FROM pg_extension` lists the installed extensions. For `vector` or `postgis`, install `@prisma/orm-extension-pgvector` or `@prisma/orm-extension-postgis`; for a contrib module such as `ltree` or `hstore`, install `@prisma/orm-postgres-contrib`. Add the pack's `/control` entry to `extensions` in `prisma.config.ts` ([`contract.md`](contract.md)). Without it, `contract infer` fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`, names the columns, and writes no schema. It also fails, with the PostGIS pack in place, on a column of one geometry type such as `geometry(Point,4326)`: follow "A column of one geometry type" in `node_modules/@prisma/orm-extension-postgis/README.md` first. If you took its route through a scratch copy, you already have the schema: skip the `contract infer` command below, which would fail again on the real database, and go on with the review.
+
 Then, with `DATABASE_URL` set in `.env`:
 
 ```bash
 pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma
 ```
 
-(Note: the flag is `--output`, not `--out`. Run `prisma contract infer --help` for the full surface.)
+(Note: the flag is `--output`, not `--out`. `contract infer` replaces the starter contract `init` wrote there without asking; once you have edited that file, it asks first, and a run that cannot ask needs `--confirm src/prisma/contract.prisma`. Run `prisma contract infer --help` for the full surface.)
 
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
 - Tables Prisma 8 couldn't categorise (e.g. legacy linking tables you could express as relations).
-- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(length: 1536)`).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
+- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes WHERE schemaname = '<schema>' AND indexname = '<name>'`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. First write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
+
+  On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare it, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
+
+  **No migrations yet**, and `prisma migration status --db <url>` does not show the change policy `migrate` alone. Do these steps for each existing database, naming it with `--db <url>`, because each can have another index name:
+  1. Run `prisma db update --dry-run`. If it plans nothing, sign this database as below. Otherwise it lists the drop of the old index and the creation of one with a new name, and `db sign` refuses until that name exists.
+  2. Compare the `CREATE INDEX` statement the dry run prints with `indexdef`. Everything but the name and the quotes must be the same. Then, with the user's agreement, rename the index: `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt. Always name the schema: another schema can have an index of the same name, and without a schema PostgreSQL renames the first one on the search path.
+  3. Run the dry run again, check that it plans nothing, and sign this database as below. Do not let `db update` make the change on production or a large table: it builds the index again and blocks writes to the table meanwhile.
+
+  **With migrations, or with that policy.** Do not sign: a database with the change policy `migrate` alone refuses it with `MIGRATION.CHANGE_POLICY_FORBIDS`, and any other would be left at a contract outside its migrations, which the next `db migrate` refuses. Plan a migration. On each database, compare the `CREATE INDEX` statement the plan prints with `indexdef`, rename the index, with its schema as above, to the name the plan shows before the deploy that applies the migration, run `prisma db migrate`, then `prisma db verify`.
+
+  Details: "Adopting an existing index" in `node_modules/@prisma/orm-extension-pgvector/README.md`, and "Adopting an existing trigram index" in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 
 Then re-emit and sign:
 
 ```bash
 pnpm prisma contract emit
-pnpm prisma db sign     # writes the contract signature and sets the db ref
+pnpm prisma db sign     # the development database: writes the contract signature and sets the db ref
+pnpm prisma db sign --db <url> --no-advance-ref   # each other existing database, production included
 pnpm prisma db verify   # exit 0 immediately after a pull; exit 4 with findings if the DB drifts later
 ```
 
@@ -276,7 +291,7 @@ A reference table — not a script to recite at the user. Commands surface in th
 ## Decision — PSL vs TypeScript authoring
 
 - **PSL** (`contract.prisma`) — the default. Concise, declarative, familiar to anyone who has used Prisma. Recommended for most projects.
-- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), when you reuse contract fragments across files, or when an extension requires constructs PSL doesn't yet express (e.g. pgvector's parameterised storage-type registration). Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
+- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), or when you reuse contract fragments across files. Extension types such as `pgvector.Vector(1536)` work in both. Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
 
 Switch authoring later by re-running `prisma orm init` in the same directory. The init flow detects the existing scaffold and prompts to reinit (non-interactive runs grant the consent with `--confirm <directory name>`). Existing contract content is *not* automatically translated — you'll re-author by hand in the target language.
 
@@ -290,11 +305,20 @@ Switch authoring later by re-running `prisma orm init` in the same directory. Th
 6. **Hand-editing `contract.json` or `contract.d.ts`.** They're emitted artefacts; the next `contract emit` overwrites your changes. Edit the source instead.
 7. **Using `--out` for `contract infer`.** The flag is `--output`.
 
+## Look at the data
+
+**Browse and edit data with Prisma Studio.** Run `prisma studio`.
+
+- It opens Prisma Studio in your browser, served from a local web server, and runs until you stop it with Ctrl-C.
+- It listens on port 5555, or on the next free port. `--port <n>` picks the port, and `--no-browser` only prints the address.
+- It connects to the database `db.connection` names in `prisma.config.ts`, or to `--db <url>`.
+- It works with PostgreSQL (Prisma Postgres included), MySQL and SQLite, not MongoDB.
+- Its Migrations view lists the migrations Prisma recorded in the database. For a migration whose contract the database did not store (`db.ledgerContracts: false`), Studio 0.39.0 and later show the migration and its SQL, with the line "This migration's contract is not available, so its schema change cannot be shown." in place of its schema change: without the contract, no version can show it. Earlier versions draw such a migration as every model removed or every model added, which is not a real change. Until the `prisma` CLI serves Studio 0.39.0 (it served 0.38.0 when this was written), read that diff as unreliable.
+
 ## What Prisma 8 doesn't do yet
 
 - **Migration from another ORM.** Prisma 8 doesn't migrate your schema *from* Drizzle / Sequelize / TypeORM / Kysely / Knex / a raw driver. A Prisma 6 MongoDB schema and a Prisma 7 Postgres schema are the exception: they can be the contract source as they are (`prisma6Schema` / `prisma7Schema`, see `references/contract.md`). For the others, treat the source as a brownfield database. On Postgres, `contract infer` writes a contract from it. Only the Postgres target implements inference: on SQLite, MySQL and MongoDB, `contract infer` fails with `CONTRACT.INFER_UNSUPPORTED`, so write the contract by hand. If you need a guided migration flow built-in, file a feature request via the `references/feedback.md` skill.
 - **`prisma db push`-style production sync.** `db update` is for databases whose migration history does not need to be kept (local, development, staging, preview); for production, use migrations (`migration plan` + `db migrate`). Prisma 8 deliberately does not offer a "push-to-prod-without-a-migration" surface — see `references/migrations.md`.
-- **Studio / GUI database browser.** Use `prisma db schema` for a CLI tree-style summary of the live DB. If you need an interactive UI, file a feature request via the `references/feedback.md` skill.
 
 ## Reference Files
 
@@ -312,9 +336,9 @@ This skill is intentionally body-only; `prisma orm init --help`, `contract infer
 - [ ] **First-touch orientation:** read `prisma.config.ts`, the contract source, `db.ts`, and `.env` before proposing anything — didn't assume what the scaffold tool / teammate left in place.
 - [ ] **Greenfield path:** ran `prisma orm init` from the project directory — no positional project-name argument.
 - [ ] **All paths (application projects):** the project ended up in the canonical `src/prisma/contract.{prisma,ts}` + `src/prisma/db.ts` + `migrations/app/` layout (what `init` scaffolds by default). An extension or aggregate-root package keeps its own `src/contract.{prisma,ts}` + `migrations/<timestamp>_<slug>/` layout — do not relocate it.
-- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, then `contract emit` + `db sign` (which by default also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
+- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then ran `contract emit`. With no migrations, ran `db sign` on the development database and `db sign --db <url> --no-advance-ref` on each other one; with migrations, planned one and ran `db migrate` instead. (By default `db sign` also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
 - [ ] Set `DATABASE_URL` in `.env` and confirmed the value is reachable.
-- [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield — by default sets the `db` ref too, with or without `--db`).
+- [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield with no migrations, `db migrate` with them — `db sign` by default sets the `db` ref too, with or without `--db`).
 - [ ] Did NOT hand-edit `contract.json` or `contract.d.ts`.
 - [ ] Did NOT set `DATABASE_URL` in `prisma.config.ts`.
 - [ ] Confirmed the user understands what the *next* skill is for their workflow (typically `references/queries.md` for more queries, then `references/contract.md` when they're ready to extend the schema).

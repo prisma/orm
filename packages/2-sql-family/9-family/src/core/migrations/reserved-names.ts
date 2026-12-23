@@ -44,7 +44,7 @@ export function reservedNameConflicts(
 ): readonly SqlPlannerConflict[] {
   return reservedNameUses(spaceId, storage, from, reserved).map(
     ({ summary, why, location }): SqlPlannerConflict => ({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
       summary,
       why,
       location,
@@ -68,7 +68,7 @@ export function ensureNoSpaceDeclaresReservedName<TTargetDetails>(
     if (use === undefined) continue;
     throw structuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', use.summary, {
       why: use.why,
-      meta: { space, ...use.meta },
+      meta: { spaceId: space, ...use.meta },
     });
   }
 }

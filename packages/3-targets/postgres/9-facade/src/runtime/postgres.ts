@@ -1,9 +1,9 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/runtime';
+import postgresDriver, { type PostgresPassword } from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { CollectionClasses, NoCollectionClasses } from '@internal/sql-orm-client';
-import type { Runtime } from '@internal/sql-runtime';
+import type { ClientRuntime, Runtime } from '@internal/sql-runtime';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -19,7 +19,6 @@ import {
   connectWithBinding,
   type PostgresBinding,
   type PostgresBindingInput,
-  type PostgresPassword,
   postgresBindingRules,
   resolveOptionalPostgresBinding,
   resolvePostgresBinding,
@@ -44,12 +43,12 @@ import type { PostgresStackProvides } from './stack-capabilities';
 
 export interface PostgresClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresQueryMembers<TContract, TCollections>,
     PostgresStaticMembers<TContract>,
     PostgresRuntimeBoundMembers<TContract, TCollections>,
     PostgresLifecycleMembers {
-  connect(bindingInput?: PostgresBindingInput): Promise<Runtime>;
+  connect(bindingInput?: PostgresBindingInput): Promise<ClientRuntime>;
 }
 
 export interface PostgresOptionsBase extends PostgresExecutionOptions {
@@ -72,7 +71,7 @@ export type PostgresBindingOptions =
 
 export type PostgresOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = PostgresBindingOptions &
   PostgresOptionsBase & {
     readonly contract: TContract;
@@ -103,7 +102,7 @@ export type PostgresOptions<
  */
 export default function postgres<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: PostgresOptions<TContract, TCollections> & PostgresStackProvides<TContract>,
 ): PostgresClient<TContract, TCollections> {

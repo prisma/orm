@@ -172,7 +172,7 @@ withTempDir(({ createTempDir }) => {
             meta: {
               conflicts: [
                 {
-                  kind: 'statementRefused',
+                  kind: 'MIGRATION.STATEMENT_REFUSED',
                   summary: BUG_MERGE_SUMMARY,
                   why: BUG_MERGE_WHY,
                   location: { entityKind: 'table', entityName: 'bug' },
@@ -186,7 +186,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+              'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
           });
 
           expect(

@@ -1,8 +1,11 @@
 import { notOk, ok } from '@internal/utils/result';
+import { EMPTY_CONTRACT_HASH } from '../constants';
+import { unsatisfiedInvariants } from '../migration-graph';
 import { requireHeadRef, spacesInApplyOrder } from './aggregate';
-import { allStorageElementsExternal } from './all-external';
+import { allStorageElementsWithoutDdl } from './all-without-ddl';
 import { buildFabricatedMigrationEdge } from './fabricated-migration-edge';
 import type { PerSpacePlan, PlannerError, PlannerInput, PlannerOutput } from './planner-types';
+import { lackedInvariants } from './signature-types';
 import { planFromDiff } from './strategies/plan-from-diff';
 import { resolveRecordedPath } from './strategies/resolve-recorded-path';
 
@@ -38,7 +41,7 @@ import type { FutureCase } from '@internal/utils/types';
  * 3. Else if `space.graph()` is non-empty but unresolvable →
  *    `extensionPathUnreachable` / `extensionPathUnsatisfiable`.
  * 4. Else (empty graph — the space ships no migration packages at all,
- *    e.g. an all-external extension space like Supabase's `auth`/`storage`)
+ *    e.g. Supabase's `auth`/`storage`, which gets no DDL)
  *    if `space.headRef.invariants` is empty → declare the no-op state
  *    directly (zero ops, destination = head ref) without invoking the
  *    family planner.
@@ -137,28 +140,36 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       return notOk({
         kind: 'extensionPathUnsatisfiable',
         spaceId: space.spaceId,
-        missingInvariants: resolved.missing,
+        required: lackedInvariants(headRef.invariants, currentSignature),
+        unsatisfied: resolved,
       });
     }
 
     // Empty graph: the space ships no migration packages at all. It can
     // only ever satisfy empty-invariant contract spaces.
     if (invariantsRequired) {
+      const required = lackedInvariants(headRef.invariants, currentSignature);
       return notOk({
         kind: 'extensionPathUnsatisfiable',
         spaceId: space.spaceId,
-        missingInvariants: [...headRef.invariants].sort(),
+        required,
+        unsatisfied: unsatisfiedInvariants(
+          space.graph(),
+          currentSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
+          headRef.hash,
+          new Set(required),
+        ),
       });
     }
 
-    // Advancing without migrations is valid exclusively for a space whose
-    // elements are ALL externally managed (e.g. Supabase's `auth`/`storage`
-    // — nothing Prisma 8 owns exists there, so the declared state needs
-    // no migration to be true). A space that declares a managed element but
-    // ships no migration graph is an authoring bug and must fail loudly.
+    // Advancing without migrations is valid only for a space Prisma emits no
+    // DDL for (e.g. Supabase's `auth`/`storage`), so the declared state
+    // needs no migration to be true. A space that declares an element Prisma
+    // emits DDL for, but ships no migration graph, is an authoring bug and
+    // must fail loudly.
     // The same predicate guards the replay path in the CLI's
     // `planSpacePath` (control-api/operations/migrate.ts).
-    if (!allStorageElementsExternal(space.contract())) {
+    if (!allStorageElementsWithoutDdl(space.contract())) {
       return notOk({
         kind: 'extensionPathUnreachable',
         spaceId: space.spaceId,

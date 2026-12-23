@@ -161,7 +161,11 @@ describe('integration/Boolean on sqlite', () => {
       returnType = condition.returnType;
       return condition;
     });
-    expect(returnType).toEqual({ codecId: 'sqlite/boolean@1', nullable: true });
+    expect(returnType).toEqual({
+      codecId: 'sqlite/boolean@1',
+      nullable: true,
+      codec: { codecId: 'sqlite/boolean@1' },
+    });
   });
 
   it('refuses to write a value that is not a boolean', async () => {

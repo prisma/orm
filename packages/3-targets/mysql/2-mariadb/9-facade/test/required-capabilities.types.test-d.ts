@@ -8,7 +8,7 @@ import type { MariadbStackProvides } from '../src/runtime/stack-capabilities';
 
 test('the lists are typed as the union of their literal keys, the same from /contract-builder and /config', () => {
   expectTypeOf<(typeof mariadb10_11)[number]>().toEqualTypeOf<
-    'db.defaultInInsert' | 'db.jsonAgg'
+    'db.defaultInInsert' | 'db.jsonAgg' | 'db.rightJoin'
   >();
   expectTypeOf<(typeof mariadbDriver)[number]>().toEqualTypeOf<'conn.interactiveTransactions'>();
   expectTypeOf(config.mariadb10_11).toEqualTypeOf(mariadb10_11);
@@ -22,16 +22,12 @@ test('the contract type lists exactly the keys the author writes', () => {
   >();
 });
 
-test('a contract with no list, a Prisma schema path alone or an entry without a list, and a TypeScript entry with a list are type errors', () => {
+test('a contract with no list and a TypeScript entry with a list are type errors, while a Prisma schema path alone or an entry without a list, which list theirs in a capabilities block, are not', () => {
   () =>
     // @ts-expect-error requiredCapabilities is required
     defineContract({});
-  () =>
-    // @ts-expect-error a Prisma schema is given as an entry with its list
-    config.defineConfig({ contract: './prisma/contract.prisma' });
-  () =>
-    // @ts-expect-error the entry of a Prisma schema requires its list
-    config.defineConfig({ contract: { path: './prisma/contract.prisma' } });
+  () => config.defineConfig({ contract: './prisma/contract.prisma' });
+  () => config.defineConfig({ contract: { path: './prisma/contract.prisma' } });
   () =>
     config.defineConfig({
       // @ts-expect-error a TypeScript contract lists its capabilities in defineContract
@@ -68,4 +64,20 @@ test('with a driver that lacks interactive transactions, a contract that require
   expectTypeOf<
     keyof StackProvides<typeof contract, StubStack>
   >().toEqualTypeOf<"conn.interactiveTransactions is required by the contract but not provided by this client's connection">();
+});
+
+test("transaction() is a type error naming the capability for a contract without the driver's list, and accepts a callback for one with it", () => {
+  const withTheDriver = mariadb({
+    contract: defineContract({ requiredCapabilities: [...mariadb10_11, ...mariadbDriver] }),
+  });
+  expectTypeOf(withTheDriver.transaction(async () => 1)).toEqualTypeOf<Promise<number>>();
+  const withoutTheDriver = mariadb({
+    contract: defineContract({ requiredCapabilities: mariadb10_11 }),
+  });
+  () =>
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
+    withoutTheDriver.transaction(async () => 1);
+  expectTypeOf<Parameters<typeof withoutTheDriver.transaction<number>>[0]>().toExtend<{
+    readonly '`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`': never;
+  }>();
 });

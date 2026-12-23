@@ -2,15 +2,14 @@
 
 The model is what you wrote in PSL: every field and every relation. Each related model includes its own relations in turn, so no query returns a value of the model type. A query returns the fields it fetched. The default fetch, `db.orm.public.User.first()` or `db.orm.public.User.all()`, returns `Scalars<Model>`: the model without its relations. A fetch with `.include()` returns `Scalars<Model>` plus the relations you asked for. A fetch with `.select()` returns what you selected.
 
-Every type on this page is emitted into `contract.d.ts` or exported by the family package. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
+The model and result types on this page are emitted into `contract.d.ts` or exported by your database package's `components/runtime`; the input types come from its ORM client, as [Input types](#input-types) says. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
 
 ```ts
 import type { models, Models } from './prisma/contract';
-import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
-import type { ResultType } from '@prisma/orm-postgres/components/runtime';
+import type { ResultType, Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 ```
 
-On Mongo the imports are `./prisma/contract`, `@prisma/orm-mongo/family-contract`, and `@prisma/orm-mongo/components/runtime`.
+On Mongo the imports are `./prisma/contract` and `@prisma/orm-mongo/components/runtime`.
 
 ## The model
 
@@ -82,13 +81,14 @@ Adding a schema later never renames an existing type.
 
 A polymorphic base emits three shapes: the base member, one member per variant, and an `Any<Base>` union of the variant members. The base's discriminator field is the union of the variant literals; each variant narrows it to its own literal and adds its own fields. A relation whose target is a polymorphic base is typed as the `Any<Base>` union, because the ORM returns the variant union for such an include.
 
-`.variant(value)` narrows a polymorphic collection to the variant whose discriminator value is `value`. It takes the value the variant declares (`'bug'` from `@@base(Task, "bug")`), not the variant's model name. Call it once, on the base collection: a collection that already has a variant selected refuses a second `.variant()`.
+`.variant(value)` narrows a polymorphic collection to the variant whose discriminator value is `value`. It takes the value the variant declares (`'bug'` from `@@base(Task, "bug")`), not the variant's model name. Call it once, on the base collection: a collection that already has a variant selected refuses a second `.variant()`. On SQL targets each variant is also a collection of its own, `db.orm.public.Bug`, which is the same collection as `db.orm.public.Task.variant('bug')`.
 
 ```ts
 type TaskType = Models.public_Task['type']; // 'bug' | 'feature' | 'epic'
 
 const bugs = db.orm.public.Task.variant('bug');
 type Bug = ResultType<typeof bugs>; // Scalars<Models.public_Bug>
+type SameBug = ResultType<typeof db.orm.public.Bug>; // Scalars<Models.public_Bug>
 
 type AnyTask = ResultType<typeof db.orm.public.Task>; // Scalars<Models.public_AnyTask>
 

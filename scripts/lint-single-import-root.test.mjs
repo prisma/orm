@@ -30,12 +30,12 @@ before(() => {
   });
   pkg('examples/mixed', {
     'src/db.ts': "import postgres from '@prisma/orm-postgres/runtime';",
-    'src/query.ts': "import { budgets } from '@internal/sql-runtime';",
+    'src/query.ts': "import { withTransaction } from '@internal/sql-runtime';",
   });
   pkg('examples/parent', { 'src/app.ts': "import x from '@prisma/orm-mongo/runtime';" });
   pkg('examples/parent/nested', { 'src/app.ts': "import y from '@internal/mongo-orm';" });
   pkg('test/integration', {
-    'test/query.ts': "import { budgets } from '@internal/sql-runtime';",
+    'test/query.ts': "import { withTransaction } from '@internal/sql-runtime';",
     'test/packaging/tarball.test.ts': "await import('@prisma/orm-postgres/runtime');",
   });
 });
@@ -85,7 +85,7 @@ describe('findMixedPackages', () => {
       writeFileSync(join(integration, 'package.json'), '{"name":"fixture"}');
       writeFileSync(
         join(integration, 'query.ts'),
-        "import { budgets } from '@internal/sql-runtime';",
+        "import { withTransaction } from '@internal/sql-runtime';",
       );
       writeFileSync(join(fixture, 'db.ts'), "import postgres from '@prisma/orm-postgres/runtime';");
 
@@ -104,7 +104,7 @@ describe('findMixedPackages', () => {
       writeFileSync(join(integration, 'package.json'), '{"name":"fixture"}');
       writeFileSync(
         join(integration, 'query.ts'),
-        "import { budgets } from '@internal/sql-runtime';",
+        "import { withTransaction } from '@internal/sql-runtime';",
       );
       writeFileSync(
         join(fragment, 'detection.test.ts'),
@@ -112,6 +112,34 @@ describe('findMixedPackages', () => {
       );
 
       assert.deepEqual(findMixedPackages(tree, ['test']), []);
+    } finally {
+      rmSync(tree, { recursive: true, force: true });
+    }
+  });
+
+  test('skips the stored samples and the script that writes them, and nothing beside them', () => {
+    const tree = mkdtempSync(join(tmpdir(), 'single-import-root-samples-'));
+    const write = (path, source) => {
+      mkdirSync(join(tree, path, '..'), { recursive: true });
+      writeFileSync(join(tree, path), source);
+    };
+    const published = "import postgres from '@prisma/orm-postgres/runtime';";
+    const app = 'test/integration/test/fixtures/cli/cli-e2e-test-app';
+    try {
+      for (const pkg of ['test/integration', app]) {
+        write(`${pkg}/package.json`, '{"name":"fixture"}');
+        write(`${pkg}/query.ts`, "import { withTransaction } from '@internal/sql-runtime';");
+      }
+      write('test/integration/scripts/save-stored-samples.ts', published);
+      write('test/integration/scripts/stored-samples/postgres/application.ts', published);
+      write(`${app}/fixtures/stored-by-release/8.0.1/postgres/application.ts`, published);
+      assert.deepEqual(findMixedPackages(tree, ['test']), []);
+
+      write('test/integration/scripts/another-script.ts', published);
+      assert.deepEqual(
+        findMixedPackages(tree, ['test']).map(({ pkg }) => pkg),
+        ['test/integration'],
+      );
     } finally {
       rmSync(tree, { recursive: true, force: true });
     }

@@ -21,7 +21,7 @@ Reach for the ORM first; drop to `db.sql` when the ORM can't express the shape. 
 | Eager-load related records | **ORM `.include(...)`** | Composes with `.where` / `.select` / `.orderBy` / `.limit` per branch. |
 | Aggregate (count, sum, avg) | **ORM `.aggregate(...)`** | Typed result; works with grouping (`.groupBy(...).aggregate(...)`). |
 | `INSERT ... RETURNING` / `UPDATE ... RETURNING` typed result | **ORM mutations** (returns updated rows) or **`db.sql.<ns>.<t>.insert(...).returning(...)`** | ORM returns inserted/updated rows; SQL builder exposes `.returning(...)` explicitly. |
-| Computed projection (e.g. `ST_DistanceSphere(location, point) AS meters`) alongside model fields | **SQL builder (`db.sql.<ns>.<t>`)** | The ORM projects model fields; arbitrary expression projection is the SQL builder's seam. |
+| Computed projection (e.g. `ST_Distance(location::geography, point::geography) AS meters`) alongside model fields | **SQL builder (`db.sql.<ns>.<t>`)** | The ORM projects model fields; arbitrary expression projection is the SQL builder's seam. |
 | Complex `JOIN` | **SQL builder** | The ORM doesn't express arbitrary joins. |
 | Postgres-specific feature (`LATERAL` joins, `DISTINCT ON`, row locks, custom aggregates) | **SQL builder**, falling back to extension operators when the extension provides them | DSL first; extensions can contribute operators (`postgis`, `pgvector`). |
 | Set operation (`UNION`, `INTERSECT`, `EXCEPT`), window function (`ROW_NUMBER() OVER (...)`), `WITH`, aggregate `FILTER (WHERE ...)` | **Raw SQL (``db.raw.sql`…` ``)** | Neither the ORM nor the SQL builder expresses them. Declare the result columns with `.returnsRow({ ... })` so the rows stay typed. |
@@ -61,7 +61,88 @@ db.orm.public.User.where((u) => u.email.eq('alice@example.com'));
 db.orm.public.User.where({ kind: 'admin' });
 ```
 
-Operators on the field proxy include `.eq`, `.neq`, `.lt`, `.lte`, `.gt`, `.gte`, `.like`, `.ilike`, `.in([...])` (or a prepared list parameter, see *Prepared `in` with a list parameter*), `.isNull()`, `.isNotNull()`. Extensions add target-specific operators on extension-typed columns (`pgvector`'s `.cosineDistance(...)`, `postgis`'s `.within(...)` / `.intersectsBbox(...)` / `.distanceSphere(...)`).
+**Optional filters.** For equality filters that apply only when there is a value, pass them to `optionalFilters` inside `.with(...)`. It filters on each value that is set and skips each that is `undefined`; `null`, `0`, `false` and `''` are values to filter by:
+
+```typescript
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+
+const { status, stock, published } = input; // each may be undefined
+
+const articles = await db.orm.public.Article
+  .where({ tenantId })
+  .with(optionalFilters({ status, stock, published }))
+  .all();
+```
+
+Its types refuse a field the model does not have and a value of the wrong type, as `where` does. When every value is `undefined`, the collection is unchanged. Inside a method of a collection class, where the collection is `this`, the fields are checked only when the query runs, with `ORM.FIELD_UNKNOWN`.
+
+**Name the fields you allow; never pass a request object.** `optionalFilters(req.query)` would let the caller filter on any field of the model, including ones the endpoint does not expose, so the types refuse an object typed `any` or with an index signature. Destructure the fields first, as above.
+
+**Keep a required filter in `.where(...)`, never in `optionalFilters`.** `.where` refuses `tenantId` when it is missing; `optionalFilters({ tenantId, status })` would drop it and return every tenant's rows.
+
+For anything other than equality (a range, text search, a list, a relation condition), write the test yourself inside `.with(...)`, which leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
+
+```typescript
+const { status, published, since, search, tag } = input; // destructure first; each may be undefined
+
+const articles = await db.orm.public.Article
+  .where({ tenantId })
+  .with(optionalFilters({ status, published }))
+  .with((q) => since && q.where((a) => a.createdAt.gte(since)))
+  .with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))
+  .with((q) => tag && q.where((a) => a.tags.some({ name: tag })))
+  .all();
+```
+
+Which test to write:
+
+- **`value !== undefined && …` is always right.** It keeps `null`, `''`, `0` and `false` as values to filter by, as Prisma 7 did. Use it for identifiers, numbers and booleans.
+- **`value && …`** is the short form for text and dates where a blank means "no filter", such as a search box.
+- **`flag === true && …`** is for an optional boolean that decides whether to add another filter, as in `onlyMine === true && q.where({ authorId: me })`.
+
+The compiler refuses the short form for a number and for an optional boolean. Destructure the input first: TypeScript forgets a check on `input.since` inside a nested function.
+
+**A filter object may not hold `undefined`.** Prisma 7 left such a field out. Here it throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it: "this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null". Choose by what the value means:
+
+- **Required:** check it before the query, and stop when it is missing.
+- **Optional filter:** `.with(optionalFilters({ … }))` for equality, `.with(...)` for anything else. There is no `Prisma.skip`.
+- **Rows that have no value:** pass `null`.
+
+**Never put a required value in `.with(...)` or `optionalFilters`.** `.where({ tenantId }).with(optionalFilters({ id })).deleteAll()` deletes everything the tenant has when `id` is missing.
+
+Coming from Prisma 7:
+
+| Prisma 7 | Prisma 8 |
+| --- | --- |
+| `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()` |
+| `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
+| `where: { authorId: null }` | `.where({ authorId: null })` |
+| `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with(optionalFilters({ status, authorId }))` |
+| `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where((a) => a.createdAt.gte(since)))`<br>`.with((q) => until && q.where((a) => a.createdAt.lte(until)))` |
+| `where: { title: { contains: search, mode: 'insensitive' } }` | ``.with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))`` |
+| `...(search && { OR: [{ title: … }, { body: … }] })` | ``.with((q) => search && q.where((a) => or(a.title.ilike(`%${search}%`), a.body.ilike(`%${search}%`))))`` |
+| `status: { in: statuses }` | `.with((q) => statuses && q.where((a) => a.status.in(statuses)))` |
+| `tags: tag ? { some: { name: tag } } : undefined` | `.with((q) => tag && q.where((a) => a.tags.some({ name: tag })))` |
+| `published` (boolean or `undefined`) | `.with(optionalFilters({ published }))` |
+| `cursor: { id: lastId }, skip: 1`, `lastId` optional | `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`, with no `skip`: the page starts after the cursor's row |
+| `include: { comments: { where: { approved } } }` | `.include('comments', (c) => c.with(optionalFilters({ approved })))` |
+
+`.with(...)` applies or skips a whole condition. Optional parts inside `or(...)` or a relation filter are plain JavaScript, which the compiler does not check for a lost `0` or `false`, so write `!== undefined`:
+
+```typescript
+.with((q) => (title !== undefined || slug !== undefined) && q.where((a) => or(
+  ...(title !== undefined ? [a.title.eq(title)] : []),
+  ...(slug !== undefined ? [a.slug.eq(slug)] : []),
+)))
+```
+
+With neither value this returns every row. To return none, stop before the query.
+
+**A comparison or a callback may not drop a condition either.** `a.status.eq(undefined)`, `fns.eq(a.status, undefined)`, `a.title.ilike(undefined)`, an `undefined` item in `.in([...])` and a comparison in `having` given `undefined` throw `ORM.ARGUMENT_INVALID` (`problem: 'undefined-comparison-value'`); pass `null` to `eq` or `neq` for "has no value". A `where` callback that returns no condition, such as `(a) => status && a.status.eq(status)`, throws `problem: 'not-a-condition'`; put the test in `.with(...)` and return a condition. When the types show them, both are compile errors: "if this value may be undefined, check it before the query, or put the whole where inside with()" for `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in` and `notIn`, and "the function must return a condition; if the filter is optional, move the test into with()" for a callback. A prepared statement run with a parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM`; for a value to write, pass `null`.
+
+Operators on the field proxy include `.eq`, `.neq`, `.lt`, `.lte`, `.gt`, `.gte`, `.like`, `.ilike`, `.in([...])` (or a prepared list parameter, see *Prepared `in` with a list parameter*), `.isNull()`, `.isNotNull()`. Extensions add target-specific operators on extension-typed columns (`postgis`'s `.stWithin(...)`, `.stCovers(...)`, `.stDistance(...)`, `.stDistanceMeters(...)`, `.stDwithinMeters(...)` and the rest, listed in `node_modules/@prisma/orm-extension-postgis/README.md`), and `pg_trgm` adds trigram operators on every text field (`.trgmSimilar(...)`, `.trgmDistance(...)`; in the SQL builder, `fns.trgmSimilar(f.title, q)`), as do `unaccent` (`fns.ilike(fns.unaccent(p.name), fns.unaccent(q))`) and `fuzzystrmatch` (`.fuzzyLevenshtein(...)`, `.fuzzySoundex()`). PostGIS also adds the aggregates `stExtent` (`null` over zero rows), `stUnion` and `stCollect`, usable in `.aggregate(...)`, `.groupBy(...).aggregate(...)` and as include reducers. On a `pgvector` column: the distances `.cosineDistance(v)`, `.cosineSimilarity(v)`, `.l2Distance(v)`, `.negativeInnerProduct(v)`, `.innerProduct(v)` and `.l1Distance(v)`, each taking `{ precision: 'half' }` as an optional last argument, and `.vectorDims()`, `.vectorNorm()`, `.l2Normalize()`, `.subvector(start, count)` and `.binaryQuantize()`; `avg` and `sum` over a vector field aggregate element-wise. An operation's result in the ORM is a field of its codec, with that type's comparisons and operations; to pass one as another's argument, use the callback's `fns`: `where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), v), 1))`. The `Operations` section of `node_modules/@prisma/orm-extension-pgvector/README.md` lists them all. An extension's operations, aggregates and `using` methods exist only when the client registers its runtime: `postgres({ contract, url, extensions: [postgis] })`, with `postgis` from `@prisma/orm-extension-postgis/runtime`, and `pgvector` the same way from `@prisma/orm-extension-pgvector/runtime`.
+
+**An operation's result is typed `T | null` when PostgreSQL can return null for it.** That is when a column or value you pass can be null: `fns.cosineDistance(f.embedding, v)` is `number | null` if `embedding` is nullable and `number` if it is required. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are always `number | null`, because a distance to an empty geometry is null. A full-text search over several columns is never null. After an outer join, pass the joined column rather than an index over one column, with the index's `language`: `fns.fullTextRank(f.posts.body, q, { language: 'german' })`. The index does not know about the join, so its result is typed as never null; the column does not know the index's language, and without it `'english'` is used. In a `where`, a null condition leaves the row out. When you select a result, handle the null, or leave out those rows with `.where((f, fns) => fns.ne(f.embedding, null))`; the type stays `| null` after such a filter.
 
 **Full-text search** is built into the Postgres target, on any text column: `.fullTextMatches(q)` is the predicate, `.fullTextRank(q)` scores a row so you can order by relevance, and `.fullTextHeadline(q)` returns the text with `<b>` around the matches. The argument `q` is a `tsquery`, built with a helper from `@prisma/orm-postgres/target/full-text`. A bare string is a type error, because Postgres would read it as `tsquery` syntax without lowercasing or stemming it. Pick the helper by where the text comes from:
 
@@ -135,7 +216,11 @@ const users = await db.orm.public.User
   .all();
 ```
 
-The relevance order is added where the method is called: an `orderBy` before it sorts first, one after it breaks ties. A custom collection class stays the class, so `this.using.post_search(q)` works in a class method. A model with no full-text index has no full-text methods, and a misspelled name is a type error. With the pgvector extension, `using` also has `<field>_nearest(vector, maxDistance?)` for each vector field, such as `db.orm.public.Post.using.embedding_nearest(v, 0.5)`: nearest by cosine distance first. `using` is reserved: a custom class cannot define its own `using`.
+The relevance order is added where the method is called: an `orderBy` before it sorts first, one after it breaks ties. A custom collection class stays the class, so `this.using.post_search(q)` works in a class method. A model with no full-text index has no full-text methods, and a misspelled name is a type error. Pass an optional argument only when there is a value (see `references/debug.md` for the error). `using` is reserved: a custom class cannot define its own `using`.
+
+With pgvector registered in the client (`postgres({ ..., extensions: [pgvector] })`), `using` also has `<field>_nearest(vector, maxDistanceOrOptions?)` for each vector field: nearest first, by cosine distance unless the options name another. `embedding_nearest(v, 0.5)` keeps rows within cosine distance 0.5; `embedding_nearest(v, { distance: 'l2', maxDistance: 2 })` orders by Euclidean distance (`distance` is `'cosine'`, `'l2'`, `'innerProduct'` or `'l1'`). `{ precision: 'half' }` compares at half precision, and uses an index only on a `halfvec` expression index whose dimension is the column's, such as `` sql`("embedding"::halfvec(1536)) halfvec_cosine_ops` `` for `pgvector.Vector(1536)`. With a `where` on another column, a search through an HNSW index can return fewer rows than the limit; see `Nearest within a filter`. That section, `Nearest-neighbour search in the ORM` and `Indexes` of `node_modules/@prisma/orm-extension-pgvector/README.md` have the details.
+
+With the PostGIS extension, `using` has `<field>_nearest(geometry, maxDistance)` or `<field>_nearest(geometry, { maxDistance })` for each geometry field, such as `db.orm.public.Cafe.using.location_nearest(here).limit(5)`: nearest first by the `<->` operator, which a GiST index on the field serves. Its `maxDistance` is in the units of the column's SRID, so degrees for SRID 4326; for a limit in metres, filter with `.where((c) => c.location.stDwithinMeters(here, metres))` before it.
 
 **Searching an index by hand: name it.** For anything `using` does not do, such as another order or `fullTextHeadline`, name the full-text index and pass it to `fns.fullTextMatches` and `fns.fullTextRank` in place of a column. The operation searches the document the index was built over, with the index's weight groups and language, so the query always matches the index, Postgres uses it, and a title match ranks above a body match. The index states its language, so passing `language` with one is a type error. An index of another type, or a name the model's table does not have, is a type error too.
 
@@ -249,7 +334,7 @@ await db.orm.public.User
 
 A missing related row (null foreign key) orders as `NULL`. To-one relations have no `count`; to-many relations expose no fields.
 
-Cursor keys must match fields in the active `orderBy`. For a composite `orderBy`, pass a value for each ordering column — a partial cursor seeks only on the columns you supply, which gives an incomplete keyset. An empty cursor object is a no-op: you get the unfiltered first page back. `cursor()` keys on plain columns only: it throws `ORM.ARGUMENT_INVALID` when an active order is a relation field, a relation `count(...)`, an extension-operation result (`fullTextRank`, vector distance) or sets `nulls`. `distinctOn()` throws the same only when one of its leading orders, as many as there are `distinctOn` columns, is not a plain column; relation, count and operation orders after them are fine. Paginate those orders with `.limit(n).offset(n)`.
+Cursor keys must match fields in the active `orderBy`. For a composite `orderBy`, pass a value for each ordering column — a partial cursor seeks only on the columns you supply, which gives an incomplete keyset. An empty cursor object is a no-op: you get the unfiltered first page back. A field whose value is `undefined` throws `ORM.CURSOR_VALUE_MISSING`; for a cursor the first page does not have, write `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`. `cursor()` keys on plain columns only: it throws `ORM.ARGUMENT_INVALID` when an active order is a relation field, a relation `count(...)`, an extension-operation result (`fullTextRank`, vector distance) or sets `nulls`. `distinctOn()` throws the same only when one of its leading orders, as many as there are `distinctOn` columns, is not a plain column; relation, count and operation orders after them are fine. Paginate those orders with `.limit(n).offset(n)`.
 
 **`.first()` vs `.first({ pk })` vs `.all()`.** Use `.first()` for a single row (issues a `LIMIT 1`); use `.first({ pk })` for primary-key lookups; reserve `.all()` for the genuine many case (no implicit `LIMIT`).
 
@@ -340,7 +425,7 @@ The ORM returns inserted / updated rows by default. The `.returning(...)` select
 
 ```typescript
 const posts = search ? db.orm.public.Post.where({ title: search }) : db.orm.public.Post;
-await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'HasWhere'
+await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & …'
 ```
 
 Make the write only where the filter was applied, or filter on every path:
@@ -351,7 +436,20 @@ if (search) {
 }
 ```
 
-The same holds for an `if` with an early return, a `switch`, a loop and a reassigned `let`.
+The same holds for an `if` with an early return, a `switch`, a loop, a reassigned `let`, and a filter inside `.with(...)` that may be skipped.
+
+To change every row on purpose, say so with `.where(all())`, importing `all` from the ORM client as you import `and` and `or`. `deleteAndCount()` and `updateAndCount(...)` resolve to the number of rows, where Prisma 7's `deleteMany` and `updateMany` gave `{ count }`. A later filter narrows it, which is how to write a bulk write whose filter is optional:
+
+```typescript
+await db.orm.public.Session.where(all()).deleteAll();
+await db.orm.public.Article.where(all())
+  .with(optionalFilters({ status }))
+  .updateAll({ archived: true });
+```
+
+Do not add `.where(all())` to get past the compile error: check first that the code is meant to change every row. An empty `and()` and `.where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `.where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `.with(...)`, or `optionalFilters` inside it.
+
+**A filter that came out empty is refused when the write runs.** After `.where({})`, a filter object built from data with no fields, or a callback that returns `and()` of an empty list, the write throws `ORM.WHERE_MISSING` before anything is sent. `.where({ tenantId }).where({})` still runs. A `.variant(...)` is not a filter: `.variant('bug').deleteAll()` does not compile, and is refused at run time, and `.variant('bug').where(all()).deleteAll()` deletes every bug. In a relation callback, `posts.deleteAll()` and `posts.updateAll(data)` without `.where` change every related row, and after a `.where` with no conditions they are refused; leave the `.where` out to mean every related row.
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `updateFirst` and `deleteFirst` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `updateFirst` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 
@@ -366,6 +464,70 @@ await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => (
 ```
 
 A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. The values returned to `updateFirst` may sit beside relation callbacks, as in its object form. Inside a relation callback, the nested `updateFirst` and `updateAll` take the callback too, with the related model's fields; `upsert` takes the object form only. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of the nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too; `upsert` takes plain values only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is a value for a Boolean field. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
+
+## Workflow — Polymorphic models
+
+A base model with `@@discriminator` has variants, models with `@@base`. `references/contract.md` shows how to declare them. Here `Bug` is stored in `Task`'s table, and `Feature` has a table of its own.
+
+| Collection | Rows |
+| --- | --- |
+| `db.orm.public.Task` | every task, typed as the union of the variants |
+| `db.orm.public.Bug` | only bugs, with `Task`'s fields and relations and `Bug`'s own |
+| `db.orm.public.Task.variant('bug')` | the same collection as `db.orm.public.Bug`; the argument is the value in `@@base(Task, "bug")` |
+
+```typescript
+const { Task, Bug, Feature } = db.orm.public;
+
+for (const task of await Task.all()) {
+  if (task.type === 'bug') console.log(task.severity); // narrowed by the discriminator
+}
+
+await Bug.where({ severity: 'high', title: 'Crash' }).all();
+await Bug.create({ title: 'Crash', severity: 'high' });
+await Feature.where({ id }).updateAll({ title: 'Later', priority: 4 }); // writes both tables
+await Feature.where({ id }).deleteAll(); // deletes the row in both tables
+```
+
+**Reading**
+
+- Do not add a filter on the discriminator to `Bug`, and do not call `.variant(...)` on it: that is a compile error.
+- The variant's own fields work wherever a field does: `where`, `select`, `orderBy`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates, include reducers, `orderByField`, `optionalFilters`, update data and the declared fields of `db.fragment`. `updateFirst` also takes the variant's own relations.
+- `.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
+- A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
+
+**Creating**
+
+- **Create only through a variant:** `Bug.create(...)` or `Task.variant('bug').create(...)`. `create`, `createAll`, `createAndCount` and `upsert` on `Task` do not compile, and throw `ORM.VARIANT_REQUIRED`. A default on the discriminator does not change that.
+- In a nested write, name the variant too: `tasks: (tasks) => tasks.variant('bug').create({ ... })`. A relation to a variant needs no `.variant(...)`: `features: (features) => features.create({ ... })`.
+- Leave the discriminator out of the data. The client sets it.
+- Give every field the variant declares required, unless it has a default or a relation callback supplies it. Without it the call does not compile, and throws `ORM.FIELD_REQUIRED`.
+- On a variant with its own table, `createAndCount` and the `onConflict` option are refused (`ORM.OPERATION_UNSUPPORTED`). Use `createAll` and count the rows.
+- `upsert` creates or updates a row of the variant. When a row of another variant holds the key, it throws `ORM.VARIANT_KEY_CONFLICT` and leaves that row unchanged. Create values that break a constraint of the base table can fail with the database's own error first.
+
+**Updating and deleting**
+
+- A variant is not a filter: `Bug.deleteAll()` does not compile. Add a `.where(...)`, or `.where(all())` for every bug, with `all` from `@prisma/orm-postgres/orm-client`. In a nested write, `tasks.variant('bug').deleteAll()` needs none, because it changes only the parent's rows.
+- On `Task`, an update takes only `Task`'s own fields. A delete removes the whole row, also in a variant's own table, through that table's cascading foreign key.
+- In an update on a variant with its own table, a value can read only fields of the table it is written to. `Feature.where({ id }).updateAll((f) => ({ priority: f.id }))` throws `ORM.OPERATION_UNSUPPORTED`, because `priority` is in `features` and `id` is in `tasks`. Read the value first and pass it.
+- Setting a field of either table applies the update defaults of both, the values the contract generates on update, such as a `temporal.UpdatedAt` field in each. The ORM client's README, section [Updating rows of a variant](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-rows-of-a-variant), has the one exception.
+
+**Changing a row's variant.** The client does not do this: update data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Do one of these in a `db.transaction(...)`:
+
+- **Delete the row and create it again** through the new variant, with the same key. Check first which rows reference it: a cascading foreign key deletes them, and a restricting one refuses the delete.
+- **Write SQL with `tx.raw`**, which keeps the base row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set to NULL the old variant's columns there that the new variant does not use. A column both variants map gets the new variant's value, once. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key. Rows that reference the old variant's own table are affected when you delete its row, so check them first.
+
+```typescript
+// A bug becomes a feature.
+await db.transaction(async (tx) => {
+  const { affectedRows } = await tx.execute(
+    tx.raw.sql`UPDATE tasks SET type = 'feature', severity = NULL WHERE id = ${id} AND type = 'bug'`.affectedCount().build(),
+  );
+  if (affectedRows !== 1) throw new Error(`Task ${id} is not a bug`); // rolls back
+  await tx.execute(
+    tx.raw.sql`INSERT INTO features (id, priority) VALUES (${id}, ${priority})`.affectedCount().build(),
+  );
+});
+```
 
 ## Workflow — Custom collection classes
 
@@ -406,6 +568,8 @@ await Post.include('user').newestFirst().all();
 
 After `.select(...)` or `.variant(...)` the class methods are gone: those return the base `Collection` type. Call class methods before them. Inside an include refinement, the related collection is the base `Collection` type, not its registered class.
 
+A variant model (declared with `@@base`) takes no class: `collections: { Bug: BugCollection }` is a type error, and the client throws `ORM.ARGUMENT_INVALID` when it is created. Register the class for its base model and call its methods before `.variant(...)`. That class can only hold methods that use the base model's fields; a query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection and applied with `with`: `const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, then `db.orm.public.Bug.with(critical).all()`.
+
 Inside a class body, a class method called on the result of another call loses what that call established. So a class method whose body chains two class methods loses the first call's facts for every caller: with `latest() { return this.byAuthor(id).newestFirst(); }`, `Post.latest()` is known to be ordered but not filtered. The same holds for `.prepared` after `.include(...)` inside the class: it describes the class's row without the included relation. Inside the class, follow a class method with built-in methods (`this.byAuthor(id).orderBy(...)`), or chain the class methods from outside the class, where they keep every fact.
 
 `with(fn)` calls a function with the collection and returns its result. The function is a query fragment, described in Workflow — Query fragments below, of type `QueryFragment<In, Out>`, so a query can be written once and applied to any collection of that class:
@@ -415,7 +579,7 @@ const newest: QueryFragment<PostCollection, Ordered<PostCollection>> = (posts) =
 await Post.with(newest).limit(20).all();
 ```
 
-What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`, the name error messages print. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered:
+What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered, which may be with `.where(all())`:
 
 ```typescript
 function deleteMatching(posts: Filtered<PostCollection>) {
@@ -472,7 +636,7 @@ await db.orm.public.Post.where({ userId }).with(postSummary).limit(20).all();
 await db.orm.public.User.include('posts', (posts) => posts.with(postSummary)).all();
 ```
 
-The body receives the plain collection of the model, without a custom class's methods. Apply the fragment before `.select(...)` or `.variant(...)`: it is refused on a collection they narrowed. Its result is always typed as the plain collection, even when the body keeps the row, so a custom class's methods are gone after it, and a filter or order applied before it is not recorded, although an earlier `.where(...)` still runs. `updateFirst` and `deleteFirst` are refused after it unless the body itself calls `where`, and `cursor` unless the body calls `orderBy`. For a filter on one model, use a class method or `db.fragment`. A fragment for one model refuses a collection of another model or namespace at run time with `ORM.ARGUMENT_INVALID`. Calling `.fragment(...)` on a collection with chained calls throws `ORM.ARGUMENT_INVALID`, because the fragment is built from the model alone; a filter, an order or an include before it, or a receiver typed by a type parameter such as `this` in a class method, is a compile error. Inside a class method, chain on `this` directly instead.
+The body receives the plain collection of the model, without a custom class's methods. Apply the fragment before `.select(...)`: it is refused on a collection `select` narrowed. A fragment made from a collection of the model is refused on a collection narrowed by `.variant(...)`; one made from `.variant('bug')` or from `Bug` applies to collections of that variant only, whichever way they were reached, and is refused elsewhere at run time with `ORM.ARGUMENT_INVALID`. Its result is always typed as the plain collection, even when the body keeps the row, so a custom class's methods are gone after it, and a filter or order applied before it is not recorded, although an earlier `.where(...)` still runs. `updateFirst` and `deleteFirst` are refused after it unless the body itself calls `where`, and `cursor` unless the body calls `orderBy`. For a filter on one model, use a class method or `db.fragment`. A fragment for one model refuses a collection of another model or namespace at run time with `ORM.ARGUMENT_INVALID`. Calling `.fragment(...)` on a collection with chained calls other than `.variant(...)` throws `ORM.ARGUMENT_INVALID`, because the fragment is built from the model alone; a filter, an order or an include before it, or a receiver typed by a type parameter such as `this` in a class method, is a compile error. Inside a class method, chain on `this` directly instead.
 
 **A field to order by, from a request.** Pass the request's string to `orderByField` with the fields the endpoint allows. Do not index the field proxy with the raw string:
 
@@ -485,7 +649,7 @@ await db.orm.public.Post
   .all();
 ```
 
-Pass the request's direction string as it is; `undefined` means `'asc'`. The allowed list is required: without it a request could order by a secret field and learn its values from the order of the results. A name outside the list, a relation, a field that cannot be ordered, or a direction other than `'asc'` or `'desc'` throws `ORM.ARGUMENT_INVALID` before the query runs; answer it as a bad request. Only the model's own fields can be named, not the fields of one variant.
+Pass the request's direction string as it is; `undefined` means `'asc'`. The allowed list is required: without it a request could order by a secret field and learn its values from the order of the results. A name outside the list, a relation, a field that cannot be ordered, or a direction other than `'asc'` or `'desc'` throws `ORM.ARGUMENT_INVALID` before the query runs; answer it as a bad request. After `.variant(...)`, the variant's own fields can be named too: with `const features = db.orm.public.Task.variant('feature')`, `features.orderBy(orderByField(features, input.orderBy, input.direction, ['title', 'priority']))`.
 
 ## Workflow — Aggregates
 
@@ -526,6 +690,7 @@ const byKind = await db.orm.public.User
 | `avg(field)` over a `Decimal` | `BigNumber \| null`; decimal `string \| null` over `Decimal(as: string)` | `null` |
 | `avgDecimal(field)` over any integer or `numeric` | decimal `string \| null` | `null` |
 | `avg(field)` over a float | `number \| null` | `null` |
+| `sum(field)` / `avg(field)` over a pgvector vector | `number[] \| null`, summed or averaged element by element | `null` |
 | `min(field)` / `max(field)` | the column's own type `\| null` — `text` where the column is `varchar` | `null` |
 
 **`count()`, and `sum` over an integer column, throw outside ±(2^53 − 1) — they never round.** Those two are the results a guarded integer codec produces. The rows above the guard does not reach: `sum` over `numeric`, `BigInt(storage: numeric)`, or a float column, and every `avg`, which is a fraction already. The error is `RUNTIME.DECODE_FAILED` (`… value must be an integer within the safe integer range, got …`), and it fires on the include path too. That is the trade the defaults make: a `number` you can compare, serialise, and do arithmetic with, and a loud failure instead of a quietly wrong total. Switch that one call to `sumBigInt` / `countBigInt` where the magnitude is real.
@@ -569,7 +734,7 @@ const plan = db.sql.public.post
 const rows = await db.query(plan);
 ```
 
-The `.where(...)` callback receives `(fields, fns)` — `fields` is the field proxy (column references), `fns` is the operator namespace (`fns.eq`, `fns.ne`, `fns.gt`, …). Extensions inject extension-shaped helpers into the same `fns` namespace (`fns.distanceSphere`, `fns.cosineDistance`, etc.).
+The `.where(...)` callback receives `(fields, fns)` — `fields` is the field proxy (column references), `fns` is the operator namespace (`fns.eq`, `fns.ne`, `fns.gt`, …). Extensions inject extension-shaped helpers into the same `fns` namespace (`fns.stDistanceSphere`, `fns.cosineDistance`, etc.).
 
 ### Prepared `in` with a list parameter
 
@@ -635,11 +800,11 @@ Each row must include every column that is not nullable and has no default; leav
 ### Computed projections and joins
 
 ```typescript
-// Project a computed expression alongside model fields.
+// Project a computed expression alongside model fields. Ordering by distance (the <-> operator) lets a GiST index on location serve the order; distance is in the SRID's units, so away from the equator its order can differ from the order in metres.
 const plan = db.sql.public.cafe
   .select('id', 'name')
-  .select('meters', (f, fns) => fns.distanceSphere(f.location, point))
-  .orderBy((f, fns) => fns.distanceSphere(f.location, point), { direction: 'asc' })
+  .select('meters', (f, fns) => fns.stDistanceMeters(f.location, point))
+  .orderBy((f, fns) => fns.stDistance(f.location, point), { direction: 'asc' })
   .orderBy((f) => f.id, { direction: 'asc' })
   .limit(limit)
   .build();
@@ -740,12 +905,14 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 5. **Importing `and` / `or` / `not` from an internal package.** They are exported from `@prisma/orm-postgres/orm-client`; do not import them from a platform package such as `@prisma/orm-family-sql`.
 6. **Trying to `db.sql.from(tables.user)`.** That surface does not exist. The builder is table-shaped: `db.sql.<ns>.<tableName>.select(...)`. There is no `db.schema.tables` either.
 7. **Reading rows with `execute`.** Plans run through the client: `db.query(plan)` for rows, `db.execute(plan)` for a non-returning write (`{ affectedRows }`). Inside a transaction, `tx.query(plan)` / `tx.execute(plan)`. `execute` never yields rows — a `select` or `.returning(...)` plan passed to it gives you statistics, not data.
-8. **Setting `capabilities: { lateral: true }` in `prisma.config.ts`.** The ORM config (`ormConfig({...})`) does not take `capabilities`. The contract lists every capability it requires in `requiredCapabilities`, beside the path in the contract entry or in `defineContract`, usually `[...postgres18, ...postgresDriver]`, which includes `db.lateral`, `db.jsonAgg` and `db.returning`. To require one more, add its key to that list (see `references/contract.md`).
+8. **Setting `capabilities: { lateral: true }` in `prisma.config.ts`.** The ORM config (`ormConfig({...})`) does not take `capabilities`. The contract lists every capability it requires, usually `+postgres18` and `+postgresDriver` in a Prisma schema's `capabilities` block, or `[...postgres18, ...postgresDriver]`; `postgres18` includes `db.lateral`, `db.jsonAgg` and `db.returning`. To require one more, add its key where the list is written: a Prisma 8 schema in its `capabilities` block, or, if the project keeps it in the config (until 9.0), in `requiredCapabilities` beside the contract path; a Prisma 7 schema in the `requiredCapabilities` of its `prisma7Schema` options; a TypeScript contract in `defineContract`. A schema's list is in the block or the config, never both (see `references/contract.md`).
 9. **Confabulating a TypedSQL or `.stream()` surface.** Neither exists. Raw SQL does: the client's raw lane, ``db.raw.sql`…` ``. Reusable statements do: `db.prepare(...)` (see *Prepared statements* in [`queries.md`](./queries.md)). Streaming: `for await` over a read terminal or `runtime.query(plan)` — with the caveats in *Streaming* in [`queries.md`](./queries.md).
 10. **Mixing the ORM mutation return with `db.query(plan)` / `db.execute(plan)`.** ORM terminals issue the query themselves and return rows. `query` and `execute` are for plans.
 11. **Adding a `cursor()` to a relation, count, operation or `nulls` order.** It throws `ORM.ARGUMENT_INVALID`. Use `.limit(n).offset(n)`, or order by plain columns.
 12. **Ordering grouped rows by an aggregate metric.** The grouped collection supports `.orderBy(...)` on group keys plus `.limit(...)` / `.offset(...)`, but it cannot order by an aggregate alias such as `SUM(amount)`. Sorting the materialized aggregate result in JS is fine at small cardinalities; for large grouped result sets, drop to `db.sql.<ns>.<table>`.
 13. **Locking a parent row with `forUpdate()` while other transactions write rows that reference it.** Every insert or update of a row with a foreign key to the locked row takes `FOR KEY SHARE` on it to check the key, and `FOR KEY SHARE` conflicts with `FOR UPDATE`, so those writes wait and can deadlock. Use `forNoKeyUpdate()`: it still blocks writes to the row, but not the foreign-key check.
+
+14. **Wrapping a required value in `.with(...)` or `optionalFilters` because the compiler names it.** Check a required value before the query. `.with(...)` and `optionalFilters` are for a filter that may be left out; see *Optional filters* for which to use.
 
 ## Reference Files
 
@@ -761,6 +928,8 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 - [ ] Reached for `countBigInt` / `sumBigInt` / `avgDecimal` where the value can outgrow a JS number or the exact decimal matters — `count()` and `sum` over an integer column throw `RUNTIME.DECODE_FAILED` outside ±(2^53 − 1) rather than rounding, and `avg` rounds as any double does.
 - [ ] Compared and serialised aggregate *results* as what they are — a `bigint` from a suffixed variant needs `0n` literals and `String(value)` rather than bare `JSON.stringify` — leaving the ORM's `having(...)` operands as numbers, and matching each SQL-builder comparison literal to the aggregate's own result codec (`fns.gt(fns.count(), 1)`).
 - [ ] Expressed ranges as chained `.where(...)` clauses or a single `and(...)` clause — did NOT reach for a non-existent `.between(...)` operator.
+- [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `optionalFilters({ … })` for equality, otherwise `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.
+- [ ] Used `.where(all())` only where the code is meant to change every row.
 - [ ] For cursor pagination, used `.orderBy(...).cursor({ field: lastValue }).limit(n).all()` — did NOT hand-write a `.where(p => p.field.lt(cursor))` workaround when the `.cursor()` API serves the same purpose.
 - [ ] For ORM combinators, imported `and` / `or` / `not` from `@prisma/orm-postgres/orm-client`.
 - [ ] Wrote a query piece shared between places as a function: a query fragment from `db.fragment(fields, body)` or `collection.fragment(body)` run with `.with(...)`, a `where` callback typed with `CodecField`, or `orderByField` for an order parameter from a request.

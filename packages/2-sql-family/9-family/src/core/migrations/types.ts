@@ -6,6 +6,7 @@ import type {
   ControlAdapterDescriptor,
   ControlExtensionDescriptor,
   DatabasePolicies,
+  LeftoverSignature,
   MigrationOperationPolicy,
   MigrationPlan,
   MigrationPlannerConflict,
@@ -264,16 +265,13 @@ export interface SqlMigrationPlan<TTargetDetails> extends MigrationPlan {
 }
 
 export type SqlPlannerConflictKind = NonExhaustive<
-  | 'typeMismatch'
-  | 'nullabilityConflict'
-  | 'indexIncompatible'
-  | 'rlsPolicyIncompatible'
-  | 'foreignKeyConflict'
-  | 'missingButNonAdditive'
-  | 'unsupportedOperation'
-  | 'controlPolicySuppressedCall'
-  | 'tableNameCaseChanged'
-  | 'statementRefused'
+  | 'MIGRATION.POLICY_VIOLATION'
+  | 'MIGRATION.CONTRACT_SPACE_VIOLATION'
+  | 'MIGRATION.REQUIRED_FIELD_NOT_FILLED'
+  | 'MIGRATION.CHANGE_CANNOT_BE_PLANNED'
+  | 'MIGRATION.STATEMENT_REFUSED'
+  | 'MIGRATION.TABLE_NAME_CASE_CHANGED'
+  | 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY'
 >;
 
 export interface SqlPlannerConflictLocation {
@@ -287,7 +285,8 @@ export interface SqlPlannerConflictLocation {
 }
 
 export interface SqlPlannerConflict extends MigrationPlannerConflict {
-  readonly kind: SqlPlannerConflictKind;
+  /** The documented code of the conflict's situation, one of {@link SqlPlannerConflictKind}'s. */
+  readonly kind: `MIGRATION.${string}`;
   readonly location?: SqlPlannerConflictLocation;
   readonly meta?: AnyRecord;
 }
@@ -470,6 +469,8 @@ export interface SqlMigrationRunner<TTargetDetails> {
     readonly driver: SqlControlDriverInstance<string>;
     readonly perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    /** See the framework's `MigrationRunner.execute`. */
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult>;
 
   /**

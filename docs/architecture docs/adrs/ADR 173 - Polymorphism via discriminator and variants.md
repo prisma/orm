@@ -234,42 +234,41 @@ For *unstructured* unions (no discriminator, no shared fields), see [ADR 179 —
 
 When variants share a storage unit (STI in SQL, single collection in Mongo), variant-specific fields are absent from rows/documents of other variants. This has direct consequences for indexing:
 
-- **Unique indexes fail.** A unique index on Bug's `severity` column sees NULL (SQL) or missing (Mongo) for every Feature row/document. In MongoDB, multiple missing values violate uniqueness. In SQL, most engines allow multiple NULLs in a unique index, but the semantics are still wrong — you want uniqueness among Bugs only, not across the whole table.
+- **Unique indexes mean the wrong thing.** A unique index on a field only Bug has, such as `externalRef`, sees NULL (SQL) or missing (Mongo) for every Feature row/document. In MongoDB, multiple missing values violate uniqueness. In SQL, most engines allow multiple NULLs in a unique index, but the semantics are still wrong — you want uniqueness among Bugs only, not across the whole table.
 - **Index waste.** A non-unique index on a variant-specific field indexes every row/document in the storage unit, including the ones where the field is irrelevant.
 
 The solution is **partial indexes** — indexes scoped to documents/rows matching a discriminator condition:
 
 ```sql
 -- Postgres
-CREATE UNIQUE INDEX idx_bug_severity ON tasks (severity) WHERE type = 'bug';
+CREATE UNIQUE INDEX idx_bug_external_ref ON tasks ("externalRef") WHERE type = 'bug';
 ```
 
 ```javascript
 // MongoDB
-db.tasks.createIndex({ severity: 1 }, {
+db.tasks.createIndex({ externalRef: 1 }, {
   unique: true,
   partialFilterExpression: { type: "bug" }
 })
 ```
 
-**No domain representation change is needed.** The contract already contains everything required to derive the filter: variant membership tells you which model owns the field, and `discriminator`/`variants` tells you the discriminator field and value. The emitter and migration system derive the partial index condition automatically from these domain facts.
+**No domain representation change is needed.** Variant membership tells you which model owns the field, and `discriminator`/`variants` gives the discriminator field and value. Who writes the condition depends on the family:
 
-This is handled in family-specific or target-specific logic:
-
-| Target | Partial index support | Migration output |
+| Target | Who writes the condition | How |
 |---|---|---|
-| Postgres | Yes | `WHERE type = 'bug'` clause on `CREATE INDEX` |
-| SQLite | Yes | Same `WHERE` clause syntax |
-| MySQL | No | No partial indexes — application-level enforcement or generated column workaround; migration system should warn |
-| MongoDB | Yes | `partialFilterExpression` on `createIndex` |
+| MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. |
+| Postgres, SQLite | The user | ``@@index([externalRef], unique: true, where: sql`type = 'bug'`)`` on the variant. |
+| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Declare the field and its index on the base model, where the index covers the rows of every variant, or give the variant its own table. The ORM client cannot create rows of such a variant there, so they are inserted with SQL. |
 
-The emitter's rule is straightforward: if an index targets a field that belongs to a variant (not the base model), and the variant shares storage with the base, automatically scope the index to the variant's discriminator value. If the target doesn't support partial indexes, emit a warning.
+On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal usually writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
+
+The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition on SQL, as MongoDB does, would not change what an existing schema means, as long as the indexes accepted without a condition stay as they are, so it can be added later.
 
 ### Open questions
 
 - ~~**Discriminator values are untyped strings.**~~ **Resolved.** Discriminator values are encoded/decoded through the discriminator field's codec, using the general codec-owned value serialization mechanism. The codec ID is available from context (`model.fields[discriminator.field].codecId`), so the emitter calls `codec.toContractJson()` and the runtime calls `codec.fromContractJson()`. See [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md).
 - **Polymorphic associations**: A `Comment` that can belong to either a `Post` or a `Video` (distinguished by `commentable_type`) is polymorphism on the *relation*, not the model. The `relations` section would need to express "this relation can point to one of several models." Not yet designed.
-- **ORM surface**: Does the ORM present separate collections for each variant (`db.bugs`, `db.features`) or only the base (`db.tasks`, returning a union)? This is an ORM design decision the contract doesn't prescribe.
+- ~~**ORM surface**: Does the ORM present separate collections for each variant (`db.bugs`, `db.features`) or only the base (`db.tasks`, returning a union)?~~ **Resolved.** In the SQL client both are collections: the base reads the union of its variants, and a variant's collection is the base's narrowed to the variant. See [ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md). The MongoDB client offers the base only.
 - **Multi-level polymorphism**: What if Bug has its own sub-variants with a different discriminator field? Possible but adds complexity. Not yet designed.
 
 ## Related

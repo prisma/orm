@@ -34,6 +34,7 @@ function build(...texts: string[]) {
     defaultNamespaceId: 'public',
   });
   const bound = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable: table.symbolTable,
     context: binderContext({ contributedTypes }),
@@ -914,6 +915,7 @@ describe('createBinder() changing the symbols it is given', () => {
     };
 
     createBinder({
+      capabilityMixins: [],
       sources: parsed.sources,
       symbolTable,
       context: binderContext({ contributedTypes }),

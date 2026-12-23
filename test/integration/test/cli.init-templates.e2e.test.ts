@@ -128,10 +128,10 @@ interface ContractHashes {
   readonly profileHash: string;
 }
 
-const POSTGRES_PROFILE_HASH = 'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310';
+const POSTGRES_PROFILE_HASH = '920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7';
 const MONGO_PROFILE_HASH = '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589';
-const SQLITE_PROFILE_HASH = '9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20';
-const MYSQL_PROFILE_HASH = '36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961';
+const SQLITE_PROFILE_HASH = '18f481f0f256e22f00c7ad49d5fc2e43859a46cbdcd532805eb8eb742ba9962d';
+const MYSQL_PROFILE_HASH = 'fa02ff6fd37f48c633e2762275d6869d6e98b48f969c2f2fae582c8f170a7600';
 
 /** The hashes of each starter's contract. A template change that changes a starter's contract changes them. */
 const CELLS: ReadonlyArray<{

@@ -15,6 +15,7 @@ function bind(defaultNamespaceId: string, source: string) {
   const { document, sources } = parse(source, 'schema.prisma');
   const table = buildSymbolTable({ documents: [document], sources, defaultNamespaceId });
   const bound = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable: table.symbolTable,
     context: binderContext({ contributedTypes: { Int: scalar } }),

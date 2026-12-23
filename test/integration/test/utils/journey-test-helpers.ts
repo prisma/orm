@@ -344,12 +344,17 @@ export async function runContractEmit(
   return runOnEngine(ctx, ['contract', 'emit', ...extraArgs], options);
 }
 
+/** Consents to replacing the `contract.prisma` a PSL journey starts with, which infer writes over. */
 export async function runContractInfer(
   ctx: JourneyContext,
   extraArgs: readonly string[] = [],
   options?: RunCommandOptions,
 ): Promise<EngineCommandResult> {
-  return runOnEngine(ctx, ['contract', 'infer', ...extraArgs], options);
+  return runOnEngine(
+    ctx,
+    ['contract', 'infer', '--confirm', 'contract.prisma', ...extraArgs],
+    options,
+  );
 }
 
 export async function runContractPrint(
@@ -514,20 +519,13 @@ const END_CONTRACT_JSON_IMPORT_RE =
 const MIGRATION_CLASS_HEADER_RE = /export default class M extends Migration(?:<[^>]*>)? \{/;
 
 /**
- * Planner scaffolds import the end contract from its `migrations/snapshots/<hex>/contract.json`
- * store entry as `endContract` and derive their from/to from it via the
- * `Migration` base. This helper rewrites the scaffold for the journey test's
- * runtime apply: it drops the raw-JSON import, deserializes the contract
- * (runtime SQL qualification needs a hydrated Postgres schema namespace with
- * `qualifyTable`), and wires a `db = sqlBuilder(...)` the filled-in dataTransform
- * closures use. The deserialized contract is bound back to `endContract`, so
- * the scaffold's `endContractJson = endContract` field still resolves (and
- * the base still derives `describe()` from its `storage.storageHash`).
+ * Planner scaffolds import the end contract JSON as `endContract` and expose a
+ * hydrated view on `this.endContract`. This helper leaves `endContract` and
+ * `this.dataTransform(this.endContract, ...)` untouched and injects only the
+ * `db = sqlBuilder(...)` setup the filled-in dataTransform closures use.
  */
 export function injectMigrationSqlDbSetup(scaffold: string): string {
-  const match = END_CONTRACT_JSON_IMPORT_RE.exec(scaffold);
-  const endContractSpecifier = match?.[1];
-  if (endContractSpecifier === undefined) {
+  if (!END_CONTRACT_JSON_IMPORT_RE.test(scaffold)) {
     throw new Error(
       'injectMigrationSqlDbSetup: scaffold does not contain the expected ' +
         '`import endContract from \'<specifier>\' with { type: "json" };` line — ' +
@@ -535,26 +533,21 @@ export function injectMigrationSqlDbSetup(scaffold: string): string {
     );
   }
   const block = [
-    `import endContractJson from '${endContractSpecifier}' with { type: 'json' };`,
     `import { PostgresContractSerializer } from '@internal/target-postgres/runtime';`,
     `import postgresAdapter from '@internal/adapter-postgres/runtime';`,
     `import { sql as sqlBuilder } from '@internal/sql-builder/runtime';`,
     `import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';`,
     `import postgresTarget from '@internal/target-postgres/runtime';`,
     '',
-    'const endContract = new PostgresContractSerializer().deserializeContract(endContractJson);',
-    '',
     'const db = sqlBuilder({',
     '  context: createExecutionContext({',
-    '    contract: endContract,',
+    '    contract: new PostgresContractSerializer().deserializeContract(endContract),',
     '    stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),',
     '  }),',
     '});',
     '',
   ].join('\n');
-  return scaffold
-    .replace(END_CONTRACT_JSON_IMPORT_RE, '')
-    .replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
+  return scaffold.replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
 }
 
 /**
@@ -833,17 +826,12 @@ export interface MigrationStatusMigrationJson {
 
 export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
 
-export type MigrationStatusOrigin =
-  | 'signed'
-  | 'unsigned'
-  | 'signature-not-in-graph'
-  | 'given'
-  | 'unknown';
+export type MigrationStatusOrigin = 'signed' | 'unsigned' | 'signature-not-in-graph';
 
 export interface MigrationStatusSpaceJson {
   readonly spaceId: string;
   readonly origin: MigrationStatusOrigin;
-  readonly state?: MigrationStatusState;
+  readonly state: MigrationStatusState;
   readonly currentContract?: string;
   readonly targetContract: string;
   readonly migrations: readonly MigrationStatusMigrationJson[];
@@ -1001,8 +989,7 @@ export async function sql(
 }
 
 /**
- * Adds pgvector to a journey project's config, as a user declaring an
- * extension would.
+ * Adds the pgvector package to a journey project's config, as a user who wants its types would.
  *
  * Lives here rather than in the test that uses it because it edits the config
  * this module wrote, by matching the import line the fixture template carries.

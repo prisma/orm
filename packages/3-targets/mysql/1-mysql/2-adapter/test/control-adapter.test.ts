@@ -135,6 +135,25 @@ describe('MysqlControlAdapter', () => {
     });
   });
 
+  it.each([
+    ['holds the hash given', 'core', true],
+    ['holds another hash', 'other', false],
+  ])('deletes a signature row only while it %s', async (_case, held, deleted) => {
+    const driver = recordingDriver((sql) =>
+      sql.startsWith('SELECT core_hash') ? [{ core_hash: held }] : [],
+    );
+
+    const result = await createAdapter().deleteSignature(driver, 'pgvector', 'core');
+
+    expect({ result, statements: driver.statements }).toEqual({
+      result: deleted,
+      statements: [
+        'SELECT core_hash FROM `prisma_signatures` WHERE space = ? FOR UPDATE',
+        ...(deleted ? ['DELETE FROM `prisma_signatures` WHERE space = ? AND core_hash = ?'] : []),
+      ],
+    });
+  });
+
   it('refuses to insert a signature before prisma_signatures exists, naming the command that creates it', async () => {
     const driver = catalogDriver([], []);
     await expect(
@@ -241,6 +260,21 @@ describe('MysqlControlAdapter', () => {
     );
     await expect(adapter.holdSignatureLock(driver, async () => 'never')).rejects.toMatchObject({
       code: 'MIGRATION.SIGNATURE_LOCK_TIMEOUT',
+    });
+  });
+
+  it('refuses a locked row whose invariants are not JSON as a corrupt signature of its space', async () => {
+    const adapter = createAdapter();
+    const stored = { core_hash: 'sha256:old', invariants: '{not json' };
+    const driver = recordingDriver((sql) => (sql.includes('FOR UPDATE') ? [stored] : []));
+    const destination = { storageHash: 'sha256:new', profileHash: 'p', invariants: ['a'] };
+
+    await expect(
+      adapter.updateSignature(driver, 'app', 'sha256:old', destination),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+      meta: { spaceId: 'app' },
+      cause: expect.objectContaining({ meta: { detail: expect.any(String) } }),
     });
   });
 

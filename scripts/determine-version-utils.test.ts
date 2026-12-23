@@ -6,6 +6,7 @@ import {
   composeDevVersion,
   computeNextMinor,
   computeNextReleaseVersion,
+  latestDevVersionOf,
   planDispatchPublish,
   planPushPublish,
 } from './determine-version-utils.ts';
@@ -301,7 +302,7 @@ describe('planDispatchPublish', () => {
     for (const isDryRun of [false, true]) {
       assert.throws(
         () => planDispatchPublish('8.0.0-rc.7', 'latest', isDryRun, undefined),
-        /never moves the latest dist-tag.*dist-tag=next.*Promote a release to latest/,
+        /never moves the latest dist-tag.*dist-tag=next.*promote-version=8\.0\.0-rc\.7/,
       );
     }
   });
@@ -361,5 +362,28 @@ describe('assertCanonicalBase', () => {
     assert.throws(() => assertCanonicalBase('1.02.3'), /not canonical/);
     assert.throws(() => assertCanonicalBase('1.2.03'), /not canonical/);
     assert.throws(() => assertCanonicalBase('8.0.0-rc.01'), /not canonical/);
+  });
+});
+
+describe('latestDevVersionOf', () => {
+  it('counts a tagged build that the registry does not show yet', () => {
+    assert.equal(
+      latestDevVersionOf('8.0.0-rc.29', ['8.0.1-dev.141', '8.0.1-dev.142', '8.0.1-dev.99']),
+      '8.0.1-dev.142',
+    );
+  });
+
+  it('counts a registry build that has no tag', () => {
+    assert.equal(
+      latestDevVersionOf('8.0.0-rc.29', ['8.0.1-dev.143', '8.0.1-dev.142']),
+      '8.0.1-dev.143',
+    );
+  });
+
+  it('ignores builds of other releases, and tags that are not versions', () => {
+    assert.equal(
+      latestDevVersionOf('8.0.1', ['8.0.1-dev.144', '8.0.0-rc.25-dev.3', '8.1.0-dev.old']),
+      undefined,
+    );
   });
 });

@@ -3,6 +3,7 @@ import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/type
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
+import { all } from '../src/filters';
 import type {
   DefaultModelRow,
   MutationUpdateInput,
@@ -118,7 +119,7 @@ describe('a model with no fields, from an emitted contract', () => {
   });
 
   test('every update rejects a key', () => {
-    const matching = emittedLegacy.where({});
+    const matching = emittedLegacy.where(all());
     // @ts-expect-error a model with no fields has no key to write
     matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -136,7 +137,7 @@ describe('a model with no fields, from an emitted contract', () => {
     emittedLegacy.create({});
     emittedLegacy.createAll([{}]);
     emittedLegacy.createAndCount([{}]);
-    const matching = emittedLegacy.where({});
+    const matching = emittedLegacy.where(all());
     matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});
@@ -148,7 +149,7 @@ describe('a model with no fields, from an emitted contract', () => {
       rows: Collection<EmittedLegacyContract, M>,
       data: ScalarUpdateInput<EmittedLegacyContract, M>,
     ) {
-      const matching = rows.where({});
+      const matching = rows.where(all());
       matching.updateAll(data);
       return matching.updateAndCount(data);
     }
@@ -176,7 +177,7 @@ describe('a model with no fields, from a contract that is not emitted', () => {
   });
 
   test('every update rejects a key', () => {
-    const matching = noEmitLegacy.where({});
+    const matching = noEmitLegacy.where(all());
     // @ts-expect-error a model with no fields has no key to write
     matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -191,7 +192,7 @@ describe('a model with no fields, from a contract that is not emitted', () => {
     noEmitLegacy.create({});
     noEmitLegacy.createAll([{}]);
     noEmitLegacy.createAndCount([{}]);
-    const matching = noEmitLegacy.where({});
+    const matching = noEmitLegacy.where(all());
     matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});

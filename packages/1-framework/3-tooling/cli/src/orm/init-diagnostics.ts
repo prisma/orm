@@ -58,17 +58,26 @@ function filesChangedMeta(changed: InitFilesChanged) {
 export function installFailedError(
   failure: CliStructuredError,
   changed: InitFilesChanged,
+  scaffold: 'written' | 'not-written',
+  linesWritten?: ReadonlyMap<string, string>,
 ): CliStructuredError {
-  const { filesWritten } = changed;
+  const cause = failure.why ?? failure.message;
   return initFailure('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
-    why: failure.why ?? failure.message,
+    why:
+      linesWritten === undefined
+        ? cause
+        : `${cause}. package.json already holds the lines init wrote (${[...linesWritten].map(([name, line]) => `"${name}": "${line}"`).join(', ')}), so running the install command below finishes the job.`,
     nextActions: [
       ...failure.nextActions,
-      filesWritten.length === 0
+      scaffold === 'not-written'
         ? chooseAction(RERUN_AFTER_INSTALL)
         : runCommandAction('Emit the contract once the dependencies are installed', EMIT_COMMAND),
     ],
-    meta: { ...filesChangedMeta(changed), install: failure.meta ?? {} },
+    meta: {
+      ...filesChangedMeta(changed),
+      ...(linesWritten === undefined ? {} : { linesWritten: Object.fromEntries(linesWritten) }),
+      install: failure.meta ?? {},
+    },
   });
 }
 

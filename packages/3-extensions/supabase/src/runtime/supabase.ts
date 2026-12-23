@@ -83,7 +83,7 @@ export type SupabaseTargetId = 'postgres';
 
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = ReturnType<typeof orm<TContract, TCollections>>;
 
 type KeyMaterial =
@@ -92,7 +92,7 @@ type KeyMaterial =
 
 export interface RoleBoundDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresQueryMembers<TContract, TCollections>,
     Ea_PreparedStatementQueryTarget,
     Ea_PreparedStatementExecuteTarget {
@@ -107,15 +107,15 @@ export interface RoleBoundDb<
 /** A transaction on a role-bound client: a Postgres transaction, run under the bound role. */
 export type SupabaseTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = PostgresTransactionContext<TContract, TCollections>;
 
 /**
  * The client for Supabase's own schemas (`auth`, `storage`), typed by their
  * contract, `SupabaseSchemasContract`. Exposed as a separate secondary root,
- * never merged into the app contract, and only reachable through
- * `service_role`, the one role with grants on those schemas over a direct
- * Postgres connection.
+ * never merged into the app contract, and reachable only from `asServiceRole()`.
+ * Its queries run as the role the client logs in as, without switching role:
+ * Supabase grants the `auth` tables to `postgres`, not to `service_role`.
  *
  * Deliberately omits `transaction` (which {@link RoleBoundDb} has): the primary
  * app root and this secondary root are served by separate runtimes that do not
@@ -142,14 +142,14 @@ export interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseS
  */
 export type ServiceRoleDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = RoleBoundDb<TContract, TCollections> & {
   readonly supabase: SupabaseSchemasDb;
 };
 
 export interface SupabaseDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly stack: SqlExecutionStackWithDriver<SupabaseTargetId>;
@@ -183,7 +183,7 @@ type JwksUrlOption = {
 
 export type SupabaseOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = SupabaseBindingOptions &
   PostgresOptionsBase &
   (JwtSecretOption | JwksUrlOption) & {
@@ -364,7 +364,7 @@ function buildSchemasContract(): SupabaseSchemasContract {
  */
 export default async function supabase<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: SupabaseOptions<TContract, TCollections> & SupabaseStackProvides<TContract>,
 ): Promise<SupabaseDb<TContract, TCollections>> {
@@ -399,8 +399,8 @@ export default async function supabase<
   // storageHash, so it must run on a runtime bound to the extension contract —
   // the app runtime would reject it (PLAN.HASH_MISMATCH). Its runtime shares
   // the app runtime's driver (one pool, no second connection) and disables signature
-  // verification: the extension contract is external and owns no app-space
-  // signature, so its hashes must not be checked against the DB signature.
+  // verification: that check compares a contract with the application's
+  // signature, and this is a different contract with a signature of its own.
   const extContract = buildSchemasContract();
   const extContext = createExecutionContext({ contract: extContract, stack });
   const extStatic = ea_buildPostgresStaticContext(extContract, extContext, stack);
@@ -546,16 +546,18 @@ export default async function supabase<
     claims: {},
   };
 
-  const serviceRole = roleScope(extRuntime, serviceRoleBinding);
+  // Supabase grants the auth tables to postgres, the role its connection strings log in as, and not
+  // to service_role, so this root runs as the login role. See ADR 237.
+  const loginRoleRuntime = delegatingRuntime(extRuntime);
 
   const supabaseSchemas: SupabaseSchemasDb = {
     sql: extStatic.sql,
     toSql: extStatic.toSql,
-    orm: orm({ runtime: serviceRole, context: extContext }),
+    orm: orm({ runtime: loginRoleRuntime, context: extContext }),
     fragment: extStatic.fragment,
     nativeEnums: extStatic.nativeEnums,
-    query: serviceRole.query,
-    execute: serviceRole.execute,
+    query: loginRoleRuntime.query,
+    execute: loginRoleRuntime.execute,
   };
 
   let closePromise: Promise<void> | undefined;

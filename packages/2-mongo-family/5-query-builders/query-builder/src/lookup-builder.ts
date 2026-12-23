@@ -6,7 +6,7 @@ import type {
   RootModelName,
 } from '@internal/mongo-contract';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
-import { ormError } from './orm-errors';
+import { ormError, unknownRootMessage } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
 import type { DocField, DocShape, ModelToDocShape } from './types';
 
@@ -146,10 +146,10 @@ export function createLookupFrom<
   const callable = ((rootName) => {
     const modelName = contract.roots[rootName]?.model;
     if (!modelName) {
-      const validRoots = Object.keys(contract.roots).join(', ');
       throw ormError(
         'ORM.MODEL_UNKNOWN',
-        `lookup() unknown root: "${rootName}". Valid roots: ${validRoots}`,
+        unknownRootMessage('lookup() from()', rootName, contract.roots),
+        { meta: { root: rootName } },
       );
     }
     const model = domainModelsAtDefaultNamespace(contract.domain)[modelName] as

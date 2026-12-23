@@ -128,7 +128,7 @@ describe('ports/prisma/functional/issues-TML-1664-invalid-enum-value-error', () 
         const contract = base;
 
         const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
-        const runtime = await db.connect();
+        await db.connect();
         try {
           const error = await db.orm.public.User.create({
             id: '1',
@@ -139,7 +139,7 @@ describe('ports/prisma/functional/issues-TML-1664-invalid-enum-value-error', () 
           expect(error).toMatchObject({ sqlState: '22P02' });
           expect(error.message).toContain('invalid input value for enum');
         } finally {
-          await runtime.close();
+          await db.close();
         }
       }),
     timeouts.spinUpPpgDev,

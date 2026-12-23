@@ -1,5 +1,5 @@
 import { closeSync, openSync } from 'node:fs';
-import { docsUrlFor } from '@internal/utils/structured-error';
+import { DOCS_BASE } from '@internal/utils/structured-error';
 import type { HostProcess, LoadedConfig } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
@@ -69,15 +69,15 @@ describe('the orm command family', () => {
     expect(ormCommandFamily.configSection?.name).toBe('orm');
   });
 
-  it('links a failure the engine settles to its entry in the error reference', async () => {
+  it('links a failure the engine settles to the error reference by the address the engine derives', async () => {
     const run = await harness(recordingLoader().loadConfig).run(['migration', 'list', '--json']);
     const error = erroredEnvelope(run).error;
 
     expect(error.code).toBe('CLI.CONFIG_SECTION_INVALID');
-    expect(error.docsUrl).toBe(docsUrlFor(error.code));
+    expect(error.docsUrl).toBe(`${DOCS_BASE}/${error.code}`);
   });
 
-  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show and --from, the five removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,
@@ -108,6 +108,16 @@ describe('the orm command family', () => {
         replacement: ['{bin} migration status --to <contract>'],
       },
       {
+        from: 'db migrate',
+        flag: 'from',
+        replacement: ['{bin} db migrate --dry-run [--to <contract>] --db <url>'],
+      },
+      {
+        from: 'migration status',
+        flag: 'from',
+        replacement: ['{bin} migration status [--to <contract>] --db <url>'],
+      },
+      {
         from: 'migrate dev',
         flag: undefined,
         replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
@@ -120,7 +130,6 @@ describe('the orm command family', () => {
       { from: 'generate', flag: undefined, replacement: ['{bin} contract emit'] },
       { from: 'validate', flag: undefined, replacement: [] },
       { from: 'format', flag: undefined, replacement: ['{bin} contract format'] },
-      { from: 'studio', flag: undefined, replacement: [] },
       { from: 'db pull', flag: undefined, replacement: ['{bin} contract infer'] },
       { from: 'db push', flag: undefined, replacement: ['{bin} db update'] },
       { from: 'db seed', flag: undefined, replacement: [] },
@@ -261,7 +270,6 @@ describe('a retired invocation', () => {
       why: expect.stringMatching(PRISMA_7_PLAIN),
       nextActions: [replacement('prisma-test contract format'), help('contract format')],
     },
-    { path: 'studio', why: expect.stringMatching(PRISMA_7_PLAIN), nextActions: [DOCS] },
     {
       path: 'db pull',
       why: expect.stringMatching(PRISMA_7_PLAIN),
@@ -314,7 +322,6 @@ describe('a retired invocation', () => {
       generate: 'prisma7 generate',
       validate: 'prisma7 validate',
       format: 'prisma7 format',
-      studio: 'prisma7 studio',
       'db pull': 'prisma7 db pull',
       'db push': 'prisma7 db push',
       'db seed': 'prisma7 db seed',
@@ -362,6 +369,36 @@ describe('a retired invocation', () => {
       ],
     });
   });
+
+  it.each([
+    {
+      argv: ['db', 'migrate', '--dry-run', '--from', 'production'],
+      commands: ['prisma-test db migrate --dry-run [--to <contract>] --db <url>'],
+    },
+    {
+      argv: ['migration', 'status', '--from', '@empty'],
+      commands: ['prisma-test migration status [--to <contract>] --db <url>'],
+    },
+  ])(
+    'answers $argv with commands that read the database, and never runs it',
+    async ({ argv, commands }) => {
+      const loader = recordingLoader();
+
+      const run = await harness(loader.loadConfig).run([...argv, '--json']);
+
+      expect(run.exitCode).toBe(2);
+      expect(loader.asked).toEqual([]);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.COMMAND_MOVED', why: expect.stringContaining('reads') },
+      });
+      expect(
+        run.envelope?.nextActions.map((action) =>
+          action.kind === 'run-command' ? action.command : undefined,
+        ),
+      ).toEqual(commands);
+    },
+  );
 });
 
 /**

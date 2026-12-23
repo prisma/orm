@@ -16,6 +16,22 @@ Before you submit:
 
 <!-- One or two sentences focused on *why* the change exists, not file-by-file *what*. -->
 
+## Kind of change
+
+<!-- Tick every kind of change this pull request contains, at least one. The release notes list each change under its kind, and the "Kind of change stated" check fails until a kind is ticked. docs/releases/README.md, under "Kinds of change", says how to choose. -->
+
+- [ ] **No change to behaviour**: refactoring, tests, docs, CI or internal code; nothing a user can observe changes. Tick no other box with it.
+- [ ] **New feature**: a new API, command, option or capability. Existing behaviour is unchanged.
+- [ ] **Bug fix**: the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended.
+- [ ] **Change to undocumented detail**: changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.
+- [ ] **Security fix**: fixes a vulnerability. Tick it instead of Breaking change, even when the fix changes behaviour the reference documentation describes.
+- [ ] **Dropped support**: drops a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it. Tick it instead of Breaking change.
+- [ ] **Breaking change**: changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only in a new major version, or to something below GA.
+
+Also tick this when it applies:
+
+- [ ] **Rejects input that an earlier release accepted**: config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well. For schema, config or command input, that kind is Bug fix (it was accepted by mistake), Security fix or Dropped support, and otherwise Breaking change, never Change to undocumented detail.
+
 ## Testing performed
 
 <!-- List the suites you ran. Examples:
@@ -37,6 +53,7 @@ Before you submit:
 - [ ] All commits are signed off (`git commit -s`) per the [DCO](../CONTRIBUTING.md#developer-certificate-of-origin-dco). The DCO status check will block merge if any commit is missing a `Signed-off-by:` trailer.
 - [ ] Tests are updated (or `n/a` if the change is doc-only / refactor with no behavioural delta).
 - [ ] For a bug fix: I searched for the same bug elsewhere and fixed every occurrence, per [Fix the cause, everywhere it occurs](../CONTRIBUTING.md#fix-the-cause-everywhere-it-occurs) (or `n/a` if this is not a bug fix).
+- [ ] If a file or record Prisma stores can now hold something new (a format version, a field, a kind of operation, a way to store a value), the projects in `test/integration/scripts/stored-samples/` use it, per [the samples' README](../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md) (or `n/a`).
 - [ ] The **Skill update** section above is filled in (or stated `n/a — internal only`).
 
 ## Notes for the reviewer

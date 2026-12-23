@@ -20,6 +20,7 @@ import type {
   DatabaseConfigRecord,
   MigrationPlanOperation,
   OperationPreview,
+  PslContractInferOptions,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -705,6 +706,7 @@ class ControlClientImpl implements ControlClient {
     if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
     return executeMigrate({
       driver,
+      ...ifDefined('emittedContractHash', options.emittedContractHash),
       prismaContractSpaceApplied:
         options.prismaContractSpaceApplied === true || appliedNow(prismaContractSpace.value),
       invocation: options.invocation,
@@ -772,10 +774,13 @@ class ControlClientImpl implements ControlClient {
     return undefined;
   }
 
-  async inferPslContract(schemaIR: unknown): Promise<PslDocumentAst | undefined> {
+  async inferPslContract(
+    schemaIR: unknown,
+    options?: PslContractInferOptions,
+  ): Promise<PslDocumentAst | undefined> {
     this.init();
     if (this.familyInstance && hasPslContractInfer(this.familyInstance)) {
-      return this.familyInstance.inferPslContract(schemaIR);
+      return this.familyInstance.inferPslContract(schemaIR, options);
     }
     return undefined;
   }

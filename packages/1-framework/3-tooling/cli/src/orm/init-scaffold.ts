@@ -36,12 +36,13 @@ import {
 } from '../commands/init/templates/tsconfig';
 import type { ResolvedInitInputs } from './init-inputs';
 import { PROVIDED_BY_CLI } from './init-packages';
+import type { InitNote, InitWarning } from './init-warnings';
 
 interface FileEntry {
   readonly path: string;
   readonly content: string;
   /** Said after the file is written, where a merge is worth reporting. */
-  readonly note?: string;
+  readonly note?: InitNote;
 }
 
 interface RenameEntry {
@@ -112,20 +113,10 @@ export interface ScaffoldOutcome {
   readonly filesRenamed: { readonly from: string; readonly to: string }[];
   /** `package.json` scripts now invoking `prisma7` instead of `prisma`. */
   readonly scriptsRewritten: readonly string[];
-  readonly warnings: readonly string[];
-  readonly notes: readonly string[];
+  readonly warnings: readonly InitWarning[];
+  readonly notes: readonly InitNote[];
   /** The project already pins `@types/node` itself, so the install leaves it alone. */
   readonly hasTypesNode: boolean;
-}
-
-/**
- * True when the parsed manifest declares `name` directly in `dependencies` or
- * `devDependencies`. Transitive presence is deliberately ignored: detecting it
- * needs the lockfile, and the realistic risk is a direct pin being clobbered.
- */
-function declaresRuntimeDependencies(parsed: Record<string, unknown> | null): boolean {
-  const value = parsed?.['dependencies'];
-  return value !== null && typeof value === 'object' && Object.keys(value).length > 0;
 }
 
 function declaredPackageType(parsed: Record<string, unknown> | null): string | undefined {
@@ -133,15 +124,20 @@ function declaredPackageType(parsed: Record<string, unknown> | null): string | u
   return typeof value === 'string' ? value : undefined;
 }
 
-function listedCliPackageWarnings(parsed: Record<string, unknown> | null): string[] {
+function listedCliPackageWarnings(parsed: Record<string, unknown> | null): InitWarning[] {
   return [...PROVIDED_BY_CLI]
     .filter((name) => parsed !== null && hasDirectDep(parsed, name))
-    .map(
-      (name) =>
-        `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports ${name}.`,
-    );
+    .map((name) => ({
+      code: 'CLI.INIT_PROVIDED_BY_CLI_LISTED',
+      summary: `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports ${name}.`,
+    }));
 }
 
+/**
+ * True when the parsed manifest declares `name` directly in `dependencies` or
+ * `devDependencies`. Transitive presence is deliberately ignored: detecting it
+ * needs the lockfile, and the realistic risk is a direct pin being clobbered.
+ */
 function hasDirectDep(parsed: Record<string, unknown>, name: string): boolean {
   for (const field of ['dependencies', 'devDependencies'] as const) {
     const value = parsed[field];
@@ -185,7 +181,7 @@ interface ScaffoldPlan {
   readonly files: readonly FileEntry[];
   readonly filesToDelete: readonly string[];
   readonly dirsToDelete: readonly string[];
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
   readonly hasTypesNode: boolean;
 }
 
@@ -201,7 +197,7 @@ function planScaffold(ctx: {
 }): ScaffoldPlan {
   const { cwd, inputs, packageManager } = ctx;
   const { contribution } = inputs;
-  const warnings: string[] = [];
+  const warnings: InitWarning[] = [];
   const source = inputs.contractSource;
   // Prisma 8's files never go under the Prisma 7 schema's directory: that
   // directory is Prisma 7's, and nothing in it is written or deleted.
@@ -275,9 +271,10 @@ function planScaffold(ctx: {
   files.push({ path: ENV_EXAMPLE_FILE, content: envExampleContent(contribution.envExample()) });
 
   if (existsSync(join(cwd, ENV_EXAMPLE_FILE))) {
-    warnings.push(
-      `${ENV_EXAMPLE_FILE} already existed and was replaced with the Prisma ORM template.`,
-    );
+    warnings.push({
+      code: 'CLI.INIT_ENV_EXAMPLE_REPLACED',
+      summary: `${ENV_EXAMPLE_FILE} already existed and was replaced with the Prisma ORM template.`,
+    });
   }
 
   const filesToDelete = inputs.reinit ? [...findStaleArtifacts(cwd, outputDir)] : [];
@@ -285,9 +282,11 @@ function planScaffold(ctx: {
 
   if (inputs.writeEnv) {
     if (existsSync(join(cwd, '.env'))) {
-      warnings.push(
-        '.env already exists; leaving it untouched. Compare with .env.example for any new keys.',
-      );
+      warnings.push({
+        code: 'CLI.INIT_ENV_FILE_KEPT',
+        summary:
+          '.env already exists; leaving it untouched. Compare with .env.example for any new keys.',
+      });
     } else {
       files.push({ path: '.env', content: contribution.envExample() });
     }
@@ -340,7 +339,7 @@ function planScaffold(ctx: {
       changed = true;
     }
     const { content: withType, warning: typeWarning } = ensureEsmModuleType(working, {
-      existingProject: manifestExisted && declaresRuntimeDependencies(parsedManifest),
+      existingProject: inputs.existingProject,
     });
     if (withType !== null) {
       working = withType;
@@ -350,14 +349,18 @@ function planScaffold(ctx: {
     if (changed) {
       manifestContent = working;
     }
-    warnings.push(...scriptWarnings);
+    warnings.push(
+      ...scriptWarnings.map((summary): InitWarning => ({ code: 'CLI.INIT_SCRIPT_KEPT', summary })),
+    );
     if (typeWarning !== null) {
-      warnings.push(typeWarning);
+      warnings.push({ code: 'CLI.INIT_MODULE_TYPE_KEPT', summary: typeWarning });
     }
     if (synthesiseManifest) {
-      warnings.push(
-        'No package.json found in the target directory; created a minimal one. Edit `name` / `version` to taste.',
-      );
+      warnings.push({
+        code: 'CLI.INIT_MANIFEST_CREATED',
+        summary:
+          'No package.json found in the target directory; created a minimal one. Edit `name` / `version` to taste.',
+      });
     }
   }
 
@@ -376,7 +379,10 @@ function planScaffold(ctx: {
     files.push({
       path: 'tsconfig.json',
       content: merged,
-      note: 'Updated tsconfig.json with required compiler options.',
+      note: {
+        code: 'CLI.INIT_TSCONFIG_UPDATED',
+        summary: 'Updated tsconfig.json with required compiler options.',
+      },
     });
   } else {
     files.push({ path: 'tsconfig.json', content: defaultTsConfig() });
@@ -407,7 +413,10 @@ function planScaffold(ctx: {
   const { readme } = contribution;
   if (source.kind === 'starter' && readme !== undefined && existsSync(join(cwd, 'src/index.ts'))) {
     if (existsSync(join(cwd, 'README.md'))) {
-      warnings.push('README.md already exists; leaving it untouched.');
+      warnings.push({
+        code: 'CLI.INIT_README_KEPT',
+        summary: 'README.md already exists; leaving it untouched.',
+      });
     } else {
       const declaredName =
         parsedManifest !== null && typeof parsedManifest['name'] === 'string'
@@ -444,7 +453,7 @@ function planScaffold(ctx: {
 function planConfigRename(
   cwd: string,
   inputs: ResolvedInitInputs,
-  warnings: string[],
+  warnings: InitWarning[],
 ): RenameEntry[] {
   const rename = inputs.sideBySide?.renameConfig ?? null;
   if (rename === null) {
@@ -456,9 +465,10 @@ function planConfigRename(
   }
   const rewritten = rewritePrisma7ConfigImport(readFileSync(join(cwd, rename.from), 'utf-8'));
   if (!rewritten.found) {
-    warnings.push(
-      `${rename.from} does not import 'prisma/config', so it was renamed to ${to} with its imports unchanged. If it imports the Prisma 7 config helper another way, point that import at '@prisma/prisma7/config'.`,
-    );
+    warnings.push({
+      code: 'CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND',
+      summary: `${rename.from} does not import 'prisma/config', so it was renamed to ${to} with its imports unchanged. If it imports the Prisma 7 config helper another way, point that import at '@prisma/prisma7/config'.`,
+    });
   }
   return [{ from: rename.from, to, content: rewritten.content }];
 }
@@ -473,13 +483,15 @@ export function scaffoldProject(ctx: {
   readonly cwd: string;
   readonly inputs: ResolvedInitInputs;
   readonly packageManager: PackageManager;
+  /** What the run wrote before the scaffold, which its outcome and its errors list first. */
+  readonly filesWrittenBefore: readonly string[];
 }): ScaffoldOutcome {
   const plan = planScaffold(ctx);
 
-  const filesWritten: string[] = [];
+  const filesWritten: string[] = [...ctx.filesWrittenBefore];
   const filesDeleted: string[] = [];
   const filesRenamed: { readonly from: string; readonly to: string }[] = [];
-  const notes: string[] = [];
+  const notes: InitNote[] = [];
 
   // The rename comes first so the config written below lands on a free name.
   for (const rename of plan.renames) {

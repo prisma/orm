@@ -139,7 +139,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
           summary: `The \`staging\` ref points at contract \`${HASH_ABSENT}\`, which is not present in your migration graph`,
-          meta: { input: 'staging', ref: { name: 'staging' }, resolvedHash: HASH_ABSENT },
+          meta: { input: 'staging', ref: { name: 'staging' }, storageHash: HASH_ABSENT },
         },
         nextActions: [
           {
@@ -159,7 +159,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         ok: false,
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-          meta: { input: HASH_ABSENT, resolvedHash: HASH_ABSENT },
+          meta: { input: HASH_ABSENT, storageHash: HASH_ABSENT },
         },
       },
     });

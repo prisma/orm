@@ -1,6 +1,8 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import { ModelAttributeAst } from '../syntax/ast/attributes';
 import {
+  CapabilitiesBlockAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   type DocumentAst,
   FieldDeclarationAst,
@@ -295,6 +297,29 @@ function entryBodyMembers(writer: LineWriter, block: SyntaxNode): MemberClassifi
   };
 }
 
+function capabilitiesBodyMembers(writer: LineWriter): MemberClassifier {
+  return (node) => {
+    const key = CapabilityKeyAst.cast(node);
+    if (key) return leafMember(writer, 'regular', () => emitCapabilityKey(writer, key));
+    return inclusionMember(writer, node);
+  };
+}
+
+/** A key ends at a line break, so a comment inside it stays on its line, one space either side. */
+function emitCapabilityKey(writer: LineWriter, key: CapabilityKeyAst): number {
+  let afterComment = false;
+  for (const token of key.syntax.tokens()) {
+    if (token.kind === 'Whitespace' || token.kind === 'Newline') continue;
+    const isComment = token.kind === 'Comment';
+    writer.write(
+      token,
+      isComment || afterComment || spaceBetween(writer.prevKind(), token.kind, true),
+    );
+    afterComment = isComment;
+  }
+  return 0;
+}
+
 function emitModel(
   writer: LineWriter,
   model: ModelDeclarationAst,
@@ -320,16 +345,28 @@ function emitGenericBlock(
 }
 
 const FIELD_BODY_KEYWORDS: ReadonlySet<string> = new Set(['model', 'type']);
+const CAPABILITIES_KEYWORD = 'capabilities';
 
 function emitMixinDeclaration(
   writer: LineWriter,
   mixin: MixinDeclarationAst,
   trailing: string | undefined,
 ): void {
-  const members = FIELD_BODY_KEYWORDS.has(mixin.keyword()?.text ?? '')
+  const keyword = mixin.keyword()?.text ?? '';
+  const members = FIELD_BODY_KEYWORDS.has(keyword)
     ? fieldBodyMembers(writer, mixin.syntax)
-    : entryBodyMembers(writer, mixin.syntax);
+    : keyword === CAPABILITIES_KEYWORD
+      ? capabilitiesBodyMembers(writer)
+      : entryBodyMembers(writer, mixin.syntax);
   emitBlockBody(writer, mixin.syntax, trailing, members);
+}
+
+function emitCapabilitiesBlock(
+  writer: LineWriter,
+  block: CapabilitiesBlockAst,
+  trailing: string | undefined,
+): void {
+  emitBlockBody(writer, block.syntax, trailing, capabilitiesBodyMembers(writer));
 }
 
 function emitNamespace(
@@ -395,6 +432,10 @@ function castTopLevelDeclaration(node: SyntaxNode): BlockEmitter | undefined {
   if (namespace) return (writer, trailing) => emitNamespace(writer, namespace, trailing);
   const types = TypesBlockAst.cast(node);
   if (types) return (writer, trailing) => emitTypesBlock(writer, types, trailing);
+  const capabilities = CapabilitiesBlockAst.cast(node);
+  if (capabilities) {
+    return (writer, trailing) => emitCapabilitiesBlock(writer, capabilities, trailing);
+  }
   return undefined;
 }
 

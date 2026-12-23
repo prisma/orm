@@ -7,6 +7,8 @@
 - When a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30.
 - MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
 - Deno dropped: Prisma 8 does not support it, 2026-12-15.
+- Node.js range widened from 24 or newer to `^22.18.0 || ^24.11.0 || >=26.0.0`, by a product decision of 2026-10-09 that gives every Prisma 8 tool the same range, 2026-12-22.
+
 **Date:** 2026-05-31
 **Linear:** TML-1810, TML-1809
 
@@ -16,16 +18,17 @@
 
 Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
 
-For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may raise the Node.js floor above 24 only once the Node.js project no longer supports Node.js 24.
+For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may drop Node.js 22 only once the Node.js project no longer supports it.
 
 Some floors depart from this principle:
 
+- **Node.js:** the range is `^22.18.0 || ^24.11.0 || >=26.0.0`, and CI runs only the version in `.tool-versions`, a Node.js 24. Node.js 22.18 and 26 are not run, and nothing in CI notices when a change uses something Node.js 22 lacks.
 - **MongoDB:** the floor is 8.0, and the tests run 8.2.
 - **Bun:** CI does not run it.
-- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Node 24.0 and 24.1 bundle a SQLite older than 3.50.0, which Node 24.2.0 brought in ([Node 24 changelog](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md), the `deps: update sqlite` entries). A floor at the tested version would refuse the SQLite those earlier Node 24 releases bundle, and Prisma supports them.
+- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
 
-The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun is a separate gap: CI does not run it, and closing it means adding it to CI.
+The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on those four departures yet. Each must be settled before its package becomes Generally Available. Node.js and Bun are separate gaps. For Node.js the promise holds from release 8.0 on, and it rests on runs by hand: the package tests passed on Node.js 22.18.0 in October 2026 ([prisma/orm#30669](https://github.com/prisma/orm/pull/30669)), and on 2026-12-22, 119 entry points of the published `8.0.0-rc.30` loaded on Node.js 22.18.0, 24.11.1 and 24.24.0. Closing either gap means adding the runtime to CI.
 
 Deno is not supported. Cloudflare acquired Deno in October 2026, and the Deno team ends its development of the runtime: it gets bug and security fixes for one more year, and Deno Deploy shuts down within six months ([The New Stack](https://thenewstack.io/cloudflare-acquires-deno-ryan-dahl/)). The runtime stays open source, but no maintainer has committed to it after that year. The rule above would let us drop a Deno floor once Deno stops getting fixes, but keeping it until then would mean adding Deno to CI and keeping code paths for it for one year, for a runtime with no committed future. So for Deno:
 
@@ -37,9 +40,9 @@ The ratified floor table:
 
 | Dimension | Floor | Enforcement |
 |---|---|---|
-| Node.js | `>=24` | `engines.node` on every publishable package |
+| Node.js | `^22.18.0 \|\| ^24.11.0 \|\| >=26.0.0` | documented; [prisma/orm#30669](https://github.com/prisma/orm/pull/30669) adds it as `engines.node` to every published package |
 | TypeScript | `>=5.9` | optional `peerDependencies.typescript` on every publishable package + source-of-truth constant + drift test |
-| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range`; signing and the migration commands refuse an older database; `postgres:15` CI service containers + `docker-compose.yaml` |
+| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range`; signing and the migration commands refuse an older database; `postgres:15` CI service containers (`postgis/postgis:15-3.5` in the Package Tests job) + `docker-compose.yaml` |
 | MySQL (server) | `8.4` | `MYSQL_MIN_SERVER_VERSION` exported by `@internal/target-mysql/server-version-range`; signing and the migration commands refuse an older database; `mysql:8.4` CI service container + `docker-compose.yaml` |
 | MariaDB (server) | `10.11` | `MARIADB_MIN_SERVER_VERSION` exported by `@internal/target-mariadb/server-version-range`; signing and the migration commands refuse an older database; `mariadb:10.11` CI service container + `docker-compose.yaml` |
 | SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; signing and the migration commands refuse an older SQLite library; the tests run the SQLite bundled with CI's Node |
@@ -63,11 +66,15 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 ## Why these specific floors
 
-**Node.js 24**: This is the current Active LTS line. Node 22 reached LTS in October 2024; Node 24 is the successor, released April 2025. `tsdown` infers the JS output target from `engines.node`, so the declaration is load-bearing, not advisory: packages with `>=20` would produce wider-compat output than the codebase actually requires or tests.
+**Node.js 22.18, 24.11 and 26**: The floor was 24, the Active LTS line when this policy was ratified. A product decision of 2026-10-09 widened it. A user meets the Prisma 8 tools one after another: `create-prisma`, the ORM packages, the `prisma` CLI and Composer. With one range, meeting one tool's requirement means meeting all of them, and the range the others already declare includes Node.js 22, which is a Long Term Support line. The three starting points:
+
+- 22.18 is the first Node.js 22 release that runs `.ts` files without a flag. Users run `node migration.ts` to emit a migration.
+- 24.11 is the first Long Term Support release of Node.js 24.
+- 26 or newer covers current and future releases.
 
 **TypeScript 5.9**: The latest GA release at the time this policy was ratified, and the version pinned in the workspace catalog. TypeScript peer declarations are optional because TypeScript is a dev-time tool — plain-JS consumers must not be forced to install it. The optional peer allows type-checking consumers to get type information without requiring it universally.
 
-**PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, so it is directly tied to what CI runs.
+**PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, and by the `postgis/postgis:15-3.5` container of the Package Tests job, so it is directly tied to what CI runs.
 
 **MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore the major version our integration tests run against, though not the same release: 8.0 itself is not run. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
 
@@ -83,7 +90,9 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 ### Node.js engines
 
-Every publishable package declares `"engines": { "node": ">=24" }`. This is enforced structurally: `tsdown` uses the `engines.node` field to set its output target, so a package that omits or understates this will produce different (and potentially unintended) JavaScript output.
+The published packages do not declare the range yet. Of those of release 8.0, only `@prisma/orm-better-auth` has an `engines.node`, and it still says `>=24`, so a package manager may warn about it on Node.js 22. [prisma/orm#30669](https://github.com/prisma/orm/pull/30669) puts the range on every published package and adds a lint that keeps it there.
+
+`tsdown` takes its output target from `engines.node`, and the packages in this repository say `>=24`. So the published JavaScript is built for Node.js 24. In October 2026 a build for Node.js 22.18 was identical, file by file. Nothing checks that it stays so until prisma/orm#30669 merges.
 
 ### TypeScript peer
 
@@ -124,7 +133,7 @@ MongoDB's constant, `MONGO_MIN_SERVER_VERSION`, is in its target's `src/core/ser
 
 1. Update the floor. On PostgreSQL, remove the versions below the new floor from `postgresVersions`, whose first entry is the constant. On MySQL, MariaDB and SQLite, change the constant. On MongoDB, change its constant.
 2. On a SQL target, make the capability table's first row the new floor. The test that pins the table then fails until its expected rows are updated too. A raised floor removes the rows below it and their exported lists, such as `postgres15`, which is a breaking change. When no row exists at the new floor, add one: raising MySQL from 8.4 to 9.4 replaces the row `'8.4'` with `'9.4'`, holding at least what `'8.4'` held, and the facade's `mysql8_4` with `mysql9_4`.
-3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
+3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` (for PostgreSQL, the `postgis/postgis` tag too, whose first part is the Postgres version) and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
 
 ---
 

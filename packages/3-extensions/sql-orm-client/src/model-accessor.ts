@@ -1,11 +1,10 @@
 import type { Contract } from '@internal/contract/types';
-import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression,
   BinaryExpr,
+  type ColumnRef,
   ExistsExpr,
   JoinAst,
   ProjectionItem,
@@ -14,54 +13,59 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
-  type Expression,
-  isExpression,
-  type ScopeField,
-} from '@internal/sql-relational-core/expression';
-import {
   codecRefForStorageColumn,
   createIndexReferences,
-  ExpressionImpl,
 } from '@internal/sql-relational-core/family-wiring';
-import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { plainAggregateExpr } from './aggregate-codecs';
 import { createCallbackTools } from './callback-tools';
+import { callerColumn, callerField } from './collection-column-mapping';
 import {
   addressedModel,
+  assertRelationInThisSpace,
   columnOfCallerField,
   columnOfContractField,
   type FieldColumn,
   getModelAndVariantFieldColumns,
-  getModelFieldColumns,
+  isFieldNullable,
   isToOneCardinality,
+  relationTargetName,
   resolveModelRelations,
   resolveModelTableName,
+  resolvePolymorphismInfo,
+  resolvePrimaryKeyColumns,
   resolveRelationTargetColumns,
   resolveVariantFieldColumns,
 } from './collection-contract';
 import { assertModelFieldNames } from './collection-runtime';
-import type { CollectionTables } from './collection-tables';
-import { codecTraits, hasTrait, resolveColumn } from './column-codec';
+import { type CollectionTables, requireVariantTable } from './collection-tables';
+import { hasTrait, resolveColumn } from './column-codec';
 import { and, conditionExpr, not } from './filters';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
+import { buildPrimaryKeyJoinOn } from './query-plan-source';
+import { createScalarFieldAccessor, type ScalarField } from './scalar-field';
 import { resolveTableForContract } from './storage-resolution';
 import type { AliasedTable, TableScope } from './table-scope';
-import {
-  COMPARISON_METHODS_META,
-  type ComparisonMethodFns,
-  type Condition,
-  type ModelAccessor,
-  type ModelCallbackTools,
-  type Orderable,
-  type OrderOptions,
-  type RelationFilterAccessor,
-  type VariantAwareModelAccessor,
+import type {
+  Condition,
+  ModelAccessor,
+  ModelCallbackTools,
+  Orderable,
+  OrderOptions,
+  RelationFilterAccessor,
+  VariantAwareModelAccessor,
 } from './types';
+import {
+  assertFilter,
+  assertReturnedCondition,
+  type CallPlace,
+  type RelationFilterMethod,
+} from './undefined-values';
+import { variantCondition } from './variant-condition';
 
 type ResolvedModelRelation = ReturnType<typeof resolveModelRelations>[string];
 type ResolvedModelRelationWithThrough = ResolvedModelRelation & {
@@ -99,6 +103,7 @@ export function createModelAccessor<
   modelName: ModelName,
   tables: CollectionTables,
   variantValue?: VariantValue,
+  place: CallPlace = {},
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   return createModelAccessorInScope(
     context,
@@ -108,35 +113,50 @@ export function createModelAccessor<
     tables.scope,
     tables.root,
     variantValue === undefined ? undefined : tables.variants.get(variantValue),
+    place,
   );
 }
 
 /**
- * The second argument of a `where` or `orderBy` callback on a collection of the model: the SQL query builder's functions, and the indexes of the model's table.
+ * The second argument of a `where` or `orderBy` callback on a collection of the model: the SQL query builder's functions, and the indexes of the model's table and, given a variant with its own table, of that table.
  */
 export function createModelCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string,
+  VariantValue extends string | undefined = undefined,
 >(
   context: ExecutionContext<TContract>,
+  namespaceId: NsId,
   modelName: ModelName,
-  tables: CollectionTables,
-): ModelCallbackTools<TContract, ModelName, NsId> {
-  return callbackToolsFor(context, modelName, tables.root);
+  { root, variants }: Pick<CollectionTables, 'root' | 'variants'>,
+  variantValue: VariantValue,
+  place: CallPlace = {},
+): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
+  const [, addressed] = addressedModel(context.contract, namespaceId, modelName, variantValue);
+  const ownTable = variantValue === undefined ? undefined : variants.get(variantValue);
+  return createCallbackTools<TContract, ModelName, NsId, VariantValue>(
+    context,
+    () => {
+      const indexes = indexReferencesOf(context, modelName, root);
+      return ownTable === undefined
+        ? indexes
+        : withOwnIndexes(indexes, indexReferencesOf(context, addressed, ownTable));
+    },
+    { ...place, model: addressed },
+  );
 }
 
-function callbackToolsFor<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string,
->(
-  context: ExecutionContext<TContract>,
-  modelName: ModelName,
-  aliasedTable: AliasedTable,
-): ModelCallbackTools<TContract, ModelName, NsId> {
-  return createCallbackTools<TContract, ModelName, NsId>(context, () =>
-    indexReferencesOf(context, modelName, aliasedTable),
+/** Joins two tables' indexes by name, `own` winning. It copies the getters unread, because reading an ambiguous name throws. */
+function withOwnIndexes(
+  indexes: Readonly<Record<string, IndexReference>>,
+  own: Readonly<Record<string, IndexReference>>,
+): Readonly<Record<string, IndexReference>> {
+  return Object.freeze(
+    Object.defineProperties(
+      {},
+      { ...Object.getOwnPropertyDescriptors(indexes), ...Object.getOwnPropertyDescriptors(own) },
+    ),
   );
 }
 
@@ -193,6 +213,7 @@ function createModelAccessorInScope<
   scope: TableScope,
   table: AliasedTable,
   variantTable: AliasedTable | undefined,
+  place: CallPlace = {},
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   const contract = context.contract;
   const fieldColumns = getModelAndVariantFieldColumns(
@@ -244,26 +265,32 @@ function createModelAccessorInScope<
         if (variantCoordinates && Object.hasOwn(variantCoordinates.relations, prop)) {
           const variantRelation = variantCoordinates.relations[prop];
           if (variantRelation) {
+            assertRelationInThisSpace(variantCoordinates.name, prop, variantRelation);
             return createRelationFilterAccessor(
               context,
               variantCoordinates.namespaceId,
               variantCoordinates.name,
               scope,
               variantFieldTable,
+              prop,
               variantRelation,
+              place,
             );
           }
         }
 
         const relation = Object.hasOwn(modelRelations, prop) ? modelRelations[prop] : undefined;
         if (relation) {
+          assertRelationInThisSpace(modelName, prop, relation);
           return createRelationFilterAccessor(
             context,
             namespaceId,
             modelName,
             scope,
             table,
+            prop,
             relation,
+            place,
           );
         }
 
@@ -289,8 +316,6 @@ function createModelAccessorInScope<
             `Field "${modelName}.${prop}" maps column "${columnName}", which table "${fieldStorage.tableName}" does not have`,
           );
         }
-        const traits = codecTraits(context, column.codecId);
-        const operations = context.queryOperations.byCodecId.get(column.codecId) ?? new Map();
         const codec = codecRefForStorageColumn(
           contract.storage,
           fieldStorage.namespaceId,
@@ -298,14 +323,12 @@ function createModelAccessorInScope<
           columnName,
         );
         return createScalarFieldAccessor(
-          fieldTable,
-          columnName,
+          fieldTable.column(columnName),
           column.codecId,
-          column.nullable,
+          isFieldNullable(contract, addressedNamespaceId, addressed, prop, column),
           codec,
-          traits,
-          operations,
           context,
+          { ...place, model: addressed, field: prop },
         );
       },
     },
@@ -314,129 +337,6 @@ function createModelAccessorInScope<
     VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
     'model accessor proxy resolves declared model fields and the selected variant fields dynamically'
   >(accessor);
-}
-
-type FieldConditionMethods = Partial<ComparisonMethodFns<unknown, never, never, string, boolean>>;
-
-function isNullableOperand(operand: unknown): boolean {
-  return operand === null || (isExpression(operand) && operand.returnType.nullable);
-}
-
-type ConditionNullability = (fieldNullable: boolean, operand: unknown) => boolean;
-
-const comparisonNullable: ConditionNullability = (fieldNullable, operand) =>
-  fieldNullable || isNullableOperand(operand);
-
-const equalityNullable: ConditionNullability = (fieldNullable, operand) =>
-  operand !== null && comparisonNullable(fieldNullable, operand);
-
-const membershipNullable: ConditionNullability = (fieldNullable) => fieldNullable;
-
-const conditionNullability: Readonly<Record<string, ConditionNullability>> = {
-  eq: equalityNullable,
-  neq: equalityNullable,
-  gt: comparisonNullable,
-  lt: comparisonNullable,
-  gte: comparisonNullable,
-  lte: comparisonNullable,
-  like: comparisonNullable,
-  in: membershipNullable,
-  notIn: membershipNullable,
-  isNull: () => false,
-  isNotNull: () => false,
-};
-
-function conditionMethod(
-  method: (...args: never[]) => unknown,
-  nullability: ConditionNullability,
-  fieldNullable: boolean,
-  context: ExecutionContext,
-) {
-  const build = blindCast<
-    (...args: unknown[]) => AnyExpression,
-    'each comparison factory takes the operands its method type names and returns a predicate node'
-  >(method);
-  return (...args: unknown[]) =>
-    new ExpressionImpl(build(...args), {
-      codecId: booleanCodecIdOf(context),
-      nullable: nullability(fieldNullable, args[0]),
-    });
-}
-
-function createScalarFieldAccessor(
-  table: AliasedTable,
-  columnName: string,
-  codecId: string,
-  nullable: boolean,
-  codec: CodecRef | undefined,
-  traits: readonly string[],
-  operations: ReadonlyMap<string, SqlOperationEntry>,
-  context: ExecutionContext,
-): FieldConditionMethods {
-  const column = table.column(columnName);
-  const comparisonEntries: Array<[string, unknown]> = [];
-  for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
-    if (meta.traits.some((t) => !traits.includes(t))) continue;
-    const method = meta.create(column, codec);
-    const nullability = conditionNullability[name];
-    comparisonEntries.push([
-      name,
-      nullability === undefined ? method : conditionMethod(method, nullability, nullable, context),
-    ]);
-  }
-
-  const accessor = blindCast<
-    Expression<ScopeField> & Record<string, unknown>,
-    'scalar field accessor combines the expression protocol with generated comparison methods'
-  >({
-    returnType: { codecId, nullable, codec },
-    buildAst: () => column,
-    ...Object.fromEntries(comparisonEntries),
-  });
-
-  for (const [name, entry] of operations) {
-    accessor[name] = createExtensionMethodFactory(accessor, entry, context);
-  }
-
-  return blindCast<
-    FieldConditionMethods,
-    'scalar field accessor exposes comparison methods dynamically by codec traits'
-  >(accessor);
-}
-
-function createExtensionMethodFactory(
-  selfExpr: Expression<ScopeField>,
-  entry: SqlOperationEntry,
-  context: ExecutionContext,
-): (...args: unknown[]) => unknown {
-  return (...args: unknown[]) => {
-    // `entry.impl` is typed `(...args: never[]) => QueryOperationReturn` —
-    // `never[]` args block direct invocation with unknown values, and the
-    // declared return omits `buildAst` (sql-contract intentionally doesn't
-    // depend on relational-core). Cast here to the practical shape: authors
-    // always return Expression<ScopeField> via `buildOperation`.
-    const impl = blindCast<
-      (self: unknown, ...args: unknown[]) => Expression<ScopeField>,
-      'registered SQL operation implementations return relational-core expressions at runtime'
-    >(entry.impl);
-    const result = impl(selfExpr, ...args);
-    const returnCodecId = result.returnType.codecId;
-    const returnTraits = codecTraits(context, returnCodecId);
-    const isPredicate = returnTraits.includes('boolean');
-
-    if (isPredicate) {
-      return result.buildAst();
-    }
-
-    const resultAst = result.buildAst();
-    const returnCodec: CodecRef = { codecId: returnCodecId };
-    const methods: Record<string, unknown> = {};
-    for (const [resultMethodName, meta] of Object.entries(COMPARISON_METHODS_META)) {
-      if (meta.traits.some((t) => !returnTraits.includes(t))) continue;
-      methods[resultMethodName] = meta.create(resultAst, returnCodec);
-    }
-    return methods;
-  };
 }
 
 type RelationAccessor<TContract extends Contract<SqlStorage>> = RelationFilterAccessor<
@@ -461,29 +361,51 @@ function createRelationFilterAccessor<
   parentModelName: ParentModelName,
   scope: TableScope,
   parentTable: AliasedTable,
+  relationName: string,
   relation: ResolvedModelRelation,
+  outer: CallPlace,
 ): RelationAccessor<TContract> {
-  const relatedTableName = resolveModelTableName(
-    context.contract,
-    relation.toNamespace,
-    relation.to,
-  );
+  const placeOf = (
+    method: RelationFilterMethod,
+  ): CallPlace & { readonly method: RelationFilterMethod } => ({
+    method,
+    oneRow: outer.oneRow,
+    nestedWrite: outer.nestedWrite,
+    relation: relationName,
+    relationPath: [...(outer.relationPath ?? []), { relation: relationName, method }],
+  });
+  const targetName = relationTargetName(context.contract, relation);
   const correlate = () =>
-    correlateRelatedRows(
+    correlateRelatedRows(context, parentNamespaceId, parentModelName, scope, parentTable, relation);
+
+  const predicateOf = (
+    method: RelationFilterMethod,
+    args: readonly unknown[],
+  ): RelationPredicateInput<TContract, string, string> | undefined => {
+    const [predicate] = args;
+    if (args.length > 0 && typeof predicate !== 'function') {
+      assertFilter(predicate, { ...placeOf(method), model: targetName, method });
+    }
+    return blindCast<
+      RelationPredicateInput<TContract, string, string> | undefined,
+      'an argument that was passed is a function or a filter object'
+    >(predicate);
+  };
+  const exists = (mode: RelationFilterMode, args: readonly unknown[]) =>
+    buildExistsExpr(
       context,
-      parentNamespaceId,
-      parentModelName,
-      scope,
-      parentTable,
-      relatedTableName,
       relation,
+      scope,
+      correlate(),
+      mode,
+      predicateOf(mode, args),
+      placeOf(mode),
     );
 
   const filters: RelationFilterAccessor<TContract, string, string> = {
-    some: (predicate) => buildExistsExpr(context, relation, scope, correlate(), 'some', predicate),
-    every: (predicate) =>
-      buildExistsExpr(context, relation, scope, correlate(), 'every', predicate),
-    none: (predicate) => buildExistsExpr(context, relation, scope, correlate(), 'none', predicate),
+    some: (...args: readonly unknown[]) => exists('some', args),
+    every: (...args) => exists('every', args),
+    none: (...args: readonly unknown[]) => exists('none', args),
   };
 
   if (isToOneCardinality(relation.cardinality)) {
@@ -495,23 +417,30 @@ function createRelationFilterAccessor<
         if (
           isProbedByRuntime(prop) &&
           !Object.hasOwn(
-            getModelFieldColumns(context.contract, relation.toNamespace, relation.to),
+            getModelAndVariantFieldColumns(
+              context.contract,
+              relation.toNamespace,
+              relation.to,
+              relation.toVariantValue,
+            ),
             prop,
           )
         ) {
           return probedValue(target, prop);
         }
-        return relatedOrderableField(context, relation, relatedTableName, correlate, prop);
+        return relatedOrderableField(context, relation, correlate, prop);
       },
     });
   }
 
   return {
     ...filters,
-    count: (predicate: RelationPredicateInput<TContract, string, string> | undefined) =>
-      createOrderable(() =>
-        buildRelationCountExpr(context, relation, scope, correlate(), predicate),
-      ),
+    count: (...args: readonly unknown[]) => {
+      const predicate = predicateOf('count', args);
+      return createOrderable(() =>
+        buildRelationCountExpr(context, relation, scope, correlate(), predicate, placeOf('count')),
+      );
+    },
   };
 }
 
@@ -536,29 +465,20 @@ function createOrderable(buildExpr: () => AnyExpression): Orderable {
 function relatedOrderableField<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
   relation: ResolvedModelRelation,
-  relatedTableName: string,
   correlate: () => CorrelatedRelatedRows,
   fieldName: string,
 ): Orderable | undefined {
-  const columnName = columnOfCallerField(
-    context.contract,
-    relation.toNamespace,
-    getModelFieldColumns(context.contract, relation.toNamespace, relation.to),
-    relation.to,
-    fieldName,
-  );
-  const column = resolveColumn(
-    context.contract,
-    relation.toNamespace,
-    relatedTableName,
-    columnName,
-  );
+  const { contract } = context;
+  const { to, toNamespace, toVariantValue } = relation;
+  const field = callerField(contract, toNamespace, to, toVariantValue, fieldName);
+  const column = resolveColumn(contract, field.namespaceId, field.table, field.column);
   if (!column || !hasTrait(context, column.codecId, 'order')) return undefined;
   return createOrderable(() => {
     const rows = correlate();
+    const child = callerColumn(contract, toNamespace, to, rows.tables, toVariantValue, fieldName);
     return SubqueryExpr.of(
       rows.source
-        .withProjection([ProjectionItem.of(columnName, rows.child.column(columnName))])
+        .withProjection([ProjectionItem.of(child.column, child.table.column(child.column))])
         .withWhere(rows.correlation),
     );
   });
@@ -570,15 +490,9 @@ function buildRelationCountExpr<TContract extends Contract<SqlStorage>>(
   scope: TableScope,
   rows: CorrelatedRelatedRows,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  place: CallPlace & { readonly method: RelationFilterMethod },
 ): AnyExpression {
-  const childWhere = toRelationWhereExpr(
-    context,
-    relation.toNamespace,
-    relation.to,
-    predicate,
-    scope,
-    rows.child,
-  );
+  const childWhere = toRelationWhereExpr(context, relation, predicate, place, scope, rows.tables);
   return SubqueryExpr.of(
     rows.source
       .withProjection([ProjectionItem.of('count', plainAggregateExpr('count', undefined))])
@@ -587,10 +501,38 @@ function buildRelationCountExpr<TContract extends Contract<SqlStorage>>(
 }
 
 interface CorrelatedRelatedRows {
-  readonly child: AliasedTable;
+  readonly tables: RelatedTables;
   readonly source: SelectAst;
+  /** The condition that a row is related to the parent row and, for a relation to a variant, is a row of the variant. */
   readonly correlation: AnyExpression;
-  readonly keyColumn: string;
+  readonly key: ColumnRef;
+}
+
+type RelatedTables = Pick<CollectionTables, 'root' | 'variants'>;
+
+/** The tables of a relation's target that its rows are read from: the root table and, for a relation to a variant with its own table, that table, joined to the root. */
+function relatedTablesOf(
+  contract: Contract<SqlStorage>,
+  scope: TableScope,
+  { to, toNamespace, toVariantValue }: ResolvedModelRelation,
+): { readonly tables: RelatedTables; readonly joins: readonly JoinAst[] } {
+  const root = scope.aliasTable({
+    namespaceId: toNamespace,
+    tableName: resolveModelTableName(contract, toNamespace, to),
+  });
+  const variant =
+    toVariantValue === undefined
+      ? undefined
+      : resolvePolymorphismInfo(contract, toNamespace, to)?.variants.get(toVariantValue);
+  if (variant?.strategy !== 'mti') {
+    return { tables: { root, variants: new Map() }, joins: [] };
+  }
+  const own = scope.aliasTable({ namespaceId: variant.namespaceId, tableName: variant.table });
+  const key = resolvePrimaryKeyColumns(contract, toNamespace, root.storage.tableName);
+  return {
+    tables: { root, variants: new Map([[variant.value, own]]) },
+    joins: [JoinAst.inner(own.tableSource(contract), buildPrimaryKeyJoinOn(root, own, key))],
+  };
 }
 
 function correlateRelatedRows<TContract extends Contract<SqlStorage>>(
@@ -599,13 +541,26 @@ function correlateRelatedRows<TContract extends Contract<SqlStorage>>(
   parentModelName: string,
   scope: TableScope,
   parentTable: AliasedTable,
-  relatedTableName: string,
   relation: ResolvedModelRelation,
 ): CorrelatedRelatedRows {
-  const child = scope.aliasTable({
-    namespaceId: relation.toNamespace,
-    tableName: relatedTableName,
-  });
+  const { contract } = context;
+  const { tables, joins } = relatedTablesOf(contract, scope, relation);
+  const target = resolveRelationTargetColumns(contract, relation);
+  const child =
+    target.ownTableOf === undefined ? tables.root : requireVariantTable(tables, target.ownTableOf);
+  const ofTarget = (related: AnyExpression) =>
+    relation.toVariantValue === undefined
+      ? related
+      : and(
+          related,
+          variantCondition(
+            contract,
+            relation.toNamespace,
+            relation.to,
+            tables.root,
+            relation.toVariantValue,
+          ),
+        );
 
   if (hasThrough(relation)) {
     const { through } = relation;
@@ -623,35 +578,33 @@ function correlateRelatedRows<TContract extends Contract<SqlStorage>>(
       columnOfContractField(context.contract, parentNamespaceId, parentModelName, field),
     );
     return {
-      child,
-      source: SelectAst.from(child.tableSource(context.contract)).withJoins([
-        JoinAst.inner(junction.tableSource(context.contract), junctionJoinOn),
+      tables,
+      source: SelectAst.from(tables.root.tableSource(contract)).withJoins([
+        ...joins,
+        JoinAst.inner(junction.tableSource(contract), junctionJoinOn),
       ]),
-      correlation: buildPairedColumnExprs(
-        junction,
-        through.parentColumns,
-        parentTable,
-        parentLocalColumns,
+      correlation: ofTarget(
+        buildPairedColumnExprs(junction, through.parentColumns, parentTable, parentLocalColumns),
       ),
-      keyColumn: firstJoinColumn(through.targetColumns, 'targetColumns'),
+      key: child.column(firstJoinColumn(through.targetColumns, 'targetColumns')),
     };
   }
 
+  const source = SelectAst.from(tables.root.tableSource(contract));
   return {
-    child,
-    source: SelectAst.from(child.tableSource(context.contract)),
-    correlation: buildJoinWhere(
-      context.contract,
-      parentNamespaceId,
-      parentModelName,
-      parentTable,
-      child,
-      relation,
+    tables,
+    source: joins.length === 0 ? source : source.withJoins([...joins]),
+    correlation: ofTarget(
+      buildPairedColumnExprs(
+        child,
+        target.columns,
+        parentTable,
+        relation.on.localFields.map((field) =>
+          columnOfContractField(contract, parentNamespaceId, parentModelName, field),
+        ),
+      ),
     ),
-    keyColumn: firstJoinColumn(
-      resolveRelationTargetColumns(context.contract, relation),
-      'targetFields',
-    ),
+    key: child.column(firstJoinColumn(target.columns, 'targetFields')),
   };
 }
 
@@ -662,15 +615,9 @@ function buildExistsExpr<TContract extends Contract<SqlStorage>>(
   rows: CorrelatedRelatedRows,
   mode: RelationFilterMode,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  place: CallPlace & { readonly method: RelationFilterMethod },
 ): AnyExpression {
-  const childWhere = toRelationWhereExpr(
-    context,
-    relation.toNamespace,
-    relation.to,
-    predicate,
-    scope,
-    rows.child,
-  );
+  const childWhere = toRelationWhereExpr(context, relation, predicate, place, scope, rows.tables);
 
   const filterPlan = planRelationFilterMode(rows.correlation, childWhere, mode);
   if (filterPlan.kind === 'constantTrue') {
@@ -678,7 +625,7 @@ function buildExistsExpr<TContract extends Contract<SqlStorage>>(
   }
 
   const subquery = rows.source
-    .withProjection([ProjectionItem.of('_exists', rows.child.column(rows.keyColumn))])
+    .withProjection([ProjectionItem.of('_exists', rows.key)])
     .withWhere(filterPlan.where);
 
   return filterPlan.notExists ? ExistsExpr.notExists(subquery) : ExistsExpr.exists(subquery);
@@ -750,41 +697,45 @@ function buildPairedColumnExprs(
 
 function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
-  relatedNamespaceId: string,
-  relatedModelName: string,
+  relation: ResolvedModelRelation,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  place: CallPlace & { readonly method: RelationFilterMethod },
   scope: TableScope,
-  table: AliasedTable,
+  { root, variants }: RelatedTables,
 ): AnyExpression | undefined {
   if (!predicate) {
     return undefined;
   }
+  const { to, toNamespace, toVariantValue } = relation;
+  const relatedModelName = relationTargetName(context.contract, relation);
 
   // Both callback and shorthand paths use the trait-gated accessor.
   const accessor = createModelAccessorInScope(
     context,
-    relatedNamespaceId,
-    relatedModelName,
-    undefined,
+    toNamespace,
+    to,
+    toVariantValue,
     scope,
-    table,
-    undefined,
+    root,
+    toVariantValue === undefined ? undefined : variants.get(toVariantValue),
+    place,
   );
 
   if (typeof predicate === 'function') {
-    return conditionExpr(predicate(accessor, callbackToolsFor(context, relatedModelName, table)));
+    const condition = predicate(
+      accessor,
+      createModelCallbackTools(context, toNamespace, to, { root, variants }, toVariantValue, place),
+    );
+    assertReturnedCondition(condition, { ...place, model: relatedModelName });
+    return conditionExpr(condition);
   }
 
   // Shorthand object — skip fields without eq
-  assertModelFieldNames(context.contract, relatedNamespaceId, relatedModelName, predicate);
+  assertModelFieldNames(context.contract, toNamespace, to, predicate, toVariantValue);
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(predicate)) {
-    if (value === undefined) {
-      continue;
-    }
-
     const fieldAccessors = blindCast<
-      Record<string, FieldConditionMethods>,
+      Record<string, ScalarField>,
       'relation shorthand fields are read from the dynamic model accessor proxy'
     >(accessor);
     const fieldAccessor = fieldAccessors[fieldName];
@@ -819,55 +770,4 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   }
 
   return exprs.length === 1 ? exprs[0] : and(...exprs);
-}
-
-function buildJoinWhere<TContract extends Contract<SqlStorage>>(
-  contract: TContract,
-  parentNamespaceId: string,
-  parentModelName: string,
-  parentTable: AliasedTable,
-  relatedTable: AliasedTable,
-  relation: ResolvedModelRelation,
-): AnyExpression {
-  const localFields = relation.on?.localFields ?? [];
-  const targetFields = relation.on?.targetFields ?? [];
-
-  const joinExprs: AnyExpression[] = [];
-  const count = Math.min(localFields.length, targetFields.length);
-
-  for (let i = 0; i < count; i++) {
-    const localField = localFields[i];
-    const targetField = targetFields[i];
-    if (!localField || !targetField) {
-      continue;
-    }
-
-    const localColumn = columnOfContractField(
-      contract,
-      parentNamespaceId,
-      parentModelName,
-      localField,
-    );
-    const targetColumn = columnOfContractField(
-      contract,
-      relation.toNamespace,
-      relation.to,
-      targetField,
-    );
-
-    joinExprs.push(
-      BinaryExpr.eq(relatedTable.column(targetColumn), parentTable.column(localColumn)),
-    );
-  }
-
-  if (joinExprs.length === 0) {
-    throw new InvariantError('Relation metadata is missing join columns');
-  }
-
-  const firstExpr = joinExprs[0];
-  if (joinExprs.length === 1 && firstExpr !== undefined) {
-    return firstExpr;
-  }
-
-  return and(...joinExprs);
 }

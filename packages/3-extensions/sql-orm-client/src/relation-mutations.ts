@@ -3,6 +3,9 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
+  addressedModel,
+  addressedName,
+  assertRelationInThisSpace,
   type ResolvedRelation,
   type ResolvedThrough,
   resolveModelRelations,
@@ -34,12 +37,15 @@ export interface ParsedRelationMutation {
 export interface ParsedMutationInput {
   readonly scalarData: Record<string, unknown>;
   readonly relationMutations: readonly ParsedRelationMutation[];
+  /** The mutations of the own relations of the variant the input is for, whose keys are on the variant's own table when it has one. */
+  readonly variantRelationMutations: readonly ParsedRelationMutation[];
 }
 
 export type RelatedCollection = (
   relation: ResolvedRelation,
 ) => RelationCollection<Contract<SqlStorage>, string>;
 
+/** Splits a create or update input for the model, or for its variant `variantValue`, into the values of its fields and the mutations of its relations. */
 export function parseMutationInput(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -48,7 +54,42 @@ export function parseMutationInput(
     | MutationCreateInput<Contract<SqlStorage>, string>
     | MutationUpdateInput<Contract<SqlStorage>, string>,
   relatedCollection: RelatedCollection,
+  variantValue?: string | undefined,
 ): ParsedMutationInput {
+  const messageName = addressedName(contract, namespaceId, modelName, variantValue);
+  const ofModel = parseModelInput(
+    contract,
+    namespaceId,
+    modelName,
+    messageName,
+    input,
+    relatedCollection,
+  );
+  if (variantValue === undefined) {
+    return { ...ofModel, variantRelationMutations: [] };
+  }
+  const ofVariant = parseModelInput(
+    contract,
+    ...addressedModel(contract, namespaceId, modelName, variantValue),
+    messageName,
+    ofModel.scalarData,
+    relatedCollection,
+  );
+  return {
+    scalarData: ofVariant.scalarData,
+    relationMutations: ofModel.relationMutations,
+    variantRelationMutations: ofVariant.relationMutations,
+  };
+}
+
+function parseModelInput(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  messageName: string,
+  input: Readonly<Record<string, unknown>>,
+  relatedCollection: RelatedCollection,
+): Pick<ParsedMutationInput, 'scalarData' | 'relationMutations'> {
   const scalarData: Record<string, unknown> = {};
   const relations = resolveModelRelations(contract, namespaceId, modelName);
 
@@ -63,12 +104,13 @@ export function parseMutationInput(
     if (value === undefined) {
       continue;
     }
+    assertRelationInThisSpace(messageName, fieldName, relation);
 
     if (!isRelationMutationCallback(value)) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `Relation field "${fieldName}" on model "${modelName}" expects a mutator callback`,
-        { meta: { relation: fieldName, model: modelName, problem: 'missing-callback' } },
+        `Relation field "${fieldName}" on model "${messageName}" expects a mutator callback`,
+        { meta: { relation: fieldName, model: messageName, problem: 'missing-callback' } },
       );
     }
 
@@ -79,7 +121,7 @@ export function parseMutationInput(
     const mutations = elements.map((element, index) => {
       const at = Array.isArray(result) ? index : undefined;
       if (Array.isArray(element) || !isRelationMutationDescriptor(element)) {
-        throw invalidRelationField(fieldName, modelName, Array.isArray(element), at);
+        throw invalidRelationField(fieldName, messageName, Array.isArray(element), at);
       }
       return element;
     });
@@ -89,11 +131,11 @@ export function parseMutationInput(
     ) {
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `Relation "${fieldName}" on model "${modelName}" is a to-one relation and takes one operation, not ${mutations.length}`,
+        `Relation "${fieldName}" on model "${messageName}" is a to-one relation and takes one operation, not ${mutations.length}`,
         {
           meta: {
             relation: fieldName,
-            model: modelName,
+            model: messageName,
             reason: 'to-one-relation',
             operations: mutations.length,
           },

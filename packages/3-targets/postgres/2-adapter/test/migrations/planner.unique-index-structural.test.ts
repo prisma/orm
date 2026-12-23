@@ -165,7 +165,9 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
 
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') throw new Error('expected planner failure');
-    expect(result.conflicts).toEqual([expect.objectContaining({ kind: 'indexIncompatible' })]);
+    expect(result.conflicts).toEqual([
+      expect.objectContaining({ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED' }),
+    ]);
   });
 
   it('contract @@index against a live unique constraint creates the index and suppresses the constraint drop', async () => {

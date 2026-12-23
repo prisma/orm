@@ -61,18 +61,12 @@ async function runHuman(
   };
 }
 
-function planningFailed(conflict: { kind: string; summary: string; why: string }) {
+function nothingToCreate(why: string) {
   return {
     exitCode: 2,
     envelope: {
       ok: false,
-      error: {
-        code: 'MIGRATION.PLANNING_FAILED',
-        summary: 'Migration planning failed',
-        why: conflict.summary,
-        nextActions: [{ kind: 'user-choice', label: conflict.why }],
-        meta: { conflicts: [conflict] },
-      },
+      error: { code: 'MIGRATION.NOTHING_TO_CREATE', summary: NOTHING_TO_CREATE, why },
     },
   };
 }
@@ -350,11 +344,9 @@ describe('migration plan when the planner produces no operations', () => {
       const scaffold = await run(project, ['migration', 'new']);
 
       expect(plan).toMatchObject(
-        planningFailed({
-          kind: 'nothingToCreate',
-          summary: NOTHING_TO_CREATE,
-          why: 'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
-        }),
+        nothingToCreate(
+          'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
+        ),
       );
       expect({ exitCode: scaffold.exitCode, migrations: await migrationsOf(project) }).toEqual({
         exitCode: 0,
@@ -367,11 +359,9 @@ describe('migration plan when the planner produces no operations', () => {
       await seedOtherContract(project);
 
       expect(await run(project, ['migration', 'plan', '--to', 'target'])).toMatchObject(
-        planningFailed({
-          kind: 'nothingToCreate',
-          summary: NOTHING_TO_CREATE,
-          why: '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
-        }),
+        nothingToCreate(
+          '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
+        ),
       );
     });
   });

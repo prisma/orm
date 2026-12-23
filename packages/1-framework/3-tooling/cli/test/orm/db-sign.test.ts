@@ -249,6 +249,31 @@ describe('db sign', () => {
       expect(notSignedErrorOf(run).meta).toMatchObject({ advancedRefs: [] });
     });
 
+    it('says in --json that Prisma brought its own records up to date before signing nothing', async () => {
+      const dir = await projectDir();
+      mocks.dbSign.mockImplementation(
+        async (options: {
+          onPrismaContractSpaceApplied?: (applied: {
+            outcome: 'applied';
+            operationsExecuted: number;
+          }) => void;
+        }) => {
+          options.onPrismaContractSpaceApplied?.({ outcome: 'applied', operationsExecuted: 1 });
+          return ok({
+            changePolicy: ['migrate', 'reconcile'],
+            spaces: [failedSpace('app', HASH_A)],
+          });
+        },
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { meta: { prismaContractSpaceApplied: true } },
+      });
+    });
+
     it('carries one error diagnostic per failed space', async () => {
       const dir = await projectDir();
       appFailsExtensionSigns();

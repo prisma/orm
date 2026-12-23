@@ -391,6 +391,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', HASH_ORPHAN);
+      expect(result.failure.meta).toEqual({ storageHash: HASH_ORPHAN });
     }
   });
 
@@ -420,7 +421,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
           why: 'Ref "db" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'db' },
+          meta: { ref: { name: 'db' } },
         }),
       ),
     );
@@ -429,6 +430,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
+      expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
       expect(result.failure.fix).toContain('ref set db');
     }
   });
@@ -454,7 +456,7 @@ describe('resolveFromForPlan', () => {
           new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
             why: 'Ref "db" has no pointer file.',
             fix: 'Create the ref.',
-            meta: { refName: 'db' },
+            meta: { ref: { name: 'db' } },
           }),
         ),
       );
@@ -513,7 +515,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "staging" is not resolvable`, {
           why: 'Ref "staging" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'staging' },
+          meta: { ref: { name: 'staging' } },
         }),
       ),
     );
@@ -522,6 +524,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'advance-ref staging');
+      expect(result.failure.meta).toEqual({ ref: { name: 'staging' } });
     }
   });
 

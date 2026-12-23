@@ -10,7 +10,7 @@ import {
   tsObjectSource,
 } from '@internal/ts-render';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
 import { configModule } from './module-base';
 
 /** A call of `callee` with arguments that are already source, on one line when it fits and one argument per line when it does not. */
@@ -22,7 +22,7 @@ function callSource(callee: string, args: readonly string[]): string {
 
 /** A Prisma 7 schema's entry: `prisma7Schema` with the path and the capabilities it requires. */
 export class Prisma7SchemaContractEntry extends TsExpression {
-  readonly #required = new RequiredCapabilitiesList(configModule, defaultRequiredCapabilityLists);
+  readonly #required = new RequiredCapabilitiesList(configModule, requiredCapabilityLists);
 
   constructor(private readonly path: string) {
     super();
@@ -48,5 +48,24 @@ export class Prisma7SchemaContractEntry extends TsExpression {
       throw new InvariantError(`${configModule} exports a prisma7Schema that is not a function.`);
     }
     return prisma7Schema(this.path, { requiredCapabilities: this.#required.valueIn(exports) });
+  }
+}
+
+/** A contract's entry: its path, since the contract lists its required capabilities in its own source, `defineContract` or the Prisma schema's `capabilities` block. */
+export class ContractPathEntry extends TsExpression {
+  constructor(private readonly path: string) {
+    super();
+  }
+
+  renderTypeScript(): string {
+    return jsonToTsSource(this.path);
+  }
+
+  importRequirements(): readonly ImportRequirement[] {
+    return [];
+  }
+
+  contractValue(): unknown {
+    return this.path;
   }
 }

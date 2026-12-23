@@ -42,7 +42,19 @@ export function hasSchemaView<TFamilyId extends string, TSchemaIR>(
  * opaque introspected schema IR. Consumed by `prisma contract infer`.
  */
 export interface PslContractInferCapable<TSchemaIR = unknown> {
-  inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>;
+  inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>;
+}
+
+/** A named list of capability keys the configured contract source supplies, which a `capabilities` block includes as `+<name>`. */
+export interface SuppliedCapabilityList {
+  readonly name: string;
+  readonly keys: readonly string[];
+}
+
+/** What `contract infer` passes from the config to the inference. */
+export interface PslContractInferOptions {
+  /** The lists the configured contract source supplies. The inferred document's `capabilities` block includes those that name what the database and its connection provide. */
+  readonly capabilityMixins?: readonly SuppliedCapabilityList[];
 }
 
 export function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(
@@ -130,7 +142,9 @@ export function hasOperationPreview<TFamilyId extends string, TSchemaIR>(
  * - `auxiliary`: a secondary part of an entity (an index, a default, a key).
  * - `structural`: a cross-cutting object (an access policy, a tree root) that
  *   is the owning space's own concern, never a sibling's unclaimed entity —
- *   its extras fail verify in both modes.
+ *   its extras that reach the verdict fail verify in both modes. A target may
+ *   leave out of its diff an extra that belongs to an undeclared entity, so it
+ *   is reported only through that entity.
  */
 export type DiffSubjectGranularity = 'namespace' | 'entity' | 'field' | 'auxiliary' | 'structural';
 

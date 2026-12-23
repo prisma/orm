@@ -1,9 +1,7 @@
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { describe, expect, it } from 'vitest';
-import {
-  databaseCapabilitiesNotProvidedByVersion,
-  parseDatabaseVersion,
-} from '../src/core/diff/database-capabilities-not-provided';
+import { parseDatabaseVersion } from '../src/core/capabilities-by-version';
+import { databaseCapabilitiesNotProvidedByVersion } from '../src/core/diff/database-capabilities-not-provided';
 
 const table = {
   '8.4': ['db.defaultInInsert'],

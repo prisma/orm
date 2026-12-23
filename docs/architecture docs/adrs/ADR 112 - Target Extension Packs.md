@@ -25,7 +25,7 @@ Introduce Target Extension Packs as versioned, installable modules that declare 
   - TS helpers for TS-first authoring
   - Optional adapter hints and lowerer fragments where relevant
   - Codecs for result decoding if the pack introduces new logical types
-  - Optional lint rules or advisors scoped to its features
+  - Optional advisors scoped to its features
 
 ### What a Pack is not
 
@@ -107,16 +107,6 @@ export interface CodecsSPI {
 }
 ```
 
-### Lint SPI (optional)
-
-- Contributes rules keyed under a namespaced ID like `pgvector/index-uses-ivfflat`
-
-```typescript
-export interface LintSPI {
-  rules: Record<string, LintRuleFactory>
-}
-```
-
 ## Lifecycle and Wiring
 
 ### Authoring
@@ -149,7 +139,7 @@ Error codes this record proposed, to be mapped via ADR 027 and ADR 068; none exi
 
 - Packs must be side-effect free at import
 - No network or filesystem access during contract emission, canonicalization, or runtime registration
-- Codecs and lint logic must be pure and deterministic
+- Codecs must be pure and deterministic
 - For hosted services, packs are not executed unless explicitly allowed via a separate, signed bundle pathway that is outside this ADR
 
 ## Performance
@@ -165,7 +155,6 @@ The Conformance Kit (ADR 026) will include pack tests:
 - Schema validation fixtures
 - Canonicalization golden files
 - Optional codec round-trip tests
-- Optional lint rule behavior tests
 - Packs may self-certify as L0/L1/L2 depending on which SPIs they implement
 
 ## Backward and forward compatibility

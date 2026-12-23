@@ -38,6 +38,7 @@ export {
   model,
   now,
   rel,
+  sort,
   sql,
   unbound,
 } from '@internal/sql-contract-ts/contract-builder';
@@ -65,6 +66,7 @@ export type {
   FullTextIndexReference,
   FullTextMatchesOptions,
   FullTextRankOptions,
+  QueryOperationTypes,
   TsqueryArgument,
 } from '@internal/target-postgres/operation-types';
 export type { BigNumber } from '@internal/type-implementations/big-number';

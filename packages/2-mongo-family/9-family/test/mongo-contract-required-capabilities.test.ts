@@ -20,27 +20,25 @@ const {
 const writtenByEarlierRelease = expect.objectContaining({
   code: 'CONTRACT.VALIDATION_FAILED',
   message:
-    'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED',
+    'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.VALIDATION_FAILED',
 });
 
 describe('the required capabilities of a stored MongoDB contract', () => {
-  it('are read from requiredCapabilities as a list, in a file of either format version', () => {
-    for (const version of [{ formatVersion: 1 }, { schemaVersion: '1' }]) {
-      expect(
-        serializer.deserializeContract({
-          ...withoutRequiredCapabilities,
-          ...version,
-          requiredCapabilities: ['db.transactions'],
-        }).requiredCapabilities,
-      ).toEqual(['db.transactions']);
-    }
+  it('are read from requiredCapabilities as a list', () => {
+    expect(
+      serializer.deserializeContract({
+        ...withoutRequiredCapabilities,
+        formatVersion: 1,
+        requiredCapabilities: ['db.transactions'],
+      }).requiredCapabilities,
+    ).toEqual(['db.transactions']);
   });
 
   it('are refused, with what to run, when the file stores them as capabilities', () => {
     expect(() =>
       serializer.deserializeContract({
         ...withoutRequiredCapabilities,
-        schemaVersion: '1',
+        formatVersion: 1,
         capabilities: {},
       }),
     ).toThrow(writtenByEarlierRelease);

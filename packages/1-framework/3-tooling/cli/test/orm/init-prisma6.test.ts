@@ -5,7 +5,9 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import type { InitWarning } from '../../src/orm/init-warnings';
 import { initWarnings } from '../helpers/init-warnings';
+import { MONGODB } from '../utils/listed-drivers';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -98,7 +100,7 @@ describe(
       expect(error).toMatchObject({
         code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
         message: 'Prisma 6 MongoDB schema found',
-        why: 'prisma/schema.prisma is a Prisma 6 MongoDB schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as `prisma`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest.',
+        why: 'prisma/schema.prisma is a Prisma 6 MongoDB schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as `prisma`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI.',
         nextActions: [
           {
             kind: 'edit-file',
@@ -107,17 +109,23 @@ describe(
           },
           {
             kind: 'edit-file',
+            label: `In package.json, add the script "postinstall": ${JSON.stringify(
+              "node -e \"if (require('fs').existsSync('node_modules/prisma6')) require('child_process').execSync('pnpm prisma6 generate', { stdio: 'inherit' })\"",
+            )}, so that every install generates the Prisma 6 client, which @prisma/client no longer does once the Prisma 6 CLI is not named prisma. If package.json already has a "postinstall", add this command to it with && instead.`,
+          },
+          {
+            kind: 'edit-file',
             label: `Write prisma6.config.ts for the Prisma 6 CLI:\n${PRISMA6_CONFIG.trimEnd()}`,
           },
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo dotenv mongodb',
+            command: `pnpm add @prisma/orm-mongo dotenv "${MONGODB}"`,
           },
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-            command: 'pnpm add -D prisma@latest',
+            command: 'pnpm add -D prisma@8.0.0-rc.45',
           },
           {
             kind: 'edit-file',
@@ -199,7 +207,7 @@ describe(
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv mongodb',
+            command: `pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv "${MONGODB}"`,
           },
         ]),
       });
@@ -208,7 +216,7 @@ describe(
     it('warns that the packages it could not read must be added too', async () => {
       writePrisma6Project();
       const { prompt } = scriptedPrompt();
-      const warnings: string[] = [];
+      const warnings: InitWarning[] = [];
 
       const error = await rejectionOf(
         resolveInputs({
@@ -216,7 +224,7 @@ describe(
           flags: flags(),
           prompt,
           packageManager: 'pnpm',
-          warn: (text) => warnings.push(text),
+          warn: (warning) => warnings.push(warning),
           requiredPeersFor: async (packageName) => ({
             facade: packageName,
             packages: [],
@@ -229,11 +237,15 @@ describe(
       expect({ error, warnings }).toMatchObject({
         error: {
           nextActions: expect.arrayContaining([
-            expect.objectContaining({ command: 'pnpm add @prisma/orm-mongo dotenv mongodb' }),
+            expect.objectContaining({ command: `pnpm add @prisma/orm-mongo dotenv "${MONGODB}"` }),
           ]),
         },
         warnings: [
-          'init could not read the peer dependencies of @prisma/orm-mongo from the registry, so the install command below leaves out the packages it needs as required peers. After installing @prisma/orm-mongo, add each package its package.json lists under peerDependencies, at the range listed there.',
+          {
+            code: 'CLI.INIT_REQUIRED_PEERS_UNREAD',
+            summary:
+              'init could not read the peer dependencies of @prisma/orm-mongo from the registry, so the install command below leaves out the packages it needs as required peers. After installing @prisma/orm-mongo, add each package its package.json lists under peerDependencies, at the range listed there.',
+          },
         ],
       });
     });
@@ -241,7 +253,11 @@ describe(
     it('prints the warnings the list of required peers carries', async () => {
       writePrisma6Project();
       const { prompt } = scriptedPrompt();
-      const warnings: string[] = [];
+      const warnings: InitWarning[] = [];
+      const carried: InitWarning = {
+        code: 'CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION',
+        summary: '@prisma/orm-framework is installed at 8.0.0',
+      };
 
       await rejectionOf(
         resolveInputs({
@@ -249,17 +265,17 @@ describe(
           flags: flags(),
           prompt,
           packageManager: 'pnpm',
-          warn: (text) => warnings.push(text),
+          warn: (warning) => warnings.push(warning),
           requiredPeersFor: async (packageName) => ({
             facade: packageName,
             packages: [],
             unread: [],
-            warnings: ['@prisma/orm-framework is installed at 8.0.0'],
+            warnings: [carried],
           }),
         }),
       );
 
-      expect(warnings).toEqual(['@prisma/orm-framework is installed at 8.0.0']);
+      expect(warnings).toEqual([carried]);
     });
 
     it('finds a Prisma 6 schema that package.json names', async () => {
@@ -319,8 +335,9 @@ describe(
       writeManifest({ ...PRISMA6_MANIFEST, prisma: { schema: 'db/schema.prisma' } });
       write('db/schema.prisma', PRISMA6_SCHEMA);
       const { prompt } = scriptedPrompt();
+      const warnings: InitWarning[] = [];
 
-      const inputs = await resolveInputs({
+      await resolveInputs({
         cwd: projectDir,
         flags: flags({
           target: 'mongodb',
@@ -329,10 +346,14 @@ describe(
         }),
         prompt,
         packageManager: 'pnpm',
+        warn: (warning) => warnings.push(warning),
       });
 
-      expect(inputs.warnings).toEqual([
-        expect.stringMatching(/^db\/schema\.prisma is a Prisma 6 MongoDB schema/),
+      expect(warnings).toEqual([
+        {
+          code: 'CLI.INIT_PRISMA6_CLI_BROKEN',
+          summary: expect.stringMatching(/^db\/schema\.prisma is a Prisma 6 MongoDB schema/),
+        },
       ]);
     });
 
@@ -349,6 +370,11 @@ describe(
           expect.objectContaining({
             label: expect.stringContaining(
               'as in `npm run prisma6 -- db push` and `npm run prisma6 -- generate`',
+            ),
+          }),
+          expect.objectContaining({
+            label: expect.stringContaining(
+              "execSync('npm run prisma6 -- generate', { stdio: 'inherit' })",
             ),
           }),
         ]),
@@ -387,6 +413,7 @@ describe(
         const cli = createTestCli({
           commands: BIN_COMMANDS,
           groups: BIN_GROUPS,
+          version: '8.0.0-rc.45',
           packageManagerRunner: runner,
         });
 
@@ -400,7 +427,7 @@ describe(
         expect(manifest).not.toHaveProperty('type');
         expect(initWarnings(run)).toEqual(
           expect.arrayContaining([
-            'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
+            'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
           ]),
         );
         expect(existsSync(join(projectDir, 'prisma/schema.prisma'))).toBe(true);

@@ -481,6 +481,33 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
+  it('stops and creates nothing when the role may not create schemas in the database, and applies once the role has the privilege the failure names', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('set role prisma_migrator');
+    let refused: Awaited<ReturnType<typeof apply>>;
+    try {
+      refused = await apply();
+    } finally {
+      await driver.query('reset role');
+    }
+
+    expect(
+      refused.ok ? refused.value : { code: refused.failure.code, why: refused.failure.why },
+    ).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining(
+        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Grant it with GRANT CREATE ON DATABASE <database> TO <migrating role>,',
+      ),
+    });
+    expect(await schemas()).toEqual([]);
+
+    const granted = await applyAsMigrator();
+
+    expect(granted.ok ? granted.value.outcome : granted.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
+  });
+
   it("stops, saying what it needs, when the role owns the release candidate's schema but not a table in it", {
     timeout: testTimeout,
   }, async () => {
@@ -797,7 +824,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
       message:
         'Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.',
       why: expect.stringContaining(
-        'Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again.',
+        'If no model maps to a table in the schema, rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, change the code that names it, then run the command again. If a model maps to a table in it, do not rename it by hand',
       ),
       meta: {
         databaseUnchanged: true,

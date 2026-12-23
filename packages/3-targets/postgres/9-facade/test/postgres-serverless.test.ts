@@ -1,7 +1,13 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { FunctionCallExpr } from '@internal/sql-relational-core/ast';
-import type { SqlMiddleware, SqlRuntimeExtensionDescriptor } from '@internal/sql-runtime';
+import type {
+  ClientRuntime,
+  Runtime,
+  SqlMiddleware,
+  SqlRuntimeExtensionDescriptor,
+} from '@internal/sql-runtime';
+import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contractFromJson } from '../src/static/contract-from-json';
@@ -65,6 +71,13 @@ vi.mock('pg', () => {
 
 import postgres from '../src/runtime/postgres';
 import postgresServerless from '../src/runtime/postgres-serverless';
+
+/** The runtime the client owns, whose `close()` and `prepare()` these tests watch; `runtime()` gives callers only its queryable view. */
+function ownedRuntimeOf(db: { runtime(): ClientRuntime }): Runtime {
+  return blindCast<Runtime, 'a client hands out the Runtime it owns, typed as its queryable view'>(
+    db.runtime(),
+  );
+}
 
 const contract = createContract<SqlStorage>();
 const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
@@ -421,8 +434,8 @@ describe('queries on a connection use its own pg.Client', () => {
 
   it('db.prepare', async () => {
     const { used, idle } = await openTwo();
-    const usedPrepare = vi.spyOn(used.runtime(), 'prepare');
-    const idlePrepare = vi.spyOn(idle.runtime(), 'prepare');
+    const usedPrepare = vi.spyOn(ownedRuntimeOf(used), 'prepare');
+    const idlePrepare = vi.spyOn(ownedRuntimeOf(idle), 'prepare');
 
     await used.prepare({ id: 'pg/int4@1' }, (params) =>
       used.sql.public.users
@@ -486,7 +499,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
     {
       await using db = await serverless.connect({ url });
-      runtimeClose = vi.spyOn(db.runtime(), 'close');
+      runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
     }
 
     expect(runtimeClose).toHaveBeenCalledTimes(1);
@@ -494,7 +507,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
   it('a direct [Symbol.asyncDispose]() call', async () => {
     const db = await postgresServerless({ contract }).connect({ url });
-    const runtimeClose = vi.spyOn(db.runtime(), 'close');
+    const runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
 
     await db[Symbol.asyncDispose]();
 
@@ -503,7 +516,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
   it('two close() calls', async () => {
     const db = await postgresServerless({ contract }).connect({ url });
-    const runtimeClose = vi.spyOn(db.runtime(), 'close');
+    const runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
 
     await db.close();
     await db.close();
@@ -549,26 +562,58 @@ describe('postgresServerless options', () => {
 });
 
 describe('postgresServerless checks its stack against the contract', () => {
-  it('warns of a connection capability its driver lacks once for each connection, and not when the client is created', async () => {
-    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const requiringPipelining = createContract<SqlStorage>({
-      requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
-    });
-    const capabilityWarnings = () =>
-      log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');
+  const requiringPipelining = createContract<SqlStorage>({
+    requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
+  });
+  const capabilityWarnings = (log: { warn: ReturnType<typeof vi.fn> }) =>
+    log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');
 
+  it('warns of a connection capability its driver lacks once per client, however many connections it opens, and not when the client is created', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const serverless = postgresServerless({ contract: requiringPipelining, log });
-    expect(capabilityWarnings()).toEqual([]);
+    expect(capabilityWarnings(log)).toEqual([]);
 
     const first = await serverless.connect({ url });
     const second = await serverless.connect({ url });
     await first.close();
     await second.close();
 
-    expect(capabilityWarnings()).toEqual([
-      [expect.objectContaining({ missing: ['conn.pipelining'] })],
+    expect(capabilityWarnings(log)).toEqual([
       [expect.objectContaining({ missing: ['conn.pipelining'] })],
     ]);
+  });
+
+  it('warns again for another client', async () => {
+    const warningsOfOneClient = async () => {
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const serverless = postgresServerless({ contract: requiringPipelining, log });
+      const first = await serverless.connect({ url });
+      const second = await serverless.connect({ url });
+      await first.close();
+      await second.close();
+      return capabilityWarnings(log);
+    };
+
+    const once = [[expect.objectContaining({ missing: ['conn.pipelining'] })]];
+    expect({ first: await warningsOfOneClient(), second: await warningsOfOneClient() }).toEqual({
+      first: once,
+      second: once,
+    });
+  });
+
+  it('warns nothing across connections when its driver provides a connection capability the contract does not require', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const serverless = postgresServerless({
+      contract: createContract<SqlStorage>({ requiredCapabilities: [] }),
+      log,
+    });
+
+    const first = await serverless.connect({ url });
+    const second = await serverless.connect({ url });
+    await first.close();
+    await second.close();
+
+    expect(log.warn).not.toHaveBeenCalled();
   });
 });
 

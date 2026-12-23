@@ -25,19 +25,17 @@ Command-line interface for Prisma 8 contract emission and management.
 
 ## Overview
 
-The CLI provides commands for emitting canonical `contract.json` and `contract.d.ts` files from TypeScript-authored contracts. It enforces import allowlists and validates contract purity to ensure deterministic, reproducible artifacts. Generated files include metadata and warning headers to indicate they're generated artifacts and should not be edited manually.
+The CLI provides commands for emitting canonical `contract.json` and `contract.d.ts` files from the contract source that `prisma.config.ts` names. Generated files include metadata and warning headers to indicate they're generated artifacts and should not be edited manually.
 
 ## Purpose
 
 Provide a command-line interface that:
-- Loads TypeScript-authored contracts using esbuild with import allowlisting
-- Validates contract purity (JSON-serializable, no functions/getters)
+- Loads the contract through the contract source in `prisma.config.ts`, which reads and evaluates the contract file itself
 - Invokes the emitter to produce canonical artifacts
 - Handles all file I/O operations (CLI handles I/O; emitter returns strings)
 
 ## Responsibilities
 
-- **TS Contract Loading**: Bundle and load TypeScript contract files with import allowlist enforcement
 - **CLI Command Interface**: Contribute the `orm` command family to the `@prisma/cli-engine` shell; the engine parses arguments, prints help, and settles results
 - **File I/O**: Read TS contracts, write emitted artifacts (`contract.json`, `contract.d.ts`)
 - **Extension Pack Descriptor Assembly**: Collect adapter and extension descriptors for emission
@@ -89,6 +87,7 @@ Two commands print a document instead of data lines: `contract print` prints the
 | `migration new`, `migration plan` | the directories written, each once, the baseline first |
 | `migration ref list` | `name`, `hash`, `invariants` (comma-separated) per ref |
 | `migration ref set` | the contract hash the ref now points at |
+| `migration ref invariant add`, `delete` | the invariants the ref requires afterwards, one per line |
 | `migration ref policy show`, `set`, `delete` | `setting<TAB>value` per setting the ref declares afterwards (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`), `change` comma-separated; a setting not declared is left out |
 | `db migrate` | `space`, `name`, `from`, `to`, `operations` per applied migration |
 | `db migrate --dry-run` | `space`, `name`, `from`, `to` per migration that will run; there is no operation count before the run |
@@ -118,13 +117,21 @@ Each result has a JSON Schema, written from its arktype type in `src/orm/output/
 
 ### `prisma orm init`
 
-Sets a project up for Prisma ORM 8: writes `prisma.config.ts`, a starter schema (PSL or TypeScript), `src/prisma/db.ts`, `prisma-8.md`, and `.env.example`; merges `tsconfig.json`, `.gitignore`, `.gitattributes`, and `package.json`; installs the facade, its required peers (the `@prisma/orm-*` packages it names as peer dependencies, directly or through another such package, and the other required peers those name), the driver packages it names, `dotenv`, and `prisma@latest`; then runs `prisma contract emit`. It does not support Yarn Plug'n'Play, because it finds installed packages in `node_modules` folders; with Yarn, set `nodeLinker: node-modules` in `.yarnrc.yml`. Interactively it asks for the target, the authoring style, and the schema path; `--target` and `--authoring` make it scriptable.
+Sets a project up for Prisma ORM 8: writes `prisma.config.ts`, a starter schema (PSL or TypeScript), `src/prisma/db.ts`, `prisma-8.md`, and `.env.example`; merges `tsconfig.json`, `.gitignore`, `.gitattributes`, and `package.json`, and, under pnpm 11 and later, `pnpm-workspace.yaml`; installs the facade, its required peers (the `@prisma/orm-*` packages it names as peer dependencies, directly or through another such package, and the other required peers those name), the driver packages it names, `dotenv`, and `prisma`, with our packages and `prisma` at the release running `init`; then runs `prisma contract emit`. It does not support Yarn Plug'n'Play, because it finds installed packages in `node_modules` folders; with Yarn, set `nodeLinker: node-modules` in `.yarnrc.yml`. Interactively it asks for the target, the authoring style, and the schema path; `--target` and `--authoring` make it scriptable.
 
-**Where the files come from.** The facade writes them. It exports an *init contribution* as the default export of its `init` entrypoint (`@prisma/orm-postgres/init`, `@prisma/orm-mongo/init`, `@prisma/orm-sqlite/init`, `@prisma/orm-mysql/init`): the starter contract for each authoring mode, `db.ts`, the `.env.example` body, the quick reference, an optional README, the driver packages to install, the minimum server version, the `--probe-db` probe, for a package that reads Prisma 7 schemas, the Prisma 7 quick reference, and, optionally, the config's `contract:` entry (`contractEntry`). That entry is a TypeScript expression node (`ContractEntryNode`), built as a migration's operation calls are, on `TsExpression` from the framework's `ts-render` package: `renderTypeScript()` and `importRequirements()` give the text of the entry and the imports it needs, which the CLI merges into the config's import block with `renderImports`, and `contractValue(configModule)` builds the value that text computes from the exports of the `configModule` init has loaded, which the Prisma 7 path passes to that module's `defineConfig` to check the schema before writing. A package still says it takes a Prisma 7 schema by exporting `prisma7Schema` from its `configModule`. A package that gives none gets the CLI's own node of the same type: the contract path, or a call of `prisma7Schema` from its `configModule` with the schema path. The Prisma 7 check calls `contractValue` on whichever node the entry is. An entry whose text spans several lines is indented to its place in the config. The type is `InitContribution` from `@prisma/orm-toolchain/cli/init-contribution` (`@internal/cli/init-contribution` in this repository). The CLI that loads the entrypoint can be a different installed copy of the framework, and two copies do not recognise each other's classes, so the CLI recognises the node by its methods and never by `instanceof`. The CLI keeps what is the same for every target: which files exist and where, `prisma.config.ts` around the contribution's `configModule` (for a starter contract and for a Prisma 7 schema), `tsconfig.json`, the git files, the `package.json` scripts, the questions and the output. It names no target except in [`src/commands/init/target-packages.ts`](src/commands/init/target-packages.ts), the list of facades Prisma vouches for. Each entry holds names and the facts `init` needs before anything is installed: the short name and aliases `--target` takes, the package and its name in this repository, the label the picker shows, the provider an earlier Prisma's schema names and the last Prisma version that wrote it, and the drivers it requires as peers, which go into the facade's own install and into the printed Prisma 6 setup. A test checks that each entry agrees with its package's contribution.
+**Where the files come from.** The facade writes them. It exports an *init contribution* as the default export of its `init` entrypoint (`@prisma/orm-postgres/init`, `@prisma/orm-mongo/init`, `@prisma/orm-sqlite/init`, `@prisma/orm-mysql/init`): the starter contract for each authoring mode, `db.ts`, the `.env.example` body, the quick reference, an optional README, the driver packages to install, the minimum server version, the `--probe-db` probe, for a package that reads Prisma 7 schemas, the Prisma 7 quick reference, and, optionally, the config's `contract:` entry (`contractEntry`). That entry is a TypeScript expression node (`ContractEntryNode`), built as a migration's operation calls are, on `TsExpression` from the framework's `ts-render` package: `renderTypeScript()` and `importRequirements()` give the text of the entry and the imports it needs, which the CLI merges into the config's import block with `renderImports`, and `contractValue(configModule)` builds the value that text computes from the exports of the `configModule` init has loaded, which the Prisma 7 path passes to that module's `defineConfig` to check the schema before writing. A package still says it takes a Prisma 7 schema by exporting `prisma7Schema` from its `configModule`. A package that gives none gets the CLI's own node of the same type: the contract path, or a call of `prisma7Schema` from its `configModule` with the schema path. The Prisma 7 check calls `contractValue` on whichever node the entry is. An entry whose text spans several lines is indented to its place in the config. The type is `InitContribution` from `@prisma/orm-toolchain/cli/init-contribution` (`@internal/cli/init-contribution` in this repository). The CLI that loads the entrypoint can be a different installed copy of the framework, and two copies do not recognise each other's classes, so the CLI recognises the node by its methods and never by `instanceof`. The CLI keeps what is the same for every target: which files exist and where, `prisma.config.ts` around the contribution's `configModule` (for a starter contract and for a Prisma 7 schema), `tsconfig.json`, the git files, the `package.json` scripts, the questions and the output. It names no target except in [`src/commands/init/target-packages.ts`](src/commands/init/target-packages.ts), the list of facades Prisma vouches for, and in `src/orm/release-versions.json`, the version of each of our published packages that `set-version` records at each release. Each entry holds names and the facts `init` needs before anything is installed: the short name and aliases `--target` takes, the package and its name in this repository, the label the picker shows, the provider an earlier Prisma's schema names and the last Prisma version that wrote it, and the drivers it requires as peers, which go into the facade's own install and into the printed Prisma 6 setup. A test checks that each entry agrees with its package's contribution.
 
 **Naming the target.** `--target` is looked up in the list by short name, alias or package name. A value that is not in the list is taken as a package name when it is a valid npm package name (checked with `validate-npm-package-name`), such as `--target @prisma/orm-sqlite`; any other value is refused with `CLI.INIT_INVALID_FLAG_VALUE` before anything changes. Before installing an unlisted package, init reads its keywords and refuses with `CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED` unless they include `prisma-orm-extension`. That is what stops `--target sqlite` installing the unrelated package of that name. Init checks the copy it is about to load: the registry's `latest` manifest (`npm_config_registry`, else the public registry, with no credentials) when it will install the package, and the installed `package.json` when the project already declares the package and has it on disk, or under `--skip-install`. Init reads no other package-manager configuration and uses no proxy settings, so a package on a registry that needs credentials, on a scope's own registry, or behind a proxy cannot be read. When the registry has no such package or cannot be read, init says to install the package first. The picker lists the known packages and an entry for typing another package name, which then resolves as `--target` does. A listed package is not checked; after the check, a listed and an unlisted package run the same code. Only the list knows a package's drivers before it is installed, so an unlisted package's first install is the package and `dotenv`, leaving out what the project already declares; the package manager handles its required peers its own way, and the contribution's `peerPackages` go into the later install. The `--json` result reports `targetPackage`: `name`, the facade's package name, and for a listed package `shortName`. When an unlisted package is not installed under `--skip-install` or has no `init` entrypoint, the error says the value was not a short name and was taken as a package name. Only listed packages take part in the Prisma 6 and Prisma 7 paths: `--from-prisma7-schema` with an unlisted `--target` is refused before anything is installed with `CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE` (`reason: unlisted`), and without that flag an unlisted `--target` in a project with a Prisma 7 schema sets up a fresh project and leaves the schema alone. It warns that it did so, except when `--authoring` or `--schema-path` is passed: those ask for a starter, so init does not look for a Prisma 7 schema at all.
 
-**The order of a run.** Init resolves the facade (from `--target`, the picker, or a Prisma 7 schema's provider), checks the keyword of a package that is not in the list, installs it with `dotenv` and, for a listed package, the drivers it requires as peers, which the list names, then works out and installs its required peers, and loads `<package>/init` as the project resolves it (Node resolves it from the project folder, in a short child process), checking the default export's shape. Every check that needs only the flags, such as `--schema-path` against `--authoring`, runs before the install. Then it asks the remaining questions (the authoring mode, offered as the package lists them, the schema path, and consent to replace files), writes the files, installs the CLI and the rest, emits, and probes the server when asked. Before the install, init asks only for the target, when `--target` is not given, and, when it finds a Prisma 7 schema, whether to keep it; every question that depends on the contribution comes after.
+**The order of a run.** Init resolves the facade (from `--target`, the picker, or a Prisma 7 schema's provider), checks the keyword of a package that is not in the list, installs it with `dotenv` and, for a listed package, the drivers it requires as peers, which the list names with their version ranges (a facade the project already has, and init leaves in place, gives the ranges itself), then works out and installs its required peers, and loads `<package>/init` as the project resolves it (Node resolves it from the project folder, in a short child process), checking the default export's shape. Every check that needs only the flags, such as `--schema-path` against `--authoring`, runs before the install. Then it asks the remaining questions (the authoring mode, offered as the package lists them, the schema path, and consent to replace files), writes the files, installs the CLI and the rest, emits, and probes the server when asked. Before the install, init asks only for the target, when `--target` is not given, and, when it finds a Prisma 7 schema, whether to keep it; every question that depends on the contribution comes after.
+
+**pnpm build scripts.** pnpm 11 and later fail an install that reaches a package with a build script (a script a package runs when it is installed) that the project has neither allowed nor skipped. The `prisma` package brings esbuild, which has one and works without it. So under those versions init sets `allowBuilds.esbuild` to `false` before its first install, or, under `--skip-install`, after the scaffold, for the user's own install. [ADR 352](../../../../docs/architecture%20docs/adrs/ADR%20352%20-%20init%20writes%20the%20package%20manager%20settings%20its%20packages%20need.md) says why init may do this and other commands may not.
+
+- *Which file.* The `pnpm-workspace.yaml` of the workspace the project is a member of, or else the project's own, created if missing. pnpm ignores a workspace above that does not list the project, so init asks `pnpm root --workspace-root`.
+- *Which pnpm.* Init asks `pnpm --version`, and writes nothing below 11. By default those versions only warn about build scripts, and pnpm 9 and 10.0 refuse every command beside a `pnpm-workspace.yaml` with no `packages`.
+- *What it keeps.* The project's own decision: a `true` or `false` for `esbuild`, or pnpm's check turned off in this file with `strictDepBuilds: false` or `dangerouslyAllowAllBuilds: true`. Any other value for `esbuild`, such as the placeholder pnpm writes, is replaced. Init changes only the text of that one entry, so every other line stays as it is.
+- *When it cannot decide.* Init leaves the file alone and warns with `CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED`, naming the line to add if the install stops on esbuild. That happens when pnpm gives no version (init then does not read the file), when `allowBuilds` decides only for some versions of esbuild, and when init cannot add the line without changing another value, such as one that shares `allowBuilds` through a YAML anchor or alias.
+- *What it reports.* The file is in `filesWritten`, with the note `CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED`, which an error later in the run carries too, a cancelled prompt included. A run stopped by a signal (`CLI.ABORTED`) can lose it. A file init cannot parse stops the run with `CLI.INIT_INVALID_PNPM_WORKSPACE` before anything is installed or written.
 
 **Required peers.** A facade requires other packages as peer dependencies. Yarn installs no peer dependencies, so init finds them and installs each one itself. The application then loads under any package manager.
 
@@ -137,17 +144,44 @@ These are the facade's required peers. Under a package manager that installs no 
 
 *What it installs.* Init installs each required peer that the project does not list, as an ordinary dependency. That includes type-only packages such as `@types/pg`, because the `package.json` that requires them does not say where they belong. It then installs the facade again, at the version that was resolved. There are two exceptions. `@prisma/cli-engine` is not installed: `prisma` depends on it at the exact version the CLI runs on, and `@prisma/orm-toolchain` names it as an exact peer. npm, pnpm and Bun install or hoist a copy the toolchain can load, and so does Yarn's `node_modules` layout with its default hoisting (not with `nmHoistingLimits: dependencies`, which keeps the engine inside `node_modules/prisma`); under Yarn Plug'n'Play the toolchain cannot reach it. A line the project already has is left as it is, and init warns that it can be removed. And a driver that the facade's init contribution also names is installed once, not twice.
 
+*How it writes the lines.*
+
+1. Init installs the packages through the package manager's `add`, which also tells it the versions installed. The package manager may write those lines with its own range prefix: npm adds a caret to an exact version, and pnpm writes a pre-release version exactly where it is given a tilde.
+2. Init writes the Prisma lines it wants into `package.json` itself.
+3. If that changed the file, init runs the package manager's plain install once (`npm install`, `pnpm install --no-frozen-lockfile`, `yarn install`, with `--no-immutable` on Yarn 2 and later, or `bun install`), which installs `package.json` as written. That install may update the lockfile, so it works in CI too, where pnpm and Yarn otherwise refuse a lockfile that no longer matches `package.json`.
+
+When it writes `package.json`, init:
+
+- keeps the file's indentation, line endings, final newline and mode, and a `package.json` that is a symlink stays one;
+- changes a package's line in every dependency field that lists it, but never its `peerDependencies` range;
+- writes a temporary file beside it and renames that over it, so a failed write leaves the file whole;
+- does not keep other layout: an array written on one line is spread over several, as a package manager's own `add` does.
+
+If the plain install fails, init stops with `CLI.INIT_INSTALL_FAILED`, and:
+
+- when `package.json` still holds every line init wrote, in every field that lists it, the error says so and lists the lines in `meta.linesWritten`; the install command it gives finishes the job;
+- when a line has changed since, for example because a `postinstall` script rewrote it, or the file cannot be read, the error makes no such claim and has no `linesWritten`; check `package.json` before installing again.
+
 *Which version or range it writes.* This depends on how the installed facade lists its `@prisma/orm-*` peers.
 
-- **The facade lists them at exact versions,** as every `8.0.0-rc.N` and every development build does. Every `@prisma/orm-*` line gets that same version. The project's package manager decides how the line is written: in testing, pnpm, Yarn and Bun wrote the exact version, and npm added a caret. The engine's install interface has no option to ask for an exact line.
-- **The facade lists them with ranges,** as every release from 8.0 does, **and init adds the facade itself.** Every line is written the same way, so an update moves them together.
+- **The facade lists them at exact versions,** as every development build does. Every `@prisma/orm-*` line init writes gets that same version, exactly. A peer the project already lists keeps its own line, such as a caret the package manager wrote for an earlier version, when it counts as listing the peer (see the table below).
+- **The facade lists them with ranges,** as every release does, **and init adds the facade itself.** Every line is written the same way, so an update moves them together.
   - *A GA facade,* such as `8.1.2`: a caret on every line. The facade gets `^8.1.0`, and so does a peer that the facade lists at `~8.1.0`. The caret is wider than what the facade lists, and that is safe because the facade's own line moves with it.
   - *A facade below GA,* such as `8.1.0-ea.1`: a tilde on every line. The facade gets `~8.1.0-ea.1`, and each peer gets the range the facade lists, such as `~8.1.0` or `~8.1.0-ea.0`.
 
   [Versions and support](../../../../docs/oss/versioning.md#what-an-application-writes) explains why.
 - **The facade lists them with ranges, and the project already lists the facade.** Init leaves the facade's line as it is, and writes each peer at the range the installed facade lists. That way it never installs a platform package the facade does not accept.
+- **The versions init asks for.** The lines above are what init writes. What it asks the package manager to install is the release running it, not whatever the registry's `latest` names, because `prisma` runs ORM commands only beside the ORM it carries:
+  - *A facade of ours* is installed at the version it was released at with the running toolchain. That is not always the toolchain's own version: a facade below GA has its own, such as `8.0.1-ea.0` beside a toolchain at `8.0.1`. Each release records the version of every package it publishes, and init reads it there. A facade from anyone else is installed without a version.
+  - *Each `@prisma/orm-*` required peer* is installed at the version recorded for it when the range the facade lists admits that version, and then gets the line described above. Otherwise, for a facade built for another release, it is installed at that line and the package manager picks the version.
+  - *`prisma`* is installed at the version of the `prisma` running init, such as `prisma@8.0.2`. `prisma`'s patch number counts its own releases, so this can differ from the toolchain's version. This repository's own stand-in for `prisma`, which is not published, reports the toolchain's version as its own, so under it init asks for an unrelated `prisma` release.
+- **`prisma`'s line.** Init writes `prisma`'s line on the installed version.
+  - *Its range* is the kind of range of the `@prisma/orm-toolchain` and `@prisma/orm-framework` lines, the two packages `prisma` pins, as init writes them or the project already lists them: an exact version, a tilde or a caret. An update then moves `prisma` with them. `prisma`'s major and minor are the ORM's, so a tilde reaches the matching release as a caret does.
+  - *When the two lines do not decide it,* because they differ in kind, or either is missing or a `catalog:` or `workspace:` line, init leaves the line the package manager wrote and warns with what to write.
+  - *In an application that uses Prisma Composer,* which `package.json` shows by listing `@prisma/composer` or another package whose name starts with `@prisma/composer-`, init writes every Prisma line exactly instead, at the installed versions: the facade, each `@prisma/orm-*` line the facade needs or the project lists (extensions such as `@prisma/orm-extension-pgvector` included), the Composer lines, and `prisma`. A line init reported as left at another version stays as it is. Init warns about a listed Prisma package whose installed version it cannot read, and when the installed `prisma` depends on another Composer version than the one `package.json` lists.
+  - The `--json` document reports the lines in `package.json` once init has written them.
 
-Under pnpm, a line for a package below GA ends up exact: pnpm writes `8.1.0-ea.0` even when init gives it `~8.1.0-ea.0`, and `pnpm update` makes such a line exact too. Init does not change that. To take a fix to that package, such as `8.1.0-ea.1`, the user changes the line or adds the package again.
+`pnpm update` leaves a line for a package below GA exact on disk, such as `8.1.0-ea.0` in place of `~8.1.0-ea.0`, and the same for `prisma` at a pre-release version. Such an exact line never moves, so to take a fix to that package, such as `8.1.0-ea.1`, the user changes the line. Running init again writes its own lines afresh: for example `prisma` gets a tilde again when the toolchain and framework lines have tildes.
 
 *When the project already lists a required peer.* Init never changes a line the project already has. It decides whether the line counts as listing the peer:
 
@@ -156,11 +190,11 @@ Under pnpm, a line for a package below GA ends up exact: pnpm writes `8.1.0-ea.0
 | For a peer that is not an `@prisma/orm-*` package | Always, unless the peer is required at one exact version. In that case the rows below for an `@prisma/orm-*` package apply to it too. |
 | For an `@prisma/orm-*` package: exactly the line init would write | Always. |
 | For an `@prisma/orm-*` package: an exact version | When the line init would write accepts that version. The installed copy does not matter, because the next clean install follows the line. |
-| Anything else: another range, such as the caret a package manager wrote for an earlier release candidate, a dist-tag, or a `workspace:`, `catalog:`, `link:`, `file:` or alias line | When the line init would write accepts the installed copy. An exact line needs the same version. A tilde needs the same major and minor. A caret needs the same major, from that minor on. It also counts when nothing is installed yet, because there is no copy to compare, and the install will follow the line. |
+| Anything else: another range, such as the caret a package manager wrote for an earlier version, a dist-tag, or a `workspace:`, `catalog:`, `link:`, `file:` or alias line | When the line init would write accepts the installed copy. An exact line needs the same version. A tilde needs the same major and minor. A caret needs the same major, from that minor on. It also counts when nothing is installed yet, because there is no copy to compare, and the install will follow the line. |
 
 When a line does not count as listed, init leaves it as it is and warns.
 
-*When versions disagree.* Each of our packages lists the other packages of ours it needs as peer dependencies. On the release candidates each is listed at one exact version. From release 8.0 a facade and the platform packages list each other at a range within one release, and an extension accepts later releases too. So a set of versions that does not fit together is reported at install. When the packages that disagree are ones the application lists itself, npm refuses the install, and pnpm, Yarn and Bun install and print a peer dependency warning. A successful install does not prove that the versions match, so read the peer warnings it prints.
+*When versions disagree.* Each of our packages lists the other packages of ours it needs as peer dependencies. A facade and the platform packages list each other at a range within one release, and an extension accepts later releases too. A development build lists each at one exact version. So a set of versions that does not fit together is reported at install. When the packages that disagree are ones the application lists itself, npm refuses the install, and pnpm, Yarn and Bun install and print a peer dependency warning. A successful install does not prove that the versions match, so read the peer warnings it prints.
 
 A facade that lists no `@prisma/orm-*` peer gets only the facade install itself, whatever other peers it lists.
 
@@ -172,8 +206,8 @@ A facade that lists no `@prisma/orm-*` peer gets only the facade install itself,
   3. **Every required peer is at a version that is accepted.** This is checked for the `@prisma/orm-*` peers, and for any other peer that is required at one exact version. Where an exact version is required, any other version fails. Where a range is required, a version from another release fails. Init then stops with `CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION`, which gives the version found and the version required, and says how to put the required one in place.
 
   Every install command that init prints puts a package spec in double quotes when it contains a character a shell would interpret, such as a caret, or a range with a space in it.
-- The install of the facade fails: init stops with no scaffold file written and fails at exit 2 with `CLI.INIT_INSTALL_FAILED`. The package manager may already have changed `package.json` and the lockfile; check them before running init again.
-- The package does not export `./init`, its init module cannot be loaded (a missing file, or a module that throws while loading), or its default export is not an init contribution: `CLI.INIT_CONTRIBUTION_UNAVAILABLE`, naming the module and the cause, with the package installed and no file written. The fix is to write `prisma.config.ts` by hand; when a required peer of the package is not installed, the fix says so first and names the command that adds it.
+- The install of the facade fails: init stops with no scaffold file written (only `pnpm-workspace.yaml`, under pnpm 11 and later) and fails at exit 2 with `CLI.INIT_INSTALL_FAILED`. The package manager may already have changed `package.json` and the lockfile; check them before running init again.
+- The package does not export `./init`, its init module cannot be loaded (a missing file, or a module that throws while loading), or its default export is not an init contribution: `CLI.INIT_CONTRIBUTION_UNAVAILABLE`, naming the module and the cause, with the package installed and no scaffold file written. The fix is to write `prisma.config.ts` by hand; when a required peer of the package is not installed, the fix says so first and names the command that adds it.
 - A refusal after the install writes no scaffold file, but the install may have changed the dependency files. When it added declarations, the error names them (the facade, its required peers, and `dotenv` and drivers the project did not already declare), gives the command that removes them, and names any declared range it rewrote. A failed install of the required peers, after the facade was installed, is reported the same way. When it added nothing, as with `--skip-install`, there is no removal instruction.
 - `--authoring` names a mode the package does not offer: `CLI.INIT_AUTHORING_UNSUPPORTED`, naming the modes it offers. A package that offers one mode gets it without the question.
 - `--probe-db` and the package has no probe, the probe connected but could not read the server's version, or the probe gave a malformed answer: a warning that names the package and says which; with `--strict-probe` it is `CLI.INIT_PROBE_FAILED`.
@@ -204,11 +238,11 @@ The second question is the consent token; `--confirm <dir>` answers it non-inter
 
 - renames the Prisma 7 config to `prisma7.config.<same extension>` and points its `prisma/config` import at `@prisma/prisma7/config`; a config that does not import `prisma/config` is renamed with its imports unchanged, and init warns that any other import of the Prisma 7 config helper must be pointed at `@prisma/prisma7/config` by hand;
 - rewrites every `package.json` script that invokes `prisma` to invoke `prisma7` (scripts init adds keep `prisma`);
-- installs `@prisma/prisma7@7` as a development dependency alongside `prisma@latest`, and `@prisma/client@7` when the project declares a client below the 7 line.
+- installs `@prisma/prisma7@7` as a development dependency alongside `prisma`, whose line is written as for any other init, and `@prisma/client@7` when the project declares a client below the 7 line.
 
 It then writes `prisma.config.ts` with the package's contract entry for the schema (`prisma7Schema("<schema path>")` when the contribution gives no `contractEntry`; PostgreSQL adds `{ requiredCapabilities: [...postgres18, ...postgresDriver] }`, for its newest version) and `output: "src/prisma"`, `src/prisma/db.ts`, and a `prisma-8.md` that describes the transition loop; no starter schema is written and `prisma/` stays byte-identical. The next steps are the transition routine: set `DATABASE_URL`, `prisma db sign`, move routes one at a time, and re-run `prisma contract emit` then `prisma db sign` after each `prisma7 migrate dev`.
 
-**On a Prisma 6 MongoDB project.** A schema whose `datasource` says `provider = "mongodb"` is a Prisma 6 schema, since Prisma 7 has no MongoDB support. The list of known facades records which providers only Prisma 6 wrote, and the driver packages the printed setup installs, since nothing is installed on this path. When init finds one where it looks for a Prisma 7 schema, or at the path `--from-prisma7-schema` names, it stops with `CLI.INIT_PRISMA6_SCHEMA_FOUND` before asking, installing, or writing anything, and never suggests the Prisma 7 path. Its next actions are the side-by-side setup the Mongo package documents: the Prisma 6 CLI moves to an npm alias with a `prisma6` script and its own `prisma6.config.ts` (both CLIs are published as `prisma`, and the Prisma 6 CLI reads `prisma.config.ts`), Prisma 8 is installed, and `prisma.config.ts` reads the schema through `prisma6Schema`. Init does not make these edits itself. The printed install command names the facade and its required peers: init reads them from the project's installed manifests and, for a package the project has not installed, from the registry (the `<package>/<version>` manifest, or `latest` for the facade), one level of peers at once, under one time limit for all the reads. When a manifest cannot be read, the command names what init could read, and init warns that the packages the unread one names as peers must be added too. With `--target` and `--authoring`, init sets up a starter in the same project and warns that this breaks the Prisma 6 CLI: the `prisma.config.ts` it writes makes every Prisma 6 command fail until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with `prisma@latest`.
+**On a Prisma 6 MongoDB project.** A schema whose `datasource` says `provider = "mongodb"` is a Prisma 6 schema, since Prisma 7 has no MongoDB support. The list of known facades records which providers only Prisma 6 wrote, and the driver packages the printed setup installs, with their ranges, since nothing is installed on this path. When init finds one where it looks for a Prisma 7 schema, or at the path `--from-prisma7-schema` names, it stops with `CLI.INIT_PRISMA6_SCHEMA_FOUND` before asking, installing, or writing anything, and never suggests the Prisma 7 path. Its next actions are the side-by-side setup the Mongo package documents: the Prisma 6 CLI moves to an npm alias with a `prisma6` script and its own `prisma6.config.ts` (both CLIs are published as `prisma`, and the Prisma 6 CLI reads `prisma.config.ts`), Prisma 8 is installed, and `prisma.config.ts` reads the schema through `prisma6Schema`. Init does not make these edits itself. The printed install command names the facade and its required peers: init reads them from the project's installed manifests and, for a package the project has not installed, from the registry (the `<package>/<version>` manifest, and for the facade the version released with the running toolchain), one level of peers at once, under one time limit for all the reads. The command names the facade and each `@prisma/orm-*` package at the version released with the running toolchain when the ranges admit it, also when the facade's manifest cannot be read. When a manifest cannot be read, the command names what init could read, and init warns that the packages the unread one names as peers must be added too. With `--target` and `--authoring`, init sets up a starter in the same project and warns that this breaks the Prisma 6 CLI: the `prisma.config.ts` it writes makes every Prisma 6 command fail until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI.
 
 **Design constraints on the Prisma 7 path:**
 
@@ -221,11 +255,11 @@ It then writes `prisma.config.ts` with the package's contract entry for the sche
 
 **Exit codes:**
 - `0`: set up (and, unless skipped, installed and emitted)
-- `2`: precondition — an invalid flag, a package in no list whose `prisma-orm-extension` keyword init could not confirm (`CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED`), a facade that is not installed under `--skip-install`, has no init contribution, or does not offer the authoring mode (`CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED`, `CLI.INIT_CONTRIBUTION_UNAVAILABLE`, `CLI.INIT_AUTHORING_UNSUPPORTED`), a required peer of the facade that cannot be found, or is installed at another version, under `--skip-install` (`CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED`, `CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION`), a refusal on the Prisma 7 path (`CLI.INIT_FLAG_CONFLICT`, `CLI.INIT_PRISMA7_SCHEMA_INVALID`, `CLI.INIT_PRISMA7_CONFIG_COLLISION`, `CLI.INIT_PRISMA7_CONFIG_UNREADABLE`, `CLI.INIT_PRISMA7_TARGET_MISMATCH`, `CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED`, `CLI.INIT_PRISMA7_SCHEMA_REFUSED`, `CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE`), a consent not granted, or a write that failed; nothing is written before a refusal, and the install of the facade is the only change before one
+- `2`: precondition — an invalid flag, a package in no list whose `prisma-orm-extension` keyword init could not confirm (`CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED`), a facade that is not installed under `--skip-install`, has no init contribution, or does not offer the authoring mode (`CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED`, `CLI.INIT_CONTRIBUTION_UNAVAILABLE`, `CLI.INIT_AUTHORING_UNSUPPORTED`), a required peer of the facade that cannot be found, or is installed at another version, under `--skip-install` (`CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED`, `CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION`), a refusal on the Prisma 7 path (`CLI.INIT_FLAG_CONFLICT`, `CLI.INIT_PRISMA7_SCHEMA_INVALID`, `CLI.INIT_PRISMA7_CONFIG_COLLISION`, `CLI.INIT_PRISMA7_CONFIG_UNREADABLE`, `CLI.INIT_PRISMA7_TARGET_MISMATCH`, `CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED`, `CLI.INIT_PRISMA7_SCHEMA_REFUSED`, `CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE`), a consent not granted, or a write that failed. A refusal writes no scaffold file, but one that comes after the first install leaves what init had already changed: the facade and its required peers are installed, and under pnpm 11 and later `pnpm-workspace.yaml` has its setting. A write that fails leaves the files written before it, which `meta.filesWritten` lists
 - `3`: an interactive prompt was cancelled
-A failed dependency install or contract emit fails the run at exit `2`, with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED` as its error; the error's `meta.filesWritten` lists what init had already written. When the first install, of the facade, fails, nothing is written.
+A failed dependency install or contract emit fails the run at exit `2`, with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED` as its error; the error's `meta.filesWritten` lists what init had already written. When the first install, of the facade, fails, that is at most `pnpm-workspace.yaml`.
 
-**`--json`:** the result names the database package, every file written, deleted, or renamed, and every package installed; the next steps are the envelope's `nextActions`, and each warning is a `CLI.INIT_WARNING` diagnostic. On the Prisma 7 path `authoring` is `prisma7`, `schemaPath` is the Prisma 7 schema, and `prisma7` records the adoption; on a normal run `filesRenamed` is `[]` and `prisma7` is left out. The schema is `@prisma/orm-toolchain/cli/orm-init-output.schema.json`.
+**`--json`:** the result names the database package, every file written, deleted, or renamed, and every package installed; the next steps are the envelope's `nextActions`, and each warning is a `warn` diagnostic with a code of its own, such as `CLI.INIT_ENV_FILE_KEPT` or `CLI.INIT_PNPM_CATALOG_OVERRIDE`, listed in the error reference, so a script can tell them apart. On the Prisma 7 path `authoring` is `prisma7`, `schemaPath` is the Prisma 7 schema, and `prisma7` records the adoption; on a normal run `filesRenamed` is `[]` and `prisma7` is left out. The schema is `@prisma/orm-toolchain/cli/orm-init-output.schema.json`.
 
 ```json
 {
@@ -240,10 +274,10 @@ A failed dependency install or contract emit fails the run at exit `2`, with `CL
     "deps": [],
     "devDeps": [],
     "requiredPeers": [
-      { "name": "@prisma/orm-family-sql", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-framework", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-target-postgres", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-toolchain", "version": "8.0.0-rc.26", "outcome": "already-listed" },
+      { "name": "@prisma/orm-family-sql", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-framework", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-target-postgres", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-toolchain", "version": "^8.0.1", "outcome": "already-listed" },
       { "name": "@types/pg", "version": "^8.20.0", "outcome": "to-install" },
       { "name": "pg", "version": "^8.22.0", "outcome": "already-listed" },
       { "name": "temporal-polyfill", "version": "^1.0.8", "outcome": "to-install" }
@@ -318,6 +352,8 @@ prisma contract emit -v
 ### `prisma db verify`
 
 Verify that a database instance matches the emitted contract by checking the contract signature first and, by default, the live schema second.
+
+The schema check does not compare the expression or the `where` condition of an index not declared with `map:`. The hash at the end of its name covers them, so a change in the contract, other than to the amount of whitespace, gives a new name and a rebuild. A change made by hand to the expression or the `where` condition in the database is not detected. The index's type, options and uniqueness are still compared, and so are the columns of an index over a field list.
 
 **Command:**
 ```bash
@@ -499,7 +535,7 @@ The SQL family provides this via `@internal/family-sql/control`. The `verify()` 
 
 Inspect the live database schema and display it as a human-readable tree or machine-consumable JSON. This command is read-only and never writes files.
 
-On PostgreSQL, SQLite, MySQL and MariaDB it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
+On PostgreSQL, SQLite, MySQL and MariaDB it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in. On PostgreSQL it also leaves out a table or native enum type that an extension owns, such as PostGIS's `spatial_ref_sys`.
 
 **Command:**
 ```bash
@@ -578,11 +614,7 @@ A PSL file cannot carry the contract's default control policy. When the contract
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
 import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
-import {
-  defineConfig as ormConfig,
-  postgres18,
-  postgresDriver,
-} from '@prisma/orm-postgres/config';
+import { capabilityMixins, defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
 import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
@@ -593,7 +625,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      requiredCapabilities: [...postgres18, ...postgresDriver],
+      capabilityMixins,
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -601,20 +633,30 @@ export default definePrismaConfig({
 });
 ```
 
-To switch to the written file, point `contract` in `prisma.config.ts` at it, with whatever else the facade's contract entry needs beside the path (PostgreSQL needs `requiredCapabilities`: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`), and run `prisma contract emit`. Without an explicit `output`, the facade names the emitted files after the contract path it is given, so switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts` and leaves the old files on disk; when the printed file would move them, the next step names both pairs of files. The next step writes every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in. For a project leaving a Prisma 7 schema, the switch is the first step of the cutover; the rest takes migration ownership of the database Prisma 7 built:
+To switch to the written file:
 
-```bash
-prisma contract emit
-prisma migration plan --name baseline
-prisma db sign
-prisma migration ref set db <timestamp>_baseline
-```
+1. Point `contract` in `prisma.config.ts` at it: `contract: './prisma/contract.prisma'`.
+2. If the contract entry lists `requiredCapabilities`, delete that line. The printed file lists the contract's required capabilities in a `capabilities` block, every key written out, and a list in both places is refused.
+3. Run `prisma contract emit`.
+
+For a project leaving a Prisma 7 schema, these steps start the cutover. The rest takes migration ownership of the database Prisma 7 built:
+
+4. Run `prisma migration plan --name baseline`.
+5. Run `prisma db sign`.
+6. Run `prisma migration ref set db <timestamp>_baseline`.
+
+`contract print` ends with steps 1 to 3, adapted to the project. Notes on the paths in them:
+
+- Without an explicit `output`, the facade names the emitted files after the contract path it is given. Switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts`, and leaves the old files on disk. When the printed file would move them, the steps name both pairs of files.
+- The steps write every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in.
 
 ### `prisma contract infer`
 
 Inspect the live database schema and write an inferred PSL contract to disk. Use this for brownfield adoption when you want a starting `contract.prisma` before running `contract emit` and `db sign`.
 
-On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
+On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in, and no model or enum for a table or native enum type that an extension owns, such as PostGIS's `spatial_ref_sys`.
+
+The written schema lists the capabilities it requires in a `capabilities` block, in the form `orm init` writes: the list your target package supplies for the database's version and the package's driver list, such as `+postgres17` and `+postgresDriver` for a PostgreSQL 17 server. A server newer than the newest supported version gets the newest version's list. So `contract emit` needs no list added, and `db sign` accepts the database the schema was read from. The block is written only when the config's Prisma schema source supplies these lists, as the target package's `defineConfig` does. When the config lists the capabilities beside the contract path, the schema has no block, since `contract emit` refuses a contract that lists them in both places.
 
 **Command:**
 ```bash
@@ -650,6 +692,14 @@ By default, `contract infer` writes to:
 1. `--output <path>`, if provided
 2. `contract.prisma` next to `config.contract.output`
 3. `contract.prisma` in the current working directory
+
+When a file is at the output path, before or after it reads the database, `contract infer`:
+
+- replaces it without asking if it is the starter contract `orm init` wrote, unchanged: it compares the file with the starter of each installed target package's init contribution;
+- otherwise, such as for a contract you edited, asks you to type its path before replacing it, including when the starter is edited, or a file is saved there, while the database is read;
+- fails with `CLI.CONSENT_REQUIRED` in a run that cannot ask, such as one in CI or an agent, unless you pass the path as `--confirm <path>`, for example `prisma contract infer --confirm src/prisma/contract.prisma`.
+
+`--yes` does not consent to replacing it.
 
 **Config File Requirements:**
 
@@ -927,7 +977,7 @@ prisma db init --json
 | `--no-advance-ref` | None, and no notice |
 
 - Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
-- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
+- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
 - A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
 - Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
 - `--dry-run` reports the ref an apply would advance as `advancedRef`, with `mode: 'plan'`, and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
@@ -1068,7 +1118,7 @@ Update your database schema to match the currently emitted contract.
 - Disables per-operation runner execution checks by default (precheck/postcheck/idempotency)
 - In `--dry-run` mode for SQL targets, prints a DDL preview derived from planned operations
 - Before an apply, asks what each operation that would lose data means and whether each that would change access may run (see **Questions before an apply** below)
-- Reports each warning the planner raises as a `MIGRATION.PLANNER_WARNING` diagnostic, with its data in `meta`, as `migration plan` does, on a successful run and on a failed one. `db init` does the same
+- Reports each warning the planner raises as a `warn` diagnostic under its own code, the `kind` the target wrote, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, with its data in `meta`, as `migration plan` does, on a successful run and on a failed one. `db init` does the same
 - Says when the runner skipped operations whose postcheck already held: `Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing to do, since their postchecks already held`. `db init` does the same
 
 **Command:**
@@ -1202,7 +1252,7 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 3. Determines the starting point: `--from <contract>` if provided, otherwise the `db` ref. When the ref is absent, greenfield only on an empty graph; over existing migrations the command refuses (`MIGRATION.PLAN_ORIGIN_UNKNOWN`) unless `--from` names the origin: a contract a migration records, a ref that names one, or `@empty` to plan from an empty database on purpose
 4. Diffs the starting contract against the destination using the target's migration planner
 5. Scaffolds a new migration package: `migration.ts` (containing `placeholder(...)` lambdas for any data transforms), `migration.json` (with a content-addressed `migrationHash` over the planned ops, or over `[]` when the planner could not lower any calls because of placeholders), and `ops.json` (the planned ops, or `[]` in the placeholder-blocked case). The bookend contracts are written write-if-absent into the shared snapshot store at `migrations/snapshots/<hex>/contract.{json,d.ts}`. The package is **always** fully attested — there is no draft state on disk.
-6. Reports each warning the planner raised as a `MIGRATION.PLANNER_WARNING` diagnostic, its `kind` in `meta`, as `db update` and `db init` do, and an origin caveat, a default origin that forks the graph, as `MIGRATION.PLAN_ORIGIN_FORKS`
+6. Reports each warning the planner raised as a `warn` diagnostic under its own code, such as `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, as `db update` and `db init` do, and an origin caveat, a default origin that forks the graph, as `MIGRATION.PLAN_ORIGIN_FORKS`
 7. If the plan has unfilled `placeholder(...)` slots, the command succeeds (a warning, not a failure) and asks the developer to fill in the slots before re-emitting. `placeholderPaths` lists the written directories whose `migration.ts` has slots, and the next step names only those files, so an auto-baseline written beside the migration is not named. The output still lists the operations that resolved, and any `Statements applied`, so a rename and the drops beside it show; JSON `operations` lists the same operations, so the `operationIndexes` of `appliedStatements` point into it. A `--convert` or `--backfill` statement of a model field is listed with the slot it wrote, as `convert field "User.age" (conversion slot written in migration.ts)` or `backfill field "User.name" (backfill slots written in migration.ts)`, and empty `operationIndexes`, always: its operations are not attributed to it. A `--backfill` of a value object field lists its fills, which are pending until the slot is filled. The on-disk `ops.json` is `[]` and `migrationHash` is the hash of `(metadata, [])`, so applying the migration as-written will not advance the storage hash to the intended destination — the runner's destination-hash post-check surfaces this as a state mismatch. After filling in the placeholders, run `node <package dir>/migration.ts` to re-emit `ops.json` and the corresponding `migrationHash`. `PN-MIG-2001` is raised only at self-emit time when a slot is still unfilled.
 
 **Outputs:**
@@ -1254,16 +1304,15 @@ prisma migration show [target] [--config <path>] [--json] [-v] [-q] [--color/--n
 
 ### `prisma migration status`
 
-Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
+Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature and needs a connection; without one it refuses with `CONFIG.DB_CONNECTION_REQUIRED`, and `prisma migration graph` shows the graph alone. It has no `--from`: a status is about a database, and it starts where that database is.
 
 ```bash
-prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
+prisma migration status [--db <url>] [--to <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 **Options:**
 - `--db <url>`: Database connection string
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). Defaults to the emitted contract.
-- `--from <contract>`: Origin contract reference, with the same forms as `--to`. Defaults to the database's contract signature. With `--from`, the path is computed without reading the database, unless `--from` or `--to` is `@db`.
 - `--space <id>`: Narrow output to a single contract space
 - `--legend`: Print a key for the tree glyphs and lane colors
 - `--ascii`: Use ASCII glyphs
@@ -1272,12 +1321,12 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output
 
-`@db` in either `--to` or `--from` resolves to the database's contract signature, so the command reads the database and needs a connection. `--from` and `--to` apply to the app space. Each extension space goes to its own head: from its own signature when the command reads the database for the origin (no `--from`, or `--from @db`), and from the empty contract when `--from` names a contract.
+`--to @db` resolves to the database's contract signature. `--to` applies to the app space. Every space starts from its own signature, and each extension space goes to its own head.
 
 **What it does:**
 1. Reads migration packages from disk and reconstructs each space's migration graph
-2. Resolves the origin (the database's contract signature, or `--from`) and the target (the emitted contract, or `--to`)
-3. With a database connection, reads each space's signature and ledger to mark migrations applied or pending
+2. Resolves the target (the emitted contract, or `--to`)
+3. Reads each space's signature and ledger from the database, and starts the path at the contract the signature names. Marks each migration on the path `db migrate` would take as pending, and each other migration in the ledger as applied. A pending migration the ledger also records is marked `pending, runs again`
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
 5. Warns `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when a signature is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no signature and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
@@ -1286,7 +1335,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 Apply planned migrations to the database. Executes previously planned migrations (created by `migration plan`). Compares the database's contract signature against the migration graph to determine which migrations are pending, then executes them sequentially. Each migration runs in its own transaction. Does not plan new migrations — run `migration plan` first.
 
 ```bash
-prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--dry-run] [--from <contract>] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
+prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--dry-run] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 **Options:**
@@ -1294,8 +1343,7 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). When omitted, applies toward the emitted `contract.json`; `--to @contract` does the same. When `--to` resolves to another on-disk graph node, verification and apply use the snapshot store entry for that node's hash — so a planned rollback or other arbitrary-target edge applies without editing contract source. A ref name is a `--to` form; refs live in `migrations/<space>/refs/<name>.json`.
 - `--advance-ref <name>`: After a successful apply, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
 - `--no-advance-ref`: Apply without advancing any ref or writing any snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
-- `--dry-run`: Preview the migration route without applying anything (read-only). The `--json` result has `mode: 'plan'` and reports what an apply would do: `migrations`, `perSpace` (each space's operations), `pathDecision` and `advancedRef` (the ref it would advance). It has no `signature` and no `operationsExecuted`, since nothing ran
-- `--from <contract>`: The origin for the `--dry-run` preview, with the same forms as `--to`. Defaults to the database's contract signature. A contract other than `@db` makes the preview start offline; it still reads the database when `--to` is `@db`.
+- `--dry-run`: Preview the migration route without applying anything. It reads the database and starts where it is, as the run would, and refuses what the run refuses before it runs any operation; an operation's precheck or postcheck that finds the data not as it expects, an error the database returns, or a server that lacks a capability the contract requires can still stop the run; it writes nothing and takes none of the locks the run takes, so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. A CI job that holds such a credential to production should not run on pull requests from forks. On a database whose Prisma tables a Prisma 8 release candidate left where it kept them, the run moves them first, and the dry run refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` until a command on the new release that changes the database, such as the deploy, has moved them. It takes no `--from`, because the run it previews has none. The `--json` result has `mode: 'plan'` and reports what an apply would do: `migrations`, `perSpace` (each space's operations), `pathDecision` and `advancedRef` (the ref it would advance). It has no `signature` and no `operationsExecuted`, since nothing ran
 - `--config <path>`: Path to `prisma.config.ts`
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
@@ -1343,13 +1391,17 @@ Manage named refs, one file per ref at `migrations/<space>/refs/<name>.json`. Re
 prisma migration ref set <name> <contract>          # Set a ref to a contract (hash, ref, dir, ...)
 prisma migration ref list                           # List all refs (use `migration ref list` and filter for one ref)
 prisma migration ref delete <name>                  # Delete a ref
+prisma migration ref invariant add <ref> <id>...    # Require data changes: each id an invariantId a migration provides
+prisma migration ref invariant delete <ref> <id>... # Stop requiring them
 prisma migration ref policy show <ref>              # Print the policies a ref declares
 prisma migration ref policy set <ref> --change migrate --data-loss forbidden
                                                     # Declare settings; --change repeats and replaces the list
 prisma migration ref policy delete <ref> <setting>  # Remove settings, so the ref declares nothing about them
 ```
 
-`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`.
+`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`. Given another ref, it promotes: the ref takes that ref's contract and the invariants of both refs, keeps its own policies, and names the invariants it added (`addedInvariants` in `--json`). Given any other form, it keeps the ref's invariants.
+
+The `migration ref invariant` commands rewrite only the ref file, keep its hash and policies, and never connect to a database. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` whose `dataTransform` has that `invariantId` with `node` first, when no database has applied that migration; for one a database has applied, since running it changes its hash, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run `migration new --from <ref> --name <name>`, add the `dataTransform` to the `migration.ts` it writes, run that file with `node`, then run `add` again. A deploy to the ref ends at the ref's contract, so a migration from there to another contract is not on its route. `add` with an id the ref already requires, or `delete` with one it does not, changes nothing. Every ref writer writes the invariants sorted. A refused deploy is not a reason to delete an id.
 
 The `migration ref policy` commands rewrite only the ref file and never connect to a database. `set` and `delete` label each change `tightens`, `loosens` or `unchanged`. A refused deploy or plan is not a reason to change a ref's policies.
 
@@ -1517,7 +1569,7 @@ The commands pass the setting to the control client as the option `ledgerContrac
 - Families expose component descriptors (target, adapter, driver, extensions) as plain TypeScript objects. Each descriptor includes **declarative fields**: metadata that describes what the component *provides* (independent of its runtime implementation), and that the CLI can safely copy into emitted artifacts.
   - Common declarative keys:
     - **`version`**: Component version included in emitted metadata (useful for debugging and reproducibility).
-    - **`capabilities`**: On a runtime driver or runtime adapter descriptor only, the keys of the capabilities the component provides, such as `['conn.interactiveTransactions']` on the PostgreSQL runtime driver. Every adapter's list is empty. The client checks the contract's `conn.` keys against them. Emit adds nothing to the contract's `requiredCapabilities`: the author lists every capability the contract requires, from the lists its database package exports for each database version and for the driver. Until 8.0, a PostgreSQL contract that lists none gets the newest version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` (see "How a contract gets its list" in `docs/reference/capabilities.md`). Control descriptors and extensions declare no capabilities. See `docs/reference/capabilities.md`.
+    - **`capabilities`**: On a runtime driver or runtime adapter descriptor only, the keys of the capabilities the component provides, such as `['conn.interactiveTransactions']` on the PostgreSQL runtime driver. Every adapter's list is empty. The client checks the contract's `conn.` keys against them. Emit adds nothing to the contract's `requiredCapabilities`: the author lists every capability the contract requires, from the lists its database package exports for each database version and for the driver. Control descriptors and extensions declare no capabilities. See `docs/reference/capabilities.md`.
     - **`types`**: Type import specs and type IDs contributed by the component. Common examples:
       - `types.codecTypes.import`: Where to import codec type mappings for `contract.d.ts`.
       - `types.queryOperationTypes.import`: Where to import flat query-builder operation type signatures for `contract.d.ts` (adapters/extensions).
@@ -1571,11 +1623,9 @@ export default defineConfig({
 
 ## Design Decisions
 
-1. **Import Allowlist**: Only `@internal/*` packages allowed (MVP). Expand later if needed.
-2. **Utility Separation**: TS contract loading is a utility function, not a command. Commands use utilities.
-3. **CLI Framework**: Commands are `@prisma/cli-engine` definitions; the engine owns parsing, help, and settlement. (The commander shell was deleted in the S5 cutover.)
-4. **File I/O**: CLI handles all I/O; emitter returns strings (no file operations in emitter).
-5. **Generated File Metadata**: Adds `_generated` metadata field to `contract.json` to indicate it's a generated artifact. This field is excluded from canonicalization/hashing to ensure determinism. The `contract.d.ts` file includes warning header comments generated by the emitter hook.
+1. **CLI Framework**: Commands are `@prisma/cli-engine` definitions; the engine owns parsing, help, and settlement. (The commander shell was deleted in the S5 cutover.)
+2. **File I/O**: CLI handles all I/O; emitter returns strings (no file operations in emitter).
+3. **Generated File Metadata**: Adds `_generated` metadata field to `contract.json` to indicate it's a generated artifact. This field is excluded from canonicalization/hashing to ensure determinism. The `contract.d.ts` file includes warning header comments generated by the emitter hook.
 
 ## Testing
 
@@ -1735,7 +1785,7 @@ Operations return structured result types:
 
 The CLI package exports several subpaths for different use cases:
 
-- **`@internal/cli`** (main export): Exports `loadContractFromTs`, and `runOrmBin`, which runs the CLI as the process's `prisma` command; `src/bin.ts` and the workspace bin in `test/prisma-bin` call it
+- **`@internal/cli`** (main export): Exports `ormCommandFamily`, `ormConfigSection`, and `runOrmBin`, which runs the CLI as the process's `prisma` command; `src/bin.ts` and the workspace bin in `test/prisma-bin` call it
 - **`@internal/cli/config-types`**: Exports `defineConfig` and config types
 - **`@internal/cli/control-api`**: Exports `createControlClient` and control API types
 - **`@internal/cli/init-contribution`**: Exports, as types only, `InitContribution` and the inputs its members take: what a facade's `init` entrypoint default-exports for `prisma orm init`. Published as `@prisma/orm-toolchain/cli/init-contribution`
@@ -1752,8 +1802,7 @@ The CLI package exports several subpaths for different use cases:
 - **`@internal/cli/commands/migrate`**: Exports `createMigrateCommand`
 - **`@internal/config-loader`**: Exports `loadConfig` (config + section-tagged diagnostics), `loadConfigForSections`, and `requireConfigSections`
 - **`@internal/cli/control-api/testing`**: Exports `createFixtureControlClient`, a fixture-backed `ControlClient` double for host and product tests (no database or driver needed; tests inside this repository import it, and it is not published). It keeps the real client's connection lifecycle: the operations the real client runs against a driver reject with `DRIVER.NOT_CONNECTED` until `connect()` is awaited, so a test that forgets to connect fails the same way production would.
-
-**Important**: `loadContractFromTs` is exported from the main package (`@internal/cli`). See `.cursor/rules/cli-package-exports.mdc` for import patterns.
+- **`@internal/cli/test`**: Exports helpers for this repository's tests; it is not published. Among them, `loadContractFromTs` bundles a TypeScript contract file with esbuild, a dev dependency, and checks its imports and its export. No command uses it.
 
 ## Package Location
 

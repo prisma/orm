@@ -1,12 +1,13 @@
 import type {
   DatabasePolicyDifference,
+  LeftoverSignature,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
 import type { ChangedStorageEntity } from '../../control-api/operations/changed-storage-entities';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import type { TemporaryValueReport } from '../../control-api/statements/temporary-values';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
 import type { DataProtectionKey } from '../policy-settings';
 
 /**
@@ -126,6 +127,12 @@ export interface MigrationCommandResult {
   readonly removedNamespaces?: readonly RemovedNamespaceJson[];
   /** `db update --dry-run` only: the namespaces the destination adds, which a rename of a removed one may name. */
   readonly addedNamespaces?: readonly string[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run was to remove and did not. */
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef?: { readonly name: string; readonly hash: string } | null;
   /** The run's one-line outcome, for people. */

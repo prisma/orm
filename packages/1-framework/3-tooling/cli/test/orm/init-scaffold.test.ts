@@ -5,7 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -25,10 +25,29 @@ afterEach(() => {
   rmSync(projectDir, { recursive: true, force: true });
 });
 
+/** A runner that records each `add` in package.json, as a real package manager does. */
+const addingDependencies: PackageManagerRunner = async (request) => {
+  calls.push({ file: request.file, args: [...request.args] });
+  const [command, ...rest] = request.args;
+  if (command === 'add') {
+    const dev = rest.includes('-D');
+    const field = dev ? 'devDependencies' : 'dependencies';
+    const manifestPath = join(projectDir, 'package.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+    const added = Object.fromEntries(
+      rest.filter((arg) => !arg.startsWith('-')).map((spec) => [spec, '*']),
+    );
+    manifest[field] = { ...manifest[field], ...added };
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+  }
+  return { exitCode: 0, stderr: '' };
+};
+
 function harness() {
   return createTestCli({
     commands: BIN_COMMANDS,
     groups: BIN_GROUPS,
+    version: '8.0.0-rc.45',
     packageManagerRunner: runner,
   });
 }
@@ -76,7 +95,7 @@ describe('init scaffold', () => {
         expect(run.exitCode).toBe(0);
         expect(merged).toContain('"strict": true');
         expect(run.presented?.diagnostics).toContainEqual({
-          code: 'CLI.INIT_NOTE',
+          code: 'CLI.INIT_TSCONFIG_UPDATED',
           severity: 'info',
           summary: 'Updated tsconfig.json with required compiler options.',
           nextActions: [],
@@ -208,6 +227,31 @@ describe('init scaffold', () => {
         await harness().run(scaffoldArgv(...SKIP_ALL), { cwd: projectDir });
         const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
 
+        expect(manifest).toMatchObject({ type: 'module' });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'sets the module type of a new app whose only dependencies are the ones init installs',
+      async () => {
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ name: 'app' }, null, 2)}\n`,
+          'utf-8',
+        );
+        installFakeProjectLocalCli(projectDir);
+
+        const run = await createTestCli({
+          commands: BIN_COMMANDS,
+          groups: BIN_GROUPS,
+          version: '8.0.0-rc.45',
+          packageManagerRunner: addingDependencies,
+        }).run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+        const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
+
+        expect(run.envelope).toMatchObject({ ok: true });
+        expect(manifest.dependencies).toHaveProperty('dotenv');
         expect(manifest).toMatchObject({ type: 'module' });
       },
       timeouts.coldTransformImport,
@@ -391,25 +435,32 @@ describe('init scaffold', () => {
 
         expect(run.envelope).toMatchObject({ ok: true });
         expect(run.exitCode).toBe(0);
-        expect(calls.slice(1).map((call) => call.args)).toEqual([['add', '-D', 'prisma@latest']]);
+        expect(calls.slice(1).map((call) => call.args)).toEqual([
+          ['add', '-D', 'prisma@8.0.0-rc.45'],
+        ]);
       },
       timeouts.coldTransformImport,
     );
 
     it(
-      'warns that a surrounding pnpm catalog decides the versions',
+      'warns that a surrounding pnpm catalog decides the versions, under catalogMode prefer',
       async () => {
         writeFileSync(join(projectDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n", 'utf-8');
         writeFileSync(
           join(projectDir, 'pnpm-workspace.yaml'),
-          "packages:\n  - '.'\ncatalog:\n  dotenv: 16.4.5\n",
+          "packages:\n  - '.'\ncatalogMode: prefer\ncatalog:\n  dotenv: 16.4.5\n",
           'utf-8',
         );
 
         const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-        expect(initWarnings(run)).toEqual(
-          expect.arrayContaining([expect.stringContaining('catalog overrides detected')]),
+        expect(initWarningDiagnostics(run)).toEqual(
+          expect.arrayContaining([
+            {
+              code: 'CLI.INIT_PNPM_CATALOG_OVERRIDE',
+              summary: expect.stringContaining('dotenv: 16.4.5'),
+            },
+          ]),
         );
       },
       timeouts.coldTransformImport,
@@ -425,8 +476,13 @@ describe('init scaffold', () => {
         });
 
         expect(run.exitCode).toBe(0);
-        expect(initWarnings(run)).toEqual(
-          expect.arrayContaining([expect.stringContaining('DATABASE_URL')]),
+        expect(initWarningDiagnostics(run)).toEqual(
+          expect.arrayContaining([
+            {
+              code: 'CLI.INIT_PROBE_FAILED',
+              summary: expect.stringContaining('DATABASE_URL'),
+            },
+          ]),
         );
       },
       timeouts.coldTransformImport,

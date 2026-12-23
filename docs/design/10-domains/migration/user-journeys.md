@@ -64,13 +64,32 @@ migration plan --advance <ref>  # diff the ref's contract against current,
 migration compile               # lower migration.ts -> ops.json (if you edited)
 ```
 
-This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` exists as the rarely-used direct-write escape hatch (creating a new ref, or correcting a wrong pointer after the fact) — the normal authoring path is `migration plan --advance <ref>`.
+This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance <ref>`.
 
 `migration new` is the sibling for hand-authored migrations: scaffolds an empty package with `from`/`to` set, ops blank, ready for the user to write by hand.
 
 > **Status:** `--advance <ref>` is the resolved authoring path in the domain model but is not yet implemented in `migration plan`. Tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560).
 
 **Exercised by:** `schema-evolution-migrations.e2e.test.ts`, `multi-step-migration.e2e.test.ts`, `migration-plan-details.e2e.test.ts`, `migration-round-trip.e2e.test.ts`.
+
+### Record a data change and promote it
+
+**Persona:** application developer whose migration backfills data, and the operator who promotes it from staging to production.
+**Question:** "How do I make sure every database that reaches this contract has had my data change, including production after I promote staging?"
+
+```bash
+# write a dataTransform({ invariantId: 'backfill-user-phone', … }) in migration.ts
+node migrations/app/<dir>/migration.ts                   # writes the id into migration.json
+migration ref invariant add staging backfill-user-phone  # staging now requires it
+db migrate --to staging --db $STAGING_DATABASE_URL       # runs it on staging
+migration ref set production staging                     # production takes staging's contract
+                                                         # and keeps both refs' ids
+db migrate --to production --db $PRODUCTION_DATABASE_URL # runs the data changes production has not had
+```
+
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
+
+**Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts` (the ref commands; the deploys are covered by the `db migrate --to <ref>` journeys above).
 
 ---
 
@@ -103,11 +122,12 @@ The CD signal is a three-part flow:
 migration check         # graph integrity: every migration self-consistent,
                         # every edge's from/to lines up, no orphans,
                         # no dangling refs. Read-only, no DB.
-migration status --from <contract>  # offline preview of the deploy path
-migrate --to production  # the actual execution
+db migrate --dry-run --to production --db <read-only url>
+                        # preview: reads production, writes nothing
+db migrate --to production  # the actual execution
 ```
 
-The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity; `migration status --from` previews the deploy path. Both are fully offline: diffing runs against on-disk contract snapshots, so there is no sandbox execution and no shadow database will ever exist. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
+The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity, offline. The dry run previews the deploy against production itself, with a connection whose role may only read: it takes exactly the inputs of the deploy, so it starts where production is and takes into account the data changes production has had, and exits `2` when the deploy would be refused before it runs any operation. One such refusal is left to the deploy: the check that the database server provides each capability the contract requires (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`), which lives in each target's runner. Without a connection to production there is no preview, because nothing offline knows where production is; the deploy is then the check: for every reason the dry run gives except a database a Prisma 8 release candidate left behind, it refuses before it applies any migration. There is still no sandbox execution and no shadow database. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
 
 **Exercised by:** `migration-check.e2e.test.ts` (integrity); the operational side rolls up through every end-to-end migration journey.
 
@@ -123,10 +143,9 @@ The preview is required to be **rock solid** — it is the go/no-go signal. `mig
 ```bash
 migration status                   # the single landing pad
 migration status --to <ref>        # path & pending against a target
-migration status --from <contract> # offline mode; ignore the live DB
 ```
 
-This is the load-bearing CI/CD question and the most-likely "I just got dropped into a repo and want to orient myself" verb. It is live but offline-capable via `--from`.
+This is the verb for orienting yourself against a database, the most-likely "I just got dropped into a repo" command. The CI preview of a deploy is `db migrate --dry-run`, in [Continuous deployment](#continuous-deployment). It reads the database; without one, `migration graph` shows the migrations alone.
 
 **Exercised by:** `migration-status-diagnostics.e2e.test.ts`.
 

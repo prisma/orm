@@ -9,6 +9,7 @@ import type {
   MigratableTargetDescriptor,
   MigrationAccessChange,
   MigrationPlanOperation,
+  PslContractInferOptions,
   SchemaVerifier,
 } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
@@ -79,12 +80,15 @@ export interface SqlControlTargetDescriptor<
    * reads back. `describedContracts` carries the stack's extension packs'
    * already-assembled contracts (each paired with its `spaceId`) so the inferrer
    * can omit elements they already describe, and can qualify a cross-space
-   * relation with the owning pack's space id.
+   * relation with the owning pack's space id. `options.capabilityMixins` are the
+   * lists the configured contract source supplies; the document's `capabilities`
+   * block includes those that name what the database provides (`capabilityListsFor`).
    */
   readonly inferPslContract?: (
     schema: SqlSchemaIRNode,
     context: SqlPslBuildContext,
     describedContracts?: readonly SqlDescribedContractSpace[],
+    options?: PslContractInferOptions,
   ) => Promise<PslDocumentAst>;
   /**
    * Builds the PSL document of a contract, which `contract print` renders as text. `contract` must be one `contractSerializer.deserializeContract` accepted; the hook does not check its structure again. Like {@link inferPslContract} it produces a PSL document, but from an assembled contract and the stack parts in `context`. The document reads back as the same contract; the hook throws `CONTRACT.PRINT_UNSUPPORTED` for a contract PSL cannot express. The implementation sits in the target, though most of it inverts this family's PSL reader; only its column types, defaults, native enums, derived checks and row-level security are dialect logic. Optional: targets without `contract print` omit it, and the family instance throws when it is absent.

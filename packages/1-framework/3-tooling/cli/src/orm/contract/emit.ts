@@ -7,11 +7,17 @@ import { relative, resolve } from 'pathe';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
 import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { chooseAction } from '../../utils/next-actions';
+import { cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import type { ContractEmitOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { controlProgressReporter } from '../progress';
+import {
+  removedSpaceFolderBlocks,
+  spaceFolderNotRemovedDiagnostic,
+} from '../removed-space-folders';
 
 type EmitDocument = ContractEmitOutput;
 
@@ -108,6 +114,7 @@ function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnos
 function emitPresentations(inputs: {
   readonly document: EmitDocument;
   readonly cwd: string;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document, cwd } = inputs;
   return {
@@ -134,6 +141,11 @@ function emitPresentations(inputs: {
               })),
             },
           ]),
+      ...removedSpaceFolderBlocks(
+        document.removedSpaceFolders ?? [],
+        cwd,
+        inputs.configuredExtensionIds,
+      ),
       ...(document.rewrittenSnapshot === undefined
         ? []
         : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
@@ -205,6 +217,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         ...(result.snapshotLeftAlone === undefined
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
+        ...result.spaceFoldersNotRemoved.map((folder) =>
+          spaceFolderNotRemovedDiagnostic(
+            folder,
+            ctx.cwd,
+            configuredExtensionIdsOf(ctx.config.extensions),
+            cliInvocation(ctx, undefined),
+          ),
+        ),
       ];
       if (result.missingTypePackages !== undefined) {
         diagnostics.push(typePackagesMissingDiagnostic(result.missingTypePackages));
@@ -218,6 +238,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         },
         files: { json: result.files.json, dts: result.files.dts },
         pinnedFiles: result.pinnedFiles.map(({ spaceId, path }) => ({ spaceId, path })),
+        ...(result.removedSpaceFolders.length === 0
+          ? {}
+          : {
+              removedSpaceFolders: result.removedSpaceFolders.map(({ spaceId, path }) => ({
+                spaceId,
+                path,
+              })),
+            }),
         ...ifDefined(
           'rewrittenSnapshot',
           result.rewrittenSnapshot === undefined
@@ -232,7 +260,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
       });
 
       return ok(
-        ctx.present({ data: document, diagnostics }, emitPresentations({ document, cwd: ctx.cwd })),
+        ctx.present(
+          { data: document, diagnostics },
+          emitPresentations({
+            document,
+            cwd: ctx.cwd,
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+          }),
+        ),
       );
     },
   });

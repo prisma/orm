@@ -1,203 +1,322 @@
+import { int4Column } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { BinaryExpr, ColumnRef, LiteralExpr } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { parseMutationInput } from '../../src/relation-mutations';
-import { createGraph, updateFirstGraph } from '../../src/statement-graph/collection-graphs';
+import {
+  createAllGraph,
+  createGraph,
+  createVariantGraph,
+  upsertGraph,
+} from '../../src/statement-graph/collection-graphs';
+import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
+import type { Graph } from '../../src/statement-graph/graph';
+import { ownTableVariantOf } from '../../src/statement-graph/storage-rows';
+import { WrittenRowCheck } from '../../src/statement-graph/written-row-check';
 import type { RelationMutator } from '../../src/types';
 import { createCollectionFor, relatedCollectionOf } from '../collection-fixtures';
-import { getTestContext } from '../helpers';
+import { defineContract, field, model } from '../contract-builder';
+import {
+  buildMixedPolyContract,
+  buildTestContextFromContract,
+  getTestContext,
+  statedCapabilities,
+  withCapabilities,
+} from '../helpers';
+import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
 
 type Mutator = RelationMutator<Contract<SqlStorage>, string>;
-type Context = ReturnType<typeof getTestContext>;
 
-function graphOf(
-  input: Record<string, unknown>,
-  modelName: 'User' | 'Post' = 'User',
-  context: Context = getTestContext(),
-  state = false,
-) {
-  const relationMutations = parseMutationInput(
+const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
+const grace = { id: 2, name: 'Grace', email: 'grace@example.com' };
+
+function scalars(scalarData: Record<string, unknown>) {
+  return { scalarData, relationMutations: [], variantRelationMutations: [] };
+}
+
+function lines(...printed: string[]): string {
+  return printed.join('\n');
+}
+
+function asRun(graph: Graph): string {
+  graph.removeUnreadFinds();
+  return printGraph(graph);
+}
+
+function usersWhere(context = getTestContext(), filtered = true) {
+  const users = createCollectionFor('User', context.contract).collection;
+  const state = (filtered ? users.where({ name: 'Ada' }) : users).state;
+  return { context, state, modelName: 'User', namespaceId: 'public' };
+}
+
+function parsed(context: ReturnType<typeof getTestContext>, data: Record<string, unknown>) {
+  return parseMutationInput(
     context.contract,
     'public',
-    modelName,
-    input as never,
+    'User',
+    data as never,
     relatedCollectionOf(context),
-  ).relationMutations;
-  const target = {
-    context,
-    state: createCollectionFor(modelName).collection.where({ id: 1 }).state,
-    modelName,
-    namespaceId: 'public',
-  };
-  return printGraph(updateFirstGraph(target, {}, relationMutations), { state });
+  );
 }
 
-function updateOf(...writes: string[]): string {
-  return ['n1 Find users where id = 1', ...writes, 'result: n1'].join('\n');
-}
-
-const viewsAreSeven = BinaryExpr.eq(ColumnRef.of('posts', 'views'), LiteralExpr.of(7));
-
-describe('updateAll and deleteAll on a one-to-many relation in updateFirst()', () => {
-  it.each([
-    [
-      'where().updateAll()',
-      (posts: Mutator) => posts.where({ title: 'Draft' }).updateAll({ views: 1 }),
-      "n2 Update posts set views = 1 where title = 'Draft' <- FilterData n1 (id->user_id)",
-    ],
-    [
-      'chained where().deleteAll() with every filter form',
-      (posts: Mutator) =>
-        posts
-          .where({ title: 'Draft' })
-          .where((post) => post['views']!.gt(10))
-          .where(viewsAreSeven)
-          .deleteAll(),
-      "n2 Delete posts where title = 'Draft' and views > 10 and views = 7 <- FilterData n1 (id->user_id)",
-    ],
-    [
-      'updateAll()',
-      (posts: Mutator) => posts.updateAll({ title: 'Published' }),
-      "n2 Update posts set title = 'Published' <- FilterData n1 (id->user_id)",
-    ],
-    [
-      'deleteAll()',
-      (posts: Mutator) => posts.deleteAll(),
-      'n2 Delete posts <- FilterData n1 (id->user_id)',
-    ],
-  ])('writes the children of the parent for %s', (_, posts, write) => {
-    expect(graphOf({ posts })).toBe(updateOf(write));
+describe('a write through a filtered collection checks the rows it wrote against the filter', () => {
+  it('create() reads the row it wrote back by its key with the filter', () => {
+    const context = getTestContext();
+    expect(asRun(createGraph(usersWhere(context), parsed(context, ada)))).toBe(
+      lines(
+        'n1 Insert users',
+        "n2 WrittenRowCheck users where name = 'Ada' by (id) for create <- Rows n1",
+        'result: n1',
+      ),
+    );
   });
 
-  it('adds no node for updateAll() with no data, and applies the update defaults otherwise', () => {
-    const context: Context = {
-      ...getTestContext(),
-      applyMutationDefaults: (options) =>
-        options.op === 'update' && options.entry === 'posts' ? [{ field: 'views', value: 99 }] : [],
-    };
-
-    expect({
-      empty: graphOf({ posts: (posts: Mutator) => posts.updateAll({}) }, 'User', context),
-      defaults: graphOf(
-        { posts: (posts: Mutator) => posts.updateAll({ title: 'Published' }) },
-        'User',
-        context,
-      ),
-    }).toEqual({
-      empty: updateOf(),
-      defaults: updateOf(
-        "n2 Update posts set title = 'Published', views = 99 <- FilterData n1 (id->user_id)",
-      ),
+  it('createAll() and createAndCount() check every row in one statement', () => {
+    const rows = asRun(createAllGraph(usersWhere(), [ada, grace], undefined, 'rows'));
+    const count = asRun(createAllGraph(usersWhere(), [ada, grace], undefined, 'count'));
+    const check = "n2 WrittenRowCheck users where name = 'Ada' by (id) for createAll <- Rows n1";
+    expect({ rows, count }).toEqual({
+      rows: lines('n1 Insert users 2 rows', check, 'result: n1'),
+      count: lines('n1 Insert users 2 rows', check, 'result: n1'),
     });
   });
 
-  it.each([
-    [
-      'on the to-one relation Post.author',
-      () => graphOf({ author: (author: Mutator) => author.deleteAll() }, 'Post'),
-      'ORM.OPERATION_UNSUPPORTED',
-      'deleteAll() nested mutation for relation "author" is only supported on to-many relations',
-      { kind: 'deleteAll', relation: 'author', reason: 'to-one-relation' },
-    ],
-    [
-      'on the to-one relation User.profile',
-      () => graphOf({ profile: (profile: Mutator) => profile.updateAll({ bio: 'New' }) }),
-      'ORM.OPERATION_UNSUPPORTED',
-      'updateAll() nested mutation for relation "profile" is only supported on to-many relations',
-      { kind: 'updateAll', relation: 'profile', reason: 'to-one-relation' },
-    ],
-    [
-      'with updateAll() data that sets the field linking the children to the parent',
-      () => graphOf({ posts: (posts: Mutator) => posts.updateAll({ title: 'a', userId: 2 }) }),
-      'ORM.ARGUMENT_INVALID',
-      'updateAll() nested mutation for relation "posts" cannot set "userId", which links the related rows to their parent',
-      { kind: 'updateAll', relation: 'posts', problem: 'parent-link-column', fields: ['userId'] },
-    ],
-    [
-      'with an update default on the field linking the children to the parent',
-      () =>
-        graphOf({ posts: (posts: Mutator) => posts.updateAll({ title: 'a' }) }, 'User', {
-          ...getTestContext(),
-          applyMutationDefaults: (options) =>
-            options.op === 'update' && options.entry === 'posts'
-              ? [{ field: 'user_id', value: 2 }]
-              : [],
-        }),
-      'ORM.ARGUMENT_INVALID',
-      'updateAll() nested mutation for relation "posts" cannot set "userId", which links the related rows to their parent',
-      { kind: 'updateAll', relation: 'posts', problem: 'parent-link-column', fields: ['userId'] },
-    ],
-    [
-      'in create()',
-      () => {
-        const context = getTestContext();
-        const target = {
-          context,
-          state: createCollectionFor('User').collection.state,
-          modelName: 'User',
-          namespaceId: 'public',
-        };
-        const input = {
-          id: 1,
-          name: 'Ada',
-          email: 'ada@example.com',
-          posts: (posts: Mutator) => posts.updateAll({ views: 1 }),
-        };
-        return createGraph(
-          target,
-          parseMutationInput(
-            context.contract,
-            'public',
-            'User',
-            input as never,
-            relatedCollectionOf(context),
-          ),
-        );
-      },
-      'ORM.OPERATION_UNSUPPORTED',
-      'updateAll() is only supported in updateFirst() nested mutations',
-      { kind: 'updateAll', relation: 'posts' },
-    ],
-  ] as const)('rejects a filtered write %s', (_, build, code, message, meta) => {
-    expect(build).toThrow(expect.objectContaining({ code, message, meta }));
-  });
-});
-
-describe('updateAll and deleteAll on a many-to-many relation in updateFirst()', () => {
-  it('writes the targets linked to the parent that the filter matches, through a link edge over the junction', () => {
-    expect(
-      graphOf({
-        tags: (tags: Mutator) => tags.where({ name: 'Rust' }).updateAll({ name: 'Rust 2' }),
+  it('create() with relation callbacks checks the row of the model it is called on, after the nested writes', () => {
+    const context = getTestContext();
+    const graph = createGraph(
+      usersWhere(context),
+      parsed(context, {
+        ...ada,
+        posts: (posts: Mutator) => posts.create([{ id: 10, title: 'Hello', views: 0 }]),
       }),
-    ).toBe(
-      updateOf(
-        "n2 Update tags set name = 'Rust 2' where name = 'Rust' <- JunctionFilterData n1 (id->user_id; user_tags tag_id->id)",
+    );
+    expect(asRun(graph)).toBe(
+      lines(
+        'n1 Insert users',
+        'n2 Insert posts <- PayloadData n1 (id->user_id)',
+        "n3 WrittenRowCheck users where name = 'Ada' by (id) for create <- Rows n1",
+        'result: n1',
       ),
     );
   });
 
-  it('orders the write after a junction insert of a connect earlier in the array', () => {
-    const tags = (mutator: Mutator) => [
-      mutator.connect({ name: 'Go' }),
-      mutator.updateAll({ name: 'Golang' }),
-    ];
+  it('upsert() locks the row it reads with the filter as it locks the row it reads by key', () => {
+    const graph = upsertGraph(usersWhere(), ada, { name: 'Ada' }, ['email']);
+    const check = graph.nodes().find(([, node]) => node instanceof ExistingRowCheck)?.[1];
+    if (!(check instanceof ExistingRowCheck)) throw new Error('upsert has an existing-row check');
+    expect({
+      existing: check.existing.locking?.map(({ strength, of }) => ({ strength, of })),
+      inside: check.inside.locking?.map(({ strength, of }) => ({ strength, of })),
+    }).toEqual({
+      existing: [{ strength: 'forUpdate', of: ['users'] }],
+      inside: [{ strength: 'forUpdate', of: ['users'] }],
+    });
+  });
 
-    expect(graphOf({ tags }, 'User', getTestContext(), true)).toBe(
-      [
-        'n1 State users',
-        'n2 Find users where id = 1 <- state n1',
-        'n3 State tags',
-        "n4 Find tags where name = 'Go' limit 1 <- state n3, Requires n2",
-        'n5 Assert <- Rows n4, Requires n2',
-        'n6 State user_tags',
-        'n7 Insert user_tags on conflict (user_id, tag_id) do nothing <- PayloadData n2 (id->user_id), PayloadData n4 (id->tag_id), state n6',
-        'n8 State user_tags <- state n7',
-        "n9 Update tags set name = 'Golang' <- JunctionFilterData n2 (id->user_id; user_tags tag_id->id), state n3, state n8",
-        'n10 State tags <- state n9',
+  it('upsert() checks, locking it, that the row its conflict values match is inside the filter, then checks the row it wrote', () => {
+    expect(asRun(upsertGraph(usersWhere(), ada, { name: 'Ada' }, ['email']))).toBe(
+      lines(
+        'n1 ExistingRowCheck users for update for upsert',
+        'n2 Insert users on conflict (email) do update',
+        "n3 WrittenRowCheck users where name = 'Ada' by (id) for upsert <- Rows n2",
         'result: n2',
-      ].join('\n'),
+      ),
     );
+  });
+
+  it('upsert() without insertOnConflictTarget checks the row it read back', () => {
+    const counters = createCollectionFor('Counter' as never, generatedContext.contract).collection;
+    const filtered = (
+      counters as never as { where(f: Record<string, unknown>): typeof counters }
+    ).where({ label: 'a' });
+    const target = {
+      context: generatedContext,
+      state: filtered.state,
+      modelName: 'Counter',
+      namespaceId: 'public',
+    };
+    expect(asRun(upsertGraph(target, { label: 'a', slug: 'a' }, { label: 'a' }, ['slug']))).toBe(
+      lines(
+        'n1 ExistingRowCheck counters for upsert',
+        'n2 Insert counters on conflict do update',
+        "n3 WrittenRowCheck counters where label = 'a' by (slug) for upsert <- Rows n2",
+        'n4 FindByKeys counters by (slug) for upsert <- Rows n2',
+        'result: n4',
+      ),
+    );
+  });
+
+  it('a write through an unfiltered collection adds no check', () => {
+    const context = getTestContext();
+    expect(asRun(createGraph(usersWhere(context, false), parsed(context, ada)))).toBe(
+      lines('n1 Insert users', 'result: n1'),
+    );
+  });
+});
+
+describe('a write through a filtered MTI variant', () => {
+  const contract = buildMixedPolyContract();
+  const context = buildTestContextFromContract(contract);
+
+  function featuresWhere(filtered: boolean) {
+    const tasks = createCollectionFor('Task' as never, contract).collection;
+    const features = (tasks as never as { variant(value: string): typeof tasks }).variant(
+      'feature',
+    );
+    const narrowed = filtered
+      ? (
+          features as never as {
+            where(f: (task: { priority: { eq(value: number): unknown } }) => unknown): typeof tasks;
+          }
+        ).where((task) => task.priority.eq(2))
+      : features;
+    return { context, state: narrowed.state, modelName: 'Task', namespaceId: 'public' };
+  }
+
+  it('checks the rows after both inserts, reading the variant table for a filter on a variant field', () => {
+    const collection = featuresWhere(true);
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
+    const printed = asRun(
+      createVariantGraph(
+        collection,
+        ownTableVariant,
+        [scalars({ title: 'Dark mode', priority: 2 })],
+        'createAll',
+      ),
+    );
+    const checkLine = printed.split('\n').find((line) => line.includes('WrittenRowCheck'));
+    expect(checkLine).toMatch(
+      /WrittenRowCheck tasks .*features.*priority = 2.* by \(id\) for createAll <- Rows n1/,
+    );
+    expect(printed.indexOf('Insert features')).toBeLessThan(printed.indexOf('WrittenRowCheck'));
+  });
+
+  it('checks every row after all the inserts of a createAll(), so a later row cannot move an earlier one out of the filter unchecked', () => {
+    const collection = featuresWhere(true);
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
+    const printed = asRun(
+      createVariantGraph(
+        collection,
+        ownTableVariant,
+        [scalars({ title: 'Dark mode', priority: 2 }), scalars({ title: 'Export', priority: 2 })],
+        'createAll',
+      ),
+    ).split('\n');
+    const lastInsert = printed.map((line) => line.includes(' Insert ')).lastIndexOf(true);
+    const firstCheck = printed.findIndex((line) => line.includes('WrittenRowCheck'));
+    expect({
+      checks: printed.filter((line) => line.includes('WrittenRowCheck')).length,
+      checksAfterInserts: firstCheck > lastInsert,
+    }).toEqual({ checks: 2, checksAfterInserts: true });
+  });
+
+  it("adds no check for the variant's own filter alone", () => {
+    const collection = featuresWhere(false);
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
+    expect(
+      asRun(
+        createVariantGraph(
+          collection,
+          ownTableVariant,
+          [scalars({ title: 'Dark mode', priority: 2 })],
+          'createAll',
+        ),
+      ),
+    ).not.toContain('WrittenRowCheck');
+  });
+});
+
+describe('a filtered upsert on a nullable unique conflict column', () => {
+  const Shipment = model('Shipment', {
+    fields: {
+      id: field.column(int4Column).id(),
+      orderId: field.column(int4Column).optional().unique(),
+      batch: field.column(int4Column),
+    },
+  });
+  const defined = defineContract({ models: { Shipment } });
+  const shipments = withCapabilities(defined, [
+    ...defined.requiredCapabilities,
+    'conn.interactiveTransactions',
+  ]);
+
+  function filtered(contract: Contract<SqlStorage>) {
+    const context = buildTestContextFromContract(contract);
+    const collection = createCollectionFor('Shipment' as never, contract).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ batch: 1 }).state;
+    return { context, state, modelName: 'Shipment', namespaceId: 'public' };
+  }
+
+  it('checks the row by the identity the upsert returns, so a null conflict value is checked too', () => {
+    const printed = asRun(
+      upsertGraph(filtered(shipments), { id: 1, orderId: null, batch: 1 }, { batch: 1 }, [
+        'orderId',
+      ]),
+    );
+    expect(printed.split('\n').filter((line) => line.includes('WrittenRowCheck'))).toEqual([
+      'n3 WrittenRowCheck Shipment where batch = 1 by (id) for upsert <- Rows n2',
+    ]);
+  });
+
+  it('without db.returning, reads back by the conflict values, and refuses a null one before any statement', () => {
+    const withoutReturning = withCapabilities(shipments, [
+      ...statedCapabilities.withoutReturning,
+      'conn.interactiveTransactions',
+    ]);
+    const upsert = (orderId: number | null) =>
+      upsertGraph(filtered(withoutReturning), { id: 1, orderId, batch: 1 }, { batch: 1 }, [
+        'orderId',
+      ]);
+
+    expect(asRun(upsert(5))).toContain(
+      'WrittenRowCheck Shipment where batch = 1 by (orderId) for upsert',
+    );
+    expect(() => upsert(null)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'upsert()', model: 'Shipment', reason: 'null-conflict-value' },
+      }),
+    );
+  });
+});
+
+describe('a filtered upsert on a model without an identity', () => {
+  const Reading = model('Reading', {
+    fields: {
+      sensor: field.column(int4Column).optional().unique(),
+      batch: field.column(int4Column),
+    },
+  });
+  const defined = defineContract({ models: { Reading } });
+  const readings = withCapabilities(defined, [
+    ...defined.requiredCapabilities,
+    'conn.interactiveTransactions',
+  ]);
+
+  it('selects the conflict columns it reads the row back by', () => {
+    const context = buildTestContextFromContract(readings);
+    const collection = createCollectionFor('Reading' as never, readings).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ batch: 1 }).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'Reading', namespaceId: 'public' },
+      { sensor: 5, batch: 1 },
+      { batch: 1 },
+      ['sensor'],
+    );
+
+    const checks = graph
+      .nodes()
+      .flatMap(([, node]) => (node instanceof WrittenRowCheck ? [node] : []));
+    expect(checks.map((check) => check.ast.projection.map((item) => item.alias))).toEqual([
+      ['sensor'],
+    ]);
   });
 });

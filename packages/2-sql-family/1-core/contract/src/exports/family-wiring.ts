@@ -1,4 +1,4 @@
-export { capabilityKeysText } from '../capability-messages';
+export { capabilityKeysText, indexNullsOrderUnavailableMessage } from '../capability-messages';
 export type { CapabilityProvider } from '../capability-providers';
 export { capabilityKeysProvidedBy } from '../capability-providers';
 export type { CheckExpressionRenderer } from '../check-expressions';
@@ -25,6 +25,7 @@ export {
   identicalIndexes,
   indexNodeOf,
   leadingBackingObjectName,
+  plainIndexOnColumns,
 } from '../index-equivalence';
 export type { AuthoredIndexInput } from '../index-naming';
 export { isAuthoredIndexInput, lowerAuthoredIndex } from '../index-naming';

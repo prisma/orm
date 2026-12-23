@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
 import type { ParseDiagnostic } from './parse';
 import {
@@ -10,7 +11,11 @@ import {
 import type { PslSources, Range } from './source-file';
 import { type FieldAttributeAst, ModelAttributeAst } from './syntax/ast/attributes';
 import {
+  type CapabilitiesBlockAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
+  capabilitiesBlocksOf,
+  capabilityKeysOf,
   type DocumentAst,
   FieldDeclarationAst,
   GenericBlockDeclarationAst,
@@ -23,7 +28,7 @@ import {
   TypesBlockAst,
 } from './syntax/ast/declarations';
 import type { IdentifierAst } from './syntax/ast/identifier';
-import type { SyntaxNode } from './syntax/red';
+import { type SyntaxNode, SyntaxToken } from './syntax/red';
 
 export type {
   ResolvedAttribute,
@@ -35,6 +40,8 @@ export interface SymbolTable {
   readonly defaultNamespace: NamespaceSymbol;
   readonly namespaces: Record<string, NamespaceSymbol>;
   readonly namedTypes: Record<string, NamedTypeSymbol>;
+  /** The contract's `capabilities` block. When the contract has more than one, each is reported and this is the first. */
+  readonly capabilities?: CapabilitiesSymbol;
 }
 
 interface NamespaceDeclaration {
@@ -94,7 +101,33 @@ export interface MixinSymbol {
   readonly span: PslSpan;
   readonly fields: Record<string, FieldSymbol>;
   readonly entries: readonly KeyValuePairAst[];
+  /** The keys of a `capabilities` mixin; absent for every other mixin. */
+  readonly keys?: readonly CapabilityKeySymbol[];
   readonly attributes: readonly ResolvedAttribute<ModelAttributeAst>[];
+}
+
+/**
+ * The contract's `capabilities` block. Its `keys` are the keys written in it until the binder is created; from then on they are every key the block provides, its inclusions placed.
+ */
+export interface CapabilitiesSymbol {
+  readonly kind: 'capabilities';
+  readonly node: CapabilitiesBlockAst;
+  readonly span: PslSpan;
+  keys: readonly CapabilityKeySymbol[];
+  /**
+   * Whether `keys` is the whole list the author meant. Meaningful only after `createBinder`, which sets it: false when a key was refused by the parser, an inclusion could not be placed, or the block has no keys. Each case is reported where it is found, and a partial list must not be read as the contract's.
+   */
+  complete: boolean;
+}
+
+/**
+ * A capability key a block provides, and where it is written: the key itself, in the block or in a mixin the schema declares, or, for a key of a mixin the source supplies, the inclusion that placed it.
+ */
+export interface CapabilityKeySymbol {
+  readonly kind: 'capabilityKey';
+  readonly key: string;
+  readonly node: CapabilityKeyAst | MixinInclusionAst;
+  readonly span: PslSpan;
 }
 
 export interface ResolvedNamedTypeBinding {
@@ -171,6 +204,7 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
     mixins,
   };
   namespaces[defaultNamespaceId] = defaultNamespace;
+  const capabilitiesBlocks: CapabilitiesBlockAst[] = [];
 
   for (const document of documents) {
     const sourceFile = sources.sourceFileFor(document.syntax);
@@ -193,6 +227,7 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
       return text;
     };
 
+    capabilitiesBlocks.push(...capabilitiesBlocksOf(document));
     for (const declaration of document.declarations()) {
       if (declaration instanceof ModelDeclarationAst) {
         const name = claim(topLevelNames, declaration.name());
@@ -254,10 +289,109 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
     }
   }
 
+  diagnostics.push(...moreThanOneCapabilitiesBlock(capabilitiesBlocks, sources));
+  const [capabilitiesBlock] = capabilitiesBlocks;
+  const capabilities =
+    capabilitiesBlock === undefined
+      ? undefined
+      : buildCapabilities(capabilitiesBlock, sources, diagnostics);
+
   return {
-    symbolTable: { defaultNamespace, namespaces, namedTypes },
+    symbolTable: {
+      defaultNamespace,
+      namespaces,
+      namedTypes,
+      ...(capabilities === undefined ? {} : { capabilities }),
+    },
     diagnostics,
   };
+}
+
+function buildCapabilities(
+  node: CapabilitiesBlockAst,
+  sources: PslSources,
+  diagnostics: ParseDiagnostic[],
+): CapabilitiesSymbol {
+  return {
+    kind: 'capabilities',
+    node,
+    span: nodePslSpan(node.syntax, sources),
+    keys: buildCapabilityKeys(node.keys(), sources, diagnostics),
+    complete: true,
+  };
+}
+
+function buildCapabilityKeys(
+  keys: Iterable<CapabilityKeyAst>,
+  sources: PslSources,
+  diagnostics: ParseDiagnostic[],
+): CapabilityKeySymbol[] {
+  const result: CapabilityKeySymbol[] = [];
+  const present = new Set<string>();
+  for (const node of keys) {
+    const key = node.key();
+    if (key === undefined) continue;
+    if (present.has(key)) {
+      diagnostics.push({
+        code: 'PSL_DUPLICATE_DECLARATION',
+        message: `Duplicate capability "${key}"`,
+        filename: sources.sourceFileFor(node.syntax).filename,
+        range: nodeRange(node.syntax, sources),
+      });
+      continue;
+    }
+    present.add(key);
+    result.push({ kind: 'capabilityKey', key, node, span: nodePslSpan(node.syntax, sources) });
+  }
+  return result;
+}
+
+/** Each block is reported with the files of the others, so the diagnostics do not depend on the order the files are read in. */
+function moreThanOneCapabilitiesBlock(
+  blocks: readonly CapabilitiesBlockAst[],
+  sources: PslSources,
+): ParseDiagnostic[] {
+  if (blocks.length < 2) return [];
+  return blocks.map((block, index) => {
+    const others = [
+      ...new Set(
+        blocks
+          .filter((_, other) => other !== index)
+          .map((other) => fileName(sources.sourceFileFor(other.syntax).filename)),
+      ),
+    ];
+    const where =
+      blocks.length === 2
+        ? `there is another in ${others[0]}`
+        : `there are others in ${listed(others)}`;
+    return {
+      code: 'PSL_DUPLICATE_DECLARATION',
+      message: `A contract has one capabilities block, but ${where}`,
+      filename: sources.sourceFileFor(block.syntax).filename,
+      range: keywordRange(block, sources),
+    };
+  });
+}
+
+function keywordRange(block: CapabilitiesBlockAst, sources: PslSources): Range {
+  const keyword = block.keyword();
+  if (keyword === undefined) return nodeRange(block.syntax, sources);
+  const sourceFile = sources.sourceFileFor(block.syntax);
+  return {
+    start: sourceFile.positionAt(keyword.offset),
+    end: sourceFile.positionAt(keyword.offset + keyword.text.length),
+  };
+}
+
+function fileName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function listed(names: readonly string[]): string {
+  const last = names.at(-1);
+  return names.length < 2 || last === undefined
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 function buildModel(
@@ -309,6 +443,7 @@ function buildBlock(
 }
 
 const FIELD_BLOCK_KEYWORDS: ReadonlySet<string> = new Set(['model', 'type']);
+const CAPABILITIES_KEYWORD = 'capabilities';
 
 function buildMixin(
   name: string,
@@ -328,6 +463,9 @@ function buildMixin(
       ? buildFields(name, node.fields(), sources, diagnostics)
       : Object.create(null),
     entries: hasFields ? [] : Array.from(node.entries()),
+    ...(keyword === CAPABILITIES_KEYWORD
+      ? { keys: buildCapabilityKeys(capabilityKeysOf(node), sources, diagnostics) }
+      : {}),
     attributes: readResolvedAttributes(node.attributes(), sources),
   };
 }
@@ -375,10 +513,17 @@ function extendNamespace(
   }
 }
 
+/** What an inclusion places: a mixin the schema declares, or one the contract source supplies. */
+export type IncludedMixin =
+  | { readonly kind: 'mixin'; readonly symbol: MixinSymbol }
+  | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin };
+
 export interface PlaceMixinMembersInput {
   readonly symbolTable: SymbolTable;
   readonly sources: PslSources;
-  readonly mixinOf: (inclusion: MixinInclusionAst) => MixinSymbol | undefined;
+  readonly mixinOf: (inclusion: MixinInclusionAst) => IncludedMixin | undefined;
+  /** The names of the mixins the contract source supplies, which a message about an empty block offers. */
+  readonly suppliedMixinNames: readonly string[];
 }
 
 export function placeMixinMembers(input: PlaceMixinMembersInput): readonly ParseDiagnostic[] {
@@ -390,10 +535,12 @@ export function placeMixinMembers(input: PlaceMixinMembersInput): readonly Parse
     }
     for (const symbol of Object.values(records.blocks)) placeEntries(symbol, input, diagnostics);
   }
+  const { capabilities } = input.symbolTable;
+  if (capabilities !== undefined) placeCapabilityKeys(capabilities, input, diagnostics);
   return diagnostics;
 }
 
-type IncludingSymbol = ModelSymbol | CompositeTypeSymbol | BlockSymbol;
+type IncludingSymbol = ModelSymbol | CompositeTypeSymbol | BlockSymbol | CapabilitiesSymbol;
 
 function includesMixin(symbol: IncludingSymbol, input: PlaceMixinMembersInput): boolean {
   for (const inclusion of symbol.node.inclusions()) {
@@ -416,34 +563,56 @@ function inclusionDiagnostic(
   };
 }
 
+function invalidMemberCode(symbol: IncludingSymbol): string {
+  switch (symbol.kind) {
+    case 'block':
+      return 'PSL_INVALID_EXTENSION_BLOCK_MEMBER';
+    case 'capabilities':
+      return 'PSL_INVALID_CAPABILITIES_MEMBER';
+    default:
+      return 'PSL_INVALID_MODEL_MEMBER';
+  }
+}
+
 function mixinToPlace(
   inclusion: MixinInclusionAst,
   symbol: IncludingSymbol,
-  placed: Set<MixinSymbol>,
+  placed: Set<MixinSymbol | CapabilityMixin>,
   input: PlaceMixinMembersInput,
   diagnostics: ParseDiagnostic[],
-): MixinSymbol | undefined {
-  const mixin = input.mixinOf(inclusion);
-  if (mixin === undefined) return undefined;
-  if (placed.has(mixin)) {
+): IncludedMixin | undefined {
+  const included = input.mixinOf(inclusion);
+  if (included === undefined) return undefined;
+  if (placed.has(included.symbol)) {
     diagnostics.push(
       inclusionDiagnostic(
-        symbol.kind === 'block' ? 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' : 'PSL_INVALID_MODEL_MEMBER',
-        `Mixin "${mixin.name}" is already included in this block`,
+        invalidMemberCode(symbol),
+        `Mixin "${included.symbol.name}" is already included in this block`,
         inclusion,
         input.sources,
       ),
     );
     return undefined;
   }
-  placed.add(mixin);
-  return mixin;
+  placed.add(included.symbol);
+  return included;
+}
+
+function declaredMixinToPlace(
+  inclusion: MixinInclusionAst,
+  symbol: IncludingSymbol,
+  placed: Set<MixinSymbol | CapabilityMixin>,
+  input: PlaceMixinMembersInput,
+  diagnostics: ParseDiagnostic[],
+): MixinSymbol | undefined {
+  const included = mixinToPlace(inclusion, symbol, placed, input, diagnostics);
+  return included?.kind === 'mixin' ? included.symbol : undefined;
 }
 
 function alreadyProvided(
   mixin: MixinSymbol,
   member: string,
-  symbol: IncludingSymbol,
+  symbol: ModelSymbol | CompositeTypeSymbol | BlockSymbol,
   inclusion: MixinInclusionAst,
   sources: PslSources,
 ): ParseDiagnostic {
@@ -456,7 +625,7 @@ function alreadyProvided(
 }
 
 function writtenAttributes(
-  symbol: IncludingSymbol,
+  symbol: ModelSymbol | CompositeTypeSymbol | BlockSymbol,
 ): ReadonlyMap<SyntaxNode, ResolvedAttribute<ModelAttributeAst>> {
   return new Map(symbol.attributes.map((attribute) => [attribute.node.syntax, attribute] as const));
 }
@@ -474,7 +643,7 @@ function placeFields(
   const ownAttributes = writtenAttributes(symbol);
   const fields: Record<string, FieldSymbol> = Object.create(null);
   const attributes: ResolvedAttribute<ModelAttributeAst>[] = [];
-  const placed = new Set<MixinSymbol>();
+  const placed = new Set<MixinSymbol | CapabilityMixin>();
 
   for (const member of symbol.node.members()) {
     if (member instanceof FieldDeclarationAst) {
@@ -490,7 +659,7 @@ function placeFields(
       const attribute = ownAttributes.get(member.syntax);
       if (attribute !== undefined) attributes.push(attribute);
     } else {
-      const mixin = mixinToPlace(member, symbol, placed, input, diagnostics);
+      const mixin = declaredMixinToPlace(member, symbol, placed, input, diagnostics);
       if (mixin === undefined) continue;
       for (const field of Object.values(mixin.fields)) {
         if (Object.hasOwn(fields, field.name)) {
@@ -516,7 +685,7 @@ function placeEntries(
   const ownAttributes = writtenAttributes(symbol);
   const entries: KeyValuePairAst[] = [];
   const attributes: ResolvedAttribute<ModelAttributeAst>[] = [];
-  const placed = new Set<MixinSymbol>();
+  const placed = new Set<MixinSymbol | CapabilityMixin>();
 
   for (const member of symbol.node.members()) {
     if (member instanceof KeyValuePairAst) {
@@ -525,7 +694,7 @@ function placeEntries(
       const attribute = ownAttributes.get(member.syntax);
       if (attribute !== undefined) attributes.push(attribute);
     } else {
-      const mixin = mixinToPlace(member, symbol, placed, input, diagnostics);
+      const mixin = declaredMixinToPlace(member, symbol, placed, input, diagnostics);
       if (mixin === undefined) continue;
       const present = new Set(entries.map((entry) => entry.key()?.name()));
       for (const entry of mixin.entries) {
@@ -542,6 +711,160 @@ function placeEntries(
 
   symbol.entries = entries;
   symbol.attributes = attributes;
+}
+
+/**
+ * A key provided twice is reported as ADR 269 reports a member provided twice: at a written key that follows the inclusion that provided it, and once at an inclusion, listing every key it repeats. A block that ends with no keys is refused unless one of its inclusions already failed.
+ */
+function placeCapabilityKeys(
+  symbol: CapabilitiesSymbol,
+  input: PlaceMixinMembersInput,
+  diagnostics: ParseDiagnostic[],
+): void {
+  if (includesMixin(symbol, input)) {
+    const { sources } = input;
+    const written = new Map(symbol.keys.map((key) => [key.node.syntax, key] as const));
+    const keys: CapabilityKeySymbol[] = [];
+    const present = new Set<string>();
+    const providedBy = new Map<string, IncludedMixin>();
+    const placed = new Set<MixinSymbol | CapabilityMixin>();
+
+    for (const member of symbol.node.members()) {
+      if (member instanceof CapabilityKeyAst) {
+        const key = written.get(member.syntax);
+        if (key === undefined) continue;
+        const provider = providedBy.get(key.key);
+        if (provider !== undefined) {
+          diagnostics.push({
+            code: 'PSL_DUPLICATE_DECLARATION',
+            message: `Duplicate capability "${key.key}": mixin "${provider.symbol.name}" already provides it`,
+            filename: sources.sourceFileFor(member.syntax).filename,
+            range: nodeRange(member.syntax, sources),
+          });
+          continue;
+        }
+        present.add(key.key);
+        keys.push(key);
+        continue;
+      }
+      const included = mixinToPlace(member, symbol, placed, input, diagnostics);
+      if (included === undefined) continue;
+      const repeated = new Map<IncludedMixin | undefined, string[]>();
+      for (const key of includedKeys(included, member, sources)) {
+        if (present.has(key.key)) {
+          const provider = providedBy.get(key.key);
+          repeated.set(provider, [...(repeated.get(provider) ?? []), key.key]);
+          continue;
+        }
+        present.add(key.key);
+        providedBy.set(key.key, included);
+        keys.push(key);
+      }
+      if (repeated.size > 0) {
+        diagnostics.push(
+          inclusionDiagnostic(
+            'PSL_DUPLICATE_DECLARATION',
+            repeatedKeysMessage(included, repeated),
+            member,
+            sources,
+          ),
+        );
+      }
+    }
+    symbol.keys = keys;
+  }
+
+  const everyPlaced = everyInclusionPlaced(symbol, input);
+  const everyKeyRead = everyKeyReadIn(symbol, input);
+  symbol.complete = everyPlaced && everyKeyRead && symbol.keys.length > 0;
+  if (symbol.keys.length === 0 && everyPlaced && everyKeyRead) {
+    diagnostics.push({
+      code: 'PSL_INVALID_DECLARATION',
+      message: emptyBlockMessage(input.suppliedMixinNames),
+      filename: input.sources.sourceFileFor(symbol.node.syntax).filename,
+      range: keywordRange(symbol.node, input.sources),
+    });
+  }
+}
+
+/** Whether the parser read every member written in the block and in each mixin the schema declares that it includes; a member it refused is one the author meant, so without it the list is partial. */
+function everyKeyReadIn(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInput): boolean {
+  if (hasRefusedMember(symbol.node.syntax)) return false;
+  for (const key of symbol.node.keys()) {
+    if (key.key() === undefined) return false;
+  }
+  for (const inclusion of symbol.node.inclusions()) {
+    const included = input.mixinOf(inclusion);
+    if (included?.kind !== 'mixin') continue;
+    if (hasRefusedMember(included.symbol.node.syntax)) return false;
+    for (const key of capabilityKeysOf(included.symbol.node)) {
+      if (key.key() === undefined) return false;
+    }
+  }
+  return true;
+}
+
+const TRIVIA: ReadonlySet<string> = new Set(['Whitespace', 'Newline', 'Comment']);
+
+/** The parser leaves the tokens of a member it refuses directly in the block's body, outside any member node; `parse-capabilities.test.ts` pins that layout. */
+function hasRefusedMember(block: SyntaxNode): boolean {
+  let inBody = false;
+  for (const child of block.children()) {
+    if (!(child instanceof SyntaxToken)) continue;
+    if (child.kind === 'LBrace') inBody = true;
+    else if (child.kind === 'RBrace') return false;
+    else if (inBody && !TRIVIA.has(child.kind)) return true;
+  }
+  return false;
+}
+
+function emptyBlockMessage(suppliedMixinNames: readonly string[]): string {
+  const key =
+    'A capabilities block lists at least one capability: write a key such as "db.returning"';
+  return suppliedMixinNames.length === 0
+    ? key
+    : `${key}, or include a list with "+<name>", where <name> is one of ${listed(suppliedMixinNames)}`;
+}
+
+/** Says, for each earlier provider, which keys an inclusion repeats; two lists the source supplies that overlap are versions of one database, so the message says to keep one. */
+function repeatedKeysMessage(
+  included: IncludedMixin,
+  repeated: ReadonlyMap<IncludedMixin | undefined, readonly string[]>,
+): string {
+  const parts = Array.from(repeated, ([provider, keys]) => {
+    const quoted = listed(keys.map((key) => `"${key}"`));
+    return provider === undefined
+      ? `${quoted}, which this capabilities block lists itself`
+      : `${quoted}, which mixin "${provider.symbol.name}" already provides`;
+  });
+  const bothSupplied =
+    included.kind === 'suppliedMixin' &&
+    Array.from(repeated.keys()).every((provider) => provider?.kind === 'suppliedMixin');
+  const advice = bothSupplied ? '. Include only one of these lists' : '';
+  return `Mixin "${included.symbol.name}" provides ${parts.join('; and ')}${advice}`;
+}
+
+function everyInclusionPlaced(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInput): boolean {
+  for (const inclusion of symbol.node.inclusions()) {
+    if (input.mixinOf(inclusion) === undefined) return false;
+  }
+  return true;
+}
+
+/** A declared mixin's keys are shared with it; a supplied mixin's are placed at the inclusion, so every position is in the author's file. */
+function includedKeys(
+  included: IncludedMixin,
+  inclusion: MixinInclusionAst,
+  sources: PslSources,
+): readonly CapabilityKeySymbol[] {
+  if (included.kind === 'mixin') return included.symbol.keys ?? [];
+  const span = nodePslSpan(inclusion.syntax, sources);
+  return [...new Set(included.symbol.keys)].map((key) => ({
+    kind: 'capabilityKey',
+    key,
+    node: inclusion,
+    span,
+  }));
 }
 
 function duplicateDeclaration(

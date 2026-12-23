@@ -276,13 +276,18 @@ jobs:
       TEST_TIMEOUT_MULTIPLIER: 2
       MYSQL_URL: mysql://root:root@127.0.0.1:3306/mysql?allowPublicKeyRetrieval=true
       MARIADB_URL: mysql://root:root@127.0.0.1:3308/mysql
+      # The PostGIS package's database tests create their own databases on this server, and fail when it is missing.
+      POSTGIS_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
     services:
+      # Postgres 15 with PostGIS available, because PGlite has no PostGIS. The image creates the
+      # extension in POSTGRES_DB, so that is a database of its own and `postgres` stays as plain
+      # Postgres creates it.
       postgres:
-        image: postgres:15
+        image: postgis/postgis:15-3.5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
+          POSTGRES_DB: postgis
         ports:
           - 5432:5432
         options: >-
@@ -473,6 +478,31 @@ jobs:
       - name: Require integration tests in the merge queue
         if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.inert != 'true' && needs.test-integration.result != 'success' }}
         run: exit 1
+
+  type-perf:
+    name: Type Performance
+    needs: [build, changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies (skip bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages (restored from Turbo cache; needed for bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm build
+      - name: Link bins
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Test the type-perf tooling
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm --filter type-perf-tests run test
+      - name: Check type-check costs against budgets.json
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm type-perf
 
   test-e2e:
     name: E2E Tests

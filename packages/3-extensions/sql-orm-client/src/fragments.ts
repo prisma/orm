@@ -8,7 +8,14 @@ import type { Direction, OrderByItem } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { isOrderByDirection } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { getModelFields, modelOf } from './collection-contract';
+import {
+  addressedModel,
+  addressedName,
+  domainFieldOf,
+  getModelFields,
+  isFieldNullable,
+  modelOf,
+} from './collection-contract';
 import type { Filtered, HasTypeState, Ordered, Paged } from './collection-types';
 import { hasTrait, resolveColumn } from './column-codec';
 import { ormError } from './orm-errors';
@@ -19,11 +26,14 @@ import type {
   FieldCodecId,
   FieldNullable,
   FieldsOf,
+  NarrowedVariant,
   Orderable,
   OrderableFieldNames,
   OrmFunctions,
+  VariantCoordinate,
   WhereCallbackResult,
 } from './types';
+import { callerFilters } from './write-guards';
 
 type FieldMultiplicity = false | { readonly elementNullable: boolean };
 
@@ -194,18 +204,41 @@ export type DeclaredFieldsFragmentFieldsCheck<
   ModelName extends string,
   NsId extends string,
   Fields extends Readonly<Record<string, AnyDeclaredField>>,
+  VariantValue extends string | undefined = undefined,
 > = string extends ModelName
   ? { readonly 'the fragment could not read the model of the collection from its type': ModelName }
-  : [MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields>] extends [never]
+  : [MissingCollectionFields<TContract, ModelName, NsId, Fields, VariantValue>] extends [never]
     ? unknown
     : {
-        readonly 'the model has no field that matches the declaration in the fragment': MissingDeclaredFieldsFragmentFields<
+        readonly 'the model has no field that matches the declaration in the fragment': MissingCollectionFields<
           TContract,
           ModelName,
           NsId,
-          Fields
+          Fields,
+          VariantValue
         >;
       };
+
+/** The declared fields that neither the model nor, after `variant()`, the variant has as declared. It does not use `OrUnknown`: for the variant, `never` means that no declared field is missing. */
+type MissingCollectionFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+  Fields extends Readonly<Record<string, AnyDeclaredField>>,
+  VariantValue extends string | undefined,
+> = [NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+  infer Variant extends VariantCoordinate,
+]
+  ? [Variant] extends [never]
+    ? MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields>
+    : MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields> &
+        MissingDeclaredFieldsFragmentFields<
+          TContract,
+          Variant['model'],
+          Variant['namespace'],
+          Fields
+        >
+  : MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields>;
 
 type WithPaging<C, Facts extends FragmentFacts> = Facts['hasPaging'] extends true ? Paged<C> : C;
 
@@ -229,12 +262,20 @@ export interface DeclaredFieldsFragment<
     ModelName extends string,
     ReceiverContract extends Contract<SqlStorage> = TContract,
     NsId extends string = never,
+    VariantValue extends string | undefined = undefined,
   >(
     collection: C &
-      HasTypeState<{ readonly nsId: NsId }> & {
+      HasTypeState<{ readonly nsId: NsId }> &
+      HasTypeState<{ readonly variantValue: VariantValue }> & {
         readonly modelName: ModelName;
         readonly ctx: { readonly context: { readonly contract: ReceiverContract } };
-      } & DeclaredFieldsFragmentFieldsCheck<ReceiverContract, ModelName, NsId, Fields>,
+      } & DeclaredFieldsFragmentFieldsCheck<
+        ReceiverContract,
+        ModelName,
+        NsId,
+        Fields,
+        VariantValue
+      >,
   ): WithFacts<C, Facts>;
   readonly [FragmentFactsType]: Facts;
 }
@@ -387,7 +428,8 @@ function hasContract(ctx: object): boolean {
   );
 }
 
-function isModelCollection(value: unknown): value is RuntimeModelCollection {
+/** Whether `value` is a collection of the SQL ORM client, from this copy of the package or another: it is recognised by its shape, not its class. */
+export function isModelCollection(value: unknown): value is RuntimeModelCollection {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -417,15 +459,24 @@ export function assertFragmentReceiver(value: unknown): asserts value is Runtime
   }
 }
 
-/** Throws `ORM.ARGUMENT_INVALID` unless `value` is a collection of the model and namespace a fragment for one model was made from. */
+/** Throws `ORM.ARGUMENT_INVALID` unless `value` is a collection of the model, namespace and variant a fragment for one model was made from. */
 export function assertModelFragmentReceiver(
-  source: { readonly modelName: string; readonly namespaceId: string },
+  source: {
+    readonly modelName: string;
+    readonly namespaceId: string;
+    readonly variantValue: string | undefined;
+  },
   value: unknown,
 ): void {
   assertFragmentReceiver(value);
-  if (value.modelName !== source.modelName || value.namespaceId !== source.namespaceId) {
-    const made = `${source.namespaceId}.${source.modelName}`;
-    const given = `${value.namespaceId}.${value.modelName}`;
+  const receivedVariant = value.state?.variantValue;
+  if (
+    value.modelName !== source.modelName ||
+    value.namespaceId !== source.namespaceId ||
+    receivedVariant !== source.variantValue
+  ) {
+    const made = fragmentModelLabel(source.namespaceId, source.modelName, source.variantValue);
+    const given = fragmentModelLabel(value.namespaceId, value.modelName, receivedVariant);
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       `Cannot apply a fragment for ${made} to a collection of ${given}`,
@@ -437,31 +488,43 @@ export function assertModelFragmentReceiver(
           namespace: source.namespaceId,
           receivedModel: value.modelName,
           receivedNamespace: value.namespaceId,
+          ...(source.variantValue === undefined ? {} : { variant: source.variantValue }),
+          ...(receivedVariant === undefined ? {} : { receivedVariant }),
         },
       },
     );
   }
 }
 
+function fragmentModelLabel(
+  namespaceId: string,
+  modelName: string,
+  variantValue: string | undefined,
+): string {
+  const model = `${namespaceId}.${modelName}`;
+  return variantValue === undefined ? model : `${model}.variant('${variantValue}')`;
+}
+
 function firstQueryState(state: CollectionState): string | undefined {
   const present: ReadonlyArray<readonly [string, boolean]> = [
-    ['a variant', state.variantValue !== undefined],
     ['a cursor', state.cursor !== undefined],
     ['distinctOn', state.distinctOn !== undefined],
     ['distinct', state.distinct !== undefined],
-    ['a filter', state.filters.length > 0],
+    ['a filter', callerFilters(state).length > 0],
     ['an order', state.orderBy !== undefined],
     ['a limit', state.limit !== undefined],
     ['an offset', state.offset !== undefined],
     ['an include', state.includes.length > 0],
     ['selected fields', state.selectedFields !== undefined],
     ['a row lock', state.locking !== undefined],
+    ['where(all())', state.whereAll],
   ];
   return present.find(([, isPresent]) => isPresent)?.[0];
 }
 
 /** Throws `ORM.ARGUMENT_INVALID` when the collection a fragment for one model is made from carries query state, which the fragment would ignore. */
 export function assertModelFragmentSource(source: {
+  readonly ctx: { readonly context: { readonly contract: Contract<SqlStorage> } };
   readonly modelName: string;
   readonly namespaceId: string;
   readonly state: CollectionState;
@@ -470,26 +533,43 @@ export function assertModelFragmentSource(source: {
   if (state === undefined) {
     return;
   }
+  const [namespaceId, model] = addressedModel(
+    source.ctx.context.contract,
+    source.namespaceId,
+    source.modelName,
+    source.state.variantValue,
+  );
   throw ormError(
     'ORM.ARGUMENT_INVALID',
-    `Cannot define a fragment from a collection of ${source.modelName} that has ${state}`,
+    `Cannot define a fragment from a collection of ${model} that has ${state}`,
     {
       why: 'A fragment for one model is built from the model alone, so the calls before .fragment(...) would be ignored.',
-      fix: `Call fragment on the model's root collection, such as db.orm.${source.namespaceId}.${source.modelName}.fragment(...), and apply the other calls where the fragment is used.`,
-      meta: { method: 'fragment', model: source.modelName, state },
+      fix: `Call fragment on the model's root collection, such as db.orm.${namespaceId}.${model}.fragment(...), and apply the other calls where the fragment is used.`,
+      meta: { method: 'fragment', model, state },
     },
+  );
+}
+
+/** The namespace and name of the collection's model for messages: the variant's, on a collection narrowed to one. */
+function namedModel(
+  collection: RuntimeModelCollection,
+): readonly [namespaceId: string, modelName: string] {
+  return addressedModel(
+    collection.ctx.context.contract,
+    collection.namespaceId,
+    collection.modelName,
+    collection.state?.variantValue,
   );
 }
 
 /** The model as error messages name it: with its namespace when the contract has more than one. */
 export function modelLabel(collection: RuntimeModelCollection): string {
+  const [namespaceId, modelName] = namedModel(collection);
   const namespaces = Object.keys(collection.ctx.context.contract.domain.namespaces);
-  return namespaces.length > 1
-    ? `${collection.namespaceId}.${collection.modelName}`
-    : collection.modelName;
+  return namespaces.length > 1 ? `${namespaceId}.${modelName}` : modelName;
 }
 
-/** Throws `ORM.ARGUMENT_INVALID` unless `result`, what a fragment's body returned, is a collection of the receiver's model, namespace and class. */
+/** Throws `ORM.ARGUMENT_INVALID` unless `result`, what a fragment's body returned, is a collection of the receiver's model, namespace, variant and class. */
 export function assertDeclaredFieldsFragmentResult(
   receiver: RuntimeModelCollection,
   result: unknown,
@@ -498,9 +578,11 @@ export function assertDeclaredFieldsFragmentResult(
     isModelCollection(result) &&
     result.modelName === receiver.modelName &&
     result.namespaceId === receiver.namespaceId &&
+    result.state?.variantValue === receiver.state?.variantValue &&
     result instanceof receiver.constructor;
   if (!sameCollection) {
     const label = modelLabel(receiver);
+    const [namespace, model] = namedModel(receiver);
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       `Cannot apply the fragment to ${label}: its body did not return a collection of ${label}`,
@@ -508,9 +590,9 @@ export function assertDeclaredFieldsFragmentResult(
         why: `The body of a fragment for any model returns the collection it received, after where, orderBy, limit or offset; it returned ${isModelCollection(result) ? `a collection of ${modelLabel(result)}` : describeReceived(result)}.`,
         fix: 'Return the collection the body receives, or one made from it by calling its methods.',
         meta: {
-          model: receiver.modelName,
-          namespace: receiver.namespaceId,
-          returned: isModelCollection(result) ? result.modelName : describeReceived(result),
+          model,
+          namespace,
+          returned: isModelCollection(result) ? namedModel(result)[1] : describeReceived(result),
         },
       },
     );
@@ -554,9 +636,9 @@ function assertDeclaredFieldsFragmentFields(
   fields: ReadonlyArray<readonly [string, FieldSpec]>,
 ): void {
   const { contract } = collection.ctx.context;
-  const { modelName, namespaceId } = collection;
   const label = modelLabel(collection);
-  const modelFields = getModelFields(contract, namespaceId, modelName);
+  const modelFields = collectionFields(collection);
+  const [namespaceId, modelName] = namedModel(collection);
   for (const [name, spec] of fields) {
     const declared = `The fragment was declared for models that have a ${spec.many === false ? 'field' : 'list field'} ${name} ${describeField(spec)}.`;
     const meta = {
@@ -579,13 +661,21 @@ function assertDeclaredFieldsFragmentFields(
         },
       );
     }
-    const fieldMany = multiplicity(domainFieldOf(contract, namespaceId, modelName, name)?.many);
-    const column = resolveColumn(
+    const domainField = domainFieldOf(contract, namespaceId, modelName, name);
+    const fieldMany = multiplicity(domainField?.many);
+    const resolved = resolveColumn(
       contract,
       fieldColumn.namespaceId,
       fieldColumn.table,
       fieldColumn.column,
     );
+    const column =
+      resolved === undefined
+        ? undefined
+        : {
+            codecId: resolved.codecId,
+            nullable: isFieldNullable(contract, namespaceId, modelName, name, resolved),
+          };
     const actual =
       column === undefined
         ? `${label}.${name} has no column.`
@@ -754,6 +844,7 @@ export interface ModelCollection<
   readonly modelName: ModelName;
   readonly namespaceId: NsId;
   readonly tableName: string;
+  readonly state?: { readonly variantValue: string | undefined };
 }
 
 export type RuntimeModelCollection = ModelCollection<Contract<SqlStorage>, string, string>;
@@ -785,30 +876,19 @@ function cutNote(subject: string, value: ShownText): string {
   return value.cut ? ` The ${subject} above is cut to its first ${SHOWN_LENGTH} characters.` : '';
 }
 
+/** The fields a collection's rows have: its model's, and after `variant()` the variant's own fields too. */
+function collectionFields(collection: RuntimeModelCollection) {
+  const { contract } = collection.ctx.context;
+  return getModelFields(contract, ...namedModel(collection));
+}
+
 function fieldCodecId(collection: RuntimeModelCollection, field: string): string | undefined {
   const { contract } = collection.ctx.context;
-  const modelFields = getModelFields(contract, collection.namespaceId, collection.modelName);
+  const modelFields = collectionFields(collection);
   const fieldColumn = Object.hasOwn(modelFields, field) ? modelFields[field] : undefined;
   if (fieldColumn === undefined) return undefined;
   return resolveColumn(contract, fieldColumn.namespaceId, fieldColumn.table, fieldColumn.column)
     ?.codecId;
-}
-
-/** The domain declaration of a model's own or inherited field. */
-function domainFieldOf(
-  contract: RuntimeModelCollection['ctx']['context']['contract'],
-  namespaceId: string,
-  modelName: string,
-  name: string,
-): { readonly many?: unknown } | undefined {
-  let model = modelOf(contract, namespaceId, modelName);
-  while (model !== undefined) {
-    const fields = model.fields ?? {};
-    if (Object.hasOwn(fields, name)) return fields[name];
-    const base = model.base;
-    model = base === undefined ? undefined : modelOf(contract, base.namespace, base.model);
-  }
-  return undefined;
 }
 
 function canOrder(collection: RuntimeModelCollection, field: string): boolean {
@@ -817,27 +897,18 @@ function canOrder(collection: RuntimeModelCollection, field: string): boolean {
 }
 
 function orderableFieldNames(collection: RuntimeModelCollection): readonly string[] {
-  const modelFields = getModelFields(
-    collection.ctx.context.contract,
-    collection.namespaceId,
-    collection.modelName,
-  );
-  return Object.keys(modelFields).filter((field) => canOrder(collection, field));
+  return Object.keys(collectionFields(collection)).filter((field) => canOrder(collection, field));
 }
 
 function whyNotOrderable(collection: RuntimeModelCollection, name: string): string {
-  const { modelName } = collection;
-  const model = modelOf(collection.ctx.context.contract, collection.namespaceId, modelName);
+  const { contract } = collection.ctx.context;
+  const [namespaceId, modelName] = namedModel(collection);
+  const model = modelOf(contract, namespaceId, modelName);
   const quoted = shown(name).text;
   if (Object.hasOwn(model?.relations ?? {}, name)) {
     return `${quoted} is a relation of ${modelName}, not a field.`;
   }
-  if (
-    !Object.hasOwn(
-      getModelFields(collection.ctx.context.contract, collection.namespaceId, modelName),
-      name,
-    )
-  ) {
+  if (!Object.hasOwn(collectionFields(collection), name)) {
     return `${modelName} has no field ${quoted}.`;
   }
   return canOrder(collection, name)
@@ -855,10 +926,12 @@ function whyNotOrderable(collection: RuntimeModelCollection, name: string): stri
 export function orderByField<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
-  const Allowed extends OrderableFieldNames<TContract, ModelName, NsId>,
+  const Allowed extends OrderableFieldNames<TContract, ModelName, NsId, VariantValue>,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 >(
-  collection: ModelCollection<TContract, ModelName, NsId>,
+  collection: ModelCollection<TContract, ModelName, NsId> &
+    Partial<HasTypeState<{ readonly variantValue: VariantValue }>>,
   name: string,
   direction: string | undefined,
   allowed: readonly [Allowed, ...Allowed[]],
@@ -875,7 +948,12 @@ export function orderByField<
       },
     );
   }
-  const { modelName } = collection;
+  const modelName = addressedName(
+    receiver.ctx.context.contract,
+    receiver.namespaceId,
+    receiver.modelName,
+    receiver.state?.variantValue,
+  );
   const requestedName: unknown = name;
   const requestedDirection: unknown = direction === undefined ? 'asc' : direction;
   const allowedList: unknown = allowed;

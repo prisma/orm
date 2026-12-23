@@ -1,9 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { rebuildOfSourceGivenNoCapabilities } from '@internal/sql-contract-psl/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import { prisma7Contract } from '../src/provider';
+import { type Prisma7ContractOptions, prisma7Contract } from '../src/provider';
 import { postgresSourceContext } from './support';
 
 const scratchRoot = join(import.meta.dirname, '..', '.vitest', 'scratch');
@@ -27,11 +26,11 @@ function schemaFile(): string {
   return schemaPath;
 }
 
-async function capabilitiesWith(capabilities?: readonly string[]) {
+async function capabilitiesWith(requiredCapabilities: readonly string[]) {
   const schemaPath = schemaFile();
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
-    ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
+    requiredCapabilities,
   }).source.load(postgresSourceContext([schemaPath]));
   if (!result.ok) throw new Error(result.failure.summary);
   return result.value.requiredCapabilities;
@@ -39,33 +38,28 @@ async function capabilitiesWith(capabilities?: readonly string[]) {
 
 describe('prisma7Contract capabilities', () => {
   it('builds the contract with the capabilities it is given, and none of the stack', async () => {
-    expect({
-      without: await capabilitiesWith(),
-      given: await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions']),
-    }).toEqual({ without: [], given: ['conn.interactiveTransactions', 'db.mergeReturning'] });
+    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual([
+      'conn.interactiveTransactions',
+      'db.mergeReturning',
+    ]);
   });
-});
 
-describe('the record of sources given no capabilities', () => {
-  it.each([
-    ['no requiredCapabilities option', undefined, true],
-    ['an empty list', [], false],
-  ])('records a source given %s: %s', (_, capabilities, recorded) => {
-    const { source } = prisma7Contract('schema.prisma', {
+  it('accepts an explicit empty list, which says that the contract requires nothing', async () => {
+    expect(await capabilitiesWith([])).toEqual([]);
+  });
+
+  it('refuses a source given no list, naming where to write it', () => {
+    const withoutList: Omit<Prisma7ContractOptions, 'requiredCapabilities'> = {
       binding: prisma7PostgresBinding,
-      ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
-    });
+    };
 
-    expect(rebuildOfSourceGivenNoCapabilities(source) !== undefined).toBe(recorded);
-  });
-
-  it('records how to build the source again with a list', async () => {
-    const schemaPath = schemaFile();
-    const { source } = prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
-    const rebuild = rebuildOfSourceGivenNoCapabilities(source);
-    if (rebuild === undefined) throw new Error('expected the source to be recorded');
-    const result = await rebuild(['db.returning']).source.load(postgresSourceContext([schemaPath]));
-    if (!result.ok) throw new Error(result.failure.summary);
-    expect(result.value.requiredCapabilities).toEqual(['db.returning']);
+    // @ts-expect-error The list is required.
+    expect(() => prisma7Contract('prisma/schema.prisma', withoutList)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.ARGUMENT_INVALID',
+        message:
+          "State the capabilities your contract requires in requiredCapabilities in the options of prisma7Contract('prisma/schema.prisma'). The list is missing.",
+      }),
+    );
   });
 });

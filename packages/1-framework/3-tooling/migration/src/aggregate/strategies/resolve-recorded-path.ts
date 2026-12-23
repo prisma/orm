@@ -13,7 +13,7 @@ import {
 } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
 import { EMPTY_CONTRACT_HASH } from '../../constants';
-import { findPathWithDecision } from '../../migration-graph';
+import { findPathWithDecision, type UnsatisfiedInvariants } from '../../migration-graph';
 import type { MigrationOps } from '../../package';
 import { requireHeadRef } from '../aggregate';
 import type { AggregateMigrationEdgeRef, PerSpacePlan } from '../planner-types';
@@ -32,7 +32,7 @@ import type { AggregateContractSpace } from '../types';
 export type ResolveRecordedPathOutcome = NonExhaustive<
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] },
+  | ({ readonly kind: 'unsatisfiable' } & UnsatisfiedInvariants),
   'kind'
 >;
 
@@ -72,7 +72,7 @@ function namingTheMigration(
     ...ifDefined('fix', error.fix),
     ...ifDefined('nextActions', error.nextActions),
     ...ifDefined('docsUrl', error.docsUrl),
-    meta: { ...error.meta, migration: dirName, space: spaceId },
+    meta: { ...error.meta, dirName, spaceId },
     cause: error,
   });
 }
@@ -89,7 +89,7 @@ function accessChangesOfMigration(
     if (
       isStructuredError(error) &&
       error.code === 'MIGRATION.INVALID_OPERATION_ENTRY' &&
-      error.meta?.['migration'] === undefined
+      error.meta?.['dirName'] === undefined
     ) {
       throw namingTheMigration(error, pkg.dirName, spaceId);
     }
@@ -133,7 +133,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
     return { kind: 'unreachable' };
   }
   if (outcome.kind === 'unsatisfiable') {
-    return { kind: 'unsatisfiable', missing: outcome.missing };
+    return outcome;
   }
 
   const pathOps: MigrationOps[number][] = [];

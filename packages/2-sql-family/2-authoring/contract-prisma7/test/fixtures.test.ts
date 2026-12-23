@@ -7,7 +7,7 @@ import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { basename, dirname, join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { prisma7Contract } from '../src/provider';
-import { composedExtensionsOf, postgresSourceContext } from './support';
+import { composedExtensionsOf, postgresSourceContext, requiredCapabilities } from './support';
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const update = process.env['UPDATE_PRISMA7_FIXTURES'] === '1';
@@ -66,7 +66,6 @@ describe('Prisma 7 fixtures', () => {
       'extensions-no-pack',
       'extensions-pack-composed',
       'extensions-pack-composed-in-schema',
-      'extensions-pack-missing',
       'extensions-preview-feature-missing',
       'extensions-schema',
       'extensions-version-refused',
@@ -87,6 +86,7 @@ describe('Prisma 7 fixtures', () => {
       'ignored-relation-field',
       'implicit-many-to-many',
       'index-argument-unsupported',
+      'index-sort',
       'indexes',
       'integer-default-not-whole-number',
       'json-null-default',
@@ -169,7 +169,10 @@ describe('Prisma 7 fixtures', () => {
       const schemaPath = existsSync(directory)
         ? directory
         : join(fixturesDir, caseName, 'schema.prisma');
-      const config = prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
+      const config = prisma7Contract(schemaPath, {
+        binding: prisma7PostgresBinding,
+        requiredCapabilities,
+      });
       const result = await config.source.load(postgresSourceContext([schemaPath]));
       const diagnosticsPath = expectedPath(caseName, 'expected-diagnostics.json');
       const contractPath = expectedPath(caseName, 'expected-contract.json');

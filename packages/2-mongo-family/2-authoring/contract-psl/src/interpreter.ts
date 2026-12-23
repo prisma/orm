@@ -1099,6 +1099,17 @@ export function interpretPslDocumentToMongoContract(
 ): Result<Contract, ContractSourceDiagnostics> {
   const { symbolTable, sources, codecLookup } = input;
   const diagnostics = createPslDiagnosticCollector(sources);
+  const { capabilities } = symbolTable;
+  if (capabilities !== undefined) {
+    const sourceFile = sources.sourceFileFor(capabilities.node.syntax);
+    diagnostics.push({
+      code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+      message:
+        'A MongoDB contract lists no capabilities, so a MongoDB schema has no capabilities block. Remove it.',
+      filename: sourceFile.filename,
+      range: sourceFile.pslSpanToRange(capabilities.span),
+    });
+  }
   const fieldResolution: FieldResolutionContext = {
     sources,
     diagnostics,

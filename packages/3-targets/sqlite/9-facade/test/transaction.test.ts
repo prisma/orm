@@ -6,13 +6,20 @@ import { planFromAst } from '@internal/sql-relational-core/plan';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SqliteTransactionOptions } from '../src/exports/runtime';
+import type {
+  InteractiveTransactionsCapability,
+  SqliteTransactionOptions,
+} from '../src/exports/runtime';
 
 // No third-party mocks needed: node:sqlite (built-in) drives the real driver.
 
 import sqlite from '../src/runtime/sqlite';
 
-const contract: Contract<SqlStorage> = {
+type TransactionalContract = Contract<SqlStorage> & {
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
+};
+
+const contract: TransactionalContract = {
   target: 'sqlite',
   targetFamily: 'sql',
   profileHash: profileHash('sqlite-transaction-test'),
@@ -25,7 +32,7 @@ const contract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: [],
+  requiredCapabilities: ['conn.interactiveTransactions'],
   meta: {},
 };
 

@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { initConfigFile } from '../../src/commands/init/contract-entry';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -13,10 +14,13 @@ import {
   type RegistryLookup,
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -86,7 +90,9 @@ function harness(
       emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
       importFromProject: loadModule,
       lookUpRegistryKeywords,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
@@ -149,6 +155,28 @@ describe('init with a facade that is in no list', () => {
           deps: [UNLISTED, 'dotenv', 'somedb-driver'],
         },
       });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'installs the driver at the range the installed package requires it at',
+    async () => {
+      writeProjectFile(
+        `node_modules/${UNLISTED}/package.json`,
+        JSON.stringify({
+          name: UNLISTED,
+          version: '1.0.0',
+          peerDependencies: { 'somedb-driver': '^2.0.0' },
+        }),
+      );
+
+      const run = await harness(await unlistedPackage()).run(starter(UNLISTED), {
+        cwd: projectDir,
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(installs[1]).toEqual(['add', 'somedb-driver@^2.0.0']);
     },
     timeouts.coldTransformImport,
   );
@@ -821,7 +849,9 @@ describe('init with a listed facade', () => {
 
       expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_INSTALL_FAILED' } });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -848,7 +878,12 @@ describe('init with a listed facade', () => {
       const run = await harness().run(starter('@prisma/orm-postgres'), { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        PG,
+      ]);
       expect(run.presented?.data).toMatchObject({
         targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });

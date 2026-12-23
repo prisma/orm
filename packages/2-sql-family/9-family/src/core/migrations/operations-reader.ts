@@ -8,6 +8,7 @@ import { EarlierRowsHoldingValueJson, RowsHoldingValueJson } from './rows-holdin
 import type { SqlMigrationPlanOperation } from './types';
 import { ConvertedColumnJson } from './unconverted-field';
 import type { DocumentPlace } from './unknown-key-probe';
+import { VariantRowsNotMovedJson } from './variant-storage-moves';
 
 /** What a target tells the SQL operations reader about the parts of an operation it alone defines. */
 export interface SqlTargetOperationsFormat {
@@ -61,6 +62,7 @@ const SharedStepMeta = type({
   'requiredColumn?': RequiredColumnJson,
   'convertedColumn?': ConvertedColumnJson,
   'rowsHoldingValue?': RowsHoldingValueJson,
+  'variantRowsNotMoved?': VariantRowsNotMovedJson,
 });
 
 const CheckExpectationJson = type({
@@ -226,8 +228,8 @@ export function createSqlOperationsReader<TTargetDetails>(
           meta: {
             index: position,
             ...(operationId === undefined ? {} : { operationId }),
-            ...(migration === undefined ? {} : { migration }),
-            ...(location?.space === undefined ? {} : { space: location.space }),
+            ...(migration === undefined ? {} : { dirName: migration }),
+            ...(location?.space === undefined ? {} : { spaceId: location.space }),
             reason: result.summary,
           },
         },

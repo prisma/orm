@@ -356,8 +356,25 @@ describe('runtime.prepare', () => {
     );
     await expect(ps.query(runtime, {} as { userId: number }).toArray()).rejects.toMatchObject({
       code: 'RUNTIME.PREPARE_MISSING_PARAM',
-      details: { name: 'userId' },
+      meta: { name: 'userId' },
     });
+  });
+
+  it('throws RUNTIME.PREPARE_MISSING_PARAM when a declared key is bound to undefined, before anything is sent', async () => {
+    const { runtime, driver } = createSetup();
+    const ps = await runtime.prepare({ userId: 'pg/int4@1' as const }, (params) =>
+      buildEqUserIdPlan((params as Params<{ userId: unknown }>).userId),
+    );
+    await expect(
+      ps.query(runtime, { userId: undefined } as unknown as { userId: number }).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.PREPARE_MISSING_PARAM',
+      message: "Prepared statement parameter 'userId' is undefined",
+      meta: { name: 'userId', problem: 'undefined-param-value' },
+      fix: 'Pass a value for \'userId\'. To write no value, pass null. null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.',
+    });
+    expect(driver.__spies.query).not.toHaveBeenCalled();
+    expect(driver.__spies.execute).not.toHaveBeenCalled();
   });
 
   it("beforeEncode's param mutator can override prepared param values before encode", async () => {
@@ -367,7 +384,6 @@ describe('runtime.prepare', () => {
         name: 'override-userId',
         familyId: 'sql',
         async beforeEncode(_plan, _ctx, params) {
-          if (!params) return;
           for (const entry of params.entries()) {
             captured.push(entry.value);
             if (entry.codecId === 'pg/int4@1') {

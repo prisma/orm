@@ -1,4 +1,5 @@
 import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { TableProperties } from './contract-definition';
@@ -18,6 +19,7 @@ import {
   type TableDescription,
   tableKey,
 } from './storage-description';
+import { assertVariantColumnsFitBaseTable } from './variant-refusals';
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
 
@@ -99,7 +101,12 @@ export function mergeTables(
     const table = tables.get(key);
     if (table === undefined) continue;
     assertVariantColumnsOnBaseTable(variant, table);
-    variantsByTable.set(key, [...(variantsByTable.get(key) ?? []), variant]);
+    const earlierVariants = variantsByTable.get(key) ?? [];
+    const baseModel = modelOfTable.get(key);
+    if (baseModel !== undefined) {
+      assertVariantColumnsFitBaseTable(variant, table, baseModel, earlierVariants);
+    }
+    variantsByTable.set(key, [...earlierVariants, variant]);
   }
   for (const [key, sharing] of variantsByTable) {
     const table = tables.get(key);
@@ -328,7 +335,7 @@ function refusalError(
       refusal.kind === 'unique'
         ? refusal.unique.columns
         : refusal.kind === 'index'
-          ? (refusal.index.columns ?? [])
+          ? (refusal.index.columns ?? []).map(indexColumnName)
           : [],
     );
   const listed = unscoped.map((columns) => `(${columns.join(', ')})`).join(', ');

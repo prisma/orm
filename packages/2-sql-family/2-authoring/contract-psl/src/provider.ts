@@ -1,9 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
+import type {
+  CapabilityMixin,
+  ContractConfig,
+  ContractSourceDiagnostic,
+} from '@internal/config/config-types';
 import type { ControlPolicy } from '@internal/contract/types';
 import { collectScalarTypeConstructors } from '@internal/framework-components/authoring';
 import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
 import {
+  assertBinderSuppliesCapabilityMixins,
   buildSymbolTable,
   createBinder,
   isPrisma8Schema,
@@ -22,7 +27,10 @@ import { basename, extname } from 'pathe';
 import { isDynamicPattern } from 'tinyglobby';
 
 import { interpretPslDocumentToSqlContract } from './interpreter';
-import { recordSourceGivenNoCapabilities } from './sources-given-no-capabilities';
+import {
+  type MissingRequiredCapabilities,
+  requiredCapabilitiesOfSchema,
+} from './required-capabilities-of-schema';
 
 export interface PrismaContractOptions {
   readonly output?: string;
@@ -32,8 +40,12 @@ export interface PrismaContractOptions {
   readonly defaultControlPolicy?: ControlPolicy;
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  /** The capabilities the contract requires, as its author lists them. No component adds to them. */
+  /** The capabilities the contract requires, as its author lists them in the config. A schema with a `capabilities` block lists them there instead. No component adds to them. */
   readonly requiredCapabilities?: RequiredCapabilities;
+  /** The named lists of capability keys a `capabilities` block can include, as `+<name>`. A target's config supplies its own. */
+  readonly capabilityMixins?: readonly CapabilityMixin[];
+  /** The target's own refusal of a schema with no `capabilities` block when the author lists none, which shows the block to add. Without it, the refusal says where to write the list. */
+  readonly missingRequiredCapabilities?: MissingRequiredCapabilities;
 }
 
 /**
@@ -80,15 +92,33 @@ function defaultOutputFromSchemaPath(schemaPath: string): string {
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
+function isDirectoryError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EISDIR';
+}
+
 export function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig {
+  const capabilityMixins = options.capabilityMixins ?? [];
   const source: PslInterpretCapable = {
     format: 'psl',
     inputs: [schemaPath],
+    capabilityMixins,
+    requiredCapabilitiesInConfig: options.requiredCapabilities !== undefined,
     interpret(input, context) {
+      assertBinderSuppliesCapabilityMixins(input.binder, capabilityMixins);
+      const { requiredCapabilities, diagnostics: capabilityDiagnostics } =
+        requiredCapabilitiesOfSchema({
+          capabilities: input.symbolTable.capabilities,
+          documents: input.documents,
+          sources: input.sources,
+          binder: input.binder,
+          listed: options.requiredCapabilities,
+          missing: options.missingRequiredCapabilities,
+          schemaPath,
+        });
       const scalarColumnDescriptors = collectScalarTypeConstructors(
         context.authoringContributions.type,
       );
-      return interpretPslDocumentToSqlContract({
+      const interpreted = interpretPslDocumentToSqlContract({
         documents: input.documents,
         symbolTable: input.symbolTable,
         sources: input.sources,
@@ -109,12 +139,13 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         controlMutationDefaults: context.controlMutationDefaults,
         generatorFunctions: context.generatorFunctions,
         createNamespace: options.createNamespace,
-        requiredCapabilities: options.requiredCapabilities ?? [],
+        requiredCapabilities,
         codecLookup: context.codecLookup,
         dataTypes: context.dataTypes,
         ...ifDefined('enumInferenceCodecs', options.enumInferenceCodecs),
         ...ifDefined('reportWarning', context.reportWarning),
       });
+      return withSeedDiagnostics(interpreted, capabilityDiagnostics);
     },
     async load(context) {
       const candidates = [...new Set(context.resolvedInputs)].sort();
@@ -145,10 +176,11 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
             undirected.push(path);
           }
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
           readDiagnostics.push({
             code: 'PSL_SCHEMA_READ_FAILED',
-            message: `Could not read ${path}: ${reason}`,
+            message: isDirectoryError(error)
+              ? `${path} is a folder. A Prisma 8 schema's path names a .prisma file or a glob: for the files in this folder, use '${schemaPath.replace(/\/+$/, '')}/*.prisma'`
+              : `Could not read ${path}: ${error instanceof Error ? error.message : String(error)}`,
             sourceId: path,
           });
         }
@@ -196,6 +228,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         defaultNamespaceId: context.defaultNamespaceId,
       });
       const { binder, diagnostics: binderDiagnostics } = createBinder({
+        capabilityMixins,
         symbolTable,
         sources,
         context,
@@ -214,21 +247,15 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
       // The specifier's policy lands after the contract is built, so the
       // funnel runs here rather than at the emission site: a table that only
       // becomes non-managed now must still shed its derived checks.
-      return ok(
-        applySqlSpecifierControlPolicy(
-          interpreted.value,
-          options.defaultControlPolicy,
-          options.createNamespace,
-        ),
+      const contract = applySqlSpecifierControlPolicy(
+        interpreted.value,
+        options.defaultControlPolicy,
+        options.createNamespace,
       );
+      return ok(contract);
     },
   };
 
-  if (options.requiredCapabilities === undefined) {
-    recordSourceGivenNoCapabilities(source, (requiredCapabilities) =>
-      prismaContract(schemaPath, { ...options, requiredCapabilities }),
-    );
-  }
   return {
     source,
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),

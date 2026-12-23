@@ -7,9 +7,9 @@ import {
 } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
-  errorSignatureReadFailed,
-  errorSignatureRowCorrupt,
+  errorLedgerReadFailed,
   rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -43,14 +43,12 @@ import {
   type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaContractSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
   ContractCodecRegistry,
@@ -64,6 +62,7 @@ import type {
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
+  DeleteAst,
   type EncodedLiteralDefault,
   encodeListLiteralDefault,
   encodeLiteralDefault,
@@ -72,7 +71,7 @@ import {
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
 import type { ColumnDescriptor, ExcludedProxy } from '@internal/sql-relational-core/contract-free';
-import { namingOfLiveName } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, namingOfLiveName } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlCheckConstraintIRInput,
@@ -90,8 +89,6 @@ import {
   PRISMA_TABLES_SCHEMA,
   prismaTableLocation,
   qualifiedPrismaTable,
-  RELEASE_CANDIDATE_MARKER_TABLE,
-  RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
 } from '@internal/target-postgres/contract-free';
 import type {
   AddColumnAction,
@@ -118,6 +115,7 @@ import type {
   PostgresDropType,
   RlsPolicyOperation,
 } from '@internal/target-postgres/ddl';
+import { withoutDefaultNulls } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
 import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
@@ -143,9 +141,15 @@ import {
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isRecord } from '@internal/utils/guards';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
+import {
+  type PrismaTableRead,
+  releaseCandidateMarkerExists,
+  withReadAdvice,
+} from './prisma-table-read';
 import { reportedSqlType } from './reported-sql-type';
 import {
   config,
@@ -155,30 +159,24 @@ import {
   ledgerReadShape,
   mergeInvariants,
   NOW,
-  type PostgresSignatureDriver,
   PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   prismaTableExists,
   prismaTableHasColumns,
   signatures,
 } from './signature-ledger';
+import {
+  decodePostgresSignatureRow,
+  POSTGRES_SIGNATURES_TABLE,
+  readPostgresSignature,
+  SIGNATURES_READ,
+} from './signature-read';
 import { renderLoweredSql } from './sql-renderer';
 import type { PostgresContract } from './types';
 
-const POSTGRES_SIGNATURES_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.signatures);
 const POSTGRES_CONFIG_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.config);
 /** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
 const POSTGRES_DATABASE_CONFIG_LOCATION = `the table ${POSTGRES_CONFIG_TABLE}`;
 const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
-
-/** Whether the release candidates' table `prisma_contract.marker` is present, which says an earlier release left Prisma's own tables. */
-function releaseCandidateMarkerExists(driver: PostgresSignatureDriver): () => Promise<boolean> {
-  return () =>
-    prismaTableExists(
-      driver,
-      RELEASE_CANDIDATE_MARKER_TABLE,
-      RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
-    );
-}
 
 /** The contract store in the table `prisma.contract`, keyed by storage hash. */
 export const postgresContractStore: SqlContractStore<'postgres'> = {
@@ -213,71 +211,18 @@ export const postgresContractStore: SqlContractStore<'postgres'> = {
   },
 };
 
-function signatureRowDecodeWhy(detail: string): string {
-  return `Invalid contract signature row: ${detail}`;
-}
-
 /** Whether the role may read the policies column of `prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
 const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SELECT') AS "readable",
   pg_catalog.row_security_active(c.oid) AS "filtered"
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`;
 
-const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
-
-/** One of Prisma's own tables a command reads, and what it records, as the advice for a role that may not read it names them. */
-interface PrismaTableRead {
-  readonly location: string;
-  readonly records: string;
-}
-
-const SIGNATURES_READ: PrismaTableRead = {
-  location: POSTGRES_SIGNATURES_TABLE,
-  records: 'the contract signatures',
-};
-
 const LEDGER_READ: PrismaTableRead = {
   location: POSTGRES_LEDGER_TABLE,
   records: 'the migrations applied to the database',
+  refused: (options) =>
+    errorLedgerReadFailed({ ...options, ledgerLocation: POSTGRES_LEDGER_TABLE }),
 };
-
-/** The grants a role needs to read `table`, as the server's refusal names them; both when its message is not recognised, for example in another language. */
-function missingReadGrants(
-  table: PrismaTableRead,
-  message: string,
-): {
-  readonly text: string;
-  readonly count: number;
-} {
-  const usage = `USAGE on the schema ${PRISMA_TABLES_SCHEMA}`;
-  const select = `SELECT on the table ${table.location}`;
-  if (/permission denied for schema/i.test(message)) return { text: usage, count: 1 };
-  if (/permission denied for (?:table|relation)/i.test(message)) return { text: select, count: 1 };
-  return { text: `${usage} and ${select}`, count: 2 };
-}
-
-/** A read of one of Prisma's own tables the role may not make names the table and the grant, as the policies read does; any other failure keeps the generic advice. */
-async function withReadAdvice<T>(
-  table: PrismaTableRead,
-  operation: () => Promise<T>,
-  space: string,
-): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
-      const grants = missingReadGrants(table, error.message);
-      throw errorSignatureReadFailed({
-        why: `The role that runs this command may not read the table ${table.location}, which records ${table.records}: ${error.message}`,
-        space,
-        signatureLocation: table.location,
-        fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
-        cause: error,
-      });
-    }
-    throw error;
-  }
-}
 
 function errorConfigUnreadable(
   why: string,
@@ -318,38 +263,6 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
         fix: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
       },
     );
-  }
-}
-
-/** A row of `prisma.signatures` in the form the SQL family's signature parser reads, whose `updated_at` is the row's `signed_at`. */
-function decodePostgresSignatureRow(row: unknown, space: string): Record<string, unknown> {
-  if (typeof row !== 'object' || row === null) {
-    const cause = new TypeError(`expected object signature row, got ${typeof row}`);
-    throw errorSignatureRowCorrupt({
-      why: signatureRowDecodeWhy(cause.message),
-      space,
-      signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      cause,
-    });
-  }
-  const { signed_at, invariants, ...record } = blindCast<
-    { readonly invariants: unknown; readonly signed_at?: unknown } & Record<string, unknown>,
-    'Postgres signature rows are object-shaped at this boundary'
-  >(row);
-  try {
-    return {
-      ...record,
-      ...ifDefined('updated_at', signed_at),
-      invariants: parsePostgresListText(invariants),
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw errorSignatureRowCorrupt({
-      why: signatureRowDecodeWhy(message),
-      space,
-      signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      cause: error,
-    });
   }
 }
 
@@ -462,10 +375,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
   ): Promise<ContractSignatureReadResult> {
-    const signatureContext = { space, signatureLocation: POSTGRES_SIGNATURES_TABLE };
-    return withSignatureReadErrorHandling(
-      () => withReadAdvice(SIGNATURES_READ, () => this.readSignatureResult(driver, space), space),
-      signatureContext,
+    return readPostgresSignature(
+      driver,
+      (query) => this.lower(query, { contract: undefined }),
+      space,
     );
   }
 
@@ -558,21 +471,15 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.SIGNATURE_READ_FAILED`, whose advice names `prisma.ledger` and the grant the role needs.
+   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.LEDGER_READ_FAILED`, whose advice names `prisma.ledger` and the grant the role needs.
    */
   async readLedger(
     driver: SqlControlDriverInstance<'postgres'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', signatureLocation: POSTGRES_LEDGER_TABLE };
-    return withSignatureReadErrorHandling(
-      () =>
-        withReadAdvice(
-          LEDGER_READ,
-          () => this.readLedgerResult(driver, space),
-          ledgerContext.space,
-        ),
-      ledgerContext,
+    return withLedgerReadErrorHandling(
+      () => withReadAdvice(LEDGER_READ, () => this.readLedgerResult(driver, space), space),
+      { space, ledgerLocation: POSTGRES_LEDGER_TABLE },
     );
   }
 
@@ -719,6 +626,18 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return true;
   }
 
+  async deleteSignature(
+    driver: SqlControlDriverInstance<'postgres'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const query = DeleteAst.from(signatures.source)
+      .withWhere(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)).ast)
+      .withReturning([signatures.space.toProjectionItem()]);
+    const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
+    return rows.length > 0;
+  }
+
   /** The database's policies are the one row of `prisma.config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,
@@ -786,51 +705,6 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * A signatures table in `prisma` that lacks a column the Prisma contract space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
-   */
-  private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
-    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver)))
-        ? { kind: 'earlier-contract' as const }
-        : { kind: 'no-table' as const };
-    }
-
-    if (
-      isPrismaContractSpace(space) &&
-      !(await prismaTableHasColumns(
-        driver,
-        PRISMA_TABLE_NAMES.signatures,
-        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
-      ))
-    ) {
-      return { kind: 'absent' as const };
-    }
-
-    const selected = isPrismaContractSpace(space)
-      ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
-      : [
-          signatures.core_hash,
-          signatures.profile_hash,
-          signatures.signed_at,
-          signatures.invariants,
-        ];
-    const signature = signatures
-      .select(...selected)
-      .where(signatures.space.eq(space))
-      .build();
-    const result = await execute(lower, driver, signature);
-    const row = result[0];
-    if (!row) return { kind: 'absent' as const };
-    try {
-      const decodedRow = decodePostgresSignatureRow(row, space);
-      return { kind: 'present' as const, record: parseContractSignatureRow(decodedRow) };
-    } catch (error) {
-      rethrowSignatureReadError(error, { space, signatureLocation: POSTGRES_SIGNATURES_TABLE });
-    }
-  }
-
-  /**
    * Introspects a Postgres database schema and returns a raw SqlSchemaIR.
    *
    * This is a pure schema discovery operation that queries the Postgres catalog
@@ -863,8 +737,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =
         declaredTables.size > 0
-          ? await this.resolveNamespaceSchemas(driver, declaredTables)
-          : new Map([[schema, { tables: new Set<string>(), namespaceIds: [] }]]);
+          ? await this.resolveNamespaceSchemas(driver, declaredTables, contract)
+          : new Map([
+              [schema, { tables: new Set<string>(), enums: new Set<string>(), namespaceIds: [] }],
+            ]);
       const contractColumnsOf = contractColumns(contract);
 
       // Walk schemas sequentially: every introspectSchema call shares the one
@@ -875,7 +751,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         const namespace = await this.introspectSchema(
           driver,
           resolved,
-          declaredHere.tables,
+          declaredHere,
           (table, column) => contractColumnsOf.columnOf(declaredHere.namespaceIds, table, column),
         );
         defineOwn(namespaces, resolved, namespace);
@@ -997,6 +873,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async resolveNamespaceSchemas(
     driver: SqlControlDriverInstance<'postgres'>,
     declaredTables: ReadonlyMap<string, readonly string[]>,
+    contract: unknown,
   ): Promise<ReadonlyMap<string, DeclaredInSchema>> {
     const bySchema = new Map<string, { tables: Set<string>; namespaceIds: string[] }>();
     for (const [id, tableNames] of declaredTables) {
@@ -1006,7 +883,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       declared.namespaceIds.push(id);
       bySchema.set(resolved, declared);
     }
-    return bySchema;
+    return new Map(
+      [...bySchema].map(([resolved, declared]) => [
+        resolved,
+        { ...declared, enums: contractNativeEnumTypeNames(contract, declared.namespaceIds) },
+      ]),
+    );
   }
 
   private async currentSchema(driver: SqlControlDriverInstance<'postgres'>): Promise<string> {
@@ -1025,7 +907,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async introspectSchema(
     driver: SqlControlDriverInstance<'postgres'>,
     schema: string,
-    declaredTables: ReadonlySet<string>,
+    declared: DeclaredInSchema,
     contractColumnOf: (table: string, column: string) => ContractColumn | undefined,
   ): Promise<PostgresNamespaceSchemaNode> {
     // Issue the schema-wide queries one at a time. A single control connection
@@ -1033,12 +915,23 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     // makes pg emit a "client is already executing a query" deprecation. One
     // schema-wide query per relation kind keeps this to 7 round-trips, not 6T+1.
     // Query all tables
-    const tablesResult = await driver.query<{ table_name: string }>(
-      `SELECT table_name
-         FROM information_schema.tables
-         WHERE table_schema = $1
-           AND table_type = 'BASE TABLE'
-         ORDER BY table_name`,
+    const tablesResult = await driver.query<{ table_name: string; extension_owned: boolean }>(
+      `SELECT t.table_name,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_depend d
+             JOIN pg_catalog.pg_class c ON c.oid = d.objid
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE d.classid = 'pg_catalog.pg_class'::regclass
+               AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+               AND d.deptype = 'e'
+               AND n.nspname = t.table_schema
+               AND c.relname = t.table_name
+           ) AS extension_owned
+         FROM information_schema.tables t
+         WHERE t.table_schema = $1
+           AND t.table_type = 'BASE TABLE'
+         ORDER BY t.table_name`,
       [schema],
     );
     // Query all columns for all tables in schema
@@ -1058,6 +951,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       reported_typtype: string;
       reported_type_schema: string;
       reported_type_name: string;
+      reported_type_quoted_schema: string;
+      reported_type_name_is_shared: boolean;
     }>(
       `SELECT
            c.table_name,
@@ -1074,7 +969,22 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            format_type(COALESCE(et.oid, t.oid), a.atttypmod) AS reported_text,
            COALESCE(et.typtype, t.typtype) AS reported_typtype,
            tns.nspname AS reported_type_schema,
-           COALESCE(et.typname, t.typname) AS reported_type_name
+           COALESCE(et.typname, t.typname) AS reported_type_name,
+           quote_ident(tns.nspname) AS reported_type_quoted_schema,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_type other
+             LEFT JOIN pg_catalog.pg_class other_class ON other_class.oid = other.typrelid
+             WHERE other.typname = COALESCE(et.typname, t.typname)
+               AND other.oid <> COALESCE(et.oid, t.oid)
+               AND (
+                 other.typtype = 'b'
+                 OR (
+                   pg_type_is_visible(other.oid)
+                   AND (other.typtype <> 'c' OR other_class.relkind = 'c')
+                 )
+               )
+           ) AS reported_type_name_is_shared
          FROM information_schema.columns c
          JOIN pg_catalog.pg_class cl
            ON cl.relname = c.table_name
@@ -1222,6 +1132,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       attname: string | null;
       element_def: string | null;
       index_position: number;
+      indoption: number;
       amname: string | null;
       // `pg_index.reloptions` is raw Postgres array text, not a JS array.
       reloptions: string | null;
@@ -1254,6 +1165,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            a.attname,
            CASE WHEN 0 = ANY(ix.indkey::int[]) THEN pg_get_indexdef(ix.indexrelid, k.ord::int, true) END AS element_def,
            k.ord AS index_position,
+           COALESCE(NULLIF(split_part(ix.indoption::text, ' ', k.ord::int), '')::int, 0) AS indoption,
            am.amname,
            ic.reloptions
          FROM pg_indexes i
@@ -1354,6 +1266,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
               typtype: colRow.reported_typtype,
               schema: colRow.reported_type_schema,
               name: colRow.reported_type_name,
+              quotedSchema: colRow.reported_type_quoted_schema,
+              nameIsShared: colRow.reported_type_name_is_shared,
             })
           : undefined;
         const { typeText, many } = introspectedTypeText({
@@ -1492,7 +1406,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         string,
         {
           name: string;
-          elements: { attname: string | null; elementDef: string | null }[];
+          elements: { attname: string | null; elementDef: string | null; indoption: number }[];
           unique: boolean;
           where: string | null;
           type: string | undefined;
@@ -1502,7 +1416,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       for (const idxRow of indexesByTable.get(tableName) ?? []) {
         const existing = indexesMap.get(idxRow.indexname);
         if (existing) {
-          existing.elements.push({ attname: idxRow.attname, elementDef: idxRow.element_def });
+          existing.elements.push({
+            attname: idxRow.attname,
+            elementDef: idxRow.element_def,
+            indoption: idxRow.indoption,
+          });
         } else {
           // SqlIndexIR's constructor normalizes the btree default to absent
           // for both derivation paths.
@@ -1510,7 +1428,13 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           const indexOptions = parsePgReloptions(idxRow.reloptions, idxRow.indexname);
           indexesMap.set(idxRow.indexname, {
             name: idxRow.indexname,
-            elements: [{ attname: idxRow.attname, elementDef: idxRow.element_def }],
+            elements: [
+              {
+                attname: idxRow.attname,
+                elementDef: idxRow.element_def,
+                indoption: idxRow.indoption,
+              },
+            ],
             unique: idxRow.indisunique,
             where: idxRow.where_predicate,
             type: indexType,
@@ -1525,6 +1449,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         // columns included) is carried as one opaque reprinted string.
         const isExpression = idx.elements.some((el) => el.attname === null);
         const columnNames = idx.elements.flatMap((el) => (el.attname !== null ? [el.attname] : []));
+        const indexColumns = idx.elements.flatMap((el) =>
+          el.attname !== null ? [indexColumnOf(el.attname, el.indoption)] : [],
+        );
         const base = {
           naming: namingOfLiveName(idx.name),
           where: idx.where ?? undefined,
@@ -1544,7 +1471,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         };
         return isExpression
           ? { ...base, expression: idx.elements.map((el) => el.elementDef ?? '').join(', ') }
-          : { ...base, columns: Object.freeze([...columnNames]) };
+          : { ...base, columns: Object.freeze(indexColumns) };
       });
 
       // Every check row becomes a node — nothing is skipped. `namingOfLiveName`
@@ -1575,25 +1502,39 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       });
     }
 
-    const nativeEnumResult = await driver.query<{ typname: string; enumvalues: unknown }>(
-      `SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS enumvalues
+    const nativeEnumResult = await driver.query<{
+      typname: string;
+      enumvalues: unknown;
+      extension_owned: boolean;
+    }>(
+      `SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS enumvalues,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_depend d
+             WHERE d.classid = 'pg_catalog.pg_type'::regclass
+               AND d.objid = t.oid
+               AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+               AND d.deptype = 'e'
+           ) AS extension_owned
          FROM pg_catalog.pg_type t
          JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
          JOIN pg_catalog.pg_enum e ON e.enumtypid = t.oid
          WHERE t.typtype = 'e'
            AND n.nspname = $1
-         GROUP BY t.typname
+         GROUP BY t.oid, t.typname
          ORDER BY t.typname`,
       [schema],
     );
-    const enums = nativeEnumResult.rows.map(
-      (r) =>
-        new PostgresNativeEnumSchemaNode({
-          typeName: r.typname,
-          namespaceId: schema,
-          members: parsePgNameArray(r.enumvalues),
-        }),
-    );
+    const enums = nativeEnumResult.rows
+      .filter((r) => !r.extension_owned || declared.enums.has(r.typname))
+      .map(
+        (r) =>
+          new PostgresNativeEnumSchemaNode({
+            typeName: r.typname,
+            namespaceId: schema,
+            members: parsePgNameArray(r.enumvalues),
+          }),
+      );
     const policiesResult = await driver.query<{
       schemaname: string;
       tablename: string;
@@ -1604,11 +1545,35 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       qual: string | null;
       with_check: string | null;
       permissive: string;
+      // Raw Postgres array text, or null: the schemas and names of the other tables the policy's expressions use, pairwise.
+      used_schemas: string | null;
+      used_tables: string | null;
     }>(
-      `SELECT schemaname, tablename, policyname, cmd, roles, qual, with_check, permissive
-       FROM pg_catalog.pg_policies
-       WHERE schemaname = $1
-       ORDER BY tablename, policyname`,
+      `SELECT p.schemaname, p.tablename, p.policyname, p.cmd, p.roles, p.qual, p.with_check,
+              p.permissive, u.used_schemas, u.used_tables
+       FROM pg_catalog.pg_policies p
+       LEFT JOIN LATERAL (
+         SELECT array_agg(d.nspname ORDER BY d.nspname, d.relname) AS used_schemas,
+                array_agg(d.relname ORDER BY d.nspname, d.relname) AS used_tables
+         FROM (
+           SELECT DISTINCT rn.nspname, rc.relname
+           FROM pg_catalog.pg_policy pol
+           JOIN pg_catalog.pg_class pc ON pc.oid = pol.polrelid
+           JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
+           JOIN pg_catalog.pg_depend dep
+             ON dep.classid = 'pg_catalog.pg_policy'::regclass
+            AND dep.objid = pol.oid
+            AND dep.refclassid = 'pg_catalog.pg_class'::regclass
+            AND dep.refobjid <> pol.polrelid
+           JOIN pg_catalog.pg_class rc ON rc.oid = dep.refobjid AND rc.relkind IN ('r', 'p')
+           JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
+           WHERE pol.polname = p.policyname
+             AND pc.relname = p.tablename
+             AND pn.nspname = p.schemaname
+         ) d
+       ) u ON true
+       WHERE p.schemaname = $1
+       ORDER BY p.tablename, p.policyname`,
       [schema],
     );
     const policiesByTable = new Map<string, PostgresPolicySchemaNode[]>();
@@ -1618,6 +1583,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         ...new Set(parsePgNameArray(row.roles).map((r) => r.toLowerCase())),
       ].sort();
       const permissive = row.permissive.toUpperCase() === 'PERMISSIVE';
+      const usedSchemas = parsePgNameArray(row.used_schemas);
+      const usedTables = parsePgNameArray(row.used_tables);
       const policy = new PostgresPolicySchemaNode({
         naming: namingOfLiveName(row.policyname),
         tableName: row.tablename,
@@ -1629,6 +1596,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         permissive,
         dependsOn: [
           postgresTableDependsOn(row.schemaname, row.tablename),
+          ...usedTables.map((table, index) =>
+            postgresTableDependsOn(usedSchemas[index] ?? row.schemaname, table),
+          ),
           ...policyRoles.map(postgresRoleDependsOn),
         ],
       });
@@ -1668,8 +1638,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     );
 
     const tables: Record<string, PostgresTableSchemaNode> = {};
+    const extensionOwnedTables = new Set(
+      tablesResult.rows.filter((row) => row.extension_owned).map((row) => row.table_name),
+    );
     for (const [tableName, input] of Object.entries(tableInputs)) {
-      if (isUndeclaredOtherMigrationToolTable(tableName, declaredTables)) continue;
+      if (isUndeclaredOtherMigrationToolTable(tableName, declared.tables)) continue;
+      if (extensionOwnedTables.has(tableName) && !declared.tables.has(tableName)) continue;
       defineOwn(
         tables,
         tableName,
@@ -1741,9 +1715,31 @@ function freezeStringArray(values: readonly string[]): readonly string[] {
 /** What introspection holds of a column's reported default. */
 type ReadDefault = ReadColumnDefault | { readonly resolvedDefault?: ColumnDefault };
 
-/** The tables a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. */
+/** The type names of the native enums `contract` declares in the namespaces `namespaceIds`. */
+function contractNativeEnumTypeNames(
+  contract: unknown,
+  namespaceIds: readonly string[],
+): ReadonlySet<string> {
+  const namespaces = recordAt(recordAt(contract, 'storage'), 'namespaces');
+  return new Set(
+    namespaceIds.flatMap((id) =>
+      Object.values(recordAt(recordAt(recordAt(namespaces, id), 'entries'), 'native_enum') ?? {})
+        .map((entity) => (isRecord(entity) ? entity['typeName'] : undefined))
+        .filter((typeName) => typeof typeName === 'string'),
+    ),
+  );
+}
+
+function recordAt(value: unknown, key: string): Readonly<Record<string, unknown>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const found = value[key];
+  return isRecord(found) ? found : undefined;
+}
+
+/** The tables and native enum types a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. Introspection keeps an object an extension owns only when the contract declares it. */
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
+  readonly enums: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
 }
 
@@ -2288,10 +2284,26 @@ function pgQualify(schema: string | undefined, name: string): string {
     : `${quoteIdentifier(schema)}.${quoteIdentifier(name)}`;
 }
 
+const INDOPTION_DESC = 1;
+const INDOPTION_NULLS_FIRST = 2;
+
+function indexColumnOf(name: string, indoption: number): IndexColumn {
+  const direction = (indoption & INDOPTION_DESC) !== 0 ? 'desc' : undefined;
+  const nulls = (indoption & INDOPTION_NULLS_FIRST) !== 0 ? 'first' : 'last';
+  return withoutDefaultNulls({ name, ...(direction !== undefined && { direction }), nulls });
+}
+
+function pgRenderIndexColumn(column: IndexColumn): string {
+  if (typeof column === 'string') return quoteIdentifier(column);
+  const direction = column.direction === undefined ? '' : ` ${column.direction.toUpperCase()}`;
+  const nulls = column.nulls === undefined ? '' : ` NULLS ${column.nulls.toUpperCase()}`;
+  return `${quoteIdentifier(column.name)}${direction}${nulls}`;
+}
+
 function pgRenderCreateIndex(node: PostgresCreateIndex): SqlExecuteRequest {
   const elementList =
     'columns' in node.elements
-      ? node.elements.columns.map(quoteIdentifier).join(', ')
+      ? node.elements.columns.map(pgRenderIndexColumn).join(', ')
       : renderOpaqueSql(node.elements.expression);
   const unique = node.unique ? 'UNIQUE ' : '';
   const using = node.type !== undefined ? ` USING ${quoteIdentifier(node.type)}` : '';

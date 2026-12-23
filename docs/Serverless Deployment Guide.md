@@ -110,7 +110,7 @@ This goes in `.env`, not `.dev.vars`. `.dev.vars` is for runtime worker secrets;
 
 A serverless client at module scope; a connection from `connect` in each request; SQL, ORM and transactions on that connection; cursor streaming. The full file is `examples/prisma-8-cloudflare-worker/src/worker.ts`.
 
-The samples use extensionless relative imports and `./contract.d`, which need `moduleResolution: "bundler"` in `tsconfig.json`; Worker projects built with wrangler use that setting, and so does the example. On a runtime without a built-in `Temporal`, which today includes Cloudflare Workers at the example's compatibility date and Node.js 24, reading a column whose type reads `Temporal` values, such as `TimestamptzTemporal` or `DateTime(as: temporal)`, needs a Temporal polyfill: add `temporal-polyfill` and import `temporal-polyfill/full/global` before the first query, as the example does at the top of `worker.ts` and `seed.ts`.
+The samples use extensionless relative imports and `./contract.d`, which need `moduleResolution: "bundler"` in `tsconfig.json`; Worker projects built with wrangler use that setting, and so does the example. On a runtime without a built-in `Temporal`, which today includes Cloudflare Workers at the example's compatibility date and Node.js 22 and 24, reading a column whose type reads `Temporal` values, such as `TimestamptzTemporal` or `DateTime(as: temporal)`, needs a Temporal polyfill: add `temporal-polyfill` and import `temporal-polyfill/full/global` before the first query, as the example does at the top of `worker.ts` and `seed.ts`.
 
 #### Module scope
 
@@ -129,7 +129,7 @@ export const contract = contractFromJson<Contract>(contractJson);
 // own connection with postgres.connect(...).
 export const postgres = postgresServerless({
   contract,
-  // middleware: [...],   // optional — telemetry, lints, budgets, ...
+  // middleware: [...],   // optional — cache, telemetry, ...
   // extensions: [...],   // optional
 });
 ```
@@ -233,7 +233,7 @@ On that route, the `for-await ... break` shape exits early without materializing
 ```ts
 if (url.pathname === '/cursor/large') {
   const consumed: { id: string; title: string }[] = [];
-  // Bounded SELECT (see budgets middleware). Cursor-on means the driver
+  // Bounded SELECT. Cursor-on means the driver
   // opens a server-side cursor and streams ~100-row batches — early
   // break only fetches one batch and closes the cursor. Cursor-off
   // would buffer all 10_000 rows before yielding the first one.

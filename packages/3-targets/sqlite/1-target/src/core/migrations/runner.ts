@@ -16,8 +16,7 @@ import {
   ensureNoSpaceDeclaresReservedName,
   fieldOfColumn,
   keepRowsEdit,
-  prismaTablesMissingSummary,
-  prismaTablesMissingWhy,
+  prismaTablesMissingFailure,
   removalsOfMigration,
   requiredColumnsOfMigration,
   rowsHoldingValueFailure,
@@ -26,6 +25,8 @@ import {
   runnerFailure,
   runnerSuccess,
   unconvertedFieldOf,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import type {
   BlockingObject,
@@ -39,6 +40,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -79,6 +81,7 @@ import {
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
+import { variantRowsCondition } from './operations/variant-rows';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
 import { SQLITE_RESERVED_TABLES } from './reserved-tables';
@@ -124,7 +127,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       throw sqliteError(
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
         `SqlMigrationRunner: options.space (${options.space}) does not match plan.spaceId (${options.plan.spaceId})`,
-        { meta: { space: options.space, planSpaceId: options.plan.spaceId } },
+        { meta: { spaceId: options.space, planSpaceId: options.plan.spaceId } },
       );
     }
     const space = options.plan.spaceId;
@@ -228,6 +231,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>
     >;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const driver = options.driver;
     const perSpaceOptions = options.perSpaceOptions;
@@ -258,6 +262,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         perSpaceOptions,
         fkWasEnabled,
         options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
       );
     } catch (error) {
       if (fkWasEnabled) await this.afterFailure(driver.query('PRAGMA foreign_keys = ON'));
@@ -275,6 +280,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
     fkWasEnabled: boolean,
     expectedDatabasePolicies: DatabasePolicies | undefined,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     await this.beginExclusiveTransaction(driver);
     let result: MigrationRunnerResult;
@@ -284,7 +290,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           ? okVoid()
           : await checkDatabasePoliciesHeld(this.family, driver, expectedDatabasePolicies);
       result = policiesCheck.ok
-        ? await this.executeSpaces(driver, perSpaceOptions, fkWasEnabled)
+        ? await this.executeSpaces(driver, perSpaceOptions, fkWasEnabled, leftoverSignatures)
         : policiesCheck;
     } catch (error) {
       await this.afterFailure(this.rollbackTransaction(driver));
@@ -313,6 +319,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     driver: SqlControlDriverInstance<string>,
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
     fkWasEnabled: boolean,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     const perSpaceResults: Array<{
       space: string;
@@ -343,7 +350,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         );
       }
     }
-    return ok({ perSpaceResults });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
+    return ok({ perSpaceResults, removedSignatures });
   }
 
   private async readForeignKeysEnabled(
@@ -471,10 +482,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     );
     const missing = found.rows.map((row) => row.name);
     if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-      meta: { signatureLocation: this.family.signatureLocation },
-    });
+    return notOk(
+      prismaTablesMissingFailure({
+        missing,
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
+    );
   }
 
   private async runExpectationSteps(
@@ -489,6 +503,21 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       if (!this.stepResultIsTrue(result.rows)) {
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
+        const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+        if (notMoved !== undefined) {
+          const counted = await driver.query<{ rows: number }>(
+            `SELECT COUNT(*) AS rows FROM ${quoteIdentifier(notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+          );
+          return runnerFailure(
+            code,
+            variantRowsNotMovedSummary(
+              notMoved,
+              Number(counted.rows[0]?.rows ?? 0),
+              step.description,
+            ),
+            { meta: { variantRowsNotMoved: notMoved } },
+          );
+        }
         const field = plan === undefined ? undefined : unconvertedFieldOf(step, plan.contract);
         const converted = convertedColumnOf(step);
         const failedCheck = {
@@ -892,7 +921,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: signature.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -904,7 +933,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: signature.profileHash,
+            signature: { storageHash: signature.storageHash, profileHash: signature.profileHash },
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -985,7 +1014,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         {
           meta: {
             reason: 'storageHash',
-            space,
+            spaceId: space,
             expectedStorageHash: existingSignature.storageHash,
             foundStorageHash: found?.storageHash ?? null,
             destinationStorageHash: options.plan.destination.storageHash,

@@ -54,9 +54,10 @@ function inputs(
     schemaPath,
     contractSource,
     sideBySide: null,
-    warnings: [],
     install: false,
     requiredPeers: { facade: target.packageName, packages: [], unread: [], warnings: [] },
+    facadeAdded: false,
+    existingProject: false,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,
@@ -83,7 +84,12 @@ function singleQuoted(line: string): string {
 }
 
 async function loadWrittenConfig(resolved: ResolvedInitInputs) {
-  await scaffoldProject({ cwd: projectDir, inputs: resolved, packageManager: 'pnpm' });
+  await scaffoldProject({
+    cwd: projectDir,
+    inputs: resolved,
+    packageManager: 'pnpm',
+    filesWrittenBefore: [],
+  });
   return loadOrmConfig({ cwd: projectDir });
 }
 

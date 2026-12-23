@@ -79,7 +79,7 @@ The registry resolves all three by giving the system one place that knows which 
 
 ## The registry primitive
 
-An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, and traits that the codec of every column an index of the type covers must carry.
+An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, traits that the codec of every column an index of the type covers must carry, and whether an index of the type keeps its columns in an order.
 
 ```ts
 type IndexTypeEntry<TOptions> = {
@@ -87,10 +87,19 @@ type IndexTypeEntry<TOptions> = {
   readonly options: StandardSchemaV1<TOptions, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 };
 ```
 
 The contract build checks `columnTraits` through the contract's codec lookup, beside the options, and refuses an index over a column whose codec lacks one with `CONTRACT.INDEX_INVALID`. A column whose codec the contract's codec lookup does not know never reaches this check: the build refuses it earlier, with `CONTRACT.CODEC_DESCRIPTOR_MISSING`. Postgres's `fullText` type requires `textual`, so a full-text index written through the general index API cannot cover a number column.
+
+`ordered: true` says the type's access method keeps the index's columns in an order, so a column of an index of the type may carry a `direction` or a `nulls` placement. A type without it is unordered.
+
+- The contract build refuses, with `CONTRACT.INDEX_INVALID`, an index of an unordered type that has a column with a `direction` or a `nulls` placement, naming the index, the type and the column, because the database would refuse the index.
+- An index without `type` is not checked by this rule.
+- Of Postgres's types only `btree` sets `ordered`; `hash`, `gin`, `gist`, `spgist`, `brin` and `fullText` do not.
+- A `fullText` index with an ordered column is refused earlier, by the target's own full-text check. The index is built over a search document rendered from its weight groups, so a direction or a `nulls` placement on a column would be dropped.
+- The Postgres Prisma 7 binding reads the same flag: `sort` in a Prisma 7 schema is refused on an index type that does not set it.
 
 ### Access methods and the types a target converts
 
@@ -137,6 +146,7 @@ At the seam, the lowering builds the per-contract registry from the definition's
 - Unregistered `type` literals.
 - `options` that fail the registered validator (missing required keys, wrong types, extra keys *if* the registrant opted into `'+': 'reject'`).
 - `options` set without `type`.
+- A column with a `direction` or a `nulls` placement on an index whose type does not set `ordered`.
 
 Errors fire at authoring time — at the line that wrote the offending model — not when a downstream consumer loads the emitted `contract.json`.
 
@@ -214,7 +224,7 @@ A contract authored half-and-half (some models in PSL, some in TS, against the s
 ### Negative
 
 - **The renderer is Postgres-shaped.** Other SQL adapters that want to read `type`/`options` need their own rendering path. The IR vocabulary is neutral; the rendering is per-adapter by design, but the cost of a new adapter going through these fields is real.
-- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface.
+- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface. A registrant whose options are numbers can avoid this by also accepting a number written as a digit string, so PSL can write it: pgvector's `hnsw` and `ivfflat` do this. The name hash and the verifier's option comparison treat `16` and `"16"` alike.
 - **Tools that bypass the lowering bypass the registry check.** A tool that produces `contract.json` directly — without going through `defineContract` or PSL interpretation — does not get index-type validation. This is consistent with the layering (the registry isn't part of the JSON), but it is a real limit on JSON-as-an-API-surface.
 
 ## Non-goals

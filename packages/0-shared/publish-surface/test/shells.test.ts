@@ -128,6 +128,11 @@ describe('publicShells', () => {
               (subpath) =>
                 `${pkg.name}: ${subpath} is recorded as unpublished but is published or not exported`,
             ),
+          ...Object.entries(pkg.unpublished ?? {})
+            .filter(([, reason]) => reason.trim() === '')
+            .map(
+              ([subpath]) => `${pkg.name}: ${subpath} is recorded as unpublished with no reason`,
+            ),
         ];
       });
 
@@ -148,6 +153,40 @@ describe('publicShells', () => {
       './citext/control',
       './citext/pack',
       './citext/runtime',
+      './cube/codec-types',
+      './cube/column-types',
+      './cube/control',
+      './cube/operation-types',
+      './cube/pack',
+      './cube/runtime',
+      './fuzzystrmatch/control',
+      './fuzzystrmatch/operation-types',
+      './fuzzystrmatch/pack',
+      './fuzzystrmatch/runtime',
+      './hstore/codec-types',
+      './hstore/column-types',
+      './hstore/control',
+      './hstore/operation-types',
+      './hstore/pack',
+      './hstore/runtime',
+      './ltree/codec-types',
+      './ltree/column-types',
+      './ltree/control',
+      './ltree/operation-types',
+      './ltree/pack',
+      './ltree/runtime',
+      './pg_trgm/control',
+      './pg_trgm/operation-types',
+      './pg_trgm/pack',
+      './pg_trgm/runtime',
+      './pgcrypto/control',
+      './pgcrypto/operation-types',
+      './pgcrypto/pack',
+      './pgcrypto/runtime',
+      './unaccent/control',
+      './unaccent/operation-types',
+      './unaccent/pack',
+      './unaccent/runtime',
       './package.json',
     ]);
   });
@@ -196,8 +235,8 @@ describe('publicShells', () => {
   });
 
   // Every path a facade publishes is promised for a major version, so a change to these lists is a
-  // decision; projects/reduce-exported-apis/audit.md gives the reason each path is there.
-  it('publishes from each facade exactly the paths the audit keeps', () => {
+  // decision judged against the tests of ADR 345.
+  it('publishes from each facade exactly the paths it lists', () => {
     const published = (shellDir: string): string[] => {
       const manifest: unknown = JSON.parse(
         readFileSync(join(repoRoot, shellDir, 'package.json'), 'utf8'),
@@ -371,8 +410,8 @@ describe('publicShells', () => {
   });
 
   // Nothing outside its own package imports these paths, so the platform packages stop publishing them;
-  // projects/reduce-exported-apis/audit.md lists who imported each one.
-  it('publishes from no GA platform package a path the audit removes', () => {
+  // ADR 345 gives the tests a published path must pass.
+  it('publishes from no GA platform package a path it stopped publishing before 8.0', () => {
     const removed: Record<string, readonly string[]> = {
       '@prisma/orm-framework': [
         'contract/resolve-domain-model',

@@ -1,12 +1,12 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import {
   describeMigrationStatement,
-  type MigrationPlannerConflict,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { SelectedVariant } from '@internal/mongo-contract';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { ONE_AT_A_TIME, twoContractChangesText } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { type FieldRename, renameRefused } from './mongo-storage-renames';
 import { type UnansweredChange, unansweredChangesAdvice } from './mongo-unanswered-changes';
 import type {
@@ -402,7 +402,7 @@ function refusal(
   reason: string,
   why: string,
   contracts: { readonly fromContract: ContractWithDomain; readonly contract: ContractWithDomain },
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const [refused] = involved.flatMap((rewrite) => rewrite.statements);
   return renameRefused(
     refused,
@@ -439,7 +439,7 @@ export function overlapRefusal(
     /** The field renames the plan makes, those of its statements and those no statement asks for. */
     readonly fieldRenames: readonly FieldRename[];
   },
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const accessed = rewrites.map((rewrite) => ({ rewrite, access: accessOf(rewrite) }));
   const why = (involved: readonly OrderedRewrite[], reason: string, advice: string) => {
     const unanswered = involved.some(({ unanswered }) => unanswered !== undefined)

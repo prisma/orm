@@ -1,6 +1,6 @@
 # ADR 344 — Storing contracts in the database is a family capability that a project setting controls
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
 **Domain:** Migration System, Adapters & Targets
 **Changes:** [ADR 207](ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) (a new capability, the first that reads the database and whose presence depends on the target's adapter), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md) and [ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md) (PostgreSQL's table of contracts is filled only while the project stores contracts; the table itself stays). Each is updated in place.
@@ -15,14 +15,11 @@ A project that does not want them turns storing off in `prisma.config.ts`:
 // prisma.config.ts
 import 'dotenv/config';
 import { definePrismaConfig } from 'prisma/config';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: {
-      path: './prisma/contract.prisma',
-      requiredCapabilities: [...postgres18, ...postgresDriver],
-    },
+    contract: './prisma/contract.prisma',
     db: {
       connection: process.env['DATABASE_URL']!,
       ledgerContracts: false,
@@ -132,7 +129,15 @@ type ReadContractResult =
   | { readonly kind: 'found'; readonly contractJson: unknown };
 ```
 
-`unsupported` means the target has no contract store. `missing` means the store holds nothing under that hash, as for a migration applied with storing off. A reader needs to tell these two apart: "this database never stores contracts" and "this migration's contract is missing" call for different messages. The set is closed, because the three cover every case ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). Like the family's method, it can also throw, for example `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on PostgreSQL.
+The results:
+
+- `unsupported`: the target has no contract store, so it never stores contracts.
+- `missing`: the store holds nothing under that hash.
+- `found`: the stored contract, under that hash.
+
+A reader can tell `unsupported` from `missing`, and they call for different messages. It cannot tell why a contract is missing, because the setting is in `prisma.config.ts` and the database does not record it: on PostgreSQL a migration applied with storing off reads as `missing`, like one whose snapshot was missing or malformed when it was applied. Because the store is keyed by hash and keeps every row, either kind of migration reads as `found` instead when an earlier migration stored a contract under the same hash.
+
+The set is closed, because the three cover every case ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). Like the family's method, it can also throw, for example `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on PostgreSQL.
 
 Every contract this release stores is a contract document, the form of `contract.json`, with its `formatVersion`: where a run holds the contract Prisma built in memory, as `db init` and `db update` do, the run prints it with the target's serializer before handing it to the runner. A contract that an earlier release stored may lack `formatVersion`, because that release stored the contract built in memory, so a reader of the store should accept a document without one.
 
@@ -164,7 +169,8 @@ Five things are new for an ADR 207 capability:
 
 ## Consequences
 
-- A reader of stored contracts handles three cases: a database that stores none, a migration whose contract is missing, and a found contract.
+- A migration whose contract is not stored leaves two gaps in a reader such as Prisma Studio: the schema it leads to, and the change made by the next migration, which starts from it.
+- A reader of stored contracts handles three cases: a target that never stores contracts, a migration whose contract is missing for whatever reason, and a found contract.
 - A target author who adds a contract store declares `contractStore` on the adapter descriptor, implements both methods, and creates the table in the migrations of the target's Prisma contract space, so it exists whatever the setting. Its migration runner hands each edge's `destinationContractJson` to the family's `writeLedgerEntry`, which takes it as a required key so a runner cannot leave it out by accident; every SQL runner in this repository already does. The store keeps one copy per storage hash, returns the stored JSON value, and returns `undefined` for an unknown hash.
 - A target that stored contracts inside its adapter's `writeLedgerEntry` stops storing them once it is built against this release, without any error: the contract is no longer passed to that method, and an implementation whose own parameter type still declares the optional field type-checks and finds it `undefined`. It stores again once it declares the store.
 - An extension's migrations reach a project through its descriptor, and the project's snapshot store holds only what `contract emit` writes there. So an extension's descriptor ships the contract each of its migrations ends at, as `endContractJson`, and `contract emit` writes each one into the project's snapshot store beside the head snapshot. An extension that does not ship them still works, but a project that sets `true` cannot apply its migrations that do not end at its head.

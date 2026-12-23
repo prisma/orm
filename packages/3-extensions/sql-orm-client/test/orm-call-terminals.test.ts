@@ -319,7 +319,7 @@ describe('write terminals run as one orm-call', () => {
     recorded.runtime.setNextResults([[aliceRow], [aliceRow], []]);
 
     await recorded.collection.upsert(
-      { create: alice, update: { name: 'Alice' }, conflictOn: { id: 1 } },
+      { create: alice, update: { name: 'Alice' }, conflictOn: ['id'] },
       audited,
     );
     await recorded.collection.where({ id: 1 }).deleteFirst(audited);

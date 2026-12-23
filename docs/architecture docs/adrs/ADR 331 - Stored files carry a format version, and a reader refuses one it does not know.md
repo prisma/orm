@@ -38,13 +38,13 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. Rule 5 covers the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ends at `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
 3. **A reader refuses a field the format does not define.** This holds wherever a command interprets the file's content.
 4. **A writer writes the oldest version that can hold the data.**
-5. **Until `8.0.0`, a file a pre-release wrote is read as format version 0 and converted in memory.** `8.0.0` refuses it.
+5. **Release candidates up to `8.0.0-rc.29` read a file a pre-release wrote as format version 0 and converted it in memory.** Later releases, `8.0.0` included, refuse such a file.
 6. **A migration operation in a shape a pre-release wrote is read for the whole of Prisma 8.** Those shapes are part of what format 1 accepts.
 
 Rules 2 and 3 are two separate checks, and the rest of this record keeps them apart. The **version** is checked on every load. The **content** is checked where it is interpreted.
@@ -55,7 +55,7 @@ Rules 2 and 3 are two separate checks, and the rest of this record keeps them ap
 - **A reader is strict because a migration is an instruction to change a database.** Acting on one that is only partly understood is the failure the rules prevent. A reader that skipped unknown fields would apply a migration while ignoring part of it.
 - **Content is checked only where it is interpreted, because recording a file acts on nothing.** A database command records the snapshot of each migration it applies, without using what is in it. A project can hold an old snapshot whose content this release cannot read: one in a shape an earlier pre-release wrote, whose upgrade step was never run, or one damaged by hand. Checking every snapshot's content before a migration runs would stop that project, and protect nothing.
 - **A writer chooses the oldest version that holds the data so that newer tooling does not force an upgrade on everyone who reads its files.** An extension author who upgrades their tooling does not make every application that uses the extension upgrade, unless the extension uses something new.
-- **Pre-release files are read as version 0 until `8.0.0`** so that adding the version field costs a pre-release user nothing while pre-releases continue, and so that the code that converts an older file is used on real files now, before the first format change after `8.0.0` depends on it. It ends at `8.0.0` so that every file an `8.x` release reads carries its version.
+- **Pre-release files were read as version 0 until shortly before `8.0.0`** so that adding the version field cost a pre-release user nothing while pre-releases continued, and so that the code that converts an older file was used on real files before the first format change after `8.0.0` depends on it. It ended before `8.0.0` so that every file an `8.x` release reads carries its version.
 - **Operation shapes that pre-releases wrote are read, by choice.** The alternative was to have the upgrade script rewrite them, which would change the content of migrations that databases have already applied. Reading the three shapes (listed under rule 6) is small, and it leaves applied migrations as they are.
 
 Git treats a repository's format version this way: it refuses to work in a repository whose `core.repositoryformatversion` it does not know. Cargo refuses a lock file in a format it does not know and keeps an existing lock file in its old format when nothing needs the new one.
@@ -171,7 +171,7 @@ Two things are not checked in these runs:
 | The command | On content it cannot read |
 | --- | --- |
 | Acts on the file | Refuses |
-| Only lists (`migration list`, `graph`, `status`) | Warns, and answers from the rest. `migration status --to` or `--from` refuses when the ref it names cannot be read |
+| Only lists (`migration list`, `graph`, `status`) | Warns, and answers from the rest. `migration status --to` refuses when the ref it names cannot be read |
 | `migration check` | Reports the file as a finding, and checks the rest. A `contract.json` that is not JSON it refuses |
 | `db update`, for the snapshot of the contract the database was last at | Warns and plans without it, as it does for a database with no such snapshot |
 | `db migrate`, `db update`, `db init`, for a migration the run is about to apply whose snapshot is not JSON, is `null`, or does not match its hash | Warn, and record no contract for that migration. Nothing is printed on a dry run or for a migration the database has already applied |
@@ -204,7 +204,7 @@ A file that uses nothing a newer version added is written in the older version, 
 
 While a release writes one version of a file, there is nothing to choose.
 
-### Rule 5: a file a pre-release wrote is version 0 until `8.0.0`
+### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`
 
 A pre-release of Prisma 8 wrote these files without `formatVersion`:
 
@@ -218,14 +218,14 @@ A pre-release of Prisma 8 wrote these files without `formatVersion`:
 { "hash": "6b46…", "invariants": [] }
 ```
 
-Rule 2 refuses a file with no version because the reader must not guess what wrote it. Here there is nothing to guess about the version: every pre-release wrote these files without `formatVersion`, in exactly this way, and no release from `8.0.0` does. A contract with neither field is refused, because no release wrote that.
+Rule 2 refuses a file with no version because the reader must not guess what wrote it. Here there is nothing to guess about the version: every release candidate up to `8.0.0-rc.25` wrote these files without `formatVersion`, in exactly this way, and no release from `8.0.0-rc.26` does. A contract with neither field is refused, because no release wrote that.
 
-- **Before `8.0.0`,** a release reads such a file as format version 0 and converts it to version 1 in memory. Nothing is written back; the file becomes version 1 the next time a command writes it. No release writes version 0. This conversion covers the format only. A pre-release's contract or snapshot is refused anyway while it stores `capabilities`, the field later renamed `requiredCapabilities`, or stores `requiredCapabilities` grouped by provider as development builds did, and a snapshot while its storage hash follows the earlier hash rules; the `contract-hash-inputs` upgrade script rewrites both once ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
-- **From `8.0.0`,** a file without `formatVersion` is refused, with advice to follow the upgrade instructions. Each release publishes its upgrade instructions in the Prisma 8 skill, and a pre-release user follows those of every release from the one they are on, as for any upgrade. The instructions of the release that introduced `formatVersion` come with a script that rewrites every stored file to version 1; the user runs it with Node from the project root, at any point before upgrading to `8.0.0`. Rewriting adds a field the migration hash leaves out (see below), so no hash changes. Tests fail if a release that is not a pre-release still reads version 0.
+- **Up to `8.0.0-rc.29`,** a release read such a file as format version 0 and converted it to version 1 in memory. Nothing was written back; the file became version 1 the next time a command wrote it. No release wrote version 0. This conversion covers the format only. A pre-release's contract or snapshot is refused anyway while it stores `capabilities`, the field later renamed `requiredCapabilities`, or stores `requiredCapabilities` grouped by provider as development builds did, and a snapshot while its storage hash follows the earlier hash rules; the `contract-hash-inputs` upgrade script rewrites both once ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+- **After `8.0.0-rc.29`,** a file without `formatVersion` is refused, with advice to follow the upgrade instructions. Each release publishes its upgrade instructions in the Prisma 8 skill, and a pre-release user follows those of every release from the one they are on, as for any upgrade. The instructions of the release that introduced `formatVersion` come with a script that rewrites every stored file to version 1; the user runs it with Node from the project root, before upgrading past `8.0.0-rc.29`. Rewriting adds a field the migration hash leaves out (see below), so no hash changes. The readers of version 0 were removed after `8.0.0-rc.29`.
 
-Version 0 of a contract, a `migration.json` or a ref means the file as the newest pre-release wrote it. A contract in a shape an earlier pre-release wrote is not converted. The release that changed the shape published an upgrade step whose script rewrites it, in `contract.json` and in every snapshot, and the contract reader's refusal says which step to run for content it no longer accepts.
+Version 0 of a contract, a `migration.json` or a ref meant the file as the newest pre-release wrote it. A contract in a shape an earlier pre-release wrote was not converted. The release that changed the shape published an upgrade step whose script rewrites it, in `contract.json` and in every snapshot, and the contract reader's refusal says which step to run for content it no longer accepts.
 
-One difference from version 1: converting a version 0 ref drops any key a ref does not have, such as a key added by hand, because the pre-releases ignored such a key. The upgrade script drops the same keys and lists each one.
+One difference from version 1: converting a version 0 ref dropped any key a ref does not have, such as a key added by hand, because the pre-releases ignored such a key. The upgrade script drops the same keys and lists each one.
 
 Until `8.0.0` the content of format 1 is not final. A pre-release may still change it, and the upgrade instructions of that release say what a user does. From `8.0.0`, a change to a format is a new format version.
 
@@ -278,15 +278,16 @@ The code for one version of one kind of file is a unit. It can hold three things
 - a **printer**, which writes that document in that version. Every version a release writes has one;
 - a **converter**, which turns a document of the version before it into one of its own. Every version after the oldest has one.
 
-Version 0 has no unit: version 1's converter reads it, and nothing writes it.
+Version 1 is the oldest version a release from `8.0.0` reads, so it has no converter. Up to `8.0.0-rc.29` a converter into version 1 read version 0, and nothing wrote it.
 
 - **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then converts the document one version at a time to the newest, and the caller parses it with the newest version's parser. Every read takes this one path.
 - **Who owns the units.** The contents of a contract differ between families, so each family owns its contract parser and printer. The units for `migration.json` and ref files live with the migration tooling.
-- **Where a contract is converted today.** Three places hold a stored contract before any family sees it: the CLI's contract reader, the snapshot store, and the loader of an extension's bundled files. `convertContractDocument` converts for them, so they pass on only the newest version. This works because the one contract converter that exists, from version 0, changes only the version field, which every family's contract has.
+- **Where a contract is converted today.** Three places hold a stored contract before any family sees it: the CLI's contract reader, the snapshot store, and the loader of an extension's bundled files. `convertContractDocument` converts for them, so they pass on only the newest version. No contract converter exists yet. The one there was, from version 0, changed only the version field, which every family's contract has, so it could run there.
 - **What the first family-specific contract change needs.** A contract version that changes content one family owns needs a converter from that family, and those three places have to ask the family for it.
 - **Writing.** While a release writes one version of a file, the writer prints that version. From the second version on, the writer tries the oldest version's printer first, and a printer either produces a complete document or reports that its version cannot hold the data. A printer that wrongly reports this only makes the writer choose a higher version, which an older release refuses outright, so no release is handed a file it misreads.
 - **Operations.** Each family owns the reader of its operations. The SQL family's reader takes from each target, through the target's `readOperations`, a schema for the target's own fields, the entries of a step's `meta` only that target reads, and a conversion for the target's earlier shapes. These readers are not given the file's format version, so the first change to an operation format has to pass it to them.
 - **Testing.** Tests read fixed example files of version 1, copied from real files and never regenerated from the current code: `migration.json` and ref files, read by their parsers; a PostgreSQL and two MongoDB migrations, whose operations each family's reader must accept and whose recorded migration hash must still be the hash computed from them; and SQL and MongoDB contracts, which each target's `contractFromJson` reads and prints back unchanged (apart from where `many: false`, a default the hash leaves out, is written, and the emitter's `_generated` banner), with their recorded hashes checked. Until `8.0.0` a deliberate change to version 1 updates these files in the same change; from `8.0.0` a failing test means the code no longer reads, prints back or hashes what an earlier release wrote the same way. For the newest version, a test also prints, parses the result and gets the same data back.
+- **Samples from real releases.** Each release that stores something new also saves [samples](../../../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md): small projects written by its real commands, with the database they leave. A test has every later release read them, apply their migrations, and emit their contracts in the same format version. **A change that stores something new** (a new format version, a new field in a stored file or record, a new kind of operation, or a new way to store a value) extends the projects in `test/integration/scripts/stored-samples/` in the same pull request, so that they use it. The person who cuts the release sees from that change that samples have to be saved, and has no other way to know.
 
 ### What an author outside this repository owes
 
@@ -306,7 +307,7 @@ A family that comes to have two written contract versions chooses between them b
 - A project whose members are on different releases of the same major keeps working until someone uses a feature that needs a newer format. From then, everyone who reads that file upgrades.
 - Adding an optional field to any of these files is a format change. It needs a new version unit, and a saved file of every earlier version must still read.
 - A file with a stray key is refused wherever its content is checked. Outside the open places, three cases are not refused: a key in a ref a pre-release wrote is dropped; a key in a snapshot that no command interprets goes unnoticed until one does; and a parameter of a type the configuration does not register is not checked by commands.
-- A pre-release user runs the upgrade script once before `8.0.0`. Until then nothing in their repository has to change for the format version.
+- A pre-release user ran the upgrade script once, by `8.0.0-rc.29`. Until then nothing in their repository had to change for the format version.
 - A MongoDB migration that passes `sort` or `returnDocument` to a raw find-and-modify command behaves as written from this rule on, which can differ from what a pre-release did with the same file.
 - `migration check` can pass a migration whose operations `db migrate` then refuses for a target's own field, because the framework loads `ops.json` and reads only the fields every target shares. The refusal names the migration and the operation.
 - An index's `type` and `options` are checked when a contract is built, not when it is read. An index of a type nothing registers, or with an option its type does not define, is accepted from a stored contract.
@@ -319,7 +320,7 @@ A family that comes to have two written contract versions chooses between them b
 - **A reader ignores the fields it does not know**, as Protocol Buffers readers do. Rejected: it would apply a migration while ignoring part of it.
 - **Each addition says whether an older reader may ignore it.** Rejected as too complex: someone would have to judge that correctly for every field ever added. Rule 4 serves the same case, an older release meeting a file from newer tooling, with no judgement for each field.
 - **Check the content of every snapshot before a migration runs.** Rejected: a project with one old snapshot whose content cannot be read, and which no upgrade step rewrites, could not apply any migration to a new database.
-- **Refuse a pre-release file and leave it to the upgrade script alone.** Rejected while pre-releases continue. The script would have to run at the first pre-release that has the version field, and conversion would first run on real files only after `8.0.0`. Reading version 0 lets a pre-release user run the script at any point before `8.0.0`.
+- **Refuse a pre-release file and leave it to the upgrade script alone.** Rejected while pre-releases continued. The script would have had to run at the first pre-release that has the version field, and conversion would first have run on real files only after `8.0.0`. Reading version 0 until `8.0.0-rc.29` let a pre-release user run the script at any point up to then.
 - **Rewrite an earlier shape of an operation with the upgrade script.** Possible before `8.0.0` and not chosen: it changes migrations that databases have applied, for three small shapes that a reader can convert. From `8.0.0` it is not possible, because a migration's hash may not change.
 - **Check a target's operation fields when the framework loads `ops.json`.** Not chosen here: the framework would have to ask the family to read each operation, which adds to the framework. Its benefit, given up for now, is that `migration check` would refuse what `db migrate` refuses.
 - **Keep the name `schemaVersion` for the field.** Rejected: "schema" means the database's schema everywhere else in the project.

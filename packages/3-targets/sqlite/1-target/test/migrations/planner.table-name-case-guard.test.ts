@@ -138,10 +138,10 @@ describe('SQLite planner table-name case guard', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'tableNameCaseChanged',
+        kind: 'MIGRATION.TABLE_NAME_CASE_CHANGED',
         summary: expect.stringContaining('UserProfile'),
         why: expect.stringContaining('@@map("userProfile")'),
-        meta: expect.objectContaining({ code: 'MIGRATION.TABLE_NAME_CASE_CHANGED' }),
+        meta: expect.not.objectContaining({ code: expect.anything() }),
       }),
     ]);
     expect(result.conflicts[0]?.summary).toContain('MIGRATION.TABLE_NAME_CASE_CHANGED');
@@ -169,7 +169,9 @@ describe('SQLite planner table-name case guard', () => {
 
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') return;
-    expect(result.conflicts.map((conflict) => conflict.kind)).toEqual(['tableNameCaseChanged']);
+    expect(result.conflicts.map((conflict) => conflict.kind)).toEqual([
+      'MIGRATION.TABLE_NAME_CASE_CHANGED',
+    ]);
   });
 
   it('plans nothing once the model maps back to userProfile', async () => {

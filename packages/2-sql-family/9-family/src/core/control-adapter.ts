@@ -155,6 +155,15 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
+   * Deletes the signature row of `space` only while its storage hash is `storageHash`. Returns `true` when it deleted the row, `false` when there was none or it held another hash. Callers run it under the signature lock, in the transaction that writes signatures.
+   */
+  deleteSignature(
+    driver: SqlControlDriverInstance<TTarget>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean>;
+
+  /**
    * Appends a ledger entry for `space`.
    * The SQL ledger table keys rows by an autoincrement id and partitions reads
    * by `space`, so `entry.edgeId` carries no dedicated column; `from` / `to`
@@ -203,7 +212,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * `PostgresDatabaseSchemaNode` tree root. Consumers `ensure` the concrete
    * target type before walking it.
    *
-   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name: on PostgreSQL, in the schema being read; on SQLite, MySQL and MariaDB, whose contracts have one namespace, anywhere in the contract.
+   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name: on PostgreSQL, in the schema being read; on SQLite, MySQL and MariaDB, whose contracts have one namespace, anywhere in the contract. PostgreSQL also leaves out a table or native enum type an extension owns, such as PostGIS's `spatial_ref_sys`, unless the contract declares one of that name in the schema being read.
    *
    * @param driver - ControlDriverInstance instance for executing queries (target-specific)
    * @param contract - Optional contract for contract-guided introspection (filtering, optimization)

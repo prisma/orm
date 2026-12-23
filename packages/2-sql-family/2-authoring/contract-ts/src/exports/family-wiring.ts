@@ -7,4 +7,10 @@ export type {
   SharedTableRefusal,
   TableSharer,
 } from '../shared-table-constraints';
-export { columnsPhrase, mergeSharedTable } from '../shared-table-constraints';
+export {
+  columnsPhrase,
+  foreignKeyNodeView,
+  mergeSharedTable,
+  sameForeignKeyNode,
+} from '../shared-table-constraints';
+export { modelFieldType } from '../variant-refusals';

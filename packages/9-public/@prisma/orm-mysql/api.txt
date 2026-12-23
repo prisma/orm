@@ -10,11 +10,11 @@
 (not exported) type MysqlDefinition<Pack extends SqlTargetPack, Required extends RequiredCapabilities, DatabaseTypes extends DatabaseTypesConstraint, Models extends ModelsConstraint, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint> = MysqlBaseScaffold<Pack, Required, Extensions, ForeignKeyDefaults> & { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: Enums; }
 (not exported) type MysqlResult<Pack extends SqlTargetPack, Adapter extends AdapterContractContributions, Required extends RequiredCapabilities, DatabaseTypes extends DatabaseTypesConstraint, Models extends ModelsConstraint, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined> = ReturnType<typeof buildBoundContract<SqlFamily, Pack, { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly extensions?: Extensions; readonly enums?: Enums; readonly adapter: Adapter; readonly requiredCapabilities: Required; readonly foreignKeyDefaults?: ForeignKeyDefaults; readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase; readonly codecLookup: CodecLookupWithDescriptors; readonly dataTypeLookup: DataTypeLookup; }>>
 (not exported) type MysqlScaffold<Pack extends SqlTargetPack, Required extends RequiredCapabilities, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint> = MysqlBaseScaffold<Pack, Required, Extensions, ForeignKeyDefaults> & { readonly enums?: Enums; }
-(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
+(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type SqlFamily = typeof sqlFamilyPack
 (not exported) type SqlTargetPack = TargetPackRef<'sql', string>
 (not exported) type UnboundEnums<TContract extends Contract<SqlStorage>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
-(not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
+(not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./adapter/codec-types: everything from @prisma/orm-target-mysql/adapter/codec-types
 ./adapter/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
@@ -28,14 +28,16 @@
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
 ./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: const capabilityMixins: readonly CapabilityMixin[]
 ./config: const defineConfig: MysqlDefineConfig<'mysql'>
-./config: const mysql8_4: readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables"]
+./config: const mysql8_4: readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.rightJoin"]
 ./config: const mysqlDriver: readonly ["conn.interactiveTransactions"]
 ./config: export type FutureCase from @prisma/orm-framework/utils/types
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): MysqlDefineConfig<TargetId>
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
+./config: interface MysqlConfigComponents, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./config: interface MysqlConfigComponents, readonly required property configModule: string
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
 ./config: interface MysqlConfigComponents, readonly required property driver: NonNullable<PrismaConfig<'sql', TargetId>['driver']>
@@ -51,14 +53,14 @@
 ./config: interface MysqlConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface MysqlConfigOptions, readonly optional property migrations?: { readonly dir?: string; }
 ./config: interface MysqlConfigOptions, readonly optional property output?: string
-./config: interface MysqlConfigOptions, readonly required property contract: MysqlContractEntry<Path> | `${string}.ts`
+./config: interface MysqlConfigOptions, readonly required property contract: MysqlContractEntry<Path> | string
 ./config: interface MysqlConfigOptions<TargetId extends string = 'mysql', Path extends string = string>
-./config: type MysqlContractEntry<Path extends string = string> = { readonly path: Path; } & (Path extends `${string}.ts` ? { readonly requiredCapabilities?: never; } : { readonly requiredCapabilities: RequiredCapabilities; })
+./config: type MysqlContractEntry<Path extends string = string> = { readonly path: Path; } & (Path extends `${string}.ts` ? { readonly requiredCapabilities?: never; } : { readonly requiredCapabilities?: RequiredCapabilities; })
 ./config: type MysqlDefineConfig<TargetId extends string> = <const Path extends string>(options: MysqlConfigOptions<TargetId, Path>) => PrismaConfig<'sql', TargetId>
 ./contract-builder: const defineContract: MysqlDefineContract<typeof mysqlPackRef, typeof mysqlAdapterContractContributions>
 ./contract-builder: const enumType: BoundEnumType<{ readonly "sql/char@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order" | "textual"; }, "input" | "output" | "traits">; readonly "sql/varchar@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order" | "textual"; }, "input" | "output" | "traits">; readonly "sql/raw@1": Pick<{ readonly input: unknown; readonly output: unknown; readonly json: JsonValue; readonly traits: never; }, "input" | "output" | "traits">; readonly "mysql/text@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order" | "textual"; }, "input" | "output" | "traits">; readonly "mysql/int@1": Pick<{ readonly input: number; readonly output: number; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; }, "input" | "output" | "traits">; readonly "mysql/bigint@1": Pick<{ readonly input: bigint; readonly output: bigint; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; }, "input" | "output" | "traits">; readonly "mysql/bigintnumber@1": Pick<{ readonly input: number; readonly output: number; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; }, "input" | "output" | "traits">; readonly "mysql/double@1": Pick<{ readonly input: number; readonly output: number; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; }, "input" | "output" | "traits">; readonly "mysql/decimal@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; readonly keepsWrittenForm: true; }, "input" | "keepsWrittenForm" | "output" | "traits">; readonly "mysql/decimal-bignumber@1": Pick<{ readonly input: BigNumber; readonly output: BigNumber; readonly json: JsonValue; readonly traits: "equality" | "numeric" | "order"; }, "input" | "output" | "traits">; readonly "mysql/boolean@1": Pick<{ readonly input: boolean; readonly output: boolean; readonly json: JsonValue; readonly traits: "boolean" | "equality"; }, "input" | "output" | "traits">; readonly "mysql/longblob@1": Pick<{ readonly input: Uint8Array<ArrayBufferLike>; readonly output: Uint8Array<ArrayBufferLike>; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/json@1": Pick<{ readonly input: JsonValue; readonly output: JsonValue; readonly json: JsonValue; readonly traits: never; }, "input" | "output" | "traits">; readonly "mysql/datetime@1": Pick<{ readonly input: Date; readonly output: Date; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/datetime-temporal@1": Pick<{ readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/datetime-string@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/timestamp-date@1": Pick<{ readonly input: Date; readonly output: Date; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/timestamp-temporal@1": Pick<{ readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/timestamp-string@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/date-string@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/date-temporal@1": Pick<{ readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/time-string@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/time-temporal@1": Pick<{ readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly json: JsonValue; readonly traits: "equality" | "order"; }, "input" | "output" | "traits">; readonly "mysql/duration-string@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality"; }, "input" | "output" | "traits">; readonly "mysql/enum@1": Pick<{ readonly input: string; readonly output: string; readonly json: JsonValue; readonly traits: "equality" | "order" | "textual"; }, "input" | "output" | "traits">; }>
 ./contract-builder: const gen: ComposedAuthoringHelpers<typeof sqlFamilyPack, typeof mysqlPackRef, undefined>['gen']
-./contract-builder: const mysql8_4: readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables"]
+./contract-builder: const mysql8_4: readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.rightJoin"]
 ./contract-builder: const mysqlDriver: readonly ["conn.interactiveTransactions"]
 ./contract-builder: export autoincrement from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export field from @prisma/orm-family-sql/contract-ts/contract-builder
@@ -66,6 +68,7 @@
 ./contract-builder: export model from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export sort from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type CodecDescriptor from @prisma/orm-framework/components/codec
@@ -171,15 +174,16 @@
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type InteractiveTransactionsCapability from @prisma/orm-family-sql/runtime
 ./runtime: export type MysqlPoolOptions from @prisma/orm-target-mysql/driver/runtime
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: function createMysqlClient<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>, Adapter extends SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>, Driver extends MysqlClientDriverDescriptor<TargetId>>(components: MysqlClientComponents<TargetId, TAdapterInstance, Adapter, Driver>): MysqlClientFactory<TargetId, Adapter, Driver>
 ./runtime: interface MysqlClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface MysqlClient, required method close(): Promise<void>
-./runtime: interface MysqlClient, required method connect(bindingInput?: { readonly url: string; }): Promise<Runtime>
-./runtime: interface MysqlClient, required method runtime(): Runtime
-./runtime: interface MysqlClient, required method transaction<R>(fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>, options?: MysqlTransactionOptions): Promise<R>
-./runtime: interface MysqlClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> extends MysqlQueryMembers<TContract, TCollections>, MysqlStaticMembers<TContract, TargetId>
+./runtime: interface MysqlClient, required method connect(bindingInput?: { readonly url: string; }): Promise<ClientRuntime>
+./runtime: interface MysqlClient, required method runtime(): ClientRuntime
+./runtime: interface MysqlClient, required method transaction<R>(fn: MysqlTransactionCallback<TContract, TCollections, R>, options?: MysqlTransactionOptions): Promise<R>
+./runtime: interface MysqlClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses, TargetId extends string = MysqlTargetId> extends MysqlQueryMembers<TContract, TCollections>, MysqlStaticMembers<TContract, TargetId>
 ./runtime: interface MysqlClientComponents, readonly required property adapter: Adapter
 ./runtime: interface MysqlClientComponents, readonly required property driver: Driver
 ./runtime: interface MysqlClientComponents, readonly required property target: MysqlRuntimeTargetDescriptor<TargetId>
@@ -192,21 +196,22 @@
 ./runtime: interface MysqlQueryMembers, readonly required property orm: MysqlOrm<TContract, TCollections>
 ./runtime: interface MysqlQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface MysqlQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface MysqlRuntime extends Runtime
 ./runtime: interface MysqlStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<TargetId>
 ./runtime: interface MysqlStaticMembers<TContract extends Contract<SqlStorage>, TargetId extends string = MysqlTargetId> extends MysqlStaticContext<TContract>
 ./runtime: interface MysqlTransactionContext, readonly required property enums: MysqlStaticContext<TContract>['enums']
 ./runtime: interface MysqlTransactionContext, required method transaction<R>(fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>): Promise<R>
-./runtime: interface MysqlTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends TransactionContext, MysqlQueryMembers<TContract, TCollections>
+./runtime: interface MysqlTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends TransactionContext, MysqlQueryMembers<TContract, TCollections>
 ./runtime: interface MysqlTransactionOptions
 ./runtime: interface MysqlTransactionOptions, readonly optional property isolationLevel?: MysqlIsolationLevel | undefined
 ./runtime: interface MysqlTransactionOptions, readonly optional property timeout?: null | number | undefined
 ./runtime: type MysqlBindingInput = { readonly url: string; }
-./runtime: type MysqlClientFactory<TargetId extends string, Adapter extends ProvidingDescriptor, Driver extends ProvidingDescriptor> = <TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: MysqlOptions<TContract, TCollections, TargetId> & StackProvides<TContract, { readonly adapter: Adapter; readonly driver: Driver; }>) => MysqlClient<TContract, TCollections, TargetId>
-./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
-./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
+./runtime: type MysqlClientFactory<TargetId extends string, Adapter extends ProvidingDescriptor, Driver extends ProvidingDescriptor> = <TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses>(options: MysqlOptions<TContract, TCollections, TargetId> & StackProvides<TContract, { readonly adapter: Adapter; readonly driver: Driver; }>) => MysqlClient<TContract, TCollections, TargetId>
+./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
+./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type MysqlTargetId = 'mysql'
+./runtime: type MysqlTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>, R> = ((tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
 ./static: export type FutureCase from @prisma/orm-framework/utils/types
 ./static: export type NonExhaustive from @prisma/orm-framework/utils/types

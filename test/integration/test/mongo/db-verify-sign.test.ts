@@ -309,10 +309,12 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       profileHash: baseContract.profileHash,
     };
     const signApp = (contract: MongoContract, expected: typeof baseSignature | null) =>
-      createInstance().signSpaces({
-        driver: makeDriver(),
-        spaces: [{ space: 'app', contract, expected }],
-      });
+      createInstance()
+        .signSpaces({
+          driver: makeDriver(),
+          spaces: [{ space: 'app', contract, expected }],
+        })
+        .then(({ outcomes }) => outcomes);
     const updatedContract: MongoContract = {
       ...baseContract,
       storage: {

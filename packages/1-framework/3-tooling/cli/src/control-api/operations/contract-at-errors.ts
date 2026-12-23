@@ -35,14 +35,11 @@ export function mapContractAtError(
   if (MigrationToolsError.is(error)) {
     switch (error.code) {
       case 'MIGRATION.REF_NOT_RESOLVABLE': {
-        const refName =
-          typeof error.meta?.['refName'] === 'string'
-            ? error.meta['refName']
-            : typeof error.meta?.['identifier'] === 'string'
-              ? error.meta['identifier']
-              : 'unknown';
         return notOk(
-          errorSnapshotMissing(refName, { cause: error, invocation: options?.invocation }),
+          errorSnapshotMissing(refNameOf(error.meta), {
+            cause: error,
+            invocation: options?.invocation,
+          }),
         );
       }
       case 'MIGRATION.CONTRACT_DESERIALIZATION_FAILED': {
@@ -117,4 +114,10 @@ export function mapContractAtError(
     return notOk(error);
   }
   throw error;
+}
+
+function refNameOf(meta: Readonly<Record<string, unknown>> | undefined): string {
+  const ref = meta?.['ref'];
+  const name = typeof ref === 'object' && ref !== null ? Reflect.get(ref, 'name') : undefined;
+  return typeof name === 'string' ? name : 'unknown';
 }

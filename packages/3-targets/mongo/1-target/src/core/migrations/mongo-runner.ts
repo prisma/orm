@@ -2,8 +2,7 @@ import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   fieldRewriteOf,
-  prismaCollectionsMissingSummary,
-  prismaCollectionsMissingWhy,
+  prismaCollectionsMissingFailure,
   signatureSwapFailure,
 } from '@internal/family-mongo/control';
 import type {
@@ -437,7 +436,7 @@ function storageHashMovedFailure(
     {
       meta: {
         reason: 'storageHash',
-        space,
+        spaceId: space,
         expectedStorageHash: expectedFrom,
         foundStorageHash: found?.storageHash ?? null,
         destinationStorageHash: destination.storageHash,
@@ -458,7 +457,7 @@ function signatureChangedFailure(
       why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       meta: {
         reason: 'signatureChanged',
-        space,
+        spaceId: space,
         expectedStorageHash: expectedFrom,
         destinationStorageHash: destination.storageHash,
       },
@@ -1128,7 +1127,7 @@ function nestedBackfillStatement(
       model: found.place.model,
       storedKey: { key: found.text, together: [] },
       keepAdvice: undefined,
-      renameStatement: undefined,
+      statement: undefined,
     },
     contract,
     rewriteCollection,
@@ -1168,7 +1167,7 @@ function backfillStatements(
         model,
         storedKey: undefined,
         keepAdvice: undefined,
-        renameStatement: undefined,
+        statement: undefined,
       },
       contract,
       rewriteCollection,
@@ -2154,13 +2153,12 @@ export class MongoMigrationRunner {
     if (!isPrismaContractSpace(space)) {
       const missing = await prismaCollectionOps.missingPrismaCollections();
       if (missing.length > 0) {
-        return runnerFailure(
-          'MIGRATION.PRISMA_TABLES_MISSING',
-          prismaCollectionsMissingSummary(missing),
-          {
-            why: prismaCollectionsMissingWhy(PRISMA_COLLECTIONS_LOCATIONS),
-            meta: { signatureLocation: prismaCollectionOps.signatureLocation },
-          },
+        return notOk(
+          prismaCollectionsMissingFailure({
+            missing,
+            locations: PRISMA_COLLECTIONS_LOCATIONS,
+            signatureLocation: prismaCollectionOps.signatureLocation,
+          }),
         );
       }
     }
@@ -2494,7 +2492,7 @@ export class MongoMigrationRunner {
         why: `This run recorded the database's policies with the signature of space "${space}" at ${expected}, and another process has since moved it to ${found?.storageHash ?? 'nothing'}, under the policies it read before this run changed them. The policies and the signature stand as written. Check the database's state with db verify and migration status before you run anything else.`,
         meta: {
           reason: 'storageHash',
-          space,
+          spaceId: space,
           expectedStorageHash: expected,
           foundStorageHash: found?.storageHash ?? null,
         },
@@ -3285,7 +3283,7 @@ export class MongoMigrationRunner {
         `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: signature.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },

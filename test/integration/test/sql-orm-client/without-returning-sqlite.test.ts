@@ -377,18 +377,31 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('returns the full row of each variant from writes through the base model', async () => {
+  it('returns the full row of a variant from an update through the base model and a create through the variant', async () => {
     await withDatabase(async ({ db, database }) => {
       database.exec(
         "insert into tasks (id, title, type) values (1, 'Dark mode', 'feature'); insert into features (id, priority) values (1, 1)",
       );
       expect({
         updated: await db.Task.where({ id: 1 }).updateAll({ title: 'Dark mode v2' }),
-        created: await db.Task.create({ title: 'Crash', type: 'bug' } as never),
+        created: await db.Task.variant('bug').create({ title: 'Crash', severity: 'high' }),
       }).toEqual({
         updated: [{ id: 1, title: 'Dark mode v2', type: 'feature', priority: 1 }],
-        created: { id: 2, title: 'Crash', type: 'bug', severity: null },
+        created: { id: 2, title: 'Crash', type: 'bug', severity: 'high' },
       });
+    });
+  });
+
+  it('refuses a create without a required field of a variant in the base table, which SQLite would store as null', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(
+        // @ts-expect-error severity is required
+        db.Task.variant('bug').create({ title: 'Crash' }),
+      ).rejects.toMatchObject({
+        code: 'ORM.FIELD_REQUIRED',
+        meta: { method: 'create', model: 'Task', field: 'severity', variant: 'bug' },
+      });
+      expect(rowsOf(database, 'tasks')).toEqual([]);
     });
   });
 
@@ -431,7 +444,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.Account.upsert({
           create: { email: 'a@example.com', handle: 'a' },
           update: { handle: 'b' },
-          conflictOn: { email: 'a@example.com' },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
@@ -448,7 +461,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.User.upsert({
           create: ada,
           update: { email: 'new@example.com' },
-          conflictOn: { email: ada.email },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
@@ -456,7 +469,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
           '`upsert()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It updates conflict column "email", and without `db.returning` the row is read back by the create\'s values for the conflict columns. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       await expect(
-        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: { id: 1 } }),
+        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: ['id'] }),
       ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
     });
   });
@@ -515,5 +528,37 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       },
       [answersPostInserts],
     );
+  });
+
+  it('a write through a filtered collection checks the rows it wrote by key and rolls back a row outside the filter', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(db.User.where({ name: 'Ada' }).create(grace)).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'create()', problem: 'row-outside-filter' },
+      });
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([
+          { id: 1, ...ada },
+          { id: 2, ...grace },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'createAndCount()', problem: 'row-outside-filter' },
+      });
+      expect(rowsOf(database, 'users')).toEqual([]);
+      expect(await db.User.where({ name: 'Ada' }).create(ada)).toEqual({ id: 1, ...ada });
+    });
+  });
+
+  it('refuses a filtered createAndCount() of several rows whose keys the database generates, before any statement', async () => {
+    await withDatabase(async ({ db, statements }) => {
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([ada, { ...ada, email: 'ada2@example.com' }]),
+      ).rejects.toMatchObject({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'createAndCount()', model: 'User', reason: 'generated-keys-unknown' },
+      });
+      expect(statements).toEqual([]);
+    });
   });
 });

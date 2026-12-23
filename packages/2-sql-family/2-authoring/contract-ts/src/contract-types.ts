@@ -17,6 +17,7 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import type { StorageType } from '@internal/framework-components/ir';
+import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexTypeRegistration } from '@internal/sql-contract/index-types';
 import type {
   AggregateTypesFromDescriptors,
@@ -676,10 +677,10 @@ type IsOtherSpaceTarget<State> = State extends { readonly __targetSpaceId?: infe
     : true
   : false;
 
-// A relation to a model in another contract space keeps the general type, whatever the target's name.
+// A relation into another contract space only declares a foreign key; `never` keeps queries from following it, as in emitted contract types.
 type BuiltRelation<Definition, ModelName extends ModelNames<Definition>, State> =
   IsOtherSpaceTarget<State> extends true
-    ? ContractRelation
+    ? never
     : BuiltSameSpaceRelation<Definition, ModelName, State>;
 
 type BuiltSameSpaceRelation<
@@ -852,28 +853,96 @@ type DeclaredIndexConstraints<Definition, ModelName extends ModelNames<Definitio
     : readonly [];
 
 // An index constraint's type is a union of its arms (fields or expression, with or without a type), so each reading below takes the whole constraint rather than distributing over the arms.
+type IndexFieldNameOf<Field> = Field extends { readonly field: infer Name extends string }
+  ? Name
+  : Field;
+
+type IndexFieldNamesOf<Fields> = { readonly [K in keyof Fields]: IndexFieldNameOf<Fields[K]> };
+
+type IndexColumnNameOf<Column> = Column extends { readonly name: infer Name extends string }
+  ? Name
+  : Column;
+
+type IndexColumnNamesOf<Columns> = { readonly [K in keyof Columns]: IndexColumnNameOf<Columns[K]> };
+
+type SortedIndexColumnOf<ColumnName, Field> = Field extends unknown
+  ? {
+      readonly [Key in keyof ({ readonly name: ColumnName } & Omit<Field, 'field'>)]: ({
+        readonly name: ColumnName;
+      } & Omit<Field, 'field'>)[Key];
+    }
+  : never;
+
+type IndexColumnOfField<ColumnName, Field> = Field extends string
+  ? ColumnName
+  : SortedIndexColumnOf<ColumnName, Field>;
+
+type IndexColumnsOfFields<Fields, ColumnNames> = {
+  readonly [K in keyof Fields]: IndexColumnOfField<ColumnNames[K & keyof ColumnNames], Fields[K]>;
+};
+
 type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
   Constraint,
 ] extends [{ readonly fields?: infer Fields }]
-  ? Present<Fields> extends infer Defined extends readonly string[]
+  ? IndexFieldNamesOf<Present<Fields>> extends infer Defined extends readonly string[]
     ? [Defined] extends [never]
       ? readonly []
       : number extends Defined['length']
-        ? readonly string[]
-        : FieldNamesToColumnNames<Definition, ModelName, Defined>
+        ? Present<Fields> extends readonly string[]
+          ? readonly string[]
+          : readonly IndexColumn[]
+        : IndexColumnsOfFields<
+            Present<Fields>,
+            FieldNamesToColumnNames<Definition, ModelName, Defined>
+          >
     : readonly []
   : readonly [];
 
-type IndexSpecOfConstraint<Constraint> = [Constraint] extends [{ readonly __spec?: infer Spec }]
-  ? Present<Spec>
+type PlainIndexProperty<Constraint, Key extends string> = Constraint extends unknown
+  ? Key extends keyof Constraint
+    ? Constraint[Key]
+    : undefined
   : never;
+
+type PlainIndexOptions<Options> = Options extends (...args: never[]) => infer Returned
+  ? Returned
+  : Options;
+
+type PlainIndexSpec<Constraint> = {
+  readonly map: PlainIndexProperty<Constraint, 'map'>;
+  readonly type: PlainIndexProperty<Constraint, 'type'>;
+  readonly options: PlainIndexOptions<PlainIndexProperty<Constraint, 'options'>>;
+  readonly partial: [Exclude<PlainIndexProperty<Constraint, 'where'>, undefined>] extends [never]
+    ? false
+    : true;
+  readonly unique: [Constraint] extends [{ readonly unique: infer Unique }]
+    ? Unique
+    : 'unique' extends keyof Constraint
+      ? boolean
+      : undefined;
+};
+
+type IndexSpecOfConstraint<Constraint> = '__spec' extends keyof Constraint
+  ? [Constraint] extends [{ readonly __spec?: infer Spec }]
+    ? Present<Spec>
+    : never
+  : PlainIndexSpec<Constraint>;
 
 type IndexMapOf<Constraint> =
   IndexSpecOfConstraint<Constraint> extends {
-    readonly map: infer Map extends string;
+    readonly map: infer Map;
   }
-    ? Map
+    ? Extract<Map, string>
     : never;
+
+type IndexMapMayBeAbsent<Constraint> =
+  IndexSpecOfConstraint<Constraint> extends {
+    readonly map: infer Map;
+  }
+    ? undefined extends Map
+      ? true
+      : false
+    : true;
 
 type IndexNameOf<Constraint> = [Constraint] extends [{ readonly name?: infer Name }]
   ? Present<Name> extends infer Defined extends string
@@ -882,16 +951,22 @@ type IndexNameOf<Constraint> = [Constraint] extends [{ readonly name?: infer Nam
   : never;
 
 // How the build names an index: a `map:` name verbatim, otherwise a wire name whose prefix is the authored `name:` or the default `<table>_<columns>_idx`. Code reads an index by its `map:` name or its prefix.
+type IndexNamedByPrefix<Definition, ModelName extends ModelNames<Definition>, Constraint> = {
+  readonly name: string;
+  readonly prefix: [IndexNameOf<Constraint>] extends [never]
+    ? `${ModelTableName<Definition, ModelName>}_${JoinColumns<IndexColumnNamesOf<IndexColumns<Definition, ModelName, Constraint>>>}_idx`
+    : IndexNameOf<Constraint>;
+};
+
 type IndexNaming<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
   IndexMapOf<Constraint>,
 ] extends [never]
-  ? {
-      readonly name: string;
-      readonly prefix: [IndexNameOf<Constraint>] extends [never]
-        ? `${ModelTableName<Definition, ModelName>}_${JoinColumns<IndexColumns<Definition, ModelName, Constraint>>}_idx`
-        : IndexNameOf<Constraint>;
-    }
-  : { readonly name: IndexMapOf<Constraint> };
+  ? IndexNamedByPrefix<Definition, ModelName, Constraint>
+  : IndexMapMayBeAbsent<Constraint> extends true
+    ?
+        | { readonly name: IndexMapOf<Constraint> }
+        | IndexNamedByPrefix<Definition, ModelName, Constraint>
+    : { readonly name: IndexMapOf<Constraint> };
 
 type IndexMethod<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
   IndexSpecOfConstraint<Constraint>,
@@ -899,29 +974,73 @@ type IndexMethod<Definition, ModelName extends ModelNames<Definition>, Constrain
   ? Record<never, never>
   : IndexMethodOfSpec<Definition, ModelName, IndexSpecOfConstraint<Constraint>>;
 
+type IndexOptionsOfColumns<
+  Definition,
+  ModelName extends ModelNames<Definition>,
+  Options,
+> = Options extends IndexOptionsFunction
+  ? (Options & { readonly columnOf: ModelColumnOf<Definition, ModelName> })['options']
+  : Options;
+
 type IndexMethodOfSpec<Definition, ModelName extends ModelNames<Definition>, Spec> = (Spec extends {
-  readonly type: infer Type extends string;
+  readonly type: infer Type;
 }
-  ? { readonly type: Type }
+  ? [Exclude<Type, undefined>] extends [never]
+    ? Record<never, never>
+    : undefined extends Type
+      ? { readonly type?: Extract<Type, string> }
+      : { readonly type: Extract<Type, string> }
   : Record<never, never>) &
   (Spec extends { readonly options: infer Options }
-    ? [Options] extends [undefined]
+    ? [Exclude<Options, undefined>] extends [never]
       ? Record<never, never>
-      : {
-          readonly options: Options extends IndexOptionsFunction
-            ? (Options & { readonly columnOf: ModelColumnOf<Definition, ModelName> })['options']
-            : Options;
-        }
+      : undefined extends Options
+        ? {
+            readonly options?: IndexOptionsOfColumns<
+              Definition,
+              ModelName,
+              Exclude<Options, undefined>
+            >;
+          }
+        : { readonly options: IndexOptionsOfColumns<Definition, ModelName, Options> }
     : Record<never, never>);
+
+type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly expression: object }]
+  ? true
+  : [Constraint] extends [{ readonly fields?: infer Fields }]
+    ? [Present<Fields>] extends [never]
+      ? true
+      : false
+    : true;
+
+type BuiltIndexElements<Definition, ModelName extends ModelNames<Definition>, Constraint> =
+  IsExpressionIndex<Constraint> extends true
+    ? { readonly expression: string }
+    : { readonly columns: IndexColumns<Definition, ModelName, Constraint> };
+
+type IndexUnique<Constraint> =
+  IndexSpecOfConstraint<Constraint> extends { readonly unique: infer Unique }
+    ? [Unique] extends [true]
+      ? true
+      : [Unique] extends [false | undefined]
+        ? false
+        : boolean
+    : boolean;
+
+type IndexPredicate<Constraint> =
+  IndexSpecOfConstraint<Constraint> extends { readonly partial: true }
+    ? { readonly where: string }
+    : Record<never, never>;
 
 type BuiltDeclaredIndexOf<
   Definition,
   ModelName extends ModelNames<Definition>,
   Constraint,
-> = IndexNaming<Definition, ModelName, Constraint> & {
-  readonly columns: IndexColumns<Definition, ModelName, Constraint>;
-  readonly unique: boolean;
-} & IndexMethod<Definition, ModelName, Constraint>;
+> = IndexNaming<Definition, ModelName, Constraint> &
+  BuiltIndexElements<Definition, ModelName, Constraint> & {
+    readonly unique: IndexUnique<Constraint>;
+  } & IndexPredicate<Constraint> &
+  IndexMethod<Definition, ModelName, Constraint>;
 
 type BuiltDeclaredIndexesOf<
   Definition,
@@ -1040,7 +1159,7 @@ type PlainDeclaredIndexColumnsOf<
     readonly options: undefined;
     readonly partial: false;
   }
-    ? IndexColumns<Definition, ModelName, Constraints[K]>
+    ? IndexColumnNamesOf<IndexColumns<Definition, ModelName, Constraints[K]>>
     : never;
 }[number];
 

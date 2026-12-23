@@ -156,16 +156,24 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
   readonly adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>;
   readonly driver: SqlDriver<unknown>;
   readonly closeRefusal?: CloseRefusal | undefined;
+  /** Whether this runtime reports, when it is created, the connection capabilities the contract requires that its adapter and driver do not provide; `true` by default. Only a client that creates a runtime for each connection passes `false`, for every runtime after its first, so the client reports them once. */
+  readonly reportsCapabilitiesNotProvided?: boolean | undefined;
   /** Whether `close()` closes the driver; `true` by default. Pass `false` for a runtime that shares a driver its owner closes: its `close()` refuses new work and waits for work in flight, and leaves the driver open. */
   readonly ownsDriver?: boolean | undefined;
 }
 
 /**
- * SQL-family runtime interface. Named `Runtime` (not `SqlRuntime`) by deliberate exception
+ * A runtime as code that does not own it sees it, such as what a client's `runtime()` returns: it runs statements and opens connections, and has none of the owner's lifecycle. The client that created the runtime closes it.
+ */
+export interface ClientRuntime extends RuntimeQueryable {
+  connection(): Promise<RuntimeConnection>;
+}
+
+/**
+ * SQL-family runtime interface, as its owner sees it. Named `Runtime` (not `SqlRuntime`) by deliberate exception
  * to avoid a repo-wide rename; see ADR 230 (runtime target layer) for the recorded decision.
  */
-export interface Runtime extends RuntimeQueryable {
-  connection(): Promise<RuntimeConnection>;
+export interface Runtime extends ClientRuntime {
   telemetry(): RuntimeTelemetryEvent | null;
   /**
    * Waits until the runtime has been idle for one turn of the event loop, with no database work in flight and none started since, then closes the driver, unless the runtime was built with `ownsDriver: false`. Runtime-scope work that starts after that, opening a connection included, is refused with `DRIVER.NOT_CONNECTED`. Work on a held connection or transaction is never refused. A statement in flight and a transaction from its start until its commit or rollback settles are work `close()` waits for; a connection held between statements is not, and the driver's close waits for its release. Every call returns the same promise.
@@ -367,6 +375,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       log,
       closeRefusal,
       ownsDriver,
+      reportsCapabilitiesNotProvided,
     } = options;
 
     if (middleware) {
@@ -392,11 +401,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
-    warnOfCapabilitiesNotProvided(
-      context.contract,
-      { adapter: adapter.profile, driver },
-      { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
-    );
+    if (reportsCapabilitiesNotProvided !== false) {
+      warnOfCapabilitiesNotProvided(
+        context.contract,
+        { adapter: adapter.profile, driver },
+        { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
+      );
+    }
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;

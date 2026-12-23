@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
     "accounts": {
       "model": "Account",
@@ -324,6 +324,36 @@
               }
             },
             "relations": {
+              "bugs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "assigneeId"
+                  ]
+                },
+                "to": {
+                  "model": "Bug",
+                  "namespace": "public"
+                }
+              },
+              "features": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "assigneeId"
+                  ]
+                },
+                "to": {
+                  "model": "Feature",
+                  "namespace": "public"
+                }
+              },
               "pinnedTask": {
                 "cardinality": "1:1",
                 "nullable": true,
@@ -1266,6 +1296,11 @@
             "tasks": {
               "checks": [
                 {
+                  "expression": "\"type\" NOT IN ('bug') OR \"severity\" IS NOT NULL",
+                  "name": "tasks_severity_required_0acaa756",
+                  "prefix": "tasks_severity_required"
+                },
+                {
                   "expression": "\"type\" IN ('bug', 'epic', 'feature')",
                   "name": "tasks_type_check_b3d5b43f",
                   "prefix": "tasks_type_check"
@@ -1508,6 +1543,11 @@
                   "expression": "\"kind\" IN ('admin', 'regular')",
                   "name": "users_kind_check_dc69a8d4",
                   "prefix": "users_kind_check"
+                },
+                {
+                  "expression": "\"kind\" NOT IN ('admin') OR \"role\" IS NOT NULL",
+                  "name": "users_role_required_0ecbe93e",
+                  "prefix": "users_role_required"
                 }
               ],
               "columns": {
@@ -1618,7 +1658,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a"
+    "storageHash": "7483bd0acc7280f37247fd158d8f358a9cce72cc9e4daf83474e4ff413e640ff"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
@@ -1629,6 +1669,8 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
@@ -1640,6 +1682,7 @@
     "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
     "db.returning",
+    "db.rightJoin",
     "db.scalarList"
   ],
   "extensions": {},

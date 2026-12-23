@@ -1,7 +1,7 @@
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import type { SqlDriver } from '@prisma/orm-family-sql/relational-core/ast';
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { Runtime, SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime, SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -44,7 +44,9 @@ import { initTestDatabase } from './utils/control-client';
 const context = db.context;
 const Priority = db.enums.public.Priority;
 
-async function getRuntime(connectionString: string): Promise<{ runtime: Runtime; orm: DemoOrm }> {
+async function getRuntime(
+  connectionString: string,
+): Promise<{ runtime: ClientRuntime; orm: DemoOrm; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -52,13 +54,18 @@ async function getRuntime(connectionString: string): Promise<{ runtime: Runtime;
     collections,
   });
   const runtime = await client.connect();
-  return { runtime, orm: client.orm.public };
+  return { runtime, orm: client.orm.public, close: () => client.close() };
 }
 
 async function getRuntimeWithMiddleware(
   connectionString: string,
   middleware: readonly SqlMiddleware[],
-): Promise<{ runtime: Runtime; orm: DemoOrm; driver: SqlDriver<unknown> }> {
+): Promise<{
+  runtime: ClientRuntime;
+  orm: DemoOrm;
+  driver: SqlDriver<unknown>;
+  close: () => Promise<void>;
+}> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -68,7 +75,7 @@ async function getRuntimeWithMiddleware(
   });
   const runtime = await client.connect();
   const driver = (runtime as unknown as { driver: SqlDriver<unknown> }).driver;
-  return { runtime, orm: client.orm.public, driver };
+  return { runtime, orm: client.orm.public, driver, close: () => client.close() };
 }
 
 const seededUserIds = {
@@ -108,7 +115,7 @@ function makeVector(leadingValues: number[]): number[] {
   return vec;
 }
 
-async function seedOrmClientData(runtime: Runtime): Promise<void> {
+async function seedOrmClientData(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   const users = [
@@ -191,7 +198,7 @@ async function seedOrmClientData(runtime: Runtime): Promise<void> {
 
 const seededTag = { id: '30000000-0000-0000-0000-000000000001', label: 'orm' };
 
-async function tagAdminDeepDive(runtime: Runtime): Promise<void> {
+async function tagAdminDeepDive(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
   await runtime.execute(db.tag.insert([seededTag]).build());
   await runtime.execute(
@@ -199,7 +206,7 @@ async function tagAdminDeepDive(runtime: Runtime): Promise<void> {
   );
 }
 
-async function seedEmbeddingPosts(runtime: Runtime): Promise<void> {
+async function seedEmbeddingPosts(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
   const posts = [
     {
@@ -291,7 +298,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -304,7 +311,7 @@ describe('ORM client integration examples', () => {
             kind: expect.any(String),
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -316,7 +323,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -329,7 +336,7 @@ describe('ORM client integration examples', () => {
             seededUserIds.adminTwo,
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -341,7 +348,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -355,7 +362,7 @@ describe('ORM client integration examples', () => {
           expect(user!.id).toBe(seededUserIds.member);
           expect(missing).toBeNull();
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -367,7 +374,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -377,7 +384,7 @@ describe('ORM client integration examples', () => {
           expect(user!.id).toBe(seededUserIds.admin);
           expect(missing).toBeNull();
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -389,7 +396,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { orm, close } = await getRuntime(connectionString);
 
         try {
           const created = await ormClientCreateUser(
@@ -419,7 +426,7 @@ describe('ORM client integration examples', () => {
             kind: 'user',
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -431,7 +438,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { orm, close } = await getRuntime(connectionString);
 
         try {
           const address = {
@@ -463,7 +470,7 @@ describe('ORM client integration examples', () => {
           const found = fetched.find((u) => u.id === '00000000-0000-0000-0000-000000000088');
           expect(found?.address).toEqual(address);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -475,7 +482,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -486,7 +493,7 @@ describe('ORM client integration examples', () => {
             adminUsers: 2,
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -498,7 +505,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -507,7 +514,7 @@ describe('ORM client integration examples', () => {
           expect(posts.map((post) => post.id)).toEqual([seededPostIds.newer, seededPostIds.older]);
           expect(posts.every((post) => post.userId === seededUserIds.admin)).toBe(true);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -520,7 +527,7 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const plans: unknown[] = [];
-        const { runtime, orm } = await getRuntimeWithMiddleware(connectionString, [
+        const { runtime, orm, close } = await getRuntimeWithMiddleware(connectionString, [
           {
             name: 'plans',
             familyId: 'sql',
@@ -551,7 +558,7 @@ describe('ORM client integration examples', () => {
           expect(scopedPlan).toBeDefined();
           expect(scopedPlan).toEqual(inlinePlan);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -563,7 +570,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -579,7 +586,7 @@ describe('ORM client integration examples', () => {
             [seededPostIds.newer],
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -591,7 +598,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -609,7 +616,7 @@ describe('ORM client integration examples', () => {
             seededUserIds.admin,
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -621,7 +628,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -664,7 +671,7 @@ describe('ORM client integration examples', () => {
             message: 'Cannot order Post by "embedding"',
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -676,7 +683,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -730,7 +737,7 @@ describe('ORM client integration examples', () => {
             seededPostIds.adminDeepDive,
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -742,7 +749,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -789,7 +796,7 @@ describe('ORM client integration examples', () => {
             { id: seededUserIds.reader, email: 'reader@example.com', posts: [] },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -801,7 +808,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -877,7 +884,7 @@ describe('ORM client integration examples', () => {
             },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -889,7 +896,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -923,7 +930,7 @@ describe('ORM client integration examples', () => {
             { id: seededUserIds.reader, displayName: 'Reader', tasks: [] },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -935,7 +942,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -986,7 +993,7 @@ describe('ORM client integration examples', () => {
             { id: seededUserIds.reader, displayName: 'Reader', tasks: [] },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -998,7 +1005,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1014,7 +1021,7 @@ describe('ORM client integration examples', () => {
             seededUserIds.reader,
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1026,7 +1033,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1039,7 +1046,7 @@ describe('ORM client integration examples', () => {
           ]);
           expect(users.map((user) => user.kind)).toEqual(['admin', 'user']);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1051,7 +1058,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1072,7 +1079,7 @@ describe('ORM client integration examples', () => {
             [seededPostIds.newer],
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1084,7 +1091,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1097,7 +1104,7 @@ describe('ORM client integration examples', () => {
           ]);
           expect(atLeastThree).toEqual([]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1109,7 +1116,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1154,7 +1161,7 @@ describe('ORM client integration examples', () => {
             kind: 'user',
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1166,7 +1173,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1178,7 +1185,7 @@ describe('ORM client integration examples', () => {
           const after = await ormClientFindUserById(seededUserIds.reader, orm);
           expect(after).toBeNull();
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1190,7 +1197,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1207,7 +1214,7 @@ describe('ORM client integration examples', () => {
           const emptyPage = await ormClientGetUsersBackwardCursor(seededUserIds.admin, 2, orm);
           expect(emptyPage).toHaveLength(0);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1219,7 +1226,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1235,7 +1242,7 @@ describe('ORM client integration examples', () => {
             'admin2@example.org',
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1247,7 +1254,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1270,7 +1277,7 @@ describe('ORM client integration examples', () => {
             ['id', 'title', 'userId'],
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1282,7 +1289,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1302,7 +1309,7 @@ describe('ORM client integration examples', () => {
           const excluded = await ormClientSearchPostsByTitle('note -zebra', 10, orm);
           expect(excluded.map((p) => p.id)).toEqual([seededPostIds.memberNote]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1314,7 +1321,7 @@ describe('ORM client integration examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedOrmClientData(runtime);
@@ -1332,7 +1339,7 @@ describe('ORM client integration examples', () => {
             },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1356,7 +1363,9 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const cache = createCacheMiddleware();
-        const { runtime, orm, driver } = await getRuntimeWithMiddleware(connectionString, [cache]);
+        const { runtime, orm, driver, close } = await getRuntimeWithMiddleware(connectionString, [
+          cache,
+        ]);
 
         try {
           await seedOrmClientData(runtime);
@@ -1374,7 +1383,7 @@ describe('ORM client integration examples', () => {
           expect(driverQuerySpy.mock.calls.length).toBe(driverCallsAfterFirst);
           expect(second).toEqual(first);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1387,7 +1396,9 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const cache = createCacheMiddleware();
-        const { runtime, orm, driver } = await getRuntimeWithMiddleware(connectionString, [cache]);
+        const { runtime, orm, driver, close } = await getRuntimeWithMiddleware(connectionString, [
+          cache,
+        ]);
 
         try {
           await seedOrmClientData(runtime);
@@ -1406,7 +1417,7 @@ describe('ORM client integration examples', () => {
             sentStatement: driverQuerySpy.mock.calls.length > 0,
           }).toEqual({ email: 'admin-renamed@example.com', sentStatement: true });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1419,7 +1430,9 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const cache = createCacheMiddleware();
-        const { runtime, orm, driver } = await getRuntimeWithMiddleware(connectionString, [cache]);
+        const { runtime, orm, driver, close } = await getRuntimeWithMiddleware(connectionString, [
+          cache,
+        ]);
 
         try {
           await seedOrmClientData(runtime);
@@ -1435,7 +1448,7 @@ describe('ORM client integration examples', () => {
           });
           expect(driverQuerySpy.mock.calls.length).toBeGreaterThan(callsAfterFirst);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1448,7 +1461,9 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const cache = createCacheMiddleware();
-        const { runtime, orm, driver } = await getRuntimeWithMiddleware(connectionString, [cache]);
+        const { runtime, orm, driver, close } = await getRuntimeWithMiddleware(connectionString, [
+          cache,
+        ]);
 
         try {
           await seedOrmClientData(runtime);
@@ -1468,7 +1483,7 @@ describe('ORM client integration examples', () => {
           await ormClientGetUsersCached(3, orm);
           expect(driverQuerySpy.mock.calls.length).toBeGreaterThan(callsAfterFirst);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -1481,7 +1496,9 @@ describe('ORM client integration examples', () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
         const cache = createCacheMiddleware();
-        const { runtime, orm, driver } = await getRuntimeWithMiddleware(connectionString, [cache]);
+        const { runtime, orm, driver, close } = await getRuntimeWithMiddleware(connectionString, [
+          cache,
+        ]);
 
         try {
           await seedOrmClientData(runtime);
@@ -1502,7 +1519,7 @@ describe('ORM client integration examples', () => {
           expect(driverQuerySpy.mock.calls.length).toBe(callsAfterFirst);
           expect(second).toEqual(first);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },

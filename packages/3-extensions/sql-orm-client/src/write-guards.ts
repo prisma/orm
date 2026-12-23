@@ -1,3 +1,11 @@
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import type { AnyExpression, ColumnRef } from '@internal/sql-relational-core/ast';
+import {
+  getOwnRequiredFields,
+  type PolymorphismVariantInfo,
+  resolvePolymorphismInfo,
+} from './collection-contract';
 import { ormError } from './orm-errors';
 import type { CollectionState } from './types';
 
@@ -36,6 +44,59 @@ function listed(items: readonly string[], conjunction: 'and' | 'or'): string {
 const HIDDEN_BY_A_FRAGMENT =
   'A fragment passed to with can add one without showing it at the call site.';
 
+function isTriviallyTrue(condition: AnyExpression): boolean {
+  return condition.kind === 'and' && condition.exprs.every(isTriviallyTrue);
+}
+
+/** The conditions the caller added: the collection's filters without the condition `variant()` added, which names a kind of row and is not a filter. */
+export function callerFilters(state: CollectionState): readonly AnyExpression[] {
+  return state.filters.filter((condition) => condition !== state.variantFilter);
+}
+
+/** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
+export function hasCallerCondition(state: CollectionState): boolean {
+  return callerFilters(state).some((condition) => !isTriviallyTrue(condition));
+}
+
+/** Whether a write may run on the collection: it holds a condition the caller wrote, or `where(all())` said that every row is meant. */
+export function hasWriteCondition(state: CollectionState): boolean {
+  return state.whereAll || hasCallerCondition(state);
+}
+
+/** The collection methods that change the rows a filter matches. */
+export type FilteredWriteMethod =
+  | 'updateAll'
+  | 'updateAndCount'
+  | 'updateFirst'
+  | 'deleteAll'
+  | 'deleteAndCount'
+  | 'deleteFirst';
+
+/** Throws `ORM.WHERE_MISSING` when `method` would run on a collection whose filter has no condition, such as after `where({})` or a filter that came out empty. */
+export function assertWriteHasCondition(
+  state: CollectionState,
+  modelName: string,
+  method: FilteredWriteMethod,
+): void {
+  if (hasWriteCondition(state)) {
+    return;
+  }
+  const firstRow = method === 'updateFirst' || method === 'deleteFirst';
+  const variant =
+    state.variantFilter === undefined
+      ? ''
+      : ' A variant names a kind of row, and does not count as a condition.';
+  throw ormError(
+    'ORM.WHERE_MISSING',
+    `Cannot ${method} ${modelName}: its filter has no condition`,
+    {
+      why: `${method} changes ${firstRow ? 'the first row' : 'every row'} that matches the filter, and this filter has no conditions.${variant}`,
+      fix: `Add a where with at least one condition. To ${firstRow ? 'choose from' : 'change'} every row on purpose, write where(all()) before ${method}().`,
+      meta: { model: modelName, method },
+    },
+  );
+}
+
 /** Throws `ORM.ARGUMENT_INVALID` when the collection has a limit, an offset, a cursor or a distinct selection, which `method`, a write of every matching row, would ignore. */
 export function assertBulkWriteIgnoresNothing(
   state: CollectionState,
@@ -59,7 +120,15 @@ export function assertBulkWriteIgnoresNothing(
     {
       why: `${method} changes every row that matches the filter. The statement it runs cannot apply ${listed(nouns, 'or')}, so it would change more rows than the chain asks for. ${HIDDEN_BY_A_FRAGMENT}`,
       fix: `Remove ${listed(calls, 'and')} before ${method}, or read the rows first and change them by their ids.`,
-      meta: { model: modelName, method, limit, offset, cursor, distinct, distinctOn },
+      meta: {
+        model: modelName,
+        method,
+        limit,
+        offset,
+        cursor,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
+      },
     },
   );
 }
@@ -94,9 +163,117 @@ export function assertRelationUpdateIgnoresNothing(
         limit,
         offset,
         cursor,
-        distinct,
-        distinctOn,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
       },
     },
   );
+}
+
+/** Throws `ORM.ARGUMENT_INVALID` when the collection has a limit, an offset, a cursor or a distinct selection, which `method`, a write of new rows, would ignore. An order is accepted: it changes nothing about the rows a create writes. */
+export function assertCreateIgnoresNothing(
+  state: CollectionState,
+  modelName: string,
+  method: string,
+): void {
+  const { nouns, calls } = presentParts(state, [
+    'limit',
+    'offset',
+    'cursor',
+    'distinct',
+    'distinctOn',
+  ]);
+  if (nouns.length === 0) {
+    return;
+  }
+  const { limit, offset, cursor, distinct, distinctOn } = state;
+  const name = method.replace(/\(\)$/, '');
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot ${name} ${modelName}: the collection has ${listed(nouns, 'and')}`,
+    {
+      why: `${method} writes the rows it is given. ${listed(nouns, 'and')} says nothing about which row to write, so ${method} would ignore it. ${HIDDEN_BY_A_FRAGMENT}`,
+      fix: `Remove ${listed(calls, 'and')} before ${method}. A filter is kept: the rows ${method} writes must be inside it.`,
+      meta: {
+        model: modelName,
+        method,
+        limit,
+        offset,
+        cursor,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
+      },
+    },
+  );
+}
+
+/** The methods that write new rows. */
+export type CreateMethod = 'create' | 'createAll' | 'createAndCount' | 'upsert';
+
+interface CreateTarget {
+  readonly modelName: string;
+  readonly namespaceId: string;
+  readonly variantValue: string | undefined;
+}
+
+/** Throws `ORM.VARIANT_REQUIRED` when `method` would write new rows of a polymorphic model without `variant()`, which sets the discriminator and writes the variant's own row. */
+export function assertCreatesThroughVariant(
+  contract: Contract<SqlStorage>,
+  { modelName, namespaceId, variantValue }: CreateTarget,
+  method: CreateMethod,
+): void {
+  if (variantValue !== undefined) {
+    return;
+  }
+  const polymorphism = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  if (polymorphism === undefined) {
+    return;
+  }
+  const variants = [...polymorphism.variants.keys()];
+  throw ormError(
+    'ORM.VARIANT_REQUIRED',
+    `${method}() on polymorphic model "${modelName}" needs a variant: call variant(value) first`,
+    {
+      why: `Every row of model "${modelName}" is a row of one of its variants, and only a write through variant(value) sets the discriminator "${polymorphism.discriminatorField}" and writes the variant's own fields. A default on the discriminator does not choose a variant.`,
+      fix: `Call variant(value) before ${method}(). The values are ${listed(
+        variants.map((value) => `"${value}"`),
+        'and',
+      )}.`,
+      meta: { method, model: modelName, namespaceId, variants },
+    },
+  );
+}
+
+/** Throws `ORM.FIELD_REQUIRED` when a new row of `variant` has no value for a field the variant declares required. `columnsFromRelations` are the columns of the variant's table that a relation callback or the parent of a nested create fills. The database does not refuse such a row on every target, because the column of a variant that shares its base's table is nullable. */
+export function assertRequiredVariantFields(
+  contract: Contract<SqlStorage>,
+  modelName: string,
+  variant: PolymorphismVariantInfo,
+  row: Readonly<Record<string, unknown>>,
+  method: CreateMethod,
+  columnsFromRelations: readonly string[],
+): void {
+  const missing = getOwnRequiredFields(contract, variant.namespaceId, variant.modelName).find(
+    ({ name, column, hasDefault }) => {
+      if (columnsFromRelations.includes(column)) return false;
+      const value = Object.hasOwn(row, name) ? row[name] : undefined;
+      return value === null || (value === undefined && !hasDefault);
+    },
+  );
+  if (missing === undefined) {
+    return;
+  }
+  throw ormError(
+    'ORM.FIELD_REQUIRED',
+    `${method}() on variant "${variant.modelName}" of model "${modelName}" has no value for the required field "${missing.name}"`,
+    {
+      why: `The contract declares "${missing.name}" required on "${variant.modelName}".`,
+      fix: `Give "${missing.name}" a value that is not null or undefined.`,
+      meta: { method, model: modelName, field: missing.name, variant: variant.value },
+    },
+  );
+}
+
+function columnsOf(refs: readonly ColumnRef[] | undefined): readonly string[] | undefined {
+  return refs?.map(({ column }) => column);
 }

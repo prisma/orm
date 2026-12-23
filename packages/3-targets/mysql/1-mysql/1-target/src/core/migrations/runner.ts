@@ -2,8 +2,7 @@ import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
   ensureNoSpaceDeclaresReservedName,
-  prismaTablesMissingSummary,
-  prismaTablesMissingWhy,
+  prismaTablesMissingFailure,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -14,6 +13,8 @@ import {
   type SqlMigrationRunnerFailure,
   type SqlMigrationRunnerResult,
   type SqlMigrationRunnerSuccessValue,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import {
   type BlockingObject,
@@ -21,6 +22,8 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
@@ -70,6 +73,7 @@ import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
+import { variantRowsCondition } from './variant-rows';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -147,6 +151,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     readonly driver: Driver;
     readonly perSpaceOptions: ReadonlyArray<Options>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
@@ -168,7 +173,13 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           );
           if (!policiesCheck.ok) return notOk(withDatabaseUnchanged(policiesCheck.failure, true));
         }
-        return this.#applySpaces(driver, perSpaceOptions);
+        const applied = await this.#applySpaces(driver, perSpaceOptions);
+        if (!applied.ok) return applied;
+        const removal = await this.#removeLeftoverSignatures(
+          driver,
+          options.leftoverSignatures ?? [],
+        );
+        return ok({ ...applied.value, ...removal });
       },
       (result) => result.ok,
     );
@@ -217,7 +228,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       throw mysqlError(
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
         `SqlMigrationRunner: options.space (${options.space}) does not match plan.spaceId (${options.plan.spaceId})`,
-        { meta: { space: options.space, planSpaceId: options.plan.spaceId } },
+        { meta: { spaceId: options.space, planSpaceId: options.plan.spaceId } },
       );
     }
     const space = options.plan.spaceId;
@@ -311,10 +322,13 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       if (await prismaTableMissing(driver, table)) missing.push(table);
     }
     if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-      meta: { signatureLocation: this.family.signatureLocation },
-    });
+    return notOk(
+      prismaTablesMissingFailure({
+        missing,
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
+    );
   }
 
   async #applyOperations(
@@ -374,6 +388,21 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<Checked> {
     for (const step of operation[phase]) {
       if (firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
+      const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+      if (notMoved !== undefined) {
+        const counted = await driver.query<{ rows: number | string }>(
+          `SELECT COUNT(*) AS \`rows\` FROM ${quoteIdentifier(notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+        );
+        return runnerFailure(
+          'MIGRATION.PRECHECK_FAILED',
+          variantRowsNotMovedSummary(
+            notMoved,
+            Number(counted.rows[0]?.rows ?? 0),
+            step.description,
+          ),
+          { meta: { variantRowsNotMoved: notMoved } },
+        );
+      }
       const failedCheck = {
         operationId: operation.id,
         phase,
@@ -497,6 +526,35 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
+  /**
+   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none and reports every row as not removed, with the cause.
+   */
+  async #removeLeftoverSignatures(
+    driver: Driver,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<{
+    readonly removedSignatures: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  }> {
+    if (signatures.length === 0) return { removedSignatures: [] };
+    try {
+      await driver.query('START TRANSACTION');
+      const removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+      await driver.query('COMMIT');
+      return { removedSignatures: removed };
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      await driver.query('ROLLBACK').catch(() => undefined);
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        removedSignatures: [],
+        signaturesNotRemoved: signatures
+          .filter(({ space }) => !isPrismaContractSpace(space))
+          .map((signature) => ({ ...signature, reason })),
+      };
+    }
+  }
+
   /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */
   async #recordPoliciesOnly(
     driver: Driver,
@@ -552,7 +610,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
             {
               meta: {
                 reason: 'storageHash',
-                space: plan.spaceId,
+                spaceId: plan.spaceId,
                 expectedStorageHash: existingSignature.storageHash,
                 foundStorageHash: found?.storageHash ?? null,
                 destinationStorageHash: plan.destination.storageHash,
@@ -670,7 +728,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: signature.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -682,7 +740,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: signature.profileHash,
+            signature: { storageHash: signature.storageHash, profileHash: signature.profileHash },
             expectedOriginProfileHash: origin.profileHash,
           },
         },

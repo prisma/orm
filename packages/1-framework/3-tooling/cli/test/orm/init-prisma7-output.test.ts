@@ -7,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
+import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -20,7 +23,9 @@ const commands: MountedTree = {
     emitScaffoldedContract: emit,
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    locateBuildScriptSetting: noBuildScriptSetting,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    releaseVersions: RELEASE_VERSIONS,
   }),
 };
 
@@ -139,8 +144,8 @@ describe('the Prisma 7 result document', () => {
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           status: 'installed',
-          deps: ['@prisma/orm-postgres', 'dotenv', 'pg', '@prisma/client@7'],
-          devDeps: ['prisma@latest', '@types/node', '@prisma/prisma7@7'],
+          deps: ['@prisma/orm-postgres', 'dotenv', PG, '@prisma/client@7'],
+          devDeps: [expect.stringMatching(/^prisma@/), '@types/node', '@prisma/prisma7@7'],
         },
         contractEmitted: true,
         prisma7: {

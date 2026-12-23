@@ -1,9 +1,11 @@
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../src/control';
 import {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
+  errorLedgerReadFailed,
   errorRuntime,
   errorSignatureMismatch,
   errorSignatureMissing,
@@ -12,6 +14,7 @@ import {
   errorTargetMismatch,
   parseSignatureRowSafely,
   rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '../src/execution';
 
@@ -116,7 +119,7 @@ describe('Runtime Errors', () => {
       meta: error.meta,
     }).toEqual({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      message: "The database's policies cannot be read",
+      message: "The database's policies are not valid",
       why: 'The policies the database records are not a valid policy declaration',
       fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
@@ -198,7 +201,71 @@ describe('Runtime Errors', () => {
     expect(error.message).toBe('Could not read the contract signature');
     expect(error.fix).toContain('space "app"');
     expect(error.fix).toContain('prisma.signatures');
-    expect(error.meta).toEqual({ space: 'app' });
+    expect(error.meta).toEqual({ spaceId: 'app' });
+  });
+
+  it('errorLedgerReadFailed names the ledger, not the contract signature, in its summary and advice', () => {
+    const error = errorLedgerReadFailed({
+      why: 'permission denied for table ledger',
+      space: 'app',
+      ledgerLocation: 'prisma.ledger',
+    });
+    expect({
+      code: error.code,
+      summary: error.message,
+      fix: error.fix,
+      meta: error.meta,
+    }).toEqual({
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+      summary: 'Could not read the ledger of applied migrations',
+      fix: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      meta: { spaceId: 'app' },
+    });
+  });
+
+  it('errorLedgerReadFailed for every space names no space', () => {
+    const error = errorLedgerReadFailed({
+      why: 'connection reset',
+      space: undefined,
+      ledgerLocation: 'prisma_ledger',
+    });
+    expect({ fix: error.fix, meta: error.meta }).toEqual({
+      fix: 'Could not read the ledger at prisma_ledger. Verify read permissions, connectivity, and locks, then retry.',
+      meta: {},
+    });
+  });
+
+  it('withLedgerReadErrorHandling lets a fault in Prisma itself through as it is', async () => {
+    const fault = new InvariantError('the ledger reader broke');
+
+    await expect(
+      withLedgerReadErrorHandling(
+        async () => {
+          throw fault;
+        },
+        { space: 'app', ledgerLocation: 'prisma.ledger' },
+      ),
+    ).rejects.toBe(fault);
+  });
+
+  it('withLedgerReadErrorHandling wraps a failed read as a failed ledger read and passes structured errors through', async () => {
+    const behind = new CliStructuredError('CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND', 'behind');
+    const context = { space: 'app', ledgerLocation: 'prisma.ledger' };
+
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw new Error('connection reset');
+      }, context),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+      message: 'Could not read the ledger of applied migrations',
+      why: 'connection reset',
+    });
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw behind;
+      }, context),
+    ).rejects.toBe(behind);
   });
 
   it('rethrowSignatureReadError maps a CONTRACT.SIGNATURE_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
@@ -213,6 +280,22 @@ describe('Runtime Errors', () => {
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         why: 'the signature is broken',
+        cause: corrupt,
+      }),
+    );
+  });
+
+  it("rethrowSignatureReadError names only the space, and keeps the reader's error as the cause", () => {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken', {
+      meta: { detail: 'invariants is not valid JSON' },
+    });
+
+    expect(() =>
+      rethrowSignatureReadError(corrupt, { space: 'app', signatureLocation: 'prisma.signatures' }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: 'app' },
         cause: corrupt,
       }),
     );
@@ -244,7 +327,7 @@ describe('Runtime Errors', () => {
       expect(CliStructuredError.is(err)).toBe(true);
       if (CliStructuredError.is(err)) {
         expect(err.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
-        expect(err.meta).toEqual({ space: 'app' });
+        expect(err.meta).toEqual({ spaceId: 'app' });
       }
     }
   });

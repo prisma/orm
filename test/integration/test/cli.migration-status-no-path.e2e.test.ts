@@ -241,21 +241,6 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints none, and says why, when --from names a ref no migration records',
-      inJourney(async (ctx) => {
-        expect((await runContractEmit(ctx)).exitCode).toBe(0);
-        const initial = await planned(ctx, ['--name', 'initial']);
-        expect((await runMigrate(ctx)).exitCode).toBe(0);
-        await emit(ctx, 'contract-additive');
-        expect((await runDbUpdate(ctx)).exitCode).toBe(0);
-
-        const summary = await statusSummary(ctx, ['--from', 'db', '--to', initial]);
-        await expectNoPlanAndRunnableCommands(ctx, summary);
-      }),
-      timeouts.spinUpPpgDev,
-    );
-
-    it(
       'prints none, and says why, for --to @empty',
       inJourney(async (ctx) => {
         expect((await runContractEmit(ctx)).exitCode).toBe(0);

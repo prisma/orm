@@ -24,7 +24,11 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
-import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
+import {
+  computeCheckContentHash,
+  computeIndexContentHash,
+  indexColumnName,
+} from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
@@ -35,6 +39,13 @@ import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
 
+export { missingBaseKeyLink } from './base-key-link';
+export {
+  describeSqlFieldType,
+  type SqlFieldType,
+  sameSqlFieldElementType,
+  sameSqlFieldType,
+} from './field-type';
 export {
   CheckConstraintSchema,
   ColumnDefaultFunctionSchema,
@@ -48,6 +59,7 @@ export {
   StorageTableSchema,
   StorageValueSetSchema,
 } from './ir/storage-entry-schemas';
+export { validateSqlFieldsAndVariantStorage } from './variant-validation';
 
 import type {
   CheckConstraint,
@@ -406,7 +418,7 @@ function rejectRepeatedIndexColumns(
   errors: string[],
 ): void {
   for (const index of indexes) {
-    const duplicateColumn = findDuplicateValue(index.columns ?? []);
+    const duplicateColumn = findDuplicateValue((index.columns ?? []).map(indexColumnName));
     if (duplicateColumn !== undefined) {
       errors.push(`${coordinate}: index contains duplicate column "${duplicateColumn}"`);
     }
@@ -431,7 +443,7 @@ function rejectDuplicateWireNamedIndexContent(
     const content = computeIndexContentHash(index);
     if (seenContent.has(content)) {
       errors.push(
-        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).join(', ')}]`,
+        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).map(indexColumnName).join(', ')}]`,
       );
       continue;
     }
@@ -708,7 +720,8 @@ function foreignKeyBackingError(table: StorageTable, fk: ForeignKey): string | u
     if (named === undefined) {
       return `is indexed by "${index.name}", but the table has no index with that name`;
     }
-    return named.columns !== undefined && startsWithColumns(named.columns, columns)
+    return named.columns !== undefined &&
+      startsWithColumns(named.columns.map(indexColumnName), columns)
       ? undefined
       : `is indexed by "${index.name}", but that index does not start with those columns`;
   }
@@ -1073,7 +1086,7 @@ export function validateSqlStorageConsistency(contract: Contract<SqlStorage>): v
     }
 
     for (const index of table.indexes) {
-      for (const colName of index.columns ?? []) {
+      for (const colName of (index.columns ?? []).map(indexColumnName)) {
         if (!columnNames.has(colName)) {
           throw new ContractValidationError(
             `Namespace "${namespaceId}" table "${tableName}" index references non-existent column "${colName}"`,
@@ -1166,6 +1179,8 @@ export interface ValidateSqlContractFullyOptions {
  * base on top of this helper.
  *
  * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version, and converted to the newest one, before it is validated. A value with neither is an in-memory contract.
+ *
+ * This is everything a stored migration snapshot must pass, not everything a contract the runtime runs must: that also passes {@link validateSqlFieldsAndVariantStorage}.
  */
 export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   value: unknown,

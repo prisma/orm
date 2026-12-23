@@ -62,7 +62,7 @@ function plan(spaceId: string, contract: Contract<SqlStorage>) {
 }
 
 const why =
-  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. This command has changed none of the project\'s tables. A project that applies migrations decides first, since its planned migrations create the schema: the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say what to decide. Otherwise, pick a new name for the namespace. If the database already has a schema "<schema>" holding the project\'s tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace to the new name in the contract source; then run `prisma contract emit`; then run the command again.';
+  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. This command has changed none of the project\'s tables. If the contract a database is at declares the namespace, do not rename the schema by hand, which would leave the contract signature at a schema that no longer exists: follow the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app, with the Prisma release the project used before. Otherwise, rename the namespace in the contract source; then run `prisma contract emit`; then run the command again.';
 
 describe('a contract that declares a schema reserved for Prisma’s own tables', () => {
   it('is refused by the planner, which names each such namespace', () => {
@@ -72,14 +72,14 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
       kind: 'failure',
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary:
             'Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma\'s own tables.',
           why,
           location: { namespaceId: 'prisma' },
         },
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary:
             'Namespace "prisma_contract" of this contract is the schema "prisma_contract", which is reserved for Prisma\'s own tables.',
           why,
@@ -143,7 +143,7 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
       message:
         'Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma\'s own tables.',
       why,
-      meta: { space: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
+      meta: { spaceId: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
     });
     expect(sent).toEqual(['BEGIN', 'ROLLBACK']);
   });

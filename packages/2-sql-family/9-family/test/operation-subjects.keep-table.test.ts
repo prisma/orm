@@ -18,6 +18,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         origins: NO_RENAMED_ORIGINS,
         byHand,
         removedVariants: [],
+        movedVariants: [],
       }).dataLoss,
     ).toEqual([
       {
@@ -42,6 +43,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         origins: NO_RENAMED_ORIGINS,
         byHand,
         removedVariants: [],
+        movedVariants: [],
       }).dataLoss,
     ).toEqual([
       {
@@ -68,6 +70,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         origins: NO_RENAMED_ORIGINS,
         byHand,
         removedVariants: [],
+        movedVariants: [],
       }).dataLoss.map(({ keepDataAdvice }) => keepDataAdvice),
     ).toEqual([undefined]);
   });
@@ -89,6 +92,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         origins: NO_RENAMED_ORIGINS,
         byHand,
         removedVariants: [],
+        movedVariants: [],
       }).dataLoss,
     ).toEqual(
       [
@@ -123,6 +127,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         origins: NO_RENAMED_ORIGINS,
         byHand,
         removedVariants: [],
+        movedVariants: [],
       }).dataLoss,
     ).toEqual([
       {

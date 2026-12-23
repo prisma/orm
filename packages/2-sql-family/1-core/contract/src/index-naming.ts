@@ -7,6 +7,8 @@ import { defaultIndexName } from '@internal/sql-schema-ir/family-wiring';
 import {
   assertWireNamePrefixLength,
   computeIndexContentHash,
+  type IndexColumn,
+  isIndexColumn,
 } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import { type IndexTypeRegistry, rendersIndexBody } from './index-types';
@@ -17,7 +19,7 @@ import type { IndexInput } from './ir/sql-index';
  * expression index carries `expression` — exactly one, never both.
  */
 export type AuthoredIndexElements =
-  | { readonly columns: readonly string[]; readonly expression?: never }
+  | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
   | { readonly columns?: never; readonly expression: string };
 
 /**
@@ -59,8 +61,7 @@ export function isAuthoredIndexInput(value: unknown): value is AuthoredIndexInpu
   const candidate: Record<string, unknown> = { ...value };
   const hasExpression = typeof candidate['expression'] === 'string';
   const hasColumns =
-    Array.isArray(candidate['columns']) &&
-    candidate['columns'].every((element) => typeof element === 'string');
+    Array.isArray(candidate['columns']) && candidate['columns'].every(isIndexColumn);
   if (hasExpression === hasColumns) return false;
   if (!isOptionalString(candidate['where'])) return false;
   if (!isOptionalString(candidate['map'])) return false;

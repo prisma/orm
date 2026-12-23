@@ -4,7 +4,7 @@ import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-bindin
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma7Contract } from '../src/provider';
-import { postgresSourceContext } from './support';
+import { postgresSourceContext, requiredCapabilities } from './support';
 
 describe('a Prisma 7 schema that uses a mixin', () => {
   const tempDirs: string[] = [];
@@ -42,6 +42,7 @@ describe('a Prisma 7 schema that uses a mixin', () => {
 
     const result = await prisma7Contract(schemaPath, {
       binding: prisma7PostgresBinding,
+      requiredCapabilities,
     }).source.load(postgresSourceContext([schemaPath]));
 
     expect(
@@ -63,6 +64,50 @@ describe('a Prisma 7 schema that uses a mixin', () => {
         message: 'Unsupported mixin inclusion "+Timestamps"',
         line: 11,
         column: 3,
+      },
+    ]);
+  });
+
+  it('rejects a capabilities block', async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), 'capabilities-block-'));
+    tempDirs.push(tempDir);
+    const schemaPath = join(tempDir, 'schema.prisma');
+    await writeFile(
+      schemaPath,
+      [
+        'datasource db {',
+        '  provider = "postgresql"',
+        '}',
+        '',
+        'capabilities {',
+        '  db.returning',
+        '}',
+        '',
+        'model User {',
+        '  id Int @id',
+        '}',
+        '',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const result = await prisma7Contract(schemaPath, {
+      binding: prisma7PostgresBinding,
+      requiredCapabilities,
+    }).source.load(postgresSourceContext([schemaPath]));
+
+    expect(
+      (result.ok ? [] : result.failure.diagnostics).map(({ code, message, span }) => ({
+        code,
+        message,
+        line: span?.start.line,
+      })),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.',
+        line: 5,
       },
     ]);
   });

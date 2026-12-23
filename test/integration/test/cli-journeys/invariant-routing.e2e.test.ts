@@ -18,6 +18,7 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
@@ -100,7 +101,7 @@ function patchBackfillMigrationTs(
   if (opts.addInvariantId) {
     const id = opts.invariantId ?? INVARIANT_ID;
     filled = filled.replace(
-      /(this\.dataTransform\(endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
+      /(this\.dataTransform\(this\.endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
       `$1  invariantId: '${id}',\n`,
     );
   }
@@ -305,6 +306,13 @@ withTempDir(({ createTempDir }) => {
         // P.03: declare a ref requiring an id no migration provides.
         writeRefFile(ctx, 'prod', c2Hash, ['typo-no-migration-declares-this']);
 
+        // the dry run refuses the same ref with the same code.
+        const dryRunFail = await runMigrate(ctx, ['--dry-run', '--to', 'prod', '--json']);
+        expect(dryRunFail.exitCode, 'P.04: dry run exits 2').toBe(2);
+        expect(engineError(dryRunFail)?.code, 'P.04: dry run error code').toBe(
+          'MIGRATION.UNKNOWN_INVARIANT',
+        );
+
         // apply --to prod fails fast with UNKNOWN_INVARIANT, signature untouched.
         const applyFail = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(applyFail.exitCode, 'P.04: apply exits 2').toBe(2);
@@ -320,13 +328,13 @@ withTempDir(({ createTempDir }) => {
           INVARIANT_ID,
         ]);
 
-        // P.05: signature still at C1 — UNKNOWN_INVARIANT fired before any DB write.
+        // P.05: signature still at C1 — neither the dry run nor the apply wrote anything.
         // Querying via the CLI status path (without --to so the pre-check doesn't
         // fire) is the cleanest cross-DB-family way to read the signature.
-        const statusOffline = await runMigrationStatus(ctx, ['--json']);
-        expect(statusOffline.exitCode, 'P.05: status exit').toBe(0);
-        const offlineState = migrationStatusAppSpace(parseMigrationStatusJson(statusOffline));
-        expect(offlineState.currentContract, 'P.05: signature did not advance to C2').not.toBe(
+        const statusAfter = await runMigrationStatus(ctx, ['--json']);
+        expect(statusAfter.exitCode, 'P.05: status exit').toBe(0);
+        const stateAfter = migrationStatusAppSpace(parseMigrationStatusJson(statusAfter));
+        expect(stateAfter.currentContract, 'P.05: signature did not advance to C2').not.toBe(
           c2Hash,
         );
 
@@ -716,7 +724,7 @@ MigrationCLI.run(import.meta.url, M);
     );
   });
 
-  describe('Journey T: status --to reports INVARIANTS_PENDING when signature is at target hash but missing required invariants', () => {
+  describe('Journey T: status --to reports MIGRATION.MISSING_INVARIANTS when signature is at target hash but missing required invariants', () => {
     const db = useDevDatabase();
 
     const NORMALIZED_EMAIL = 'normalized@example.com';
@@ -731,7 +739,7 @@ MigrationCLI.run(import.meta.url, M);
     //
     // Mirrors Journey R's manual-signature-UPDATE pattern.
     it(
-      'manually clear signature.invariants → status --to surfaces MIGRATION.INVARIANTS_PENDING and summary names the missing id',
+      'manually clear signature.invariants → status --to surfaces MIGRATION.MISSING_INVARIANTS and says data changes are pending',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -825,15 +833,51 @@ MigrationCLI.run(import.meta.url, M);
           'T.04: signature.invariants cleared',
         ).toEqual([]);
 
-        // status --to must report INVARIANTS_PENDING, NOT UP_TO_DATE.
+        // status --to must report MISSING_INVARIANTS, not up to date.
         const statusResult = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusResult.exitCode, 'T.05: status exits 0').toBe(0);
         const missingDiagnostic = engineDiagnostics(statusResult).find(
           (d) => d.code === 'MIGRATION.MISSING_INVARIANTS',
         );
         expect(missingDiagnostic, 'T.05: MISSING_INVARIANTS diagnostic present').toBeDefined();
+        const appSpace = migrationStatusAppSpace(parseMigrationStatusJson(statusResult));
+        expect(
+          {
+            state: appSpace.state,
+            pending: appSpace.migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.dirName.replace(/^\d+T\d+_/, '')),
+          },
+          'T.05: the data-only migration the route runs again is pending',
+        ).toEqual({ state: 'pending', pending: ['lowercase_emails'] });
+        expect(
+          missingDiagnostic?.why,
+          'T.05: the why says the applied migration runs again',
+        ).toContain(
+          'If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.',
+        );
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
+        );
+        expect(missingDiagnostic?.nextActions, 'T.05: the next action names the ref').toEqual([
+          {
+            kind: 'run-command',
+            label: 'Apply the migrations that provide them',
+            command: expect.stringMatching(/ db migrate --to prod\b/),
+          },
+        ]);
+
+        const statusText = await runMigrationStatus(ctx, ['--to', 'prod']);
+        const out = stripAnsi(statusText.stderr + statusText.stdout);
+        expect(out, 'T.06: status says data changes are pending').toContain(
+          '1 pending, providing data changes "normalize-user-email"',
+        );
+        expect(out, 'T.06: status gives the run that provides them').toMatch(
+          / db migrate --to prod\b/,
+        );
+        expect(out, 'T.06: not up to date').not.toContain('Up to date');
+        expect(out, 'T.06: the applied data-only migration is marked as running again').toMatch(
+          /lowercase_emails.*pending, runs again/,
         );
       },
       timeouts.spinUpPpgDev,

@@ -142,7 +142,11 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
   function runtimeFor(
     requiredCapabilities: Capabilities,
     declared: { readonly adapter?: Capabilities; readonly driver?: Capabilities },
-    options: { readonly log?: Log; readonly verifyContractSignature?: false },
+    options: {
+      readonly log?: Log;
+      readonly verifyContractSignature?: false;
+      readonly reportsCapabilitiesNotProvided?: false;
+    },
   ) {
     const stub = createStubAdapter();
     const adapter = { ...stub, profile: { ...stub.profile, capabilities: declared.adapter ?? [] } };
@@ -203,6 +207,18 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
     runtimeFor(['conn.interactiveTransactions'], {}, { log, verifyContractSignature: false });
 
     expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it('warns from each runtime created for one contract, unless its client has another runtime report them', () => {
+    const log = spyLog();
+    runtimeFor(['conn.pipelining'], {}, { log });
+    runtimeFor(['conn.pipelining'], {}, { log });
+    runtimeFor(['conn.pipelining'], {}, { log, reportsCapabilitiesNotProvided: false });
+
+    expect(log.warn.mock.calls.map(([warning]) => warning.code)).toEqual([
+      'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+      'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+    ]);
   });
 
   it('is created when the log throws on the warning', () => {

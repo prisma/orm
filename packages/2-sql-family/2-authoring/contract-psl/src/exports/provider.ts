@@ -1,5 +1,2 @@
 export { type PrismaContractOptions, prismaContract } from '../provider';
-export {
-  type RebuildWithRequiredCapabilities,
-  rebuildOfSourceGivenNoCapabilities,
-} from '../sources-given-no-capabilities';
+export type { MissingRequiredCapabilities } from '../required-capabilities-of-schema';

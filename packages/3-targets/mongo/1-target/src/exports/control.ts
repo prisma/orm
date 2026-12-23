@@ -8,6 +8,7 @@ export {
 } from '../core/migrations/mongo-ops-serializer';
 export type { PlanCallsResult } from '../core/migrations/mongo-planner';
 export { MongoMigrationPlanner } from '../core/migrations/mongo-planner';
+export type { MongoPlannerConflict } from '../core/migrations/mongo-planner-conflict';
 export {
   MongoMigrationRunner,
   type MongoMigrationRunnerExecuteOptions,

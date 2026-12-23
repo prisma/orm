@@ -21,7 +21,11 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
 } from './control-instances';
-import type { OperationContext } from './control-operation-results';
+import type {
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
+  OperationContext,
+} from './control-operation-results';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 import type { DatabasePolicies } from './database-policies';
 import type {
@@ -294,7 +298,10 @@ export interface MigrationPlanWithAuthoringSurface extends MigrationPlan {
  * A conflict detected during migration planning.
  */
 export interface MigrationPlannerConflict {
-  /** Kind of conflict (e.g., 'typeMismatch', 'nullabilityConflict'). */
+  /**
+   * The conflict's situation, as its documented dotted code, such as `MIGRATION.STATEMENT_REFUSED`. The CLI reports a
+   * planner warning under this code, and each conflict of a refusal names its situation by it.
+   */
   readonly kind: string;
   /** Human-readable summary of the conflict. */
   readonly summary: string;
@@ -365,6 +372,10 @@ export interface MigrationRunnerSuccessValue {
     readonly space: string;
     readonly value: MigrationRunnerPerSpaceSuccessValue;
   }>;
+  /** The leftover signatures the run removed; see {@link MigrationRunner.execute}'s `leftoverSignatures`. Absent from a runner that removes none. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** Leftover signatures the run could not remove after its spaces committed, with the cause. Absent when there are none. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
 }
 
 /**
@@ -533,6 +544,12 @@ export interface RowsWithoutValue {
   readonly rows: number;
   /** The position of the operation in the operations of the failing space's plan. */
   readonly operationIndex: number;
+  /**
+   * Set when the target's `dataTransform` takes an `invariantId`, so code can run in a migration that
+   * starts and ends at the same contract: `db migrate` runs one only for an invariant the ref it goes
+   * to requires.
+   */
+  readonly dataTransformTakesInvariant?: true;
 }
 
 interface FailedTypeChangeOf {
@@ -825,6 +842,10 @@ export interface MigrationRunner<
      * space's signature and fails the run as a concurrent change when they differ.
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    /**
+     * Signatures of spaces the project no longer has. When the run applies at least one space and succeeds, the runner removes each after the last space's signature write, under its signature lock, and in the apply's transaction where it has one, while it still holds the storage hash given. It never removes the Prisma contract space's signature. A failed run removes none. On a target whose DDL is not transactional the spaces have committed before the removal, so a removal that fails does not fail the run: the runner reports the signatures it left in `signaturesNotRemoved`, with the cause.
+     */
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult>;
 }
 

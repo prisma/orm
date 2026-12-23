@@ -12,7 +12,7 @@ describe('buildNoPathSummary', () => {
   it('names the live contract and the plan that reaches it when no --to was passed', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -30,7 +30,7 @@ describe('buildNoPathSummary', () => {
   it('names the ref when --to resolved via ref', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -48,7 +48,7 @@ describe('buildNoPathSummary', () => {
   it('omits via ref when --to was a raw hash', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -66,7 +66,7 @@ describe('buildNoPathSummary', () => {
   it('omits the signature parenthetical when the signature hash is unknown', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -81,28 +81,10 @@ describe('buildNoPathSummary', () => {
     );
   });
 
-  it('names the --from contract when the origin is offline', () => {
-    expect(
-      buildNoPathSummary({
-        origin: { kind: 'offline', hash: 'a'.repeat(64) },
-        targetHash: 'b'.repeat(64),
-        target: {
-          kind: 'app',
-          explicitTarget: true,
-          refName: undefined,
-          plan: PLAN,
-          listCommand: LIST,
-        },
-      }),
-    ).toBe(
-      'No migration path from the --from contract (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one, or pass `--to <contract>` to pick a reachable target.',
-    );
-  });
-
   it('names the head of an extension space and leaves out the app remedies', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: { kind: 'extension', spaceId: 'pgvector' },
       }),
@@ -116,7 +98,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says why and points at the graph', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'empty',
         target: {
           kind: 'app',
@@ -134,7 +116,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says what the placeholder takes', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -162,6 +144,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'abc',
         signatureDiverged: false,
         signatureHash: 'abc',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('Up to date');
@@ -174,6 +157,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'deadbeef',
         signatureDiverged: false,
         signatureHash: 'signature',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
@@ -187,9 +171,42 @@ describe('buildStatusHeadline', () => {
         refName: 'production',
         signatureDiverged: false,
         signatureHash: 'signature',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to production`');
+  });
+
+  it('advises db migrate only for an empty database when the database has no signature', () => {
+    expect(
+      buildStatusHeadline({
+        pendingCount: 2,
+        targetHash: 'deadbeef',
+        signatureDiverged: false,
+        signatureHash: undefined,
+        unsigned: true,
+        invocation: undefined,
+      }),
+    ).toBe(
+      '2 pending — the database has no contract signature; if it is empty, run `{bin} db migrate --to deadbeef`',
+    );
+  });
+
+  it('names the data changes the pending migrations provide', () => {
+    expect(
+      buildStatusHeadline({
+        pendingCount: 2,
+        requiredInvariants: ['backfill-phone', 'normalize-email'],
+        targetHash: 'deadbeef',
+        refName: 'production',
+        signatureDiverged: false,
+        signatureHash: 'deadbeef',
+        unsigned: false,
+        invocation: undefined,
+      }),
+    ).toBe(
+      '2 pending, providing data changes "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
+    );
   });
 
   it('reports divergence when the signature is not in the on-disk graph', () => {
@@ -199,6 +216,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'b'.repeat(64),
         signatureDiverged: true,
         signatureHash: 'a'.repeat(64),
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe("The database's contract signature aaaaaaaaaaaa is not in the on-disk migration graph");

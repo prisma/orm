@@ -26,7 +26,7 @@ sequenceDiagram
   Lane-->>RT: ExecutionPlan { sql, params, ast: QueryAst, meta }
 
   RT->>Plug: beforeExecute(plan)
-  Plug-->>RT: allow / block (lint)
+  Plug-->>RT: allow / block
   RT->>Adp: lower(plan.ast) (SQL family)
   Adp-->>RT: lowered SQL (already in plan.sql for Kysely) + annotations
   RT->>DB: execute(sql, params)
@@ -38,9 +38,9 @@ sequenceDiagram
 
 We added a **Kysely query lane** to Prisma Next. This is appealing because it lets users write queries using Kysely’s fluent builder while still executing through the Prisma Next runtime.
 
-Prisma Next’s runtime plugin system (budgets, lints, telemetry, etc.) is intended to be **lane-agnostic** and to operate on **Prisma Next-native plan structure**, not on authoring-library internals.
+Prisma Next’s runtime plugin system is intended to be **lane-agnostic** and to operate on **Prisma Next-native plan structure**, not on authoring-library internals.
 
-Today, the Kysely lane executes compiled SQL, but it does not attach a Prisma Next SQL AST to the plan (`plan.ast` is missing). As a result, runtime plugins cannot reliably inspect the query’s structure to apply guardrails (for example, “DELETE without WHERE”).
+Today, the Kysely lane executes compiled SQL, but it does not attach a Prisma Next SQL AST to the plan (`plan.ast` is missing). As a result, runtime plugins cannot reliably inspect the query’s structure.
 
 ## Problem
 
@@ -92,7 +92,6 @@ Key additions include (non-exhaustive):
 - additional predicate operators (at minimum `like`, `in`)
 - list literals / value lists for `IN (...)`
 - join ON expressiveness beyond `eqCol`
-- preserving “selectAll intent” (even if normalized to explicit projection)
 
 ### 3) Kysely lane emits PN-native refs and prevents ambiguity
 
@@ -117,22 +116,7 @@ To keep shared plan metadata lane-neutral, we add a lane-generic param source ma
 
 - extend `ParamDescriptor.source` to include a generic lane value (e.g. `'lane'`), and rely on `meta.lane` for the specific lane id (`'kysely'`)
 
-### 5) Prove the concept by implementing an AST-first lints plugin and migrating it to SQL domain
-
-We will:
-
-- reimplement the lints plugin to lint SQL plans via `plan.ast` + `plan.meta` (not by regexing SQL)
-- use this as the proof that Kysely plans are compatible with Prisma Next runtime plugin analysis and PN SQL lowering
-- migrate the lints plugin out of framework into a SQL-owned location and export it from a SQL surface
-
-Minimum lint rules to validate the approach:
-
-- block **DELETE without WHERE**
-- block **UPDATE without WHERE**
-- flag **unbounded SELECT** where detectable from the AST (`SelectAst.limit`)
-- preserve and lint **select-all intent** (even if lowered/normalized)
-
-### 6) Lowering equivalence expectation
+### 5) Lowering equivalence expectation
 
 For supported query constructs, lowering the transformed PN SQL AST should produce SQL that is:
 
@@ -177,7 +161,6 @@ For supported query constructs, lowering the transformed PN SQL AST should produ
 
 - We must expand the PN SQL AST and update adapter lowering accordingly.
 - We must define and enforce ambiguity guardrails for Kysely authoring.
-- We must migrate and rework the lint plugin (and potentially adjust how “selectAll intent” is represented).
 
 ## Alternatives considered
 
@@ -219,5 +202,4 @@ const plan: ExecutionPlan = Object.freeze({
 - ADR 016 — Adapter SPI for Lowering
 - ADR 012 — Raw SQL Escape Hatch (the fallback when AST is absent)
 - ADR 013 — Lane Agnostic Plan Identity
-- ADR 022 — Lint Rule Taxonomy
 

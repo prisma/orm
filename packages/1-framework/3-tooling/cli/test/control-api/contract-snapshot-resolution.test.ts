@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import {
@@ -140,12 +140,11 @@ describe('resolveContractRefToSnapshot', () => {
     }
   });
 
-  it('falls back to an emitted contract a release candidate wrote, converted to format version 1', async () => {
+  it('refuses to fall back to an emitted contract a release candidate wrote', async () => {
     await seedBaselineMigration();
     await writeRef(refsDir, 'floating', { hash: HASH_FLOAT, invariants: [] });
     const { formatVersion: _, ...contract } = contractJsonForHash(HASH_FLOAT);
-    const releaseCandidateFile = JSON.stringify({ schemaVersion: '1', ...contract });
-    await writeFile(contractPathAbsolute, releaseCandidateFile);
+    await writeFile(contractPathAbsolute, JSON.stringify({ schemaVersion: '1', ...contract }));
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
@@ -155,12 +154,9 @@ describe('resolveContractRefToSnapshot', () => {
       argument: 'the contract argument',
       fallbackToEmitted: true,
     });
-    expect(result).toMatchObject({
-      ok: true,
-      value: { source: 'emitted', contractJson: contractJsonForHash(HASH_FLOAT) },
+    expect(result.ok ? result.value : result.failure).toMatchObject({
+      cause: { code: 'CONTRACT.FORMAT_VERSION_MISSING' },
     });
-    expect(result.ok && result.value.contractJson).not.toHaveProperty('schemaVersion');
-    expect(await readFile(contractPathAbsolute, 'utf-8')).toBe(releaseCandidateFile);
   });
 
   it('refuses a non-matching fallback with the exact "No contract file found" envelope', async () => {
@@ -186,6 +182,7 @@ describe('resolveContractRefToSnapshot', () => {
       expect(envelope.fix).toBe(
         'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
       );
+      expect(envelope.meta).toEqual({ input: 'floating', storageHash: HASH_OTHER });
     }
   });
 

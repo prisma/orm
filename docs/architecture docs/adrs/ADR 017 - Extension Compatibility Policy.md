@@ -32,7 +32,7 @@ A lane is any tool or library that produces executable Plans.
 
 ### Should
 
-- Populate `meta.refs` and `meta.projection` when available to strengthen guardrails
+- Populate `meta.refs` and `meta.projection` when available
 - Provide a stable Plan factory API for agents and CI use
 - Ship golden tests demonstrating byte-stable SQL for representative inputs
 
@@ -57,8 +57,6 @@ A runtime is any executor that accepts Plans and talks to a database.
 
 - Verify `meta.coreHash` against the active data contract signature before execution
 - Implement the Hook API v1 contract per ADR 014 and call registered plugins in order
-- Enforce lint levels and budget decisions consistently with core semantics:
-  - `error` blocks, `warn` logs and continues, `off` ignores
 - Treat Plans as immutable inputs and only return derived results
 - Compute and attach `planId` and `sqlFingerprint` per ADR 013 for telemetry
 - Respect canonicalization rules from ADR 010 when reading the data contract
@@ -86,7 +84,7 @@ To make adoption incremental, we define levels:
 
 ### Runtime levels
 - **L0 Runtime**: executes Plans and verifies coreHash
-- **L1 Runtime**: implements Hook API v1, lint levels, and budgets
+- **L1 Runtime**: implements Hook API v1
 - **L2 Runtime**: surfaces telemetry with `planId`, `sqlFingerprint`, and structured diagnostics
 
 We will certify third-party components at L0, L1, or L2.
@@ -125,7 +123,6 @@ We will certify third-party components at L0, L1, or L2.
 
 - Clear path for community lanes and runtimes to integrate without weakening safety
 - Easier to reason about support boundaries and debug cross-component issues
-- Enables PPg to run the same guardrails server-side on third-party Plans
 
 ### Trade-offs
 

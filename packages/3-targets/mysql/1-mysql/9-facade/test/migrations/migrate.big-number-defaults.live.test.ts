@@ -127,7 +127,7 @@ describe('a bare Decimal default on MySQL', { timeout: timeouts.databaseOperatio
           changedScaled: false,
           planAfterChange: [
             {
-              kind: 'unsupportedOperation',
+              kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
               summary:
                 "Changing a column's default is not yet supported by the migration planner (Price)",
             },

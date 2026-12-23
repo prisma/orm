@@ -1,8 +1,8 @@
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { EOL } from 'node:os';
 import type { PrismaConfig, PslParserOptions } from '@internal/config/config-types';
 import { expandContractInputs } from '@internal/config-loader';
 import { type FormatOptions, format } from '@internal/psl-parser/format';
+import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
@@ -13,22 +13,11 @@ export interface FormatOperationOptions {
   readonly config: PrismaConfig;
   /** Directory the command was invoked from. */
   readonly cwd: string;
-  readonly eol?: string;
 }
 
 export interface FormatOperationResult {
   readonly formatted: boolean;
   readonly paths: readonly string[];
-}
-
-export function resolveNewline(
-  formatterNewline: 'LF' | 'CRLF' | undefined,
-  eol: string,
-): 'LF' | 'CRLF' {
-  if (formatterNewline !== undefined) {
-    return formatterNewline;
-  }
-  return eol === '\r\n' ? 'CRLF' : 'LF';
 }
 
 async function formatOneFile(
@@ -98,7 +87,6 @@ async function pslFilesOf(inputPath: string): Promise<readonly string[]> {
 export async function executeFormat(
   options: FormatOperationOptions,
 ): Promise<Result<FormatOperationResult, CliStructuredError>> {
-  const eol = options.eol ?? EOL;
   const config = options.config;
 
   const source = config.contract?.source;
@@ -113,7 +101,7 @@ export async function executeFormat(
 
   const formatOptions: FormatOptions = {
     indent: config.formatter?.indent ?? 2,
-    newline: resolveNewline(config.formatter?.newline, eol),
+    ...ifDefined('newline', config.formatter?.newline),
   };
 
   const paths: string[] = [];

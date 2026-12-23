@@ -546,6 +546,50 @@ export const PSL_INDEX_EXPRESSION_REQUIRES_NAME: ContributedPslDiagnosticCode =
   'PSL_INDEX_EXPRESSION_REQUIRES_NAME';
 export const PSL_INDEX_NAME_XOR_MAP: ContributedPslDiagnosticCode = 'PSL_INDEX_NAME_XOR_MAP';
 
+const indexFieldElement = oneOf(
+  fieldRef(),
+  funcCall('sort', {
+    documentation:
+      'Selects an index field with an explicit sort direction, a nulls placement, or both.',
+    positional: [
+      {
+        key: 'field',
+        type: fieldRef(),
+        documentation: 'The model field to index.',
+      },
+      {
+        key: 'direction',
+        type: optional(
+          oneOf(
+            identifier('Asc', { documentation: 'Sort ascending.' }),
+            identifier('Desc', { documentation: 'Sort descending.' }),
+          ),
+        ),
+        documentation: 'The index order for this field: `Asc` or `Desc`.',
+      },
+    ],
+    named: {
+      nulls: {
+        type: optional(
+          oneOf(
+            identifier('First', { documentation: 'Store nulls before other values.' }),
+            identifier('Last', { documentation: 'Store nulls after other values.' }),
+          ),
+        ),
+        documentation: 'Where nulls sort in the index: `First` or `Last`.',
+      },
+    },
+  }),
+);
+
+export const PSL_INDEX_SORT_NEEDS_ORDER: ContributedPslDiagnosticCode =
+  'PSL_INDEX_SORT_NEEDS_ORDER';
+export const PSL_INDEX_DUPLICATE_FIELD: ContributedPslDiagnosticCode = 'PSL_INDEX_DUPLICATE_FIELD';
+
+export function indexFieldName(element: string | TypedFuncCall): string {
+  return typeof element === 'string' ? element : String(element.args['field']);
+}
+
 function indexModelSpec(ctx: AttributeSpecContext) {
   return modelAttribute('index', {
     documentation:
@@ -553,9 +597,9 @@ function indexModelSpec(ctx: AttributeSpecContext) {
     positional: [
       {
         key: 'fields',
-        type: optional(list(fieldRef(), { allowEmpty: false, unique: true })),
+        type: optional(list(indexFieldElement, { allowEmpty: false, unique: true })),
         documentation:
-          'The ordered list of distinct indexed fields. Mutually exclusive with `expression`.',
+          'The ordered list of distinct indexed fields, each a field or `sort(field, Asc|Desc, nulls: First|Last)`. Mutually exclusive with `expression`.',
       },
     ],
     named: {
@@ -604,6 +648,37 @@ function indexModelSpec(ctx: AttributeSpecContext) {
             PSL_INDEX_EXPRESSION_REQUIRES_NAME,
           ),
         );
+      }
+      const seenFields = new Set<string>();
+      const seenPlainFields = new Set<string>();
+      for (const element of value.fields ?? []) {
+        const name = indexFieldName(element);
+        if (
+          typeof element !== 'string' &&
+          element.args['direction'] === undefined &&
+          element.args['nulls'] === undefined
+        ) {
+          diagnostics.push(
+            leafDiagnostic(
+              ctx,
+              attributeNode,
+              `\`sort(${name})\` needs a direction or a \`nulls\` placement; write a plain \`${name}\` for an index column without ordering`,
+              PSL_INDEX_SORT_NEEDS_ORDER,
+            ),
+          );
+        }
+        if (seenFields.has(name) && !(typeof element === 'string' && seenPlainFields.has(name))) {
+          diagnostics.push(
+            leafDiagnostic(
+              ctx,
+              attributeNode,
+              `\`@@index\` lists field "${name}" more than once`,
+              PSL_INDEX_DUPLICATE_FIELD,
+            ),
+          );
+        }
+        seenFields.add(name);
+        if (typeof element === 'string') seenPlainFields.add(name);
       }
       if (value.name !== undefined && value.map !== undefined) {
         diagnostics.push(

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
     "audit_log_entries": {
       "model": "AuditLogEntries",
@@ -5309,7 +5309,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "created_at"
+                    {
+                      "direction": "desc",
+                      "name": "created_at"
+                    }
                   ],
                   "name": "flow_state_created_at_idx",
                   "unique": false
@@ -5615,7 +5618,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "created_at"
+                    {
+                      "direction": "desc",
+                      "name": "created_at"
+                    }
                   ],
                   "name": "mfa_challenge_created_at_idx",
                   "unique": false
@@ -6312,7 +6318,10 @@
                 {
                   "columns": [
                     "user_id",
-                    "granted_at"
+                    {
+                      "direction": "desc",
+                      "name": "granted_at"
+                    }
                   ],
                   "name": "oauth_consents_user_order_idx",
                   "unique": false
@@ -6569,7 +6578,10 @@
                 },
                 {
                   "columns": [
-                    "updated_at"
+                    {
+                      "direction": "desc",
+                      "name": "updated_at"
+                    }
                   ],
                   "name": "refresh_tokens_updated_at_idx",
                   "unique": false
@@ -6792,7 +6804,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "created_at"
+                    {
+                      "direction": "desc",
+                      "name": "created_at"
+                    }
                   ],
                   "name": "saml_relay_states_created_at_idx",
                   "unique": false
@@ -6981,7 +6996,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "not_after"
+                    {
+                      "direction": "desc",
+                      "name": "not_after"
+                    }
                   ],
                   "name": "sessions_not_after_idx",
                   "unique": false
@@ -8896,7 +8914,7 @@
         "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "383d29c9b42e5056a1fb9fa17b668289166dff3f83b66946b9414313bdef0b0a"
+    "storageHash": "1c7b317492154622dc40e9e14f184af13540ca8374ce4b1f339dedd43a64091a"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
@@ -8907,6 +8925,8 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
@@ -8918,10 +8938,11 @@
     "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
     "db.returning",
+    "db.rightJoin",
     "db.scalarList"
   ],
   "extensions": {},
-  "defaultControlPolicy": "external",
+  "defaultControlPolicy": "observed",
   "meta": {},
   "_generated": {
     "warning": "⚠️  GENERATED FILE - DO NOT EDIT",

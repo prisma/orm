@@ -37,9 +37,24 @@ const mariadbComponents = {
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
   configModule: '@prisma/orm-mariadb/config',
   requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
+  capabilityMixins: [
+    { name: 'mariadb10_11', keys: mysql8_4, description: 'MariaDB 10.11' },
+    { name: 'mariadbDriver', keys: mysqlDriver, description: 'The MariaDB driver' },
+  ],
 };
 
 describe('createMysqlDefineConfig', () => {
+  it('refuses components whose refusal would name a list they supply no mixin for', () => {
+    expect(() =>
+      createMysqlDefineConfig({
+        ...mariadbComponents,
+        capabilityMixins: mariadbComponents.capabilityMixins.slice(1),
+      }),
+    ).toThrow(
+      'The target "mariadb" names lists it supplies no mixin for, which its refusals would tell an author to include: mariadb10_11',
+    );
+  });
+
   it('builds the defineConfig of a target that extends MySQL from its components', () => {
     const config = createMysqlDefineConfig(mariadbComponents)({
       contract: {
@@ -114,7 +129,7 @@ describe('createMysqlDefineConfig', () => {
           code: 'CONFIG.VALIDATION_FAILED',
           message: `The config for target "mariadb" cannot read the contract "${contract}".`,
           why: 'A TypeScript contract must be a .ts file.',
-          fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file, a folder of them, or a glob.',
+          fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
           meta: { contract },
         }),
       );

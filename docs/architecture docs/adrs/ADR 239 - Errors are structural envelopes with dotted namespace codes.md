@@ -149,8 +149,6 @@ This ADR collapsed five parallel error systems — a numeric `PN-DOMAIN-NNNN` cl
 | `RUNTIME` | Query execution: codecs, transactions, prepare, streams, middleware wiring | `framework-components` + sql runtime |
 | `ORM` | ORM client API misuse | `sql-orm-client` + mongo orm |
 | `DRIVER` | Driver / adapter transport + error normalization | drivers + adapters |
-| `BUDGET` | Budget middleware | sql runtime middleware |
-| `LINT` | Lint middleware | sql runtime middleware |
 | `MIGRATION` | Migration authoring, tooling, planning, runner apply | `3-tooling/migration` + sql family/targets |
 
 **Extensions.** In-repo extensions are ordinary namespaces named by the extension, uppercased: `SUPABASE`, `POSTGIS`, `PGVECTOR`, … An extension maintained in its own repository, such as ParadeDB's, follows the convention for third-party extensions below. Core namespaces are reserved. Third-party extensions get a documented convention only — namespace = extension name uppercased — and the public code type is widened to the template-literal shape `` `${Uppercase<string>}.${string}` ``. Nothing polices third-party codes at runtime; they are outside the stability promise.
@@ -165,7 +163,7 @@ One module owns the shared shape. It exports:
 - `NextAction` and `Diagnostic` — the two shapes above.
 - `isStructuredError(e): e is StructuredError` — structural predicate. It checks the identifying fields only (the code shape and a message); it is identification, not schema validation, so it deliberately does not probe `nextActions` or the optional fields. Completeness is the serializing side's job: a boundary that emits or rehydrates an envelope normalizes a missing `nextActions` to `[]` before handing the value to typed consumers.
 - `structuredError(code, message, options?)` — the convenience factory. Brands a plain `Error` with the fields (via `Object.assign` + a non-enumerable `name`), returning `Error & StructuredError`. Usable as a throw target or a `Result` failure value.
-- `docsUrlFor(code)` — returns `` `${DOCS_BASE}/${code}` ``, where `DOCS_BASE` is `https://www.prisma.io/docs/orm/reference/error-reference` — one errors page, with the dotted code as the last path segment (e.g. `…/error-reference/CONTRACT.SIGNATURE_MISSING`), as the CLI engine writes the links it derives; the docs site redirects that address to the code's anchor on the page. A factory may override `docsUrl` for a code with its own page. `scripts/list-error-codes.mjs` enumerates every published code from source and has a `--verify <page>` mode the docs site uses to prove the reference page lists all of them.
+- `docsUrlFor(code)` — returns `` `${DOCS_BASE}#${code}` ``, where `DOCS_BASE` is `https://www.prisma.io/docs/orm/reference/error-reference` — one errors page, with the dotted code as the anchor of its entry (e.g. `…/error-reference#CONTRACT.SIGNATURE_MISSING`), which is the page's own address for the entry. The CLI engine derives a link for a diagnostic that carries none as `<DOCS_BASE>/<code>`, with the code as the last path segment; the docs site redirects that address to the same anchor. A factory may override `docsUrl` for a code with its own page. `scripts/list-error-codes.mjs` enumerates every published code from source and has a `--verify <page>` mode the docs site uses to prove the reference page lists all of them.
 
 `severity` defaults to `error`. `cause` carries the provenance chain — a driver's `sqlState`, the wrapped original error — and is what the driver-error mapping populates. Redaction is a policy, not a field: `meta` must be redaction-safe and secrets are excluded.
 
@@ -382,7 +380,7 @@ The `migration check` failure catalogue (`PN-MIG-CHECK-NNN`) converts to self-de
 - `RUNTIME.MISSING_MUTATION_DEFAULT_GENERATOR` and `RUNTIME.MUTATION_DEFAULT_GENERATOR_MISSING` (near-duplicates) → single `RUNTIME.MUTATION_DEFAULT_GENERATOR_MISSING`.
 - The migration runner's bare-word enum values `EXECUTION_FAILED`, `SCHEMA_VERIFY_FAILED`, `PRECHECK_FAILED`, `POSTCHECK_FAILED`, `POLICY_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `DESTINATION_CONTRACT_MISMATCH`, `SIGNATURE_ORIGIN_MISMATCH`, `CONCURRENT_CHANGE` → `MIGRATION.<VALUE>` on the `Result` failure (the failure already carries a summary and details; only the code string changes).
 - `PLAN.INVALID` / `PLAN.UNSUPPORTED` had no production callers and are deleted rather than migrated.
-- The remaining `MIGRATION.*` / `RUNTIME.*` / `PLAN.*` / `CONTRACT.*` / `LINT.*` / `BUDGET.*` codes already conform; no rename.
+- The remaining `MIGRATION.*` / `RUNTIME.*` / `PLAN.*` / `CONTRACT.*` codes already conform; no rename.
 
 ## Consequences
 
@@ -400,7 +398,7 @@ The `migration check` failure catalogue (`PN-MIG-CHECK-NNN`) converts to self-de
 
 - No global compile-time guarantee that every code is unique across namespaces — uniqueness is a convention checked by the crosswalk + review, not the type system. (A namespace's own union is enforced locally.)
 - The structural predicate accepts any object of the right shape, including a hand-rolled look-alike; this is the deliberate cost of prototype-independence.
-- `severity` is retained though nearly every error is `error`; the `warn`/`info` values earn their place on advisory lint, budget, and status surfaces, and on the user-abort envelope.
+- `severity` is retained though nearly every error is `error`; the `warn`/`info` values earn their place on advisory and status surfaces, and on the user-abort envelope.
 - Two settlement paths mean a command author has a judgement call to make at every return site. The rule ("was finding these problems the job?") is a sentence, not a type, and the only mechanical check is the runtime one: a severity-`error` diagnostic must come with a non-zero exit code.
 - `nextActions` is more work to write than a prose sentence — three fields instead of a clause. That cost is paid once per factory and recovered by every agent that would otherwise parse the prose.
 

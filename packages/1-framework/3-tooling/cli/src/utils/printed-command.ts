@@ -89,6 +89,14 @@ export function dbMigrateRerun(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? []);
 }
 
+/** The `db migrate` that moves the database to `ref`, or to the emitted contract when there is none. */
+export function dbMigrateTo(
+  invocation: CliInvocation | undefined,
+  ref: string | undefined,
+): string {
+  return cliCommand(invocation, 'db migrate', ref === undefined ? [] : ['--to', shellQuoted(ref)]);
+}
+
 /**
  * The `db migrate` that applies a migration planned after changing the contract source: it ends at
  * the new emitted contract, so it leaves out the user's `--to` and the `--permit-policy-change`
@@ -96,6 +104,11 @@ export function dbMigrateRerun(invocation: CliInvocation): string {
  */
 export function dbMigrateToEmitted(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db migrate', flagsToEmitted(invocation));
+}
+
+/** Like {@link dbMigrateToEmitted}, but to `ref`, so it runs the migrations that provide the invariants `ref` requires. */
+export function dbMigrateToRef(invocation: CliInvocation, ref: string): string {
+  return cliCommand(invocation, 'db migrate', ['--to', ref, ...flagsToEmitted(invocation)]);
 }
 
 /**
@@ -142,13 +155,17 @@ function statementsWithout(
  * `migration ref set` takes only a contract a migration on disk ends at. After `db migrate` or
  * `migration plan` the emitted contract is one, once planned; after `db update` it usually is not,
  * so there the advice says to add `--advance-ref` to the run instead (`refMovesBy`).
+ *
+ * `runs` is `several` when the advice gives a choice of runs, each to the emitted contract.
  */
 export function afterRunToEmitted(
   invocation: CliInvocation,
   stoppedRun: string,
   recordPolicies: string | undefined,
   refMovesBy: 'refSet' | 'advanceRef',
+  runs: 'one' | 'several' = 'one',
 ): readonly string[] {
+  const several = runs === 'several';
   const ref = invocation.targetRef;
   const named =
     ref === undefined
@@ -159,8 +176,9 @@ export function afterRunToEmitted(
   if (named === undefined) return [];
   const dryRun = invocation.dryRun === true;
   const goes = dryRun
-    ? `Without --dry-run, that run would go to the emitted contract, not to the one ${named} names`
-    : `That run goes to the emitted contract, not to the one ${named} names`;
+    ? `Without --dry-run, ${several ? 'each of these runs' : 'that run'} would go to the emitted contract, not to the one ${named} names`
+    : `${several ? 'Each of these runs goes' : 'That run goes'} to the emitted contract, not to the one ${named} names`;
+  const succeeds = several ? 'Once one succeeds' : 'Once it succeeds';
   if (ref === undefined) return [goes];
   const refSet = cliCommand(invocation, 'migration ref set', [
     shellQuoted(ref),
@@ -170,8 +188,8 @@ export function afterRunToEmitted(
     invocation.refToAdvance === ref
       ? [
           dryRun
-            ? `Once it succeeds, it would also move \`${ref}\` to the emitted contract`
-            : `Once it succeeds, it moves \`${ref}\` to the emitted contract`,
+            ? `${succeeds}, it would also move \`${ref}\` to the emitted contract`
+            : `${succeeds}, it moves \`${ref}\` to the emitted contract`,
         ]
       : [
           dryRun
@@ -185,8 +203,8 @@ export function afterRunToEmitted(
     recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
       ? [
           dryRun
-            ? `That run would record none of \`${ref}\`'s policies`
-            : `That run records none of \`${ref}\`'s policies`,
+            ? `${several ? 'These runs would' : 'That run would'} record none of \`${ref}\`'s policies`
+            : `${several ? 'These runs record' : 'That run records'} none of \`${ref}\`'s policies`,
           `Once \`${ref}\` names the emitted contract, run \`${recordPolicies}\` to record them`,
         ]
       : [];
@@ -403,11 +421,9 @@ export function printedWayToTarget(
     }
     case 'at-target-missing-invariants': {
       const { missingInvariants, newMigration } = migrations;
-      const finish = (migrationTs: string) =>
-        `add to ${migrationTs} ${transformsText(missingInvariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
       return {
         kind: 'none',
-        reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfMigrationText(invocation, target, newMigration, finish)}`,
+        reason: `The database is at ${target}, but its contract signature does not record data changes ${andList(missingInvariants)}, which ${target} requires. No migration from ${target} to itself provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
       };
     }
     case 'plan-needed': {
@@ -466,6 +482,11 @@ export function noSignatureText(
   );
 }
 
+/** The advice for a database with no signature as a choice of its own, a sentence that ends with a full stop. */
+export function adoptFirstAction(adoptFirst: string): NextAction {
+  return chooseAction(`${adoptFirst}.`);
+}
+
 /** Whether advice for a database with no signature applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
 export function onlyWhenEmpty(
   adoptFirst: string | undefined,
@@ -518,24 +539,79 @@ function applyUnappliedFirst(
 }
 
 /**
- * How to write a migration from `target`, the contract the database is at, to itself, then
- * `finish` it, given the words that name its migration.ts.
+ * A `--name` for a migration that provides `invariants`: the ids, with every character a migration's
+ * directory name drops replaced by `_`, so it needs no shell quoting.
  */
-function selfMigrationText(
+function dataMigrationName(invariants: readonly string[]): string {
+  const name = invariants
+    .join('_')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return name.length > 0 ? name : 'data_changes';
+}
+
+/** `"a"`, `"a" and "b"`, or `"a", "b" and "c"`. */
+function andList(invariants: readonly string[]): string {
+  const quoted = invariants.map((id) => JSON.stringify(id));
+  const last = quoted.pop();
+  return quoted.length === 0 ? (last ?? '') : `${quoted.join(', ')} and ${last}`;
+}
+
+/** The `dataTransform` operations a migration adds to provide `invariants`, one for each. */
+function dataTransformsText(invariants: readonly string[]): string {
+  return invariants.length === 1
+    ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
+    : `one \`dataTransform\` for each of ${andList(invariants)}, with that name as its \`invariantId\``;
+}
+
+/**
+ * The steps that write a migration from `target`, the contract the database is at or must reach, to
+ * itself that runs a `dataTransform` for each of `invariants`, then apply it with `apply`, one action
+ * per sentence. `reason` follows the first sentence. The last sentence has no full stop.
+ */
+export function selfDataMigrationText(
   invocation: CliInvocation | undefined,
-  target: string,
-  newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined,
-  finish: (migrationTs: string) => string,
+  migration: {
+    readonly target: string;
+    readonly invariants: readonly string[];
+    readonly newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined;
+    readonly apply: string;
+    readonly reason?: string;
+  },
 ): string {
+  const { target, invariants, newMigration, apply } = migration;
+  const lead = [
+    `Write a migration from ${target} to itself that provides ${andList(invariants)}.`,
+    ...(migration.reason === undefined ? [] : [migration.reason]),
+  ];
+  const finish = (migrationTs: string) => [
+    `In ${migrationTs}, add ${dataTransformsText(invariants)}.`,
+    `Run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`.`,
+    `Then run \`${apply}\``,
+  ];
   if (newMigration === undefined) {
-    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
+    return [
+      ...lead,
+      `\`migration new\` cannot start at ${target}, because no migration starts or ends there, so write this one by hand.`,
+      ...finish('its migration.ts'),
+    ].join(' ');
   }
-  const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from])}\``;
+  const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from, '--name', dataMigrationName(invariants)])}\``;
   if (!newMigration.emitFirst) {
-    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
+    return [...lead, `Run ${command}.`, ...finish('the new migration.ts')].join(' ');
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
+  return [
+    ...lead,
+    `\`migration new\` writes a migration that ends at the emitted contract, which is not ${target}, so make ${target} the emitted contract first.`,
+    `Change your contract source so it describes ${target}.`,
+    `Run ${emit}.`,
+    `Run ${command}.`,
+    'Change your contract source back.',
+    `Run ${emit} again, because \`db update\` and \`migration plan\` use the emitted contract.`,
+    ...finish('the new migration.ts'),
+  ].join(' ');
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {
@@ -553,16 +629,12 @@ function targetText(to: MigrationPlanTargetArgument): string {
   }
 }
 
-function quotedInvariants(invariants: readonly string[]): string {
+export function quotedInvariants(invariants: readonly string[]): string {
   return invariants.map((id) => JSON.stringify(id)).join(', ');
 }
 
-function invariantsText(invariants: readonly string[]): string {
-  return `${invariants.length === 1 ? 'the invariant' : 'the invariants'} ${quotedInvariants(invariants)}`;
-}
-
 /** The `dataTransform` operations that provide `invariants`: each carries one `invariantId`. */
-function transformsText(invariants: readonly string[]): string {
+export function transformsText(invariants: readonly string[]): string {
   return invariants.length === 1
     ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
     : `a \`dataTransform\` for each of the invariants ${quotedInvariants(invariants)}, with that invariant as its \`invariantId\``;

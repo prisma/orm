@@ -16,8 +16,7 @@ import {
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
-  prismaTablesMissingSummary,
-  prismaTablesMissingWhy,
+  prismaTablesMissingFailure,
   type RequiredColumn,
   removalsOfMigration,
   requiredColumnOf,
@@ -28,6 +27,8 @@ import {
   runnerFailure,
   runnerSuccess,
   unconvertedFieldOf,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import type {
   BlockingObject,
@@ -41,6 +42,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -73,7 +75,7 @@ import {
   tableDependentsOf,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
-import { qualifyTableName } from './planner-sql-checks';
+import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
@@ -88,6 +90,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
+import { schemaCreationRefusedWhy } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -206,7 +209,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       throw postgresError(
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
         `SqlMigrationRunner: options.space (${options.space}) does not match plan.spaceId (${options.plan.spaceId})`,
-        { meta: { space: options.space, planSpaceId: options.plan.spaceId } },
+        { meta: { spaceId: options.space, planSpaceId: options.plan.spaceId } },
       );
     }
     const space = options.plan.spaceId;
@@ -315,6 +318,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>
     >;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const driver = options.driver;
     const perSpaceOptions = options.perSpaceOptions;
@@ -326,7 +330,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     await this.beginTransaction(driver);
     let result: MigrationRunnerResult;
     try {
-      result = await this.executeSpaces(driver, perSpaceOptions, options.expectedDatabasePolicies);
+      result = await this.executeSpaces(
+        driver,
+        perSpaceOptions,
+        options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
+      );
     } catch (error) {
       await this.rollbackAfterFailure(driver);
       throw error;
@@ -356,6 +365,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlControlDriverInstance<string>,
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
     expectedDatabasePolicies: DatabasePolicies | undefined,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     ensureNoSpaceDeclaresReservedName(perSpaceOptions, POSTGRES_RESERVED_SCHEMAS);
     const capabilitiesCheck = await this.ensureDatabaseProvidesCapabilities(
@@ -384,7 +394,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       }
       perSpaceResults.push({ space, value: result.value });
     }
-    return ok({ perSpaceResults });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
+    return ok({ perSpaceResults, removedSignatures });
   }
 
   private async applyPlan(
@@ -476,13 +490,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     );
     const missing = found.rows.map((row) => row.table);
     if (missing.length === 0) return okVoid();
-    return runnerFailure(
-      'MIGRATION.PRISMA_TABLES_MISSING',
-      prismaTablesMissingSummary(missing.map(prismaTableLocation)),
-      {
-        why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-        meta: { signatureLocation: this.family.signatureLocation },
-      },
+    return notOk(
+      prismaTablesMissingFailure({
+        missing: missing.map(prismaTableLocation),
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
     );
   }
 
@@ -499,6 +512,18 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
         const failed = `Operation ${operation.id} failed during ${phase}: ${step.description}`;
+        const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+        const schema = operation.target.details?.schema;
+        if (notMoved !== undefined && schema !== undefined) {
+          const counted = await driver.query<{ rows: number }>(
+            `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+          );
+          return runnerFailure(
+            code,
+            variantRowsNotMovedSummary(notMoved, counted.rows[0]?.rows ?? 0, step.description),
+            { meta: { variantRowsNotMoved: notMoved } },
+          );
+        }
         const blockedSchema = schemaContentsOf(step);
         const objects =
           blockedSchema === undefined
@@ -675,17 +700,24 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return rowsWithoutValueFailure({
       failed: [{ operation, operationIndex: plan.operationIndex, required }],
       others: requiredColumnsOfMigration(plan.operations, plan.edges, plan.operationIndex),
+      schemaOf: ({ operation: marked }) => marked.target.details?.schema,
       count: async ({ operation: marked, required: column }) => {
         const schema = marked.target.details?.schema;
         if (schema === undefined) return 0;
-        const where =
-          column.reason !== 'newField' ? ` WHERE ${quoteIdentifier(column.column)} IS NULL` : '';
+        const conditions = [
+          ...(column.reason !== 'newField' || column.variants !== undefined
+            ? [`${quoteIdentifier(column.column)} IS NULL`]
+            : []),
+          ...(column.variants === undefined ? [] : [variantRowsCondition(column.variants)]),
+        ];
+        const where = conditions.length === 0 ? '' : ` WHERE ${conditions.join(' AND ')}`;
         const counted = await driver.query<{ rows: number }>(
           `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, column.table)}${where}`,
         );
         return counted.rows[0]?.rows ?? 0;
       },
       contract: plan.contract,
+      dataTransformTakesInvariant: true,
     });
   }
 
@@ -748,7 +780,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               ? dependentsSummary(details, operation.label, dependents)
               : `Operation ${operation.id} failed during execution: ${step.description}`,
             {
-              why: error.message,
+              why:
+                schemaCreationRefusedWhy({
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  message: error.message,
+                }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),
                 ...ifDefined('blockingObjects', dependents.length > 0 ? dependents : undefined),
@@ -930,7 +967,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: signature.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -942,7 +979,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: signature.profileHash,
+            signature: { storageHash: signature.storageHash, profileHash: signature.profileHash },
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -1019,7 +1056,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         {
           meta: {
             reason: 'storageHash',
-            space,
+            spaceId: space,
             expectedStorageHash: existingSignature.storageHash,
             foundStorageHash: found?.storageHash ?? null,
             destinationStorageHash: options.plan.destination.storageHash,

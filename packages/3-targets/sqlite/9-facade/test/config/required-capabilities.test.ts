@@ -1,8 +1,10 @@
-import type { PrismaConfig } from '@internal/config/config-types';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import type { ContractConfig, PrismaConfig } from '@internal/config/config-types';
 import { sqliteDriverCapabilities } from '@internal/driver-sqlite/capabilities';
+import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import { sqliteCapabilitiesByVersion } from '@internal/target-sqlite/server-version';
 import { SQLITE_NEWEST_VERSION } from '@internal/target-sqlite/server-version-range';
-import { resolve } from 'pathe';
+import { join, resolve } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
 import { defineContract } from '../../src/contract/define-contract';
@@ -13,6 +15,8 @@ import { sqlite3_38 } from '../../src/exports/contract-builder';
 import { createSqliteControlClient } from '../../src/exports/control';
 
 const schemaPath = resolve(import.meta.dirname, '../fixtures/contract.prisma');
+const scratchRoot = join(import.meta.dirname, '../..', '.vitest', 'scratch');
+await mkdir(scratchRoot, { recursive: true });
 const invalidArgument = (message: string) =>
   expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID', message });
 
@@ -55,7 +59,7 @@ describe('contract emit writes exactly the list the author states, sorted, leavi
 
 describe('defineContract refuses a contract that does not list its capabilities', () => {
   const fix =
-    "Write this in defineContract, with its import:\n\nrequiredCapabilities: [...sqlite3_38, ...sqliteDriver]\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';";
+    "Write this in defineContract, with its import:\n\nrequiredCapabilities: [...sqlite3_39, ...sqliteDriver]\n\nimport { sqlite3_39, sqliteDriver } from '@internal/sqlite/contract-builder';";
 
   it('with no list', () => {
     expect(() => defineContract({} as never)).toThrow(
@@ -91,39 +95,27 @@ describe('defineContract refuses a contract that does not list its capabilities'
 
 describe('the contract entry of the config', () => {
   const where = `beside the contract path '${schemaPath}' in the config`;
-  const fix =
-    "Write this beside the contract path '<path>' in the config, with its import:\n\nrequiredCapabilities: [...sqlite3_38, ...sqliteDriver]\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';".replace(
-      '<path>',
-      schemaPath,
-    );
+  const block = 'capabilities {\n  +sqlite3_39\n  +sqliteDriver\n}';
 
-  it('refuses a Prisma schema given by its path alone, and shows the entry to write', () => {
-    expect(() => defineConfig({ contract: './prisma/contract.prisma' } as never)).toThrow(
-      invalidArgument(
-        "A Prisma schema lists the capabilities it requires in the config. Replace contract: './prisma/contract.prisma' with:\n\ncontract: { path: './prisma/contract.prisma', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';",
-      ),
-    );
+  it('takes a Prisma schema given by its path alone, or by an entry with no list, since its schema can list them', () => {
+    expect(() => defineConfig({ contract: './prisma/contract.prisma' })).not.toThrow();
+    expect(() => defineConfig({ contract: { path: './prisma/contract.prisma' } })).not.toThrow();
   });
 
   it('refuses a contract that is neither a path nor an entry', () => {
     expect(() => defineConfig({ contract: undefined } as never)).toThrow(
       invalidArgument(
-        "The config names no contract. Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';",
+        `The config names no contract. Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or of a Prisma schema, such as contract: './prisma/contract.prisma', whose capabilities block lists the capabilities the contract requires:\n\n${block}`,
       ),
     );
   });
 
-  it('refuses a Prisma schema entry with no list or an empty one', () => {
-    expect(() => defineConfig({ contract: { path: schemaPath } } as never)).toThrow(
-      invalidArgument(
-        `State the capabilities your contract requires in requiredCapabilities ${where}. The list is missing. ${fix}`,
-      ),
-    );
+  it('refuses a Prisma schema entry with an empty list', () => {
     expect(() =>
       defineConfig({ contract: { path: schemaPath, requiredCapabilities: [] } }),
     ).toThrow(
       invalidArgument(
-        `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty. ${fix}`,
+        `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities ${where}, and add this to your schema:\n\n${block}`,
       ),
     );
   });
@@ -184,5 +176,79 @@ describe('the lists init writes and refusals show', () => {
         sqliteDriverCapabilities,
       ]);
     }
+  });
+});
+
+describe('a Prisma schema that lists its capabilities in a capabilities block', () => {
+  const withBlock = resolve(import.meta.dirname, '../fixtures/with-capabilities-block.prisma');
+
+  async function emittedProfile(source: ContractConfig['source']) {
+    const typesModule = defineConfig({ contract: withBlock }).contract?.typesModule;
+    if (typesModule === undefined) throw new Error('defineConfig set no contract');
+    const client = createSqliteControlClient();
+    try {
+      const result = await client.emit({
+        contractConfig: { source, output: 'contract.json', typesModule },
+      });
+      if (!result.ok) throw new Error(JSON.stringify(result.failure));
+      const { requiredCapabilities, profileHash } = JSON.parse(result.value.contractJson);
+      return { requiredCapabilities, profileHash };
+    } finally {
+      await client.close();
+    }
+  }
+
+  it('writes the list and profile hash of the TypeScript contract that spreads the same lists, in the usual and the normal form', async () => {
+    const lists = [...sqlite3_38, ...configExports.sqliteDriver];
+    const dir = await mkdtemp(join(scratchRoot, 'capabilities-block-'));
+    try {
+      const normalForm = join(dir, 'normal-form.prisma');
+      await writeFile(
+        normalForm,
+        `// use prisma-8\ncapabilities {\n${[...new Set(lists)].map((key) => `  ${key}`).join('\n')}\n}\n\nmodel User {\n  id Int @id\n}\n`,
+        'utf-8',
+      );
+      const typescript = await emittedProfile(
+        typescriptContract(defineContract({ requiredCapabilities: lists })).source,
+      );
+
+      expect({
+        usual: await emittedProfile(defineConfig({ contract: withBlock }).contract!.source),
+        normal: await emittedProfile(defineConfig({ contract: normalForm }).contract!.source),
+      }).toEqual({ usual: typescript, normal: typescript });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is refused when the config lists them too', async () => {
+    await expect(
+      emittedCapabilities(
+        defineConfig({ contract: { path: withBlock, requiredCapabilities: [...sqlite3_38] } }),
+      ),
+    ).rejects.toThrow('Your contract lists the capabilities it requires twice');
+  });
+
+  it('is refused when the contract is loaded, not when the config is, when neither the schema nor the config lists them', async () => {
+    const config = defineConfig({ contract: schemaPath });
+
+    await expect(emittedCapabilities(config)).rejects.toThrow(
+      JSON.stringify(
+        'State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\ncapabilities {\n  +sqlite3_39\n  +sqliteDriver\n}',
+      ).slice(1, -1),
+    );
+  });
+});
+
+describe('the mixins /config supplies', () => {
+  it('are the lists /config exports, under the same names and with the same keys', () => {
+    const lists = Object.entries(configExports).filter(
+      ([name, value]) =>
+        name !== 'capabilityMixins' &&
+        Array.isArray(value) &&
+        value.every((key: unknown) => typeof key === 'string'),
+    );
+
+    expect(configExports.capabilityMixins.map(({ name, keys }) => [name, keys])).toEqual(lists);
   });
 });

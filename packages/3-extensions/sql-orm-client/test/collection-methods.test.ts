@@ -6,13 +6,14 @@ import { field } from '@internal/sql-contract-ts/contract-builder';
 import type {
   CollectionMethodBody,
   CollectionMethodContribution,
+  CollectionMethodReceiver,
 } from '@internal/sql-relational-core/collection-methods';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
-import { collectionMethodTable } from '../src/collection-methods';
+import { collectionMethodTable, createCollectionMethods } from '../src/collection-methods';
 import { orm } from '../src/orm';
 import { compileSelect, compileSelectWithIncludes } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
@@ -68,6 +69,24 @@ describe('using', () => {
 
   it('serves a collection narrowed by variant from the base model table', () => {
     expect(Object.keys(notes.Note.variant('memo').using)).toEqual(['notes_search']);
+    expect(Object.keys(notes.Memo.using)).toEqual(['notes_search']);
+  });
+
+  it('serves a variant with its own table from both tables, each method on the table of its index', () => {
+    const articles = notes.Article.select('id');
+    expect(Object.keys(articles.using)).toEqual(['notes_search', 'articles_search']);
+    expect(Object.keys(notes.Note.variant('article').using)).toEqual([
+      'notes_search',
+      'articles_search',
+    ]);
+    const where = (state: CollectionState) =>
+      sqlOf(notesContract(), compileSelect(notesContract(), 'Note', state)).match(
+        /to_tsvector\('english', (?:coalesce\()?"(\w+)"/,
+      )?.[1];
+    expect({
+      own: where(articles.using.articles_search(q).state),
+      inherited: where(articles.using.notes_search(q).state),
+    }).toEqual({ own: 'articles', inherited: 'notes' });
   });
 
   it('is built once per collection, and again for each derived collection', () => {
@@ -349,5 +368,47 @@ describe('the ORM client', () => {
   it('accepts a context with no contributions', () => {
     const client = orm({ runtime, context: { ...context, collectionMethods: [] } });
     expect(Object.keys(client.public.User.using)).toEqual([]);
+  });
+});
+
+describe('a contributed method given undefined', () => {
+  it('a full-text search with an undefined query is refused through the collection, and nothing runs', () => {
+    const { plain, runtime } = createCollectionMethodsOrm();
+    const searchUsers = blindCast<
+      (query: unknown) => unknown,
+      'a JavaScript caller can pass undefined'
+    >(plain.User.using.users_search);
+
+    expect(() => searchUsers(undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call users_search on User: argument 0 is undefined',
+        meta: { model: 'User', method: 'users_search', argument: 0, problem: 'undefined-argument' },
+      }),
+    );
+    expect(runtime.executions).toHaveLength(0);
+  });
+
+  it('refuses an optional argument passed as undefined before the body runs, and passes one left out', () => {
+    const counts: number[] = [];
+    const receiver: CollectionMethodReceiver = { where: () => receiver, orderBy: () => receiver };
+    const body: CollectionMethodBody = (collection, ...args) => {
+      counts.push(args.length);
+      return collection;
+    };
+    const methods = blindCast<
+      Record<string, (...args: unknown[]) => unknown>,
+      'the test calls the method with the arguments a JavaScript caller can pass'
+    >(createCollectionMethods(receiver, { nearest: body }, 'Post'));
+
+    methods['nearest']?.([1, 2]);
+    expect(() => methods['nearest']?.([1, 2], undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { model: 'Post', method: 'nearest', argument: 1, problem: 'undefined-argument' },
+        fix: 'Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.nearest(value)), which matches more rows when there is no value.',
+      }),
+    );
+    expect(counts).toEqual([1]);
   });
 });

@@ -706,6 +706,65 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
       },
     ],
   },
+  "filteredCreateAndUpsert": {
+    "outcome": "answered",
+    "statements": [
+      {
+        "params": [
+          "a@example.com",
+          "ADMIN",
+        ],
+        "sql": "INSERT INTO \`User\` (\`email\`, \`role\`) VALUES (?1, ?2)",
+      },
+      {
+        "params": [
+          "ADMIN",
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`id\` = ?2)",
+      },
+      {
+        "params": [
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
+      },
+      {
+        "params": [
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+      },
+      {
+        "params": [
+          "ADMIN",
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
+      },
+      {
+        "params": [
+          "a@example.com",
+          "ADMIN",
+          "ADMIN",
+        ],
+        "sql": "INSERT INTO \`User\` (\`email\`, \`role\`) VALUES (?1, ?2) AS \`new\` ON DUPLICATE KEY UPDATE \`role\` = ?3",
+      },
+      {
+        "params": [
+          "ADMIN",
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
+      },
+      {
+        "params": [
+          "a@example.com",
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+      },
+    ],
+  },
   "updateAllDeleteAll": {
     "outcome": "answered",
     "statements": [

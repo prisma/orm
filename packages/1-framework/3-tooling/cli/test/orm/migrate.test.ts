@@ -179,7 +179,7 @@ function ormConfig(cwd: string, overrides: Record<string, unknown> = {}): Record
 function appliedSuccess(): Record<string, unknown> {
   return {
     migrationsApplied: 2,
-    signatureHash: C2,
+    signature: { storageHash: C2 },
     applied: [
       {
         spaceId: 'app',
@@ -277,7 +277,7 @@ describe('migrate', () => {
           code: 'MIGRATION.SNAPSHOT_UNRECORDED',
           severity: 'warn',
           summary: `Could not read the contract snapshot migrations/snapshots/${C1}/contract.json, where the migration app/20260101T0000_init ends`,
-          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
+          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
         }),
       ],
     });
@@ -336,7 +336,7 @@ describe('migrate', () => {
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
             summary:
-              'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+              'Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
             nextActions: [],
           },
         ],
@@ -371,7 +371,7 @@ describe('migrate', () => {
       const start = lines.findIndex((line) => line.includes('[MIGRATION.REF_NOT_ADVANCED_IN_CI]'));
       const end = lines.findIndex((line, index) => index > start && !line.startsWith('  '));
       expect(lines.slice(start, end)).toEqual([
-        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
       ]);
     });
 
@@ -406,7 +406,7 @@ describe('migrate', () => {
 
     it('keeps the code of the error that stopped the ref write', async () => {
       const cwd = await buildProject();
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signature: { storageHash: C1 } }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -415,7 +415,10 @@ describe('migrate', () => {
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
-            meta: { name: 'db', hash: C1, causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH' },
+            meta: {
+              ref: { name: 'db', hash: C1 },
+              causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH',
+            },
           },
         ],
       });
@@ -492,7 +495,7 @@ describe('migrate', () => {
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],
-            meta: { name: 'db', hash: C2, causeCode: 'EACCES' },
+            meta: { ref: { name: 'db', hash: C2 }, causeCode: 'EACCES' },
           },
         ],
       });
@@ -560,7 +563,7 @@ describe('migrate', () => {
     it('warns when the store has no snapshot for the hash the database ended at', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signature: { storageHash: C1 } }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -658,7 +661,9 @@ describe('migrate', () => {
       async function projectWithDbRef(): Promise<string> {
         const cwd = await buildProject();
         await writeRef(refsDirOf(cwd), 'db', { hash: C2, invariants: [] });
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(
+          ok({ ...appliedSuccess(), signature: { storageHash: EMPTY } }),
+        );
         return cwd;
       }
 
@@ -693,7 +698,9 @@ describe('migrate', () => {
 
       it('says nothing when there is no db ref', async () => {
         const cwd = await buildProject();
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(
+          ok({ ...appliedSuccess(), signature: { storageHash: EMPTY } }),
+        );
 
         const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', '@empty'], {
           cwd,
@@ -733,6 +740,7 @@ describe('migrate', () => {
           ok: false,
           error: {
             code: 'MIGRATION.REF_TARGET_EMPTY',
+            meta: { ref: { name: 'staging' } },
             nextActions: [{ command: 'prisma-test db migrate --to @empty --no-advance-ref' }],
           },
         });
@@ -1018,6 +1026,51 @@ describe('migrate', () => {
     });
   });
 
+  it("says in --json that the records Prisma keeps for itself were brought up to date before a failure that is not the runner's", async () => {
+    const cwd = await buildProject();
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'applied',
+      operationsExecuted: 1,
+    });
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.PATH_UNREACHABLE', meta: { prismaContractSpaceApplied: true } },
+    });
+  });
+
+  it('says nothing of the records Prisma keeps for itself in --json when it did not change them', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(JSON.stringify(run.envelope)).not.toContain('prismaContractSpaceApplied');
+  });
+
   it('maps an unreachable path to its migration code', async () => {
     const cwd = await buildProject();
     mocks.migrate.mockResolvedValue(
@@ -1085,7 +1138,7 @@ describe('migrate', () => {
           {
             kind: 'edit-file',
             label:
-              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`',
+              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
           },
         ],
         meta: {

@@ -3,9 +3,9 @@
  *
  * The SQLite twin of `variant-storage-moves.e2e.test.ts`, driven through a file database and the SQLite facade config. `Task` is stored in table `task` and discriminated by `type`; its variants `Bug` and `Epic` share `task`, each with a column of its own. Each journey runs once through `migration plan` and `db migrate`, and once through `db update`.
  *
- * A table is renamed only when everything stored in it moves. A variant that gains or loses a table of its own moves alone, so no rename is planned: that is a data migration, and the plan asks about the data it drops.
+ * A table is renamed only when everything stored in it moves. A variant that gains or loses a table of its own moves alone, so no rename is planned: that is a data migration, which the user writes by hand.
  *
- * - J1: `Bug` gains `@@map("bug")`, then loses it. Each time the plan asks about `Bug.severity`, and no row of `Task` or `Epic` moves.
+ * - J1: `Bug` gains `@@map("bug")` while bugs exist. The plan does not move their values, so it starts with a check that stops it before it changes anything, and `migration plan` prints a notice that says so. With the bugs deleted, `Bug` moves to its own table and back with no question, and no row of `Epic` moves.
  * - J2: `--rename Bug:Defect`, where `Defect` has a table of its own, is refused, since the rename would move the whole table `task`. The advice is followed: without the statement the plan asks about `Bug`, offering the same rename first, and `--delete Bug` deletes its rows and leaves every other row in place.
  * - J3: the same refusal, through `migration plan` only, followed by the hand-written migration its advice describes: `migration new`, a table `defect` filled from the rows of `Bug`, and the column `severity` dropped from `task`. Every row stays in `task`, and `defect` holds the values of `Bug`.
  */
@@ -13,15 +13,23 @@
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
-import { timeouts } from '../utils/journey-test-helpers';
+import {
+  type EngineCommandResult,
+  engineDiagnostics,
+  engineError,
+  runMigrate,
+  timeouts,
+} from '../utils/journey-test-helpers';
 import {
   COMMANDS,
   emit,
+  execute,
   expectSettled,
   migrateByHand,
   planAndApply,
   refusal,
   rows,
+  run,
   type StoredNameJourney,
   sqliteJourney,
   start,
@@ -54,6 +62,13 @@ const SHARED = taskContract({ name: 'Bug' });
 
 const SEED = `INSERT INTO "task" (id, type, severity, scope) VALUES (1, 'bug', 'high', NULL), (2, 'epic', NULL, 'big'), (3, 'bug', NULL, NULL)`;
 
+const CHECK = {
+  label: `Check that "task" holds no row whose "type" is 'bug'`,
+  operationClass: 'additive',
+};
+
+const MOVE_NOTICE = `Variant "Bug" moves from table "task" to a table of its own, "bug", and the migration does not move the values of its rows. It starts with a check that stops it before it changes anything while "task" holds a row whose "type" is 'bug'.`;
+
 const BUG_RENAME_REFUSED: Diagnostic = {
   code: 'MIGRATION.PLANNING_FAILED',
   severity: 'error',
@@ -69,7 +84,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
   meta: {
     conflicts: [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename table "task" to "defect": table "task" also stores models "Epic" and "Task"',
         why: 'A table rename moves every row of the table, and the rows of models "Epic" and "Task" do not move to table "defect". Moving the rows of one model out of a table it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "Bug" into table "defect" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
@@ -90,7 +105,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 async function task(journey: StoredNameJourney) {
@@ -102,98 +117,54 @@ withTempDir(({ createTempDir }) => {
     'Journey J1 (SQLite): a variant moves to a table of its own and back, with %s',
     (command) => {
       it(
-        'plans no rename, asks about the variant field each way, and moves no row of another model',
+        'stops at the check while bugs exist, and with none moves each way with no question',
         async () => {
           const journey = sqliteJourney(createTempDir, command);
           await start(journey, SHARED, SEED, 'J1.01');
           await emit(journey, taskContract({ name: 'Bug', table: 'bug' }), 'J1.02');
 
-          const asked = await refusal(journey, [], 'J1.03');
-          expect(asked, 'J1.03: the question names Bug.severity').toEqual({
-            code: 'CLI.CONSENT_REQUIRED',
-            severity: 'error',
-            why: 'Drop column "severity" from "task" would lose the values of field "Bug.severity".',
-            nextActions: [
-              {
-                kind: 'user-choice',
-                label: 'Run the command again with --delete Bug.severity',
-              },
-            ],
-            meta: {
-              subject: 'Bug.severity',
-              verbs: ['delete'],
-              unanswered: [
-                {
-                  subject: 'Bug.severity',
-                  verbs: ['delete'],
-                },
-              ],
-            },
-            docsUrl:
-              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
-          });
-          const away = await planAndApply(journey, ['--delete', 'Bug.severity'], 'J1.04');
-          expect(away, 'J1.04: no rename').toEqual([
-            {
-              label: 'Create table bug',
-              operationClass: 'additive',
-            },
-            {
-              label: 'Drop column "severity" from "task"',
-              operationClass: 'destructive',
-            },
-          ]);
-          expect(await tableNames(journey), 'J1.05: the variant table is new').toEqual([
+          let stopped: EngineCommandResult;
+          if (command === 'migration plan') {
+            const planned = await run(journey, []);
+            expect(planned.exitCode, `J1.03: migration plan: ${planned.stderr}`).toBe(0);
+            expect(
+              engineDiagnostics(planned).map(({ code, summary }) => ({ code, summary })),
+              'J1.03: migration plan prints the notice',
+            ).toContainEqual({ code: 'MIGRATION.VARIANT_ROWS_NOT_MOVED', summary: MOVE_NOTICE });
+            stopped = await runMigrate(journey, ['--json']);
+          } else {
+            stopped = await run(journey, []);
+          }
+          expect(stopped.exitCode, 'J1.04: the apply stops').not.toBe(0);
+          expect(engineError(stopped)?.code, 'J1.04').toBe('MIGRATION.PRECHECK_FAILED');
+          expect(engineError(stopped)?.summary, 'J1.04: the check counts the bugs').toMatch(
+            /^"task" holds 2 rows whose "type" is 'bug'\. Variant "Bug" moves from table "task" to a table of its own, "bug"/,
+          );
+          expect(await tableNames(journey), 'J1.04: nothing changed').toEqual(['task']);
+          expect(await task(journey), 'J1.04: nothing changed').toHaveLength(3);
+
+          await execute(journey, `DELETE FROM "task" WHERE type = 'bug'`);
+          if (command === 'migration plan') {
+            const migrate = await runMigrate(journey);
+            expect(migrate.exitCode, `J1.05: migrate: ${migrate.stderr}`).toBe(0);
+          } else {
+            const away = await planAndApply(journey, [], 'J1.05');
+            expect(away[0], 'J1.05: the plan starts with the check').toEqual(CHECK);
+          }
+          expect(await tableNames(journey), 'J1.06: the variant table is new').toEqual([
             'bug',
             'task',
           ]);
-          expect(await task(journey), 'J1.05: every row stays in task').toEqual([
-            { id: 1, type: 'bug', scope: null },
+          expect(await task(journey), 'J1.06: the epic stays in task').toEqual([
             { id: 2, type: 'epic', scope: 'big' },
-            { id: 3, type: 'bug', scope: null },
           ]);
 
-          await emit(journey, SHARED, 'J1.06');
-          const askedBack = await refusal(journey, [], 'J1.07');
-          expect(askedBack, 'J1.07: the question names Bug').toEqual({
-            code: 'CLI.CONSENT_REQUIRED',
-            severity: 'error',
-            why: 'Drop table "bug" would lose the data of model "Bug".',
-            nextActions: [
-              {
-                kind: 'user-choice',
-                label: 'Run the command again with --delete Bug',
-              },
-            ],
-            meta: {
-              subject: 'Bug',
-              verbs: ['delete'],
-              unanswered: [
-                {
-                  subject: 'Bug',
-                  verbs: ['delete'],
-                },
-              ],
-            },
-            docsUrl:
-              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
-          });
-          const back = await planAndApply(journey, ['--delete', 'Bug'], 'J1.08');
-          expect(back, 'J1.08: no rename').toEqual([
-            {
-              label: 'Add column severity on task',
-              operationClass: 'additive',
-            },
-            {
-              label: 'Drop table "bug"',
-              operationClass: 'destructive',
-            },
-          ]);
+          await emit(journey, SHARED, 'J1.07');
+          const back = await planAndApply(journey, [], 'J1.08');
+          expect(back[0], 'J1.08: the plan starts with the check').toEqual(CHECK);
           expect(await tableNames(journey), 'J1.09: the variant table is gone').toEqual(['task']);
-          expect(await task(journey), 'J1.09: every row stays in task').toEqual([
-            { id: 1, type: 'bug', scope: null, severity: null },
+          expect(await task(journey), 'J1.09: the epic stays in task').toEqual([
             { id: 2, type: 'epic', scope: 'big', severity: null },
-            { id: 3, type: 'bug', scope: null, severity: null },
           ]);
           await expectSettled(journey, 'J1.10');
         },

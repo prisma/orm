@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import {
   type Diagnostic,
   isStructuredError,
@@ -85,14 +86,14 @@ export function errorSignatureRowCorrupt(options: {
     {
       why: options.why,
       fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,
-      meta: { space: options.space },
+      meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
   );
 }
 
 /**
- * The database records policies that cannot be read. Deleting them would leave the database with the default policies, so the advice keeps them.
+ * The database records policies that are not valid. Deleting them would leave the database with the default policies, so the advice keeps them.
  */
 export function errorDatabasePoliciesCorrupt(options: {
   readonly why: string;
@@ -101,7 +102,7 @@ export function errorDatabasePoliciesCorrupt(options: {
   const advice = `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}.`;
   return new CliStructuredError(
     'CONTRACT.DATABASE_POLICIES_CORRUPT',
-    "The database's policies cannot be read",
+    "The database's policies are not valid",
     {
       why: options.why,
       fix: `${advice} Do not delete them: the database would then read as having the default policies.`,
@@ -154,10 +155,57 @@ export function errorSignatureReadFailed(options: {
       fix:
         options.fix ??
         `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
-      meta: { space: options.space },
+      meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
   );
+}
+
+/**
+ * The ledger of applied migrations could not be read: the role may not read where it is recorded, or the read failed. `space` is undefined for a read of every space's ledger.
+ */
+export function errorLedgerReadFailed(options: {
+  readonly why: string;
+  readonly space: string | undefined;
+  readonly ledgerLocation: string;
+  /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
+  readonly fix?: string;
+  readonly cause?: unknown;
+}): CliStructuredError {
+  const where =
+    options.space === undefined
+      ? options.ledgerLocation
+      : `${options.ledgerLocation} for space "${options.space}"`;
+  return new CliStructuredError(
+    'CONTRACT.LEDGER_READ_FAILED',
+    'Could not read the ledger of applied migrations',
+    {
+      why: options.why,
+      fix:
+        options.fix ??
+        `Could not read the ledger at ${where}. Verify read permissions, connectivity, and locks, then retry.`,
+      meta: { ...ifDefined('spaceId', options.space) },
+      ...ifDefined('cause', options.cause),
+    },
+  );
+}
+
+export async function withLedgerReadErrorHandling<T>(
+  operation: () => Promise<T>,
+  context: { readonly space: string | undefined; readonly ledgerLocation: string },
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (err) {
+    if (CliStructuredError.is(err) || isDriverError(err) || isInvariantError(err)) {
+      throw err;
+    }
+    throw errorLedgerReadFailed({
+      why: err instanceof Error ? err.message : String(err),
+      ...context,
+      cause: err,
+    });
+  }
 }
 
 function isDriverError(err: unknown): boolean {

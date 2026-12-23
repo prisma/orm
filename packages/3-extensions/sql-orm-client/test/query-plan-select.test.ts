@@ -822,16 +822,14 @@ describe('M:N include correlated subquery', () => {
     ]);
 
     expect(plan.ast).toEqual(
-      SelectAst.from(TableSource.named('users', undefined, 'public'))
-        .withProjection([
-          proj('address', 'users', 'address'),
-          proj('email', 'users', 'email'),
-          proj('id', 'users', 'id'),
-          proj('invited_by_id', 'users', 'invited_by_id'),
-          proj('name', 'users', 'name'),
-          ProjectionItem.of('tags', SubqueryExpr.of(tagsAggregate)),
-        ])
-        .withSelectAllIntent({ table: 'users' }),
+      SelectAst.from(TableSource.named('users', undefined, 'public')).withProjection([
+        proj('address', 'users', 'address'),
+        proj('email', 'users', 'email'),
+        proj('id', 'users', 'id'),
+        proj('invited_by_id', 'users', 'invited_by_id'),
+        proj('name', 'users', 'name'),
+        ProjectionItem.of('tags', SubqueryExpr.of(tagsAggregate)),
+      ]),
     );
   });
 
@@ -912,14 +910,12 @@ describe('M:N include correlated subquery', () => {
     ]);
 
     expect(plan.ast).toEqual(
-      SelectAst.from(TableSource.named('projects', undefined, 'public'))
-        .withProjection([
-          proj('id', 'projects', 'id'),
-          proj('name', 'projects', 'name'),
-          proj('tenant_id', 'projects', 'tenant_id'),
-          ProjectionItem.of('related', SubqueryExpr.of(relatedAggregate)),
-        ])
-        .withSelectAllIntent({ table: 'projects' }),
+      SelectAst.from(TableSource.named('projects', undefined, 'public')).withProjection([
+        proj('id', 'projects', 'id'),
+        proj('name', 'projects', 'name'),
+        proj('tenant_id', 'projects', 'tenant_id'),
+        ProjectionItem.of('related', SubqueryExpr.of(relatedAggregate)),
+      ]),
     );
   });
 
@@ -1119,14 +1115,12 @@ describe('M:N include correlated subquery', () => {
     ]);
 
     expect(plan.ast).toEqual(
-      SelectAst.from(TableSource.named('projects', undefined, 'public'))
-        .withProjection([
-          proj('id', 'projects', 'id'),
-          proj('name', 'projects', 'name'),
-          proj('tenant_id', 'projects', 'tenant_id'),
-          ProjectionItem.of('related', SubqueryExpr.of(aggregate)),
-        ])
-        .withSelectAllIntent({ table: 'projects' }),
+      SelectAst.from(TableSource.named('projects', undefined, 'public')).withProjection([
+        proj('id', 'projects', 'id'),
+        proj('name', 'projects', 'name'),
+        proj('tenant_id', 'projects', 'tenant_id'),
+        ProjectionItem.of('related', SubqueryExpr.of(aggregate)),
+      ]),
     );
   });
 });
@@ -1207,13 +1201,12 @@ describe('compileSelect MTI JOINs', () => {
     const selectedMtiPlan = compileSelect(
       contract,
       'Task',
-      tableState(contract, 'tasks', { selectedFields: ['id', 'priority'] }),
+      tableState(contract, 'tasks', { selectedFields: ['id', 'features__priority'] }),
     );
 
     expect(implicitPlan.ast).toEqual(
       SelectAst.from(TableSource.named('tasks', undefined, 'public'))
         .withProjection([...tasksBaseProjection, ...featuresMtiProjection])
-        .withSelectAllIntent({ table: 'tasks' })
         .withJoins([
           JoinAst.left(TableSource.named('features', undefined, 'public'), featuresJoinOn),
         ]),
@@ -1262,7 +1255,6 @@ describe('compileSelect MTI JOINs', () => {
     expect(plan.ast).toEqual(
       SelectAst.from(TableSource.named('tasks', undefined, 'public'))
         .withProjection([...tasksBaseProjection, ...featuresMtiProjection])
-        .withSelectAllIntent({ table: 'tasks' })
         .withJoins([
           JoinAst.inner(TableSource.named('features', undefined, 'public'), featuresJoinOn),
         ]),
@@ -1285,9 +1277,9 @@ describe('compileSelect MTI JOINs', () => {
     const plan = compileSelect(contract, 'Task', state);
 
     expect(plan.ast).toEqual(
-      SelectAst.from(TableSource.named('tasks', undefined, 'public'))
-        .withProjection(tasksBaseProjection)
-        .withSelectAllIntent({ table: 'tasks' }),
+      SelectAst.from(TableSource.named('tasks', undefined, 'public')).withProjection(
+        tasksBaseProjection,
+      ),
     );
   });
 
@@ -1295,11 +1287,9 @@ describe('compileSelect MTI JOINs', () => {
     const plan = compileSelect(baseContract, 'User', emptyTableState(baseContract, 'users'));
 
     expect(plan.ast).toEqual(
-      SelectAst.from(TableSource.named('users', undefined, 'public'))
-        .withProjection(
-          projectionFor(baseContract, 'users', ['address', 'email', 'id', 'invited_by_id', 'name']),
-        )
-        .withSelectAllIntent({ table: 'users' }),
+      SelectAst.from(TableSource.named('users', undefined, 'public')).withProjection(
+        projectionFor(baseContract, 'users', ['address', 'email', 'id', 'invited_by_id', 'name']),
+      ),
     );
   });
 });
@@ -1359,7 +1349,7 @@ describe('compileSelectWithIncludes polymorphic targets', () => {
     const selectedMtiState = stateWithInclude(
       contract,
       'Project',
-      includeFor(contract, 'Project', 'tasks', { selectedFields: ['id', 'priority'] }),
+      includeFor(contract, 'Project', 'tasks', { selectedFields: ['id', 'features__priority'] }),
     );
 
     const implicitPlan = compileSelectWithIncludes(

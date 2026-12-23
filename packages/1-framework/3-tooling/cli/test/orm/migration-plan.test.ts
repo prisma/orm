@@ -28,6 +28,7 @@ import {
   contractJson,
   createOfflineProject,
   DESTRUCTIVE_OP,
+  dataOp,
   type FakePlannerScript,
   OFFLINE_COMMANDS,
   OFFLINE_MIGRATION_MODULE,
@@ -359,6 +360,18 @@ describe('migration plan', () => {
     });
   });
 
+  it('stops with an internal error when the auto-baseline leg refuses with a kind that is not a code', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_FROM });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+    const run = await harness(project, {
+      script: { conflicts: [{ kind: 'typeMismatch', summary: 'cannot narrow this column' }] },
+    }).run(['migration', 'plan', '--name', 'delta', '--json'], { cwd: project.dir });
+
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
+  });
+
   it('dates the auto-baseline before now and the delta at now', async () => {
     const now = new Date('2026-10-05T11:00:30.000Z');
     vi.useFakeTimers({ now, toFake: ['Date'] });
@@ -422,11 +435,90 @@ describe('migration plan', () => {
     expect(run.presented?.data).not.toHaveProperty('warnings');
   });
 
+  it.each([
+    ['before', '20260101T0001_data_only', '20260102T0000_second'],
+    ['after', '20260103T0000_data_only', '20260102T0000_second'],
+  ])(
+    'does not warn about a data-only migration at the default origin created %s the migration that reaches it',
+    async (_when, dataOnlyDir, reachingDir) => {
+      const HASH_START = `abba${'5'.repeat(60)}`;
+      const project = await createOfflineProject({ storageHash: HASH_TO });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260101T0000_initial',
+        from: null,
+        to: HASH_START,
+      });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: reachingDir,
+        from: HASH_START,
+        to: HASH_FROM,
+      });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: dataOnlyDir,
+        from: HASH_FROM,
+        to: HASH_FROM,
+        ops: [dataOp('backfill')],
+      });
+      await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_FROM });
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+      const run = await harness(project).run(['migration', 'plan', '--name', 'next', '--json'], {
+        cwd: project.dir,
+      });
+
+      expect({ exitCode: run.exitCode, diagnostics: run.envelope?.diagnostics }).toEqual({
+        exitCode: 0,
+        diagnostics: [],
+      });
+    },
+  );
+
+  it('warns about a real fork at the default origin, naming only where it leads, beside a data-only migration', async () => {
+    const HASH_MID = `abba${'4'.repeat(60)}`;
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260101T0000_initial',
+      from: null,
+      to: HASH_FROM,
+    });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_data_only',
+      from: HASH_FROM,
+      to: HASH_FROM,
+      ops: [dataOp('backfill')],
+    });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260103T0000_second',
+      from: HASH_FROM,
+      to: HASH_MID,
+    });
+    await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_FROM });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+    const run = await harness(project).run(['migration', 'plan', '--name', 'next', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect((run.envelope?.diagnostics ?? []).map(({ code, meta }) => ({ code, meta }))).toEqual([
+      {
+        code: 'MIGRATION.PLAN_ORIGIN_FORKS',
+        meta: { ref: { name: 'db', hash: HASH_FROM }, outgoingTo: [HASH_MID] },
+      },
+    ]);
+  });
+
   it('reports each planner warning with its why as a warn diagnostic, with its data in meta', async () => {
     const project = await plannableProject();
     const jsonProject = await plannableProject();
     const warning = {
-      kind: 'documentsNotRewritten',
+      kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
       summary: 'Field "User.status" gains enum "Status"',
       why: 'Write a dataTransform before the validator change.',
     };
@@ -447,12 +539,12 @@ describe('migration plan', () => {
       exitCode: 0,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
           severity: 'warn',
           summary: 'Field "User.status" gains enum "Status"',
           why: 'Write a dataTransform before the validator change.',
           nextActions: [],
-          meta: { kind: 'documentsNotRewritten' },
+          meta: {},
         },
       ],
     });
@@ -1324,7 +1416,11 @@ describe('migration plan', () => {
     const project = await plannableProject();
 
     const run = await harness(project, {
-      script: { conflicts: [{ kind: 'unsupportedChange', summary: 'cannot narrow this column' }] },
+      script: {
+        conflicts: [
+          { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'cannot narrow this column' },
+        ],
+      },
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);

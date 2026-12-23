@@ -1,6 +1,7 @@
 import { field, type } from '@prisma/orm-postgres/contract-builder';
-import type { ExecutionContext, Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
 import {
+  all,
   type CodecField,
   type CodecListField,
   Collection,
@@ -8,6 +9,7 @@ import {
   fragmentMember,
   type ModelAccessor,
   type ModelCallbackTools,
+  optionalFilters,
   orderByField,
   orm,
 } from '@prisma/orm-postgres/orm-client';
@@ -24,7 +26,7 @@ type Labels = CodecListField<Contract, 'pg/text@1'>;
 export const labelledAs = (labels: readonly string[]) => (row: { labels: Labels }) =>
   row.labels.eq(labels);
 
-declare const runtime: Runtime;
+declare const runtime: ClientRuntime;
 declare const context: ExecutionContext<Contract>;
 
 const client = orm({ runtime, context });
@@ -37,6 +39,8 @@ export const titleSummary = client.public.Post.fragment((posts) =>
 export const firstPage = fragment({ title: field.column(type.String()) }, (rows) =>
   rows.limit(10).offset(0),
 );
+
+export const titledIfSet = (title: string | undefined) => optionalFilters({ title });
 
 export const unexpiredPosts = (now: Temporal.Instant) => client.public.Post.with(unexpired(now));
 
@@ -97,6 +101,18 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
 
   filtered() {
     return this.where({ title: 'x' });
+  }
+
+  maybeTitled(title?: string) {
+    return this.with((posts) => title && posts.where({ title }));
+  }
+
+  optionallyTitled(title?: string) {
+    return this.with(optionalFilters({ title }));
+  }
+
+  everyPost() {
+    return this.where(all());
   }
 
   ordered() {
@@ -297,6 +313,8 @@ export class SubLibrary extends PostLibrary {
 }
 
 export const posts = orm({ runtime, context, collections: { Post: PostLibrary } }).public.Post;
+export const optionalChain = (title?: string) =>
+  posts.with((rows) => title && rows.where({ title }));
 export const filteredChain = posts.filtered().ordered().withUser();
 export const plainChain = orm({ runtime, context }).public.Post.where({ title: 'x' });
 export const uniqueChain = posts.byId('p1').filtered();

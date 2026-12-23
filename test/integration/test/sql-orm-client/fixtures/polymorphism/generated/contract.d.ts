@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a'>;
+  StorageHashBase<'7483bd0acc7280f37247fd158d8f358a9cce72cc9e4daf83474e4ff413e640ff'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
+  ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -430,9 +430,11 @@ export namespace Models {
   export type public_Person = {
     id: FieldOutputTypes['public']['Person']['id'];
     name: FieldOutputTypes['public']['Person']['name'];
+    bugs: public_Bug[];
+    features: public_Feature[];
     pinnedTask: public_AnyTask | null;
     tasks: public_AnyTask[];
-    readonly [RelationKeys]?: 'pinnedTask' | 'tasks';
+    readonly [RelationKeys]?: 'bugs' | 'features' | 'pinnedTask' | 'tasks';
   };
   export type public_Project = {
     id: FieldOutputTypes['public']['Project']['id'];
@@ -1307,6 +1309,25 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly bugs: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Bug' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['assigneeId'];
+                };
+              };
+              readonly features: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Feature';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['assigneeId'];
+                };
+              };
               readonly pinnedTask: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
                 readonly cardinality: '1:1';
@@ -1683,6 +1704,8 @@ type ContractBase = Omit<
     | 'db.forNoKeyUpdate'
     | 'db.forShare'
     | 'db.forUpdate'
+    | 'db.fullJoin'
+    | 'db.indexNullsOrder'
     | 'db.insertOnConflictSkip'
     | 'db.insertOnConflictTarget'
     | 'db.insertOnConflictWithoutTarget'
@@ -1694,6 +1717,7 @@ type ContractBase = Omit<
     | 'db.lockSkipLocked'
     | 'db.outerReferencesInDerivedTables'
     | 'db.returning'
+    | 'db.rightJoin'
     | 'db.scalarList'
   )[];
   readonly extensions: {};

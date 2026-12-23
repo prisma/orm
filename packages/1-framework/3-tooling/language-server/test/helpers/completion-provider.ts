@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type {
   AuthoringEntityTypeNamespace,
   AuthoringPslBlockDescriptorNamespace,
@@ -279,6 +280,7 @@ export function completeWithSource(input: {
   readonly clientSupportsTriggerParameterHintsCommand?: boolean;
   readonly scalarTypes?: readonly string[];
   readonly generatorFunctions?: GeneratorFunctionRegistry;
+  readonly capabilityMixins?: readonly CapabilityMixin[];
 }) {
   const cursorOffset = input.markedSource.indexOf('|');
   expect(cursorOffset).toBeGreaterThanOrEqual(0);

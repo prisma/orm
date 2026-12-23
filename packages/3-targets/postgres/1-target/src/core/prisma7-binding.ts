@@ -15,6 +15,7 @@ import {
 } from './data-types';
 import { defaultForeignKeyName, defaultPrimaryKeyName } from './default-constraint-names';
 import { postgresTargetDescriptorMeta } from './descriptor-meta';
+import { postgresIndexTypes } from './index-types';
 import { postgresCreateNamespace } from './postgres-schema';
 import { postgresYearText } from './postgres-year-text';
 import { prisma7TemporalStored, prisma7TemporalTagBody } from './prisma7-temporal-defaults';
@@ -32,6 +33,10 @@ const DATE_TIME_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 const ENTRIES = postgresDataTypeEntries();
+
+const orderedIndexTypes: readonly string[] = postgresIndexTypes.entries
+  .filter((entry) => entry.ordered === true)
+  .map((entry) => entry.type);
 
 /** The tag the authoring entry of `dataType` writes its values with. */
 function tagOf(dataType: string): string | undefined {
@@ -122,6 +127,7 @@ export const prisma7PostgresBinding = {
     SpGist: 'spgist',
     Brin: 'brin',
   },
+  orderedIndexTypes,
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

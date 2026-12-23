@@ -4,7 +4,7 @@ import {
   assertInsertConflictSkipCapability,
   resolveInsertConflictColumns,
   resolvePolymorphismInfo,
-  resolveUniqueKeyColumnSets,
+  resolveSkipConflictColumnSets,
 } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import { storageTableForContract } from '../storage-resolution';
@@ -27,10 +27,7 @@ export function conflictKeysOf(
     const primaryKey = table.primaryKey?.columns;
     return primaryKey === undefined || primaryKey.length === 0 ? [] : [primaryKey];
   }
-  const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined ? [index.columns] : [],
-  );
-  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
+  return resolveSkipConflictColumnSets(contract, namespaceId, tableName);
 }
 
 export function rowThatCannotConflict(
@@ -59,11 +56,13 @@ export interface ConflictCall {
 
 export interface ConflictOption {
   readonly onConflict: unknown;
-  readonly conflictOn?: readonly string[] | undefined;
+  readonly conflictOn?: unknown;
 }
 
 export interface VariantInOwnTable {
+  /** The variant's discriminator value. */
   readonly variant: string;
+  readonly variantModel: string;
   readonly model: string;
 }
 
@@ -82,7 +81,9 @@ export function variantInOwnTableOf(
     variantValue === undefined
       ? undefined
       : resolvePolymorphismInfo(contract, namespaceId, modelName)?.variants.get(variantValue);
-  return variant?.strategy === 'mti' ? { variant: variant.modelName, model: modelName } : undefined;
+  return variant?.strategy === 'mti'
+    ? { variant: variant.value, variantModel: variant.modelName, model: modelName }
+    : undefined;
 }
 
 export function resolveConflict(
@@ -104,18 +105,32 @@ export function resolveConflict(
   if (variantInOwnTable !== undefined) {
     throw ormError(
       'ORM.OPERATION_UNSUPPORTED',
-      `The onConflict option is not supported on variant "${variantInOwnTable.variant}" of model "${variantInOwnTable.model}" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.`,
-      { meta: { ...call.meta, variant: variantInOwnTable.variant, reason: 'mti-variant' } },
+      `The onConflict option is not supported on variant "${variantInOwnTable.variantModel}" of model "${variantInOwnTable.model}" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.`,
+      {
+        meta: {
+          ...call.meta,
+          variant: variantInOwnTable.variant,
+          variantModel: variantInOwnTable.variantModel,
+          reason: 'mti-variant',
+        },
+      },
     );
   }
-  const fields = conflictOn ?? [];
+  const columns =
+    conflictOn === undefined
+      ? []
+      : resolveInsertConflictColumns(
+          contract,
+          namespaceId,
+          call.modelName,
+          call.action,
+          conflictOn,
+          action,
+        );
   if (action === 'skip') {
-    assertInsertConflictSkipCapability(contract, call.action, fields.length > 0);
+    assertInsertConflictSkipCapability(contract, call.action, conflictOn !== undefined);
   }
-  return {
-    onConflict: action,
-    columns: resolveInsertConflictColumns(contract, namespaceId, call.modelName, fields),
-  };
+  return { onConflict: action, columns };
 }
 
 export function requireRowsThatCanConflict(
@@ -131,7 +146,7 @@ export function requireRowsThatCanConflict(
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       onConflict === 'skip'
-        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index over columns, so onConflict "skip" cannot skip any row`
+        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index, so onConflict "skip" cannot skip any row`
         : `${call.action} on model "${call.modelName}" has nothing to connect on: table "${tableName}" has no primary key, so onConflict "connect" needs conflictOn`,
       { meta: { ...call.meta, problem: 'no-conflict-key' } },
     );

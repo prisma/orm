@@ -17,6 +17,7 @@ import {
   temporaryValueOutput,
 } from './db';
 import {
+  databasePoliciesOutput,
   everyValueOf,
   migrationEndsOf,
   migrationOutput,
@@ -77,19 +78,15 @@ const MIGRATION_STATUSES = everyValueOf<NonNullable<ReturnType<typeof statusForM
 export const SPACE_STATES = ['up-to-date', 'pending', 'no-path'] as const;
 export type SpaceState = (typeof SPACE_STATES)[number];
 
-export const STATUS_ORIGINS = [
-  'signed',
-  'unsigned',
-  'signature-not-in-graph',
-  'given',
-  'unknown',
-] as const;
+export const STATUS_ORIGINS = ['signed', 'unsigned', 'signature-not-in-graph'] as const;
 export type StatusOriginKind = (typeof STATUS_ORIGINS)[number];
 
 const statusMigrationOutput = listedMigrationOutput.and({
   'status?': type
     .enumerated(...MIGRATION_STATUSES)
-    .describe('Absent when the migration is on neither side of the path'),
+    .describe(
+      '`pending`: `db migrate` would run this migration on its path to `targetContract`, even if the ledger records it as applied (the human output marks that case `pending, runs again`). `applied`: the ledger records this migration, and `db migrate` would not run it. Absent when neither applies',
+    ),
 });
 
 export const migrationStatusOutput = type({
@@ -98,17 +95,30 @@ export const migrationStatusOutput = type({
     origin: type
       .enumerated(...STATUS_ORIGINS)
       .describe(
-        "Where the status starts. `signed`: the database's contract signature, which the migration graph holds; `unsigned`: the database holds no signature for the space, so the status starts from the empty contract; `signature-not-in-graph`: the database's signature names a contract no migration reaches; `given`: the contract --from names; `unknown`: no database was read and no --from given. `currentContract` is absent when it is `unsigned` or `unknown`",
+        "Where the status starts. `signed`: the database's contract signature, which the migration graph holds; `unsigned`: the database holds no signature for the space, so the status starts from the empty contract; `signature-not-in-graph`: the database's signature names a contract no migration reaches. `currentContract` is absent when it is `unsigned`",
       ),
-    'state?': type
+    state: type
       .enumerated(...SPACE_STATES)
       .describe(
-        'Where the space stands against `targetContract`. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`. Absent when `origin` is `unknown`',
+        "Where the space stands against `targetContract`. `pending`: `db migrate` would run migrations, marked in `migrations[].status`. They include any data-only migration that provides a data change the target requires and the database's contract signature does not record. `no-path`: no migrations lead from where the space starts to the target. That is always so when `origin` is `signature-not-in-graph`",
       ),
     'currentContract?': 'string',
     targetContract: 'string',
     migrations: statusMigrationOutput.array(),
   }).array(),
+  'policies?': databasePoliciesOutput.describe(
+    "The database's change policy and data protection policy. A setting the database does not record is shown at its default. Absent when the read of the policies failed, which `policiesUnreadable` then says, or when they are not valid, which a `CONTRACT.DATABASE_POLICIES_CORRUPT` diagnostic reports",
+  ),
+  'policiesUnreadable?': type({
+    code: type('string').describe(
+      'The code of the error the read of the policies failed with. An open set: a later release may add values. Known values: CONTRACT.DATABASE_POLICIES_READ_FAILED, for a role that may not read them, CLI.UNEXPECTED, and any DRIVER.* code',
+    ),
+    databaseConfigLocation: type('string').describe(
+      'Where the database keeps its policies, as a phrase for a person to read: the one the error messages about the policies use, which names the kind of object and its name. It is not an identifier',
+    ),
+  }).describe(
+    'Present when the database was read but the read of its policies failed. It is not a warning; a finding reports the failure only when the status needs the policies',
+  ),
   'policyDifferences?': policyDifferenceOutput.array(),
 });
 export type MigrationStatusOutput = typeof migrationStatusOutput.infer;
@@ -181,6 +191,11 @@ export const migrationPlanOutput = type({
   emittedExtensionMigrations: type({ spaceId: 'string', dirName: 'string' })
     .array()
     .describe("The extension spaces' migrations this plan wrote beside the application's"),
+  'removedSpaceFolders?': type({ spaceId: 'string', path: 'string' })
+    .array()
+    .describe(
+      'Pinned folders under the migrations directory that the plan removed, because no configured extension has their space any more',
+    ),
   operations: operationOutput.array(),
   'baselineOperations?': operationOutput.array(),
   'preview?': previewOutput,

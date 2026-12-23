@@ -143,10 +143,8 @@ function postgresSuppressionSummary(
 ): string {
   const namespace = subject?.namespaceId ?? 'unknown';
   const declared = subject?.explicitNodeControlPolicy;
-  if (policy === 'external' && declared === 'managed') {
-    return `control policy suppressed: ${subjectLabel} — namespace '${namespace}' has effective control 'external' but declared 'managed'`;
-  }
-  const declaredSuffix = declared ? ` but declared '${declared}'` : '';
+  const declaredSuffix =
+    declared !== undefined && declared !== policy ? ` but declared '${declared}'` : '';
   return `control policy suppressed: ${subjectLabel} — namespace '${namespace}' has effective control '${policy}'${declaredSuffix}`;
 }
 
@@ -164,7 +162,7 @@ export function renderPostgresSuppression(
   const subject = record.subject;
   const subjectLabel = formatSuppressionSubjectLabel(subject, contract);
   return {
-    kind: 'controlPolicySuppressedCall',
+    kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     summary: postgresSuppressionSummary(subjectLabel, subject, record.policy),
     location: {
       ...ifDefined('namespaceId', subject?.namespaceId),

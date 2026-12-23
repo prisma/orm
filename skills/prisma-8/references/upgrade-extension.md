@@ -43,7 +43,7 @@ If detection is ambiguous, ask the user which role to operate under.
   - **From release 8.0,** a step is named by the release, which is the major and minor: `8.0-to-8.1`. So the from-version is the release that a package's version belongs to. `8.0.1-ea.0`, `8.0.1` and `8.0.2` all belong to release `8.0`. (A platform package below GA has a level suffix, such as `8.0.1-ea.0` for `@prisma/orm-family-mongo`.)
   - **What counts as a version of a release.** Release 8.0 starts at `8.0.1` for a GA package and `8.0.1-ea.0` (or `-preview.0`, `-rc.0`) for one below GA. A version `8.0.0-rc.N` is a release candidate, which is a step of its own, not a version of release 8.0, although its major and minor are `8.0`. A version with `-dev.` in it is a development build and is not a version of any release. Wherever this reference says "a version in the `<to>` release" or "the first version in the `<to>` release", it means this.
   - If the lockfile shows the platform packages on different releases, the lowest is the from-version.
-- **To-version.** Either the version the user specified, or whatever `npm view @prisma/orm-framework dist-tags.latest` reports. Do not assume that is a stable version: `latest` is the newest release promoted to `latest`, which while Prisma 8 is a release candidate is an `8.0.0-rc.N`. If the user wants a stable version specifically, they must name it.
+- **To-version.** Either the version the user specified, or whatever `npm view @prisma/orm-framework dist-tags.latest` reports. From release 8.0, the target is the release that version belongs to: `8.0.1` is release 8.0. `latest` is moved to a release some hours after it is published under `next`. If the user asks for a release that is only under `next`, such as release 8.0 while `latest` still reports an `8.0.0-rc.N`, take that release as the target.
 
 Report both back to the user before continuing.
 
@@ -55,15 +55,21 @@ If the from-to delta spans more than one release (e.g. `0.6 → 0.8`), build the
 0.6 → 0.7 → 0.8
 ```
 
-The [`../upgrading/extension/upgrades/`](../upgrading/extension/upgrades/) directories name the steps — read the chain off the directory names rather than deriving it arithmetically. Each directory is `<from>-to-<to>`. A step normally spans one stable minor (`0.7-to-0.8`) or one release candidate (`8.0.0-rc.1-to-8.0.0-rc.2`). When intermediate versions were not published, a guide may span a larger hop; follow the available directory chain rather than inventing missing steps. Moving onto the RC line from the last stable minor is a single step of its own (`0.17-to-8.0.0-rc.1`).
+The [`../upgrading/extension/upgrades/`](../upgrading/extension/upgrades/) directories name the steps — read the chain off the directory names rather than deriving it arithmetically. Each directory is `<from>-to-<to>`. A step normally spans one stable minor (`0.7-to-0.8`) or one release candidate (`8.0.0-rc.1-to-8.0.0-rc.2`). When intermediate versions were not published, a guide may span a larger hop; follow the available directory chain rather than inventing missing steps. Moving onto the release candidates from the last stable minor is a single step of its own (`0.17-to-8.0.0-rc.1`), and so is moving from the last release candidate to release 8.0 (`8.0.0-rc.30-to-8.0`).
 
-Apply each step in order, fully: bump, install, run instructions, check pins, validate, commit — before moving to the next. The one exception is a step that a package with versions of its own, or `prisma`, has no release for; the bump step says when to take steps together. A step's own guide can also tell you to take it together with a later step; do so, as [Steps taken together](upgrade-app.md#steps-taken-together) describes for an application and the bump step below describes for this flow. Halt the chain on the first failed step.
+A step's `<to>` need not be `latest` on npm, now or ever: `8.0.0-rc.30` may never have been. Install each step by the versions the bump step writes, and find its `prisma` in the list of published versions, not through a tag.
+
+Apply each step in order, fully: bump, install, run instructions, check pins, validate, commit — before moving to the next. The one exception is a step that a package with versions of its own, or `prisma`, has no release for; the bump step says when to take steps together. A step's own guide can also tell you to take it together with a later step; do so, as [Steps taken together](upgrade-app.md#steps-taken-together) describes for an application and the bump step below describes for this flow. Before the one bump of steps taken together, read every grouped step's guide and do the steps each one's order section puts before the upgrade or before the install, in the chain's order, with the release installed now; if one of them needs a release in between installed, stop and tell the user. Halt the chain on the first failed step.
+
+**Publish once, after the last step.** When a guide says to publish the extension, or to write its release notes, do it for the version built on the last step's release. The notes then cover every step.
 
 ## Per-step flow
 
 This flow assumes you are an **external extension author**: your extension lives in its own repository and gets `@prisma/orm-*` from npm. Extensions inside the Prisma ORM repository do not run this skill. Their versions and ranges are written by `pnpm bump-version` and `scripts/set-version.ts`, from the repository's release plan.
 
 For each `(from, to)` step in the chain:
+
+Before the bump, read the step's guide, `<skill>/upgrading/extension/upgrades/<from>-to-<to>/instructions.md`. If its section that orders the steps, such as `Order of the steps`, has steps to do before you upgrade or before the install, do them first, with the release the project is on now. Then start at 1.
 
 1. **Bump `@prisma/orm-*` deps.** What to write depends on the release:
    - **On the `8.0.0` release candidates,** rewrite every `@prisma/orm-*` entry in the extension's `package.json` to the exact `<to>` version, such as `"8.0.0-rc.11"`, except a package with versions of its own (below): no caret, no tilde, no range, and no `workspace:` specifier. The exact-pin rule below says why. All entries move to the same version. That includes another extension [released with the ORM](upgrade-app.md#pre-flight--extension-compatibility), such as `@prisma/orm-extension-pgvector`: each of those lists the others at that release's version.
@@ -127,7 +133,7 @@ For each `(from, to)` step in the chain:
      After the script's path, give `--all` if the block sets `anyMatch: false`, then the change's `glob`, then each of its `matches` or `regex` entries; if it has `contains` entries, add `--contains` and then each of them. Pass each entry as it reads once decoded from the YAML: in a single-quoted YAML entry, `''` stands for one `'`; in a double-quoted one, `\\` stands for one `\` and `\"` for one `"`, so `"(['\"])x\\1"` decodes to `(['"])x\1`. Put each argument in single quotes, so that the shell does not expand the glob or change the pattern, and write each `'` inside one as `'\''`. So the YAML entry `'[''"]'` becomes the argument `'['\''"]'`. The script prints each file that is a hit, relative to the project root. It skips `node_modules` and `.git`, and does not follow symbolic links; a `**` does not enter a folder whose name starts with a dot, but a glob that names one, such as `.github/workflows/*.yml`, does. Leave out the hits in build output yourself.
    - If the entry has no `detection`, apply unconditionally.
    - If the entry names a `script:` (a relative path next to `instructions.md`), invoke it from the project root:
-     - `*.ts` → the command the guide's prose gives, such as `node <script>` (Node 24 or later runs TypeScript directly); with no command in the prose, `pnpm exec tsx <skill>/upgrading/extension/upgrades/<from>-to-<to>/<script>`
+     - `*.ts` → the command the guide's prose gives, such as `node <script>` (every Node.js version Prisma 8 supports runs TypeScript directly); with no command in the prose, `pnpm exec tsx <skill>/upgrading/extension/upgrades/<from>-to-<to>/<script>`
      - `*.sh` → `bash <skill>/upgrading/extension/upgrades/<from>-to-<to>/<script>`
      - codemods → invoke per the script's own `instructions.md` prose.
    - If the entry has no `script`, follow the prose body in `instructions.md` directly.
@@ -148,7 +154,7 @@ Move on to the next step. Repeat.
 
 ## Exact-pin rule
 
-This rule holds until release 8.0, while every Prisma 8 package is published as `8.0.0-rc.N`. From release 8.0, ranges replace it; see [the last section](#from-release-80-number-your-package-and-declare-ranges).
+This rule is for the steps between the `8.0.0` release candidates. From release 8.0, ranges replace it; see [the last section](#from-release-80-number-your-package-and-declare-ranges).
 
 A Prisma 8 extension names every `@prisma/orm-*` package its shipped code uses, another extension published from the Prisma repository included, as a **peer dependency** at a single **exact** version (no `^`, no `~`, no range, no wildcard, no `workspace:` specifier in the published `package.json`), and lists the same packages under `devDependencies` at that version, so its own build and tests install them. A package of ours that only its tests use is a development dependency alone, at that version. None of them is an ordinary dependency. All of those entries share the same version. A package with versions of its own is the exception: it goes in the same places, a development dependency always and a peer dependency when the shipped code imports it, but at its own version, which the bump step says how to choose. The pin advances after each successful upgrade step, release-candidate steps included.
 
@@ -158,7 +164,7 @@ An application must have one copy of each Prisma package, and peer dependencies 
 
 To list every copy and the package that brought it, run `npm ls @prisma/orm-framework`, `pnpm why @prisma/orm-framework` or `bun why @prisma/orm-framework`. [ADR 329](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) explains the reasons, and the one case peer dependencies do not cover, a monorepo with applications on different Prisma releases.
 
-The one-line check in step 3 of the per-step flow enforces the rule. Wire the check into the extension's CI alongside the build/test step so an accidental range pin fails the PR before it lands.
+The one-line check in step 3 of the per-step flow enforces the rule. If the extension's CI runs that check, change the version it passes at each release-candidate step, and remove the check at the step to release 8.0, where it would fail on the ranges.
 
 ## From release 8.0: number your package and declare ranges
 

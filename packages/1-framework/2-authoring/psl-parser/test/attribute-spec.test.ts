@@ -25,6 +25,7 @@ function makeCtx(sources: PslSources): FieldAttributeCtx {
   const field = selfModel.fields['id'];
   if (!field) throw new Error('expected field id on model M');
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources: modelSources,
     symbolTable,
     context: binderContext(),

@@ -33,11 +33,10 @@ describe('validateSqlContractFully and the format version', () => {
     );
   });
 
-  it('reads a contract file a release candidate wrote, with schemaVersion, without the field', () => {
-    const validated = validateSqlContractFully({ schemaVersion: '1', ...contract });
-    expect(validated).not.toHaveProperty('schemaVersion');
-    expect(validated).not.toHaveProperty('formatVersion');
-    expect(validated.storage.storageHash).toBe(contract.storage.storageHash);
+  it('refuses a contract file a release candidate wrote, with schemaVersion', () => {
+    expect(() => validateSqlContractFully({ schemaVersion: '1', ...contract })).toThrowError(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }) as unknown as Error,
+    );
   });
 
   it('refuses a contract file with a schemaVersion no release wrote', () => {

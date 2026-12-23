@@ -225,6 +225,7 @@ describe('compileMongoQuery', () => {
       includes: [
         {
           relationName: 'author',
+          alias: 'author',
           targetModelName: 'User',
           targetModel: testUserModel,
           from: 'users',
@@ -254,6 +255,7 @@ describe('compileMongoQuery', () => {
       includes: [
         {
           relationName: 'posts',
+          alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
           from: 'posts',
@@ -271,9 +273,12 @@ describe('compileMongoQuery', () => {
   it('orders stages: $match → $lookup → $sort → $skip → $limit → $project', () => {
     const state: MongoCollectionState = {
       filters: [MongoFieldFilter.eq('active', true)],
+      variantFilter: undefined,
+      whereAll: false,
       includes: [
         {
           relationName: 'posts',
+          alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
           from: 'posts',
@@ -344,6 +349,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'author',
+            alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
             from: 'users',
@@ -374,6 +380,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'posts',
+            alias: 'posts',
             targetModelName: 'Post',
             targetModel: testPostModel,
             from: 'posts',
@@ -398,6 +405,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'author',
+            alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
             from: 'users',

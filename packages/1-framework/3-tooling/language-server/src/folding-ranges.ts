@@ -1,4 +1,6 @@
 import {
+  type CapabilitiesBlockAst,
+  capabilitiesBlocksOf,
   type DocumentAst,
   NamespaceDeclarationAst,
   type NamespaceMemberAst,
@@ -7,7 +9,11 @@ import {
 } from '@internal/psl-parser/syntax';
 import { type FoldingRange, FoldingRangeKind } from 'vscode-languageserver';
 
-type Declaration = NamespaceMemberAst | TypesBlockAst | NamespaceDeclarationAst;
+type Declaration =
+  | NamespaceMemberAst
+  | TypesBlockAst
+  | NamespaceDeclarationAst
+  | CapabilitiesBlockAst;
 
 /**
  * Computes folding ranges for block declarations in a PSL document.
@@ -19,13 +25,17 @@ type Declaration = NamespaceMemberAst | TypesBlockAst | NamespaceDeclarationAst;
  * - generic blocks (generator, datasource, extension blocks)
  * - mixin declarations (e.g., `model mixin Timestamps { ... }`)
  * - types block (e.g., `types { ... }`)
+ * - capabilities block (e.g., `capabilities { ... }`)
  *
  * The range spans from the line containing `{` to the line containing `}`.
  */
 export function computeFoldingRanges(document: DocumentAst, sources: PslSources): FoldingRange[] {
   const ranges: FoldingRange[] = [];
   collectFoldingRanges(document, sources, ranges);
-  return ranges;
+  for (const block of capabilitiesBlocksOf(document)) {
+    addFoldingRange(block, sources, ranges);
+  }
+  return ranges.sort((left, right) => left.startLine - right.startLine);
 }
 
 function collectFoldingRanges(

@@ -17,6 +17,8 @@ type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>;
 
 interface Scenario {
   readonly signature?: Partial<ContractSignatureRecord> | null;
+  /** Whether removing the leftover signatures throws. */
+  readonly removalFails?: boolean;
   readonly holds?: (sql: string) => boolean;
   readonly casWins?: boolean;
   readonly verifies?: boolean;
@@ -104,6 +106,15 @@ function setup(scenario: Scenario) {
     async writeLedgerEntry() {
       events.push('writeLedgerEntry');
     },
+    async removeLeftoverSignatures({
+      signatures,
+    }: {
+      readonly signatures: readonly { readonly space: string }[];
+    }) {
+      events.push('removeLeftoverSignatures');
+      if (scenario.removalFails === true) throw new Error('connection lost');
+      return signatures;
+    },
   } as unknown as SqlControlFamilyInstance;
   return { events, driver, family };
 }
@@ -164,7 +175,12 @@ function run(
   const runner = createMysqlMigrationRunner(family);
   return {
     events,
-    execute: () => runner.execute({ driver, perSpaceOptions: [options] }),
+    execute: (leftoverSignatures?: readonly { space: string; storageHash: string }[]) =>
+      runner.execute({
+        driver,
+        perSpaceOptions: [options],
+        ...(leftoverSignatures === undefined ? {} : { leftoverSignatures }),
+      }),
     onConnection: () => runner.executeOnConnection(options),
     mismatched: () => runner.executeOnConnection({ ...options, space: 'other' }),
   };
@@ -237,6 +253,30 @@ describe('the MySQL migration runner, refusing an apply', () => {
   });
 
   it.each([
+    [
+      'storage hash',
+      { signature: { storageHash: 'sha256:elsewhere' } },
+      { origin: { storageHash: ORIGIN } },
+      { signature: { storageHash: 'sha256:elsewhere' }, expectedOriginStorageHash: ORIGIN },
+    ],
+    [
+      'profile hash',
+      { signature: {} },
+      { origin: { storageHash: ORIGIN, profileHash: 'other' } },
+      { signature: { storageHash: ORIGIN, profileHash: 'p' }, expectedOriginProfileHash: 'other' },
+    ],
+  ] as const)(
+    'names the signature it found when its %s is not the plan origin',
+    async (_name, scenario, plan, meta) => {
+      const result = await run(scenario, plan).execute();
+      expect(result.ok ? undefined : result.failure).toMatchObject({
+        code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        meta,
+      });
+    },
+  );
+
+  it.each([
     ['a schema that does not verify', { verifies: false }, {}],
     [
       'a signature another process advanced',
@@ -261,7 +301,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
     ).execute();
     expect(result.ok ? undefined : result.failure.meta).toMatchObject({
       reason: 'storageHash',
-      space: 'app',
+      spaceId: 'app',
       expectedStorageHash: ORIGIN,
       foundStorageHash: ORIGIN,
       destinationStorageHash: DEST,
@@ -371,7 +411,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
         why: reservedTableWhyUnknown(table),
-        meta: { space: 'app', table },
+        meta: { spaceId: 'app', table },
       });
     },
   );
@@ -379,13 +419,14 @@ describe('the MySQL migration runner, refusing an apply', () => {
   it('refuses, also when the caller runs one space on its own connection, a contract that declares a table reserved for Prisma', async () => {
     await expect(run({}, { tables: ['_prisma_marker'] }).onConnection()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { space: 'app', table: '_prisma_marker' },
+      meta: { spaceId: 'app', table: '_prisma_marker' },
     });
   });
 
   it('refuses a space that is not the plan’s', async () => {
     await expect(run({}).mismatched()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      meta: { spaceId: 'other', planSpaceId: 'app' },
     });
   });
 });
@@ -407,6 +448,56 @@ describe('the MySQL migration runner, applying', () => {
     const applied = run({}, { executionChecks: { idempotencyChecks: false } });
     await applied.execute();
     expect(applied.events.filter((event) => event === 'EXEC')).toEqual(['EXEC']);
+  });
+
+  it('removes leftover signatures after the last space, in a transaction of its own, under the lock', async () => {
+    const leftover = [{ space: 'pgvector', storageHash: 'h' }];
+    const applied = run({ signature: {} }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute(leftover);
+    expect({
+      removed: result.ok ? result.value.removedSignatures : undefined,
+      events: applied.events.filter((event) =>
+        /Signature|Ledger|TRANSACTION|COMMIT|LOCK/.test(event),
+      ),
+    }).toEqual({
+      removed: leftover,
+      events: [
+        'SELECT GET_LOCK',
+        'START TRANSACTION',
+        'updateSignature',
+        'writeLedgerEntry',
+        'COMMIT',
+        'START TRANSACTION',
+        'removeLeftoverSignatures',
+        'COMMIT',
+        'SELECT RELEASE_LOCK',
+      ],
+    });
+  });
+
+  it('reports the apply as applied, removing nothing, when the removal fails after the spaces committed', async () => {
+    const applied = run({ signature: {}, removalFails: true }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute([
+      { space: 'pgvector', storageHash: 'h' },
+      { space: '_prisma', storageHash: 'p' },
+    ]);
+    expect({
+      removed: result.ok ? result.value.removedSignatures : result.failure.code,
+      notRemoved: result.ok ? result.value.signaturesNotRemoved : undefined,
+      events: applied.events.filter((event) => /removeLeftover|ROLLBACK|RELEASE_LOCK/.test(event)),
+    }).toEqual({
+      removed: [],
+      notRemoved: [{ space: 'pgvector', storageHash: 'h', reason: 'connection lost' }],
+      events: ['removeLeftoverSignatures', 'ROLLBACK', 'SELECT RELEASE_LOCK'],
+    });
+  });
+
+  it('removes no leftover signature when a space fails', async () => {
+    const applied = run({ signature: {}, verifies: false }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute([{ space: 'pgvector', storageHash: 'h' }]);
+    expect({ ok: result.ok, removed: applied.events.includes('removeLeftoverSignatures') }).toEqual(
+      { ok: false, removed: false },
+    );
   });
 
   it('advances an existing signature by compare-and-swap', async () => {

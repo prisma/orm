@@ -1,5 +1,7 @@
 # ADR 116 — Extension-aware migration ops
 
+> **Note (2026-12-21):** The `createVectorIndex` migration operation this ADR describes does not exist. An HNSW or IVFFlat index is declared as an expression index whose expression names the operator class, with the `hnsw` and `ivfflat` index types the pgvector package registers. See [Indexes in the pgvector README](../../../packages/3-extensions/pgvector/README.md#indexes).
+
 ## Context
 
 Prisma Next supports target extensions like pgvector and PostGIS. Schema evolution for these features requires migration operations that understand extension types, indexes, operator families, and catalog state. We need a first-class way to plan and run extension-aware migrations with safety guarantees, deterministic names, and parity between local and hosted preflight.
@@ -123,7 +125,6 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 
 ## Preflight and EXPLAIN
 
-- Hosted and local preflight must run extension guardrails per ADR 115
 - Shadow mode preferred for post-checks requiring catalog validation or planner stability
 - EXPLAIN-only permitted for index existence and operator class checks when shadow is disabled, with downgraded confidence
 
@@ -142,7 +143,7 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 ## Testing
 
 - Golden migration fixtures per pack exercising create and idempotent replay
-- Shadow DB preflight tests verifying post checks and EXPLAIN policies
+- Shadow DB preflight tests verifying post checks
 - Deterministic naming snapshot tests
 - Negative tests for misconfigured dimensions, SRIDs, and metrics
 
@@ -170,4 +171,4 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 
 - Should we support extension version bumps as a first-class op with safe rollout guidance
 - How do we stage index algorithm migrations with minimal downtime beyond concurrent flags
-- Do we expose advisor suggestions that propose extension indexes automatically when guardrails fail
+- Do we expose advisor suggestions that propose extension indexes automatically

@@ -526,7 +526,8 @@ describe('MongoCollection variant()', () => {
         meta: {
           method: 'variant',
           model: 'Task',
-          variant: 'Bug',
+          variant: 'bug',
+          variantModel: 'Bug',
           selectedValue: 'bug',
           reason: 'variant-already-selected',
         },
@@ -769,6 +770,57 @@ describe('MongoCollection terminal methods', () => {
 });
 
 describe('MongoCollection write methods', () => {
+  describe('after select()', () => {
+    const stored = { _id: 'id-1', ...defaultUserData };
+    const selected = (executor: MongoQueryExecutor) =>
+      createMongoCollection(collectionContext(contract, executor), 'User')
+        .where({ name: 'Alice' })
+        .select('name');
+
+    it('return only the selected fields from every single-document write', async () => {
+      const executor = createMockExecutor(
+        [{ insertedId: 'id-1', document: stored }],
+        [{ insertedIds: ['id-1'], documents: [stored] }],
+        [stored],
+        [stored],
+        [stored],
+      );
+      const users = selected(executor);
+      expect({
+        create: await users.create(defaultUserData),
+        createAll: await users.createAll([defaultUserData]).toArray(),
+        updateFirst: await users.updateFirst({ email: 'b@b.c' }),
+        deleteFirst: await users.deleteFirst(),
+        upsert: await users.upsert({ create: defaultUserData, update: { email: 'b@b.c' } }),
+      }).toEqual({
+        create: { name: 'Alice' },
+        createAll: [{ name: 'Alice' }],
+        updateFirst: { name: 'Alice' },
+        deleteFirst: { name: 'Alice' },
+        upsert: { name: 'Alice' },
+      });
+    });
+
+    it('return the row a read with the same selection returns, decoded against the same shape', async () => {
+      const executor = createMockExecutor([{ name: 'Alice' }], [stored]);
+      const users = selected(executor);
+      const read = await users.first();
+      const written = await users.updateFirst({ email: 'b@b.c' });
+      expect({ written, shape: executor.plans[1]?.resultShape }).toEqual({
+        written: read,
+        shape: executor.plans[0]?.resultShape,
+      });
+    });
+
+    it('return _id when it is selected', async () => {
+      const executor = createMockExecutor([{ insertedId: 'id-1', document: stored }]);
+      expect(await selected(executor).select('_id').create(defaultUserData)).toEqual({
+        _id: 'id-1',
+        name: 'Alice',
+      });
+    });
+  });
+
   describe('create()', () => {
     it('returns the written document the insert result carries, without a read', async () => {
       const stored = { _id: 'new-id-1', ...defaultUserData, loginCount: 1 };
@@ -946,7 +998,9 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.updateFirst({ name: 'Changed' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateFirst({ name: 'Changed' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns updated row via findOneAndUpdate', async () => {
@@ -1278,7 +1332,9 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns the modified count', async () => {
@@ -1296,7 +1352,7 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.deleteFirst()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteFirst()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns deleted row via findOneAndDelete', async () => {
@@ -1339,7 +1395,7 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.deleteAndCount()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteAndCount()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns the deleted count', async () => {
@@ -1383,7 +1439,7 @@ describe('MongoCollection write methods', () => {
           create: { ...defaultUserData, name: 'A' },
           update: { name: 'B' },
         }),
-      ).rejects.toThrow('requires a .where()');
+      ).rejects.toThrow('its filter has no condition');
     });
   });
 

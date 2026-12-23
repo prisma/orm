@@ -31,7 +31,12 @@ function documentAt(markedSource: string) {
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder } = createBinder({ sources, symbolTable, context: binderContextFromStack(stack) });
+  const { binder } = createBinder({
+    capabilityMixins: [],
+    sources,
+    symbolTable,
+    context: binderContextFromStack(stack),
+  });
   return {
     document,
     sources,
@@ -96,7 +101,7 @@ describe('the language server with the PostgreSQL convenience scalar types', () 
     );
   });
 
-  it('tags each deprecated alias in completion, and nothing else, naming its replacement', () => {
+  it('tags no completion item as deprecated: PostgreSQL declares no deprecated type name', () => {
     const { document, sourceFile, symbolTable, binder, position } = documentAt(field('|'));
     const items = providePslCompletionItems({
       context: classifyPslCompletionContext({ document, sourceFile, position }),
@@ -109,14 +114,6 @@ describe('the language server with the PostgreSQL convenience scalar types', () 
     const tagged = items
       .filter((item) => item.tags !== undefined)
       .map((item) => [item.label, item.detail]);
-    expect(Object.fromEntries(tagged)).toEqual({
-      SmallInt: expect.stringContaining('Deprecated: use Int2.'),
-      BigIntNumber: expect.stringContaining('Deprecated: use Int8Number.'),
-      Numeric: expect.stringContaining('Deprecated: use NumericString.'),
-      UnboundedInt: expect.stringContaining('Deprecated: use NumericBigInt.'),
-      Real: expect.stringContaining('Deprecated: use Float4.'),
-      VarChar: expect.stringContaining('Deprecated: use Varchar.'),
-      VarBit: expect.stringContaining('Deprecated: use Varbit.'),
-    });
+    expect(tagged).toEqual([]);
   });
 });

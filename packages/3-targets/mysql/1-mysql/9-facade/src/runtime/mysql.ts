@@ -26,8 +26,10 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
+  InteractiveTransactionsListed,
   ParamsFromDeclaration,
   Runtime,
   SqlExecutionOptions,
@@ -40,6 +42,7 @@ import type {
 } from '@internal/sql-runtime';
 import {
   activitySource,
+  assertInteractiveTransactionsListed,
   createExecutionContext,
   createSqlExecutionStack,
   delegatingActivitySource,
@@ -67,25 +70,26 @@ import { MysqlRuntimeImpl } from './mysql-runtime';
 export type MysqlTargetId = 'mysql';
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = ReturnType<typeof ormBuilder<TContract, TCollections>>;
 
 type UnboundSql<TContract extends Contract<SqlStorage>> =
   Db<TContract>[typeof UNBOUND_NAMESPACE_ID];
 type UnboundOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
 /** The models of MySQL's single namespace. */
 export type MysqlOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = UnboundOrm<TContract, TCollections>;
 
-function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
-  orm: OrmClient<TContract, TCollections>,
-): MysqlOrm<TContract, TCollections> {
+function mysqlOrm<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+>(orm: OrmClient<TContract, TCollections>): MysqlOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a mysql builder output');
   return blindCast<
@@ -97,7 +101,7 @@ function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends C
 /** The query members of a MySQL client, which its transactions offer with the same types. */
 export interface MysqlQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract>,
     FragmentMember<TContract>,
     RuntimeScope,
@@ -109,7 +113,7 @@ export interface MysqlQueryMembers<
 
 export interface MysqlTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends TransactionContext,
     MysqlQueryMembers<TContract, TCollections> {
   readonly enums: MysqlStaticContext<TContract>['enums'];
@@ -117,6 +121,14 @@ export interface MysqlTransactionContext<
     fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>,
   ): Promise<R>;
 }
+
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
+export type MysqlTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+  R,
+> = ((tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
+  InteractiveTransactionsListed<TContract>;
 
 export interface MysqlStaticMembers<
   TContract extends Contract<SqlStorage>,
@@ -127,14 +139,14 @@ export interface MysqlStaticMembers<
 
 export interface MysqlClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   TargetId extends string = MysqlTargetId,
 > extends MysqlQueryMembers<TContract, TCollections>,
     MysqlStaticMembers<TContract, TargetId> {
-  connect(bindingInput?: { readonly url: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly url: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
-    fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+    fn: MysqlTransactionCallback<TContract, TCollections, R>,
     options?: MysqlTransactionOptions,
   ): Promise<R>;
   close(): Promise<void>;
@@ -143,7 +155,7 @@ export interface MysqlClient<
 
 interface MysqlTransactionMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -158,7 +170,7 @@ interface MysqlTransactionMembersOptions<
  */
 function buildMysqlTransactionMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: MysqlTransactionMembersOptions<TContract, TCollections>,
   txCtx: TransactionContext,
@@ -208,7 +220,7 @@ export interface MysqlOptionsBase<TargetId extends string = MysqlTargetId>
 
 export type MysqlOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   TargetId extends string = MysqlTargetId,
 > = MysqlOptionsBase<TargetId> & {
   readonly contract: TContract;
@@ -256,7 +268,7 @@ export type MysqlClientFactory<
   Driver extends ProvidingDescriptor,
 > = <
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: MysqlOptions<TContract, TCollections, TargetId> &
     StackProvides<TContract, { readonly adapter: Adapter; readonly driver: Driver }>,
@@ -277,7 +289,7 @@ export function createMysqlClient<
   const { validateContract } = createMysqlContractValidation(target.targetId);
   return function createClient<
     TContract extends Contract<SqlStorage>,
-    TCollections extends CollectionClasses = NoCollectionClasses,
+    TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   >(
     options: MysqlOptions<TContract, TCollections, TargetId>,
   ): MysqlClient<TContract, TCollections, TargetId> {
@@ -313,13 +325,14 @@ export function createMysqlClient<
     );
 
     let runtimeInstance: Runtime | undefined;
-    let runtimeDriver: { connect(binding: unknown): Promise<void> } | undefined;
+    let runtimeDriver:
+      | { connect(binding: unknown): Promise<void>; close(): Promise<void> }
+      | undefined;
     let driverConnected = false;
     let connectPromise: Promise<void> | undefined;
     let closePromise: Promise<void> | undefined;
     let backgroundConnectError: unknown;
     let closed = false;
-    let ownedDispose: (() => Promise<void>) | undefined;
 
     const closedError = () =>
       mysqlClientError('DRIVER.NOT_CONNECTED', `${target.displayName} client is closed`, {
@@ -363,7 +376,6 @@ export function createMysqlClient<
         stream,
         ...ifDefined('poolOptions', options.poolOptions),
       });
-      ownedDispose = () => driver.close();
       runtimeDriver = driver;
       if (binding !== undefined) {
         void connectDriver(binding).catch(() => undefined);
@@ -494,6 +506,7 @@ export function createMysqlClient<
         fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>,
         localOptions?: MysqlTransactionOptions,
       ): Promise<R> {
+        assertInteractiveTransactionsListed(context.contract);
         const local = validateTransactionOptions(localOptions, target.targetId);
         const isolationLevel =
           local?.isolationLevel !== undefined
@@ -509,9 +522,10 @@ export function createMysqlClient<
       close(): Promise<void> {
         if (closePromise) return closePromise;
         closed = true;
+        const runtimeClosing = runtimeInstance?.close();
         closePromise = (async () => {
-          await connectPromise?.catch(() => undefined);
-          await ownedDispose?.();
+          await Promise.all([runtimeClosing, connectPromise?.catch(() => undefined)]);
+          await runtimeDriver?.close();
         })();
         return closePromise;
       },

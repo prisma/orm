@@ -325,6 +325,25 @@ describe('checkPackage, with the release treated as GA', () => {
     match(result.undecided[0].message, /, and so does the structural comparison$/);
   });
 
+  it('compiles each structural comparison in a program of its own, on both sides', () => {
+    const one = check('format-changed', {
+      release: 'format-release',
+      twinDeclarations: 'format-changed',
+    });
+    const two = check('two-formats-changed', {
+      release: 'two-formats-release',
+      twinDeclarations: 'two-formats-changed',
+    });
+    deepStrictEqual(
+      two.undecided.map(({ name, stage }) => ({ name, stage })),
+      [
+        { name: 'Format', stage: 'structural' },
+        { name: 'Parse', stage: 'structural' },
+      ],
+    );
+    strictEqual(two.passes - one.passes, 2);
+  });
+
   it('reports a member whose structural failure the last release also has against its own copy as undecided', () => {
     const result = check('formatter-changed', {
       release: 'formatter-release',
@@ -387,6 +406,13 @@ describe('checkPackage, with the release treated as GA', () => {
   it('reports a break in a preview_ export without failing the run', () => {
     deepStrictEqual(brokenExports(check('preview-narrowed')), [
       { path: '.', name: 'preview_format', test: 'value', failsRun: false },
+    ]);
+  });
+
+  it('fails on a break in a preview_ export that is kept for an extension of ours', () => {
+    const keptExports = [{ path: '.', name: 'preview_format' }];
+    deepStrictEqual(brokenExports(check('preview-narrowed', { keptExports })), [
+      { path: '.', name: 'preview_format', test: 'value', failsRun: true },
     ]);
   });
 });

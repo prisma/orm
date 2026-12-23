@@ -48,7 +48,7 @@ Read the **base branch**, not the title and not the paths. [Supported versions](
 | Base branch | Line | What we accept |
 | --- | --- | --- |
 | `main` | Prisma 8 (8.x) | Bug fixes and directionally aligned features |
-| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after `8.0.0` final |
+| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after release 8.0 was published |
 
 A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If the base branch looks wrong for the change, that is the first thing to ask about — a rebase onto the right base is cheaper than a review against the wrong one.
 
@@ -89,7 +89,11 @@ CodeRabbit reviews PRs based on `main` and `v7`, but not `7.9.x`. On a `7.9.x` P
 
 This applies to features and refactors on `main`. Fixes rarely need it.
 
-Before answering, check the [project intent](../design/00-purpose/project-intent.md), the [vision](../design/00-purpose/vision.md) and the [steering list](../architecture%20docs/ADR-INDEX.md#steering-list), and cite what you found. The [feature scoreboard](../../scorecard.md) says what Prisma 8 does today; a feature missing from it has not been declined. The specs and plans under [`projects/`](../../projects/) describe work in progress, not a roadmap.
+Before answering, check these, and cite what you found:
+
+- The [project intent](../design/00-purpose/project-intent.md), the [vision](../design/00-purpose/vision.md) and the [steering list](../architecture%20docs/ADR-INDEX.md#steering-list).
+- The [`prisma-8` skill](../../skills/prisma-8/), which says what Prisma 8 does today. Most of its references (queries, migrations, contract and others) include a "What Prisma 8 doesn't do yet" section. Read each entry for what it actually says: it may name a whole feature, only part of one, or a way Prisma 8 already covers the need, and some entries also say whether the feature can be requested. For example, the contract reference says model validations stay out of the core (ADR 293), while scopes can be requested. Where an entry says nothing about requests, check the decision records before treating the feature as an open request.
+- The specs and plans under [`projects/`](../../projects/). They describe work in progress, not a roadmap.
 
 Give the PR one of the four verdicts in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md): `aligned`, `rejected`, `unclear` or `not_applicable`, with one sentence and the record it rests on. The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
 

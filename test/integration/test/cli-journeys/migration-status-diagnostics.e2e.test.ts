@@ -17,7 +17,6 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
-  EMPTY_CONTRACT_HASH,
   type JourneyContext,
   latestMigrationDirName,
   migrationStatusAppSpace,
@@ -54,37 +53,35 @@ withTempDir(({ createTempDir }) => {
      * be told to run `migration plan`.
      *
      * Then: migrations have been planned but there's no database
-     * connection (offline mode). The user should see the migration
-     * graph and a count of migrations on disk, with no status
-     * indicators (applied/pending/unreachable can't be determined
-     * without a DB).
+     * connection. Status reports where a database stands, so it still
+     * refuses, and points at `migration graph` for the graph alone.
      */
     it(
-      'offline scenarios: empty → contract only → migrations on disk',
+      'without a database: empty → contract only → migrations on disk',
       async () => {
         const ctx: JourneyContext = setupJourney({ createTempDir });
 
         const statusWithoutDb = await runMigrationStatus(ctx);
-        expect(statusWithoutDb.exitCode, 'requires --db or --from').not.toBe(0);
+        expect(statusWithoutDb.exitCode, 'requires --db').not.toBe(0);
 
         const emit = await runContractEmit(ctx);
         expect(emit.exitCode, 'emit succeeds').toBe(0);
 
         const statusContractOnly = await runMigrationStatus(ctx);
-        expect(statusContractOnly.exitCode, 'still requires --db or --from after emit').not.toBe(0);
+        expect(statusContractOnly.exitCode, 'still requires --db after emit').not.toBe(0);
 
-        const plan = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
+        const plan = await planMigrationAndSelfEmit(ctx, ['--name', 'init']);
         expect(plan.exitCode, 'plan').toBe(0);
-        const planFrom = parseJsonOutput<{ from?: string }>(plan).from;
 
-        const statusMigrations = await runMigrationStatus(ctx, [
-          '--from',
-          planFrom ?? EMPTY_CONTRACT_HASH,
-        ]);
-        const outMigrations = stripAnsi(statusMigrations.stderr);
-        expect(statusMigrations.exitCode).toBe(0);
-        expect(outMigrations).toContain('pending');
-        expect(outMigrations).not.toContain('✓ applied');
+        const statusMigrations = await runMigrationStatus(ctx, ['--json']);
+        expect(statusMigrations.exitCode).toBe(2);
+        expect(statusMigrations.envelope).toMatchObject({
+          ok: false,
+          error: {
+            code: 'CONFIG.DB_CONNECTION_REQUIRED',
+            why: expect.stringContaining('migration graph'),
+          },
+        });
       },
       timeouts.spinUpPpgDev,
     );
@@ -393,8 +390,8 @@ withTempDir(({ createTempDir }) => {
             diagnostic.summary,
             ...diagnostic.nextActions.flatMap((action) => [action.label, action.command ?? '']),
           ]);
-          expect(hints.join('\n')).toMatch(/db sign/i);
-          expect(hints.join('\n')).toMatch(/db update/i);
+          expect(hints.join('\n')).toMatch(/db update .*--dry-run/i);
+          expect(hints.join('\n')).not.toMatch(/db sign/i);
         },
         timeouts.spinUpPpgDev,
       );
@@ -599,11 +596,11 @@ withTempDir(({ createTempDir }) => {
       );
     });
 
-    describe('--from constrains the path origin', () => {
+    describe('the path starts where the database is', () => {
       const db = useDevDatabase();
 
       it(
-        'emit → plan twice → status --from <hash> computes path from that contract',
+        'emit → plan twice → apply the first → status lists the second as pending',
         async () => {
           const ctx: JourneyContext = setupJourney({
             connectionString: db.connectionString,
@@ -629,10 +626,14 @@ withTempDir(({ createTempDir }) => {
           ]);
           expect(plan1.exitCode, 'plan1').toBe(0);
 
-          const status = await runMigrationStatus(ctx, ['--from', hashA, '--json']);
+          expect((await runMigrate(ctx, ['--to', hashA])).exitCode, 'apply the first').toBe(0);
+
+          const status = await runMigrationStatus(ctx, ['--json']);
           expect(status.exitCode).toBe(0);
-          const json = parseMigrationStatusJson(status);
-          expect(migrationStatusAppSpace(json).migrations.length).toBeGreaterThan(0);
+          const app = migrationStatusAppSpace(parseMigrationStatusJson(status));
+          expect(app).toMatchObject({ origin: 'signed', state: 'pending', currentContract: hashA });
+          expect(app.migrations.map(({ status }) => status)).toEqual(['applied', 'pending']);
+          expect(app.migrations[1]?.dirName).toMatch(/_additive$/);
         },
         timeouts.spinUpPpgDev,
       );

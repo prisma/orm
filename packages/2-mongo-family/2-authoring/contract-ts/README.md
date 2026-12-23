@@ -28,7 +28,7 @@ The current implementation supports:
 - top-level value objects referenced from fields
 - Mongo collection index authoring via model-local `indexes`
 - Mongo collection option authoring via model-local `collectionOptions`
-- a field typed by a `type.*` helper, `field.scalar(type.String())`, `field.scalar(type.Int())`, `field.scalar(type.BigInt({ as: 'number' }))`, `field.scalar(type.Vector(3))` and the rest, where `type` holds the type constructors and type choices the family, target and extension packs contribute, the same names PSL reads (a read of a removed scalar helper such as `field.objectId`, or of a name PSL keeps only as a deprecated alias such as `type.Int64`, throws `CONTRACT.FIELD_HELPER_UNKNOWN` naming the call to write), listed with their codecs and application types in [Scalar types](../../../../docs/reference/scalar-types.md#mongodb); a read of a removed preset, such as `field.temporal.createdAt`, throws `CONTRACT.FIELD_HELPER_UNKNOWN`, with the preset's rewrite
+- a field typed by a `type.*` helper, `field.scalar(type.String())`, `field.scalar(type.Int())`, `field.scalar(type.BigInt({ as: 'number' }))`, `field.scalar(type.Vector(3))` and the rest, where `type` holds the type constructors and type choices the family, target and extension packs contribute, the same names PSL reads (a read of a removed scalar helper such as `field.objectId`, or of a name PSL keeps only as a deprecated alias, throws `CONTRACT.FIELD_HELPER_UNKNOWN` naming the call to write; dropping a deprecated name's helper is a known gap, since ADR 257 requires the helper to stay, marked deprecated, and this must change before the first rename after release 8.0), listed with their codecs and application types in [Scalar types](../../../../docs/reference/scalar-types.md#mongodb); a read of a removed preset, such as `field.temporal.createdAt`, throws `CONTRACT.FIELD_HELPER_UNKNOWN`, with the preset's rewrite
 - `.onCreate(call)` and `.onUpdate(call)` on a field builder, with a call from `gen` such as `field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now())`, which resolves by the field's codec through the generator functions of the packs when the contract is built; `gen` comes from the `defineContract` callback (or the facade's `gen` export) and holds only the functions the stack's packs declare, which for Mongo is `now`; a field with generated values cannot be a list, on a variant, on a model without a collection, or on a value object; it may be optional
 
 This first slice does not yet cover union or dict authoring, or Mongo validator authoring.
@@ -97,6 +97,16 @@ Each field is stored under its own name unless `.mongo({ field })` names another
 ## Config helper
 
 `typescriptContract` and `typescriptContractFromPath` accept an optional third options bag with `defaultControlPolicy`. The specifier applies it only when the loaded contract omits `defaultControlPolicy`.
+
+`typescriptContractFromPath` loads the contract module as an ES module, as Prisma 8 is ESM-only (ADR 222), even in a package whose `package.json` says `"type": "commonjs"`.
+
+How it loads:
+
+- On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
+- While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
+- `.cts` files and everything else load as Node decides.
+- The hook is removed when the load ends.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type.
 
 ## Notes
 

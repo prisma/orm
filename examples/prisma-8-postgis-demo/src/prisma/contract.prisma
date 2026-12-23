@@ -1,5 +1,13 @@
 // use prisma-8
 
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+// The application declares the PostgreSQL extension; the PostGIS package brings its types.
+extension postgis {}
+
 types {
   // Geographic geometry — WGS84 (SRID 4326). Generates `geometry(Geometry, 4326)` in DDL
   // and types as `Geometry<4326>` in the emitted contract.d.ts.

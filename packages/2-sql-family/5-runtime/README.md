@@ -14,7 +14,7 @@ The SQL runtime package implements the SQL family runtime by extending the abstr
 
 ## Purpose
 
-Execute SQL query Plans with deterministic verification, guardrails, and feedback. Provide a unified execution surface that works across all SQL query lanes (DSL, ORM, Raw SQL).
+Execute SQL query Plans with deterministic verification and feedback. Provide a unified execution surface that works across all SQL query lanes (DSL, ORM, Raw SQL).
 
 ## Responsibilities
 
@@ -29,7 +29,6 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 - **SQL Family Adapter**: `SqlRuntime` builds its own `RuntimeFamilyAdapter` (`sql-family-adapter.ts`, interface in `runtime-spi.ts`); users and extensions do not implement it
 - **Signature Verification**: Read the contract signature through the driver with the adapter's `readSignature` and compare storage/profile hashes against the contract. The read runs through the driver before the runtime's first use of the database: its first statement, or a connection taken to hold (by `connection()`, a transaction, or a subclass's raw connection), whichever comes first. So a caller never holds a connection while the read asks for another. Any drift — hash mismatch, absent row, or missing signature table — is reported via a single `warn`-level structured log line through the runtime's `Log` interface (payload includes `code`, `scope`, `expected`, `actual`, `message`) and the query proceeds normally. A signature that cannot be read (`CONTRACT.SIGNATURE_READ_FAILED`, including a driver error about the read statement) or decoded (`CONTRACT.SIGNATURE_ROW_CORRUPT`) is reported the same way, with `actual: null` and an `error` field holding the underlying error's `message`, and its `code` and `why` where it has them, and the query proceeds. A read that cannot reach the database (a `SqlConnectionError`, `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`) logs nothing: the query fails with that driver error, unchanged, and the next query reads the signature again. Otherwise the check runs once per runtime lifetime, whatever its outcome; subsequent queries skip the signature read. A `log.warn` that throws during the check is ignored. Pass `verifyContractSignature: false` to skip the signature read entirely.
 - **Telemetry Fingerprinting**: Compute SQL fingerprints for telemetry events (`fingerprint.ts`)
-- **Raw-SQL Guardrails**: Heuristic safety checks for raw SQL plans (`guardrails/raw.ts`)
 - **`beforeCompile` Chain**: AST-rewrite middleware chain run pre-lowering (`middleware/before-compile-chain.ts`)
 - **SQL Runtime**: `SqlRuntime` extends `RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware>` and overrides `lower`, `runDriver`, `runBeforeCompile`, and `close` with SQL-specific behaviour
 
@@ -40,7 +39,6 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 ```typescript
 import postgres from '@internal/postgres';
 import { contractFromJson } from '@internal/postgres/static';
-import { budgets } from '@internal/sql-runtime';
 import type { Contract } from './src/contract';
 import contractJson from './src/contract.json' with { type: 'json' };
 
@@ -48,7 +46,6 @@ const contract = contractFromJson<Contract>(contractJson);
 const db = postgres({
   contract,
   url: process.env.DATABASE_URL,
-  middleware: [budgets()],
 });
 
 for await (const row of db.query(plan)) {
@@ -56,14 +53,18 @@ for await (const row of db.query(plan)) {
 }
 ```
 
-Pass `verifyContractSignature: false` to skip the contract signature read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warning every SQL runtime gives when it is created and the adapter and driver it is given do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`): once per runtime, so once per connection for a client that creates a runtime for each connection. A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
+When a SQL runtime is created:
+
+- **The contract signature.** Pass `verifyContractSignature: false` to skip reading it, for example during a known-skewed deploy window where contract drift is expected and tolerated.
+- **Connection capabilities.** If the adapter and driver the runtime is given do not provide a connection capability the contract requires, it warns with `CONTRACT.CAPABILITIES_NOT_PROVIDED` when it is constructed, before it uses the database. `verifyContractSignature: false` turns this warning off too.
+- **How often it warns.** Once per runtime. A client that creates a runtime for each connection, as `postgresServerless` does, passes `reportsCapabilitiesNotProvided: false` to every runtime after its first, so it warns once.
+- **Descriptor and instance.** A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
 
 ```typescript
 const db = postgres({
   contract,
   url: process.env.DATABASE_URL,
   verifyContractSignature: false,
-  middleware: [budgets()],
 });
 ```
 
@@ -121,33 +122,8 @@ Signature reads and writes go through the control adapter SPI (`adapter.readSign
 
 ### Middleware
 
-- `budgets` - **AST-first budget middleware** (canonical in SQL domain), inspects `plan.ast` when present for row estimation
-- `lints` - **AST-first lint middleware** (canonical in SQL domain), inspects `plan.ast` when present
 - `SqlMiddleware`, `SqlMiddlewareContext` - SQL-family middleware interface and per-activity context
-- `BudgetsOptions`, `LintsOptions` - Middleware option types
 - The activity, lifecycle result and log types (`Activity`, `ActivityEndedResult`, `ClientActivity`, `RuntimeLog` and the rest) are the framework's: import them from `@internal/framework-components/runtime`, where `ClientActivityRegistry` is augmented to register client kinds
-
-#### Lints middleware (SQL domain)
-
-The `lints` middleware operates on `plan.ast` when it is a SQL `QueryAst`:
-
-- **DELETE without WHERE** — blocks execution (configurable severity)
-- **UPDATE without WHERE** — blocks execution (configurable severity)
-- **Unbounded SELECT** — warns/errors when `limit` is missing
-- **SELECT \* intent** — warns/errors when `selectAllIntent` is present
-
-When `plan.ast` is missing, the middleware falls back to raw heuristic guardrails (`fallbackWhenAstMissing: 'raw'`) or skips linting (`fallbackWhenAstMissing: 'skip'`). Default is `'raw'`.
-
-```typescript
-import postgres from '@internal/postgres';
-import { lints } from '@internal/sql-runtime';
-
-const db = postgres({
-  contract,
-  url: process.env.DATABASE_URL,
-  middleware: [lints({ severities: { noLimit: 'error' } })],
-});
-```
 
 ## Architecture
 

@@ -24,15 +24,19 @@
 (not exported) interface DbVerifyOptions, readonly required property strict: boolean
 (not exported) interface ExecuteDbSignSuccess
 (not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[]
+(not exported) interface ExecuteDbSignSuccess, readonly required property removedSignatures: readonly LeftoverSignature[]
+(not exported) interface ExecuteDbSignSuccess, readonly required property signaturesNotRemoved: readonly SignatureNotRemovedReport[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property spaces: readonly DbSignSpaceOutcome[]
 (not exported) interface ExecuteDbVerifySuccess
 (not exported) interface ExecuteDbVerifySuccess, readonly required property appSpaceId: string
+(not exported) interface ExecuteDbVerifySuccess, readonly required property leftoverSignatures: readonly LeftoverSignature[]
 (not exported) interface ExecuteDbVerifySuccess, readonly required property schemaResults: ReadonlyMap<string, VerifyDatabaseSchemaResult>
 (not exported) interface ExecuteDbVerifySuccess, readonly required property signatureDrift: CliStructuredError | null
 (not exported) interface ExecuteDbVerifySuccess, readonly required property spaceOrder: readonly string[]
 (not exported) interface ExecuteDbVerifySuccess, readonly required property unclaimed: readonly string[]
 (not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
+(not exported) interface MigrateOptions, readonly optional property emittedContractHash?: string
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
 (not exported) interface MigrateOptions, readonly optional property prismaContractSpaceApplied?: boolean
@@ -59,10 +63,12 @@
 (not exported) interface MigrateSuccess
 (not exported) interface MigrateSuccess, readonly optional property databasePoliciesUpdated?: readonly DatabasePolicyDifference[]
 (not exported) interface MigrateSuccess, readonly optional property pathDecision?: MigratePathDecision
+(not exported) interface MigrateSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
+(not exported) interface MigrateSuccess, readonly optional property signaturesNotRemoved?: readonly SignatureNotRemovedReport[]
 (not exported) interface MigrateSuccess, readonly required property applied: readonly MigrateRanEntry[]
 (not exported) interface MigrateSuccess, readonly required property migrationsApplied: number
 (not exported) interface MigrateSuccess, readonly required property perSpace: ReadonlyArray<PerSpaceExecutionEntry>
-(not exported) interface MigrateSuccess, readonly required property signatureHash: string
+(not exported) interface MigrateSuccess, readonly required property signature: { readonly storageHash: string; }
 (not exported) interface MigrateSuccess, readonly required property summary: string
 (not exported) interface PerSpaceExecutionEntry
 (not exported) interface PerSpaceExecutionEntry, readonly optional property signature?: { readonly storageHash: string; }
@@ -87,6 +93,8 @@
 (not exported) interface PrismaVitePlugin, required method configResolved(config: { readonly root: string; }): void
 (not exported) interface PrismaVitePlugin, required method configureServer(server: PrismaViteDevServer): Promise<void>
 (not exported) interface PrismaVitePlugin, required method handleHotUpdate(context: { readonly file: string; }): void
+(not exported) interface SignatureNotRemovedReport extends LeftoverSignatureNotRemoved
+(not exported) interface SignatureNotRemovedReport, readonly required property next: NonExhaustive<'db-sign' | 'db-verify'>
 (not exported) interface TemporaryValueReport
 (not exported) interface TemporaryValueReport, readonly required property field: string
 (not exported) interface TemporaryValueReport, readonly required property value: string
@@ -145,7 +153,7 @@
 ./cli/control-api: interface ControlClient, required method dbVerify(options: DbVerifyOptions): Promise<ExecuteDbVerifyResult>
 ./cli/control-api: interface ControlClient, required method emit(options: EmitOptions): Promise<EmitResult>
 ./cli/control-api: interface ControlClient, required method getPslBlockDescriptors(): AuthoringPslBlockDescriptorNamespace
-./cli/control-api: interface ControlClient, required method inferPslContract(schemaIR: unknown): Promise<PslDocumentAst | undefined>
+./cli/control-api: interface ControlClient, required method inferPslContract(schemaIR: unknown, options?: PslContractInferOptions): Promise<PslDocumentAst | undefined>
 ./cli/control-api: interface ControlClient, required method init(): void
 ./cli/control-api: interface ControlClient, required method introspect(options?: IntrospectOptions): Promise<unknown>
 ./cli/control-api: interface ControlClient, required method migrate(options: MigrateOptions): Promise<MigrateResult>
@@ -176,7 +184,10 @@
 ./cli/control-api: interface DbInitSuccess
 ./cli/control-api: interface DbInitSuccess, readonly optional property execution?: { readonly operationsPlanned: number; readonly operationsExecuted: number; }
 ./cli/control-api: interface DbInitSuccess, readonly optional property perSpace?: ReadonlyArray<PerSpaceExecutionEntry>
+./cli/control-api: interface DbInitSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbInitSuccess, readonly optional property signature?: { readonly storageHash: string; readonly profileHash?: string; }
+./cli/control-api: interface DbInitSuccess, readonly optional property signaturesNotRemoved?: readonly SignatureNotRemovedReport[]
+./cli/control-api: interface DbInitSuccess, readonly optional property signaturesToRemove?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbInitSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }
 ./cli/control-api: interface DbInitSuccess, readonly required property mode: NonExhaustive<'apply' | 'plan'>
 ./cli/control-api: interface DbInitSuccess, readonly required property plan: { readonly operations: ReadonlyArray<{ readonly id: string; readonly label: string; readonly operationClass: string; }>; readonly preview?: OperationPreview; }
@@ -217,7 +228,10 @@
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property namespaces?: MigrationPlanNamespaces
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property perSpace?: ReadonlyArray<PerSpaceExecutionEntry>
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property permitted?: readonly DataProtectionKey[]
+./cli/control-api: interface DbUpdateSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property signature?: { readonly storageHash: string; readonly profileHash?: string; }
+./cli/control-api: interface DbUpdateSuccess, readonly optional property signaturesNotRemoved?: readonly SignatureNotRemovedReport[]
+./cli/control-api: interface DbUpdateSuccess, readonly optional property signaturesToRemove?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property appliedStatements: readonly AppliedStatementReport[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }
 ./cli/control-api: interface DbUpdateSuccess, readonly required property mode: NonExhaustive<'apply' | 'plan'>
@@ -359,7 +373,7 @@
 ./cli: function runOrmBin(): Promise<void>
 ./config-loader: const CONFIG_FILENAME = "prisma.config.ts"
 ./config-loader: const ORM_CONFIG_SECTION_NAME = "orm"
-./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; ledgerContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
+./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; ledgerContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; capabilityMixins?: { name: string; keys: string[]; description: string; }[]; requiredCapabilitiesInConfig?: boolean; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
 ./config-loader: const ormConfigSection: @prisma/cli-engine.ConfigSection<PrismaConfig>
 ./config-loader: function buildLoadedConfig(rawConfig: Record<string, unknown>, configDir: string): LoadedConfig
 ./config-loader: function evaluateConfigModule(configPath: string, options?: { readonly cwd?: string; }): Promise<Result<unknown, CliStructuredError>>

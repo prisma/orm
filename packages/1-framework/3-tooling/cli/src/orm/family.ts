@@ -25,6 +25,8 @@ import { createMigrationPlanCommand } from './migration/plan';
 import { migrationShowCommand } from './migration/show';
 import { migrationStatusCommand } from './migration/status';
 import { refDeleteCommand } from './ref/delete';
+import { refInvariantAddCommand } from './ref/invariant/add';
+import { refInvariantDeleteCommand } from './ref/invariant/delete';
 import { refListCommand } from './ref/list';
 import { refPolicyDeleteCommand } from './ref/policy/delete';
 import { refPolicySetCommand } from './ref/policy/set';
@@ -57,6 +59,8 @@ export function createOrmCommands(
     'migration new': createMigrationNewCommand(createClient),
     'migration plan': createMigrationPlanCommand(createClient),
     'migration ref delete': refDeleteCommand,
+    'migration ref invariant add': refInvariantAddCommand,
+    'migration ref invariant delete': refInvariantDeleteCommand,
     'migration ref list': refListCommand,
     'migration ref policy delete': refPolicyDeleteCommand,
     'migration ref policy set': refPolicySetCommand,
@@ -135,6 +139,20 @@ const redirects: readonly RedirectSpec[] = [
     replacement: '{bin} migration status --to <contract>',
     reason: 'One flag names the target contract, whether it is a ref, a hash or a migration.',
   },
+  {
+    from: 'db migrate',
+    flag: 'from',
+    replacement: '{bin} db migrate --dry-run [--to <contract>] --db <url>',
+    reason:
+      'A dry run previews the run db migrate would make, which always starts where the database is, so it reads the database it previews. Point --db at that database, and use --to for another target.',
+  },
+  {
+    from: 'migration status',
+    flag: 'from',
+    replacement: '{bin} migration status [--to <contract>] --db <url>',
+    reason:
+      'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target. For the migration graph alone, run migration graph.',
+  },
   v7Command('migrate dev', {
     replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
     reason:
@@ -192,10 +210,6 @@ const redirects: readonly RedirectSpec[] = [
     help: 'contract format',
     reason:
       '`contract format` formats the PSL schema files your prisma.config.ts names as the contract source, in place. It leaves a schema written in TypeScript untouched.',
-  }),
-  v7Command('studio', {
-    docsUrl: CLI_DOCS_URL,
-    reason: 'Prisma 8 has no Studio command for browsing and editing your data in a browser.',
   }),
   v7Command('db pull', {
     replacement: '{bin} contract infer',

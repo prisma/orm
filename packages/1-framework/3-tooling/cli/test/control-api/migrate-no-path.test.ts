@@ -366,7 +366,7 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('plans the first migration from @empty as a command when an offline --from names the empty contract', () => {
+  it('plans the first migration from @empty as a command when the signature of the database names the empty contract', () => {
     const failure = neverPlannedSpaceFailure(
       {
         spaceId: 'app',
@@ -597,7 +597,7 @@ describe('executeMigrate with no path to the target', () => {
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
-        { kind: 'user-choice', label: refused },
+        { kind: 'user-choice', label: `${refused}.` },
         {
           kind: 'run-command',
           label: 'On an empty database, apply it',
@@ -621,7 +621,7 @@ describe('executeMigrate with no path to the target', () => {
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
-        { kind: 'user-choice', label: ADOPT_FIRST },
+        { kind: 'user-choice', label: `${ADOPT_FIRST}.` },
         { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
       ]);
     });

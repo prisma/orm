@@ -138,7 +138,7 @@ The contract has a top-level `roots` section that maps ORM accessor names to mod
 
 - **Presence in `roots` means the model is an aggregate root.** No inference required.
 - **The root name controls the ORM accessor name.** If you want `db.tasks` (plural) but the model is `Task` (singular), the roots mapping handles it. Pluralization, casing, and naming are the emitter's concern.
-- **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants).
+- **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants). The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 - **Orphaned models** (not in `roots` and not referenced by any relation) are structurally valid but should produce an emitter warning.
 
 ### Relation strategies: `reference` vs `embed`

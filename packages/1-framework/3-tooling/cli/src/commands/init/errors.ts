@@ -165,7 +165,7 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
  */
 export function errorInitUserAborted(): CliStructuredError {
   return new CliStructuredError('CLI.INIT_USER_ABORTED', 'Init cancelled', {
-    why: 'The interactive prompt was cancelled before all required inputs were supplied. No files were modified.',
+    why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
     fix: 'Re-run `prisma orm init` and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run.',
     severity: 'info',
   });
@@ -238,6 +238,26 @@ export function errorInitInvalidTsconfig(options: {
     docsUrl: docsUrlFor('CLI.INIT_INVALID_TSCONFIG'),
     meta: { path: options.path, cause: options.cause },
   });
+}
+
+/**
+ * The `pnpm-workspace.yaml` pnpm reads for the project cannot be edited. pnpm refuses to run beside
+ * such a file too, so init stops before it installs or writes anything.
+ */
+export function errorInitInvalidPnpmWorkspace(options: {
+  readonly path: string;
+  readonly cause: string;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CLI.INIT_INVALID_PNPM_WORKSPACE',
+    `Failed to parse ${options.path}`,
+    {
+      why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
+      fix: `Fix \`${options.path}\` and re-run \`prisma orm init\`.`,
+      docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
+      meta: { path: options.path, cause: options.cause },
+    },
+  );
 }
 
 /**
@@ -957,7 +977,7 @@ export function errorInitPrisma6SchemaFound(options: {
     'CLI.INIT_PRISMA6_SCHEMA_FOUND',
     `Prisma 6 ${database} schema found`,
     {
-      why: `${options.schemaPath} is a Prisma 6 ${database} schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as \`prisma\`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest.`,
+      why: `${options.schemaPath} is a Prisma 6 ${database} schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as \`prisma\`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI.`,
       nextActions: options.setup.steps,
       docsUrl: docsUrlFor('CLI.INIT_PRISMA6_SCHEMA_FOUND'),
       meta: {

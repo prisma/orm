@@ -214,7 +214,7 @@ Conformance kit adds fixtures validating:
 ## Open questions
 
 - Do we want optional runtime validation hooks to sample and assert value shapes in development
-- Should codecs declare estimated payload sizes to inform budgets and telemetry a priori
+- Should codecs declare estimated payload sizes to inform telemetry a priori
 - How do we best expose ergonomic builders for branded values without leaking pack details
 
 ## References

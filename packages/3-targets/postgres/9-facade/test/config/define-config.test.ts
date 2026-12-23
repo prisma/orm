@@ -31,6 +31,7 @@ describe('defineConfig facade', () => {
         output: './prisma/contract.json',
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
+        requiredCapabilities: [...postgres18, ...postgresDriver],
       }),
     });
 
@@ -171,6 +172,48 @@ describe('defineConfig facade', () => {
     });
   });
 
+  it('gives no connection for a connection object whose url is unset, as for an unset url string', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({ contract, db: { connection: { url: unset, password: 'x' } } });
+
+    expect(config.db?.connection).toBeUndefined();
+    expect(
+      defineConfig({ contract, db: { connection: null as unknown as string } }).db?.connection,
+    ).toBeNull();
+  });
+
+  it('keeps the other db settings when it drops a connection object whose url is unset', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({
+      contract,
+      db: { connection: { url: unset, password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
+  });
+
+  it('gives no connection for a connection object whose url is empty, as for an empty url string', () => {
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+      },
+      db: { connection: { url: '', password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
+  });
+
   it('passes migrations config through', () => {
     const config = defineConfig({
       contract: {
@@ -212,6 +255,7 @@ describe('defineConfig facade', () => {
         output: './prisma/contract.json',
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
+        requiredCapabilities: [...postgres18, ...postgresDriver],
       }),
       migrations: { dir: 'db' },
     });

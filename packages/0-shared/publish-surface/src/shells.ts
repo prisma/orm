@@ -75,8 +75,7 @@ export interface ShellPackageMapping {
    * or, for a package without one, the aggregate synthesized from the listed
    * subpaths. A subpath left off stays importable by the other packages of
    * this shell, which bundle it, but neither it nor its names are published.
-   * `projects/reduce-exported-apis/audit.md` gives the reason for each path a
-   * GA package keeps.
+   * ADR 345 gives the tests a path must pass to be published.
    */
   readonly subpaths?: readonly string[];
   /**
@@ -177,7 +176,7 @@ export type ShellName =
  *
  * Every entry lists its subpaths, so a subpath a platform package adds stays
  * off the facade until someone decides an application needs it.
- * `projects/reduce-exported-apis/audit.md` gives the reason for each.
+ * ADR 345 gives the tests a path must pass to be published.
  */
 const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/contract', entry: 'contract', subpaths: ['types'] },
@@ -645,7 +644,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'default-table-name': 'only other packages of the SQL family import it',
             diagnostics: 'only other packages of the SQL family import it',
             resolution: 'only other packages of the SQL family import it',
-            'sources-given-no-capabilities': 'only other packages of the SQL family import it',
           },
         },
         {
@@ -724,6 +722,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'ir',
             'migration',
             'pack',
+            'prisma-tables',
             'psl-build',
             'psl-infer',
             'runtime',
@@ -906,7 +905,8 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-targets/postgres/3-driver',
           name: '@internal/driver-postgres',
           entry: 'driver',
-          subpaths: ['.', 'capabilities', 'control', 'runtime'],
+          subpaths: ['.', 'capabilities', 'connection-password', 'control', 'runtime'],
+          outsideAggregate: ['connection-password'],
         },
       ],
     },
@@ -1158,6 +1158,69 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/extension-citext',
           entry: 'citext',
           subpaths: ['codec-types', 'column-types', 'control', 'pack', 'runtime'],
+        },
+        {
+          dir: 'packages/3-extensions/cube',
+          name: '@internal/extension-cube',
+          entry: 'cube',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
+          dir: 'packages/3-extensions/hstore',
+          name: '@internal/extension-hstore',
+          entry: 'hstore',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
+          dir: 'packages/3-extensions/ltree',
+          name: '@internal/extension-ltree',
+          entry: 'ltree',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
+          dir: 'packages/3-extensions/pg_trgm',
+          name: '@internal/extension-pg_trgm',
+          entry: 'pg_trgm',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
+        {
+          dir: 'packages/3-extensions/unaccent',
+          name: '@internal/extension-unaccent',
+          entry: 'unaccent',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
+        {
+          dir: 'packages/3-extensions/fuzzystrmatch',
+          name: '@internal/extension-fuzzystrmatch',
+          entry: 'fuzzystrmatch',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
+        {
+          dir: 'packages/3-extensions/pgcrypto',
+          name: '@internal/extension-pgcrypto',
+          entry: 'pgcrypto',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
         },
       ],
     },

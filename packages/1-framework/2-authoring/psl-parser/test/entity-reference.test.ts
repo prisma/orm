@@ -50,6 +50,7 @@ function fixture(value: string, local = true) {
   const owner = namespace.models['Owner'] ?? symbolTable.defaultNamespace.models['Owner'];
   if (!owner) throw new Error('Missing owner');
   const { binder, diagnostics: binderDiagnostics } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext({
@@ -115,6 +116,7 @@ describe('syntax-scoped entity resolution', () => {
     });
     expect(result.diagnostics).toEqual([]);
     const { binder, diagnostics: binderDiagnostics } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable: result.symbolTable,
       context: binderContext({
@@ -214,6 +216,7 @@ describe('syntax-scoped entity resolution', () => {
       const expression = attribute?.argList()?.args()[Symbol.iterator]().next().value?.value();
       if (!expression) continue;
       const { binder } = createBinder({
+        capabilityMixins: [],
         sources,
         symbolTable,
         context: binderContext({

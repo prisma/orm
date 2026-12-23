@@ -18,45 +18,47 @@ export interface KnownTargetPackage {
   /** The `datasource` provider of a schema the package reads, and the last Prisma version that wrote one. */
   readonly provider: { readonly name: string; readonly writtenBy: 6 | 7 };
   /**
-   * The driver packages installed with the target package, which it declares as required peers.
+   * The driver packages installed with the target package, which it declares as required peers,
+   * each at the range the package declares. Without a range the package manager installs the
+   * driver's `latest`, which can be a major version the package does not accept.
    * A package manager with strict peer checks refuses the package without them, and the printed
    * Prisma 6 setup installs them before `init` has installed anything. The package's other
    * required peers, such as the driver's type package, are not installed yet.
    */
-  readonly peerPackages: readonly string[];
+  readonly driverRanges: Readonly<Record<string, string>>;
 }
 
 export const KNOWN_TARGET_PACKAGES = [
   {
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     shortName: 'postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     aliases: ['postgresql'],
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     packageName: '@prisma/orm-postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     workspacePackageName: '@internal/postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     label: 'PostgreSQL',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     provider: { name: 'postgresql', writtenBy: 7 },
-    peerPackages: ['pg'],
+    driverRanges: { pg: '^8.22.0' },
   },
   {
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     shortName: 'mongodb',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     aliases: ['mongo'],
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     packageName: '@prisma/orm-mongo',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     workspacePackageName: '@internal/mongo',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     label: 'MongoDB',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     provider: { name: 'mongodb', writtenBy: 6 },
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
-    peerPackages: ['mongodb'],
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
+    driverRanges: { mongodb: '^7.0.0' },
   },
 ] as const satisfies readonly KnownTargetPackage[];
 
@@ -115,12 +117,26 @@ export function reportedTargetName(target: TargetPackage): string {
 }
 
 /**
- * The drivers installed with the package, before its contribution is loaded. Only the list knows
- * them before the install, so an unlisted package has none, and its contribution's `peerPackages`
- * go into the later install.
+ * The drivers installed with the package, before its contribution is loaded, with their ranges. Only
+ * the list knows them before the install, so an unlisted package has none, and its contribution's
+ * `peerPackages` go into the later install.
  */
-export function firstInstallDrivers(target: TargetPackage): readonly string[] {
-  return target.listed?.peerPackages ?? [];
+export function firstInstallDrivers(target: TargetPackage): Readonly<Record<string, string>> {
+  return target.listed?.driverRanges ?? {};
+}
+
+/**
+ * The driver as `init` asks the package manager for it: at the range in `facadePeers`, the required
+ * peers of the facade on disk, otherwise at the list's. A driver neither names has no range.
+ */
+export function driverSpecifier(
+  target: TargetPackage,
+  driver: string,
+  facadePeers: ReadonlyMap<string, string> = new Map(),
+): string {
+  const listRanges = new Map(Object.entries(firstInstallDrivers(target)));
+  const range = facadePeers.get(driver) ?? listRanges.get(driver);
+  return range === undefined ? driver : `${driver}@${range}`;
 }
 
 /**

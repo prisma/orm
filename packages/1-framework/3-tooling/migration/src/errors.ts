@@ -16,6 +16,7 @@ import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgr
 import { basename, dirname, relative } from 'pathe';
 import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
+import type { UnsatisfiedInvariants } from './migration-graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
@@ -284,7 +285,7 @@ export function errorInstalledSpaceUnreachable(args: {
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `${prismaRecords ? 'The records Prisma keeps for itself in this database are' : `The database's contract space "${spaceId}" is`} at a contract the installed Prisma does not know`,
-    { why, fix, meta: { spaceId, signatureHash, headRefHash, reason } },
+    { why, fix, meta: { spaceId, signature: { storageHash: signatureHash }, headRefHash, reason } },
   );
 }
 
@@ -311,7 +312,7 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
         dir,
         'and either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
       ),
-      meta: { dirName, hash },
+      meta: { dirName, storageHash: hash },
     },
   );
 }
@@ -388,7 +389,7 @@ export function errorInvalidRefName(refName: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_NAME', 'Invalid ref name', {
     why: `Ref name "${refName}" is invalid. Names must be lowercase alphanumeric with hyphens or forward slashes (no "." or ".." segments).`,
     fix: `Use a valid ref name (e.g., "staging", "envs/production").`,
-    meta: { refName },
+    meta: { ref: { name: refName } },
   });
 }
 
@@ -492,68 +493,203 @@ export interface NoInvariantPathStructuralEdge {
   readonly invariants: readonly string[];
 }
 
-/** The extension space a `NO_INVARIANT_PATH` is about, and the advice for it, which only the caller can write. */
-export interface NoInvariantPathExtensionSpace {
-  readonly spaceId: string;
-  readonly why: string;
-  readonly fix: string;
-  readonly nextActions: readonly NextAction[];
+/** The migrations that provide one invariant, by directory name. */
+export interface NoInvariantPathProvider {
+  readonly invariantId: string;
+  readonly migrations: readonly string[];
 }
 
-export function errorNoInvariantPath(args: {
+/**
+ * Why no route from `fromHash` to `targetHash` provides the invariants a target requires. `missing`
+ * holds the ids no route provides; it is empty when each id is on some route but no one route
+ * provides them all. `providedBy` names the migrations that provide each required id the
+ * structural path does not, which a migration added on every route must provide.
+ */
+export interface NoInvariantPath {
+  readonly spaceId: string;
   readonly refName?: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record, sorted. */
   readonly required: readonly string[];
   readonly missing: readonly string[];
+  readonly providedBy: readonly NoInvariantPathProvider[];
+  /** The route `db migrate` takes when invariants are ignored. */
   readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  readonly extensionSpace?: NoInvariantPathExtensionSpace;
-}): MigrationToolsError {
-  const { refName, required, missing, structuralPath, extensionSpace } = args;
-  const refClause = refName ? `Ref "${refName}"` : 'Target';
-  const missingList = missing.map((id) => JSON.stringify(id)).join(', ');
-  const requiredList = required.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/** One space whose migrations reach `targetHash` from `fromHash`, but by no route that provides every one of `required`. */
+export interface NoInvariantPathInput {
+  readonly spaceId: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record. */
+  readonly required: readonly string[];
+  readonly refName?: string | undefined;
+  /** The pathfinder's account of why no route provides them. */
+  readonly unsatisfied: UnsatisfiedInvariants;
+}
+
+/** The payload of `MIGRATION.NO_INVARIANT_PATH`, from the pathfinder's unsatisfiable outcome. */
+export function noInvariantPathOf(input: NoInvariantPathInput): NoInvariantPath {
+  const { unsatisfied } = input;
+  return {
+    spaceId: input.spaceId,
+    ...ifDefined('refName', input.refName),
+    fromHash: input.fromHash,
+    targetHash: input.targetHash,
+    required: [...new Set(input.required)].sort(),
+    missing: unsatisfied.missing,
+    providedBy: unsatisfied.providedBy.map(({ invariantId, edges }) => ({
+      invariantId,
+      migrations: [...new Set(edges.map((edge) => edge.dirName))].sort(),
+    })),
+    structuralPath: unsatisfied.structuralPath.map(
+      ({ dirName, migrationHash, from, to, invariants }) => ({
+        dirName,
+        migrationHash,
+        from,
+        to,
+        invariants,
+      }),
+    ),
+  };
+}
+
+function providersText(path: NoInvariantPath): string {
+  const atTarget = path.fromHash === path.targetHash;
+  const missing = new Set(path.missing);
+  return path.providedBy
+    .map(({ invariantId, migrations }) => {
+      const id = JSON.stringify(invariantId);
+      if (migrations.length === 0) return `No migration provides ${id}.`;
+      const one = migrations.length === 1;
+      const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
+      if (!missing.has(invariantId)) {
+        const also = path.missing.length > 0 ? 'also ' : '';
+        return `The path \`db migrate\` takes is ${also}missing ${id}. ${who}, on ${one ? 'another path' : 'other paths'}.`;
+      }
+      if (atTarget) {
+        return `${who}, but ${one ? 'it does not' : 'none of them does'} start and end at that contract.`;
+      }
+      return `${who}, but ${one ? 'it is not' : 'none of them is'} on any such path.`;
+    })
+    .join(' ');
+}
+
+function noInvariantPathWhy(path: NoInvariantPath): string {
+  const subject = path.refName === undefined ? 'The target' : `Ref \`${path.refName}\``;
+  const destination =
+    path.refName === undefined
+      ? `the target "${path.targetHash}"`
+      : `\`${path.refName}\` ("${path.targetHash}")`;
+  const requires = `${subject} requires data changes the database's contract signature does not record: ${quotedList(path.required)}.`;
+  const from = `the database's contract ("${path.fromHash}")`;
+  if (path.missing.length === 0) {
+    return `${requires} Each one is on some path from ${from} to ${destination}, but no single path has them all. ${providersText(path)}`;
+  }
+  const missing = quotedList(path.missing);
+  const route =
+    path.fromHash === path.targetHash
+      ? `The database is already at ${destination}. Only a migration from that contract to itself can provide ${missing} now, and none does.`
+      : `No path from ${from} to ${destination} provides ${missing}.`;
+  return `${requires} ${route} ${providersText(path)}`;
+}
+
+/**
+ * No route to the target provides the invariants it requires. The caller writes the advice: the CLI
+ * knows its commands, and an extension space's migrations come with the extension, so its caller
+ * writes the why as well.
+ */
+export function errorNoInvariantPath(
+  path: NoInvariantPath,
+  advice: {
+    readonly fix: string;
+    readonly nextActions?: readonly NextAction[];
+    /** An extension space, whose migrations come with the extension, so its caller writes the why. */
+    readonly extension?: { readonly why: string };
+  },
+): MigrationToolsError {
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    extensionSpace === undefined
-      ? 'No path covers the required invariants'
-      : `No path covers the required invariants of extension space "${extensionSpace.spaceId}"`,
+    advice.extension === undefined
+      ? `No migration path to ${path.refName === undefined ? 'the target' : `\`${path.refName}\``} provides every data change it requires`
+      : `The migrations of extension space "${path.spaceId}" have no path that provides every data change the extension requires`,
     {
-      why:
-        extensionSpace?.why ??
-        `${refClause} requires invariants the reachable path doesn't cover. required=[${requiredList}], missing=[${missingList}].`,
-      fix:
-        extensionSpace?.fix ??
-        'Add a migration on the path that runs `dataTransform({ invariantId: "<id>", … })` for each missing invariant, or retarget the ref to a hash whose path already provides them.',
-      ...ifDefined('nextActions', extensionSpace?.nextActions),
+      why: advice.extension?.why ?? noInvariantPathWhy(path),
+      fix: advice.fix,
+      ...ifDefined('nextActions', advice.nextActions),
       meta: {
-        ...ifDefined('spaceId', extensionSpace?.spaceId),
-        required,
-        missing,
-        structuralPath,
-        ...ifDefined('refName', refName),
+        spaceId: path.spaceId,
+        fromHash: path.fromHash,
+        targetHash: path.targetHash,
+        required: path.required,
+        missing: path.missing,
+        providedBy: path.providedBy,
+        structuralPath: path.structuralPath,
+        ...ifDefined('ref', path.refName === undefined ? undefined : { name: path.refName }),
       },
     },
   );
 }
 
-export function errorUnknownInvariant(args: {
-  readonly refName?: string;
+function quotedList(ids: readonly string[]): string {
+  return ids.map((id) => JSON.stringify(id)).join(', ');
+}
+
+interface UnknownInvariantArgs {
+  readonly refName: string;
   readonly unknown: readonly string[];
+  /** The ids migrations on disk provide. */
   readonly declared: readonly string[];
-}): MigrationToolsError {
-  const { refName, unknown, declared } = args;
-  const refClause = refName ? `Ref "${refName}" declares` : 'Declares';
-  const unknownList = unknown.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/** A deploy to the ref ends at the ref's contract, so a migration that provides an id for it starts and ends there; `migration new` ends at the emitted contract. */
+function newMigrationAtRefContract(refName: string): string {
+  return `provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from ${refName} --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node`;
+}
+
+function unknownInvariantParts({ refName, unknown, declared }: UnknownInvariantArgs) {
+  return {
+    provided:
+      declared.length === 0
+        ? 'No migration provides an invariant.'
+        : `Migrations provide ${quotedList(declared)}.`,
+    meta: { unknown, declared, ref: { name: refName } },
+  };
+}
+
+/**
+ * A ref requires invariants no migration provides. Its advice may name `ref invariant delete`, and only to replace a misspelt id: deleting an id a migration provides would let a deploy skip its data change.
+ */
+export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
   return new MigrationToolsError(
     'MIGRATION.UNKNOWN_INVARIANT',
-    'Ref declares invariants no migration in the graph provides',
+    'Ref requires invariants no migration provides',
     {
-      why: `${refClause} invariants no migration in the graph provides. unknown=[${unknownList}].`,
-      fix: 'Either the ref has a typo, or the declaring migration has not been authored/attested yet. Re-check the ref file and the migrations directory.',
-      meta: {
-        unknown,
-        declared,
-        ...ifDefined('refName', refName),
-      },
+      why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
+      fix: `If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      meta,
+    },
+  );
+}
+
+/**
+ * `migration ref invariant add` was given invariants no migration provides. Its advice never names deleting an id. `addCommand` is the command to run again, with each id quoted for a shell, since an id may hold any character but whitespace and control characters.
+ */
+export function errorUnknownInvariantToAdd(
+  args: UnknownInvariantArgs & { readonly addCommand: string },
+): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
+  const one = args.unknown.length === 1;
+  return new MigrationToolsError(
+    'MIGRATION.UNKNOWN_INVARIANT',
+    one ? 'No migration provides this invariant' : 'No migration provides these invariants',
+    {
+      why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
+      fix: `If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
+      meta,
     },
   );
 }
@@ -603,7 +739,7 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
           label: 'Pass a hash that is already a node in the migration graph',
         },
       ],
-      meta: { refName, identifier: refName },
+      meta: { ref: { name: refName } },
     },
   );
 }
@@ -618,7 +754,7 @@ export function errorBundleNotFoundForGraphNode(
   return new MigrationToolsError('MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE', summary, {
     why: `The hash ${hash} is a graph node but no on-disk migration package has a destination (\`to\`) hash matching it.`,
     fix: 'Provide a ref or hash that corresponds to an existing migration package, or run `{bin} migration list` to see available migrations.',
-    meta: { hash, ...(explicitLabel ? { explicitLabel } : {}) },
+    meta: { storageHash: hash, ...(explicitLabel ? { ref: { name: explicitLabel } } : {}) },
   });
 }
 
@@ -669,7 +805,7 @@ export function errorHashNotInGraph(hash: string, graph: MigrationGraph): Migrat
           label: `Or introduce "${hash}" by planning a migration that ends at it`,
         },
       ],
-      meta: { hash, reachableHashes },
+      meta: { storageHash: hash, reachableHashes },
     },
   );
 }

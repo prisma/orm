@@ -101,6 +101,7 @@
 (not exported) interface PrintPslOptions
 (not exported) interface PrintPslOptions, readonly optional property description?: string
 (not exported) interface PrintPslOptions, readonly optional property pslBlockDescriptors?: PslBlockDescriptorsNamespace
+(not exported) interface PrintPslOptions, readonly optional property requiredCapabilities?: readonly string[]
 (not exported) interface ReadPslHelperArgsInput
 (not exported) interface ReadPslHelperArgsInput, readonly required property args: readonly ResolvedAttributeArg[]
 (not exported) interface ReadPslHelperArgsInput, readonly required property dataTypes: DataTypeSupport
@@ -182,6 +183,7 @@
 (not exported) type NamedKeysOf<Params> = string extends KeysOfAnyMember<Params> ? never : KeysOfAnyMember<Params>
 (not exported) type NamespaceEnumEntries<TNamespace> = TNamespace extends { readonly enumMemberTypes?: infer MemberTuples; } ? unknown extends MemberTuples ? DomainEnumEntries<TNamespace> : { readonly [K in keyof Present<MemberTuples>]: { readonly members: Present<MemberTuples>[K]; }; } : DomainEnumEntries<TNamespace>
 (not exported) type NamespaceFieldTypes<Models, NamespaceOverrides, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = { readonly [M in keyof Models]: Lookup<Models[M], 'fields'> extends (infer Fields) ? [Fields] extends [never] ? never : InputClosedWhenEmpty<Side, { readonly [F in keyof Fields]: FieldValueType<Fields[F], Lookup<Lookup<Lookup<NamespaceOverrides, 'models'>, M>, F>, Parts, CodecTypes, ParameterizedOutputs, Side>; }> : never; }
+(not exported) type NamespaceLikeResolution = Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type NamespaceValueObjectsOf<TNamespace> = TNamespace extends { readonly entries: { readonly valueObject?: infer VO; }; } ? VO extends Record<string, ContractValueObject> ? VO : Record<never, never> : Record<never, never>
 (not exported) type NestedSpec<Spec, K> = K extends keyof Spec ? Spec[K] : Record<never, never>
@@ -1003,7 +1005,7 @@
 ./components/control: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components/control: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components/control: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
+./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<SignSpacesResult>
 ./components/control: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components/control: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components/control: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -1113,6 +1115,11 @@
 ./components/control: interface KeepDataEdit, readonly optional property swapsValues?: boolean
 ./components/control: interface KeepDataEdit, readonly required property remove: string
 ./components/control: interface KeepDataEdit, readonly required property replaceWith: string
+./components/control: interface LeftoverSignature
+./components/control: interface LeftoverSignature, readonly required property space: string
+./components/control: interface LeftoverSignature, readonly required property storageHash: string
+./components/control: interface LeftoverSignatureNotRemoved extends LeftoverSignature
+./components/control: interface LeftoverSignatureNotRemoved, readonly required property reason: string
 ./components/control: interface MigratableTargetDescriptor, readonly required property migrations: TargetMigrationsCapability<TFamilyId, TTargetId, TFamilyInstance>
 ./components/control: interface MigratableTargetDescriptor<TFamilyId extends string, TTargetId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends ControlTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: interface MigrationAccessChange extends MigrationOperationSubject
@@ -1178,7 +1185,7 @@
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property appliedStatements: readonly AppliedMigrationStatement[]
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property kind: 'success'
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property plan: MigrationPlanWithAuthoringSurface
-./components/control: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<MigrationRunnerResult>
+./components/control: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<MigrationRunnerResult>
 ./components/control: interface MigrationRunner<TFamilyId extends string = string, TTargetId extends string = string>
 ./components/control: interface MigrationRunnerExecutionChecks
 ./components/control: interface MigrationRunnerExecutionChecks, readonly optional property idempotencyChecks?: boolean
@@ -1215,6 +1222,8 @@
 ./components/control: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsExecuted: number
 ./components/control: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components/control: interface MigrationRunnerSuccessValue
+./components/control: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
+./components/control: interface MigrationRunnerSuccessValue, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components/control: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components/control: interface MigrationScaffoldContext
 ./components/control: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -1261,8 +1270,10 @@
 ./components/control: interface PslContractDocument
 ./components/control: interface PslContractDocument, readonly required property document: PslDocumentAst
 ./components/control: interface PslContractDocument, readonly required property sourceSettings: PslSourceSettings
-./components/control: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>
+./components/control: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>
 ./components/control: interface PslContractInferCapable<TSchemaIR = unknown>
+./components/control: interface PslContractInferOptions
+./components/control: interface PslContractInferOptions, readonly optional property capabilityMixins?: readonly SuppliedCapabilityList[]
 ./components/control: interface PslSourceSettings
 ./components/control: interface PslSourceSettings, readonly optional property defaultControlPolicy?: ControlPolicy
 ./components/control: interface ResolvedEnumValueRenameStatement
@@ -1317,6 +1328,7 @@
 ./components/control: interface RowsHoldingValue, readonly required property rows: number
 ./components/control: interface RowsHoldingValue, readonly required property value: number | string
 ./components/control: interface RowsWithoutValue
+./components/control: interface RowsWithoutValue, readonly optional property dataTransformTakesInvariant?: true
 ./components/control: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components/control: interface RowsWithoutValue, readonly required property operationIndex: number
 ./components/control: interface RowsWithoutValue, readonly required property reason: NonExhaustive<'backfillMissedRows' | 'newField' | 'nullValues'>
@@ -1358,6 +1370,10 @@
 ./components/control: interface SchemaVerifyResult, readonly required property ok: boolean
 ./components/control: interface SchemaViewCapable, required method toSchemaView(schema: TSchemaIR): CoreSchemaView
 ./components/control: interface SchemaViewCapable<TSchemaIR = unknown>
+./components/control: interface SignSpacesResult
+./components/control: interface SignSpacesResult, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
+./components/control: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
+./components/control: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components/control: interface SourceDiagnostic
 ./components/control: interface SourceDiagnostic, readonly optional property data?: Readonly<Record<string, unknown>>
 ./components/control: interface SourceDiagnostic, readonly optional property span?: SourceSpan
@@ -1384,6 +1400,9 @@
 ./components/control: interface SpaceToSign, readonly required property contract: Contract
 ./components/control: interface SpaceToSign, readonly required property expected: ContractSignatureHashes | null
 ./components/control: interface SpaceToSign, readonly required property space: string
+./components/control: interface SuppliedCapabilityList
+./components/control: interface SuppliedCapabilityList, readonly required property keys: readonly string[]
+./components/control: interface SuppliedCapabilityList, readonly required property name: string
 ./components/control: interface TargetMigrationsCapability, required method contractToSchema(contract: Contract | null, frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>): unknown
 ./components/control: interface TargetMigrationsCapability, required method createPlanner(adapter: ControlAdapterInstance<TFamilyId, TTargetId>): MigrationPlanner<TFamilyId, TTargetId>
 ./components/control: interface TargetMigrationsCapability, required method createRunner(family: TFamilyInstance): MigrationRunner<TFamilyId, TTargetId>
@@ -1550,6 +1569,8 @@
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property kind: 'positional'
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property span: PslSpan
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property value: string
+./components/psl-ast: interface PslCapabilitiesBlock
+./components/psl-ast: interface PslCapabilitiesBlock, readonly required property includes: readonly string[]
 ./components/psl-ast: interface PslCompositeType
 ./components/psl-ast: interface PslCompositeType, readonly required property attributes: readonly PslAttribute[]
 ./components/psl-ast: interface PslCompositeType, readonly required property fields: readonly PslField[]
@@ -1562,6 +1583,7 @@
 ./components/psl-ast: interface PslDiagnostic, readonly required property sourceId: string
 ./components/psl-ast: interface PslDiagnostic, readonly required property span: PslSpan
 ./components/psl-ast: interface PslDocumentAst
+./components/psl-ast: interface PslDocumentAst, readonly optional property capabilities?: PslCapabilitiesBlock
 ./components/psl-ast: interface PslDocumentAst, readonly optional property types?: PslTypesBlock
 ./components/psl-ast: interface PslDocumentAst, readonly required property kind: 'document'
 ./components/psl-ast: interface PslDocumentAst, readonly required property namespaces: readonly PslNamespace[]
@@ -1637,7 +1659,7 @@
 ./components/psl-ast: type ContributedPslDiagnosticCode = `PSL_${string}`
 ./components/psl-ast: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components/psl-ast: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
+./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_CAPABILITIES_MEMBER' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components/psl-ast: type PslFieldAttribute = PslAttribute
 ./components/psl-ast: type PslModelAttribute = PslAttribute
 ./components/psl-ast: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
@@ -2499,7 +2521,7 @@
 ./components: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
+./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<SignSpacesResult>
 ./components: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -2765,6 +2787,11 @@
 ./components: interface KeepDataEdit, readonly required property replaceWith: string
 ./components: interface LaneMetaBuilder, readonly required property annotations: ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>
 ./components: interface LaneMetaBuilder<K extends OperationKind> extends MetaBuilder<K>
+./components: interface LeftoverSignature
+./components: interface LeftoverSignature, readonly required property space: string
+./components: interface LeftoverSignature, readonly required property storageHash: string
+./components: interface LeftoverSignatureNotRemoved extends LeftoverSignature
+./components: interface LeftoverSignatureNotRemoved, readonly required property reason: string
 ./components: interface ListCast
 ./components: interface ListCast, readonly required property cast: (elements: readonly JsonValue[]) => JsonValue
 ./components: interface ListCast, readonly required property of: readonly DataTypeId[]
@@ -2835,7 +2862,7 @@
 ./components: interface MigrationPlannerSuccessResult, readonly required property appliedStatements: readonly AppliedMigrationStatement[]
 ./components: interface MigrationPlannerSuccessResult, readonly required property kind: 'success'
 ./components: interface MigrationPlannerSuccessResult, readonly required property plan: MigrationPlanWithAuthoringSurface
-./components: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<MigrationRunnerResult>
+./components: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<MigrationRunnerResult>
 ./components: interface MigrationRunner<TFamilyId extends string = string, TTargetId extends string = string>
 ./components: interface MigrationRunnerExecutionChecks
 ./components: interface MigrationRunnerExecutionChecks, readonly optional property idempotencyChecks?: boolean
@@ -2872,6 +2899,8 @@
 ./components: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsExecuted: number
 ./components: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components: interface MigrationRunnerSuccessValue
+./components: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
+./components: interface MigrationRunnerSuccessValue, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components: interface MigrationScaffoldContext
 ./components: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -2976,6 +3005,8 @@
 ./components: interface PslAttributePositionalArgument, readonly required property kind: 'positional'
 ./components: interface PslAttributePositionalArgument, readonly required property span: PslSpan
 ./components: interface PslAttributePositionalArgument, readonly required property value: string
+./components: interface PslCapabilitiesBlock
+./components: interface PslCapabilitiesBlock, readonly required property includes: readonly string[]
 ./components: interface PslCompositeType
 ./components: interface PslCompositeType, readonly required property attributes: readonly PslAttribute[]
 ./components: interface PslCompositeType, readonly required property fields: readonly PslField[]
@@ -2987,14 +3018,17 @@
 ./components: interface PslContractDocument
 ./components: interface PslContractDocument, readonly required property document: PslDocumentAst
 ./components: interface PslContractDocument, readonly required property sourceSettings: PslSourceSettings
-./components: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>
+./components: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>
 ./components: interface PslContractInferCapable<TSchemaIR = unknown>
+./components: interface PslContractInferOptions
+./components: interface PslContractInferOptions, readonly optional property capabilityMixins?: readonly SuppliedCapabilityList[]
 ./components: interface PslDiagnostic
 ./components: interface PslDiagnostic, readonly required property code: ContributedPslDiagnosticCode | PslDiagnosticCode
 ./components: interface PslDiagnostic, readonly required property message: string
 ./components: interface PslDiagnostic, readonly required property sourceId: string
 ./components: interface PslDiagnostic, readonly required property span: PslSpan
 ./components: interface PslDocumentAst
+./components: interface PslDocumentAst, readonly optional property capabilities?: PslCapabilitiesBlock
 ./components: interface PslDocumentAst, readonly optional property types?: PslTypesBlock
 ./components: interface PslDocumentAst, readonly required property kind: 'document'
 ./components: interface PslDocumentAst, readonly required property namespaces: readonly PslNamespace[]
@@ -3140,6 +3174,7 @@
 ./components: interface RowsHoldingValue, readonly required property rows: number
 ./components: interface RowsHoldingValue, readonly required property value: number | string
 ./components: interface RowsWithoutValue
+./components: interface RowsWithoutValue, readonly optional property dataTransformTakesInvariant?: true
 ./components: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components: interface RowsWithoutValue, readonly required property operationIndex: number
 ./components: interface RowsWithoutValue, readonly required property reason: NonExhaustive<'backfillMissedRows' | 'newField' | 'nullValues'>
@@ -3249,6 +3284,10 @@
 ./components: interface SettledAggregateOverloads, readonly required property duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[]
 ./components: interface SettledAggregateOverloads, readonly required property operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>
 ./components: interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor>
+./components: interface SignSpacesResult
+./components: interface SignSpacesResult, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
+./components: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
+./components: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components: interface SignatureArgumentOutput, readonly optional property _out?: T
 ./components: interface SignatureArgumentOutput<T>
 ./components: interface SignatureOptionalArgument
@@ -3302,6 +3341,9 @@
 ./components: interface Storage, readonly required property namespaces: Readonly<Record<string, Namespace>>
 ./components: interface StorageType extends IRNode
 ./components: interface StorageType, readonly required property kind: string
+./components: interface SuppliedCapabilityList
+./components: interface SuppliedCapabilityList, readonly required property keys: readonly string[]
+./components: interface SuppliedCapabilityList, readonly required property name: string
 ./components: interface TargetDescriptor, readonly optional property sessionSettings?: SessionSettings
 ./components: interface TargetDescriptor, readonly optional property supportsNamespaces?: boolean
 ./components: interface TargetDescriptor, readonly required property familyId: TFamilyId
@@ -3463,7 +3505,7 @@
 ./components: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
 ./components: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
+./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_CAPABILITIES_MEMBER' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components: type PslFieldAttribute = PslAttribute
 ./components: type PslModelAttribute = PslAttribute
 ./components: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
@@ -3501,6 +3543,10 @@
 ./config/config-types: const DEFAULT_CONTRACT_SOURCE_DIR = "src/prisma"
 ./config/config-types: function defaultContractOutputPath(contractPath: string): string
 ./config/config-types: function defineConfig<TFamilyId extends string = string, TTargetId extends string = string>(config: PrismaConfig<TFamilyId, TTargetId>): PrismaConfig<TFamilyId, TTargetId>
+./config/config-types: interface CapabilityMixin
+./config/config-types: interface CapabilityMixin, readonly required property description: string
+./config/config-types: interface CapabilityMixin, readonly required property keys: readonly string[]
+./config/config-types: interface CapabilityMixin, readonly required property name: string
 ./config/config-types: interface ContractConfig
 ./config/config-types: interface ContractConfig, readonly optional property output?: string
 ./config/config-types: interface ContractConfig, readonly optional property typesModule?: string
@@ -3553,7 +3599,9 @@
 ./config/config-types: interface PrismaConfig, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./config/config-types: interface PrismaConfig<TFamilyId extends string = string, TTargetId extends string = string, TConnection = unknown>
 ./config/config-types: interface PslContractSourceProvider extends ContractSourceProviderBase
+./config/config-types: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config/config-types: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
+./config/config-types: interface PslContractSourceProvider, readonly optional property requiredCapabilitiesInConfig?: boolean
 ./config/config-types: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config/config-types: interface PslParserOptions
 ./config/config-types: interface PslParserOptions, readonly optional property grammar?: PslGrammar
@@ -3565,6 +3613,10 @@
 ./config: const DEFAULT_CONTRACT_SOURCE_DIR = "src/prisma"
 ./config: function defaultContractOutputPath(contractPath: string): string
 ./config: function defineConfig<TFamilyId extends string = string, TTargetId extends string = string>(config: PrismaConfig<TFamilyId, TTargetId>): PrismaConfig<TFamilyId, TTargetId>
+./config: interface CapabilityMixin
+./config: interface CapabilityMixin, readonly required property description: string
+./config: interface CapabilityMixin, readonly required property keys: readonly string[]
+./config: interface CapabilityMixin, readonly required property name: string
 ./config: interface ContractConfig
 ./config: interface ContractConfig, readonly optional property output?: string
 ./config: interface ContractConfig, readonly optional property typesModule?: string
@@ -3617,7 +3669,9 @@
 ./config: interface PrismaConfig, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./config: interface PrismaConfig<TFamilyId extends string = string, TTargetId extends string = string, TConnection = unknown>
 ./config: interface PslContractSourceProvider extends ContractSourceProviderBase
+./config: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
+./config: interface PslContractSourceProvider, readonly optional property requiredCapabilitiesInConfig?: boolean
 ./config: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config: interface PslParserOptions
 ./config: interface PslParserOptions, readonly optional property grammar?: PslGrammar
@@ -3747,7 +3801,7 @@
 ./contract/hashing: type SerializeContract = (contract: Contract) => JsonObject
 ./contract/is-plain-record: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
 ./contract/stored-format: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
+./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [1]
 ./contract/stored-format: function carriesFormatVersion(value: unknown): boolean
 ./contract/stored-format: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
 ./contract/stored-format: function isContractBuiltInMemory(value: unknown): boolean
@@ -4229,6 +4283,7 @@
 ./errors/control: interface CliErrorEnvelope, readonly required property summary: string
 ./errors/execution: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
 ./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorSignatureMissing(options?: { readonly why?: string; }): CliStructuredError
@@ -4237,6 +4292,7 @@
 ./errors/execution: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function parseSignatureRowSafely<T>(row: unknown, parse: (value: unknown) => T, context: { readonly space: string; readonly signatureLocation: string; }): T
 ./errors/execution: function rethrowSignatureReadError(err: unknown, context: { readonly space: string; readonly signatureLocation: string; }): never
+./errors/execution: function withLedgerReadErrorHandling<T>(operation: () => Promise<T>, context: { readonly space: string | undefined; readonly ledgerLocation: string; }): Promise<T>
 ./errors/execution: function withSignatureReadErrorHandling<T>(operation: () => Promise<T>, context: { readonly space: string; readonly signatureLocation: string; }): Promise<T>
 ./errors/migration: function errorDataTransformContractMismatch(options: { readonly dataTransformName: string; readonly expected: string; readonly actual: string; }): CliStructuredError
 ./errors/migration: function errorMigrationFileMissing(dir: string): CliStructuredError
@@ -4274,6 +4330,7 @@
 ./errors: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorFileNotFound(filePath: string, options?: { readonly why?: string; readonly fix?: string; readonly docsUrl?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorInvalidOutputFormat(value: string): CliStructuredError
+./errors: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorMigrationCliConfigNotFound(options: { readonly migrationDir: string; readonly checked: readonly CheckedMigrationConfig[]; }): CliStructuredError
 ./errors: function errorMigrationCliInvalidConfigArg(options?: { readonly nextToken?: string; }): CliStructuredError
 ./errors: function errorMigrationCliUnknownFlag(options: { readonly flag: string; readonly knownFlags: readonly string[]; }): CliStructuredError
@@ -4299,6 +4356,7 @@
 ./errors: function placeholder(slot: string): never
 ./errors: function rethrowSignatureReadError(err: unknown, context: { readonly space: string; readonly signatureLocation: string; }): never
 ./errors: function unfilledPlaceholderOperation(slot: string): Promise<never>
+./errors: function withLedgerReadErrorHandling<T>(operation: () => Promise<T>, context: { readonly space: string | undefined; readonly ledgerLocation: string; }): Promise<T>
 ./errors: function withSignatureReadErrorHandling<T>(operation: () => Promise<T>, context: { readonly space: string; readonly signatureLocation: string; }): Promise<T>
 ./errors: interface CheckedMigrationConfig
 ./errors: interface CheckedMigrationConfig, readonly optional property loadFailure?: string
@@ -4419,6 +4477,24 @@
 ./psl-parser/syntax: class BooleanLiteralExprAst, required method token(): SyntaxToken | undefined
 ./psl-parser/syntax: class BooleanLiteralExprAst, required method value(): boolean | undefined
 ./psl-parser/syntax: class BooleanLiteralExprAst, static required method cast(node: SyntaxNode): BooleanLiteralExprAst | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst implements BracedBlock
+./psl-parser/syntax: class CapabilitiesBlockAst, constructor(syntax: SyntaxNode)
+./psl-parser/syntax: class CapabilitiesBlockAst, readonly required property syntax: SyntaxNode
+./psl-parser/syntax: class CapabilitiesBlockAst, required method inclusions(): Iterable<MixinInclusionAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method keys(): Iterable<CapabilityKeyAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method keyword(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method lbrace(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method members(): Iterable<CapabilitiesMemberAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method name(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method rbrace(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, static required method cast(node: SyntaxNode): CapabilitiesBlockAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst implements AstNode
+./psl-parser/syntax: class CapabilityKeyAst, constructor(syntax: SyntaxNode)
+./psl-parser/syntax: class CapabilityKeyAst, readonly required property syntax: SyntaxNode
+./psl-parser/syntax: class CapabilityKeyAst, required method key(): string | undefined
+./psl-parser/syntax: class CapabilityKeyAst, required method name(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst, required method prefix(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst, static required method cast(node: SyntaxNode): CapabilityKeyAst | undefined
 ./psl-parser/syntax: class CompositeTypeDeclarationAst implements BracedBlock, HasDocComment
 ./psl-parser/syntax: class CompositeTypeDeclarationAst, constructor(syntax: SyntaxNode)
 ./psl-parser/syntax: class CompositeTypeDeclarationAst, readonly required property syntax: SyntaxNode
@@ -4699,6 +4775,8 @@
 ./psl-parser/syntax: class TypesBlockAst, required method rbrace(): SyntaxToken | undefined
 ./psl-parser/syntax: class TypesBlockAst, static required method cast(node: SyntaxNode): TypesBlockAst | undefined
 ./psl-parser/syntax: function any<Casts extends readonly ((node: SyntaxNode) => unknown)[]>(...casts: Casts): (node: SyntaxNode) => CastTarget<Casts[number]> | undefined
+./psl-parser/syntax: function capabilitiesBlocksOf(document: DocumentAst): Iterable<CapabilitiesBlockAst>
+./psl-parser/syntax: function capabilityKeysOf(mixin: MixinDeclarationAst): Iterable<CapabilityKeyAst>
 ./psl-parser/syntax: function dottedPathsIn(expression: ExpressionAst): readonly PathExprAst[]
 ./psl-parser/syntax: function filterChildren<T>(node: SyntaxNode, cast: (node: SyntaxNode) => T | undefined): Iterable<T>
 ./psl-parser/syntax: function isTrivia(token: SyntaxToken): boolean
@@ -4734,6 +4812,7 @@
 ./psl-parser/syntax: interface Range, readonly required property start: Position
 ./psl-parser/syntax: type AttributeAst = FieldAttributeAst | ModelAttributeAst
 ./psl-parser/syntax: type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
+./psl-parser/syntax: type CapabilitiesMemberAst = CapabilityKeyAst | MixinInclusionAst
 ./psl-parser/syntax: type DeclarationAst = NamespaceDeclarationAst | NamespaceMemberAst | TypesBlockAst
 ./psl-parser/syntax: type Direction = 'next' | 'prev'
 ./psl-parser/syntax: type ExpressionAst = ArrayLiteralAst | BooleanLiteralExprAst | FunctionCallAst | IdentifierAst | NumberLiteralExprAst | ObjectLiteralExprAst | PathExprAst | StringLiteralExprAst | TaggedLiteralExprAst
@@ -4743,16 +4822,19 @@
 ./psl-parser/syntax: type ParseDiagnostic = PslDiagnostic
 ./psl-parser/syntax: type StringLiteralQuote = NonExhaustive<"'" | '"' | '`'>
 ./psl-parser/syntax: type SyntaxElement = SyntaxNode | SyntaxToken
-./psl-parser/syntax: type SyntaxKind = NonExhaustive<'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'>
+./psl-parser/syntax: type SyntaxKind = NonExhaustive<'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CapabilitiesBlock' | 'CapabilityKey' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'>
+./psl-parser: class Scope, abstract protected required method ownCandidates(name: string): Iterable<ScopeResolution>
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
-./psl-parser: class Scope, abstract required method lookup(name: string): ScopeResolution | undefined
+./psl-parser: class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)
 ./psl-parser: class Scope, protected readonly required property parent: Scope | undefined
 ./psl-parser: class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
+./psl-parser: class Scope, required method lookupQualified(qualifier: string, member: string): undefined | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined; }
 ./psl-parser: const EMPTY_DATA_TYPES: DataTypeSupport
 ./psl-parser: const NAME_THE_PSL_SOURCE_LOSES = "__proto__"
 ./psl-parser: export type abstract class Scope
 ./psl-parser: function assembleAttributeSpecs(contributions: AssembledAuthoringContributions): AssembledAttributeSpecs
+./psl-parser: function assertBinderSuppliesCapabilityMixins(binder: Binder, capabilityMixins: readonly CapabilityMixin[] | undefined): void
 ./psl-parser: function blockAttribute<const Pos extends readonly PositionalParam<unknown, BlockAttributeCtx>[] = readonly [], const Named extends Record<string, Param<unknown, BlockAttributeCtx>> = Record<never, never>>(name: string, config: BlockAttributeConfig<Pos, Named>): AttributeSpec<AttributeOut<Pos, Named>, BlockAttributeCtx>
 ./psl-parser: function blockSpecContext(input: { readonly symbols: SymbolTable; readonly dataTypes: DataTypeSupport; }): BlockSpecContext
 ./psl-parser: function blockSpecFactoryOf(descriptor: AuthoringPslBlockDescriptor): BlockSpecFactory
@@ -4781,8 +4863,9 @@
 ./psl-parser: function int(opts?: { min?: number; max?: number; }): IntArgType<AttributeCtx>
 ./psl-parser: function interpretAttribute<Out, Ctx extends AttributeCtx>(attrNode: FieldAttributeAst | ModelAttributeAst, spec: AttributeSpec<Out, Ctx>, ctx: Ctx): Result<Out, readonly PslDiagnostic[]>
 ./psl-parser: function interpretExtensionBlocks(input: InterpretExtensionBlocksInput): InterpretExtensionBlocksResult
+./psl-parser: function isCapabilityKey(text: string): boolean
 ./psl-parser: function isContributedTypeChoice(symbol: ContributedTypeSymbol): symbol is ContributedTypeChoiceSymbol
-./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
+./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is NamespaceLikeResolution
 ./psl-parser: function isPrisma8Schema(text: string): boolean
 ./psl-parser: function isPslIdentifier(text: string): boolean
 ./psl-parser: function json(): JsonArgType<AttributeCtx>
@@ -4854,8 +4937,10 @@
 ./psl-parser: interface AttributeSymbol, readonly required property name: string
 ./psl-parser: interface AttributeSymbol, readonly required property spec: BoundSpec
 ./psl-parser: interface Binder
+./psl-parser: interface Binder, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./psl-parser: interface Binder, required method declaredSymbol(node: SyntaxNode): PslSymbol | undefined
 ./psl-parser: interface Binder, required method scopeAt(node: SyntaxNode): Scope
+./psl-parser: interface Binder, required method suppliedMixinOf(node: SyntaxNode): CapabilityMixin | undefined
 ./psl-parser: interface Binder, required method symbolForNode(node: SyntaxNode): Resolution | undefined
 ./psl-parser: interface BinderContext extends Pick<ContractSourceContext, 'authoringContributions' | 'dataTypes' | 'generatorFunctions' | 'pslDiagnostics'>
 ./psl-parser: interface BinderContext, readonly required property controlMutationDefaults: Pick<ControlMutationDefaults, 'defaultFunctionRegistry'>
@@ -4882,6 +4967,17 @@
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property defaultNamespaceId: string
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property documents: readonly DocumentAst[]
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property sources: PslSources
+./psl-parser: interface CapabilitiesSymbol
+./psl-parser: interface CapabilitiesSymbol, readonly required property kind: 'capabilities'
+./psl-parser: interface CapabilitiesSymbol, readonly required property node: CapabilitiesBlockAst
+./psl-parser: interface CapabilitiesSymbol, readonly required property span: PslSpan
+./psl-parser: interface CapabilitiesSymbol, required property complete: boolean
+./psl-parser: interface CapabilitiesSymbol, required property keys: readonly CapabilityKeySymbol[]
+./psl-parser: interface CapabilityKeySymbol
+./psl-parser: interface CapabilityKeySymbol, readonly required property key: string
+./psl-parser: interface CapabilityKeySymbol, readonly required property kind: 'capabilityKey'
+./psl-parser: interface CapabilityKeySymbol, readonly required property node: CapabilityKeyAst | MixinInclusionAst
+./psl-parser: interface CapabilityKeySymbol, readonly required property span: PslSpan
 ./psl-parser: interface CompositeTypeSymbol
 ./psl-parser: interface CompositeTypeSymbol, readonly required property kind: 'compositeType'
 ./psl-parser: interface CompositeTypeSymbol, readonly required property name: string
@@ -4908,6 +5004,7 @@
 ./psl-parser: interface ContributedTypeUse, readonly required property call: ResolvedTypeConstructorCall | undefined
 ./psl-parser: interface ContributedTypeUse, readonly required property symbol: ContributedTypeSymbol
 ./psl-parser: interface CreateBinderInput
+./psl-parser: interface CreateBinderInput, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./psl-parser: interface CreateBinderInput, readonly required property context: BinderContext
 ./psl-parser: interface CreateBinderInput, readonly required property sources: PslSources
 ./psl-parser: interface CreateBinderInput, readonly required property symbolTable: SymbolTable
@@ -4977,6 +5074,7 @@
 ./psl-parser: interface MapBlockSpec, readonly required property value: BlockEntryValueSpec
 ./psl-parser: interface MapBlockSpec<Out = unknown>
 ./psl-parser: interface MixinSymbol
+./psl-parser: interface MixinSymbol, readonly optional property keys?: readonly CapabilityKeySymbol[]
 ./psl-parser: interface MixinSymbol, readonly required property attributes: readonly ResolvedAttribute<ModelAttributeAst>[]
 ./psl-parser: interface MixinSymbol, readonly required property entries: readonly KeyValuePairAst[]
 ./psl-parser: interface MixinSymbol, readonly required property fields: Record<string, FieldSymbol>
@@ -5101,6 +5199,7 @@
 ./psl-parser: interface StructBlockSpec, readonly required property parameters: Readonly<Record<string, Param<unknown, BlockAttributeCtx>>>
 ./psl-parser: interface StructBlockSpec<Out = unknown>
 ./psl-parser: interface SymbolTable
+./psl-parser: interface SymbolTable, readonly optional property capabilities?: CapabilitiesSymbol
 ./psl-parser: interface SymbolTable, readonly required property defaultNamespace: NamespaceSymbol
 ./psl-parser: interface SymbolTable, readonly required property namedTypes: Record<string, NamedTypeSymbol>
 ./psl-parser: interface SymbolTable, readonly required property namespaces: Record<string, NamespaceSymbol>
@@ -5167,6 +5266,7 @@
 ./psl-parser: type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
 ./psl-parser: type InferAttr<S> = S extends AttributeSpec<infer Out, never> ? Out : never
 ./psl-parser: type InferBlock<S> = S extends BlockSpec<infer Out> ? Out : never
+./psl-parser: type LookupPlace = 'inclusion' | 'type'
 ./psl-parser: type ModelAttributeSpecFactory = (ctx: AttributeSpecContext) => AttributeSpec<never, ModelAttributeCtx>
 ./psl-parser: type NamedOut<N extends Record<string, Param<unknown, never>>> = Simplify<{ [K in keyof N as N[K]['type'] extends OptionalMarker ? never : K]: OutOf<N[K]['type']>; } & { [K in keyof N as N[K]['type'] extends OptionalMarker ? K : never]?: OutOf<N[K]['type']>; }>
 ./psl-parser: type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>

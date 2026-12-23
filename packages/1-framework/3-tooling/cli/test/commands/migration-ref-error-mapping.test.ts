@@ -47,7 +47,7 @@ describe('migration-ref MigrationToolsError envelope passthrough', () => {
       const envelope = result.failure.toEnvelope();
       expect(envelope.code).toBe('MIGRATION.UNKNOWN_REF');
       expect(envelope.meta).toMatchObject({
-        refName: 'does-not-exist',
+        ref: { name: 'does-not-exist' },
       });
       expect(envelope.meta).toHaveProperty('filePath');
       expect(envelope.summary).toContain('does-not-exist');

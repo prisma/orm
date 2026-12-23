@@ -157,6 +157,9 @@ describe('checkContractsToStore', () => {
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       why: expect.stringMatching(/its contract snapshot, .*contract\.json, is missing/),
+      fix: expect.stringContaining(
+        'Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
+      ),
       meta: {
         spaceId: 'app',
         dirName: '20260102T0000_next',

@@ -221,11 +221,39 @@ The release scripts compute these ranges, and a check before publishing refuses 
 | An extension | a GA package | That release or any later one: `^8.3.0` | An application can move to `8.6` and keep an extension built for `8.3`. An extension maintained outside this repository is not published with our releases at all. |
 | An extension | a package below GA | The same minor: `~8.3.0-ea.0` | A package below GA may change in the next minor, so the extension cannot promise to work with it. |
 
-The third row assumes the extension uses only the GA functions of that package. For an extension or a library integration in this repository that is a rule: none of them, whatever its own level, uses an API below GA of a GA package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. No check enforces the rule; reviewers do. An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
+The third row assumes the extension uses only the GA functions of that package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. So for an extension or a library integration in this repository, whatever its own level, there is a rule: **it uses an API below GA of a GA package only when that API is on a list of names we keep.** The list is [`kept-level-names.json`](../../../packages/9-public/kept-level-names.json). A name on it does not break within the major version: we add beside it and deprecate it, and remove it only in the next major version. It is still below GA for everyone else.
+
+**Within a major version the list only grows.** When an extension of ours stops using a name, the name stays listed and keeps working, because users still run the extension's earlier releases beside the newest GA packages. A name leaves the list only in a new major version.
+
+Today only `@prisma/orm-extension-supabase` needs the list. Its runtime extends the PostgreSQL client's runtime class and uses the `ea_` members of the class below it. The names are ours and so is the extension, so keeping them costs us one commitment on a known list. A tilde instead would cost its users: an application with a caret on its other lines would get a mismatch at every new minor, and would have to move to tildes and give up automatic updates of its GA packages for as long as the extension is below GA.
+
+This is what notices a break of the rule:
+
+- **An incomplete list:** `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list.
+- **A listed name that is no longer published:** the same test fails.
+- **A name taken off the list:** nothing checks this. A reviewer refuses it outside a new major version.
+- **A break in a listed export:** the API compatibility job fails, as it does for a GA export. It cannot compare the types of two of them, `ea_buildPostgresQueryMembers` and `ea_buildPostgresStaticContext`, and fails only when one is removed. For these, a [type test in the Supabase extension](../../../packages/3-extensions/supabase/test/kept-postgres-builders.types.test-d.ts) holds the signatures the extension relies on, and fails to compile when the function no longer fits.
+- **A break in a listed member of `SqlRuntimeBase`:** the job fails, because it checks a member like its class. But a record in `api-breaks.json` covers the whole class, so an `allowed` record written for an unlisted member also covers a listed one changed in the same commit. Nothing checks this: whoever reviews an `allowed` record on `SqlRuntimeBase` has to check that no listed member broke.
+
+Before a name goes on the list, ask whether we already know we must change it; if so, give the extension a GA API instead.
+
+An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
 
 ## What goes in an application's package.json
 
-`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level.
+`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level. It writes the `prisma` command-line tool's line with the same kind of range as these lines, on `prisma`'s version, whose major and minor are the ORM's, so that one update moves the tool with the ORM ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)). An application that uses Prisma Composer is the exception while Composer is at `0.x`: every Prisma line in it is exact, the facade, the platform packages, every extension and `prisma`, because each `prisma` carries one Composer version and one ORM release, and they move together:
+
+```jsonc
+// a PostgreSQL application that uses Composer, on release 8.3
+"@prisma/orm-postgres":          "8.3.0",
+"@prisma/orm-framework":         "8.3.0",
+"@prisma/orm-family-sql":        "8.3.0",
+"@prisma/orm-target-postgres":   "8.3.0",
+"@prisma/orm-toolchain":         "8.3.0",
+"@prisma/composer":              "0.43.0",
+"@prisma/composer-prisma-cloud": "0.43.0",
+"prisma":                        "8.3.1"   // in devDependencies: carries ORM 8.3.0 and Composer 0.43.0
+```
 
 ### When the facade is GA: a caret on every line
 
@@ -268,11 +296,11 @@ The cost falls on users of a database below GA. To move to `8.4`, they edit all 
 
 ### An extension below GA in a GA application
 
-A PostgreSQL application can add an extension that is still at Early Access. Its line gets a tilde on the extension's own version, `~8.3.0-ea.0`, and the other lines keep their carets. After an update to `8.4` the application keeps working with the extension's `8.3` version. To get the extension's `8.4` version, the user edits that one line.
+A PostgreSQL application can add an extension that is still at Early Access. Its line gets a tilde on the extension's own version, `~8.3.0-ea.0`, and the other lines keep their carets. After an update to `8.4` the application keeps working with the extension's `8.3` version, because the names below GA that an extension of ours uses are kept for the whole major version ([above](#which-versions-of-each-other-our-packages-accept)). To get the extension's `8.4` version, the user edits that one line.
 
 ### A project that already lists a facade
 
-When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept.
+When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept. `prisma` gets the kind of range of the toolchain and framework lines the project ends up with: a tilde when `init` wrote them from the facade, a caret when the project already listed them with carets. So an update cannot move `prisma` to a release those packages stay behind.
 
 This has a cost when the user's facade line is a caret, `^8.3.0`. The lines are then written two ways, and at release `8.4` an update moves the facade and not the platform packages. The package manager reports the mismatch, and the user changes the platform lines to carets. `init` does not do that for them, because it never rewrites a line the user wrote.
 
@@ -286,7 +314,7 @@ The release plan gives each version the tag it ends up under:
 - A version below GA ends up under `latest` too, if the package has never had a GA version. Otherwise nobody could install a new package without knowing its exact version. The version still shows its level.
 - A version below GA of a package that has had a GA version is published under a tag named after its level: `ea`, `preview` or `rc`. A plain install keeps giving the last GA version.
 
-A version reaches `latest` in two steps. The release publishes it under the tag `next`, and a separate step later moves `latest` to it. This record calls that step moving `latest`, to keep it apart from a promotion, which here always means moving up a level. Prisma ORM, Composer and the `prisma` command-line tool are released separately, and each version works only with the matching versions of the other two. The tool's `init` installs our packages by their bare names, so if publishing moved `latest`, new projects would get a mismatched set for the hours until all three products are out. Moving `latest` happens once all three are released and checked together, as a recorded workflow run. It needs an npm token, because the trusted publishing the release uses cannot change a tag; a maintainer creates the token for one run and revokes it after it. A version under a level's tag is published there directly, because a plain install never reaches it.
+A version reaches `latest` in two steps. The release publishes it under the tag `next`, and a separate step later moves `latest` to it. This record calls that step moving `latest`, to keep it apart from a promotion, which here always means moving up a level. Prisma ORM, Composer and the `prisma` command-line tool are released separately, and each version works only with the matching versions of the other two. Anyone who installs our packages by their bare names gets the versions `latest` names, so if publishing moved `latest`, they would get a mismatched set for the hours until all three products are out. The tool's `init` does not depend on `latest`: it installs our packages at the versions released with the `prisma` running it ([ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md)). Installs by hand still do, such as an extension added later. Moving `latest` happens once all three are released and checked together, as a recorded workflow run. It needs an npm token, because the trusted publishing the release uses cannot change a tag; a maintainer creates the token for one run and revokes it after it. A version under a level's tag is published there directly, because a plain install never reaches it.
 
 Every release before release `8.0` reached `latest`, whatever state the package was in. None of them counts as a GA version for the rule above: not the `0.x` versions, and not the `8.0.0-rc.N` versions described next.
 

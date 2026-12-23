@@ -38,10 +38,12 @@ export {
   orderByField,
 } from '../fragments';
 export { GroupedCollection } from '../grouped-collection';
+export { type OptionalFilters, optionalFilters } from '../optional-filters';
 export type {
   CollectionClasses,
   NoCollectionClasses,
   OrmOptions,
+  VariantCollection,
 } from '../orm';
 export { checkCollectionClasses, orm } from '../orm';
 export type { PreparedCollection } from '../prepared-collection';
@@ -67,6 +69,7 @@ export type {
   ComparisonMethods,
   Condition,
   CreateInput,
+  CursorValues,
   DefaultCollectionTypeState,
   DefaultModelRow,
   IncludeExpr,
@@ -96,6 +99,7 @@ export type {
   ToManyRelationAccessor,
   ToOneRelationAccessor,
   UniqueConstraintCriterion,
+  UniqueKeyFieldList,
   VariantRelationMutator,
   WhereCallbackResult,
 } from '../types';

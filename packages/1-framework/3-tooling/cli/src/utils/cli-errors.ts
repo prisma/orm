@@ -45,6 +45,7 @@ import { shellQuoted, statementFlag } from '../control-api/statements/statement-
 import type { StatementText } from '../control-api/statements/statement-text';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import {
+  adoptFirstAction,
   type CliInvocation,
   CONTRACT_PLACEHOLDER,
   cliCommand,
@@ -189,7 +190,7 @@ export function errorRefTargetEmpty(options: {
       why: 'This run would bring the database to the empty contract. The empty contract is where the planner starts, not a contract a ref can name, so the ref could never be written. Nothing was applied.',
       fix: 'Run the command again without --advance-ref.',
       nextActions: [runCommandAction('Apply without advancing a ref', options.rerunWithoutRef)],
-      meta: { name: options.name },
+      meta: { ref: { name: options.name } },
     },
   );
 }
@@ -377,7 +378,7 @@ export function errorRefSetHashNotInGraph(
       fix,
       nextActions,
       meta: {
-        resolvedHash,
+        storageHash: resolvedHash,
         reachableHashes: [...reachableHashes],
       },
     },
@@ -394,7 +395,7 @@ export function errorRefSetEmptySentinel(input: string, hash: string): Actionabl
       why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
       fix,
       nextActions: [chooseAction(fix)],
-      meta: { input, hash },
+      meta: { input, storageHash: hash },
     },
   );
 }
@@ -559,7 +560,7 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
         chooseAction('Or re-emit the migration that produces this hash'),
       ],
       meta: {
-        hash,
+        storageHash: hash,
       },
     },
   );
@@ -646,7 +647,7 @@ export function errorContractNotInGraph(
       ...advice,
       meta: {
         ...options?.meta,
-        resolvedHash: hash,
+        storageHash: hash,
         ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
         reachableRefs,
         historyEndDirectories: ends,
@@ -913,10 +914,7 @@ export function errorSnapshotMissing(
         : `Hash "${identifier}" is not a node in the migration graph (the graph is empty), and it does not name a ref either.`,
       fix,
       nextActions,
-      meta: {
-        identifier,
-        viaRef,
-      },
+      meta: viaRef ? { ref: { name: identifier } } : { storageHash: identifier },
       ...ifDefined('cause', options.cause),
     },
   );
@@ -1100,7 +1098,7 @@ export function errorStatementNeedsMigrationFile(
             : `${edit}. ${plan.adoptFirst}. Then apply the migrations with \`${plan.apply}\`. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
           chooseAction(edit),
-          ...(plan.adoptFirst === undefined ? [] : [chooseAction(plan.adoptFirst)]),
+          ...(plan.adoptFirst === undefined ? [] : [adoptFirstAction(plan.adoptFirst)]),
           runCommandAction('Then apply the migrations on disk', plan.apply),
           chooseAction('Or run db update without these statements'),
         ],
@@ -1117,7 +1115,7 @@ export function errorStatementNeedsMigrationFile(
         why: `${why} ${plan.reason}.`,
         fix: `${plan.reason}. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
-          ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
+          ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runs
             ? runCommandAction(
                 'Apply the migrations on disk the database has not applied, then run the command again',
@@ -1262,6 +1260,55 @@ export function errorStatementAnswersNoQuestion(
 const WITHOUT_STATEMENTS_DROPS =
   'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.';
 
+/** Which ref a recovery step may advance: `db`, the development database's own, or one no ref in the migrations uses yet, so a deploy's ref never moves to a hand-written contract. */
+const REF_NAME_ADVICE =
+  '(`db` is the ref for your development database; for any other database, give here and in step 3 a ref name that no ref in your migrations uses yet, never a ref a deploy runs to, such as `production`)';
+
+/**
+ * How to record the contract a database with no signature is at, so a rename can keep its data: `db sign` checks that the database has everything the contract declares, not that the contract declares everything the database has, so step 1 asks for the tables and columns to keep. The commands repeat the `--config` and `--db` of `invocation`.
+ */
+export function noSignatureSteps(invocation: CliInvocation | undefined): readonly string[] {
+  const emit = cliCommand(invocation, 'contract emit');
+  const sign = cliCommand(invocation, 'db sign', ['--advance-ref', 'db']);
+  return [
+    `1. Write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database; then run \`${emit}\`.`,
+    `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` ${REF_NAME_ADVICE}. It checks that the database has everything that contract declares, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by step 3.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`${inPlaceOfNoAdvanceRef(invocation, '`')}, or with the ref name you gave in step 2.`,
+  ];
+}
+
+/** {@link REF_NAME_ADVICE} as a next action's label says it. */
+const REF_NAME_ACTION_ADVICE =
+  'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to';
+
+/** For a refused command given `--no-advance-ref`, which `--advance-ref` cannot be given with: the words that say to replace it, its flag quoted with `quote`. */
+function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined, quote: string): string {
+  return invocation?.rerunArgs?.includes('--no-advance-ref') === true
+    ? ` in place of ${quote}--no-advance-ref${quote}`
+    : '';
+}
+
+/** The last step of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
+function rerunWithNewContractAction(invocation: CliInvocation | undefined): NextAction {
+  return chooseAction(
+    `Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
+  );
+}
+
+/** {@link noSignatureSteps} as next actions, each step its own, since a command's error reaches the user through its next actions. The first is a choice: the contract source is the user's to write. */
+function noSignatureActions(invocation: CliInvocation | undefined): readonly NextAction[] {
+  return [
+    chooseAction(
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+    ),
+    runCommandAction(
+      `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
+      cliCommand(invocation, 'db sign', ['--advance-ref', 'db']),
+    ),
+    rerunWithNewContractAction(invocation),
+  ];
+}
+
 /**
  * How to store the snapshot of the contract the database is at, so statements can resolve; the
  * commands repeat the `--config` and `--db` of `invocation`.
@@ -1271,8 +1318,8 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
-    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` ${REF_NAME_ADVICE}, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`${inPlaceOfNoAdvanceRef(invocation, '`')}, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1294,18 +1341,23 @@ export function errorStatementOriginUnknown(
       'Cannot resolve statements: the database has no contract signature',
       {
         why: 'The database has no contract signature: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
-        fix: `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+        fix: [
+          `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+          'Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.',
+          ...noSignatureSteps(invocation),
+        ].join('\n'),
         nextActions: [
           chooseAction(
             `Leave out the statements, and preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
           ),
+          ...noSignatureActions(invocation),
         ],
-        meta: { hash: null, snapshotDirectory: origin.snapshotDirectory },
+        meta: { snapshotDirectory: origin.snapshotDirectory },
       },
     );
   }
   const meta = {
-    hash: origin.hash,
+    storageHash: origin.hash,
     snapshotDirectory: origin.snapshotDirectory,
     ...ifDefined('unreadable', origin.unreadable),
   };
@@ -1340,16 +1392,14 @@ export function errorStatementOriginUnknown(
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
+          `Check that it plans no operations. ${REF_NAME_ACTION_ADVICE}`,
           cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database',
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
-        chooseAction(
-          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
-        ),
+        rerunWithNewContractAction(invocation),
       ],
       meta,
     },
@@ -1367,18 +1417,15 @@ export interface PlanDestination {
  * describes nothing to create.
  */
 export function errorPlanProducedNoOperations(destination: PlanDestination): CliStructuredError {
-  return errorMigrationPlanningFailed({
-    conflicts: [
-      {
-        kind: 'nothingToCreate',
-        summary:
-          'This contract describes nothing migration plan can create, so there is no first migration to plan.',
-        why: destination.isEmitted
-          ? 'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.'
-          : '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
-      },
-    ],
-  });
+  return new CliStructuredError(
+    'MIGRATION.NOTHING_TO_CREATE',
+    'This contract describes nothing migration plan can create, so there is no first migration to plan.',
+    {
+      why: destination.isEmitted
+        ? 'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.'
+        : '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
+    },
+  );
 }
 
 const ROLLBACK_IS_DESTRUCTIVE =
@@ -1446,7 +1493,7 @@ export function planThenApply(
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
-      ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
+      ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
         : chooseAction(
@@ -1512,10 +1559,9 @@ export function errorPathUnreachable(
 
 /**
  * Shared "needs a live database" precondition for read verbs that consult the
- * signature/ledger (`migration log`, `migration status`). A command needs both a
- * connection string and a control-plane driver; either missing yields the same
- * `CONFIG.DB_CONNECTION_REQUIRED` envelope with `meta.missingFlags` (canonical long-form flags
- * per CLI Style Guide §Errors) so callers can react programmatically. Returns
+ * signature/ledger (`migration log`, `migration status`, `db migrate --dry-run`). A missing
+ * connection yields `CONFIG.DB_CONNECTION_REQUIRED` with `meta.missingFlags`; a connection without a
+ * driver yields `CONFIG.DRIVER_REQUIRED`, as a command that changes the database gives. Returns
  * `null` when both are present.
  */
 export function requireLiveDatabase(args: {
@@ -1528,10 +1574,14 @@ export function requireLiveDatabase(args: {
   if (args.dbConnection && args.hasDriver) {
     return null;
   }
-  const missingFlags = args.dbConnection ? [] : ['--db'];
+  if (args.dbConnection) {
+    return errorDriverRequired({
+      why: `Config.driver is required for ${args.commandName ?? 'commands that read the database'}`,
+    });
+  }
   return errorDatabaseConnectionRequired({
     why: args.why,
-    missingFlags,
+    missingFlags: ['--db'],
     ...ifDefined('commandName', args.commandName),
     ...ifDefined('retryCommand', args.retryCommand),
   });

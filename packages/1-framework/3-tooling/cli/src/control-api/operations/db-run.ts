@@ -1,5 +1,5 @@
 /**
- * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode + orphan-signature preflight.
+ * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode; refuses orphan signatures and removes leftover ones in the apply.
  */
 
 import type { Contract } from '@internal/contract/types';
@@ -11,6 +11,7 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   DatabasePolicyDifference,
+  LeftoverSignature,
   MigrationDataLossKind,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -24,7 +25,6 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
-  isPrismaContractSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -34,7 +34,10 @@ import {
   collectAggregateNamespaces,
   planMigration,
 } from '@internal/migration-tools/aggregate-planning';
-import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
+import {
+  type ContractSignatureRecordLike,
+  signaturesOutsideAggregate,
+} from '@internal/migration-tools/aggregate-verification';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -91,6 +94,7 @@ import type {
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
+  SignatureNotRemovedReport,
   UnreadableStoredFile,
   UnrecordedSnapshotListener,
 } from '../types';
@@ -126,6 +130,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
+import { orphanSignaturesError } from './signature-check-failures';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -354,22 +359,20 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     );
   }
 
-  // 2a. Orphan-signature pre-flight: refuse to *apply* when a signature row
-  // exists for a space that is not declared in the aggregate. Plan mode
-  // (`db init/update --dry-run`) must still be able to introspect the
-  // aggregate plan in this state — a retired extension whose signature
-  // happens to linger should not block the user from inspecting what a
-  // run would do. Apply mode tells the user to clean up the orphan
-  // before silently advancing the app's signature.
-  if (mode === 'apply') {
-    const orphanSignatureError = detectOrphanSignatures(
-      aggregate,
-      signatureRows,
-      familyInstance.signatureLocation,
-    );
-    if (orphanSignatureError !== null) {
-      throw orphanSignatureError;
-    }
+  // 2a. Signatures of spaces outside the aggregate. A leftover one is removed by the apply; an
+  // orphan one refuses the run, a dry run included, so the preview fails as the apply would.
+  const outside = await signaturesOutsideAggregate({
+    aggregate,
+    signatures: signatureRows,
+    migrationsDir,
+  });
+  const orphanError = orphanSignaturesError(
+    outside.orphan,
+    migrationsDir,
+    familyInstance.signatureLocation,
+  );
+  if (orphanError !== null) {
+    throw orphanError;
   }
 
   onProgress?.({
@@ -446,6 +449,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           migrationPlan,
           statements: texts,
           resolved,
+          targetId,
         }),
       });
     }
@@ -506,6 +510,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       consentAll,
       origin: fromContract ?? EMPTY_ORIGIN,
       originKnown: fromContract !== null,
+      originUnsigned: appOrigin?.origin.kind === 'missing' && appOrigin.origin.hash === null,
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
@@ -630,6 +635,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       databaseStorageHash,
       migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
       permitted,
+      signaturesToRemove: outside.leftover,
     });
   }
 
@@ -659,6 +665,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     policy,
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: checkedPolicies.inForce,
+    leftoverSignatures: outside.leftover,
     action,
     contractStoring,
     contractSerializer: options.contractSerializer,
@@ -716,6 +723,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       : undefined,
     databasePoliciesUpdated: policiesToWrite?.differences,
     permitted,
+    removedSignatures: applied.value.removedSignatures,
+    signaturesNotRemoved: applied.value.signaturesNotRemoved,
   });
 }
 
@@ -855,61 +864,6 @@ function aggregatePlannerWarnings(
   return warnings.length > 0 ? warnings : undefined;
 }
 
-/**
- * Compare the live signature rows, kept in `signatureLocation`, against the aggregate's
- * declared contract spaces. Any signature row whose `space` is not a space of
- * the aggregate is an "orphan" — typically a signature left behind by
- * an extension that was removed from `extensions` without first
- * cleaning up its on-disk migrations / database tables.
- *
- * Returns a {@link CliStructuredError} envelope (code
- * `MIGRATION.CONTRACT_SPACE_VIOLATION`, `kind: 'orphanSignature'`) for the
- * first orphan it finds, or `null`
- * when every signature row maps to a declared contract space. Mirrors the M2
- * `runContractSpaceVerifierSignatureCheck` envelope so downstream
- * tooling (integration tests, JSON consumers) keeps asserting on the
- * same shape.
- */
-function detectOrphanSignatures(
-  aggregate: ContractSpaceAggregate,
-  signatureRows: ReadonlyMap<string, unknown>,
-  signatureLocation: string,
-): CliStructuredError | null {
-  const aggregateSpaceIds = new Set<string>([
-    aggregate.app.spaceId,
-    ...aggregate.extensions.map((m) => m.spaceId),
-  ]);
-  const orphans: string[] = [];
-  for (const [spaceId, row] of signatureRows) {
-    if (
-      row !== null &&
-      row !== undefined &&
-      !aggregateSpaceIds.has(spaceId) &&
-      !isPrismaContractSpace(spaceId)
-    ) {
-      orphans.push(spaceId);
-    }
-  }
-  if (orphans.length === 0) return null;
-  orphans.sort((a, b) => a.localeCompare(b));
-  const summary =
-    orphans.length === 1
-      ? `Orphan contract signature detected for space "${orphans[0]}"`
-      : `Orphan contract signatures detected for ${orphans.length} spaces`;
-  return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
-    why: `The database has \`${signatureLocation}\` rows for spaces (${orphans
-      .map((s) => `"${s}"`)
-      .join(
-        ', ',
-      )}) that are not declared in the project's \`extensions\`. The aggregate pipeline refuses to advance signatures it cannot account for.`,
-    fix: `Either re-declare the missing extension(s) in \`extensions\` (so the aggregate owns them again), or remove the orphan signature row(s) from \`${signatureLocation}\` once you have confirmed the corresponding tables can be safely retired.`,
-    docsUrl: 'https://pris.ly/contract-spaces',
-    meta: {
-      violations: orphans.map((spaceId) => ({ kind: 'orphanSignature', spaceId })),
-    },
-  });
-}
-
 function wrapPlanResult(args: {
   readonly operations: readonly MigrationPlanOperation[];
   readonly destination: { readonly storageHash: string; readonly profileHash?: string };
@@ -927,9 +881,11 @@ function wrapPlanResult(args: {
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   readonly permitted: readonly DataProtectionKey[];
+  readonly signaturesToRemove: readonly LeftoverSignature[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'plan',
+    ...(args.signaturesToRemove.length > 0 ? { signaturesToRemove: args.signaturesToRemove } : {}),
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
     ...ifDefined('migrationPlan', args.migrationPlan),
@@ -970,9 +926,15 @@ function wrapApplyResult(args: {
   readonly changedStorageEntities: readonly ChangedStorageEntity[] | undefined;
   readonly databasePoliciesUpdated: readonly DatabasePolicyDifference[] | undefined;
   readonly permitted: readonly DataProtectionKey[];
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'apply',
+    ...(args.removedSignatures.length > 0 ? { removedSignatures: args.removedSignatures } : {}),
+    ...(args.signaturesNotRemoved.length > 0
+      ? { signaturesNotRemoved: args.signaturesNotRemoved }
+      : {}),
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),

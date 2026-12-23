@@ -125,8 +125,10 @@ model Person {
   id   Int    @id @default(autoincrement())
   name String
 
-  tasks      Task[] @relation("Reporter")
-  pinnedTask Task?  @relation("PinnedTask")
+  tasks      Task[]    @relation("Reporter")
+  pinnedTask Task?     @relation("PinnedTask")
+  features   Feature[]
+  bugs       Bug[]
 
   @@map("people")
 }

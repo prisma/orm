@@ -1,6 +1,5 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import pgvector from '@internal/extension-pgvector/control';
 import { readRef } from '@internal/migration-tools/refs';
 import { withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -12,7 +11,6 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 import {
   ageSignaturesOnPostgres,
   ageSignaturesOnSqlite,
-  createPgvectorSchema,
   createPostgresTables,
   expectProjectWorksAgainstDatabase,
   expectSpacesNotSigned,
@@ -32,29 +30,27 @@ import {
  * A database signed before an upgrade holds signature hashes the rewritten project no longer knows. One `db sign` run re-signs the app space and the extension space, after which `db verify`, `migrate` and `migration status` succeed. A space whose schema does not verify keeps its old signature and is reported with its drift.
  */
 
-const PGVECTOR_SPACE_ID = 'pgvector';
-const PGVECTOR_INVARIANT_ID = 'pgvector:install-vector-v1';
-
 withTempDir(({ createTempDir }) => {
   describe('db sign over every contract space', () => {
     it(
-      're-signs the app and the pgvector space on PGlite, after which the project works',
+      're-signs the app and an extension space on PGlite, after which the project works',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
             createTempDir,
             'db-sign-spaces',
-            'prisma.config.pgvector.with-db.ts',
+            'prisma.config.with-db.ts',
             { '{{DB_URL}}': connectionString },
           );
-          const { appHash, extHash } = await prepareProject(project, pgvector);
-          await createPgvectorSchema(connectionString);
-          const first = await runOnEngine(project, ['db', 'sign', '--json']);
-          expect(first.exitCode, `first sign: ${first.stderr}`).toBe(0);
+          const { appHash, extHash } = await prepareProject(project, testContractSpaceExtension);
+          await createPostgresTables(connectionString);
+          await signRefusingTestSpace(project, { appHash, extHash }, () =>
+            postgresSignatures(connectionString),
+          );
           await ageSignaturesOnPostgres(connectionString, {
-            id: PGVECTOR_SPACE_ID,
-            invariant: PGVECTOR_INVARIANT_ID,
-            extensionSignature: 'exists',
+            id: TEST_SPACE_ID,
+            invariant: TEST_BASELINE_INVARIANT_ID,
+            extensionSignature: 'absent',
           });
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
@@ -63,7 +59,7 @@ withTempDir(({ createTempDir }) => {
           expect(signedSpaces(sign)).toEqual([
             { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
             {
-              spaceId: PGVECTOR_SPACE_ID,
+              spaceId: TEST_SPACE_ID,
               outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
@@ -71,11 +67,11 @@ withTempDir(({ createTempDir }) => {
           ]);
           expect(await postgresSignatures(connectionString)).toEqual({
             app: appHash,
-            [PGVECTOR_SPACE_ID]: extHash,
+            [TEST_SPACE_ID]: extHash,
           });
           const refsDir = (space: string) => join(project.testDir, 'migrations', space, 'refs');
           expect((await readRef(refsDir('app'), 'db')).hash).toBe(appHash);
-          expect((await readRef(refsDir(PGVECTOR_SPACE_ID), 'db')).hash).toBe(extHash);
+          expect((await readRef(refsDir(TEST_SPACE_ID), 'db')).hash).toBe(extHash);
           await expectProjectWorksAgainstDatabase(project);
         });
       },
@@ -209,7 +205,7 @@ withTempDir(({ createTempDir }) => {
           summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
-            space: 'app',
+            spaceId: 'app',
             expectedStorageHash: OLD_APP_HASH,
             foundStorageHash: MOVED_APP_HASH,
             destinationStorageHash: appHash,

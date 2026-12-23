@@ -71,6 +71,11 @@ const contractSource = {
   format: "'psl' | 'typescript'",
   // biome-ignore lint/plugin/no-family-vocabulary: the parser names the grammar versions it parses
   'parserOptions?': { '+': 'reject', 'grammar?': "'prisma-7' | 'prisma-8'" },
+  'capabilityMixins?': [
+    { '+': 'reject', name: 'string', keys: 'string[]', description: 'string' },
+    '[]',
+  ],
+  'requiredCapabilitiesInConfig?': 'boolean',
 } as const;
 
 /** Each subsection's own shape, without the rules that relate subsections to one another. */

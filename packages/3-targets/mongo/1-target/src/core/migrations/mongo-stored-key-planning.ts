@@ -9,7 +9,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldRenameStatement,
   type ResolvedRenameStatement,
@@ -33,6 +32,7 @@ import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { capitalized, changeInContractSource, thenEmit } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -81,7 +81,7 @@ export interface StoredKeyRewrite<
 /** The key rewrites of a plan: renames, run first in the rewrite step, and removals, run last. */
 export interface StoredKeyRewrites {
   /** One for each key rename a collection's control policy left out of the plan. */
-  readonly warnings: readonly MigrationPlannerConflict[];
+  readonly warnings: readonly MongoPlannerConflict[];
   readonly renames: readonly StoredKeyRewrite<RenameStoredKeyCall>[];
   readonly removals: readonly StoredKeyRewrite<RemoveStoredKeyCall>[];
 }
@@ -233,7 +233,7 @@ function refused(
   contracts: StoredKeyContracts,
   reason: string,
   why: (advice: string) => string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   if (change.statement === undefined && change.to !== undefined) {
     return renameRefused(
       undefined,
@@ -243,13 +243,13 @@ function refused(
   }
   if (change.statement === undefined) {
     return {
-      kind: 'fieldRemovalRefused',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot remove ${fieldText(change, contracts)}: ${reason}`,
       why: why(keptInContract('put the field back')),
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot ${describeMigrationStatement(change.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
     why: why(
       `${thenEmit(`in the contract source, give ${fieldText(change, contracts)} its stored name "${change.from}" again, or put the field back and leave out this statement`)}; then run the command again`,
@@ -266,7 +266,7 @@ function unlistedRefusal(
   change: KeyChange,
   place: UnlistedPlace,
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const byHand = (advice: string) =>
     change.statement === undefined
       ? `So ${advice}.`
@@ -293,7 +293,7 @@ function unrewritableKeyRefusal(
   change: KeyChange,
   keys: readonly string[],
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   for (const key of keys) {
     const reason = unrewritableKeyReason(key);
     if (reason === undefined) continue;
@@ -349,7 +349,7 @@ function plannedRewriteOf(
     variant: planned.place.variant,
     model: planned.place.model,
     storedKey: { key: fieldText(planned.change, contracts), together: planned.models },
-    renameStatement: planned.change.statement,
+    statement: planned.change.statement,
     keepAdvice:
       planned.change.statement !== undefined
         ? undefined
@@ -364,7 +364,7 @@ function policyRefusal(
   place: StoredPlace,
   policy: string,
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return refused(
     change,
     contracts,
@@ -389,7 +389,7 @@ export function rewriteCollectionOf(schema: MongoSchemaIR, name: string): Rewrit
  */
 export function planStoredKeyRewrites(
   input: StoredKeyInput,
-): Result<StoredKeyRewrites, readonly MigrationPlannerConflict[]> {
+): Result<StoredKeyRewrites, readonly MongoPlannerConflict[]> {
   const { fromContract, contract } = input;
   if (fromContract === null) {
     const removals = validatorKeyRemovals(input);
@@ -403,7 +403,7 @@ export function planStoredKeyRewrites(
           model: undefined,
           storedKey: { key: `key ${JSON.stringify(key)}`, together: [] },
           keepAdvice: 'put the field back',
-          renameStatement: undefined,
+          statement: undefined,
         },
         contract,
         rewriteCollectionOf(input.schema, call.options.collection),
@@ -464,8 +464,8 @@ export function planStoredKeyRewrites(
     () => false,
   );
   if (keyConflict !== undefined) return notOk([keyConflict]);
-  const conflicts: MigrationPlannerConflict[] = [];
-  const warnings: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
+  const warnings: MongoPlannerConflict[] = [];
   const planned = new Map<string, PlannedKeyRewrite>();
   for (const change of changes) {
     const places = placesOf(change.type);
@@ -549,9 +549,7 @@ export function planStoredKeyRewrites(
   });
 }
 
-function dedupe(
-  conflicts: readonly MigrationPlannerConflict[],
-): readonly MigrationPlannerConflict[] {
+function dedupe(conflicts: readonly MongoPlannerConflict[]): readonly MongoPlannerConflict[] {
   const seen = new Set<string>();
   return conflicts.filter((conflict) => {
     const key = JSON.stringify([conflict.kind, conflict.summary, conflict.why]);

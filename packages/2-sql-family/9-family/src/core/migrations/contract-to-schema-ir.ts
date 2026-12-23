@@ -9,10 +9,7 @@ import {
   dataTypeParams,
   type TypeLookups,
 } from '@internal/framework-components/codec';
-import type {
-  MigrationPlannerConflict,
-  SchemaNodeRef,
-} from '@internal/framework-components/control';
+import type { SchemaNodeRef } from '@internal/framework-components/control';
 import {
   nameIsCatalogText,
   renderSqlTypeName,
@@ -31,7 +28,7 @@ import {
   StorageTable,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIRInput,
@@ -266,7 +263,7 @@ function convertIndex(
     // An expression index's chains cover every column of its table — the
     // opaque expression is never parsed, so this deterministic
     // over-approximation keeps drops ordered without a SQL parser.
-    dependsOn: flatColumnDependsOn(tableName, index.columns ?? tableColumns),
+    dependsOn: flatColumnDependsOn(tableName, index.columns?.map(indexColumnName) ?? tableColumns),
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }
@@ -398,64 +395,6 @@ function convertTable(
     indexes: table.indexes.map((i) => convertIndex(i, name, Object.keys(table.columns))),
     ...ifDefined('checks', checks),
   });
-}
-
-/**
- * Detects destructive changes between two contract storages.
- *
- * The additive-only planner silently ignores removals (tables, columns).
- * This function detects those removals so callers can report them as conflicts
- * rather than silently producing an empty plan.
- *
- * Returns an empty array if no destructive changes are found.
- */
-export function detectDestructiveChanges(
-  from: SqlStorage | null,
-  to: SqlStorage,
-): readonly MigrationPlannerConflict[] {
-  if (!from) return [];
-
-  const hasOwn = (value: object, key: string): boolean => Object.hasOwn(value, key);
-
-  const conflicts: MigrationPlannerConflict[] = [];
-
-  const namespaceIds = [
-    ...new Set([...Object.keys(from.namespaces), ...Object.keys(to.namespaces)]),
-  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-
-  for (const namespaceId of namespaceIds) {
-    const fromNs = from.namespaces[namespaceId];
-    const toNs = to.namespaces[namespaceId];
-    const fromTables = fromNs?.entries.table;
-    if (!fromTables) continue;
-
-    for (const tableName of Object.keys(fromTables)) {
-      const toTableRaw = toNs?.entries.table?.[tableName];
-      if (!StorageTable.is(toTableRaw)) {
-        conflicts.push({
-          kind: 'tableRemoved',
-          summary: `Table "${tableName}" was removed`,
-        });
-        continue;
-      }
-      const toTable = toTableRaw;
-
-      const fromTableRaw = fromTables[tableName];
-      if (!StorageTable.is(fromTableRaw)) continue;
-      const fromTable = fromTableRaw;
-
-      for (const columnName of Object.keys(fromTable.columns)) {
-        if (!hasOwn(toTable.columns, columnName)) {
-          conflicts.push({
-            kind: 'columnRemoved',
-            summary: `Column "${tableName}"."${columnName}" was removed`,
-          });
-        }
-      }
-    }
-  }
-
-  return conflicts;
 }
 
 /** Each column's type is written from the data type its codec represents, found through the lookups. */

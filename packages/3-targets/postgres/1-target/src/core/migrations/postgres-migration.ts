@@ -19,10 +19,11 @@ import type { CodecRef } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { ControlStack, EnumValueCoordinateJson } from '@internal/framework-components/control';
 import { MigrationContractViews } from '@internal/migration-tools/migration';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import { type SqlTextInput, sqlTextOf } from '@internal/sql-relational-core/contract-free';
-import { nameOf } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, nameOf } from '@internal/sql-schema-ir/naming';
 import { sqlColumnTypesEqual } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -42,6 +43,7 @@ import {
   AddUniqueCall,
   AlterColumnTypeCall,
   alterColumnTypeCallText,
+  ClearVariantColumnCall,
   CreateExtensionCall,
   CreateIndexCall,
   CreateNativeEnumTypeCall,
@@ -63,6 +65,7 @@ import {
   DropTableCall,
   EnableRowLevelSecurityCall,
   FillStoredKeyCall,
+  FillVariantColumnCall,
   RemoveStoredKeyCall,
   RemoveStoredValueCall,
   RenameConstraintCall,
@@ -77,7 +80,7 @@ import {
   SetTableSchemaCall,
 } from './op-factory-call';
 import type { AlterColumnTypeClass } from './operations/columns';
-import type { RenamableConstraintKind } from './operations/constraints';
+import type { CheckRequiredColumn, RenamableConstraintKind } from './operations/constraints';
 import { type DataTransformOptions, dataTransform } from './operations/data-transform';
 import { installExtension } from './operations/dependencies';
 import type { CreateIndexExtras } from './operations/indexes';
@@ -439,6 +442,48 @@ export abstract class PostgresMigration<
   }
 
   /**
+   * Emit an `UPDATE` that sets `column` to `value` in the rows of variants that share their base's table and hold NULL in it, as a `--backfill` of a variant's field does before the check that requires the column in those rows. Rows of other variants are left as they are. The value is passed as a parameter, so the database reads it as the column's type.
+   */
+  protected fillVariantColumn(options: {
+    readonly schema?: string;
+    readonly table: string;
+    readonly column: string;
+    /** The rows to fill: those whose discriminator column holds one of `values`, as the column stores them. */
+    readonly variants: RequiredInVariants;
+    readonly value: JsonValue;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new FillVariantColumnCall(
+        options.schema ?? UNBOUND_NAMESPACE_ID,
+        options.table,
+        options.column,
+        options.variants,
+        options.value,
+      ).toOp(),
+    );
+  }
+
+  /**
+   * Emit an `UPDATE` that sets `column` to NULL in the rows of variants that share their base's table, as the planner does when a variant's field leaves a column other variants' fields keep. Rows of other variants are left as they are. The operation is destructive.
+   */
+  protected clearVariantColumn(options: {
+    readonly schema?: string;
+    readonly table: string;
+    readonly column: string;
+    /** The rows to clear: those whose discriminator column holds one of `values`, as the column stores them. */
+    readonly variants: RequiredInVariants;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new ClearVariantColumnCall(
+        options.schema ?? UNBOUND_NAMESPACE_ID,
+        options.table,
+        options.column,
+        options.variants,
+      ).toOp(),
+    );
+  }
+
+  /**
    * Emit a `DELETE` operation that deletes the rows whose `column` holds the stored value `value`. The value is a stored value, as for `replaceStoredValue`, and is passed as a parameter. Foreign keys that reference the rows act as they do for any `DELETE`. The operation is destructive.
    */
   protected deleteRows(options: {
@@ -599,6 +644,8 @@ export abstract class PostgresMigration<
     readonly table: string;
     readonly constraint: string;
     readonly expression: SqlTextInput;
+    /** The column the check requires in the rows of variants that share their base's table. */
+    readonly requiredColumn?: CheckRequiredColumn;
   }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
     return new AddCheckConstraintCall(
       options.schema,
@@ -608,6 +655,7 @@ export abstract class PostgresMigration<
         options.expression,
         `addCheckConstraint ${JSON.stringify(options.constraint)} expression`,
       ),
+      options.requiredColumn,
     ).toOp(this.controlAdapterFor('addCheckConstraint'));
   }
 
@@ -932,7 +980,7 @@ export abstract class PostgresMigration<
       readonly index: string;
       readonly extras?: CreateIndexExtrasInput;
     } & (
-      | { readonly columns: readonly string[]; readonly expression?: never }
+      | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
       | { readonly expression: SqlTextInput; readonly columns?: never }
     ),
   ): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {

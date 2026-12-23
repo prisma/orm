@@ -128,7 +128,7 @@ describe('SQLite planner, value object field fills', () => {
       ),
     ).toEqual([
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary:
           'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
         why: 'Add --backfill GeoPoint.country to write the value the plan fills them with.',
@@ -155,7 +155,7 @@ describe('SQLite planner, value object field fills', () => {
       ),
     ).toEqual([
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary:
           'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
         why: 'If it is a field renamed, add --rename GeoPoint.lat:GeoPoint.country. Otherwise add --backfill GeoPoint.country to write the value the plan fills them with. With --delete GeoPoint.lat, the new field still needs --backfill GeoPoint.country.',
@@ -217,7 +217,7 @@ describe('SQLite planner, value object field fills', () => {
         ),
       ).toMatchObject([
         {
-          kind: 'nullabilityConflict',
+          kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
           why: expect.stringContaining('prisma migration plan --backfill GeoPoint.country'),
         },
       ]);
@@ -253,7 +253,7 @@ describe('SQLite planner, value object field fills', () => {
         ),
       ).toMatchObject([
         {
-          kind: 'nullabilityConflict',
+          kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
           why: expect.stringContaining('prisma migration plan --backfill GeoPoint.country'),
         },
       ]);

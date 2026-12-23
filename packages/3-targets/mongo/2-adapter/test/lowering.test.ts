@@ -52,7 +52,10 @@ import {
   MongoUnwindStage,
   MongoVectorSearchStage,
 } from '@internal/mongo-query-ast/execution';
+import type { BsonScalar, MongoValue } from '@internal/mongo-value';
 import { MongoParamRef, MongoPreparedParamRef } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
+import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { lowerAggExpr, lowerFilter, lowerPipeline, lowerStage } from '../src/lowering';
 
@@ -68,6 +71,20 @@ describe('lowerFilter', () => {
     expect(await lowerFilter(filter, registry, ctx)).toEqual({
       email: { $eq: 'alice@example.com' },
     });
+  });
+
+  it('passes an ObjectId in a filter, and in a $in list, to the driver as it is', async () => {
+    const bson: BsonScalar = new ObjectId('64b7f0c2a1b2c3d4e5f60718');
+    const id = blindCast<MongoValue, 'the query builder hands a BSON scalar to the AST as it is'>(
+      bson,
+    );
+    const lowered = await lowerFilter(
+      MongoAndExpr.of([MongoFieldFilter.eq('_id', id), MongoFieldFilter.in('ownerId', [id])]),
+      registry,
+      ctx,
+    );
+    expect(lowered).toEqual({ $and: [{ _id: { $eq: id } }, { ownerId: { $in: [id] } }] });
+    expect(lowered).toMatchObject({ $and: [{ _id: { $eq: expect.any(ObjectId) } }, {}] });
   });
 
   it('lowers MongoFieldFilter with $gt', async () => {

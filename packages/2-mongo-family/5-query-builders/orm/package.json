@@ -1,7 +1,7 @@
 {
   "name": "@internal/mongo-orm",
   "private": true,
-  "version": "8.0.0-rc.28",
+  "version": "8.0.1",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -16,26 +16,27 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.28",
-    "@internal/framework-components": "workspace:8.0.0-rc.28",
-    "@internal/mongo-contract": "workspace:8.0.0-rc.28",
-    "@internal/mongo-query-ast": "workspace:8.0.0-rc.28",
-    "@internal/mongo-query-builder": "workspace:8.0.0-rc.28",
-    "@internal/mongo-value": "workspace:8.0.0-rc.28",
-    "@internal/utils": "workspace:8.0.0-rc.28"
+    "@internal/contract": "workspace:8.0.1",
+    "@internal/framework-components": "workspace:8.0.1",
+    "@internal/mongo-contract": "workspace:8.0.1",
+    "@internal/mongo-query-ast": "workspace:8.0.1",
+    "@internal/mongo-query-builder": "workspace:8.0.1",
+    "@internal/mongo-value": "workspace:8.0.1",
+    "@internal/utils": "workspace:8.0.1"
   },
   "devDependencies": {
-    "@internal/adapter-mongo": "workspace:8.0.0-rc.28",
-    "@internal/driver-mongo": "workspace:8.0.0-rc.28",
-    "@internal/mongo-runtime": "workspace:8.0.0-rc.28",
-    "@internal/target-mongo": "workspace:8.0.0-rc.28",
-    "@repo/test-utils": "workspace:8.0.0-rc.28",
-    "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "@repo/tsdown": "workspace:8.0.0-rc.28",
+    "@internal/adapter-mongo": "workspace:8.0.1",
+    "@internal/driver-mongo": "workspace:8.0.1",
+    "@internal/mongo-runtime": "workspace:8.0.1",
+    "@internal/target-mongo": "workspace:8.0.1",
+    "@repo/test-utils": "workspace:8.0.1",
+    "@repo/tsconfig": "workspace:8.0.1",
+    "@repo/tsdown": "workspace:8.0.1",
     "mongodb": "catalog:",
     "mongodb-memory-server": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "typescript-7": "npm:typescript@7.0.2",
     "vitest": "catalog:"
   },
   "peerDependencies": {

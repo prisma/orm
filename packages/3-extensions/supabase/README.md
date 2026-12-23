@@ -4,17 +4,25 @@ Supabase extension pack for Prisma 8.
 
 ## Overview
 
-This extension pack ships a **complete, faithful contract of everything Supabase owns in the database** — every `auth` (23) and `storage` (10) table of the reference platform version, their native enum types, and the three platform roles (`anon`, `authenticated`, `service_role`) — all `external`: an application contract composes them via `extensions: [supabasePack]`, the migration planner emits no DDL for them (they're Supabase-managed), and `db verify` confirms they exist in the live database while tolerating the Supabase-internal schemas the pack doesn't declare (`realtime`, `vault`, …).
+This extension pack ships a **complete, faithful contract of Supabase's `auth` and `storage` schemas** — every `auth` (23) and `storage` (10) table of the reference platform version, their native enum types, and the three platform roles (`anon`, `authenticated`, `service_role`). An application contract composes them via `extensions: [supabasePack]`, and the migration planner emits no DDL for them, because Supabase manages them.
+
+`db verify` compares the live database with that contract:
+
+- **A difference in a Supabase table is a warning.** Supabase changes its tables between platform versions, and you cannot change them back, so a missing or different table, column, index, constraint or enum in `auth` or `storage` is listed under "Schema warnings", for example `database/storage/objects/index:bucketid_objname`. The check passes, and `db sign` succeeds. A warning needs no action unless your application queries the table or column it names: such a query can fail although the check passes.
+- **A missing platform role is a failure,** in `db verify` and `db sign`. It usually means the connection string names a database that is not a Supabase one.
+- **Your own foreign keys into Supabase tables are checked by your contract.** If `auth.users` or the key to it is gone, both commands fail.
+- **What the pack's contract does not declare in `auth` and `storage`,** such as a table Supabase has added or your own row-level security policy on `storage.objects`, is not reported unless you pass `--strict`, which lists it as a warning.
+- **Schemas the pack does not declare** (`realtime`, `vault`, …) are never reported.
 
 It also ships the role-binding runtime: `supabase({...})` returns a db whose `asUser(jwt)` / `asAnon()` / `asServiceRole()` bind the Postgres role + JWT claims per session, and `asServiceRole().supabase.{sql,orm}` exposes the pack's own `auth`/`storage` tables as a secondary root for admin reads. The secondary-root design is [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
 ## Contract generation
 
-The contract is **introspected, not hand-authored**: `pnpm contract:generate` restores the checked-in reference fixture (`test/fixtures/supabase-reference/`, captured from **supabase/postgres:17.6.1.106** — PostgreSQL 17.6, gotrue v2.188.1, storage-api v1.54.1, supabase CLI 2.95.4, 2026-07-12) into a fresh PGlite database, introspects `auth` + `storage`, writes `src/contract/contract.prisma`, and emits. Reruns are byte-identical. The honest boundary of "faithful" — the handful of columns/defaults/indexes deliberately not declared, and why that's verify-safe under `external` — is recorded in [`src/contract/CONTRACT-FIDELITY.md`](./src/contract/CONTRACT-FIDELITY.md). To track a newer Supabase platform version, re-capture the fixture from a newer stack (record the new version pins in the fixture header) and rerun `contract:generate`.
+The contract is **introspected, not hand-authored**: `pnpm contract:generate` restores the checked-in reference fixture (`test/fixtures/supabase-reference/`, captured from **supabase/postgres:17.6.1.106** — PostgreSQL 17.6, gotrue v2.188.1, storage-api v1.54.1, supabase CLI 2.95.4, 2026-07-12) into a fresh PGlite database, introspects `auth` + `storage`, writes `src/contract/contract.prisma`, and emits. Reruns are byte-identical. The honest boundary of "faithful" — the handful of columns/defaults/indexes deliberately not declared, and why — is recorded in [`src/contract/CONTRACT-FIDELITY.md`](./src/contract/CONTRACT-FIDELITY.md). To track a newer Supabase platform version, re-capture the fixture from a newer stack (record the new version pins in the fixture header) and rerun `contract:generate`.
 
 ## Responsibilities
 
-- **Supabase contract**: the complete introspection-generated contract described above, `defaultControlPolicy: 'external'`, roles contributed as first-class `role` entities during emit (`prisma.config.ts`).
+- **Supabase contract**: the complete introspection-generated contract described above, `defaultControlPolicy: 'observed'`, set in `prisma.config.ts`; the roles are `role` blocks in `contract.prisma`, and are always `external`.
 - **`/pack` subpath**: an `ExtensionPack` value (`supabasePack` default + `supabasePackWith(options)` factory) that an app composes into its config via `extensions`. Tree-shaking-clean — `/pack` imports no runtime code.
 - **`/runtime` subpath**: the `SupabaseRuntime` role-binding runtime and `supabase({...})` facade (session-coupled `set_config` role + claims binding, per [ADR 230](../../../docs/architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md)), plus the `service_role`-only `.supabase` secondary root.
 - **`/contract` subpath**: branded model handles for the commonly-referenced models (`AuthUser`, `AuthIdentity`, `AuthSession`, `StorageBucket`, `StorageObject`) used for cross-space FK references from app contracts. The handle set is deliberately curated, not one-per-table.
@@ -32,20 +40,31 @@ Compose the pack into your application contract via `extensions`. The pack's con
 
 ```ts
 // prisma.config.ts
-import { defineConfig, postgres17, postgresDriver } from '@internal/postgres/config';
+import { defineConfig } from '@internal/postgres/config';
 import supabasePack from '@internal/extension-supabase/pack';
 
 export default defineConfig({
-  contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres17, ...postgresDriver] },
+  contract: './src/contract.prisma',
   extensions: [supabasePack],
 });
+```
+
+The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`. Include the list for the PostgreSQL version your Supabase project runs, here 17:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres17
+  +postgresDriver
+}
 ```
 
 See [`examples/supabase`](../../../examples/supabase) for the full runnable walking-skeleton app.
 
 ## Runtime usage
 
-The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes.
+The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes. The one exception is the `.supabase` admin root on `asServiceRole()`, which runs as the login role on purpose: it is reachable only from the binding that already bypasses RLS. *Admin reads* below says why.
 
 ```ts
 // db.ts
@@ -86,7 +105,7 @@ const users = await admin.supabase
 
 A role-bound client offers `sql`, `orm`, `raw`, `prepare`, `query`, `execute`, `toSql`, `enums`, `nativeEnums` and `transaction`. `enums` and `nativeEnums` are the application contract's, as on a `postgres()` client, and every role-bound client and transaction shares the same objects. `query(plan)` and `execute(plan)` have the types they have on a `postgres()` client and on `tx`, and run under the bound role. For an ORM plan, `query` yields the database rows, not the result the ORM builds from them. `toSql(plan)` returns `{ sql, params }` with no database: `params` are the plan's values before codecs encode them, middleware rewrites (`beforeCompile`) are not applied, a plan with `prepare` bind sites throws `RUNTIME.PREPARE_BIND_ON_ADHOC`, and a plan built for another contract throws `PLAN.HASH_MISMATCH`. A plan from `db.asServiceRole().supabase` belongs to the Supabase contract, so render it with `db.asServiceRole().supabase.toSql(plan)`. Inside `transaction(async (tx) => ...)`, `tx` offers the same query members with the same types: `sql`, `orm`, `raw`, `prepare`, `query`, `execute`, `toSql`, `enums` and `nativeEnums`. The transaction runs every statement under the bound role. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, under the bound role, and `inner` has the same type and members as `tx`, to any depth. The type is `SupabaseTransactionContext<Contract>`, which is `PostgresTransactionContext<Contract>`.
 
-Creating the client opens no connection. It checks `jwtSecret` or `jwksUrl`, `cursor`, `transactionOptions` and the database input, and logs the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning once if its connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed. The pool is created on the first query, so `db.asAnon().toSql(plan)` works with no database.
+Creating the client opens no connection. It checks `jwtSecret` or `jwksUrl`, `cursor`, `transactionOptions` and the database input, and logs nothing. When an operation creates its runtime, such as the first query, it logs the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning once if its connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed. The pool is created on the first query, so `db.asAnon().toSql(plan)` works with no database.
 
 ```ts
 const userDb = await db.asUser(jwt);
@@ -112,9 +131,7 @@ Pass `collections` to give models custom collection classes: `supabase({ contrac
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
-- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
-- the warnings `lints()` emits for rules whose severity is `warn`;
-- `budgets()` violations, only in `mode: 'permissive'` (see the `mode` paragraph below);
+- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when an operation creates the client's runtime, such as the first query, and its connection does not provide a capability the contract requires;
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
 - the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
 - debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
@@ -125,7 +142,7 @@ Without `log`, the runtime logs to the console: errors to `console.error` and wa
 
 `verifyContractSignature: false` turns off the signature check, its warnings and the capability warning.
 
-`mode` is `'strict'` by default, and every `budgets()` violation throws. Pass `mode: 'permissive'` and a violation whose severity is `'warn'` goes to `log.warn` instead, and the query runs; a violation whose severity is `'error'` still throws. `budgets()` gives latency `'warn'` and the row count `'error'` by default, so a row-count limit warns only with `severities: { rowCount: 'warn' }`.
+`mode` is `'strict'` by default; the other value is `'permissive'`. A middleware reads it as `ctx.mode` and decides what each value means; no middleware Prisma 8 ships reads it.
 
 Instead of `url`, pass `pg` with a `pg.Pool` you created. A `pg.Client` cannot serve Supabase, because each role-bound query and transaction needs a connection of its own, so anything other than a `pg.Pool` fails at `supabase()` with `SUPABASE.CONFIG_INVALID`.
 
@@ -156,7 +173,37 @@ try {
 
 ### Admin reads of `auth.*` / `storage.*`
 
-The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract. Note that a real Supabase project grants `service_role` **no table privileges** on `auth.*` / `storage.*` (only schema `USAGE`); before using the admin root, run the narrow grant once for what you read, e.g. `GRANT USAGE ON SCHEMA auth TO service_role; GRANT SELECT ON TABLE auth.users TO service_role;`. Prefer the GoTrue Admin API for user *management*; direct `service_role` SQL is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades). See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
+The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract.
+
+- **It runs as the login role.** Its queries run as the role the client logs in as, without switching to `service_role`: Supabase gives `service_role` no privileges on the `auth` tables, and gives them to `postgres`, the role in the project's connection string. So it works on a stock project with no setup.
+- **A custom login role has its own access.** A client that logs in as a role of its own has that role's privileges. Supabase gives a new role none on `auth`, so its reads there fail with `permission denied` unless the role has been given privileges on those tables. Most `auth` and `storage` tables also have row-level security enabled, so a role without `BYPASSRLS` sees only the rows their policies allow, with no error. `postgres` has `BYPASSRLS`.
+- **It can write.** As `postgres`, ORM creates, updates and deletes on `auth.*` succeed, so treat it as a read surface by convention. Prefer the Supabase Auth admin API for user *management*; direct SQL here is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades).
+- **It sees your pool's session settings.** On a `pg.Pool` you pass in, it runs with whatever session settings your own code left on a connection, including a role from `SET ROLE`, apart from the settings Prisma applies itself, such as `DateStyle`. Reset what you set before releasing a connection to that pool.
+
+See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
+
+### Grants on your own tables
+
+A policy filters rows only for a role that has privileges on the table. Supabase [no longer grants](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically) `anon`, `authenticated` and `service_role` select, insert, update and delete on new tables in `public`, so grant them yourself. This works on older projects too:
+
+```sql
+grant select, update on public.profile to authenticated;
+```
+
+Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq to <role>`. For databases that `db migrate` changes, put the grants in the migration that creates the table, as a `rawSql` operation. For a table already deployed, run them once in each database.
+
+### The `prisma` role of Supabase's Prisma guide
+
+Do not use it with this extension. Connect the CLI and the runtime as `postgres`, through one connection string. The guide's role has no access to `auth`, and `postgres` cannot grant it, so `db verify` warns that the extension's `auth` tables are missing, foreign keys into `auth.users` and policies that call `auth.uid()` fail, and `asUser` / `asAnon` / `asServiceRole` cannot bind their roles.
+
+A project on Supabase that does not use this extension can use the role, once `postgres` has run:
+
+```sql
+grant create on database postgres to prisma;              -- Prisma creates its own schema, and migrations run CREATE SCHEMA IF NOT EXISTS
+alter role prisma set search_path = public, extensions;   -- the default would put Prisma's own schema first
+```
+
+If it uses an extension in schema `extensions`, such as `vector`, also run `grant usage on schema extensions to prisma`; PostgreSQL otherwise ignores that schema on the search path. Declare the extension in `namespace extensions`.
 
 ### Authoring RLS in TypeScript
 
@@ -165,6 +212,7 @@ The example authors its RLS policies in PSL (`policy_select` / `policy_update` +
 ## Not supported (out of v0.1 scope)
 
 - **Direct merged cross-space queries** — `db.sql.auth.users` off the app db does not exist by design (cross-space *querying* was not built; only FK *references* cross the boundary). Use `db.asServiceRole().supabase.sql.auth.users` for Supabase-internal tables.
+- **Following a relation into Supabase's tables** — a relation from your model to `auth.AuthUser` (or another model of the Supabase contract space) gives the database a foreign key, and that is all. Queries cannot follow it: `include`, a relation filter or a nested write through it is a compile error, and fails at run time with `ORM.RELATION_OTHER_SPACE` if the types are bypassed. Use the foreign key field, such as `userId`, by value.
 - **Supabase Realtime** — the WebSocket change feed is a separate subsystem.
 - **Storage uploads** — `storage.*` tables are declared for reference/reads; file upload/download helpers are out of scope (use `@supabase/storage-js`).
 - **PostgREST / `@supabase/supabase-js` interop** — Prisma 8 connects directly to Postgres; there is no `serviceRoleKey` / PostgREST path.
@@ -181,4 +229,4 @@ The example authors its RLS policies in PSL (`policy_select` / `policy_update` +
 - [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md) — why Supabase-internal access is a service_role-only secondary root.
 - [ADR 230 — Runtime target layer](../../../docs/architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) — the role-binding model.
 - [ADR 212 — Contract spaces](../../../docs/architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md) — the package layout this extension follows.
-- [ADR 224 — Control Policy](../../../docs/architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md) — `external` dispatch.
+- [ADR 224 — Control Policy](../../../docs/architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md) — what `observed` and `external` mean.

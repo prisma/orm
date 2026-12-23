@@ -7,6 +7,7 @@ import type { CliStructuredError } from '@internal/errors/control';
 import {
   errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -38,7 +39,6 @@ import {
   type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaContractSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -58,11 +58,13 @@ import type {
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
+  DeleteAst,
   encodeLiteralDefault,
   isDdlNode,
   type LiteralDefaultColumn,
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlColumnIRInput,
@@ -99,23 +101,19 @@ import {
   mergeInvariants,
   NOW,
   PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
-  prismaTableHasColumns,
   signatures,
   tableExists,
 } from './signature-ledger';
+import {
+  readSqliteSignature,
+  releaseCandidateMarkerExists,
+  SQLITE_SIGNATURES_TABLE,
+} from './signature-read';
 import type { SqliteContract } from './types';
 
-const SQLITE_SIGNATURES_TABLE = PRISMA_TABLE_NAMES.signatures;
 const SQLITE_LEDGER_TABLE = PRISMA_TABLE_NAMES.ledger;
 /** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
 const SQLITE_DATABASE_CONFIG_LOCATION = `the table ${PRISMA_TABLE_NAMES.config}`;
-
-/** Whether the release candidates' table `_prisma_marker` is present, which says an earlier release left Prisma's own tables. */
-function releaseCandidateMarkerExists(
-  driver: SqlControlDriverInstance<'sqlite'>,
-): () => Promise<boolean> {
-  return () => tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies);
-}
 
 /** `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, naming only the release candidates' tables the database still has. */
 async function errorReleaseCandidateTablesLeft(
@@ -166,10 +164,12 @@ type PragmaIndexListRow = {
   partial: number;
 };
 
-type PragmaIndexInfoRow = {
+type PragmaIndexXinfoRow = {
   seqno: number;
   cid: number;
-  name: string;
+  name: string | null;
+  desc: number;
+  key: number;
 };
 
 type FkAccumulator = {
@@ -285,10 +285,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
   ): Promise<ContractSignatureReadResult> {
-    const signatureContext = { space, signatureLocation: SQLITE_SIGNATURES_TABLE };
-    return withSignatureReadErrorHandling(
-      () => this.readSignatureResult(driver, space),
-      signatureContext,
+    return readSqliteSignature(
+      driver,
+      (query) => this.lower(query, { contract: undefined }),
+      space,
     );
   }
 
@@ -382,11 +382,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', signatureLocation: SQLITE_LEDGER_TABLE };
-    return withSignatureReadErrorHandling(
-      () => this.readLedgerResult(driver, space),
-      ledgerContext,
-    );
+    return withLedgerReadErrorHandling(() => this.readLedgerResult(driver, space), {
+      space,
+      ledgerLocation: SQLITE_LEDGER_TABLE,
+    });
   }
 
   private async readLedgerResult(
@@ -526,6 +525,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     return true;
   }
 
+  async deleteSignature(
+    driver: SqlControlDriverInstance<'sqlite'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const query = DeleteAst.from(signatures.source)
+      .withWhere(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)).ast)
+      .withReturning([signatures.space.toProjectionItem()]);
+    const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
+    return rows.length > 0;
+  }
+
   /** The database's policies are the one row of `prisma_config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'sqlite'>,
@@ -589,52 +600,6 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         })
         .build(),
     );
-  }
-
-  /**
-   * A `prisma_signatures` that lacks a column the Prisma contract space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
-   */
-  private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
-    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver)))
-        ? { kind: 'earlier-contract' as const }
-        : { kind: 'no-table' as const };
-    }
-
-    if (
-      isPrismaContractSpace(space) &&
-      !(await prismaTableHasColumns(
-        driver,
-        PRISMA_TABLE_NAMES.signatures,
-        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
-      ))
-    ) {
-      return { kind: 'absent' as const };
-    }
-
-    const selected = isPrismaContractSpace(space)
-      ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
-      : [
-          signatures.core_hash,
-          signatures.profile_hash,
-          signatures.signed_at,
-          signatures.invariants,
-        ];
-    const result = await execute(
-      lower,
-      driver,
-      signatures
-        .select(...selected)
-        .where(signatures.space.eq(space))
-        .build(),
-    );
-    const row = result[0];
-    if (!row) return { kind: 'absent' as const };
-    return {
-      kind: 'present' as const,
-      record: parseContractSignatureRow(decodeSqliteSignatureRow(row)),
-    };
   }
 
   /**
@@ -780,22 +745,50 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
       for (const idx of indexListResult.rows) {
         // origin: 'c' = CREATE INDEX, 'u' = UNIQUE constraint, 'pk' = PRIMARY KEY
-        const idxInfoResult = await driver.query<PragmaIndexInfoRow>(
-          `PRAGMA index_info(${quoteIdentifier(idx.name)})`,
+        const idxInfoResult = await driver.query<PragmaIndexXinfoRow>(
+          `PRAGMA index_xinfo(${quoteIdentifier(idx.name)})`,
         );
 
-        const idxColumns = idxInfoResult.rows.sort((a, b) => a.seqno - b.seqno).map((r) => r.name);
+        const keyRows = idxInfoResult.rows
+          .filter((r) => r.key === 1)
+          .sort((a, b) => a.seqno - b.seqno);
+
+        if (idx.origin === 'c' && keyRows.some((r) => r.name === null)) {
+          indexes.push({
+            naming: { kind: 'exact', name: idx.name },
+            expression: await readIndexExpression(driver, idx.name),
+            where: undefined,
+            unique: idx.unique === 1,
+            partial: idx.partial === 1,
+            type: undefined,
+            options: undefined,
+            annotations: undefined,
+            dependsOn: flatColumnDependsOn(
+              tableName,
+              columnsResult.rows.map((c) => c.name),
+            ),
+          });
+          continue;
+        }
+
+        const keyColumns = keyRows.flatMap((r) =>
+          r.name === null ? [] : [{ name: r.name, descending: r.desc === 1 }],
+        );
+        const idxColumns = keyColumns.map((column) => column.name);
+        const orderedColumns: readonly IndexColumn[] = keyColumns.map((column) =>
+          column.descending ? { name: column.name, direction: 'desc' } : column.name,
+        );
 
         if (idx.origin === 'u') {
           uniques.push({
-            columns: Object.freeze([...idxColumns]) as readonly string[],
+            columns: Object.freeze([...idxColumns]),
             name: idx.name,
             dependsOn: flatColumnDependsOn(tableName, idxColumns),
           });
         } else if (idx.origin === 'c') {
           indexes.push({
             naming: { kind: 'exact', name: idx.name },
-            columns: Object.freeze([...idxColumns]) as readonly string[],
+            columns: Object.freeze([...orderedColumns]),
             where: undefined,
             unique: idx.unique === 1,
             partial: idx.partial === 1,
@@ -934,12 +927,49 @@ function sqliteInlineLiteral(wire: unknown, where: LiteralDefaultColumn): string
 
 const AUTOINCREMENT_DEFAULT: ColumnDefault = { kind: 'function', expression: 'autoincrement()' };
 
+const SQL_LITERAL_IDENTIFIER_OR_COMMENT =
+  /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/;
+
 /** `CREATE TABLE` text with its string literals, quoted identifiers and comments removed. */
 function createTableKeywords(createSql: string): string {
-  return createSql.replace(
-    /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,
-    ' ',
+  return createSql.replace(new RegExp(SQL_LITERAL_IDENTIFIER_OR_COMMENT.source, 'g'), ' ');
+}
+
+function createIndexElementList(createIndexSql: string): string | undefined {
+  const tokens = new RegExp(`${SQL_LITERAL_IDENTIFIER_OR_COMMENT.source}|[()]`, 'g');
+  let depth = 0;
+  let start = 0;
+  for (const token of createIndexSql.matchAll(tokens)) {
+    if (token[0] === '(') {
+      if (depth === 0) start = token.index + 1;
+      depth += 1;
+    } else if (token[0] === ')' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) return createIndexSql.slice(start, token.index).trim();
+    }
+  }
+  return undefined;
+}
+
+async function readIndexExpression(
+  driver: SqlControlDriverInstance<'sqlite'>,
+  indexName: string,
+): Promise<string> {
+  const result = await driver.query<{ sql: string | null }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?1",
+    [indexName],
   );
+  const createIndexSql = result.rows[0]?.sql;
+  const elementList =
+    typeof createIndexSql === 'string' ? createIndexElementList(createIndexSql) : undefined;
+  if (elementList === undefined) {
+    throw structuredError(
+      'CONTRACT.INTROSPECTION_UNSUPPORTED',
+      `SQLite index "${indexName}" has an expression, but sqlite_master holds no CREATE INDEX statement with an element list to read it from.`,
+      { meta: { index: indexName, sql: createIndexSql ?? null } },
+    );
+  }
+  return elementList;
 }
 
 /**
