@@ -108,7 +108,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** hashing and encryption functions in queries, and in writes if the ORM accepts expressions there.
 - **Depends on:** S7.
 - **Acceptance criteria:** the `pgcrypto*` operations; a test that shows whether they work in `create` and `update` values, with the README saying which.
-- **Status:** Merged in #S8PR; ships in 8.1. `update` takes the operations in the SQL query builder and the ORM client; `create`, `createAll`, `insert` and `upsert` refuse them in the types, and the README shows how to create a row with a hash.
+- **Status:** Merged in #31584; ships in 8.1. `update` takes the operations in the SQL query builder and the ORM client; `create`, `createAll`, `insert` and `upsert` refuse them in the types, and the README shows how to create a row with a hash.
 
 ### S9. hstore, btree_gin and btree_gist
 
