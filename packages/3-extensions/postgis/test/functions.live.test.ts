@@ -421,4 +421,57 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       byMetres: [{ name: 'inside' }, { name: 'corner' }],
     });
   });
+
+  it('orders by metres with stDistanceMeters where <field>_nearest, which orders by degrees, gives another order', async () => {
+    const ferryBuilding = point(-122.3937, 37.7955, 4326);
+    await db.execute(
+      db.sql.public.place
+        .insert([
+          { id: 11, name: 'east', regionId: 3, location: point(-122.3837, 37.7955, 4326) },
+          { id: 12, name: 'north', regionId: 3, location: point(-122.3937, 37.8045, 4326) },
+          { id: 13, name: 'far', regionId: 3, location: point(-122.2712, 37.8044, 4326) },
+        ])
+        .build(),
+    );
+    try {
+      const byMetres = await db.orm.public.Place.where((p) =>
+        p.location.stDwithinMeters(ferryBuilding, 5_000),
+      )
+        .orderBy((p) => p.location.stDistanceMeters(ferryBuilding).asc())
+        .select('name')
+        .limit(5)
+        .all();
+      const withMetres = await db.query(
+        db.sql.public.place
+          .select('name')
+          .select('meters', (f, fns) => fns.stDistanceMeters(f.location, ferryBuilding))
+          .where((f, fns) => fns.stDwithinMeters(f.location, ferryBuilding, 5_000))
+          .orderBy((f, fns) => fns.stDistanceMeters(f.location, ferryBuilding), {
+            direction: 'asc',
+          })
+          .limit(5)
+          .build(),
+      );
+      const byDegrees = await db.orm.public.Place.where((p) => p.regionId.eq(3))
+        .using.location_nearest(ferryBuilding)
+        .select('name')
+        .all();
+
+      expect({ byMetres, withMetres, byDegrees }).toEqual({
+        byMetres: [{ name: 'east' }, { name: 'north' }],
+        withMetres: [
+          { name: 'east', meters: expect.closeTo(880.7, 0) },
+          { name: 'north', meters: expect.closeTo(999, 0) },
+        ],
+        byDegrees: [{ name: 'north' }, { name: 'east' }, { name: 'far' }],
+      });
+    } finally {
+      await db.execute(
+        db.sql.public.place
+          .delete()
+          .where((f, fns) => fns.eq(f.regionId, 3))
+          .build(),
+      );
+    }
+  });
 });

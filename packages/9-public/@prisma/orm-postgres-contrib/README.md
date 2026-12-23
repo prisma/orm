@@ -289,7 +289,9 @@ What to know about this form:
 
 #### Adopting an existing trigram index
 
-`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above. What happens next depends on who created the index.
+`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above before you run `db sign`. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and that migration fails on a new database. If you already signed, change the line and finish the steps below before you run `migration plan`.
+
+What happens next depends on who created the index.
 
 An index Prisma 8 created has a name ending in an 8-character hash:
 
@@ -297,7 +299,7 @@ An index Prisma 8 created has a name ending in an 8-character hash:
 @@index([title], map: "post_title_trgm_c034797f", type: "gin")
 ```
 
-Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match and nothing is rebuilt; the next plan is empty. With another `name:`, the plan renames the index and still does not rebuild it.
+Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match, nothing is rebuilt and `db update` plans nothing. With no migrations yet, run `contract emit` and `db sign`; otherwise go through a migration, as below. With another `name:`, the plan renames the index and still does not rebuild it.
 
 An index created another way, by Prisma 7 or a hand-written migration, has a name without that hash:
 
@@ -305,7 +307,28 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 @@index([title], map: "post_title_idx", type: "gin")
 ```
 
-After you replace the line, the next `db update` drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. `db init` only adds, so it creates the new index and leaves the old one in place; drop the old one yourself, or use `db update`. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt.
+
+First check that the two definitions match. Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE indexname = 'post_title_idx'`. Everything but the name and the quotes must be the same:
+
+```sql
+-- printed by the plan or the dry run
+CREATE INDEX "post_title_trgm_c034797f" ON "public"."post" USING "gin" ("title" gin_trgm_ops);
+-- indexdef in the database
+CREATE INDEX post_title_idx ON public.post USING gin (title gin_trgm_ops)
+```
+
+With no migrations yet, first run `contract emit`. Then do these steps for each existing database, naming it with `--db <url>`:
+
+1. Run `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
+2. Compare the definitions, then run `ALTER INDEX "post_title_idx" RENAME TO "<name from the dry run>"`.
+3. Run `db update --dry-run` again. It now plans nothing. Then run `db sign`.
+
+`db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
+
+With migrations, run `migration plan`. On each database, compare the definitions, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration. If the contract the database is signed with records the index under its old name, as an inferred contract does, `db verify` against that contract reports the old name as missing until the migration is applied. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+
+`db migrate` refuses an index whose type differs from the contract, with `MIGRATION.PRECHECK_FAILED`, and changes nothing. Your rename stays. If another database has already applied the migration, keep the migration: this database's index is the odd one, so rename it back, create the index the plan describes with `CREATE INDEX CONCURRENTLY`, drop the old one, and then run `db migrate`. If no database has applied it, correct the index line to match `indexdef`, run `contract emit`, delete the refused migration, and plan it again. The new plan has another name, because the hash covers the type, so rename the index to that and run `db migrate`. If you want another operator class, create the new index under the printed name with `CREATE INDEX CONCURRENTLY`, then drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. `db init` only adds: it creates the new index and leaves the old one.
 
 ### Prisma 7 projects
 
@@ -317,13 +340,18 @@ Prisma 7 declared a trigram index with an operator class on the column:
 @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
 ```
 
-The Prisma 7 contract source refuses `ops:`. Its message suggests removing `ops:`, but a GIN index on a text column without `gin_trgm_ops` fails to create. When you move the contract to Prisma 8's own schema, write the index as an expression index instead:
+The Prisma 7 contract source refuses `ops:`, so `contract emit` fails. Its message suggests removing `ops:`, but do not: the baseline migration would then create a GIN index with no operator class, which fails on a new database. Remove the whole `@@index` line instead, and put the index back in Prisma 8's own schema:
 
-```prisma
-@@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
-```
+1. In the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql), after you replace the Prisma 7 CLI (step 1) and before the guide's `contract emit` (step 2.2), delete the `@@index` line from the Prisma 7 schema. The index stays in the database. A Prisma 7 migration, or `db update`, would now drop it, so run neither.
+2. Carry on with the guide until every database is signed and `migration plan` has written the baseline. `db verify` passes; only `db verify --strict` reports the index.
+3. Run `prisma contract print --output src/prisma/contract.prisma` and point `contract` at that file. Add the index to its model as an expression index, and run `contract emit`:
 
-It replaces the Prisma 7 index once under `db update`, as described under "Adopting an existing trigram index".
+   ```prisma
+   @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+   ```
+
+4. Run `migration plan --name title-index`. It plans one operation, the creation of the index.
+5. On each database, production included, compare the definitions, as under "Adopting an existing trigram index". Then rename the index to the name the plan shows, `ALTER INDEX "Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then `db verify` still passes, because the Prisma 7 contract does not record the index. A new database gets the index from the migration.
 
 ### What the pg_trgm pack does not cover
 

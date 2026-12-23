@@ -10,7 +10,7 @@ Model points, lines, and polygons as first-class columns, query them with typed 
 - **GeoJSON-shaped runtime values** — read and write geometries as plain `{ type, coordinates }` objects. No PostGIS-specific client APIs to learn.
 - **Query operations** on geometry columns: constructors and conversions, measures, distance in metres, spatial predicates, `stBuffer` and `stCentroid`. See [Operations reference](#operations-reference).
 - **Aggregates**: `stExtent`, `stUnion` and `stCollect`.
-- **Nearest first**: `<field>_nearest(geometry, { maxDistance })`, ordered by `stDistance`, the `<->` operator, so a GiST index serves it.
+- **Nearest first**: `<field>_nearest(geometry, { maxDistance })`, ordered by `stDistance`, the `<->` operator, so a GiST index serves it. On SRID 4326 that is an order by degrees; `stDistanceMeters` orders by metres.
 - **Indexes**: GiST, SP-GiST and BRIN on a geometry column, and a GiST index on the column cast to `geography` for distances in metres. See [Indexes](#indexes).
 - **`CREATE EXTENSION` from your contract** — declare `postgis` in your contract and `prisma db init` and `prisma db migrate` create it before the tables that use `geometry`; `prisma db sign` and `prisma db verify` check it is where the contract says.
 - **Both authoring paths** — works with PSL schemas and the TypeScript contract builder.
@@ -18,6 +18,8 @@ Model points, lines, and polygons as first-class columns, query them with typed 
 ## Prerequisites
 
 The PostGIS extension must be installable on your PostgreSQL server. Most managed providers (RDS, Cloud SQL, Supabase, Neon, …) include it; for local development the easiest route is the `postgis/postgis` Docker image, or a multi-arch fork like `imresamu/postgis` on Apple Silicon hosts.
+
+Prisma Postgres does not offer PostGIS, so use another host for a database that needs it.
 
 On Azure Database for PostgreSQL, add `POSTGIS` to the server parameter `azure.extensions` first. Until it is on that allow-list, `CREATE EXTENSION postgis` fails, and so does `prisma db init`.
 
@@ -121,19 +123,25 @@ import { db } from './prisma/db';
 
 const ferryBuilding = point(-122.3937, 37.7955, 4326);
 
-// The five nearest cafes, nearest first. With a GiST index on location, the index serves the order; see "Indexes" below.
-const closest = await db.orm.public.Cafe.using.location_nearest(ferryBuilding).limit(5).all();
+// The five nearest cafes within 5 km, nearest first.
+const closest = await db.orm.public.Cafe.where((c) => c.location.stDwithinMeters(ferryBuilding, 5_000))
+  .orderBy((c) => c.location.stDistanceMeters(ferryBuilding).asc())
+  .limit(5)
+  .all();
 
 // The same, with each cafe's distance in metres.
 const withMetres = await db.query(
   db.sql.public.cafe
     .select('id', 'name')
     .select('meters', (f, fns) => fns.stDistanceMeters(f.location, ferryBuilding))
-    .orderBy((f, fns) => fns.stDistance(f.location, ferryBuilding), { direction: 'asc' })
+    .where((f, fns) => fns.stDwithinMeters(f.location, ferryBuilding, 5_000))
+    .orderBy((f, fns) => fns.stDistanceMeters(f.location, ferryBuilding), { direction: 'asc' })
     .limit(5)
     .build(),
 );
 ```
+
+On a large table, add a GiST index on the column cast to `geography`, which serves the `stDwithinMeters` filter (see [Indexes](#indexes)). There is also `<field>_nearest`, whose order a GiST index serves without a radius. On an SRID 4326 column it orders by degrees, not metres, so it can put the wrong cafe first (see [Nearest first](#nearest-first)).
 
 ## Authoring schemas
 
@@ -417,7 +425,7 @@ import type { OperationTypes, QueryOperationTypes } from '@prisma/orm-extension-
 
 ## Moving from Prisma 7
 
-Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field there, read and written through raw SQL. In Prisma 8, declare `extension postgis {}` and give the field the PostGIS type with the same SRID:
+Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field there, read and written through raw SQL. The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) covers the whole upgrade. The usual way to leave the Prisma 7 schema, `contract print`, refuses it with `CONTRACT.PRINT_UNSUPPORTED`, because the column has no field; use `contract infer`, with this package's `/control` in `extensions`. In Prisma 8, declare `extension postgis {}` and give the field the PostGIS type with the same SRID:
 
 ```prisma
 // Prisma 7
@@ -427,14 +435,61 @@ location Unsupported("geometry(Geometry, 4326)")
 location postgis.Geometry(4326)
 ```
 
-A column declared as plain `geometry` becomes `postgis.Geometry()`. The field then reads and writes GeoJSON-shaped values, and raw `ST_*` calls become the field methods above. A column of a subtype such as `geometry(Point, 4326)` is not supported yet.
+A column declared as plain `geometry` becomes `postgis.Geometry()`. The field then reads and writes GeoJSON-shaped values, and raw `ST_*` calls become the field methods above.
+
+### A column of one geometry type
+
+`postgis.Geometry` cannot name a subtype yet, so a column such as `geometry(Point, 4326)` has no PostGIS field type, and `contract infer` fails on it with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED` and writes no schema. There are two ways forward.
+
+**Keep the column as it is.** Declare the field as raw SQL. The database does not change, but the field has no PostGIS operations and no `<field>_nearest`; use raw SQL for those:
+
+```prisma
+location Raw(sql`geometry(Point,4326)`)
+```
+
+The five nearest cafes within 5 km of a point, in metres:
+
+```typescript
+const nearest = await db.query(
+  db.raw.sql`
+    SELECT id, ST_Distance(location::geography, here) AS meters
+    FROM cafe, CAST(ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326) AS geography) AS here
+    WHERE ST_DWithin(location::geography, here, 5000)
+    ORDER BY meters
+    LIMIT 5`
+    .returnsRow({ id: 'pg/int4@1', meters: 'pg/float8@1' })
+    .build(),
+);
+```
+
+If the application needs typed queries on the column, change its type instead, as below.
+
+`contract infer` writes nothing while the database has such a column. To get the rest of the schema without writing it by hand, infer it from a copy:
+
+1. Make a scratch copy of the database. The structure is enough (`pg_dump --schema-only`).
+2. In the copy only, run `ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)` for each such column. If a view uses the column, drop the view in the copy first.
+3. Run `prisma contract infer --db <url of the copy> --output <file>`.
+4. In that file, change each such field from `postgis.Geometry(4326)` to the `Raw` form above. The schema then matches your real database.
+
+**Change the column to `geometry(Geometry, 4326)`.** The field is then `postgis.Geometry(4326)`, with every operation, and `contract infer` writes it. A check constraint keeps the rule that every value is a point:
+
+```sql
+ALTER TABLE cafe
+  ALTER COLUMN location TYPE geometry(Geometry, 4326),
+  ADD CONSTRAINT cafe_location_is_point CHECK (GeometryType(location) = 'POINT');
+```
+
+- Run it once Prisma 7 no longer migrates the database. Before that, make the change with a Prisma 7 migration that holds this SQL, and write `Unsupported("geometry(Geometry, 4326)")` in the Prisma 7 schema, so the schema and the database agree.
+- The values stay the same, but PostgreSQL rewrites the table and rebuilds all its indexes, and nothing can read or write the table until it finishes. Plan for that on a large table.
+- PostgreSQL refuses the change while a view uses the column. Drop the view first and create it again afterwards.
+- Run it before `contract infer`, which then writes the check constraint into the schema as well. If you write the schema by hand, declare the constraint with `@@check`, or a later `db update` drops it.
 
 ## Not supported yet
 
-- Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype.
+- Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype. [A column of one geometry type](#a-column-of-one-geometry-type) gives two ways to use such a column: a `Raw` field with no operations, or a change of the column's type.
 - `geography` columns. Use a `geometry` column with `stDistanceMeters` and `stDwithinMeters`.
 - 3D coordinates and GeometryCollection values.
-- Nearest-first ordering in metres. `<field>_nearest` orders by planar distance in the SRID's units.
+- `<field>_nearest` in metres: it orders by planar distance in the SRID's units. Ordering by `stDistanceMeters` works, but no index serves that order, so filter with `stDwithinMeters` first, and PostgreSQL sorts only the rows near the point.
 - List columns of geometries (`geometry[]`). PostGIS separates the elements of a geometry array with a colon, and the Postgres target writes and reads arrays with commas.
 
 ## Testing
@@ -451,7 +506,7 @@ Then run the package's tests:
 POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm --filter @internal/extension-postgis test
 ```
 
-The ORM examples under Querying come from `test/functions.live.test.ts`, and the index examples from `test/indexes.live.test.ts`. `test/published-readme.test.ts` checks that the published package's README repeats this README's user sections; edit both together.
+The ORM examples under Querying come from `test/functions.live.test.ts`, the index examples from `test/indexes.live.test.ts`, and the two ways to use a `geometry(Point, 4326)` column from `test/point-column.live.test.ts`. `test/published-readme.test.ts` checks that the published package's README repeats this README's user sections; edit both together.
 
 ## Demo
 

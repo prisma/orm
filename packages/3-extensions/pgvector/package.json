@@ -12,7 +12,7 @@
     "lint": "biome check . --error-on-warnings",
     "lint:fix": "biome check --write .",
     "lint:fix:unsafe": "biome check --write --unsafe .",
-    "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
+    "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output dist-test-project-*"
   },
   "dependencies": {
     "@internal/contract": "workspace:8.0.1",
@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@internal/adapter-postgres": "workspace:8.0.1",
+    "@internal/cli": "workspace:8.0.1",
     "@internal/driver-postgres": "workspace:8.0.1",
     "@internal/migration-tools": "workspace:8.0.1",
     "@internal/operations": "workspace:8.0.1",
@@ -38,6 +39,7 @@
     "@internal/postgres-codec-testkit": "workspace:8.0.1",
     "@internal/psl-parser": "workspace:8.0.1",
     "@internal/psl-printer": "workspace:8.0.1",
+    "@prisma/cli-engine": "0.12.5",
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
