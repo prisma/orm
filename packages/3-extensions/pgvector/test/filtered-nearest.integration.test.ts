@@ -115,4 +115,51 @@ describe('nearest rows of one tenant', {
       with: [{ id: 50 }, { id: 100 }, { id: 150 }, { id: 200 }, { id: 250 }],
     });
   });
+
+  it('stops after hnsw.max_scan_tuples rows, so raising it fills the limit', async () => {
+    const search = (maxScanTuples: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(tx.raw.sql`SET LOCAL enable_seqscan = off`.affectedCount().build());
+        await tx.execute(
+          tx.raw.sql`SET LOCAL hnsw.iterative_scan = strict_order`.affectedCount().build(),
+        );
+        await tx
+          .query(
+            tx.raw.sql`SELECT set_config('hnsw.max_scan_tuples', ${maxScanTuples}, true) AS value`
+              .returnsRow({ value: 'pg/text@1' })
+              .build(),
+          )
+          .toArray();
+        const rows = await tx.orm.public.Item.where((p) => p.tenantId.eq(tenantId))
+          .using.embedding_nearest(queryVector)
+          .select('id')
+          .limit(5)
+          .all();
+        return rows.length;
+      });
+
+    expect(await search('1')).toBeLessThan(5);
+    expect(await search('2000')).toBe(5);
+  });
+
+  it('finds the exact nearest rows through an index on the filter column, with no iterative scan', async () => {
+    await driver.query('CREATE INDEX item_tenant ON item ("tenantId")');
+    await driver.query('ANALYZE item');
+    try {
+      const nearest = db.orm.public.Item.where((p) => p.tenantId.eq(tenantId))
+        .using.embedding_nearest(queryVector)
+        .select('id')
+        .limit(5);
+
+      expect({
+        indexes: await indexesUsedWithoutSeqScan(driver, db.toSql(nearest.prepared.all().plan)),
+        rows: await nearest.all(),
+      }).toEqual({
+        indexes: ['item_tenant'],
+        rows: [{ id: 50 }, { id: 100 }, { id: 150 }, { id: 200 }, { id: 250 }],
+      });
+    } finally {
+      await driver.query('DROP INDEX item_tenant');
+    }
+  });
 });

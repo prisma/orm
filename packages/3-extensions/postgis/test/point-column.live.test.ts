@@ -4,12 +4,22 @@
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+  sql,
+} from '@internal/postgres/contract-builder';
 import { createPostgresControlClient } from '@internal/postgres/control';
+import postgres from '@internal/postgres/runtime';
 import { printPsl } from '@internal/psl-printer';
 import { timeouts, withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import postgisControl from '../src/exports/control';
+import postgis from '../src/exports/pack';
+import postgisRuntime from '../src/exports/runtime';
 import {
   createPostgisDatabase,
   type PostgisTestDatabase,
@@ -93,6 +103,53 @@ describe.runIf(postgisServerUrl)(
       expect(await plannedOperations(schema)).toEqual([]);
     });
 
+    it('is queried in metres with raw SQL under a Raw field', async () => {
+      const contract = defineContract(
+        {
+          requiredCapabilities: [...postgres18, ...postgresDriver],
+          extensions: { postgis },
+        },
+        ({ field, model, type }) => ({
+          entities: [extension('postgis')],
+          models: {
+            Cafe: model('Cafe', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                location: field.column(type.Raw(sql`geometry(Point,4326)`)),
+              },
+            }).sql({ table: 'cafe' }),
+          },
+        }),
+      );
+      const db = postgres({
+        contract,
+        extensions: [postgisRuntime],
+        url: database.url,
+        verifyContractSignature: false,
+      });
+      try {
+        const [lng, lat] = [2, 2];
+        const nearest = await db.query(
+          db.raw.sql`
+            SELECT id, ST_Distance(location::geography, here) AS meters
+            FROM cafe, CAST(ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326) AS geography) AS here
+            WHERE ST_DWithin(location::geography, here, 200000)
+            ORDER BY meters
+            LIMIT 5`
+            .returnsRow({ id: 'pg/int4@1', meters: 'pg/float8@1' })
+            .build(),
+        );
+
+        expect(nearest).toEqual([
+          { id: 2, meters: 0 },
+          { id: 3, meters: expect.closeTo(156_829, -2) },
+          { id: 1, meters: expect.closeTo(156_876, -2) },
+        ]);
+      } finally {
+        await db.close();
+      }
+    });
+
     it('gets a schema with the Raw field from a copy of the database whose column was altered', async () => {
       const copy = await createPostgisDatabase(postgisServerUrl!);
       const copyClient = createPostgresControlClient({ extensions: [postgisControl] });
@@ -102,6 +159,8 @@ describe.runIf(postgisServerUrl)(
             'CREATE TABLE cafe (id int4 PRIMARY KEY, location geometry(Point, 4326) NOT NULL)',
           );
           await pg.query('CREATE INDEX cafe_location_idx ON cafe USING gist (location)');
+          await pg.query('CREATE VIEW cafe_location AS SELECT location FROM cafe');
+          await pg.query('DROP VIEW cafe_location');
           await pg.query('ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)');
         });
         await copyClient.connect(copy.url);
