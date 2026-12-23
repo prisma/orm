@@ -125,7 +125,7 @@ describe('tx.transaction on postgres', () => {
         await expect(run).rejects.toMatchObject({
           code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
           message: expect.stringMatching(
-            /^Transaction commit failed: .*an earlier statement in it failed.*nested tx\.transaction\(\)/,
+            /^Transaction commit failed: .*an earlier statement in it failed.*nested transaction.*tx\.transaction\(\)/,
           ),
           cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: { sqlState: '22012' } },
         });

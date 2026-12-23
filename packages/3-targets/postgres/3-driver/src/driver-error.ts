@@ -6,6 +6,7 @@ export interface DriverRuntimeError extends Error {
     | 'DRIVER.TRANSACTION_ROLLED_BACK';
   readonly category: 'DRIVER';
   readonly severity: 'error';
+  readonly fix?: string;
   readonly details?: Record<string, unknown>;
 }
 

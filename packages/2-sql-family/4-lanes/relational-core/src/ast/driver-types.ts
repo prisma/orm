@@ -93,7 +93,7 @@ export interface SqlConnection extends SqlQueryable {
 }
 
 /**
- * A transaction begun on a connection. A statement sent on the transaction or on its connection after `commit()` or `rollback()` is called reaches the database after the `COMMIT` or `ROLLBACK`.
+ * A transaction begun on a connection. A statement sent on the transaction or on its connection after `commit()` or `rollback()` is called reaches the database after the `COMMIT` or `ROLLBACK`. `commit()` resolves only when the database reported the commit, and rejects when the database answered by rolling the transaction back.
  */
 export interface SqlTransaction extends SqlQueryable {
   commit(): Promise<void>;

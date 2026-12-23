@@ -1903,6 +1903,8 @@ Committing a transaction, or releasing the savepoint of a nested one, failed; th
 
 On PostgreSQL, `db.transaction()` also rejects with this code when a statement sent directly on `tx` failed and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
+In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue.
+
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
 Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
@@ -1945,11 +1947,11 @@ A prepared statement failed again after the PostgreSQL driver discarded a stale 
 
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
-PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on a runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
+PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
 
 This error's own `cause` is the normalized error of the first statement that failed, not of the later ones PostgreSQL refused because the transaction was already aborted (SQLSTATE `25P02`), nor of one that a rollback to a savepoint recovered from. It has no `cause` when the driver did not see the failure, for example because the statement was sent on the `pg` client directly.
 
-Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The connection can be used again.
+Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
 
 ## MIGRATION
 

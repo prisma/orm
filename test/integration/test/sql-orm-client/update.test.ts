@@ -289,14 +289,14 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
   );
 
   it(
-    'a statement that fails inside a transaction, caught by the callback, makes the commit report unknown',
+    'a statement that fails inside a transaction, caught by the callback, makes the commit reject and report unknown',
     async () => {
       const stages: string[] = [];
       await withCollectionRuntime(
         async (runtime) => {
           await seedUsers(runtime, [{ id: 1, name: 'Stale', email: 'a@example.com' }]);
 
-          await withTransaction(runtime, async (tx) => {
+          const run = withTransaction(runtime, async (tx) => {
             const users = usersIn(tx);
             await users.where({ id: 1 }).updateAndCount({ name: 'Updated' });
             await expect(
@@ -304,6 +304,10 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
             ).rejects.toThrow(/duplicate key value violates unique constraint/);
           });
 
+          await expect(run).rejects.toMatchObject({
+            code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+            cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: { sqlState: '23505' } },
+          });
           const rows = await runtime.query('select name from users where id = 1');
           expect({ stages, rows }).toEqual({
             stages: ['unknown', 'unknown'],

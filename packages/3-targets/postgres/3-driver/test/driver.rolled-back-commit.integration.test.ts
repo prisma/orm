@@ -30,6 +30,14 @@ const failingStatements: Record<string, (on: SqlQueryable, mode: DriverReadMode)
   explain: (on) => on.explain?.({ sql: divideByZero }),
 };
 
+const sendingMethods: Record<
+  string,
+  (on: SqlQueryable, mode: DriverReadMode, sql: string) => Promise<unknown>
+> = {
+  execute: (on, _mode, sql) => executeSql(on, sql),
+  query: (on, mode, sql) => queryRowsInMode(on, mode, sql),
+};
+
 describe.each([
   ['pgPool', 'buffered'],
   ['pgPool', 'cursor'],
@@ -87,9 +95,12 @@ describe.each([
   );
 
   it('explains what happened and what to do', async () => {
-    await expect(inTransaction((tx) => fail(tx, divideByZero, '22012'))).rejects.toThrow(
-      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction() and catch its error outside that call.',
-    );
+    const fix =
+      'Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested transaction (a savepoint), for example with tx.transaction(), and catch its error outside it.';
+    await expect(inTransaction((tx) => fail(tx, divideByZero, '22012'))).rejects.toMatchObject({
+      message: `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      fix,
+    });
   });
 
   it('names the failure of a statement sent on the connection', async () => {
@@ -143,15 +154,33 @@ describe.each([
     await expect(run).rejects.toMatchObject(rolledBackBecauseOf('22012'));
   });
 
-  it('skips a failure that a hand-written ROLLBACK TO SAVEPOINT recovered from', async () => {
-    const run = inTransaction(async (tx) => {
-      await executeSql(tx, 'SAVEPOINT mine');
-      await fail(tx, missingTable, '42P01');
-      await executeSql(tx, 'ROLLBACK TO SAVEPOINT mine');
-      await fail(tx, divideByZero, '22012');
-    });
-    await expect(run).rejects.toMatchObject(rolledBackBecauseOf('22012'));
-  });
+  it.each(Object.entries(sendingMethods))(
+    'skips a failure that a hand-written ROLLBACK TO SAVEPOINT sent with %s recovered from',
+    async (_method, send) => {
+      const run = inTransaction(async (tx) => {
+        await executeSql(tx, 'SAVEPOINT mine');
+        await fail(tx, missingTable, '42P01');
+        await send(tx, mode, 'ROLLBACK TO SAVEPOINT mine');
+        await fail(tx, divideByZero, '22012');
+      });
+      await expect(run).rejects.toMatchObject(rolledBackBecauseOf('22012'));
+    },
+  );
+
+  it.each(
+    Object.entries(sendingMethods).flatMap(([method, send]) =>
+      ['', '-- nothing'].map((sql) => ({ method, send, sql })),
+    ),
+  )(
+    'keeps the failure when $method sends the empty statement "$sql" after it',
+    async ({ send, sql }) => {
+      const run = inTransaction(async (tx) => {
+        await fail(tx, divideByZero, '22012');
+        await send(tx, mode, sql).catch(() => undefined);
+      });
+      await expect(run).rejects.toMatchObject(rolledBackBecauseOf('22012'));
+    },
+  );
 
   it('commits when a savepoint rollback recovered from the only failure', async () => {
     await inTransaction(async (tx) => {
