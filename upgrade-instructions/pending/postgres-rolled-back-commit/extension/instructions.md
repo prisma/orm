@@ -11,4 +11,4 @@ changes:
 
 ## `caught-statement-failure-rejects-with-transaction`
 
-Look in each transaction callback, and in the functions it passes the transaction to, for a statement whose error is caught without being thrown again. Let the error through, or run that statement in a nested `tx.transaction(...)` and catch its error outside that call. On a transaction you opened yourself, open a savepoint before the statement, and roll back to it when the statement fails.
+Look in each transaction callback, and in the functions it passes the transaction to, for a statement whose error is caught without being thrown again. Let the error through, or run that statement in a nested `tx.transaction(...)` and catch its error outside that call. On a transaction you opened yourself, open a savepoint (`await tx.transaction()` on a runtime transaction, `await tx.savepoint(name)` on a driver transaction), send the statement on it, then call the savepoint's `commit()` when the statement succeeds or its `rollback()` when it fails.

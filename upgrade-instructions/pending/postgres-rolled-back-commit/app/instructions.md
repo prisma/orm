@@ -34,8 +34,9 @@ await db.transaction(async (tx) => {
   try {
     await tx.transaction((inner) => inner.orm.public.Customer.create({ email }));
   } catch (error) {
-    // The constraint's name in the database: <table>_<column>_key unless the schema or a migration names it.
-    const alreadyExists = error instanceof Error && 'constraint' in error && error.constraint === 'customer_email_key';
+    // Your constraint's name: <table>_<column>_key unless the schema or a migration names it.
+    // The table has the model's name, case included, unless @@map sets another.
+    const alreadyExists = error instanceof Error && 'constraint' in error && error.constraint === 'Customer_email_key';
     if (!alreadyExists) throw error;
   }
 });

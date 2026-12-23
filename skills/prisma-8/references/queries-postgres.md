@@ -862,8 +862,9 @@ await db.transaction(async (tx) => {
   try {
     await tx.transaction((inner) => inner.orm.public.User.create({ id, email }));
   } catch (error) {
-    // The constraint's name in the database: <table>_<column>_key unless the schema or a migration names it.
-    const emailTaken = error instanceof Error && 'constraint' in error && error.constraint === 'user_email_key';
+    // Your constraint's name: <table>_<column>_key unless the schema or a migration names it.
+    // The table has the model's name, case included, unless @@map sets another.
+    const emailTaken = error instanceof Error && 'constraint' in error && error.constraint === 'User_email_key';
     if (!emailTaken) throw error;
   }
   await tx.orm.public.Post.create({ userId: authorId, title: 'welcome' });
