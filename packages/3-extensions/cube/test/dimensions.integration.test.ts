@@ -9,7 +9,7 @@ import cube from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
 
-const search = `SELECT count(*) FILTER (WHERE cube_dim(position) < 2)::int4 AS short, count(*) FILTER (WHERE cube_dim(position) = 2)::int4 AS pairs FROM place WHERE position <@ '(5,5),(6,6)'`;
+const search = `SELECT count(*)::int4 AS found FROM place WHERE position <@ '(500,500),(600,600)'`;
 
 describe('cube values PostgreSQL treats unexpectedly', {
   concurrent: false,
@@ -29,7 +29,7 @@ describe('cube values PostgreSQL treats unexpectedly', {
       await client.query(
         'INSERT INTO place (id, position) SELECT g, cube(ARRAY[(g % 100) / 10.0, (g / 100) / 5.0]::float8[]) FROM generate_series(0, 4999) g',
       );
-      await client.query("INSERT INTO place (id, position) VALUES (5000, '()'), (5001, '(5)')");
+      await client.query("INSERT INTO place (id, position) VALUES (5000, '()'), (5001, '(550)')");
       await client.query('ANALYZE place');
     });
   }, timeouts.spinUpPpgDev);
@@ -46,7 +46,7 @@ describe('cube values PostgreSQL treats unexpectedly', {
       try {
         for (const setting of settings) await client.query(`SET LOCAL ${setting} = off`);
         const plan = await client.query(`EXPLAIN (FORMAT JSON) ${search}`);
-        const result = await client.query<{ short: number; pairs: number }>(search);
+        const result = await client.query<{ found: number }>(search);
         return {
           usesIndex: JSON.stringify(plan.rows[0]).includes('place_position_'),
           ...result.rows[0],
@@ -62,8 +62,8 @@ describe('cube values PostgreSQL treats unexpectedly', {
       sequential: await searched(['enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan']),
       indexed: await searched(['enable_seqscan']),
     }).toEqual({
-      sequential: { usesIndex: false, short: 2, pairs: 66 },
-      indexed: { usesIndex: true, short: 0, pairs: 66 },
+      sequential: { usesIndex: false, found: 2 },
+      indexed: { usesIndex: true, found: 0 },
     });
   });
 

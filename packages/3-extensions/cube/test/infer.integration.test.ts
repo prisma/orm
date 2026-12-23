@@ -67,6 +67,7 @@ async function contractFromPsl(psl: string) {
   });
   const loaded = await prismaContract(path, {
     capabilityMixins,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     target: postgresPack,
     createNamespace: postgresCreateNamespace,
   }).source.load({
