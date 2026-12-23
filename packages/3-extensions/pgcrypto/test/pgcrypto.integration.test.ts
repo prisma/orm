@@ -217,15 +217,19 @@ describe('pgcrypto against a database', {
   });
 
   it('decrypts a message the application sends as bytes', async () => {
-    const [row] = await db.orm.public.Account.where({ id: 1 }).select('secret').all();
+    const encrypt = db.sql.public.account
+      .select((_, fns) => ({ secret: fns.pgcryptoPgpSymEncrypt('hello', 'phrase') }))
+      .limit(1)
+      .build();
+    const [row] = await db.query(encrypt).toArray();
     const message = row?.secret;
-    if (!message) expect.unreachable('account 1 has no encrypted note');
-    const plan = db.sql.public.account
+    if (!message) expect.unreachable('nothing was encrypted');
+    const decrypt = db.sql.public.account
       .select((_, fns) => ({ note: fns.pgcryptoPgpSymDecrypt(message, 'phrase') }))
       .limit(1)
       .build();
 
-    expect(await db.query(plan).toArray()).toEqual([{ note: 'hello' }]);
+    expect(await db.query(decrypt).toArray()).toEqual([{ note: 'hello' }]);
   });
 
   it('compares a hash with bytes the application sends', async () => {

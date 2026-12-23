@@ -34,6 +34,16 @@ extension pgcrypto {}
 
 pgcrypto adds no type, so without the declaration no table fails to create. A query that uses an operation fails when it runs, with an error such as `function gen_salt(unknown) does not exist`.
 
+### Column defaults
+
+A column default may call pgcrypto, and `db init` creates the extension before the table. Write a text argument with the cast PostgreSQL adds to it, `'hex'::text`, or `db init` fails its schema check:
+
+```prisma
+token String @default(sql`encode(gen_random_bytes(16), 'hex'::text)`)
+```
+
+In a Prisma 7 schema that is `@default(dbgenerated("encode(gen_random_bytes(16), 'hex'::text)"))`.
+
 <!-- shared setup -->
 On Azure Database for PostgreSQL, add `pgcrypto` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
 
@@ -310,7 +320,7 @@ One update is one transaction. If you change a large table in ranges, record whi
 
 A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store its SHA-256 hash and look the row up by that hash. Encrypt a token only when you must read it back.
 
-`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives. `pgcryptoGenRandomBytes` makes random bytes in the database, for a select of the SQL query builder; a token is better made in your application.
+`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives. `pgcryptoGenRandomBytes` makes random bytes in the database, in a query or an update; a token is better made in your application.
 
 ```typescript
 import { createHash, randomBytes } from 'node:crypto';
@@ -333,7 +343,7 @@ const account = await db.orm.public.Account.where({ tokenHash: hashToken(present
 
 A Prisma 7 schema that lists the extension (`extensions = [pgcrypto]`) reads as `namespace unbound { extension pgcrypto {} }`: the extension is wherever the search path finds it, as Prisma 7 created it. With `extensions = [pgcrypto(schema: "extensions")]` it reads as the extension in that schema. Compose the pack in `prisma.config.ts` as above to use the operations. Prisma 7 had no pgcrypto operations, so queries that used them through raw SQL can move to the `pgcrypto*` operations.
 
-A column default that calls pgcrypto must be written as PostgreSQL reads it back. `dbgenerated("encode(gen_random_bytes(16), 'hex'::text)")` works, and `db init` creates the extension before the table. Without `::text`, `db init` fails its schema check.
+A column default that calls pgcrypto needs the cast that [Column defaults](#column-defaults) describes.
 
 ## What this package does not cover
 

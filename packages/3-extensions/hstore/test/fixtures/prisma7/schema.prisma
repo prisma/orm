@@ -1,0 +1,17 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [hstore]
+}
+
+model Product {
+  id         Int                    @id
+  name       String
+  attributes Unsupported("hstore")
+
+  @@index([attributes], type: Gin)
+}

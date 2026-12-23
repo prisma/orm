@@ -76,6 +76,7 @@
 (not exported) interface MongoExecutionStackOptions, readonly required property target: MongoRuntimeTargetDescriptor<TTargetId>
 (not exported) interface MongoExecutionStackOptions<TTargetId extends string>
 (not exported) interface MongoIncludeExpr
+(not exported) interface MongoIncludeExpr, readonly required property alias: string
 (not exported) interface MongoIncludeExpr, readonly required property cardinality: '1:1' | '1:N' | 'N:1' | 'N:M'
 (not exported) interface MongoIncludeExpr, readonly required property foreignField: string
 (not exported) interface MongoIncludeExpr, readonly required property from: string
