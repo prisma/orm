@@ -3,7 +3,7 @@ import postgres from '@internal/postgres/runtime';
 import type { QueryOperationTypeEntry } from '@internal/sql-contract/types';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { Cube } from '../src/exports/codec-types';
+import type { Cube, CubeBox } from '../src/exports/codec-types';
 import type { QueryOperationTypes } from '../src/exports/pack';
 import cube from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -20,6 +20,14 @@ describe('cube types', () => {
   test('a cube column reads as a point or a box', async () => {
     const rows = await db.orm.public.Place.select('position', 'area').all();
     expectTypeOf(rows).toEqualTypeOf<{ position: Cube; area: Cube | null }[]>();
+  });
+
+  test("'from' in value tells a box from a point", () => {
+    const describeCube = (value: Cube) => {
+      if ('from' in value) expectTypeOf(value).toEqualTypeOf<CubeBox>();
+      else expectTypeOf(value).toEqualTypeOf<readonly number[]>();
+    };
+    expectTypeOf(describeCube).parameter(0).toEqualTypeOf<Cube>();
   });
 
   test('an operation on operands that cannot be null has a result that cannot be null', () => {

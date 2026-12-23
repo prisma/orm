@@ -20,7 +20,10 @@ import { introspectedColumn } from '../../../2-sql-family/1-core/contract/test/i
 import { createTestPostgresControlAdapter } from '../../../3-targets/postgres/2-adapter/test/helpers/test-control-adapter';
 import cubeExtensionDescriptor from '../src/exports/control';
 
-async function planAddingRequiredCubeColumn() {
+async function planAddingRequiredCubeColumn(columnDefault?: {
+  readonly kind: 'function';
+  readonly expression: string;
+}) {
   const planner = createPostgresMigrationPlanner(
     createTestPostgresControlAdapter(
       createPostgresBuiltinCodecLookup(),
@@ -45,6 +48,7 @@ async function planAddingRequiredCubeColumn() {
                     dataType: 'cube/cube',
                     codecId: 'pg/cube@1',
                     nullable: false,
+                    ...(columnDefault === undefined ? {} : { default: columnDefault }),
                   },
                 },
                 primaryKey: { columns: ['id'] },
@@ -108,7 +112,9 @@ async function planAddingRequiredCubeColumn() {
   });
   if (result.kind !== 'success') throw new Error('expected planner success');
   const operations = await Promise.all(result.plan.operations);
-  const addPosition = operations.find((operation) => operation.id === 'column.user.position');
+  const addPosition = operations.find(
+    (operation) => operation.id.startsWith('column.') && operation.id.endsWith('user.position'),
+  );
   if (addPosition === undefined) throw new Error('expected an operation adding user.position');
   return addPosition;
 }
@@ -126,6 +132,21 @@ describe('adding a required cube column with no default to an existing table', (
         'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "user" LIMIT 1) AS "result"',
       ],
       execute: ['ALTER TABLE "user" ADD COLUMN "position" cube NOT NULL'],
+    });
+  });
+
+  it('adds a column with a default to a table with rows', async () => {
+    const addPosition = await planAddingRequiredCubeColumn({
+      kind: 'function',
+      expression: "'(0, 0)'::cube",
+    });
+
+    expect({
+      prechecks: addPosition.precheck.length,
+      execute: addPosition.execute.map((step) => step.sql),
+    }).toEqual({
+      prechecks: 1,
+      execute: [expect.stringContaining('DEFAULT')],
     });
   });
 });
