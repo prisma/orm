@@ -51,7 +51,9 @@ export interface VerifyDatabaseResult {
  * Warnings are informational — they never affect `ok` — but they MUST be
  * surfaced: an `observed` table that drifted yields `ok: true` with a
  * non-empty warnings channel, which is what distinguishes "watch without
- * failing" from full suppression.
+ * failing" from full suppression. In the SQL families, an object on an
+ * `observed` table that the contract does not declare reaches the warnings
+ * only in strict mode.
  */
 export interface VerifyDatabaseSchemaResult {
   readonly ok: boolean;
