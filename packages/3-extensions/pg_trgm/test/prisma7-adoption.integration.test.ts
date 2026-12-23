@@ -116,6 +116,34 @@ describe('adopting a Prisma 7 database with a trigram index', {
     expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
   });
 
+  it('is refused by db migrate when the renamed index has another type than the contract', async () => {
+    await project.write('schema.prisma', prisma7SchemaText.replace(prisma7Index, ''));
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+    await project.runOk('contract', 'print', '--output', 'contract.prisma');
+    const printed = await project.read('contract.prisma');
+    await project.write(
+      'contract.prisma',
+      printed.replace(
+        /(model Post \{[^}]*)\}/,
+        '$1\n  @@index(expression: sql`"title" gist_trgm_ops`, type: "gist", name: "post_title_trgm")\n}',
+      ),
+    );
+    project.useContract('./contract.prisma');
+    await project.runOk('contract', 'emit');
+    const plan = await project.runOk('migration', 'plan', '--name', 'title-index');
+    const name = plan.match(/post_title_trgm_[0-9a-f]{8}/)?.[0];
+    await sql(`ALTER INDEX "Post_title_idx" RENAME TO "${name}"`);
+    const before = await relations();
+
+    expect(await project.run('db', 'migrate')).toEqual({
+      exitCode: 2,
+      output: expect.stringContaining('MIGRATION.PRECHECK_FAILED'),
+    });
+    expect(await relations()).toEqual(before);
+  });
+
   it('today plans a baseline that cannot build a new database when only ops: is removed', async () => {
     await project.write(
       'schema.prisma',
