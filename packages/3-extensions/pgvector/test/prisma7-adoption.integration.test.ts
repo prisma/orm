@@ -575,6 +575,19 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   });
 
+  it('leaves the db ref when it is signed with --no-advance-ref, and sets it with a plain db sign', async () => {
+    const ref = () => project.read('migrations/app/refs/db.json');
+    await useExpressionIndex(await inferSchema());
+    await renameOldIndex();
+    const before = await ref();
+    await project.runOk('db', 'sign', '--db', database.connectionString, '--no-advance-ref');
+    const afterOther = await ref();
+    await project.runOk('db', 'sign');
+
+    expect(afterOther).toBe(before);
+    expect(await ref()).not.toBe(before);
+  });
+
   it('is told apart from an index of the same name in another schema by naming the schema', async () => {
     await useExpressionIndex(await inferSchema());
     const [declared] = JSON.parse(await project.read('contract.json')).storage.namespaces.public

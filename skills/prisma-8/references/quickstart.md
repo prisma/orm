@@ -264,7 +264,8 @@ Then re-emit and sign:
 
 ```bash
 pnpm prisma contract emit
-pnpm prisma db sign     # writes the contract signature and sets the db ref
+pnpm prisma db sign     # the development database: writes the contract signature and sets the db ref
+pnpm prisma db sign --db <url> --no-advance-ref   # each other existing database, production included
 pnpm prisma db verify   # exit 0 immediately after a pull; exit 4 with findings if the DB drifts later
 ```
 
@@ -335,7 +336,7 @@ This skill is intentionally body-only; `prisma orm init --help`, `contract infer
 - [ ] **First-touch orientation:** read `prisma.config.ts`, the contract source, `db.ts`, and `.env` before proposing anything — didn't assume what the scaffold tool / teammate left in place.
 - [ ] **Greenfield path:** ran `prisma orm init` from the project directory — no positional project-name argument.
 - [ ] **All paths (application projects):** the project ended up in the canonical `src/prisma/contract.{prisma,ts}` + `src/prisma/db.ts` + `migrations/app/` layout (what `init` scaffolds by default). An extension or aggregate-root package keeps its own `src/contract.{prisma,ts}` + `migrations/<timestamp>_<slug>/` layout — do not relocate it.
-- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then ran `contract emit`. With no migrations, ran `db sign` on each existing database; with migrations, planned one and ran `db migrate` instead. (By default `db sign` also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
+- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then ran `contract emit`. With no migrations, ran `db sign` on the development database and `db sign --db <url> --no-advance-ref` on each other one; with migrations, planned one and ran `db migrate` instead. (By default `db sign` also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
 - [ ] Set `DATABASE_URL` in `.env` and confirmed the value is reachable.
 - [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield with no migrations, `db migrate` with them — `db sign` by default sets the `db` ref too, with or without `--db`).
 - [ ] Did NOT hand-edit `contract.json` or `contract.d.ts`.

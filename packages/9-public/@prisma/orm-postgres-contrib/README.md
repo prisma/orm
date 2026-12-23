@@ -299,7 +299,7 @@ An index Prisma 8 created has a name ending in an 8-character hash:
 @@index([title], map: "post_title_trgm_c034797f", type: "gin")
 ```
 
-Write the expression form with `name:` set to the name without the hash (`post_title_trgm`), and keep the original expression, type and options, because the hash covers them. The names then match, and nothing is rebuilt. Run `contract emit`, then `db update --dry-run`, which plans nothing. If it lists a drop and a creation, the line differs from the index: correct it. With no migrations yet, run `db sign --db <url>` for each existing database; otherwise go through a migration, as below. If you choose another `name:`, the plan only renames the index and still does not rebuild it. With no migrations, rename it yourself on each database first, `ALTER INDEX "public"."post_title_trgm_c034797f" RENAME TO "<name from the dry run>"`, because `db sign` refuses until the new name exists.
+Write the expression form with `name:` set to the name without the hash (`post_title_trgm`), and keep the original expression, type and options, because the hash covers them. The names then match, and nothing is rebuilt. Run `contract emit`, then `db update --dry-run`, which plans nothing. If it lists a drop and a creation, the line differs from the index: correct it. If you cannot find the original expression, keep your line and treat the index as one created by hand, as below: compare the definitions, then rename the index to the name the dry run prints. With no migrations yet, sign the development database, the one `prisma.config.ts` names, with `db sign`. That sets the `db` ref, which `migration plan` starts from and which follows the development database only. Sign every other database with `db sign --db <url> --no-advance-ref`. Otherwise go through a migration, as below. If you choose another `name:`, the plan only renames the index and still does not rebuild it. With no migrations, rename it yourself on each database first, `ALTER INDEX "public"."post_title_trgm_c034797f" RENAME TO "<name from the dry run>"`, because `db sign` refuses until the new name exists.
 
 An index created another way, by Prisma 7 or a hand-written migration, has a name without that hash:
 
@@ -322,7 +322,7 @@ With no migrations yet, first run `contract emit`. Then do these steps for each 
 
 1. Run `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
 2. Compare the definitions, then run `ALTER INDEX "public"."post_title_idx" RENAME TO "<name from the dry run>"`.
-3. Run `db update --dry-run` again. It now plans nothing. Then run `db sign`.
+3. Run `db update --dry-run` again. It now plans nothing. Then sign this database: the development database, the one `prisma.config.ts` names, with `db sign`, and every other one with `db sign --db <url> --no-advance-ref`. Only the first sets the `db` ref, which `migration plan` starts from and which follows the development database.
 
 `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
 
