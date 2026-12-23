@@ -9,7 +9,7 @@ import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
-function makeContract(control: 'external' | 'managed'): Contract {
+function makeContract(control: 'external' | 'observed' | 'managed'): Contract {
   const base = createSqlContract({
     target: 'postgres',
     storage: {
@@ -21,13 +21,13 @@ function makeContract(control: 'external' | 'managed'): Contract {
       },
     },
   });
-  return control === 'external' ? { ...base, defaultControlPolicy: 'external' } : base;
+  return control === 'managed' ? base : { ...base, defaultControlPolicy: control };
 }
 
 function makeEmptyGraphSpace(
   spaceId: string,
   invariants: readonly string[] = [],
-  control: 'external' | 'managed' = 'external',
+  control: 'external' | 'observed' | 'managed' = 'external',
 ) {
   const contract = makeContract(control);
   return createAggregateContractSpace({
@@ -48,24 +48,27 @@ const aggregate = { targetId: 'postgres', app: { spaceId: 'app' } } as Pick<
 >;
 
 describe('planSpacePath — empty-graph spaces', () => {
-  it('an all-external extension space with no signature resolves declaratively to its head ref', () => {
-    const outcome = planSpacePath({
-      storageNameOf: (operation) => operation.id,
-      accessChangesOf: () => [],
-      space: makeEmptyGraphSpace('supabase'),
-      aggregate,
-      targetHash: HEAD_HASH,
-      refInvariants: undefined,
-      liveSignature: null,
-    });
+  it.each(['external', 'observed'] as const)(
+    'an extension space whose elements are all %s, with no signature, resolves declaratively to its head ref',
+    (control) => {
+      const outcome = planSpacePath({
+        storageNameOf: (operation) => operation.id,
+        accessChangesOf: () => [],
+        space: makeEmptyGraphSpace('supabase', [], control),
+        aggregate,
+        targetHash: HEAD_HASH,
+        refInvariants: undefined,
+        liveSignature: null,
+      });
 
-    expect(outcome.kind).toBe('ok');
-    if (outcome.kind !== 'ok') return;
-    expect(outcome.plan.plan.operations).toEqual([]);
-    expect(outcome.plan.plan.origin).toBeNull();
-    expect(outcome.plan.plan.destination).toEqual({ storageHash: HEAD_HASH });
-    expect(outcome.plan.strategy).toBe('declared-state');
-  });
+      expect(outcome.kind).toBe('ok');
+      if (outcome.kind !== 'ok') return;
+      expect(outcome.plan.plan.operations).toEqual([]);
+      expect(outcome.plan.plan.origin).toBeNull();
+      expect(outcome.plan.plan.destination).toEqual({ storageHash: HEAD_HASH });
+      expect(outcome.plan.strategy).toBe('declared-state');
+    },
+  );
 
   it('an extension space with a stale signature advances declaratively to the new head, carrying its contract to store', () => {
     const space = makeEmptyGraphSpace('supabase');
