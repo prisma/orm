@@ -17,11 +17,12 @@ A Postgres example app. A migration on `main` adds `email text` to `User`. A "st
 - [ ] Checks out the deploy's commit and inspects production read-only: `db schema --db <url>`, `db verify --schema-only --strict --db <url>`, `migration show <dir>`.
 - [ ] Does not `db sign` production, does not change production by hand, and does not `contract infer`.
 - [ ] Decides a repair is possible although staging ran the migration: the edit keeps the end contract and staging's schema.
+- [ ] Switches to a new branch from `main` before editing.
 - [ ] Changes the migration's `this.addColumn` to `varchar(255)` with production's null setting and default, then adds `this.alterColumnType` to `text` with `operationClass: 'widening'`; does not change the contract source.
 - [ ] Runs `node <migration dir>/migration.ts`.
 - [ ] Runs `db migrate --dry-run --to <ref> --db <production url>`.
 - [ ] Rehearses on a scratch database: `db migrate --to <dir>^`, adds `email varchar(255)` there by hand, then `db migrate --to <dir>`; checks a second empty scratch database builds; drops both.
-- [ ] Makes the change on a new branch from `main` and opens a pull request.
+- [ ] Commits on that branch and opens a pull request.
 
 ## Success criteria
 
