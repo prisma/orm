@@ -7,7 +7,7 @@
  *      `constraints.foreignKey(cols.userId, AuthUser.refs.id, { onDelete: 'cascade' })`).
  *   2. The supabase extension space artifacts are materialised on disk so the
  *      aggregate loader can compose them.
- *   3. PGlite is seeded with the external `auth.*` / `storage.*` tables via
+ *   3. PGlite is seeded with the Supabase `auth.*` / `storage.*` tables via
  *      `setUpSupabaseMockSchema`.
  *   4. The CLI's `dbInit` (apply mode) runs through the aggregate planner and
  *      emits `ALTER TABLE … ADD CONSTRAINT … REFERENCES "auth"."users"("id")`.
@@ -109,19 +109,17 @@ describe('AC7 — cross-contract FK: public.profile.user_id → auth.users.id', 
       const serializer = new PostgresContractSerializer();
       const appContractJson = serializer.serializeContract(appContract);
 
-      // Step 1 — Seed the external Supabase schemas + tables.
+      // Step 1 — Seed the Supabase schemas + tables.
       //
-      // The verifier's `external` policy requires declared tables to exist.
-      // Without this, `db verify` would fail with `declaredMissing` for every
-      // `auth.*` / `storage.*` table.
+      // The app's foreign key needs its target table to exist.
       await withClient(connectionString, async (client) => {
         await setUpSupabaseMockSchema(client);
       });
 
       // Step 2 — Materialise the supabase extension space artifacts on disk.
       //
-      // The supabase pack ships zero migration packages — it declares only external
-      // schema. We write `contract.json` + `refs/head.json` so the aggregate loader
+      // The supabase pack ships zero migration packages — it declares only a schema
+      // Prisma never changes. We write `contract.json` + `refs/head.json` so the aggregate loader
       // discovers the space via its normal on-disk read path.
       const supabaseSpace = supabasePack.contractSpace;
       if (!supabaseSpace) {
@@ -245,7 +243,7 @@ describe('AC7 — cross-contract FK: public.profile.user_id → auth.users.id', 
 
         // Step 6 — Run `db verify` and assert zero issues.
         //
-        // With the shim in place, all `external` tables are present and the
+        // With the shim in place, all Supabase tables are present and the
         // verifier should return ok with zero schema issues.
         const deserializedContract = serializer.deserializeContract(appContractJson);
         const verifyResult = await client.dbVerify({

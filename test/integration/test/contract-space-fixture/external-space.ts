@@ -1,8 +1,7 @@
 /**
  * All-external variant of the synthetic test extension: a contract space
- * that pins a head ref but ships NO migration packages, mirroring
- * `@internal/extension-supabase` (its `auth`/`storage` tables are
- * `external`, so the space emits no DDL and has nothing to author).
+ * that pins a head ref but ships NO migration packages. Its tables are
+ * `external`, so the space emits no DDL and has nothing to author.
  * Exercises the declarative signature advancement path in `migrate`.
  */
 

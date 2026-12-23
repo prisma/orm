@@ -17,7 +17,7 @@ export default definePrismaConfig({
         requiredCapabilities: [...postgres15, ...postgresDriver],
         target: postgres,
         createNamespace: postgresCreateNamespace,
-        defaultControlPolicy: 'external',
+        defaultControlPolicy: 'observed',
       }),
       typesModule: '#contract-types',
     },
