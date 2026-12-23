@@ -137,7 +137,7 @@ Either way, the on-disk plan is stale.
 
 ## Workflow — bring `main` into your branch
 
-Use it when `main` has moved on since your branch began and your branch has a migration: the pull request says the branch is out of date or has conflicts, or you are about to merge. Merge `main` in; don't throw your branch away and make the changes again, which gets harder with every commit on it.
+Use it when `main` has moved on since your branch began and your branch has a migration: the pull request is out of date or has conflicts, or `main` has new commits since your branch began. Merge `main` in; don't throw your branch away and make the changes again, which gets harder with every commit on it.
 
 1. **`git fetch`, then `git merge origin/main`.** Your migration directories and `main`'s don't conflict. Expect conflicts in these files:
    - `contract.prisma` (or `contract.ts`), if both sides changed the same lines: settle it like code.
