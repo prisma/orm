@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "path": "./orm-client",
+    "export": "fragmentMember",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1983864257152060",
+    "reason": "In a fragment body, `limit` and `offset` now return a collection whose facts record the paging (`hasPaging: true`). It is assignable to what they returned before, so a fragment a user wrote still compiles; the check also tests implementing the collection, which users do not do."
+  }
+]

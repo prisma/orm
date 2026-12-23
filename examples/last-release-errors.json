@@ -12573,6 +12573,56 @@
   },
   {
     "app": "prisma-8-demo",
+    "file": "test/collection-chaining.types.test-d.ts",
+    "line": 39,
+    "code": "TS2344",
+    "message": "Type 'Filtered<Ordered<PostCollection>>' does not satisfy the constraint '{ max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; min: FieldIncludeReducerCall<Contract, \"Post\", \"min\", never>; ... 54 more ...; _row?: { ...; }; }'. The types returned by 'where(...)' are incompatible between these types. Type 'Filtered<Filtered<Ordered<PostCollection>>>' is not assignable to type 'Filtered<Paged<Ordered<Filtered<Filtered<PostCollection>>>>>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Type 'Filtered<Filtered<Ordered<PostCollection>>>' is not assignable to type 'HasPaging'. Types of property '[TypeState]' are incompatible. Property 'hasPaging' is missing in type 'DefaultCollectionTypeState & { readonly hasOrderBy: true; } & { readonly hasWhere: true; }' but required in type '{ readonly hasPaging: true; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 76,
+    "code": "TS2589",
+    "message": "Type instantiation is excessively deep and possibly infinite.",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 79,
+    "code": "TS2344",
+    "message": "Type 'Ordered<PostLibrary>' does not satisfy the constraint '{ search: `Expected: ${any}, Actual: ${any}`; max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; min: FieldIncludeReducerCall<Contract, \"Post\", \"min\", never>; ... 98 more ...; _row?: { ...; }; }'. Types of property 'search' are incompatible. Type '(query: string) => Ordered<Filtered<Ordered<PostLibrary>>>' is not assignable to type '`Expected: ${any}, Actual: ${any}`'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 117,
+    "code": "TS2344",
+    "message": "Type '{ id: string; email: string; } | null' does not satisfy the constraint '{ email: `Expected: ${any}, Actual: ${any}`; id: `Expected: ${any}, Actual: ${any}`; }'. Type 'null' is not assignable to type '{ email: `Expected: ${any}, Actual: ${any}`; id: `Expected: ${any}, Actual: ${any}`; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "reason": "A to-one include whose refinement only selects now follows the relation's own nullability, so a required relation is no longer typed as nullable. The narrower result is safe for users; only this exact-type assertion sees it."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 207,
+    "code": "TS2344",
+    "message": "Type 'PostLibrary' does not satisfy the constraint '{ search: `Expected: ${any}, Actual: ${any}`; max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; min: FieldIncludeReducerCall<Contract, \"Post\", \"min\", never>; ... 98 more ...; _row?: { ...; }; }'. Types of property 'search' are incompatible. Type '(query: string) => Ordered<Filtered<PostLibrary>>' is not assignable to type '`Expected: ${any}, Actual: ${any}`'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
     "file": "test/sql-dsl.integration.test.ts",
     "line": 176,
     "code": "TS2345",

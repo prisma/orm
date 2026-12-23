@@ -97,6 +97,7 @@ import type {
   HasNoUniqueFilter,
   HasNoVariant,
   HasOrderBy,
+  HasPaging,
   HasRow,
   HasTypeState,
   HasUniqueFilter,
@@ -104,6 +105,7 @@ import type {
   Including,
   ModelFragmentReceiver,
   Ordered,
+  Paged,
   QueryFragment,
   RowType,
   TypeState,
@@ -1539,7 +1541,7 @@ export class CollectionBase<
       CursorValues<TContract, ModelName, State['nsId'], State['variantValue']>,
       'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
-  ): Self;
+  ): Paged<Self>;
   cursor<Self extends HasOrderBy & HasNoUniqueFilter, Given extends object>(
     this: Self,
     cursorValues: CheckedFilter<
@@ -1547,7 +1549,7 @@ export class CollectionBase<
       CursorValues<TContract, ModelName, State['nsId'], State['variantValue']>,
       'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
-  ): Self;
+  ): Paged<Self>;
   cursor(
     cursorValues: Partial<
       Record<
@@ -1556,7 +1558,7 @@ export class CollectionBase<
         unknown
       >
     >,
-  ): this {
+  ): Paged<this> {
     assertCursorCompatibleOrder(this.state.orderBy);
     const mappedCursor = mapCursorValuesToColumns(
       this.contract,
@@ -1568,10 +1570,13 @@ export class CollectionBase<
     );
 
     if (Object.keys(mappedCursor).length === 0) {
-      return this;
+      return blindCast<
+        Paged<this>,
+        'cursor() records its static state even when no cursor value maps to a column'
+      >(this);
     }
 
-    return this.#cloneSelf({
+    return this.#cloneSelf<HasPaging>({
       cursor: mappedCursor,
     });
   }
@@ -1754,15 +1759,15 @@ export class CollectionBase<
   limit<Self extends WithoutUniqueFilter<Self>>(
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): Self;
+  ): Paged<Self>;
   limit<Self extends HasNoUniqueFilter>(
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): Self;
+  ): Paged<Self>;
   limit(
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): this {
-    return this.#cloneSelf({ limit: typeof n === 'number' ? n : toExpr(n) });
+  ): Paged<this> {
+    return this.#cloneSelf<HasPaging>({ limit: typeof n === 'number' ? n : toExpr(n) });
   }
 
   /**
@@ -1779,15 +1784,15 @@ export class CollectionBase<
   offset<Self extends WithoutUniqueFilter<Self>>(
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): Self;
+  ): Paged<Self>;
   offset<Self extends HasNoUniqueFilter>(
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): Self;
+  ): Paged<Self>;
   offset(
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
-  ): this {
-    return this.#cloneSelf({ offset: typeof n === 'number' ? n : toExpr(n) });
+  ): Paged<this> {
+    return this.#cloneSelf<HasPaging>({ offset: typeof n === 'number' ? n : toExpr(n) });
   }
 
   /**
