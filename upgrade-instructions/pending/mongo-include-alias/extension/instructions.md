@@ -9,6 +9,7 @@ changes:
         - '\bcompileMongoQuery\b'
         - '\bresultShape\b'
         - '\bMongoMiddleware\b'
+        - '\bonRow\b'
 ---
 
 ## `mongo-include-alias`
