@@ -114,7 +114,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** a key-value column type, and docs proving GIN and GiST work on ordinary columns.
 - **Depends on:** S8.
 - **Acceptance criteria:** `hstore` type, codec, operations and GIN and GiST indexes; for btree_gin and btree_gist, an integration test each that declares the extension and creates a multi-column GIN or GiST index over ordinary columns, and a docs section.
-- **Status:** Merged in #S9PR; ships in 8.1.
+- **Status:** Merged in #31581; ships in 8.1.
 
 ### S10. cube (intarray was cut; see Revisions)
 
