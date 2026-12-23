@@ -85,7 +85,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 
 - **Why:** a review from the users' side (2026-12-23) found that a Prisma 7 application with a vector column and an HNSW index made by hand is not told that `db update` drops that index, that the PostGIS quick-start orders "nearest" by degrees, and that a `geometry(Point, 4326)` column has no documented way through.
 - **Acceptance criteria:** pgvector's README has a "Prisma 7 projects" section and an integration test for criterion 9's pgvector case; a filtered `_nearest` example with `SET LOCAL hnsw.iterative_scan`, tested; PostGIS's quick-start orders by metres or says it orders by degrees, and its README gives both routes for a subtype column (a `Raw` field, or `ALTER` to `geometry(Geometry, 4326)`) and a line for Prisma Postgres users; pgvector's README says the later per-column index form renames, and so rebuilds, the index.
-- **Status:** Merged in #31588; schema names and adoption wording in #S12BPR.
+- **Status:** Merged in #31588; schema names and adoption wording in #31589.
 
 ### S5. pg_trgm
 
