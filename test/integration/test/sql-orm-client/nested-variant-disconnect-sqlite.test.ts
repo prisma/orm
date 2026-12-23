@@ -5,9 +5,11 @@ import sqliteControlAdapter from '@internal/adapter-sqlite/control';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { enrichContract } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
+import sqliteControlDriver from '@internal/driver-sqlite/control';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import sql from '@internal/family-sql/control';
-import { createControlStack } from '@internal/framework-components/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -61,7 +63,35 @@ model Comment {
 }
 `;
 
-async function authorContract(directory: string) {
+const requiredKeySchema = `// use prisma-8
+model Task {
+  id    Int    @id
+  title String
+  type  String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Errand {
+  city      Int
+  depotCode Int?   @map("depot_code")
+  depot     Depot? @relation(fields: [city, depotCode], references: [city, code])
+
+  @@base(Task, "errand")
+}
+
+model Depot {
+  city    Int
+  code    Int
+  errands Errand[]
+
+  @@id([city, code])
+  @@map("depots")
+}
+`;
+
+async function authorContract(directory: string, schema: string) {
   const stack = createControlStack({
     family: sql,
     target: sqliteTargetControl,
@@ -98,6 +128,35 @@ async function authorContract(directory: string) {
   return { contract, namespaceId: stack.target.defaultNamespaceId };
 }
 
+async function createTables(contract: Contract<SqlStorage>, path: string) {
+  const stack = createControlStack({
+    family: sql,
+    target: sqliteTargetControl,
+    adapter: sqliteControlAdapter,
+    driver: sqliteControlDriver,
+  });
+  const driver = await sqliteControlDriver.create(path);
+  try {
+    const planned = sqliteTargetControl.createPlanner(sqliteControlAdapter.create(stack)).plan({
+      contract,
+      schema: await sql.create(stack).introspect({ driver }),
+      policy: INIT_ADDITIVE_POLICY,
+      fromContract: null,
+      origin: null,
+      statements: [],
+      frameworkComponents: [sqliteTargetControl, sqliteControlAdapter],
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    if (planned.kind !== 'success') throw new Error(JSON.stringify(planned));
+    for (const operation of await Promise.all(planned.plan.operations)) {
+      for (const step of operation.execute) await driver.query(step.sql);
+    }
+  } finally {
+    await driver.close();
+  }
+}
+
 type Disconnect = (task: {
   variant(value: string): { disconnect(criteria?: readonly object[]): unknown };
 }) => unknown;
@@ -108,7 +167,7 @@ describe('integration/nested variant disconnect on SQLite', () => {
     async () => {
       const directory = mkdtempSync(join(tmpdir(), 'pn-variant-disconnect-'));
       try {
-        const { contract, namespaceId } = await authorContract(directory);
+        const { contract, namespaceId } = await authorContract(directory, schema);
         const path = join(directory, 'test.db');
         const database = new DatabaseSync(path);
         database.exec(`
@@ -170,6 +229,64 @@ describe('integration/nested variant disconnect on SQLite', () => {
           ]);
         } finally {
           await runtime.close();
+        }
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'unlinking a variant in the base table is refused when its key is required, which the database does not enforce',
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), 'pn-variant-required-key-'));
+      try {
+        const { contract, namespaceId } = await authorContract(directory, requiredKeySchema);
+        const path = join(directory, 'test.db');
+        await createTables(contract, path);
+        const database = new DatabaseSync(path);
+        database.exec(`
+          insert into depots (city, code) values (5, 6);
+          insert into tasks (id, title, type, city, depot_code) values (1, 'Post office', 'errand', 5, 6);
+        `);
+        const stack = createSqlExecutionStack({
+          target: sqliteTarget,
+          adapter: sqliteAdapter,
+          driver: sqliteDriver,
+        });
+        const context = createExecutionContext({ contract, stack });
+        const { adapter, driver } = instantiateExecutionStack(stack);
+        if (adapter === undefined || driver === undefined) {
+          throw new InvariantError('SQLite execution stack is missing its adapter or driver');
+        }
+        await driver.connect({ kind: 'path', path });
+        const runtime = new SqliteRuntimeImpl({
+          context,
+          adapter,
+          driver,
+          closeRefusal: undefined,
+        });
+        const stored = () => ({
+          ...database.prepare('select city, depot_code as depot from tasks where id = 1').get(),
+        });
+        try {
+          const depots = new Collection({ runtime, context }, 'Depot', { namespaceId });
+          await expect(
+            depots.where({ city: 5, code: 6 } as never).updateFirst({
+              errands: (errands: { disconnect(): unknown }) => errands.disconnect(),
+            } as never),
+          ).rejects.toMatchObject({
+            code: 'ORM.OPERATION_UNSUPPORTED',
+            meta: { reason: 'required-foreign-key', model: 'Errand', fields: ['city'] },
+          });
+          expect(stored()).toEqual({ city: 5, depot: 6 });
+
+          database.exec('update tasks set city = null, depot_code = null where id = 1');
+          expect(stored()).toEqual({ city: null, depot: null });
+        } finally {
+          await runtime.close();
+          database.close();
         }
       } finally {
         rmSync(directory, { recursive: true, force: true });

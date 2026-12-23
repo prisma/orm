@@ -2297,13 +2297,14 @@ export type FieldCodecId<
     ? Id
     : never;
 
+/** The nullability the model declares for a field. The column of a field of a variant that shares its base's table is nullable even when the field is required. */
 export type FieldNullable<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   FieldName extends string,
   NsId extends string = never,
 > =
-  FieldStorageColumn<TContract, ModelName, FieldName, NsId> extends {
+  ModelFieldDef<TContract, ModelName, FieldName, NsId> extends {
     readonly nullable: infer N extends boolean;
   }
     ? N
