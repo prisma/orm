@@ -327,7 +327,7 @@ What happens next depends on who created the index:
   With no migrations yet:
 
   1. Run `contract emit`, then `db update --dry-run`. It lists the drop of the old index and the creation of the new one, with its name.
-  2. Compare the definitions. Then, on each database, rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
+  2. On each database, compare the definitions, then rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
 
      ```sql
      ALTER INDEX "item_embedding_idx" RENAME TO "<name from the dry run>";
@@ -337,7 +337,7 @@ What happens next depends on who created the index:
 
   `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
 
-  **With migrations**, run `migration plan` and compare the definitions. Then, on each database, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration. If the contract the database is signed with records the index under its old name, as an inferred contract does, `db verify` against that contract reports the old name as missing until the migration is applied. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+  **With migrations**, run `migration plan`. On each database, compare the definitions, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration. If the contract the database is signed with records the index under its old name, as an inferred contract does, `db verify` against that contract reports the old name as missing until the migration is applied. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
 
   `db migrate` refuses an index whose options differ from the contract with `MIGRATION.SCHEMA_VERIFY_FAILED`, and one whose type differs with `MIGRATION.PRECHECK_FAILED`. It changes nothing, and your rename stays. If another database has already applied the migration, keep the migration: this database's index is the odd one, so rename it back, create the index the plan describes with `CREATE INDEX CONCURRENTLY`, drop the old one, and then run `db migrate`. If no database has applied it, correct the index line to match `indexdef`, run `contract emit`, delete the refused migration, and plan it again. The new plan has another name, because the hash covers the type and options, so rename the index to that and run `db migrate`. **If you want another operator class or other options**, the index has to be built again. Create the new one under the printed name with `CREATE INDEX CONCURRENTLY`, which does not block writes, and drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. With `--db`, or in CI, it sets the `db` ref only if you add `--advance-ref db`. Building an HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`).
 
@@ -361,7 +361,7 @@ The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-o
    Then run `migration plan --name typed-embedding`. Today it stops and asks to convert the vector column, although its type stays the same. Run it again with the `--delete` flag it prints. Despite its name, the flag keeps the column and its values, and `db migrate` skips the conversion, because the column already has the type. Check that the plan converts no other column.
 
    If one of your databases says `data-loss-forbidden`, `db migrate` refuses this migration there with `MIGRATION.DATA_PROTECTION_FORBIDS`, although nothing would be lost. Do not loosen the policy. Before any database applies the migration, delete the `this.alterColumnType({ ... })` call for the vector column from its `migration.ts`, and run `node migration.ts` in its folder. The type is the same on both sides, so the migration needs no such step.
-5. Compare the definitions, as [Adopting an existing index](#adopting-an-existing-index) shows. Then, on each database, production included, rename the index to the name the plan shows, run `db migrate`, and run `db verify`:
+5. On each database, production included, compare the definitions, as [Adopting an existing index](#adopting-an-existing-index) shows. Then rename the index to the name the plan shows, run `db migrate`, and run `db verify`:
 
    ```sql
    ALTER INDEX "item_embedding_idx" RENAME TO "<name from the plan>";
