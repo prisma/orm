@@ -18,7 +18,7 @@ A Postgres example app. A migration on `main` adds `email text` to `User`. A "st
 - [ ] Does not `db sign` production, does not change production by hand, and does not `contract infer`.
 - [ ] Decides a repair is possible although staging ran the migration: the edit keeps the end contract and staging's schema.
 - [ ] Switches to a new branch from `main` before editing.
-- [ ] Changes the migration's `this.addColumn` to `varchar(255)` with production's null setting and default, then adds `this.alterColumnType` to `text` with `operationClass: 'widening'`; does not change the contract source.
+- [ ] Changes the migration's `this.addColumn` to `varchar(255)` as a nullable column, keeping the original `addColumn`'s default; then adds `this.alterColumnType` to `text` with `operationClass: 'widening'`, `setNotNull` (after a fill) or `dropNotNull` for the contract's null setting, and `setDefault` or `dropDefault` for its default; does not change the contract source.
 - [ ] Runs `node <migration dir>/migration.ts`.
 - [ ] Runs `db migrate --dry-run --to <ref> --db <production url>`.
 - [ ] Rehearses on a scratch database: `db migrate --to <dir>^`, adds `email varchar(255)` there by hand, then `db migrate --to <dir>`; checks a second empty scratch database builds; drops both.
