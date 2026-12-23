@@ -46,7 +46,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - **`placeholderPaths`.** A field on the JSON result of `migration plan`, present when a package was written with unfilled placeholders: it lists those package directories. `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit each `migration.ts` and self-emit.
 - **`migrationHash`.** Content-addressed identity of a migration package. `MIGRATION.HASH_MISMATCH` fires when the stored hash in `migration.json` disagrees with the hash recomputed from that file's other fields (except `formatVersion`) and `ops.json`: one of those two files was edited by hand or only partly written since the last emit. The hash does not cover `migration.ts`, so editing that file without self-emitting raises no error; `db migrate` runs the old `ops.json`.
 - **Contract signature.** Records "this database is at contract hash X for space Y". **Postgres:** a row in `prisma.signatures`. **Mongo:** a document in the `prisma_signatures` collection (keyed by space). Prisma's own records on MongoDB are the collections `prisma_signatures`, `prisma_config` and `prisma_ledger`; a project's contract may not declare a collection of those names or `_prisma_migrations`, and `migration plan` refuses one that does. Each successful migration advances the signature once schema verification passes for that space. `db sign` writes the signature from the current contract hash, but only after a schema-verification pass succeeds (it will not sign a database whose live schema disagrees with the contract).
-- **Apply atomicity.** **Postgres:** one `db migrate` run is one transaction — the runner issues a single `BEGIN`, applies every pending migration for every contract space, then one `COMMIT`; any failure issues `ROLLBACK` for the whole run, so the signature stays where it was before the command. **Mongo:** DDL ops (`createCollection`, `createIndex`, `collMod`, `setValidation`, …) are not wrapped in a multi-document transaction; the runner applies ops, verifies the live schema against the destination contract, and advances the signature only on verify-pass (resumable across spaces — see the MongoDB family doc). Ordinary DDL + `dataTransform` flows stay consistent; partial state from failed mid-migration runs is diagnosed with `db verify` / `db schema`, not assumed away.
+- **Apply atomicity.** **Postgres:** one `db migrate` run is one transaction — the runner issues a single `BEGIN`, applies every pending migration for every contract space, then one `COMMIT`; any failure issues `ROLLBACK` for the whole run, so the signature stays where it was before the command. **MySQL:** every DDL statement commits as it runs, so a failure leaves the operations before it applied; each contract space's signature is written only after its schema check passes. **Mongo:** DDL ops (`createCollection`, `createIndex`, `collMod`, `setValidation`, …) are not wrapped in a multi-document transaction; the runner applies ops, verifies the live schema against the destination contract, and advances the signature only on verify-pass (resumable across spaces — see the MongoDB family doc). Ordinary DDL + `dataTransform` flows stay consistent; partial state from failed mid-migration runs is diagnosed with `db verify` / `db schema`, not assumed away.
 - **Changed foreign key actions and primary keys (Postgres).** A changed `onDelete`/`onUpdate` plans a drop and an add of the foreign key. A moved or removed primary key plans a drop (and an add), and the foreign keys that reference the old key are dropped first and added back after it. These ask no data-loss question.
 - **Policies.** A database records how it may be changed (**Postgres:** in the one row of `prisma.config`; **SQLite, MySQL and MariaDB:** in the one row of `prisma_config`; **Mongo:** in the one document of the `prisma_config` collection): its *change policy* (`migrate`, `reconcile` or both; `reconcile` is what `db init`, `db update` and `db sign` do) and its *data protection policy* (`dataLoss` and `accessWidening`, each `forbidden`, `with-consent` or `permitted`). Every command that changes a database obeys both, except that `db init` checks only the change policy, because it only adds to the schema and loses no data. A ref declares the policies its database should have in a `policies` field. See *Policies: what a database says about how it may change* below.
 - **Ledger contracts (`db.ledgerContracts`).** On **Postgres**, each migration a command applies has its destination contract, the contract behind the ledger's hash for it, stored in its own table, `prisma.contract`, keyed by storage hash, so a contract many ledger entries reach is stored once; it is written just before the migration's ledger row, and Prisma Studio and the Console read it to show what each migration changed. **SQLite, MySQL, MariaDB and Mongo** store none. `db.ledgerContracts` in `prisma.config.ts`, beside `db.connection`, controls it:
@@ -665,52 +665,69 @@ pnpm prisma db sign --db $DATABASE_URL
 
 ## Workflow — A deploy refused because the database already has part of a migration
 
-Use it when `db migrate` on a shared database refuses a migration because someone, or another tool, already made part of its change by hand. The runner skips an operation whose result already holds, so the refusal comes in one of two forms:
+Use it when `db migrate` on a shared database refuses a migration because someone, or another tool, already made part of its change by hand. The runner skips an operation whose result already holds. So when what was made by hand matches the migration, or only adds objects the contract does not declare, the deploy skips those operations and succeeds, and nothing needs repair. Otherwise the refusal comes in one of two forms:
 
 - `MIGRATION.PRECHECK_FAILED`: a column or index the migration creates is already there with another definition, such as another type. The `why` names it, for example `the database already has index "Item_state_idx"`.
-- `MIGRATION.SCHEMA_VERIFY_FAILED`: a table the migration creates was already there. Creating a table checks only that the table exists, so the runner skipped it, and the check after the run found that its columns differ from the contract.
+- `MIGRATION.SCHEMA_VERIFY_FAILED`: a table the migration creates was already there. Creating a table checks only that the table exists, so the runner skipped it, and the check after the run found columns missing or different.
 
-If what was made by hand matches the migration exactly, the deploy skips those operations and succeeds, and nothing needs repair. On Postgres and SQLite the failed run rolled back, so the database is still at the contract it records and has not run the migration. On MySQL and MongoDB the operations before the failure stay applied: start with *Workflow — Recover from a partially-applied migration*. This workflow is for a database with a contract signature. A database with no signature that is already ahead is adopted with `db sign` instead (*Common Pitfalls*, "Replaying migrations onto a database that is already ahead").
+Before you start:
 
-1. **Find out what the database really has, without changing it.**
-   - `prisma db schema --db <url>` prints its schema.
-   - `prisma db verify --strict --db <url>` lists what differs from the contract the database records, extras included. Without `--strict`, extra tables, columns and indexes don't count.
+- On Postgres and SQLite the failed run rolled back, so the database is still at the contract it records and has not run the migration.
+- On MySQL and MongoDB the operations before the failure stay applied: start with *Workflow — Recover from a partially-applied migration*.
+- This workflow is for a database with a contract signature. A database with no signature that is already ahead is adopted with `db sign` instead (*Common Pitfalls*, "Replaying migrations onto a database that is already ahead").
+- Below, `<ref>` is the ref your deploy goes to, and `<url>` is the connection string of the database that refused.
+
+1. **Find out what the database really has, without changing it.** Check out the commit the deploy ran, then:
+   - `prisma db schema --db <url>` prints the live schema.
+   - `prisma db verify --strict --db <url>` lists what differs from the emitted contract, the one the refused migration ends at, extras included. Without `--strict`, extra tables, columns and indexes don't count.
    - `prisma migration show <migration dir>` lists what the refused migration's operations do.
 
-   Compare the two, object by object.
+   Compare the live schema with what `migration show` lists, object by object.
 2. **Don't make the database fit by hand, and don't record the migration as run without running it.**
    - A change by hand is what caused the refusal. It is in no migration, so no other database gets it, and dropping what is there so the migration can create it can lose data.
-   - `db sign` records a contract without running the migrations that lead there. It refuses only when the schema does not satisfy the contract. When it does, signing skips the migration's data transforms.
+   - `db sign` records a contract without running the migrations that lead there. It refuses when the schema does not satisfy the contract. When the schema does satisfy it, `db sign` succeeds and the migration's data transforms never run.
    - `contract infer` writes the contract from this database, which throws away what the migration was meant to do.
 3. **If no shared database has run the refused migration, change it so that it runs both on this database and on a new one.**
-   1. Check each database the deploy reaches, staging and previews included, with `prisma migration log --db <url>`. If one has run it, don't change it; ask the user. (SKILL.md, *Never edit a migration a shared database has run*, says why.)
+   1. Check each database the deploy reaches, staging and previews included, with `prisma migration log --db <url>`. If you cannot connect to them, treat the migration as run. If one has run it (staging ran it and production refused it, say), don't change it. Tell the user what this database has that the migration does not expect. The decision belongs to whoever owns the database: for example, they can change the objects made by hand so the migration runs as written, after checking what data those objects hold. SKILL.md, *Never edit a migration a shared database has run*, says why the migration stays as it is.
    2. Keep the contract it ends at. Don't change the contract source for this repair, so the ref and any later migration that starts there stay valid.
    3. Keep it working on a new database: it must still build one from its starting contract. Don't write it for this database alone.
-   4. Where the database has an object in another form, start with an operation whose result is what the database has, then add one that changes it to what the contract wants. The first is skipped on this database and runs on a new one; the second runs on both. For example, the migration adds a column `email` of type `text`, and production already has `email varchar(255)`: change the migration's `this.addColumn` to create `email` as `varchar(255)`, then add `this.alterColumnType` to `text` after it, with `operationClass: 'widening'`, since every `varchar` value fits in `text`.
+   4. Where the database has an object in another form, start with an operation whose result is what the database has, then add one that changes it to what the contract wants. The first is skipped on this database and runs on a new one; the second runs on both.
+      - A column: the migration adds `email` of type `text`, and production already has `email varchar(255)`. Change the migration's `this.addColumn` to create `email` as `varchar(255)`, then add `this.alterColumnType` to `text` after it, with `operationClass: 'widening'`, since every `varchar` value fits in `text`.
+      - A table: production already has the table with other columns. Keep `this.createTable`, with the columns production has that the contract declares, in production's form; it is skipped on production. Then add `this.addColumn` for each column the contract declares that production lacks, and `this.alterColumnType` for each column whose type differs. Leave alone columns the contract does not declare: they hold data, and the check after the run accepts them.
    5. Where no operation expresses a step, use a `rawSql` step with its own precheck and postcheck (*Workflow — Author a migration by hand*).
    6. Keep the data already there. Changes to rows go in a `dataTransform` (*Data changes go in a data transform*). If anything holding data would have to be dropped, ask the user first.
    7. Run `node <migration dir>/migration.ts`.
 4. **Check before pushing.**
    - `prisma db migrate --dry-run --to <ref> --db <url>` shows the route the deploy will take on that database, and changes nothing. It does not run the migration's checks, so it cannot show that the changed migration runs there.
-   - On an empty scratch database you create, run `prisma db migrate --db <scratch url>`, to check that a new database still builds. If it is refused because no migration starts at the empty contract (a project adopted with `db sign` and no baseline migration), skip this check.
+   - Create an empty scratch database for this, for example with `createdb <name>` on your local Postgres server, and run `prisma db migrate --db <scratch url>` to check that a new database still builds. If it is refused because no migration starts at the empty contract (a project adopted with `db sign` and no baseline migration), skip this check. Drop the scratch database when you are done; it holds nothing anyone needs.
    - Nothing before the deploy runs the changed migration on this database. The deploy's check after the run, the one that raises `MIGRATION.SCHEMA_VERIFY_FAILED`, confirms that it fits, apart from extra objects, which that check accepts.
-5. Development databases that ran the old version of the migration: bring them along with `prisma db update`.
-6. Push. The deploy runs the changed migration, then checks the database's schema against the contract.
+5. Development databases that ran the old version of the migration need nothing: they are already at the contract it ends at, which step 3.2 kept.
+6. Commit on a branch and open a pull request, as the team ships changes to `main`. When it merges, the deploy runs the changed migration, then checks the database's schema against the contract.
 
 ## Workflow — Change what a deployed migration did
 
-Use it when a column, table or stored value that a migration on `main` created has to be different. That migration has run in every database a deploy reaches, so leave its files as they are and add a new migration. SKILL.md, *Never edit a migration a shared database has run*, says why.
+Use it when a column, table or stored value that a migration on `main` created has to be different. Treat that migration as run in every database a deploy reaches, so leave its files as they are and add a new migration. SKILL.md, *Never edit a migration a shared database has run*, says why.
 
 1. Change the contract source and run `prisma contract emit`. If only rows change, the contract stays as it is.
-2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. That is the contract the deployed database is at once its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
-3. To give existing rows new values, add a `dataTransform` to the new migration (*Data changes go in a data transform*), with an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had.
-   1. Run `node <migration dir>/migration.ts`.
-   2. Add the id to the ref your deploy goes to: `prisma migration ref invariant add <ref> <invariantId>`. *Workflow — Author a migration by hand* puts such an id on a new ref without policies, because there you apply the change yourself; here the deploy must run it, so it goes on the deploy's ref.
-   3. On SQLite the `dataTransform` takes no `invariantId`, and MySQL has no `dataTransform`. There a change to rows only, at an unchanged contract, cannot be deployed this way: tell the user.
+2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. That is the contract the deployed database is at, if its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
+3. To give existing rows new values, add a data transform to the new migration (*Data changes go in a data transform*).
+   - On SQLite the `dataTransform` takes no `invariantId`. With a contract change, write it without one and skip the ref step below: it runs because the deploy's route goes through the new migration. A change to rows only, at an unchanged contract, cannot be deployed this way on SQLite: tell the user.
+   - MySQL has no `dataTransform`: tell the user. If they choose a `rawSql` step instead, record that choice beside the step.
+   - On Postgres and MongoDB, give the transform an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had. On Postgres, with `db` built at the top of `migration.ts` as `const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) });` (*Workflow — Fill a placeholder* shows the imports):
+
+     ```ts
+     this.dataTransform(this.endContract, 'backfill-user-plan', {
+       invariantId: 'user-plan-filled',
+       check: () => db.public.user.select('id').where((f, fns) => fns.eq(f.plan, null)).limit(1),
+       run: () => db.public.user.update({ plan: 'free' }).where((f, fns) => fns.eq(f.plan, null)),
+     }),
+     ```
+
+     Run `node <migration dir>/migration.ts`, then add the id to the ref your deploy goes to: `prisma migration ref invariant add <ref> <invariantId>`. *Workflow — Author a migration by hand* puts such an id on a new ref without policies, for a change you apply yourself; here the deploy must run it, so the id goes on the deploy's ref.
 4. Point the ref at the new migration: `prisma migration ref set <ref> <migration dir>`.
 5. Check the route: `prisma db migrate --dry-run --to <ref> --db <url>` on a database the deploy reaches, if you may connect to it, shows that the deploy runs the new migration, and changes nothing.
 6. Bring your development database along with `prisma db migrate`. If it refuses, because `db update` moved it to a contract no migration ends at, use `prisma db update`.
-7. Commit and push.
+7. Commit on a branch and open a pull request.
 
 ## Workflow — A database whose contract signature is not in the migration graph
 
@@ -768,9 +785,9 @@ Use `db verify` to confirm which side is wrong, then re-run it after either bran
 
 ## Workflow — Recover from a partially-applied migration
 
-The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **Mongo**, DDL is resumable with verify-gated signature advancement; diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
+The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **MySQL**, every DDL statement commits as it runs, so no transaction can undo an apply: a failure leaves the operations before it applied, in the failing contract space and in every space the run applied before it. A space's signature and ledger entries are written only after its schema check passes, so the database still records the contract it had, while holding part of the migration. Running `db migrate` again skips each operation whose check shows it already ran. On **Mongo**, DDL is resumable with verify-gated signature advancement. On MySQL and Mongo, diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
 
-Failures that *can* leak partial state: Mongo DDL that partially applied before verify failed, and external side-effects (calls out to other systems from a `run` closure). On Postgres nothing runs outside the transaction — `rawSql(...)` steps are ordinary steps inside it and roll back with the rest.
+Failures that *can* leak partial state: MySQL and Mongo DDL that applied before the failure, and external side-effects (calls out to other systems from a `run` closure). On Postgres nothing runs outside the transaction — `rawSql(...)` steps are ordinary steps inside it and roll back with the rest.
 
 Diagnose:
 

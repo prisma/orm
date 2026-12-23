@@ -13,8 +13,9 @@ description: >-
   you see @prisma/orm-* imports, prisma.config.ts with
   definePrismaConfig, or contract.json / contract.d.ts. Do not use for Prisma
   ORM 7 or earlier (schema.prisma + @prisma/client). Use when `main` moved on
-  while your branch has a migration (push rejected, merge, rebase, conflict
-  in a ref file): merge `main` in. Never edit a deployed migration; add one.
+  while your branch has a migration (push rejected, rebase, ref file
+  conflict): merge `main` in. Never edit a migration a shared database ran;
+  add one.
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'
@@ -37,25 +38,25 @@ Check these before acting on anything below. Halt on the first one that fails an
 
 **Import paths in the references.** The reference files name the published packages an application installs: `@prisma/orm-<target>/<subpath>` (`@prisma/orm-postgres/runtime`, `@prisma/orm-mongo/config`, `@prisma/orm-sqlite/runtime`) and `@prisma/orm-extension-<name>/<subpath>` (`@prisma/orm-extension-pgvector/control`). Some older per-transition instructions under `upgrading/` name a package by the Prisma repository's workspace name, which is not published; find the `@prisma/orm-*` entry that carries the same module before writing it into user code. The `metadata.library_version` in this file's frontmatter is the version it was published with; if it does not match the project's installed Prisma packages, run `prisma skills sync` and re-read, except during an upgrade, as pre-condition 2 says.
 
+Prisma 8 is a contract-first data layer. This skill routes every Prisma 8 task to the right reference file — open the reference before writing code; do not answer from this file alone.
+
 ## Never reset or drop a database
 
 Never reset or drop a database to fix a migration, contract signature or contract problem, and never propose it. A database can always be moved to the contract you want. When its migration history does not need to be kept (a local, development, staging or preview database), reconcile it with `prisma db update`. When it changes only through migrations, as production should, author the migrations that bring it there. The database's change policy, recorded in its signature, says which it is, and `db update` refuses one that permits only migrations; never edit a ref's `policies` or pass `--permit-policy-change` to get past that. A deploy that says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, is covered in [`references/migrations.md`](references/migrations.md) § *Workflow — A database whose contract signature is not in the migration graph*.
 
 ## Never edit a migration a shared database has run
 
-A database records the contract it is at, a deploy follows the migration graph from there, and a database never runs a migration again. So an edit to a migration that a shared database (production, staging, a preview, a teammate's) has already run does one of two things:
+A shared database is one a deploy reaches: production, staging, a preview. A deploy moves it along the migration graph from the contract it records, and does not run again a migration it has already passed. So an edit to a migration that a shared database has run goes wrong in one of two ways:
 
-- If the edit changes the contract the migration ends at, that database's contract drops out of the graph, and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
-- If the migration still ends at the same contract, the edit never reaches that database.
+- If the edit changes the contract the migration ends at, a database at the old end contract drops out of the graph when no later migration starts there, and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. When later migrations start there, the databases that ran it never get the edit, and a new database can no longer reach those later migrations.
+- If the migration still ends at the same contract, the edit never reaches a database that ran it.
 
-To change what such a migration did, add a new migration: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*.
+To change what such a migration did, add a new migration: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*. Development databases, yours or a teammate's, are not shared: bring them along with `prisma db update`.
 
-Until you have checked, treat every migration on `main`, or named by a ref, as run. `prisma migration log --db <url>` shows what a database has run; check each database the deploy reaches. You may change a migration, or plan it again, when no shared database has run it. Two common cases:
+Treat every migration on `main`, and every migration that ends at a contract a ref names, as run until you have checked. `prisma migration log --db <url>` shows what a database has run; check each database the deploy reaches. If you cannot connect to them (CI usually holds those connection strings), treat the migration as run and say so in your report to the user. You may change a migration, or plan it again, when no shared database has run it. Two common cases:
 
 - A migration only on your branch, never deployed.
-- A migration whose deploy failed on Postgres or SQLite. A failed `db migrate` there rolls back the whole run, so the database never ran it. On MySQL and MongoDB the operations before the failure stay applied: see [`references/migrations.md`](references/migrations.md) § *Workflow — Recover from a partially-applied migration*.
-
-Prisma 8 is a contract-first data layer. This skill routes every Prisma 8 task to the right reference file — open the reference before writing code; do not answer from this file alone.
+- A migration whose deploy failed, on Postgres or SQLite, on every database the deploy reached. A failed `db migrate` there rolls back the whole run, so the database never ran it. If staging ran it and production refused it, it has run. On MySQL and MongoDB the operations before a failure stay applied: see [`references/migrations.md`](references/migrations.md) § *Workflow — Recover from a partially-applied migration*.
 
 ## The canonical model (one paragraph)
 
