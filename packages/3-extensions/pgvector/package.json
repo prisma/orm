@@ -12,7 +12,7 @@
     "lint": "biome check . --error-on-warnings",
     "lint:fix": "biome check --write .",
     "lint:fix:unsafe": "biome check --write --unsafe .",
-    "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
+    "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output dist-test-project-*"
   },
   "dependencies": {
     "@internal/contract": "workspace:8.0.1",

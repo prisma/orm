@@ -156,9 +156,9 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     return project.read('contract.prisma');
   }
 
-  async function useExpressionIndex(inferred: string) {
+  async function useExpressionIndex(inferred: string, index = expressionIndex) {
     expect(inferred).toContain(inferredIndex);
-    await project.write('contract.prisma', inferred.replace(inferredIndex, expressionIndex));
+    await project.write('contract.prisma', inferred.replace(inferredIndex, index));
     await project.runOk('contract', 'emit');
   }
 
@@ -386,6 +386,46 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       });
     });
 
+    it('still verifies against the Prisma 7 contract when the index was renamed before the migration is applied', async () => {
+      await useExpressionIndex(await inferSchema());
+      await planTypedEmbedding();
+      await renameOldIndex();
+      project.useContract(prisma7Schema('./schema.prisma', { requiredCapabilities }));
+      await project.runOk('contract', 'emit');
+
+      expect(await project.run('db', 'verify')).toMatchObject({ exitCode: 0 });
+    });
+
+    it('is refused by db migrate, with nothing changed, when the renamed index has other options than the contract', async () => {
+      await useExpressionIndex(
+        await inferSchema(),
+        expressionIndex.replace('type: "hnsw"', 'type: "hnsw", options: { m: "8" }'),
+      );
+      const plan = await planTypedEmbedding();
+      await renameOldIndex();
+      const before = await databaseState();
+
+      expect({ plan, migrate: await project.run('db', 'migrate') }).toEqual({
+        plan: expect.stringContaining(`("embedding" vector_cosine_ops) WITH ("m" = '8')`),
+        migrate: { exitCode: 2, output: expect.stringContaining('MIGRATION.SCHEMA_VERIFY_FAILED') },
+      });
+      expect(await databaseState()).toEqual(before);
+    });
+
+    it('is not reported by db verify --strict when the renamed index has another operator class than the contract', async () => {
+      await useExpressionIndex(
+        await inferSchema(),
+        expressionIndex.replace('vector_cosine_ops', 'vector_l2_ops'),
+      );
+      const plan = await planTypedEmbedding();
+      await renameOldIndex();
+      await project.runOk('db', 'migrate');
+      await project.runOk('db', 'verify', '--strict');
+
+      expect(plan).toContain('("embedding" vector_l2_ops)');
+      expect((await databaseState()).indexes).toEqual([expressionIndexDefinition]);
+    });
+
     it('is refused where the database forbids data loss, until the conversion is taken out of migration.ts', async () => {
       await project.runOk('migration', 'ref', 'set', 'production', 'db');
       await project.runOk(
@@ -393,6 +433,8 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
         ...['--change', 'migrate', '--data-loss', 'forbidden'],
       );
       await project.runOk('db', 'migrate', '--to', 'production', '--permit-policy-change');
+      const status = await project.runOk('migration', 'status', '--db', database.connectionString);
+      expect(status).toMatch(/data protection:\s+data-loss-forbidden/);
       await useExpressionIndex(await inferSchema());
       await planTypedEmbedding();
       await renameOldIndex();

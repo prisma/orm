@@ -304,17 +304,28 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 @@index([title], map: "post_title_idx", type: "gin")
 ```
 
-Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt. With no migrations yet:
+Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt.
+
+First check that the two definitions match. Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE indexname = 'post_title_idx'`. Everything but the name and the quotes must be the same:
+
+```sql
+-- printed by the plan or the dry run
+CREATE INDEX "post_title_trgm_c034797f" ON "public"."post" USING "gin" ("title" gin_trgm_ops);
+-- indexdef in the database
+CREATE INDEX post_title_idx ON public.post USING gin (title gin_trgm_ops)
+```
+
+With no migrations yet:
 
 1. Run `contract emit`, then `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
-2. On each database, run `ALTER INDEX "post_title_idx" RENAME TO "<name from the dry run>"`.
+2. Compare the definitions. Then, on each database, run `ALTER INDEX "post_title_idx" RENAME TO "<name from the dry run>"`.
 3. Run `db update --dry-run` again. It now plans nothing. Then run `db sign`.
 
 `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
 
-With migrations, run `migration plan`, rename the index on each database to the name the plan shows, and then run `db migrate`, which leaves the index as it is. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+With migrations, run `migration plan` and compare the definitions. Then, on each database, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then the application and `db verify` work as before. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
 
-Prisma does not compare the operator class, so check it in the database before you rename (`SELECT indexdef FROM pg_indexes WHERE indexname = 'post_title_idx'`). If you want another operator class, create the new index under the printed name with `CREATE INDEX CONCURRENTLY`, then drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. `db init` only adds: it creates the new index and leaves the old one.
+`db migrate` refuses an index whose type differs from the contract, with `MIGRATION.SCHEMA_VERIFY_FAILED`, and changes nothing. If you want another operator class, create the new index under the printed name with `CREATE INDEX CONCURRENTLY`, then drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. `db init` only adds: it creates the new index and leaves the old one.
 
 ### Prisma 7 projects
 
@@ -328,8 +339,8 @@ Prisma 7 declared a trigram index with an operator class on the column:
 
 The Prisma 7 contract source refuses `ops:`, so `contract emit` fails. Its message suggests removing `ops:`, but do not: the baseline migration would then create a GIN index with no operator class, which fails on a new database. Remove the whole `@@index` line instead, and put the index back in Prisma 8's own schema:
 
-1. Once Prisma 7 no longer migrates the database, delete the `@@index` line from the Prisma 7 schema. The index stays in the database. A Prisma 7 migration, or `db update`, would now drop it, so run neither.
-2. Follow the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) until every database is signed and `migration plan` has written the baseline. `db verify` passes; only `db verify --strict` reports the index.
+1. In the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql), after you replace the Prisma 7 CLI (step 1) and before the guide's `contract emit` (step 2.2), delete the `@@index` line from the Prisma 7 schema. The index stays in the database. A Prisma 7 migration, or `db update`, would now drop it, so run neither.
+2. Carry on with the guide until every database is signed and `migration plan` has written the baseline. `db verify` passes; only `db verify --strict` reports the index.
 3. Run `prisma contract print --output src/prisma/contract.prisma` and point `contract` at that file. Add the index to its model as an expression index, and run `contract emit`:
 
    ```prisma
@@ -337,7 +348,7 @@ The Prisma 7 contract source refuses `ops:`, so `contract emit` fails. Its messa
    ```
 
 4. Run `migration plan --name title-index`. It plans one operation, the creation of the index.
-5. On each database, production included, rename the index to the name the plan shows, `ALTER INDEX "Post_title_idx" RENAME TO "<name from the plan>"`, and then run `db migrate`. It finds the index in place and does not build it. A new database gets the index from the migration.
+5. Compare the definitions, as under "Adopting an existing trigram index". Then, on each database, production included, rename the index to the name the plan shows, `ALTER INDEX "Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then the application and `db verify` work as before. A new database gets the index from the migration.
 
 ### What the pg_trgm pack does not cover
 

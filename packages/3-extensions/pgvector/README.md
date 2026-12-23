@@ -313,10 +313,21 @@ What happens next depends on who created the index:
   ```
 
   That gives the same name, so nothing is rebuilt and `db update` plans nothing. With no migrations yet, run `contract emit` and `db sign`; otherwise plan and apply a migration.
-- **It was created by hand**, with a name that has no such hash. Write the expression form with the index's own operator class, type and options, and a `name:` of your choice. Prisma then expects the index under that name with a hash added. Rename the index to it, and nothing is rebuilt. With no migrations yet:
+- **It was created by hand**, with a name that has no such hash. Write the expression form with the index's own operator class, type and options, and a `name:` of your choice. Prisma then expects the index under that name with a hash added. Rename the index to it, and nothing is rebuilt.
+
+  **First check that the two definitions match.** Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_idx'`. Everything but the name and the quotes must be the same:
+
+  ```sql
+  -- printed by the plan or the dry run
+  CREATE INDEX "item_embedding_cosine_cfc363e6" ON "public"."item" USING "hnsw" ("embedding" vector_cosine_ops) WITH ("m" = '16');
+  -- indexdef in the database
+  CREATE INDEX item_embedding_idx ON public.item USING hnsw (embedding vector_cosine_ops) WITH (m='16')
+  ```
+
+  With no migrations yet:
 
   1. Run `contract emit`, then `db update --dry-run`. It lists the drop of the old index and the creation of the new one, with its name.
-  2. On each database, rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
+  2. Compare the definitions. Then, on each database, rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
 
      ```sql
      ALTER INDEX "item_embedding_idx" RENAME TO "<name from the dry run>";
@@ -326,9 +337,9 @@ What happens next depends on who created the index:
 
   `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
 
-  **With migrations**, run `migration plan`, rename the index on each database to the name the plan shows, and then run `db migrate`, which leaves the index as it is.
+  **With migrations**, run `migration plan` and compare the definitions. Then, on each database, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then the application and `db verify` work as before. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
 
-  Prisma does not compare the operator class, so check it against `indexdef` before you rename. **If you want another operator class or other options**, the index has to be built again. Create the new one under the printed name with `CREATE INDEX CONCURRENTLY`, which does not block writes, and drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. With `--db`, or in CI, it sets the `db` ref only if you add `--advance-ref db`. Building an HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`).
+  `db migrate` refuses an index whose type or options differ from the contract, with `MIGRATION.SCHEMA_VERIFY_FAILED`, and changes nothing. **If you want another operator class or other options**, the index has to be built again. Create the new one under the printed name with `CREATE INDEX CONCURRENTLY`, which does not block writes, and drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. With `--db`, or in CI, it sets the `db` ref only if you add `--advance-ref db`. Building an HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`).
 
 ## Prisma 7 projects
 
@@ -345,16 +356,18 @@ The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-o
 1. Add `@prisma/orm-extension-pgvector/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, here `src/prisma/contract.prisma`.
 2. Run `prisma contract infer --output src/prisma/contract.prisma`. It uses `db.connection` from the config, or `--db`. If the file already exists, a run that cannot ask needs `--confirm src/prisma/contract.prisma`. The command writes the column as `pgvector.Vector(1536)`, and the index with its name but without its operator class. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Do not run `db sign`: the migration in step 5 signs each database.
 3. Replace the index line with the expression form, as [Adopting an existing index](#adopting-an-existing-index) describes, and run `contract emit`.
-4. Run `migration plan --name typed-embedding`. Today it stops and asks to convert the vector column, although its type stays the same. Run it again with the `--delete` flag it prints. Despite its name, the flag keeps the column and its values, and `db migrate` skips the conversion, because the column already has the type. Check that the plan converts no other column.
+4. First check the policy of each database with `prisma migration status --db <url>`, under `data protection`. You need to know now whether one says `data-loss-forbidden`, because a migration must not change once a database has applied it.
 
-   If one of your databases forbids data loss, `db migrate` refuses this migration there with `MIGRATION.DATA_PROTECTION_FORBIDS`, although nothing would be lost. Do not loosen the policy. Before any database applies the migration, delete the `this.alterColumnType({ ... })` call for the vector column from its `migration.ts`, and run `node migration.ts` in its folder. The type is the same on both sides, so the migration needs no such step.
-5. On each database, production included, rename the index to the name the plan shows, then run `db migrate`:
+   Then run `migration plan --name typed-embedding`. Today it stops and asks to convert the vector column, although its type stays the same. Run it again with the `--delete` flag it prints. Despite its name, the flag keeps the column and its values, and `db migrate` skips the conversion, because the column already has the type. Check that the plan converts no other column.
+
+   If one of your databases says `data-loss-forbidden`, `db migrate` refuses this migration there with `MIGRATION.DATA_PROTECTION_FORBIDS`, although nothing would be lost. Do not loosen the policy. Before any database applies the migration, delete the `this.alterColumnType({ ... })` call for the vector column from its `migration.ts`, and run `node migration.ts` in its folder. The type is the same on both sides, so the migration needs no such step.
+5. Compare the definitions, as [Adopting an existing index](#adopting-an-existing-index) shows. Then, on each database, production included, rename the index to the name the plan shows, run `db migrate`, and run `db verify`:
 
    ```sql
    ALTER INDEX "item_embedding_idx" RENAME TO "<name from the plan>";
    ```
 
-   The migration then finds the index in place and does not build it. Without the rename, it builds a second index, which blocks writes to the table until it is done, and leaves the old one for you to drop. [Adopting an existing index](#adopting-an-existing-index) says what to do if you want another operator class or other options.
+   The migration then finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then the application and `db verify` work as before. Without the rename, it builds a second index, which blocks writes to the table until it is done, and leaves the old one for you to drop. The same section says what to do if you want another operator class or other options.
 
 If you signed the inferred contract too early, point `contract` back at `prisma7Schema(...)`, run `contract emit` and `db sign`, and continue from step 3 with `contract` at the new file.
 
