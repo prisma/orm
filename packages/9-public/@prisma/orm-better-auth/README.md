@@ -22,7 +22,7 @@ Install the adapter from the same release as your Prisma 8 packages, together wi
 
 The adapter is Generally Available, so its version has no level suffix, even when your database package is below GA. Write its line the way your other Prisma lines are written: with a caret beside `@prisma/orm-postgres`, which is GA, and with a tilde beside `@prisma/orm-sqlite`, which is not. With a tilde, an update cannot move the adapter to a release that your database package cannot follow.
 
-For release 8.0:
+For release 8.0, with pnpm (npm needs a setting first, see [With npm](#with-npm)):
 
 ```sh
 # beside @prisma/orm-postgres
@@ -35,7 +35,7 @@ For a later release, such as 8.3, write `8.3.0` in place of `8.0.1`.
 
 ### With npm
 
-npm refuses to install Better Auth 1.7 beside Prisma 8 and reports `ERESOLVE`, because `better-auth` accepts only versions 5, 6 and 7 of `prisma`. Before you install, add this to your `package.json`:
+npm refuses to install Better Auth 1.7 beside Prisma 8 and reports `ERESOLVE`, because `better-auth` accepts only versions 5, 6 and 7 of `prisma`. First add this to your `package.json`:
 
 ```json
 "overrides": {
@@ -45,7 +45,24 @@ npm refuses to install Better Auth 1.7 beside Prisma 8 and reports `ERESOLVE`, b
 }
 ```
 
-It makes npm use your project's own `prisma` version for Better Auth, so `prisma` must be in your `dependencies` or `devDependencies`. Bun and pnpm do not need it: Bun installs Better Auth without a warning, and pnpm warns but installs it, unless you turned on its `strictPeerDependencies` setting.
+It makes npm use your project's own `prisma` version for Better Auth, so `prisma` must be in the `dependencies` or `devDependencies` of the same file. In an npm workspace, put both in the root `package.json`, the only one whose `overrides` npm reads.
+
+Then install, here beside `@prisma/orm-postgres`:
+
+```sh
+npm install "@prisma/orm-better-auth@^8.0.1" "better-auth@~1.7.22"
+```
+
+### With pnpm or Bun
+
+Bun installs Better Auth without a setting. pnpm warns that `prisma` 8 is not a version `better-auth` accepts, and installs it. If you turned on pnpm's `strictPeerDependencies` setting, pnpm refuses instead, until you add this to `pnpm-workspace.yaml`:
+
+```yaml
+peerDependencyRules:
+  allowedVersions:
+    'better-auth>prisma': '8'
+    '@better-auth/prisma-adapter>prisma': '8'
+```
 
 ### Keep the versions together
 
@@ -187,7 +204,7 @@ Changes to prisma/contract.prisma: 2 fields added to User, model TwoFactor added
 🚀 Schema was overwritten successfully!
 ```
 
-Run `auth@1.7`, not `auth@latest`: the adapter works with Better Auth 1.7 only, and `latest` moves to 1.8 when that is released.
+`auth` is the package that holds Better Auth's command-line program. Run `auth@1.7`, not `auth@latest`: the adapter works with Better Auth 1.7 only, and `latest` can be a newer version.
 
 Better Auth asks before it writes the file, and `--yes` answers for you. Its question names the file by its full path. The new fields go after the last field of the model they belong to, before its `@@` lines, indented like that field. The new models go at the end of the file, indented like your other models, and inside `namespace <name> { ... }` when you set the adapter's `namespace` option. Every line you wrote stays as it was. When Better Auth asks for a foreign-key action the printed PSL cannot use, a `Note:` line after the first line says what is written instead. Then run `prisma contract emit` and `prisma db update`. After that, `auth generate` prints `Your schema is already up to date.` and `auth check` prints `Schema check passed against adapter "prisma-8".`, both with exit code 0.
 
