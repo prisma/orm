@@ -79,6 +79,7 @@ export async function createProject(connectionString: string) {
       if (folder === undefined) throw new Error(`no migration ${name} in ${folders.join(', ')}`);
       return `migrations/app/${folder}`;
     },
+    removeFolder: (folder: string) => rm(join(dir, folder), { recursive: true }),
     /** Runs `node migration.ts` in a migration's folder, which writes its `ops.json` and `migration.json` again. */
     async runMigrationFile(folder: string) {
       await writeFile(

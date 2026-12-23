@@ -310,12 +310,13 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
   }
 
   /** Renames the hand-made index to the name Prisma gives the declared one. */
-  async function renameOldIndex() {
+  async function renameOldIndex(from = 'Document_embedding_idx'): Promise<string> {
     const { indexes } = JSON.parse(await project.read('contract.json')).storage.namespaces.public
       .entries.table.Document;
     await withClient(database.connectionString, (client) =>
-      client.query(`ALTER INDEX "Document_embedding_idx" RENAME TO "${indexes[0].name}"`),
+      client.query(`ALTER INDEX "${from}" RENAME TO "${indexes[0].name}"`),
     );
+    return indexes[0].name;
   }
 
   async function dropOldIndexConcurrently() {
@@ -396,13 +397,14 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       expect(await project.run('db', 'verify')).toMatchObject({ exitCode: 0 });
     });
 
-    it('is refused by db migrate, with nothing changed, when the renamed index has other options than the contract', async () => {
+    it('is refused by db migrate when the renamed index has other options than the contract, and applies once the line is corrected and planned again', async () => {
+      const inferred = await inferSchema();
       await useExpressionIndex(
-        await inferSchema(),
+        inferred,
         expressionIndex.replace('type: "hnsw"', 'type: "hnsw", options: { m: "8" }'),
       );
       const plan = await planTypedEmbedding();
-      await renameOldIndex();
+      const refusedName = await renameOldIndex();
       const before = await databaseState();
 
       expect({ plan, migrate: await project.run('db', 'migrate') }).toEqual({
@@ -410,6 +412,14 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
         migrate: { exitCode: 2, output: expect.stringContaining('MIGRATION.SCHEMA_VERIFY_FAILED') },
       });
       expect(await databaseState()).toEqual(before);
+
+      await useExpressionIndex(inferred);
+      await project.removeFolder(await project.migrationFolder('typed_embedding'));
+      await planTypedEmbedding();
+      const correctedName = await renameOldIndex(refusedName);
+      await project.runOk('db', 'migrate');
+      await project.runOk('db', 'verify', '--strict');
+      expect(correctedName).not.toBe(refusedName);
     });
 
     it('is not reported by db verify --strict when the renamed index has another operator class than the contract', async () => {
@@ -562,6 +572,22 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     expect(await project.run('migration', 'plan', '--name', 'vector-index')).toEqual({
       exitCode: 2,
       output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
+    });
+  });
+
+  it('is reported by db verify between the rename and the migration when the signed contract records the old name', async () => {
+    const inferred = await inferSchema();
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+    await useExpressionIndex(inferred);
+    await project.runOk('migration', 'plan', '--name', 'vector-index');
+    await renameOldIndex();
+    await project.write('contract.prisma', inferred);
+    await project.runOk('contract', 'emit');
+
+    expect(await project.run('db', 'verify')).toEqual({
+      exitCode: 4,
+      output: expect.stringContaining('Document_embedding_idx'),
     });
   });
 
