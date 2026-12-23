@@ -131,6 +131,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'trgmWordSimilarity',
     ]),
   ],
+  ['pgcrypto', new Set()],
   [
     'pgvector',
     new Set([

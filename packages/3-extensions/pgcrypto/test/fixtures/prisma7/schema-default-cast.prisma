@@ -1,0 +1,14 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pgcrypto]
+}
+
+model Account {
+  id    Int    @id
+  token String @default(dbgenerated("encode(gen_random_bytes(16), 'hex'::text)"))
+}

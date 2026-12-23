@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent, fuzzystrmatch, ltree, hstore and cube, for Prisma 8",
+  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent, fuzzystrmatch, ltree, pgcrypto, hstore and cube, for Prisma 8",
   "keywords": [
     "prisma-orm-extension"
   ],
@@ -23,6 +23,7 @@
     "@internal/extension-fuzzystrmatch": "workspace:8.0.1",
     "@internal/extension-hstore": "workspace:8.0.1",
     "@internal/extension-ltree": "workspace:8.0.1",
+    "@internal/extension-pgcrypto": "workspace:8.0.1",
     "@internal/extension-pg_trgm": "workspace:8.0.1",
     "@internal/extension-unaccent": "workspace:8.0.1",
     "@prisma/orm-family-sql": "workspace:^8.0.1",
@@ -76,6 +77,10 @@
     "./pg_trgm/operation-types": "./dist/pg_trgm__operation-types.mjs",
     "./pg_trgm/pack": "./dist/pg_trgm__pack.mjs",
     "./pg_trgm/runtime": "./dist/pg_trgm__runtime.mjs",
+    "./pgcrypto/control": "./dist/pgcrypto__control.mjs",
+    "./pgcrypto/operation-types": "./dist/pgcrypto__operation-types.mjs",
+    "./pgcrypto/pack": "./dist/pgcrypto__pack.mjs",
+    "./pgcrypto/runtime": "./dist/pgcrypto__runtime.mjs",
     "./unaccent/control": "./dist/unaccent__control.mjs",
     "./unaccent/operation-types": "./dist/unaccent__operation-types.mjs",
     "./unaccent/pack": "./dist/unaccent__pack.mjs",

@@ -1216,6 +1216,12 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'fuzzystrmatch',
           subpaths: ['control', 'operation-types', 'pack', 'runtime'],
         },
+        {
+          dir: 'packages/3-extensions/pgcrypto',
+          name: '@internal/extension-pgcrypto',
+          entry: 'pgcrypto',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
       ],
     },
   ],
