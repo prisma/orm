@@ -2,7 +2,7 @@
 changes:
   - id: caught-statement-failure-rejects-transaction
     summary: |
-      On PostgreSQL and Supabase, `db.transaction(...)` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` when a statement sent on `tx` failed and the callback caught the error and returned. It used to resolve, although PostgreSQL had rolled the transaction back and saved nothing.
+      On PostgreSQL and Supabase, `db.transaction(...)` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` when PostgreSQL refused a statement sent on `tx` and the callback caught the error and returned. It used to resolve, although PostgreSQL had rolled the transaction back and saved nothing.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
@@ -34,7 +34,8 @@ await db.transaction(async (tx) => {
   try {
     await tx.transaction((inner) => inner.orm.public.Customer.create({ email }));
   } catch (error) {
-    const alreadyExists = error instanceof Error && 'sqlState' in error && error.sqlState === '23505';
+    // The constraint's name in the database: <table>_<column>_key unless the schema or a migration names it.
+    const alreadyExists = error instanceof Error && 'constraint' in error && error.constraint === 'customer_email_key';
     if (!alreadyExists) throw error;
   }
 });

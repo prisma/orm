@@ -1901,9 +1901,9 @@ A savepoint refuses work with this code once it has been committed or rolled bac
 
 Committing a transaction, or releasing the savepoint of a nested one, failed; the runtime attempts a cleanup rollback and destroys the connection if that also fails. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`.
 
-On PostgreSQL, `db.transaction()` also rejects with this code when a statement sent directly on `tx` failed and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
+On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
-In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue.
+In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
