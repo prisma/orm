@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\btransaction\s*\([\s\S]*?(?:\bcatch\b|\ballSettled\b)'
+        - '\btransaction\s*[(<]'
 ---
 
 ## `caught-statement-failure-rejects-transaction`
@@ -24,7 +24,7 @@ await db.transaction(async (tx) => {
 });
 ```
 
-When the second statement fails, PostgreSQL aborts the whole transaction. The call used to resolve, but the order was not saved either. It now rejects, so nothing that worked before stops working: code like this was already losing the writes.
+When the second statement fails, PostgreSQL aborts the whole transaction. The call used to resolve, but the order was not saved either. It now rejects. This also affects a callback that had nothing to lose, such as one that tries a single insert, catches the duplicate and returns `false`: it used to resolve with that value, and it needs the same change.
 
 If the transaction should go on without the failed statement, run that statement in a nested transaction and catch the error outside the nested call, for the failure you expect only:
 
@@ -39,5 +39,7 @@ await db.transaction(async (tx) => {
   }
 });
 ```
+
+Replace `Promise.allSettled(...)` over statements on `tx` with nested transactions that run one after another, each awaited before the next starts. While one is open, `tx` refuses other work with `RUNTIME.TRANSACTION_SUSPENDED`, and `allSettled` would hide that the work was not done.
 
 If the failure should undo everything, remove the `catch`, or throw the error again. An ORM write of several statements, such as a create with a nested relation, already runs in a savepoint of its own and needs no change.
