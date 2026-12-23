@@ -103,6 +103,12 @@ env:
       done
       ((${#a_ids[@]} < ${#b_ids[@]}))
     }
+  # The current latest of a package, empty when not set. The registry does not
+  # cache this address; what npm view reads can be five minutes old.
+  LATEST_OF: |
+    latest_of() {
+      curl -fsS --max-time 30 --retry 3 "https://registry.npmjs.org/-/package/${1/\//%2f}/dist-tags" | jq -r '.latest // empty'
+    }
 
 
 jobs:
@@ -396,7 +402,7 @@ jobs:
   #     docs/oss/supply-chain.md.
   #   - mark-latest: marks the GitHub Release as Latest, for a stable release.
   check:
-    name: Check the promotion
+    name: Check the promotion # promote-together in prisma/prisma-cli finds this job by this name
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote-version != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -513,6 +519,7 @@ jobs:
           set -euo pipefail
           export LC_ALL=C
           eval "$SEMVER_LT"
+          eval "$LATEST_OF"
           version_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           name_re='^@prisma/orm-[a-z0-9-]+$'
           release="$(jq -r '.version' <<<"$PLAN")"
@@ -535,7 +542,7 @@ jobs:
               echo "::error::$name@$version is not on the registry. Nothing moved."
               exit 1
             fi
-            if ! current="$(npm view "$name" dist-tags.latest 2>/dev/null)"; then
+            if ! current="$(latest_of "$name")"; then
               echo "::error::Reading the current latest of $name failed, so a move back cannot be ruled out. Nothing moved. Run the workflow again."
               exit 1
             fi
@@ -572,7 +579,7 @@ jobs:
 
           moved=()
           while read -r name version <&3; do
-            if [ "$(npm view "$name" dist-tags.latest)" = "$version" ]; then
+            if [ "$(latest_of "$name")" = "$version" ]; then
               echo "$name: latest is already $version"
               continue
             fi

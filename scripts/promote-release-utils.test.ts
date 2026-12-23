@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   compareVersions,
   formatPromotion,
@@ -11,6 +12,7 @@ import {
   releaseRootMismatch,
   releaseTagOf,
 } from './promote-release-utils.ts';
+import { readPublishedManifests } from './release-plan-workspace.ts';
 
 function state(
   versions: readonly string[],
@@ -280,5 +282,27 @@ describe('formatPromotion and promotionPlan', () => {
         { name: 'd', version: '8.0.1' },
       ],
     });
+  });
+
+  it('moves the toolchain last, whatever the other names are', () => {
+    const names = ['@prisma/orm-toolchain', '@prisma/orm-vite', '@prisma/orm-cache'];
+    const moves = names.map((name) => ({ name, version: '8.1.0', from: '8.0.1', back: false }));
+    const { packages } = promotionPlan('8.1.0', { moves, unchanged: [], leveled: [] });
+    assert.deepEqual(
+      packages.map(({ name }) => name),
+      ['@prisma/orm-cache', '@prisma/orm-vite', '@prisma/orm-toolchain'],
+    );
+  });
+
+  it('has the toolchain last among the packages this repository publishes', () => {
+    const root = fileURLToPath(new URL('..', import.meta.url));
+    const moves = [...readPublishedManifests(root).values()].map(({ name, version }) => ({
+      name,
+      version,
+      from: undefined,
+      back: false,
+    }));
+    const { packages } = promotionPlan('8.1.0', { moves, unchanged: [], leveled: [] });
+    assert.equal(packages.at(-1)?.name, '@prisma/orm-toolchain');
   });
 });

@@ -238,6 +238,23 @@ function isTranslationIrrelevant(repoRoot, prev, head, path) {
   return false;
 }
 
+const ANYTHING = String.raw`\[(?:\\s\\S|\\S\\s|\\d\\D|\\D\\d|\\w\\W|\\W\\w|\^)\][*+]`;
+const STARTS_WITH_ANYTHING = new RegExp(String.raw`^(?:\((?:\?:)?)*(\(\?[=!])?${ANYTHING}`);
+
+/** Why each pattern of a change's `detection` that looks through the whole file, from its first position on, can hang, and what to write. */
+function slowDetections({ id, detection }) {
+  return [detection?.matches, detection?.regex].flat().flatMap((pattern) => {
+    const start = typeof pattern === 'string' ? STARTS_WITH_ANYTHING.exec(pattern) : null;
+    if (start === null) return [];
+    const advice = start[1]
+      ? String.raw`Write (?<![\s\S]) in front, and [\s\S]* between the lookahead and what follows it, unless it is there. The pattern then looks for both anywhere in the file, in any order: check that it still finds the files it should`
+      : String.raw`Leave out the [\s\S]* at the start: the pattern finds the same files without it`;
+    return [
+      `in ${id}, the pattern ${pattern} looks through the whole file again from every position, so it can hang on a large file without a match. ${advice}`,
+    ];
+  });
+}
+
 function validateInstructions(repoRoot, head, files, path, violations) {
   const raw = readFile(repoRoot, head, path);
   const regular = /^100(?:644|755)$/.test(files.get(path) ?? '');
@@ -250,7 +267,10 @@ function validateInstructions(repoRoot, head, files, path, violations) {
     return;
   }
   for (const change of parsed.changes) {
-    if (change === null || typeof change !== 'object' || !Object.hasOwn(change, 'script')) continue;
+    if (change === null || typeof change !== 'object') continue;
+    for (const reason of slowDetections(change))
+      violations.push({ rule: 'slow-detection', path, reason });
+    if (!Object.hasOwn(change, 'script')) continue;
     const script = change.script;
     const invalid =
       typeof script !== 'string' ||

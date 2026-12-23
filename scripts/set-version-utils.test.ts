@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict';
-import { dirname } from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
-
-import { planWorkspaceThrough } from './release-plan-workspace.ts';
 import {
   followsRootVersion,
   type MutablePackageJson,
@@ -324,18 +320,15 @@ describe('rewriteManifestByPlan', () => {
 });
 
 describe('releaseVersionsFile', () => {
-  const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
-
-  it('records each published package at the version the plan gives it, an Early Access facade at its -ea.N version', () => {
-    const plan = planWorkspaceThrough(rootDir, '8.0.1');
-    const recorded: Record<string, string> = JSON.parse(releaseVersionsFile(plan));
-    assert.equal(recorded['@prisma/orm-mongo'], '8.0.1-ea.0');
-    assert.equal(recorded['@prisma/orm-postgres'], '8.0.1');
-    assert.equal(recorded['@prisma/orm-toolchain'], '8.0.1');
-    assert.deepEqual(
-      recorded,
-      Object.fromEntries(Object.entries(plan).map(([name, { version }]) => [name, version])),
-    );
+  it('records each published package at the version the plan gives it, an Early Access one at its -ea.N version', () => {
+    const plan = {
+      '@prisma/orm-mongo': { version: '8.1.0-ea.0', tag: 'latest', ranges: {} },
+      '@prisma/orm-postgres': { version: '8.1.0', tag: 'latest', ranges: {} },
+    };
+    assert.deepEqual(JSON.parse(releaseVersionsFile(plan)), {
+      '@prisma/orm-mongo': '8.1.0-ea.0',
+      '@prisma/orm-postgres': '8.1.0',
+    });
   });
 
   it('writes the packages in name order, one per line, ending in a newline', () => {
