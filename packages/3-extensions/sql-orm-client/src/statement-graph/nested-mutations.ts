@@ -19,6 +19,7 @@ import {
   columnOfContractField,
   getModelFields,
   hasContractCapability,
+  isFieldNullable,
   isToOneCardinality,
   type ResolvedRelation,
   relationTargetName,
@@ -835,11 +836,13 @@ export function rejectNullOnRequiredKey(
 ): void {
   const fields = getModelFields(contract, holder.namespaceId, holder.modelName);
   const required = keyFields.filter((field) => {
-    const column = Object.hasOwn(fields, field) ? fields[field] : undefined;
+    const mapped = Object.hasOwn(fields, field) ? fields[field] : undefined;
+    const column =
+      mapped &&
+      storageTableForContract(contract, mapped.namespaceId, mapped.table).columns[mapped.column];
     return (
       column !== undefined &&
-      storageTableForContract(contract, column.namespaceId, column.table).columns[column.column]
-        ?.nullable === false
+      !isFieldNullable(contract, holder.namespaceId, holder.modelName, field, column)
     );
   });
   if (required.length === 0) {

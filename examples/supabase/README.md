@@ -4,7 +4,7 @@ The canonical runnable Prisma 8 + Supabase app, and the walking skeleton the [`e
 
 ## What it demonstrates
 
-- **`external` contract** — the app composes `supabasePack` via `extensions`; the planner emits no DDL for `auth.*` / `storage.*`, and `db verify` confirms they exist in the database.
+- **A contract for tables Supabase owns** — the app composes `supabasePack` via `extensions`; the planner emits no DDL for `auth.*` / `storage.*`, and `db verify` warns where they differ from the extension's contract.
 - **Cross-contract FK with cascade** — `Profile.userId → supabase:auth.AuthUser.id` (`onDelete: Cascade`); deleting an `auth.users` row removes the profile.
 - **RLS through the framework authoring surface** — the `Profile` policies are declared in PSL (`policy_select` / `policy_update` + `@@rls` in [`src/contract.prisma`](src/contract.prisma)) and applied by `dbInit` — no hand-authored `CREATE POLICY`.
 - **Grants** — policies only filter rows, and Supabase no longer gives `anon`, `authenticated` and `service_role` access to new tables, so the tests grant it on `public.profile` after `dbInit`, in SQL. An app that deploys with `db migrate` puts the same statements in its migration.

@@ -680,6 +680,58 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     });
   });
 
+  test('unlinking is refused when a field of the key is required on a variant in the base table', async () => {
+    await run(async (db, runtime) => {
+      await runtime.query('insert into depots (city, code) values (5, 6)');
+      await runtime.query(
+        "insert into tasks (id, title, type, city, depot_code) values (7, 'Post office', 'errand', 5, 6)",
+      );
+      const errand = db.Errand.where({ id: 7 });
+      const refusal = {
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { reason: 'required-foreign-key', model: 'Errand', fields: ['city'] },
+      };
+      await expect(
+        errand.updateFirst({
+          title: 'Bank',
+          // @ts-expect-error city is required on Errand
+          depot: (d) => d.disconnect(),
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        db.Task.variant('errand')
+          .where({ id: 7 })
+          .updateFirst({
+            // @ts-expect-error city is required on Errand
+            depot: (d) => d.disconnect([{ city: 5, code: 6 }]),
+          }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        errand.updateFirst({
+          // @ts-expect-error city is required on Errand
+          depot: (d) => d.deleteFirst(),
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        db.Depot.where({ city: 5, code: 6 }).updateFirst({
+          // @ts-expect-error city is required on Errand
+          errands: (e) => e.disconnect(),
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        db.Depot.where({ city: 5, code: 6 }).updateFirst({
+          // @ts-expect-error city is required on Errand
+          errands: (e) => e.disconnect([{ id: 7 }]),
+        }),
+      ).rejects.toMatchObject(refusal);
+      expect(
+        await runtime.query(
+          "select id, title, city, depot_code as depot from tasks where type = 'errand'",
+        ),
+      ).toEqual([{ id: 7, title: 'Post office', city: 5, depot: 6 }]);
+    });
+  });
+
   test('update data that sets the key linking the variant to the parent is refused', async () => {
     await run(async (db, runtime) => {
       const before = await assignees(runtime);
