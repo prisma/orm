@@ -122,6 +122,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** the last contrib package.
 - **Depends on:** S9.
 - **Acceptance criteria:** as the spec lists for cube.
+- **Status:** Merged in #31586; ships in 8.1.
 
 ### W1 and W2 are on hold
 

@@ -1,0 +1,17 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension cube {}
+
+model Place {
+  id       Int        @id
+  position cube.Cube
+  area     cube.Cube?
+
+  @@index([position], type: "gist", name: "place_position")
+  @@map("place")
+}
