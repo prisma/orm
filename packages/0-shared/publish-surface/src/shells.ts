@@ -1160,6 +1160,19 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           subpaths: ['codec-types', 'column-types', 'control', 'pack', 'runtime'],
         },
         {
+          dir: 'packages/3-extensions/cube',
+          name: '@internal/extension-cube',
+          entry: 'cube',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
           dir: 'packages/3-extensions/hstore',
           name: '@internal/extension-hstore',
           entry: 'hstore',
