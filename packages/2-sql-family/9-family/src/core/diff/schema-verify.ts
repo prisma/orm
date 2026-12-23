@@ -133,7 +133,8 @@ export function classifySqlDiffIssue(
  * walk detected every relational extra (namespaces, entities, fields, and
  * their auxiliaries) only under `--strict`; the structural diff (roots, RLS
  * policies, roles) was never strict-gated — its extras that reach the
- * verdict fail in both modes. The target's diff leaves out a policy on a
+ * verdict fail in both modes, except on an `observed` subject, which
+ * {@link computeSqlDiffVerdict} handles. The target's diff leaves out a policy on a
  * table the contract does not declare, so only that table is reported.
  * Keyed on the issue's granularity, resolved via `granularityOf`.
  */
@@ -172,7 +173,9 @@ export interface SqlDiffVerdict {
 
 /**
  * Applies the two consumer filters to a diff issue list: strict gating
- * (relational `not-expected` findings drop in lenient mode) and
+ * (in lenient mode, relational `not-expected` findings drop, and so does every
+ * `not-expected` finding on an `observed` subject, such as an undeclared RLS
+ * policy) and
  * control-policy disposition (each surviving issue grades against its
  * subject table's effective policy; suppressed issues drop, `observed`
  * subjects warn). The verify verdict is `failures.length === 0`.
@@ -181,15 +184,15 @@ export function computeSqlDiffVerdict(input: SqlDiffVerdictInput): SqlDiffVerdic
   const failures: SchemaDiffIssue[] = [];
   const warnings: SchemaDiffIssue[] = [];
   for (const issue of input.issues) {
+    const tablePolicy = input.resolveControlPolicy(issue);
+    const policy = effectiveControlPolicy(tablePolicy, input.defaultControlPolicy);
     if (
       !input.strict &&
       issueOutcome(issue) === 'not-expected' &&
-      isStrictOnlyExtra(issue, input.granularityOf)
+      (policy === 'observed' || isStrictOnlyExtra(issue, input.granularityOf))
     ) {
       continue;
     }
-    const tablePolicy = input.resolveControlPolicy(issue);
-    const policy = effectiveControlPolicy(tablePolicy, input.defaultControlPolicy);
     const disposition: VerifierOutcome = dispositionForCategory(
       policy,
       classifySqlDiffIssue(issue, input.granularityOf),

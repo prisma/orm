@@ -3,7 +3,7 @@ export {
   requireHeadRef,
   spacesInApplyOrder,
 } from '../aggregate/aggregate';
-export { allStorageElementsExternal } from '../aggregate/all-external';
+export { allStorageElementsWithoutDdl } from '../aggregate/all-without-ddl';
 export { buildFabricatedMigrationEdge } from '../aggregate/fabricated-migration-edge';
 export { planMigration } from '../aggregate/planner';
 export type { PerSpacePlan, PlannerError, PlannerSuccess } from '../aggregate/planner-types';
