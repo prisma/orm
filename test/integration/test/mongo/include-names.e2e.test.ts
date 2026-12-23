@@ -38,7 +38,31 @@ const Video = model('Video', {
   fields: { ownerNote: field.scalar(type.String()).mongo({ field: 'owner' }) },
 });
 
-const contract = defineContract({ models: { User, Post, Video } });
+const Task = model('Task', {
+  collection: 'tasks',
+  fields: {
+    id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+    kind: field.scalar(type.String()),
+    ownerId: field.scalar(type.ObjectId()),
+    testerId: field.scalar(type.ObjectId()),
+  },
+  relations: {
+    owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }),
+    tester: rel.belongsTo(User, { from: 'testerId', to: User.ref('id') }),
+  },
+  discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+});
+
+const Bug = model('Bug', {
+  collection: 'tasks',
+  base: Task,
+  fields: {
+    owner: field.scalar(type.String()),
+    tester: field.scalar(type.String()).mongo({ field: 'tester_note' }),
+  },
+});
+
+const contract = defineContract({ models: { User, Post, Video, Task, Bug } });
 type Contract = typeof contract;
 const contractJson = new MongoContractSerializer().serializeContract(contract);
 
@@ -162,6 +186,55 @@ describe('include() of a relation whose name a stored field has', () => {
           ['First', 'Second'],
           ['Second', 'First'],
         ]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'returns the relation when a variant has a field of the same name, whatever stores the field',
+    () =>
+      withPosts(async ({ db, mongoDb }) => {
+        await mongoDb.collection('tasks').insertMany([
+          {
+            _id: new ObjectId(firstId),
+            kind: 'bug',
+            ownerId: new ObjectId(adaId),
+            testerId: new ObjectId(bobId),
+            owner: 'owner-1',
+            tester_note: 'tester-1',
+          },
+          {
+            _id: new ObjectId(secondId),
+            kind: 'bug',
+            ownerId: new ObjectId(missingId),
+            testerId: new ObjectId(missingId),
+            owner: 'owner-2',
+            tester_note: 'tester-2',
+          },
+        ]);
+        const task = { id: firstId, kind: 'bug', ownerId: adaId, testerId: bobId };
+        const orphan = { id: secondId, kind: 'bug', ownerId: missingId, testerId: missingId };
+        const ownerRows = [
+          { ...task, owner: ada, tester: 'tester-1' },
+          { ...orphan, owner: null, tester: 'tester-2' },
+        ];
+        const testerRows = [
+          { ...task, owner: 'owner-1', tester: bob },
+          { ...orphan, owner: 'owner-2', tester: null },
+        ];
+        const tasks = db.tasks.orderBy({ id: 1 });
+        const bugs = tasks.variant('bug');
+        expect({
+          ownerFromBase: await tasks.include('owner').all().toArray(),
+          ownerFromVariant: await bugs.include('owner').all().toArray(),
+          testerFromBase: await tasks.include('tester').all().toArray(),
+          testerFromVariant: await bugs.include('tester').all().toArray(),
+        }).toEqual({
+          ownerFromBase: ownerRows,
+          ownerFromVariant: ownerRows,
+          testerFromBase: testerRows,
+          testerFromVariant: testerRows,
+        });
       }),
     timeouts.spinUpMongoMemoryServer,
   );

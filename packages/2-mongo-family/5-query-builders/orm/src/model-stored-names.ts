@@ -130,7 +130,7 @@ interface IncludedRelation {
   rowsOf(related: unknown): unknown;
 }
 
-/** A document of a model as a row of its fields: each stored name under the name of the field that stores it, embedded models likewise, each include alias in `included` under its relation's name, and stored names no field stores left out. */
+/** A document of a model as a row of its fields: each stored name under the name of the field that stores it, embedded models likewise, each include alias in `included` under its relation's name, and stored names no field stores left out. A variant's field can have the name of a relation of its base; the included relation then takes its place. */
 export function rowOfStoredDocument(
   document: Record<string, unknown>,
   names: ModelStoredNames,
@@ -139,11 +139,6 @@ export function rowOfStoredDocument(
   const row: Record<string, unknown> = {};
   const relationOfEmbed = invert(names.embedStoredNames);
   for (const [storedName, value] of Object.entries(document)) {
-    const include = Object.hasOwn(included, storedName) ? included[storedName] : undefined;
-    if (include !== undefined) {
-      row[include.relationName] = include.rowsOf(value);
-      continue;
-    }
     const fieldName = Object.hasOwn(names.fieldNames, storedName)
       ? names.fieldNames[storedName]
       : undefined;
@@ -160,6 +155,9 @@ export function rowOfStoredDocument(
       embeddedStorage === undefined
         ? value
         : mapEach(value, (embedded) => rowOfStoredDocument(embedded, embeddedStorage));
+  }
+  for (const [alias, include] of Object.entries(included)) {
+    if (Object.hasOwn(document, alias)) row[include.relationName] = include.rowsOf(document[alias]);
   }
   return row;
 }

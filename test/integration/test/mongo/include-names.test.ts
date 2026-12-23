@@ -1,4 +1,7 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
+import mongoStatic from '@internal/mongo/static';
+import { createMongoCollection } from '@internal/mongo-orm';
 import type {
   MongoPipelineStage,
   MongoQueryExecutor,
@@ -11,27 +14,85 @@ import {
   MongoUnwindStage,
 } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
-import { createMongoCollection } from '../src/collection';
-import { collectionContext } from './collection-context';
-import type { Contract } from './fixtures/stored-names-contract';
-import storedNamesContractJson from './fixtures/stored-names-contract.json';
 
-function clashingContract(): Contract {
-  const json = structuredClone(storedNamesContractJson);
-  const { User, Post, Task, Bug } = json.domain.namespaces.unbound.models;
-  User.storage.fields.displayName.field = 'posts';
-  Post.storage.fields.authorId.field = 'author';
-  Bug.storage.fields.severity.field = 'owner';
-  Object.assign(Task.relations, {
-    owner: {
-      to: { model: 'User', namespace: 'unbound' },
-      cardinality: 'N:1',
-      nullable: true,
-      on: { localFields: ['title'], targetFields: ['id'] },
-    },
-  });
-  return json as unknown as Contract;
-}
+const objectId = () => field.scalar(type.ObjectId());
+const text = () => field.scalar(type.String());
+const id = () => objectId().mongo({ field: '_id' });
+
+const User = model('User', {
+  collection: 'users',
+  fields: { id: id(), displayName: text().mongo({ field: 'posts' }), email: text().optional() },
+  relations: { posts: rel.hasMany('Post', { from: 'id', to: 'authorId' }) },
+});
+
+const author = rel.belongsTo(User, { from: 'authorId', to: User.ref('id') });
+
+const Post = model('Post', {
+  collection: 'posts',
+  fields: { id: id(), authorId: objectId().mongo({ field: 'author' }), title: text() },
+  relations: { author },
+});
+
+const Comment = model('Comment', {
+  collection: 'comments',
+  fields: {
+    id: id(),
+    authorId: objectId().mongo({ field: 'author' }),
+    title: text().mongo({ field: 'author_2' }),
+  },
+  relations: { author },
+});
+
+const Reply = model('Reply', {
+  collection: 'replies',
+  fields: { id: id(), authorId: objectId().mongo({ field: 'author' }) },
+  relations: { author, author_2: author },
+});
+
+const Account = model('Account', {
+  collection: 'accounts',
+  storageRelations: { addresses: { field: 'orders' } },
+  fields: { id: id() },
+  relations: {
+    orders: rel.hasMany('Order', { from: 'id', to: 'accountId' }),
+    addresses: rel.hasMany('Address'),
+  },
+});
+
+const Address = model('Address', {
+  owner: Account,
+  fields: { street: text().mongo({ field: 'street_name' }) },
+});
+
+const Order = model('Order', {
+  collection: 'orders',
+  fields: { id: id(), accountId: objectId() },
+});
+
+const Task = model('Task', {
+  collection: 'tasks',
+  fields: {
+    id: id(),
+    kind: text().mongo({ field: '_kind' }),
+    title: text().mongo({ field: 'task_title' }),
+    ownerId: objectId(),
+  },
+  relations: { owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }) },
+  discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+});
+
+const Bug = model('Bug', {
+  collection: 'tasks',
+  base: Task,
+  fields: { severity: text().mongo({ field: 'owner' }), reporterId: objectId() },
+  relations: { task_title: rel.belongsTo(User, { from: 'reporterId', to: User.ref('id') }) },
+});
+
+const { context } = mongoStatic({
+  contract: defineContract({
+    models: { User, Post, Comment, Reply, Account, Address, Order, Task, Bug },
+  }),
+});
 
 function recordingExecutor(...documents: unknown[]) {
   const plans: MongoQueryPlan[] = [];
@@ -61,6 +122,22 @@ function authorLookup(as: string): MongoLookupStage {
 
 const storedUser = { _id: 'u1', posts: 'Ada', email: null };
 const userRow = { id: 'u1', displayName: 'Ada', email: null };
+const storedBug = {
+  _id: 't1',
+  _kind: 'bug',
+  task_title: 'Crash',
+  ownerId: 'u1',
+  owner: 'high',
+  reporterId: 'u1',
+};
+const bugRow = {
+  id: 't1',
+  kind: 'bug',
+  title: 'Crash',
+  ownerId: 'u1',
+  severity: 'high',
+  reporterId: 'u1',
+};
 
 describe('include() of a relation whose name a stored field has', () => {
   it('reads a to-one relation beside the field', async () => {
@@ -70,10 +147,7 @@ describe('include() of a relation whose name a stored field has', () => {
       title: 'Hi',
       author_2: storedUser,
     });
-    const rows = await createMongoCollection(
-      collectionContext(clashingContract(), executor),
-      'Post',
-    )
+    const rows = await createMongoCollection({ context, runtime: executor }, 'Post')
       .include('author')
       .orderBy({ authorId: 1 })
       .all()
@@ -98,10 +172,7 @@ describe('include() of a relation whose name a stored field has', () => {
       ...storedUser,
       posts_2: [{ _id: 'p1', author: 'u1', title: 'Hi' }],
     });
-    const rows = await createMongoCollection(
-      collectionContext(clashingContract(), executor),
-      'User',
-    )
+    const rows = await createMongoCollection({ context, runtime: executor }, 'User')
       .include('posts')
       .all()
       .toArray();
@@ -121,7 +192,7 @@ describe('include() of a relation whose name a stored field has', () => {
     const without = recordingExecutor();
     const withField = recordingExecutor();
     const posts = (executor: MongoQueryExecutor) =>
-      createMongoCollection(collectionContext(clashingContract(), executor), 'Post');
+      createMongoCollection({ context, runtime: executor }, 'Post');
     await posts(without.executor).select('title').include('author').all().toArray();
     await posts(withField.executor).select('title', 'authorId').include('author').all().toArray();
 
@@ -132,11 +203,8 @@ describe('include() of a relation whose name a stored field has', () => {
   });
 
   it('passes over a suffixed name another stored field has', async () => {
-    const contract = clashingContract();
-    const { Post } = contract.domain.namespaces.unbound.models;
-    Object.assign(Post.storage.fields.title, { field: 'author_2' });
     const { executor, pipeline } = recordingExecutor();
-    await createMongoCollection(collectionContext(contract, executor), 'Post')
+    await createMongoCollection({ context, runtime: executor }, 'Comment')
       .include('author')
       .all()
       .toArray();
@@ -145,13 +213,10 @@ describe('include() of a relation whose name a stored field has', () => {
   });
 
   it('passes over a suffixed name another include has', async () => {
-    const contract = clashingContract();
-    const { relations } = contract.domain.namespaces.unbound.models.Post;
-    Object.assign(relations, { author_2: relations.author });
     const { executor, pipeline } = recordingExecutor();
-    await createMongoCollection(collectionContext(contract, executor), 'Post')
+    await createMongoCollection({ context, runtime: executor }, 'Reply')
       .include('author')
-      .include('author_2' as never)
+      .include('author_2')
       .all()
       .toArray();
 
@@ -162,55 +227,34 @@ describe('include() of a relation whose name a stored field has', () => {
   });
 
   it('reads the relation beside an embed relation stored under its name', async () => {
-    const contract = clashingContract();
-    const { User } = contract.domain.namespaces.unbound.models;
-    Object.assign(User.storage.fields.displayName, { field: 'display_name' });
-    Object.assign(User.storage.relations.addresses, { field: 'posts' });
     const { executor } = recordingExecutor({
-      _id: 'u1',
-      display_name: 'Ada',
-      posts: [{ street_name: 'Main St', city: 'London' }],
-      posts_2: [{ _id: 'p1', author: 'u1', title: 'Hi' }],
+      _id: 'a1',
+      orders: [{ street_name: 'Main St' }],
+      orders_2: [{ _id: 'o1', accountId: 'a1' }],
     });
-    const rows = await createMongoCollection(collectionContext(contract, executor), 'User')
-      .include('posts')
+    const rows = await createMongoCollection({ context, runtime: executor }, 'Account')
+      .include('orders')
       .all()
       .toArray();
 
     expect(rows).toEqual([
-      {
-        id: 'u1',
-        displayName: 'Ada',
-        addresses: [{ street: 'Main St', city: 'London' }],
-        posts: [{ id: 'p1', authorId: 'u1', title: 'Hi' }],
-      },
+      { id: 'a1', addresses: [{ street: 'Main St' }], orders: [{ id: 'o1', accountId: 'a1' }] },
     ]);
   });
 
   it("reads a variant model's own relation beside a field it inherits", async () => {
-    const contract = clashingContract();
-    const { Task, Bug } = contract.domain.namespaces.unbound.models;
-    Object.assign(Bug.relations, { task_title: Object.values(Task.relations)[0] });
-    const { executor } = recordingExecutor({
-      _id: 't1',
-      _kind: 'bug',
-      task_title: 'u1',
-      owner: 'high',
-      task_title_2: storedUser,
-    });
-    const rows = await createMongoCollection(collectionContext(contract, executor), 'Bug')
-      .include('task_title' as never)
+    const { executor } = recordingExecutor({ ...storedBug, task_title_2: storedUser });
+    const rows = await createMongoCollection({ context, runtime: executor }, 'Bug')
+      .include('task_title')
       .all()
       .toArray();
 
-    expect(rows).toEqual([
-      { id: 't1', kind: 'bug', title: 'u1', severity: 'high', task_title: userRow },
-    ]);
+    expect(rows).toEqual([{ ...bugRow, task_title: userRow }]);
   });
 
   it('uses one name for a relation included twice', async () => {
     const { executor, pipeline } = recordingExecutor();
-    await createMongoCollection(collectionContext(clashingContract(), executor), 'Post')
+    await createMongoCollection({ context, runtime: executor }, 'Post')
       .include('author')
       .include('author')
       .all()
@@ -223,23 +267,12 @@ describe('include() of a relation whose name a stored field has', () => {
   });
 
   it("reads the relation beside a variant's field, from the base and from the variant", async () => {
-    const storedBug = {
-      _id: 't1',
-      _kind: 'bug',
-      task_title: 'u1',
-      owner: 'high',
-      owner_2: storedUser,
-    };
-    const { executor } = recordingExecutor(storedBug);
-    const tasks = createMongoCollection(
-      collectionContext(clashingContract(), executor),
-      'Task',
-    ).include('owner' as never);
-    const bugRow = { id: 't1', kind: 'bug', title: 'u1', severity: 'high', owner: userRow };
+    const { executor } = recordingExecutor({ ...storedBug, owner_2: storedUser });
+    const tasks = createMongoCollection({ context, runtime: executor }, 'Task').include('owner');
 
     expect([await tasks.all().toArray(), await tasks.variant('bug').all().toArray()]).toEqual([
-      [bugRow],
-      [bugRow],
+      [{ ...bugRow, owner: userRow }],
+      [{ ...bugRow, owner: userRow }],
     ]);
   });
 });
