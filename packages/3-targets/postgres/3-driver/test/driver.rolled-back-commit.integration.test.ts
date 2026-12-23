@@ -88,7 +88,7 @@ describe.each([
 
   it('explains what happened and what to do', async () => {
     await expect(inTransaction((tx) => fail(tx, divideByZero, '22012'))).rejects.toThrow(
-      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction().',
+      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction() and catch its error outside that call.',
     );
   });
 
@@ -107,8 +107,30 @@ describe.each([
 
   it('skips a failure from before the transaction', async () => {
     await fail(connection, missingTable, '42P01');
-    const run = inTransaction((tx) => fail(tx, divideByZero, '22012'));
-    await expect(run).rejects.toMatchObject(rolledBackBecauseOf('22012'));
+    const tx = await connection.beginTransaction();
+    await fail(tx, divideByZero, '22012');
+    await expect(tx.commit()).rejects.toMatchObject(rolledBackBecauseOf('22012'));
+  });
+
+  it('names a failure with a connection SQLSTATE that left the session open', async () => {
+    const run = inTransaction(async (tx) => {
+      await fail(
+        tx,
+        "DO $$ BEGIN RAISE EXCEPTION 'remote down' USING ERRCODE = '08006'; END $$",
+        '08006',
+      );
+      await fail(tx, 'NOT SQL', '42601');
+    });
+    await expect(run).rejects.toMatchObject(rolledBackBecauseOf('08006'));
+  });
+
+  it('names the failure of a savepoint statement', async () => {
+    const run = inTransaction(async (tx) => {
+      const savepoint = await tx.savepoint('sp_1');
+      await savepoint.commit();
+      await expect(savepoint.rollback()).rejects.toMatchObject({ sqlState: '3B001' });
+    });
+    await expect(run).rejects.toMatchObject(rolledBackBecauseOf('3B001'));
   });
 
   it('skips a failure that a savepoint rollback recovered from', async () => {

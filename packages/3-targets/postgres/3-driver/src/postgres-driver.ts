@@ -178,14 +178,17 @@ const clientQueryLocks = new WeakMap<object, AsyncMutex>();
 
 const clientStreams = new WeakMap<ClientBase, Set<() => Promise<void>>>();
 
-const abortingErrors = new WeakMap<ClientBase, SqlQueryError>();
+type AbortingError = SqlQueryError | SqlConnectionError;
+
+const abortingErrors = new WeakMap<ClientBase, AbortingError>();
 
 const IN_FAILED_SQL_TRANSACTION = '25P02';
 
 function normalizeStatementError(client: ClientBase, error: unknown): Error {
   const normalized = normalizePgClientError(client, error);
   if (
-    SqlQueryError.is(normalized) &&
+    (SqlQueryError.is(normalized) || SqlConnectionError.is(normalized)) &&
+    normalized.sqlState !== undefined &&
     normalized.sqlState !== IN_FAILED_SQL_TRANSACTION &&
     !abortingErrors.has(client)
   ) {
@@ -1261,11 +1264,11 @@ function rethrowStatementError(client: PoolClient | Client): (error: unknown) =>
   };
 }
 
-function transactionRolledBackError(cause: SqlQueryError | undefined): DriverRuntimeError {
+function transactionRolledBackError(cause: AbortingError | undefined): DriverRuntimeError {
   return Object.assign(
     driverError(
       'DRIVER.TRANSACTION_ROLLED_BACK',
-      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction().',
+      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction() and catch its error outside that call.',
     ),
     ifDefined('cause', cause),
   );
