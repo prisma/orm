@@ -8,7 +8,7 @@ Prisma 8 packs for the PostgreSQL contrib modules that PostgreSQL marks trusted,
 pnpm add @prisma/orm-postgres-contrib
 ```
 
-Every trusted contrib module gets its pack here, as one group of entrypoints named after the module. Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
+Every trusted contrib module that adds types or functions gets its pack here, as one group of entrypoints named after the module; `btree_gin` and `btree_gist` add only index support and [need no pack](#btree_gin-and-btree_gist). Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
 
 ## Modules
 
@@ -19,7 +19,8 @@ Every trusted contrib module gets its pack here, as one group of entrypoints nam
 | `unaccent` | `/unaccent/control`, `/unaccent/runtime`, `/unaccent/pack`, `/unaccent/operation-types` | `unaccent` on every text field, which removes accents, for search without regard to accents with `ilike` |
 | `fuzzystrmatch` | `/fuzzystrmatch/control`, `/fuzzystrmatch/runtime`, `/fuzzystrmatch/pack`, `/fuzzystrmatch/operation-types` | Fuzzy matching on every text field: the Levenshtein distance (`fuzzyLevenshtein`), and Soundex, Metaphone and Double Metaphone codes (`fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`) |
 | `ltree` | `/ltree/control`, `/ltree/runtime`, `/ltree/pack`, `/ltree/column-types`, `/ltree/codec-types`, `/ltree/operation-types` | Paths in a tree, such as `Top.Science.Astronomy`: the `ltree.Ltree` PSL type, the `ltree()` column type and the `pg/ltree@1` codec (a `string`); `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree` and `lca`; and a GiST index |
-| `cube` | `/cube/control`, `/cube/runtime`, `/cube/pack`, `/cube/column-types`, `/cube/codec-types`, `/cube/operation-types` | Points and boxes in several dimensions: the `cube.Cube` PSL type, the `cube()` column type and the `pg/cube@1` codec (a `number[]` or `{ from, to }`); `cubeDistance`, `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLl` and `cubeUr`; and a GiST index |
+| `hstore` | `/hstore/control`, `/hstore/runtime`, `/hstore/pack`, `/hstore/column-types`, `/hstore/codec-types`, `/hstore/operation-types` | A set of keys and text values in one column: the `hstore.Hstore` PSL type, the `hstore()` column type and the `pg/hstore@1` codec (a `Record<string, string \| null>`); `hstoreGet`, `hstoreHasKey`, `hstoreHasAllKeys`, `hstoreHasAnyKeys`, `hstoreContains`, `hstoreContainedIn`, `hstoreKeys`, `hstoreValues` and `hstoreToJsonb`; and GIN and GiST indexes |
+| `cube` | `/cube/control`, `/cube/runtime`, `/cube/pack`, `/cube/column-types`, `/cube/codec-types`, `/cube/operation-types` | Points and boxes in several dimensions: the `cube.Cube` PSL type, the `cube()` column type and the `pg/cube@1` codec (a `number[]` or `{ from, to }`); `cubeDistance`, `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLlCoord` and `cubeUrCoord`; and a GiST index |
 
 There is no pack for `intarray`: once it is installed, a plain GIN index on an integer array column no longer serves `@>` and `&&`, and the ORM's types cannot take its operations. Use PostgreSQL's built-in array operators, such as `@>` and `&&` through raw SQL, with a plain GIN index.
 
@@ -910,7 +911,7 @@ A GiST index with ltree's default operator class serves `isAncestorOf`, `isDesce
 
 A Prisma 7 schema writes the column as `Unsupported("ltree")` and lists the extension (`extensions = [ltree]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its GiST index, but gives the model no field for the column, so queries cannot use it.
 
-To use the column, move the contract to Prisma 8's own schema. Add the pack to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+To use the column, move the contract to Prisma 8's own schema. Add `@prisma/orm-postgres-contrib/ltree/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
 
 ```prisma
 path ltree.Ltree
@@ -926,6 +927,289 @@ Without the pack, `contract infer` fails and names each ltree column. It reads o
 - **The `?` operators that match one of several patterns, `||` concatenation (except as under "Moving a branch"), `index`, `text2ltree` and `ltree2text`.** Use raw SQL.
 - **`like`, `ilike`, `min` and `max`.** A path is not text: use `matchesLquery`. PostgreSQL has no `min` or `max` for ltree: order by the path and take the first row.
 - **Operations on `ltree[]` lists.** The operations apply to a single path.
+- **The GiST operator class's `siglen` parameter.**
+
+## Using hstore
+
+`hstore` stores a set of keys and text values in one column, which a GIN or GiST index makes fast to search. The pack adds the `hstore.Hstore` type (a `Record<string, string | null>`) and query operations on hstore fields. See also [hstore in the PostgreSQL documentation](https://www.postgresql.org/docs/current/hstore.html).
+
+Install the package and add the module to the config and the client first: see [Setting up a module](#setting-up-a-module).
+
+### hstore or Jsonb
+
+Most new schemas use `Jsonb`, which nests and keeps numbers, booleans and arrays as what they are. An hstore is flat, and every value is a string or `null`. Use `hstore` for a column that is already `hstore`, or for a flat set of strings where you want that enforced by the database.
+
+### Declare the extension
+
+Your contract declares the extension:
+
+```prisma
+extension hstore {}
+```
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create it before the first table that uses it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
+
+Without the declaration, or when the extension's schema is not on the search path, `db init`, `db update` or `db migrate` fails at the first table with an hstore column, with PostgreSQL's `type "hstore" does not exist`, and the apply rolls back.
+
+A model with two hstore columns, one with a GIN and one with a GiST index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension hstore {}
+
+model Product {
+  id         Int            @id
+  name       String
+  attributes hstore.Hstore
+  overrides  hstore.Hstore?
+
+  @@index([attributes], type: "gin", name: "product_attributes")
+  @@index([overrides], type: "gist", name: "product_overrides")
+  @@map("product")
+}
+```
+
+In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `hstore()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/hstore@1" is registered`, and the operations are not typed. An index with `type:` also requires `options`; `{}` means none:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import { hstore } from '@prisma/orm-postgres-contrib/hstore/column-types';
+import hstorePack from '@prisma/orm-postgres-contrib/hstore/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { hstore: hstorePack },
+    entities: [extension('hstore')],
+  },
+  ({ field, model, type }) => ({
+    models: {
+      Product: model('Product', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          name: field.column(type.String()),
+          attributes: field.column(hstore()),
+          overrides: field.column(hstore()).optional(),
+        },
+      }).sql(({ cols, constraints }) => ({
+        table: 'product',
+        indexes: [
+          constraints.index([cols.attributes], {
+            name: 'product_attributes',
+            type: 'gin',
+            options: {},
+          }),
+          constraints.index([cols.overrides], {
+            name: 'product_overrides',
+            type: 'gist',
+            options: {},
+          }),
+        ],
+      })),
+    },
+  }),
+);
+```
+
+### The hstore type
+
+An hstore field is a `Record<string, string | null>`:
+
+```typescript
+await db.orm.public.Product.create({
+  id: 1,
+  name: 'shirt',
+  attributes: { colour: 'red', size: 'XL' },
+});
+```
+
+Keys and values may hold any text, including the empty string. A `null` value is not the text `'NULL'`. A number or a nested object is refused when the query runs. PostgreSQL stores the keys in its own order, so do not rely on the order you wrote them in.
+
+A field has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull`. Two values are equal when they have the same keys and values, in any order. There is no `lt`, `like`, `min`, `max` or ordering by the field: order by one value, with `hstoreGet`.
+
+In PSL, write a default as a JSON document:
+
+```prisma
+empty   hstore.Hstore   @default(json`{}`)
+```
+
+A required hstore column that you add to a table with rows gives those rows an empty hstore. It has no keys, so `hstoreHasKey` is false for it, while `hstoreContainedIn` matches it whatever you pass.
+
+A column declared as ``Raw(sql`hstore`)`` can switch to `hstore.Hstore` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Record<string, string | null>`.
+
+### Operations
+
+Every operation applies to hstore fields. An hstore argument is an object or another hstore field. A key is a string.
+
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `hstoreGet(key)` | `field -> key` | the value of `key`; `null` when the field has no such key, its value is `null`, or the field is `null` |
+| `hstoreHasKey(key)` | `field ? key` | whether the field has the key, also with a `null` value |
+| `hstoreHasAllKeys(keys)` | `field ?& keys` | whether the field has every key; true for an empty list |
+| `hstoreHasAnyKeys(keys)` | `field ?\| keys` | whether the field has at least one of the keys; false for an empty list |
+| `hstoreContains(other)` | `field @> other` | whether every pair of `other` is in the field; true when `other` is empty |
+| `hstoreContainedIn(other)` | `field <@ other` | whether every pair of the field is in `other` |
+| `hstoreKeys()` | `akeys(field)` | the keys, as a `string[]` |
+| `hstoreValues()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `hstoreKeys()` |
+| `hstoreToJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
+
+Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored. In types, the result of `hstoreGet` can always be `null`, and the others can when the field or the argument can.
+
+In the ORM, each operation is a method of an hstore field and is also in `fns`, in `where` and `orderBy`:
+
+```typescript
+const red = await db.orm.public.Product.where((p) => p.attributes.hstoreGet('colour').eq('red')).all();
+const byColour = await db.orm.public.Product.orderBy((p) =>
+  p.attributes.hstoreGet('colour').asc(),
+).all();
+const sized = await db.orm.public.Product.where((p) => p.attributes.hstoreHasKey('size')).all();
+const both = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
+).all();
+const either = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAnyKeys(['size', 'material']),
+).all();
+const large = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreContains({ size: 'XL' }),
+).all();
+const plain = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreContainedIn({ colour: 'blue', size: 'S' }),
+).all();
+const onlyColour = await db.orm.public.Product.where((p, { fns }) =>
+  fns.eq(fns.hstoreKeys(p.attributes), ['colour']),
+).all();
+const allBlue = await db.orm.public.Product.where((p, { fns }) =>
+  fns.eq(fns.hstoreValues(p.attributes), ['blue']),
+).all();
+const exact = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreToJsonb().eq({ colour: 'blue' }),
+).all();
+```
+
+`fns.eq` compares lists in order, and PostgreSQL stores the keys in its own order, so compare `hstoreKeys` or `hstoreValues` this way only for one key. To match an exact set of several keys, require them all and count the keys:
+
+```typescript
+const exactly = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
+)
+  .where((p, { fns }) => fns.raw`cardinality(akeys(${p.attributes})) = ${2}`.returns('pg/bool@1'))
+  .all();
+```
+
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
+
+Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
+
+```typescript
+const heavy = await db.orm.public.Product.where((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+).all();
+```
+
+To order by the number, cast in `orderBy`:
+
+```typescript
+const byWeight = await db.orm.public.Product.orderBy((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::numeric`.returns('pg/numeric@1').asc(),
+).all();
+```
+
+In ascending order, a row with no `weight`, or with a `null` field, sorts last.
+
+The ORM's `select` takes field names only, so read a value such as `hstoreGet` in the SQL query builder. There the operations are in `fns`:
+
+```typescript
+const plan = db.sql.public.product
+  .select('id')
+  .select((f, fns) => ({
+    colour: fns.hstoreGet(f.attributes, 'colour'),
+    keys: fns.hstoreKeys(f.attributes),
+    values: fns.hstoreValues(f.attributes),
+    json: fns.hstoreToJsonb(f.attributes),
+  }))
+  .where((f, fns) => fns.hstoreContains(f.attributes, { colour: 'red' }))
+  .orderBy('id')
+  .build();
+const rows = await db.query(plan).toArray();
+```
+
+### Changing one key
+
+Writing `attributes` in an update replaces the whole hstore. To set or remove one key without reading the row first, use raw SQL in `updateAll`:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`${p.attributes} || hstore(${'size'}, ${'M'})`.returns('pg/hstore@1'),
+}));
+```
+
+`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To set a key to `null`, write `NULL` in the SQL, because `${null}` is refused:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`${p.attributes} || hstore(${'size'}, NULL)`.returns('pg/hstore@1'),
+}));
+```
+
+To remove a key:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`delete(${p.attributes}, ${'size'}::text)`.returns('pg/hstore@1'),
+}));
+```
+
+### Indexes
+
+A GIN or a GiST index with hstore's default operator class can serve `hstoreContains`, `hstoreHasKey`, `hstoreHasAllKeys` and `hstoreHasAnyKeys`. It does not serve `hstoreGet(key).eq(value)`: write that as `hstoreContains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
+
+```prisma
+@@index([attributes], type: "gin", name: "product_attributes")
+```
+
+The migration creates `CREATE INDEX product_attributes_<hash> ON product USING gin (attributes)`. The name you give gains a hash suffix, which changes when the index changes. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+
+### Prisma 7 projects
+
+A Prisma 7 schema writes the column as `Unsupported("hstore")` and lists the extension (`extensions = [hstore]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its index, but gives the model no field for the column, so queries cannot use it.
+
+To use the column, move the contract to Prisma 8's own schema. Add `@prisma/orm-postgres-contrib/hstore/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+
+```prisma
+attributes hstore.Hstore
+
+@@index([attributes], map: "Product_attributes_idx", type: "gin")
+```
+
+Without the pack, `contract infer` fails and names each hstore column. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Keep `map:` to adopt the index as it is: the next plan is empty. Or replace it with `name:` (`name: "product_attributes"`), and the next plan renames the index to that name with a hash suffix, without rebuilding it.
+
+### What the hstore pack does not cover
+
+- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `skeys`, `slice` and subscripting. Use raw SQL. For example, every distinct key in use, with the table's database name:
+
+  ```typescript
+  const keys = await db
+    .query(
+      db.raw.sql`SELECT DISTINCT skeys(attributes) AS key FROM product ORDER BY key`
+        .returnsRow({ key: 'pg/text@1' })
+        .build(),
+    )
+    .toArray();
+  ```
+
+- **Operations on `hstore[]` lists.** The operations apply to a single hstore.
+- **Enums of hstore values.** Use a text enum.
 - **The GiST operator class's `siglen` parameter.**
 
 ## Using cube
@@ -1036,8 +1320,8 @@ Every operation applies to cube fields. An `other` argument is a cube value or a
 | `cubeContainedIn(other)` | `field <@ other` | whether `other` contains the field |
 | `cubeOverlaps(other)` | `field && other` | whether the two share any point |
 | `cubeDim()` | `cube_dim(field)` | the number of dimensions |
-| `cubeLl(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
-| `cubeUr(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
+| `cubeLlCoord(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
+| `cubeUrCoord(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
 
 An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. The result's type includes `null` only when the field or an argument can be null.
 
@@ -1067,7 +1351,7 @@ const plan = db.sql.public.place
   .select((f, fns) => ({
     distance: fns.cubeDistance(f.position, [1, 1]),
     dimensions: fns.cubeDim(f.position),
-    x: fns.cubeLl(f.position, 1),
+    x: fns.cubeLlCoord(f.position, 1),
   }))
   .where((f, fns) => fns.eq(f.id, 3))
   .build();
@@ -1097,3 +1381,44 @@ Without the pack, `contract infer` fails and names each cube column. It reads on
 - **The taxicab and Chebyshev distances (`<#>`, `<=>`), ordering by one coordinate (`~>`), `->`, `cube_union`, `cube_inter`, `cube_enlarge`, `cube_subset`, `cube_is_point`, `cube_size` and building a cube from columns (`cube(...)`).** Use raw SQL.
 - **Operations on `cube[]` lists.** The operations apply to a single cube.
 - **`seg`, the line-segment type.** It is a separate module.
+
+## btree_gin and btree_gist
+
+These two modules let a GIN or a GiST index cover ordinary columns, such as integers, text and timestamps, so that one index can serve a filter on such a column and on a column that needs GIN or GiST. They add no type and no function, so there is no pack: nothing to import, and nothing to add to the config or the client.
+
+Declare the module in your contract, and name both columns in an index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension btree_gin {}
+
+model Document {
+  id       Int      @id
+  tenantId Int
+  tags     String[]
+
+  @@index([tenantId, tags], type: "gin", name: "document_tenant")
+  @@map("document")
+}
+```
+
+This index serves a filter on both columns. A list field has no method for `@>`, so write that part with `fns.raw`:
+
+```typescript
+const documents = await db.orm.public.Document.where((d) => d.tenantId.eq(1))
+  .where((d, { fns }) => fns.raw`${d.tags} @> ARRAY[${'a'}]`.returns('pg/bool@1'))
+  .all();
+```
+
+For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. With an `hstore` column named `attributes`, the index serves `d.attributes.hstoreContains({ colour: 'red' })` beside the filter on `tenantId`. PostgreSQL has no default GiST operator class for a list column.
+
+With `btree_gin`, a GIN index can also pair an ordinary column with an `hstore` column: `@@index([name, attributes], type: "gin")`.
+
+Without the declaration, creating the index fails with `data type integer has no default operator class for access method "gin"`, or `"gist"`, and the apply rolls back. On Azure Database for PostgreSQL, add the module to the server parameter `azure.extensions` first, and see [Setting up a module](#setting-up-a-module) for the schema to put it in.
+

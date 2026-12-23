@@ -4,6 +4,7 @@ import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres
 import citext from '@prisma/orm-postgres-contrib/citext/pack';
 import cube from '@prisma/orm-postgres-contrib/cube/pack';
 import fuzzystrmatch from '@prisma/orm-postgres-contrib/fuzzystrmatch/pack';
+import hstore from '@prisma/orm-postgres-contrib/hstore/pack';
 import ltree from '@prisma/orm-postgres-contrib/ltree/pack';
 import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/pack';
 import unaccent from '@prisma/orm-postgres-contrib/unaccent/pack';
@@ -20,6 +21,7 @@ export const contract = defineContract(
       fuzzystrmatch,
       ltree,
       cube,
+      hstore,
     },
   },
   ({ field, model, type }) => ({
@@ -32,6 +34,7 @@ export const contract = defineContract(
           embedding: field.column(type.pgvector.Vector(3)),
           path: field.column(type.ltree.Ltree()),
           point: field.column(type.cube.Cube()),
+          attributes: field.column(type.hstore.Hstore()),
           place: field.column(type.postgis.Geometry(4326)),
         },
       }).sql({ table: 'item' }),
