@@ -300,22 +300,22 @@ For `lists`, pgvector suggests the number of rows divided by 1000, up to a milli
 @@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
 ```
 
-That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`.
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`.
 
 Change the line before you run `db sign` on the inferred contract, whoever created the index. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and for `hnsw` that migration fails on a new database.
 
 What happens next depends on who created the index:
 
-- **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
+- **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and keep the original expression, type and options, because the hash covers them:
 
   ```prisma
   @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
   ```
 
-  That gives the same name, so nothing is rebuilt and `db update` plans nothing. With no migrations yet, run `contract emit` and `db sign`; otherwise plan and apply a migration.
+  That gives the same name, so nothing is rebuilt. Run `contract emit`, then `db update --dry-run`, which plans nothing. If it lists a drop and a creation, the line differs from the index: correct it. If you cannot find the original expression, keep your line and treat the index as one created by hand, as below: compare the definitions, then rename the index to the name the dry run prints. With no migrations yet, sign the development database, the one `prisma.config.ts` names, with `db sign`. That sets the `db` ref, which `migration plan` starts from and which follows the development database only. Sign every other database with `db sign --db <url> --no-advance-ref`. Otherwise plan and apply a migration. If you choose another `name:`, the dry run plans only a rename. With no migrations, rename the index yourself on each database first, `ALTER INDEX "public"."item_embedding_cosine_cfc363e6" RENAME TO "<name from the dry run>"`, because `db sign` refuses until the new name exists.
 - **It was created by hand**, with a name that has no such hash. Write the expression form with the index's own operator class, type and options, and a `name:` of your choice. Prisma then expects the index under that name with a hash added. Rename the index to it, and nothing is rebuilt.
 
-  **First check that the two definitions match.** Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_idx'`. Everything but the name and the quotes must be the same:
+  **First check that the two definitions match.** Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'item_embedding_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name and the quotes must be the same:
 
   ```sql
   -- printed by the plan or the dry run
@@ -330,10 +330,10 @@ What happens next depends on who created the index:
   2. Compare the definitions, then rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
 
      ```sql
-     ALTER INDEX "item_embedding_idx" RENAME TO "<name from the dry run>";
+     ALTER INDEX "public"."item_embedding_idx" RENAME TO "<name from the dry run>";
      ```
 
-  3. Run `db update --dry-run` again. It now plans nothing. Then run `db sign`, which changes no tables and sets the `db` ref, so the baseline that `migration plan` writes afterwards has the expression form.
+  3. Run `db update --dry-run` again. It now plans nothing. Then sign this database, which changes no tables: the development database, the one `prisma.config.ts` names, with `db sign`, and every other one with `db sign --db <url> --no-advance-ref`. Only the first sets the `db` ref, which follows the development database. The baseline that `migration plan` writes afterwards starts from it and has the expression form.
 
   `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
 
@@ -364,7 +364,7 @@ The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-o
 5. On each database, production included, compare the definitions, as [Adopting an existing index](#adopting-an-existing-index) shows. Then rename the index to the name the plan shows, run `db migrate`, and run `db verify`:
 
    ```sql
-   ALTER INDEX "item_embedding_idx" RENAME TO "<name from the plan>";
+   ALTER INDEX "public"."item_embedding_idx" RENAME TO "<name from the plan>";
    ```
 
    The migration then finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then `db verify` still passes, because the Prisma 7 contract does not record the index. Without the rename, it builds a second index, which blocks writes to the table until it is done, and leaves the old one for you to drop. The same section says what to do if you want another operator class or other options.

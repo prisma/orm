@@ -232,7 +232,7 @@ pnpm dlx prisma@latest orm init --yes --target postgres --authoring psl
 # scaffold lands at src/prisma/; you'll overwrite the starter schema below
 ```
 
-Then add the pack of each extension whose types the database uses, before you infer. `SELECT extname FROM pg_extension` lists the installed extensions. For `vector` or `postgis`, install `@prisma/orm-extension-pgvector` or `@prisma/orm-extension-postgis`; for a contrib module such as `ltree` or `hstore`, install `@prisma/orm-postgres-contrib`. Add the pack's `/control` entry to `extensions` in `prisma.config.ts` ([`contract.md`](contract.md)). Without it, `contract infer` fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`, names the columns, and writes no schema. It also fails, with the PostGIS pack in place, on a column of one geometry type such as `geometry(Point,4326)`: follow "A column of one geometry type" in `node_modules/@prisma/orm-extension-postgis/README.md` first.
+Then add the pack of each extension whose types the database uses, before you infer. `SELECT extname FROM pg_extension` lists the installed extensions. For `vector` or `postgis`, install `@prisma/orm-extension-pgvector` or `@prisma/orm-extension-postgis`; for a contrib module such as `ltree` or `hstore`, install `@prisma/orm-postgres-contrib`. Add the pack's `/control` entry to `extensions` in `prisma.config.ts` ([`contract.md`](contract.md)). Without it, `contract infer` fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`, names the columns, and writes no schema. It also fails, with the PostGIS pack in place, on a column of one geometry type such as `geometry(Point,4326)`: follow "A column of one geometry type" in `node_modules/@prisma/orm-extension-postgis/README.md` first. If you took its route through a scratch copy, you already have the schema: skip the `contract infer` command below, which would fail again on the real database, and go on with the review.
 
 Then, with `DATABASE_URL` set in `.env`:
 
@@ -247,16 +247,16 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Tables Prisma 8 couldn't categorise (e.g. legacy linking tables you could express as relations).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
-- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. First write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
+- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes WHERE schemaname = '<schema>' AND indexname = '<name>'`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. First write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
 
   On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare it, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
 
   **No migrations yet**, and `prisma migration status --db <url>` does not show the change policy `migrate` alone. Do these steps for each existing database, naming it with `--db <url>`, because each can have another index name:
   1. Run `prisma db update --dry-run`. If it plans nothing, sign this database as below. Otherwise it lists the drop of the old index and the creation of one with a new name, and `db sign` refuses until that name exists.
-  2. Compare the `CREATE INDEX` statement the dry run prints with `indexdef`. Everything but the name and the quotes must be the same. Then, with the user's agreement, rename the index: `ALTER INDEX "<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt.
+  2. Compare the `CREATE INDEX` statement the dry run prints with `indexdef`. Everything but the name and the quotes must be the same. Then, with the user's agreement, rename the index: `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt. Always name the schema: another schema can have an index of the same name, and without a schema PostgreSQL renames the first one on the search path.
   3. Run the dry run again, check that it plans nothing, and sign this database as below. Do not let `db update` make the change on production or a large table: it builds the index again and blocks writes to the table meanwhile.
 
-  **With migrations, or with that policy.** Do not sign: a database with the change policy `migrate` alone refuses it with `MIGRATION.CHANGE_POLICY_FORBIDS`, and any other would be left at a contract outside its migrations, which the next `db migrate` refuses. Plan a migration. On each database, compare the `CREATE INDEX` statement the plan prints with `indexdef`, rename the index to the name the plan shows before the deploy that applies the migration, run `prisma db migrate`, then `prisma db verify`.
+  **With migrations, or with that policy.** Do not sign: a database with the change policy `migrate` alone refuses it with `MIGRATION.CHANGE_POLICY_FORBIDS`, and any other would be left at a contract outside its migrations, which the next `db migrate` refuses. Plan a migration. On each database, compare the `CREATE INDEX` statement the plan prints with `indexdef`, rename the index, with its schema as above, to the name the plan shows before the deploy that applies the migration, run `prisma db migrate`, then `prisma db verify`.
 
   Details: "Adopting an existing index" in `node_modules/@prisma/orm-extension-pgvector/README.md`, and "Adopting an existing trigram index" in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 
@@ -264,7 +264,8 @@ Then re-emit and sign:
 
 ```bash
 pnpm prisma contract emit
-pnpm prisma db sign     # writes the contract signature and sets the db ref
+pnpm prisma db sign     # the development database: writes the contract signature and sets the db ref
+pnpm prisma db sign --db <url> --no-advance-ref   # each other existing database, production included
 pnpm prisma db verify   # exit 0 immediately after a pull; exit 4 with findings if the DB drifts later
 ```
 
@@ -335,7 +336,7 @@ This skill is intentionally body-only; `prisma orm init --help`, `contract infer
 - [ ] **First-touch orientation:** read `prisma.config.ts`, the contract source, `db.ts`, and `.env` before proposing anything — didn't assume what the scaffold tool / teammate left in place.
 - [ ] **Greenfield path:** ran `prisma orm init` from the project directory — no positional project-name argument.
 - [ ] **All paths (application projects):** the project ended up in the canonical `src/prisma/contract.{prisma,ts}` + `src/prisma/db.ts` + `migrations/app/` layout (what `init` scaffolds by default). An extension or aggregate-root package keeps its own `src/contract.{prisma,ts}` + `migrations/<timestamp>_<slug>/` layout — do not relocate it.
-- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then ran `contract emit`. With no migrations, ran `db sign` on each existing database; with migrations, planned one and ran `db migrate` instead. (By default `db sign` also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
+- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then ran `contract emit`. With no migrations, ran `db sign` on the development database and `db sign --db <url> --no-advance-ref` on each other one; with migrations, planned one and ran `db migrate` instead. (By default `db sign` also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
 - [ ] Set `DATABASE_URL` in `.env` and confirmed the value is reachable.
 - [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield with no migrations, `db migrate` with them — `db sign` by default sets the `db` ref too, with or without `--db`).
 - [ ] Did NOT hand-edit `contract.json` or `contract.d.ts`.

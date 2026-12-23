@@ -314,7 +314,7 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     const { indexes } = JSON.parse(await project.read('contract.json')).storage.namespaces.public
       .entries.table.Document;
     await withClient(database.connectionString, (client) =>
-      client.query(`ALTER INDEX "${from}" RENAME TO "${indexes[0].name}"`),
+      client.query(`ALTER INDEX "public"."${from}" RENAME TO "${indexes[0].name}"`),
     );
     return indexes[0].name;
   }
@@ -573,6 +573,48 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       exitCode: 2,
       output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
     });
+  });
+
+  it('leaves the db ref when it is signed with --no-advance-ref, and sets it with a plain db sign', async () => {
+    const ref = () => project.read('migrations/app/refs/db.json');
+    await useExpressionIndex(await inferSchema());
+    await renameOldIndex();
+    const before = await ref();
+    await project.runOk('db', 'sign', '--db', database.connectionString, '--no-advance-ref');
+    const afterOther = await ref();
+    await project.runOk('db', 'sign');
+
+    expect(afterOther).toBe(before);
+    expect(await ref()).not.toBe(before);
+  });
+
+  it('is told apart from an index of the same name in another schema by naming the schema', async () => {
+    await useExpressionIndex(await inferSchema());
+    const [declared] = JSON.parse(await project.read('contract.json')).storage.namespaces.public
+      .entries.table.Document.indexes;
+    const lookup = `SELECT schemaname, indexdef FROM pg_indexes WHERE indexname = 'Document_embedding_idx'`;
+    const seen = await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE SCHEMA archive');
+      await client.query('CREATE TABLE archive."Document" (embedding vector(3))');
+      await client.query(
+        'CREATE INDEX "Document_embedding_idx" ON archive."Document" USING hnsw (embedding vector_l2_ops)',
+      );
+      await client.query('SET search_path = archive, public');
+      const anywhere = await client.query(lookup);
+      const inPublic = await client.query(`${lookup} AND schemaname = 'public'`);
+      await client.query(
+        `ALTER INDEX "public"."Document_embedding_idx" RENAME TO "${declared.name}"`,
+      );
+      const left = await client.query(lookup);
+      return { anywhere: anywhere.rows.length, inPublic: inPublic.rows, left: left.rows };
+    });
+
+    expect(seen).toEqual({
+      anywhere: 2,
+      inPublic: [{ schemaname: 'public', indexdef: handMadeIndex }],
+      left: [{ schemaname: 'archive', indexdef: expect.stringContaining('vector_l2_ops') }],
+    });
+    expect(await plannedByUpdate()).toEqual([]);
   });
 
   it('is reported by db verify between the rename and the migration when the signed contract records the old name', async () => {
