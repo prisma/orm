@@ -10,7 +10,7 @@ The pack adds no type and no index. It adds query operations.
 
 ## Responsibilities
 
-- **Operations**: seven query operations. Five take a text field, one takes a `Bytes` field, and two take no field and are only in `fns`.
+- **Operations**: seven query operations. Four take a text field, one takes a `Bytes` field, and two take no field and are only in `fns`.
 - **Extension**: the package declares no PostgreSQL extension. Your contract declares `pgcrypto`.
 - **No type, no codec, no index and no capability.**
 
@@ -142,7 +142,8 @@ So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in 
 `pgcryptoCrypt`, `pgcryptoDigest`, `pgcryptoHmac` and `pgcryptoPgpSymEncrypt` are also methods of every text field (`String`, `varchar`, `char`, `citext` and any other field whose codec has the `textual` trait), and `pgcryptoPgpSymDecrypt` is a method of every `Bytes` field. A method takes the field as the first argument. So `a.passwordHash.pgcryptoCrypt(x)` hashes the stored hash with `x` as the salt, which is not a password check: use `fns.pgcryptoCrypt(password, a.passwordHash)`.
 
 - An argument that is `undefined` throws before the query runs.
-- A `Uint8Array` result has `eq` and the other equality methods, and no ordering or `like`.
+- A result is `null` when an argument is, and its type says so: `pgcryptoPgpSymDecrypt` of an optional field is `string | null`, and of a required one `string`. No operation returns null otherwise. `pgcryptoGenRandomBytes` is never null.
+- A `Uint8Array` result of a field method has `eq` and the other equality methods, and no ordering or `like`. Compare a result from `fns` with `fns.eq`.
 - A value PostgreSQL refuses fails the whole query: an unknown algorithm, a salt that is empty, an empty passphrase (`Illegal argument to function`), a wrong passphrase or a damaged message (`Wrong key or corrupt data`).
 
 In the ORM client, the operations are in `where`, `orderBy` and the values of `update`. To select a computed value, such as a decrypted text, use the SQL query builder.

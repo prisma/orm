@@ -90,6 +90,26 @@ describe('pgcrypto operation types', () => {
       .where((a) => a.secret.pgcryptoPgpSymDecrypt('phrase').eq(null));
   });
 
+  test('a method of a field has a result that is nullable when the field or an argument can be, and only then', () => {
+    accounts.where((a) => {
+      expectTypeOf(a.email.pgcryptoCrypt('salt').returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(a.email.pgcryptoCrypt(a.email).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(a.email.pgcryptoCrypt(a.note).returnType.nullable).toEqualTypeOf<true>();
+      expectTypeOf(a.note.pgcryptoCrypt('salt').returnType.nullable).toEqualTypeOf<true>();
+      expectTypeOf(a.email.pgcryptoDigest('sha256').returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(
+        a.email.pgcryptoHmac('key', 'sha256').returnType.nullable,
+      ).toEqualTypeOf<false>();
+      expectTypeOf(
+        a.email.pgcryptoPgpSymEncrypt('phrase').returnType.nullable,
+      ).toEqualTypeOf<false>();
+      expectTypeOf(
+        a.secret.pgcryptoPgpSymDecrypt('phrase').returnType.nullable,
+      ).toEqualTypeOf<true>();
+      return a.id.eq(1);
+    });
+  });
+
   test('the ORM offers the operations as methods of text fields and of Bytes fields, and in fns', () => {
     accounts
       .where((a) => a.email.pgcryptoDigest('sha256').eq(new Uint8Array()))
