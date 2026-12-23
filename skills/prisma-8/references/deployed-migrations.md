@@ -1,11 +1,12 @@
 # Prisma 8 — Deployed Migrations
 
-> **A deploy compares contracts, not files. Change a deployed migration only in ways that leave every database that ran it where it is.**
+> **A deploy migrates while the previous version still serves people, and it compares contracts, not files. Keep every migration safe for the running version, and change a deployed one only in ways that leave every database that ran it where it is.**
 
-This reference covers what to do once a migration has reached a deployed database: a deploy that refuses because someone changed the database by hand, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
+This reference covers databases that are already deployed: a schema change in an app people are using, a deploy that refuses because someone changed the database by hand, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
 
 ## When to Use
 
+- Renaming, removing, replacing or retyping a field or model, or making a field required, in an app people are using.
 - `db migrate` on a deployed database fails with `MIGRATION.PRECHECK_FAILED` because a column or index the migration creates is already there in another form, or with `MIGRATION.SCHEMA_VERIFY_FAILED` because a table it creates was already there.
 - Someone changed a deployed database by hand, or another tool did, and the next deploy refuses.
 - A column, table or stored value that a migration on `main` created has to be different.
@@ -87,7 +88,7 @@ Use it when a column, table or stored value that a migration on `main` created h
 3. To give existing rows new values, add a data transform to the new migration (`references/migrations.md` § *Data changes go in a data transform*).
    - On SQLite the `dataTransform` takes no `invariantId`. With a contract change, write it without one and skip `migration ref invariant add` below, but still do step 4: the transform runs because the deploy's route goes through the new migration. A change to rows only, at an unchanged contract, cannot be deployed this way on SQLite: tell the user.
    - MySQL has no `dataTransform`: tell the user. With a contract change, if they choose a `rawSql` step instead, record that choice beside the step; it runs because the deploy's route goes through the new migration. A change to rows only, at an unchanged contract, cannot be deployed on MySQL either: such a migration runs only when it provides an invariant the ref requires, and nothing on MySQL carries an `invariantId`.
-   - On Postgres and MongoDB, give the transform an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had. On Postgres, with `db` built at the top of `migration.ts` as `const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) });` (`references/migrations.md` § *Workflow — Fill a placeholder* shows the imports):
+   - On Postgres and MongoDB, give the transform an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had. On Postgres, with `db` built as `references/migrations.md` § *Workflow — Fill a placeholder* shows:
 
      ```ts
      this.dataTransform(this.endContract, 'backfill-user-plan', {
@@ -103,12 +104,48 @@ Use it when a column, table or stored value that a migration on `main` created h
 6. Bring your development database along with `prisma db migrate`. If it refuses, because `db update` moved it to a contract no migration ends at, use `prisma db update`.
 7. Make the change on a new branch from `main`, commit, and open a pull request.
 
+## Workflow — Change the schema of an app people are using
+
+A deploy runs its migrations while the previous version of the app still serves people. So each migration has to work for the version that is running and for the one that ships with it. Take this route yourself and tell the user how many deploys it needs; don't ask them to choose between fewer deploys and errors.
+
+- **Safe in one deploy:** a new table, a new optional field, a new field with `@default`. A required field with only `@onCreate` is not: the client fills it, and the running version's client doesn't know it.
+- **A new name for a model or field:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. The database doesn't change, so there is nothing to migrate.
+- **Removing a field, changing its type or making it required:** several deploys. An app names every field of its contract in its SQL, so it fails once a column is gone even if its code never mentions the field.
+
+To replace a field, or change its type, add a new field beside it. Each deploy starts when the one before has replaced every instance of the old version. For `Order.address` becoming `Order.shippingAddress`:
+
+| Deploy | Migration | App code |
+| --- | --- | --- |
+| 1 | Adds `shippingAddress` as optional | Writes both, reads `address` |
+| 2 | Fills `shippingAddress`, makes it required if it should be, and makes `address` optional | Writes both, reads `shippingAddress` |
+| 3 | None. Take `address` out of the contract, plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
+| 4 | Point the ref at the migration from deploy 3 | No change |
+
+- **To keep the old field's name**, as after a type change, rename the new field after deploy 4 as above, with `@map`. Before the drop, `migration plan` refuses it.
+- **Deploy 2 fills every row where the two differ, not only the empty ones.** While deploy 1 rolled out, the old version could still change `address` in a row whose `shippingAddress` was already written. `address` is right in all of them, because every version so far wrote it.
+
+  On Postgres, that is the query below. When both fields may be empty, `check` must not find the rows where both are, or the migration fails.
+
+  ```ts
+  this.dataTransform(this.endContract, 'fill-order-shipping-address', {
+    check: () => db.public.Order.select('id').where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))).limit(1),
+    run: () => db.public.Order.update((f) => ({ shippingAddress: f.address })).where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))),
+  }),
+  ```
+
+- **Between deploys 3 and 4** the app logs `CONTRACT.SIGNATURE_MISMATCH` once per client, because its contract is ahead of the database. That is expected: don't `db sign`. The unused column does no harm, so deploy 4 can wait for the next change. Plan that change with `--from` the migration that drops the column, not from the ref, which would plan the drop again.
+- **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
+- **A deploy that goes to the emitted contract instead of a ref** would run the drop in deploy 3. There, keep `address` in the contract until deploy 4, and in deploy 3 give every query that reads or returns an `Order` a `.select(...)` without it. Two calls read every column anyway, so leave them out: `.distinct(...)` on `Order`, and connecting or creating an `Order` through another model's relation callback (set the foreign key instead).
+- **Nobody uses the app yet:** one deploy is enough. Copying values still takes two migrations, one that fills and a later one that drops.
+
 ## Common Pitfalls
 
 1. **Editing a migration on `main` to change its result.** A database that passed it never gets the edit. Add a new migration.
 2. **Deciding from `migration log` alone.** A database that `db sign` or `db update` moved has passed migrations its ledger does not name. Go by the contract `migration status` shows.
 3. **Getting a refused deploy through with `db sign`.** It records the migration as run, and its data transforms never run.
 4. **Treating staging like production.** A database whose change policy includes `reconcile` does not keep its history; `db update` brings it to the new graph.
+
+5. **Changing a live schema in one deploy.** A plan that renames, drops or requires a column applies cleanly and still breaks the version that is running. Nothing in the plan's output warns about that.
 
 ## What Prisma 8 doesn't do yet
 
@@ -119,6 +156,7 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 ## Checklist
 
+- [ ] For a schema change in an app people are using: each migration works for the version that is running, and each deploy waits for the one before.
 - [ ] Read the change policy and the contract of each database the deploy reaches, or treated every migration on `main` as passed and said so.
 - [ ] For a refused deploy: kept the migration's end contract, made no change by hand on the refused database, did not `db sign` it, rehearsed on a scratch database, and branched from `main`.
 - [ ] For a change to a deployed migration: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.
