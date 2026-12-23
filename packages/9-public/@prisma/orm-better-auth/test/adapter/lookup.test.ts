@@ -73,7 +73,7 @@ describe.each(targets)('model lookup on %s', (target) => {
       plugins: [{ id: 'extra', schema: { extra: { fields: { value: { type: 'string' } } } } }],
     });
     await expect(adapter.findOne({ model: 'extra', where: [] })).rejects.toThrow(
-      'Model "extra" is not in your Prisma contract. Run `npx auth@latest generate` to see what to add.',
+      'Model "extra" is not in your Prisma contract. Run `npx auth@1.7 generate` to see what to add.',
     );
   });
 
