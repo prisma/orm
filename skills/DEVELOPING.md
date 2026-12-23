@@ -93,6 +93,8 @@ The pilot rewrite of [`skills/prisma-8/references/migration-review.md`](./prisma
 
 After the rewrite, the same ground is covered by one *Key Concepts* block that names the moving parts (**origin** = live contract signature, **destination** = ref or contract head, **migration graph** = path between them) and three short workflow sections that say *"the navigation is X → Y; ask the system about it with `migration status --to <name> --db $URL`."* Diamond convergence collapsed from five steps to one paragraph: *"it's the normal `edit → plan → migrate` loop applied to the post-merge state; port any data-transform logic from the abandoned `migration.ts` over."* The skill is 175 lines instead of 266, and an agent reading it can resolve situations the original five-step procedure didn't anticipate.
 
+The file later gained *Workflow — bring `main` into your branch*, a numbered workflow labelled as the one-safe-path case: there the order of the steps decides whether the deploy plans from the right contract and keeps every data change. The concept sections around it are still the template; that workflow is the carve-out above applied, not a return to the five-step procedure. `references/deployed-migrations.md` labels its two workflows the same way.
+
 Read the diff if you want a before/after; read the rewrite itself if you want the template for new workflow sections.
 
 ### Show façade-only imports in user-authored code
