@@ -150,7 +150,7 @@ In delivery order, highest demand first.
 | ltree | `ltree`, plus `lquery` and `ltxtquery` as argument types | `isAncestorOf` (`@>`), `isDescendantOf` (`<@`), `matchesLquery` (`~`), `matchesLtxtquery` (`@`), `nlevel`, `subpath`, `subltree`, `lca` | GiST with the default operator class |
 | pgcrypto | none | `pgcryptoDigest`, `pgcryptoHmac`, `pgcryptoCrypt`, `pgcryptoGenSalt`, `pgcryptoPgpSymEncrypt`, `pgcryptoPgpSymDecrypt`, `pgcryptoGenRandomBytes`; whether they can be used in `create` and `update` values, not only in queries, is checked in its slice, and the README says which | none |
 | hstore | `hstore`, as `Record<string, string \| null>` | `hstoreGet` (`->`), `hstoreHasKey` (`?`), `hstoreHasAllKeys` (`?&`), `hstoreHasAnyKeys` (`?\|`), `hstoreContains` (`@>`), `hstoreContainedIn` (`<@`), `hstoreKeys`, `hstoreValues`, `hstoreToJsonb` | GIN and GiST with the default operator classes |
-| cube | `cube` | `cubeDistance` (`<->`), `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLl`, `cubeUr` | GiST with the default operator class |
+| cube | `cube` | `cubeDistance` (`<->`), `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLlCoord`, `cubeUrCoord` | GiST with the default operator class |
 
 **btree_gin and btree_gist get no package.** They add operator classes that let GIN and GiST index ordinary columns, and no type or function. The Postgres target's `gin` and `gist` index types already accept any column (`packages/3-targets/postgres/1-target/src/core/index-types.ts`), so an application declares the extension and writes `@@index([tenantId, tags], type: "gin")`. The project adds a docs section and an integration test for each.
 
