@@ -249,10 +249,10 @@ CREATE INDEX "post_title_trgm_c034797f" ON "public"."post" USING "gin" ("title" 
 CREATE INDEX post_title_idx ON public.post USING gin (title gin_trgm_ops)
 ```
 
-With no migrations yet:
+With no migrations yet, first run `contract emit`. Then do these steps for each existing database, naming it with `--db <url>`:
 
-1. Run `contract emit`, then `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
-2. On each database, compare the definitions, then run `ALTER INDEX "post_title_idx" RENAME TO "<name from the dry run>"`.
+1. Run `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
+2. Compare the definitions, then run `ALTER INDEX "post_title_idx" RENAME TO "<name from the dry run>"`.
 3. Run `db update --dry-run` again. It now plans nothing. Then run `db sign`.
 
 `db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.

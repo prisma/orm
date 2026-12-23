@@ -324,10 +324,10 @@ What happens next depends on who created the index:
   CREATE INDEX item_embedding_idx ON public.item USING hnsw (embedding vector_cosine_ops) WITH (m='16')
   ```
 
-  With no migrations yet:
+  With no migrations yet, first run `contract emit`. Then do these steps for each existing database, naming it with `--db <url>`:
 
-  1. Run `contract emit`, then `db update --dry-run`. It lists the drop of the old index and the creation of the new one, with its name.
-  2. On each database, compare the definitions, then rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
+  1. Run `db update --dry-run`. It lists the drop of the old index and the creation of the new one, with its name.
+  2. Compare the definitions, then rename the index, with the name the dry run printed. This takes a moment, whatever the size of the table:
 
      ```sql
      ALTER INDEX "item_embedding_idx" RENAME TO "<name from the dry run>";
