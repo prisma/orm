@@ -100,17 +100,19 @@ describe('a Prisma 7 column default that calls pgcrypto', {
     if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
     const contract = loaded.value as SqlContract;
     const database = await createDevDatabase();
-    const control = await controlClient(database.connectionString);
-    return {
-      contract,
-      control,
-      connectionString: database.connectionString,
-      init: await control.dbInit(contract),
-      async close() {
-        await control.close();
-        await database.close();
-      },
+    let control: Awaited<ReturnType<typeof controlClient>> | undefined;
+    const close = async () => {
+      await control?.close();
+      await database.close();
     };
+    try {
+      control = await controlClient(database.connectionString);
+      const init = await control.dbInit(contract);
+      return { contract, control, connectionString: database.connectionString, init, close };
+    } catch (error) {
+      await close();
+      throw error;
+    }
   }
 
   it('is created by db init after the extension, written as PostgreSQL reads it back', async () => {

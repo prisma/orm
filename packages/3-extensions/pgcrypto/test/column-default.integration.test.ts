@@ -52,17 +52,19 @@ async function load(name: string) {
 async function initNewDatabase(schema: string) {
   const contract = await load(schema);
   const database = await createDevDatabase();
-  const control = await controlClient(database.connectionString);
-  return {
-    contract,
-    control,
-    connectionString: database.connectionString,
-    init: await control.dbInit(contract),
-    async close() {
-      await control.close();
-      await database.close();
-    },
+  let control: Awaited<ReturnType<typeof controlClient>> | undefined;
+  const close = async () => {
+    await control?.close();
+    await database.close();
   };
+  try {
+    control = await controlClient(database.connectionString);
+    const init = await control.dbInit(contract);
+    return { contract, control, connectionString: database.connectionString, init, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 describe('a column default in a Prisma 8 schema that calls pgcrypto', {

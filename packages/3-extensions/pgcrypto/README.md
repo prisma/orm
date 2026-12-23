@@ -246,7 +246,7 @@ Leave out rows with an empty password: an empty text there usually means no pass
 
 ### Choosing an algorithm for `gen_salt`
 
-Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password, so refuse a longer one in your application.
+Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password, so refuse a longer one where a password is set. Do not refuse it at login: a longer password that is already hashed, for example by the update above, still logs in.
 
 The count of `'bf'` goes from 4 to 31 and is 6 when you leave it out. Each step up roughly doubles the time of a hash, on your database server, for every password you store or check. Time it there and pick a count: pgcrypto's documentation calls more than 100 hashes a second probably too fast, and fewer than 4 a second too slow to use. The `12` in the examples is a starting point.
 
