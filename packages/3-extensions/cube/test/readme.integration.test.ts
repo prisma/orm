@@ -108,10 +108,16 @@ describe('the cube README', {
       .select('id')
       .where((f, fns) => fns.ne(f.area, null))
       .build();
+    const ormWithoutNull = db.orm.public.Place.where((p) => p.area.isNotNull()).select('id');
     expect({
       byArea: await byArea.all(),
       withoutNull: await db.query(withoutNull).toArray(),
-    }).toEqual({ byArea: [{ id: 2 }, { id: 3 }], withoutNull: [{ id: 2 }] });
+      ormWithoutNull: await ormWithoutNull.all(),
+    }).toEqual({
+      byArea: [{ id: 2 }, { id: 3 }],
+      withoutNull: [{ id: 2 }],
+      ormWithoutNull: [{ id: 2 }],
+    });
 
     expect({ nearest, inBox, rows: await db.query(plan).toArray() }).toEqual({
       nearest: [{ id: 3 }, { id: 2 }],
