@@ -77,13 +77,13 @@ export function contractFieldToMongoFieldShape(
 }
 
 /**
- * The shape the runtime decodes a model's documents against, keyed by stored name. `selection` names stored names; `includes` is keyed by relation name.
+ * The shape the runtime decodes a model's documents against, keyed by stored name. `selection` names stored names; `includes` is keyed by include alias.
  */
 export function contractModelToMongoResultShape(
   model: ContractModel<MongoModelStorage>,
   options?: {
     readonly selection?: readonly string[];
-    /** The shape of each included relation, keyed by relation name. */
+    /** The shape of each included relation, keyed by the include's alias: the key its documents have in the returned document. */
     readonly includes?: Readonly<Record<string, MongoFieldShape>>;
     readonly storage?: Pick<StorageBase, 'namespaces'>;
   },
