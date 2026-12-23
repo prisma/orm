@@ -2,10 +2,13 @@ import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan, ResolvedAttribute } from '@internal/psl-parser';
 import {
   ArrayLiteralAst,
+  BooleanLiteralExprAst,
   type ExpressionAst,
   FieldAttributeAst,
   FunctionCallAst,
   IdentifierAst,
+  NumberLiteralExprAst,
+  ObjectLiteralExprAst,
   PathExprAst,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
@@ -17,12 +20,29 @@ import type { Prisma7TargetBinding } from './target-binding';
 
 export type IndexDirection = 'asc' | 'desc';
 
+export type IndexWhereValue =
+  | { readonly kind: 'boolean'; readonly value: boolean }
+  | { readonly kind: 'number'; readonly value: string }
+  | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'null' }
+  | { readonly kind: 'enum'; readonly member: string };
+
+export interface IndexWhereEntry {
+  readonly field: string;
+  readonly value: IndexWhereValue;
+}
+
+export type IndexWhereClause =
+  | { readonly kind: 'raw'; readonly sql: string }
+  | { readonly kind: 'fields'; readonly entries: readonly IndexWhereEntry[] };
+
 /** `@@index([...])`, `@@unique([...])`, `@unique`, `@@id([...])`, `@id` as Prisma 7 spells them. */
 export interface IndexAttribute {
   readonly fields: readonly string[] | undefined;
   readonly directions: readonly (IndexDirection | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
+  readonly where?: IndexWhereClause | undefined;
   readonly span: PslSpan;
 }
 
@@ -52,6 +72,7 @@ export function parseIndexAttribute(
   let map: string | undefined;
   let type: string | undefined;
   let typeToken: string | undefined;
+  let where: IndexWhereClause | undefined;
   for (const arg of attribute.args) {
     const key = arg.kind === 'positional' ? 'fields' : arg.name;
     const expression = arg.expression;
@@ -141,6 +162,20 @@ export function parseIndexAttribute(
         }
         break;
       }
+      case 'where': {
+        if (primaryKey) {
+          return unsupported('argument "where" is not supported on a primary key.', arg.span);
+        }
+        const parsedWhere = parseWhereClause(expression);
+        if (parsedWhere === undefined) {
+          return unsupported(
+            'argument "where" must be a non-empty object literal of field values (e.g. { deleted: false }) or raw("...").',
+            arg.span,
+          );
+        }
+        where = parsedWhere;
+        break;
+      }
       default:
         return unsupported(`argument "${key ?? ''}" is not supported.`, arg.span);
     }
@@ -154,7 +189,55 @@ export function parseIndexAttribute(
       );
     }
   }
-  return { fields, directions, map, type, span: attribute.span };
+  return {
+    fields,
+    directions,
+    map,
+    type,
+    ...(where !== undefined ? { where } : {}),
+    span: attribute.span,
+  };
+}
+
+function parseWhereClause(expression: ExpressionAst | undefined): IndexWhereClause | undefined {
+  if (expression === undefined) return undefined;
+  const call = FunctionCallAst.cast(expression.syntax);
+  if (call !== undefined) {
+    const path = call.path();
+    const args = [...call.args()];
+    if (path.length !== 1 || path[0] !== 'raw' || args.length !== 1) return undefined;
+    const [rawArg] = args;
+    if (rawArg === undefined || rawArg.name() !== undefined) return undefined;
+    const rawValue = rawArg.value();
+    const sql =
+      rawValue === undefined ? undefined : StringLiteralExprAst.cast(rawValue.syntax)?.value();
+    if (sql === undefined || sql.trim().length === 0) return undefined;
+    return { kind: 'raw', sql };
+  }
+  const object = ObjectLiteralExprAst.cast(expression.syntax);
+  if (object === undefined) return undefined;
+  const entries: IndexWhereEntry[] = [];
+  for (const entry of object.fields()) {
+    const field = entry.keyName();
+    const value = parseWhereValue(entry.value());
+    if (field === undefined || value === undefined) return undefined;
+    entries.push({ field, value });
+  }
+  return entries.length === 0 ? undefined : { kind: 'fields', entries };
+}
+
+function parseWhereValue(expression: ExpressionAst | undefined): IndexWhereValue | undefined {
+  if (expression === undefined) return undefined;
+  const boolValue = BooleanLiteralExprAst.cast(expression.syntax)?.value();
+  if (boolValue !== undefined) return { kind: 'boolean', value: boolValue };
+  const numText = NumberLiteralExprAst.cast(expression.syntax)?.token()?.text;
+  if (numText !== undefined) return { kind: 'number', value: numText };
+  const strValue = StringLiteralExprAst.cast(expression.syntax)?.value();
+  if (strValue !== undefined) return { kind: 'string', value: strValue };
+  const ident = IdentifierAst.cast(expression.syntax)?.name();
+  if (ident === 'null') return { kind: 'null' };
+  if (ident !== undefined) return { kind: 'enum', member: ident };
+  return undefined;
 }
 
 function directionOf(expression: ExpressionAst | undefined): IndexDirection | undefined {
@@ -220,6 +303,7 @@ export function indexNode(
   attribute: IndexAttribute,
   unique: boolean,
   maxBytes: number,
+  where?: string,
 ): IndexNode {
   const indexColumns: readonly IndexColumn[] = columns.map((name, position) => {
     const direction = attribute.directions[position];
@@ -230,7 +314,7 @@ export function indexNode(
     ...(attribute.type === undefined
       ? { type: undefined, options: undefined }
       : { type: attribute.type, options: {} }),
-    where: undefined,
+    where,
     unique: unique ? true : undefined,
     map: attribute.map ?? defaultIndexName(tableName, columns, unique, maxBytes),
     name: undefined,

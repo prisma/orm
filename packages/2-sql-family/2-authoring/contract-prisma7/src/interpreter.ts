@@ -537,7 +537,7 @@ export function interpretPrisma7Documents(
       rejectedFields: build.rejectedFields,
       idFields: build.idFields,
       uniqueFieldSets: build.uniqueIndexes.flatMap((index) =>
-        index.fields === undefined ? [] : [index.fields],
+        index.fields === undefined || index.where !== undefined ? [] : [index.fields],
       ),
       relationFields: build.relationFields,
     });
@@ -586,7 +586,18 @@ export function interpretPrisma7Documents(
         );
         return [];
       }
-      return [indexNode(model.tableName, columns, attribute, unique, binding.identifierMaxBytes)];
+      const whereSql = lowerIndexWhere(model, attribute, diagnostics);
+      if (attribute.where !== undefined && whereSql === undefined) return [];
+      return [
+        indexNode(
+          model.tableName,
+          columns,
+          attribute,
+          unique,
+          binding.identifierMaxBytes,
+          whereSql,
+        ),
+      ];
     });
     const foreignKeys = lowered.foreignKeys.get(modelName);
     const relations = lowered.relations.get(modelName);
@@ -792,6 +803,54 @@ function keyColumns(
     columns.push(column.columnName);
   }
   return columns;
+}
+
+function sqlColumnReference(column: string): string {
+  return /^[a-z_][a-z0-9_]*$/.test(column) ? column : `"${column.replaceAll('"', '""')}"`;
+}
+
+function lowerIndexWhere(
+  model: RelationModel,
+  attribute: IndexAttribute,
+  diagnostics: ContractSourceDiagnostic[],
+): string | undefined {
+  const where = attribute.where;
+  if (where === undefined) return undefined;
+  if (where.kind === 'raw') return where.sql;
+  const predicates: string[] = [];
+  for (const entry of where.entries) {
+    const column = model.columns.get(entry.field) ?? model.unmappedColumns.get(entry.field);
+    if (column === undefined) {
+      diagnostics.push(
+        prisma7Diagnostic(
+          'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+          `Model "${model.modelName}": index argument "where" references field "${entry.field}", which is not a scalar column of the model.`,
+          model.sourceId,
+          attribute.span,
+        ),
+      );
+      return undefined;
+    }
+    const colRef = sqlColumnReference(column.columnName);
+    switch (entry.value.kind) {
+      case 'null':
+        predicates.push(`${colRef} IS NULL`);
+        break;
+      case 'boolean':
+        predicates.push(`${colRef} = ${entry.value.value ? 'true' : 'false'}`);
+        break;
+      case 'number':
+        predicates.push(`${colRef} = ${entry.value.value}`);
+        break;
+      case 'string':
+        predicates.push(`${colRef} = '${entry.value.value.replaceAll("'", "''")}'`);
+        break;
+      case 'enum':
+        predicates.push(`${colRef} = '${entry.value.member.replaceAll("'", "''")}'`);
+        break;
+    }
+  }
+  return predicates.join(' AND ');
 }
 
 function readModelDeclaration(
