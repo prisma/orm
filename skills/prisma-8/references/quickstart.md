@@ -9,7 +9,7 @@ This skill takes the user from zero (or near-zero) to a first working query agai
 - **Greenfield** — new project, fresh database. User runs `prisma orm init` themselves. `init` seeds a starter contract with a sample model, so the path joins the first-touch orientation arc as soon as the database is initialised.
 - **Brownfield-DB** — existing database, no contract yet. Infer the contract from the database with `contract infer`, sign the database with `db sign`, then write queries against one of the existing tables.
 
-This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, Sequelize, TypeORM, Kysely, Knex, raw drivers). Those are separately-installable skills.
+This skill does **not** cover migrating from another ORM (Drizzle, Sequelize, TypeORM, Kysely, Knex, raw drivers). To move a Prisma 6 or 7 PostgreSQL project to Prisma 8, follow the [upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql); a Prisma 6 MongoDB project has [its own](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb). If the Prisma 7 schema has an `Unsupported("vector(...)")` or `Unsupported("geometry(...)")` column, also read the Prisma 7 section of that extension package's README.
 
 ## When to Use
 
@@ -232,6 +232,8 @@ pnpm dlx prisma@latest orm init --yes --target postgres --authoring psl
 # scaffold lands at src/prisma/; you'll overwrite the starter schema below
 ```
 
+Then add the pack of each extension whose types the database uses, before you infer. `SELECT extname FROM pg_extension` lists the installed extensions. For `vector` or `postgis`, install `@prisma/orm-extension-pgvector` or `@prisma/orm-extension-postgis`; for a contrib module such as `ltree` or `hstore`, install `@prisma/orm-postgres-contrib`. Add the pack's `/control` entry to `extensions` in `prisma.config.ts` ([`contract.md`](contract.md)). Without it, `contract infer` fails with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED`, names the columns, and writes no schema.
+
 Then, with `DATABASE_URL` set in `.env`:
 
 ```bash
@@ -243,10 +245,15 @@ pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.pri
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
 - Tables Prisma 8 couldn't categorise (e.g. legacy linking tables you could express as relations).
-- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(1536)`).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
-- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` writes it with `map:` and leaves the operator class out. Fix that line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. Write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``. If the index then gets a new name, run `db update` in place of `db sign` below: it rebuilds the index and signs. The "Adopting an existing index" section of the extension package's README has the details.
+- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class:
+  1. Write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
+  2. Run `prisma db update --dry-run`. If it plans nothing, sign as below. Otherwise the index gets a new name, and `db sign` refuses until the new index exists.
+  3. On a database whose history need not be kept, run `prisma db update` in place of `db sign`. It drops the old index, builds the new one while blocking writes to the table, signs, and sets the `db` ref (with `--db` or in CI, only with `--advance-ref db`).
+  4. In production, or on a large table, do not run `db update`. With the user's agreement, run `CREATE INDEX CONCURRENTLY` under the name the dry run shows and `DROP INDEX CONCURRENTLY` on the old index, then `db sign`.
+
+  Details: "Adopting an existing index" in `node_modules/@prisma/orm-extension-pgvector/README.md`, and "Adopting an existing trigram index" in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 
 Then re-emit and sign:
 
@@ -323,7 +330,7 @@ This skill is intentionally body-only; `prisma orm init --help`, `contract infer
 - [ ] **First-touch orientation:** read `prisma.config.ts`, the contract source, `db.ts`, and `.env` before proposing anything — didn't assume what the scaffold tool / teammate left in place.
 - [ ] **Greenfield path:** ran `prisma orm init` from the project directory — no positional project-name argument.
 - [ ] **All paths (application projects):** the project ended up in the canonical `src/prisma/contract.{prisma,ts}` + `src/prisma/db.ts` + `migrations/app/` layout (what `init` scaffolds by default). An extension or aggregate-root package keeps its own `src/contract.{prisma,ts}` + `migrations/<timestamp>_<slug>/` layout — do not relocate it.
-- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, then `contract emit` + `db sign` (which by default also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
+- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, fixed every index that has an operator class, then `contract emit` + `db sign` (which by default also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
 - [ ] Set `DATABASE_URL` in `.env` and confirmed the value is reachable.
 - [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield — by default sets the `db` ref too, with or without `--db`).
 - [ ] Did NOT hand-edit `contract.json` or `contract.d.ts`.

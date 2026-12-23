@@ -159,8 +159,6 @@ describe.runIf(postgisServerUrl)(
             'CREATE TABLE cafe (id int4 PRIMARY KEY, location geometry(Point, 4326) NOT NULL)',
           );
           await pg.query('CREATE INDEX cafe_location_idx ON cafe USING gist (location)');
-          await pg.query('CREATE VIEW cafe_location AS SELECT location FROM cafe');
-          await pg.query('DROP VIEW cafe_location');
           await pg.query('ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)');
         });
         await copyClient.connect(copy.url);

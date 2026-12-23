@@ -231,20 +231,19 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   });
 
-  it('plans a working baseline after db update --db only once --advance-ref db has moved the ref', async () => {
+  it('plans a working baseline after db update --db --advance-ref db, since --db alone leaves the db ref', async () => {
+    const ref = () => project.read('migrations/app/refs/db.json');
     await useExpressionIndex(await inferSchema());
+    const signed = await ref();
     await project.runOk('db', 'update', '--db', database.connectionString);
-    const withoutRef = await project.run('migration', 'plan', '--name', 'baseline');
+    const afterDbFlag = await ref();
     await project.runOk('db', 'update', '--db', database.connectionString, '--advance-ref', 'db');
+    const afterAdvanceRef = await ref();
     await project.runOk('migration', 'plan', '--name', 'baseline');
 
-    expect({ withoutRef, newDatabase: await migrateNewDatabase() }).toEqual({
-      withoutRef: {
-        exitCode: 2,
-        output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
-      },
-      newDatabase: expect.objectContaining({ exitCode: 0 }),
-    });
+    expect(afterDbFlag).toBe(signed);
+    expect(afterAdvanceRef).not.toBe(signed);
+    expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
   });
 
   it('plans a working baseline after db update when the inferred contract was signed first', async () => {
@@ -300,8 +299,7 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   });
 
-  it('only drops the old index when the new one was created first under the name Prisma gives it', async () => {
-    await useExpressionIndex(await inferSchema());
+  async function createNewIndexConcurrently() {
     const dryRun = await project.runOk('db', 'update', '--dry-run');
     const name = dryRun.match(/document_embedding_[0-9a-f]{8}/)?.[0];
     await withClient(database.connectionString, (client) =>
@@ -309,8 +307,131 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
         `CREATE INDEX CONCURRENTLY "${name}" ON "Document" USING hnsw ("embedding" vector_cosine_ops)`,
       ),
     );
+  }
 
-    expect(await plannedByUpdate()).toEqual([expect.stringContaining('Document_embedding_idx')]);
+  async function dropOldIndexConcurrently() {
+    await withClient(database.connectionString, (client) =>
+      client.query('DROP INDEX CONCURRENTLY "Document_embedding_idx"'),
+    );
+  }
+
+  /** Which file each index is stored in, which changes when the index is built again. */
+  async function indexFiles() {
+    return withClient(database.connectionString, async (client) => {
+      const { rows } = await client.query<{ relname: string; relfilenode: number }>(
+        `SELECT relname, relfilenode FROM pg_class WHERE relkind IN ('i', 'r') AND relname ILIKE 'document%' ORDER BY relname`,
+      );
+      return rows;
+    });
+  }
+
+  describe('through migrations, from a baseline of the Prisma 7 contract', () => {
+    beforeEach(async () => {
+      await project.runOk('migration', 'plan', '--name', 'baseline');
+      await project.runOk('db', 'migrate');
+    }, timeouts.spinUpPpgDev);
+
+    const planTypedEmbedding = () =>
+      project.runOk(
+        'migration',
+        'plan',
+        '--name',
+        'typed-embedding',
+        '--delete',
+        'public.Document.embedding',
+      );
+
+    it('adds the new index, leaves the old one and the table as they are, and builds a new database', async () => {
+      const before = await databaseState();
+      const filesBefore = await indexFiles();
+      await useExpressionIndex(await inferSchema());
+      await planTypedEmbedding();
+      await project.runOk('db', 'migrate');
+      const afterMigrate = await databaseState();
+      const filesAfter = await indexFiles();
+      await dropOldIndexConcurrently();
+      await project.runOk('db', 'verify', '--strict');
+
+      expect(afterMigrate).toEqual({
+        indexes: [handMadeIndex, expressionIndexDefinition],
+        rows: before.rows,
+      });
+      expect(filesAfter).toEqual(expect.arrayContaining([...filesBefore]));
+      expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
+    });
+
+    it('does not build the new index again when it was created first', async () => {
+      await useExpressionIndex(await inferSchema());
+      await planTypedEmbedding();
+      await createNewIndexConcurrently();
+      const filesBefore = await indexFiles();
+      await project.runOk('db', 'migrate');
+
+      expect(await indexFiles()).toEqual(filesBefore);
+    });
+
+    it('continues after the inferred contract was signed too early, once the Prisma 7 contract is signed again', async () => {
+      const inferred = await inferSchema();
+      await project.runOk('contract', 'emit');
+      await project.runOk('db', 'sign');
+      project.useContract(prisma7Schema('./schema.prisma', { requiredCapabilities }));
+      await project.runOk('contract', 'emit');
+      await project.runOk('db', 'sign');
+      project.useContract({ path: './contract.prisma', requiredCapabilities });
+      await useExpressionIndex(inferred);
+      await planTypedEmbedding();
+      await project.runOk('db', 'migrate');
+
+      expect((await databaseState()).indexes).toEqual([handMadeIndex, expressionIndexDefinition]);
+    });
+  });
+
+  it('is signed without db update once the new index was created and the old one dropped by hand', async () => {
+    await useExpressionIndex(await inferSchema());
+    const tooEarly = await project.run('db', 'sign');
+    await createNewIndexConcurrently();
+    const planned = await plannedByUpdate();
+    await dropOldIndexConcurrently();
+    await project.runOk('db', 'sign');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+    await project.runOk('db', 'migrate');
+    await project.runOk('db', 'verify', '--strict');
+
+    expect({ tooEarly: tooEarly.exitCode, planned }).toEqual({
+      tooEarly: 2,
+      planned: [expect.stringContaining('Document_embedding_idx')],
+    });
+    expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
+  });
+
+  it('is refused by db migrate while it is signed with the Prisma 7 contract and the baseline came from db update elsewhere', async () => {
+    await useExpressionIndex(await inferSchema());
+    const development = await createDevDatabase();
+    try {
+      await project.runOk(
+        'db',
+        'init',
+        '--db',
+        development.connectionString,
+        '--advance-ref',
+        'db',
+      );
+    } finally {
+      await development.close();
+    }
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect(await project.run('db', 'migrate')).toEqual({
+      exitCode: 2,
+      output: expect.stringContaining('MIGRATION.SIGNATURE_NOT_IN_GRAPH'),
+    });
+  });
+
+  it('is refused by contract print on the Prisma 7 schema, because the column has no field', async () => {
+    expect(await project.run('contract', 'print')).toEqual({
+      exitCode: 2,
+      output: expect.stringContaining('CONTRACT.PRINT_UNSUPPORTED'),
+    });
   });
 
   it('today asks to convert the column, though its type stays vector(3), when migration plan starts from the Prisma 7 contract', async () => {

@@ -286,7 +286,7 @@ What to know about this form:
 
 #### Adopting an existing trigram index
 
-`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above before you run `db sign`. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and that migration fails on a new database.
+`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above before you run `db sign`. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and that migration fails on a new database. If you already signed, change the line, run `contract emit` and `db update`, and only then `migration plan`.
 
 What happens next depends on who created the index.
 
@@ -304,7 +304,9 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 @@index([title], map: "post_title_idx", type: "gin")
 ```
 
-After you replace the line, the next `db update` drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. `db init` only adds, so it creates the new index and leaves the old one in place; drop the old one yourself, or use `db update`. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+After you replace the line, the next `db update` drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. `db init` only adds, so it creates the new index and leaves the old one in place; drop the old one yourself, or use `db update`. `db update` also signs the database, so with no migrations yet, the baseline that `migration plan` writes afterwards has the expression form. With migrations, `migration plan` drops the old index only if the contract it starts from records it; otherwise drop it yourself.
+
+Building the index locks the table against writes. In production, or on a large table, do not use `db update`: run `CREATE INDEX CONCURRENTLY` yourself under the name that `db update --dry-run` shows on a copy of the database, then `DROP INDEX CONCURRENTLY "post_title_idx"`, then `db sign`.
 
 ### Prisma 7 projects
 

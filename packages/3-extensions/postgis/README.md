@@ -425,7 +425,7 @@ import type { OperationTypes, QueryOperationTypes } from '@prisma/orm-extension-
 
 ## Moving from Prisma 7
 
-Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field there, read and written through raw SQL. In Prisma 8, declare `extension postgis {}` and give the field the PostGIS type with the same SRID:
+Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field there, read and written through raw SQL. The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) covers the whole upgrade. The usual way to leave the Prisma 7 schema, `contract print`, refuses it with `CONTRACT.PRINT_UNSUPPORTED`, because the column has no field; use `contract infer`, with this package's `/control` in `extensions`. In Prisma 8, declare `extension postgis {}` and give the field the PostGIS type with the same SRID:
 
 ```prisma
 // Prisma 7
@@ -447,10 +447,27 @@ A column declared as plain `geometry` becomes `postgis.Geometry()`. The field th
 location Raw(sql`geometry(Point,4326)`)
 ```
 
+The five nearest cafes within 5 km of a point, in metres:
+
+```typescript
+const nearest = await db.query(
+  db.raw.sql`
+    SELECT id, ST_Distance(location::geography, here) AS meters
+    FROM cafe, CAST(ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326) AS geography) AS here
+    WHERE ST_DWithin(location::geography, here, 5000)
+    ORDER BY meters
+    LIMIT 5`
+    .returnsRow({ id: 'pg/int4@1', meters: 'pg/float8@1' })
+    .build(),
+);
+```
+
+If the application needs typed queries on the column, change its type instead, as below.
+
 `contract infer` writes nothing while the database has such a column. To get the rest of the schema without writing it by hand, infer it from a copy:
 
 1. Make a scratch copy of the database. The structure is enough (`pg_dump --schema-only`).
-2. In the copy only, run `ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)` for each such column.
+2. In the copy only, run `ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)` for each such column. If a view uses the column, drop the view in the copy first.
 3. Run `prisma contract infer --db <url of the copy> --output <file>`.
 4. In that file, change each such field from `postgis.Geometry(4326)` to the `Raw` form above. The schema then matches your real database.
 
@@ -462,6 +479,7 @@ ALTER TABLE cafe
   ADD CONSTRAINT cafe_location_is_point CHECK (GeometryType(location) = 'POINT');
 ```
 
+- Run it once Prisma 7 no longer migrates the database. Before that, make the change with a Prisma 7 migration that holds this SQL, and write `Unsupported("geometry(Geometry, 4326)")` in the Prisma 7 schema, so the schema and the database agree.
 - The values stay the same, but PostgreSQL rewrites the table and rebuilds all its indexes, and nothing can read or write the table until it finishes. Plan for that on a large table.
 - PostgreSQL refuses the change while a view uses the column. Drop the view first and create it again afterwards.
 - Run it before `contract infer`, which then writes the check constraint into the schema as well. If you write the schema by hand, declare the constraint with `@@check`, or a later `db update` drops it.
@@ -471,7 +489,7 @@ ALTER TABLE cafe
 - Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype. [A column of one geometry type](#a-column-of-one-geometry-type) gives two ways to use such a column: a `Raw` field with no operations, or a change of the column's type.
 - `geography` columns. Use a `geometry` column with `stDistanceMeters` and `stDwithinMeters`.
 - 3D coordinates and GeometryCollection values.
-- Nearest-first ordering in metres. `<field>_nearest` orders by planar distance in the SRID's units.
+- `<field>_nearest` in metres: it orders by planar distance in the SRID's units. Ordering by `stDistanceMeters` works, but no index serves that order, so filter with `stDwithinMeters` first, and PostgreSQL sorts only the rows near the point.
 - List columns of geometries (`geometry[]`). PostGIS separates the elements of a geometry array with a colon, and the Postgres target writes and reads arrays with commas.
 
 ## Testing
