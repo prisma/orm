@@ -220,7 +220,9 @@ What to know about this form:
 
 ### Adopting an existing trigram index
 
-`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above. What happens next depends on who created the index.
+`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above before you run `db sign`. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and that migration fails on a new database.
+
+What happens next depends on who created the index.
 
 An index Prisma 8 created has a name ending in an 8-character hash:
 
@@ -228,7 +230,7 @@ An index Prisma 8 created has a name ending in an 8-character hash:
 @@index([title], map: "post_title_trgm_c034797f", type: "gin")
 ```
 
-Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match and nothing is rebuilt; the next plan is empty. With another `name:`, the plan renames the index and still does not rebuild it.
+Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match, nothing is rebuilt and `db update` plans nothing. Run `contract emit` and `db sign`. With another `name:`, the plan renames the index and still does not rebuild it.
 
 An index created another way, by Prisma 7 or a hand-written migration, has a name without that hash:
 
