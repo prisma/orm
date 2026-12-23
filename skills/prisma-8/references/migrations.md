@@ -663,6 +663,27 @@ The concept: `db sign` rewrites the signature to the current contract hash and m
 pnpm prisma db sign --db $DATABASE_URL
 ```
 
+## Workflow — A deploy refused because the database already has part of a migration
+
+Use it when `db migrate` on a shared database fails its precheck (`MIGRATION.PRECHECK_FAILED`) because an object the migration creates is already there: someone changed that database by hand, or another tool did. On Postgres the failed run rolled back, so the database is still at the contract it records and has not run the migration.
+
+1. **Find out what the database really has, without changing it.** `prisma db schema --db <url>` prints its schema, and `prisma db verify --strict --db <url>` lists what differs from the contract, extras included (without `--strict`, extra objects don't count). Compare that with what the refused migration's operations create, object by object.
+2. **Don't make the database fit by hand,** and don't take a route that records the migration without running it: `db sign` checks the schema first and refuses a database that differs, and inferring the contract from this database (`contract infer`) would throw away what the migration was meant to do.
+3. **Change the refused migration so that it runs both on this database and on a new one.** No shared database has run it (check each one the deploy reaches, staging and previews included, with `migration log --db <url>`; if one has, don't change it, and ask the user), so it may be changed (*Never edit a migration a shared database has run*, in SKILL.md). It must still build a new database from its starting contract, so don't write it for this database alone. An operation is skipped where its result already holds, so where the database already has an object, start with an operation whose result is what it has, then change that to what the contract wants; where no operation expresses that, a `rawSql` step with its own check does (*Author a migration by hand*). Keep the data already there; changes to rows go in a `dataTransform` (*Data changes go in a data transform*). If anything holding data would have to be dropped, ask the user first. Then run `node <migration dir>/migration.ts`.
+4. **Check before pushing:** `prisma db migrate --dry-run --to <ref> --db <url>` shows what the deploy will run on that database, and changes nothing. Run them on an empty scratch database too (`prisma db migrate --db <scratch url>`), to check a new one still builds; the deploy's schema check after the run is what confirms the changed migration fits this database.
+5. Development databases that ran the old version of the migration: bring them along with `prisma db update`.
+6. Push. The deploy runs the changed migration, then checks the database's schema against the contract.
+
+## Workflow — Change what a deployed migration did
+
+Use it when a column, table or value that a migration on `main` created has to be different. That migration has run in every database a deploy reaches, so leave its files as they are: editing them changes where it ends, and those databases then refuse to deploy (*A database whose contract signature is not in the migration graph*, below).
+
+1. Change the contract source and run `prisma contract emit`.
+2. `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. It starts from the contract that database is at, so it holds only this change.
+3. If existing rows need new values, add a `dataTransform` with an `invariantId` to the new migration (*Data changes go in a data transform*), run `node <migration dir>/migration.ts`, and add the id to the ref's `invariants`.
+4. `prisma migration ref set <ref> <migration dir>`.
+5. Bring your development database along with `prisma db migrate`.
+
 ## Workflow — A database whose contract signature is not in the migration graph
 
 **The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
