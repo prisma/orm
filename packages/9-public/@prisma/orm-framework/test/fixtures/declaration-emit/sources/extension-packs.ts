@@ -6,6 +6,7 @@ import fuzzystrmatch from '@prisma/orm-postgres-contrib/fuzzystrmatch/pack';
 import hstore from '@prisma/orm-postgres-contrib/hstore/pack';
 import ltree from '@prisma/orm-postgres-contrib/ltree/pack';
 import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/pack';
+import pgcrypto from '@prisma/orm-postgres-contrib/pgcrypto/pack';
 import unaccent from '@prisma/orm-postgres-contrib/unaccent/pack';
 
 export const contract = defineContract(
@@ -19,6 +20,7 @@ export const contract = defineContract(
       unaccent,
       fuzzystrmatch,
       ltree,
+      pgcrypto,
       hstore,
     },
   },
