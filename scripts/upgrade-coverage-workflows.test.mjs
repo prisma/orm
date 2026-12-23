@@ -25,8 +25,9 @@ function runStep(step, env) {
     const pnpm = join(dir, 'pnpm');
     writeFileSync(pnpm, '#!/bin/sh\nprintf "%s\\n" "$@"\nexit "$CHECK_EXIT"\n');
     chmodSync(pnpm, 0o755);
-    return spawnSync('bash', ['-e', '-c', step.run], {
+    return spawnSync('bash', ['--norc', '-e', '-c', step.run], {
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHECK_EXIT: '0', ...env },
     });
   } finally {

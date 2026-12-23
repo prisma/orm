@@ -84,7 +84,7 @@ function runMove(
     for (const name of ['npm', 'curl']) chmodSync(join(dir, name), 0o755);
     const output = join(dir, 'output');
     writeFileSync(output, '');
-    const result = spawnSync('bash', ['-e', '-c', moveStep.run], {
+    const result = spawnSync('bash', ['--norc', '-e', '-c', moveStep.run], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
@@ -176,7 +176,7 @@ describe('the npm version check', () => {
     try {
       writeFileSync(join(dir, 'npm'), `#!/usr/bin/env bash\necho ${version}\n`);
       chmodSync(join(dir, 'npm'), 0o755);
-      const result = spawnSync('bash', ['-e', '-c', step.run], {
+      const result = spawnSync('bash', ['--norc', '-e', '-c', step.run], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { PATH: `${dir}:${process.env.PATH}`, SEMVER_LT: semverLt },
@@ -378,7 +378,7 @@ function runMark(
       ].join('\n'),
     );
     chmodSync(join(dir, 'gh'), 0o755);
-    const result = spawnSync('bash', ['-e', '-c', markStep.run], {
+    const result = spawnSync('bash', ['--norc', '-e', '-c', markStep.run], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
