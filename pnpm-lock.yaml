@@ -3814,62 +3814,62 @@ importers:
   packages/3-extensions/pgcrypto:
     dependencies:
       '@internal/family-sql':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/9-family
       '@internal/sql-contract':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/1-core/contract
       '@internal/sql-relational-core':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/4-lanes/relational-core
       '@internal/sql-runtime':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/5-runtime
       '@internal/target-postgres':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/1-target
       '@internal/utils':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../1-framework/0-foundation/utils
     devDependencies:
       '@internal/adapter-postgres':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/2-adapter
       '@internal/cli':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../1-framework/3-tooling/cli
       '@internal/driver-postgres':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/3-driver
       '@internal/extension-citext':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../citext
       '@internal/framework-components':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../1-framework/1-core/framework-components
       '@internal/migration-tools':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../1-framework/3-tooling/migration
       '@internal/postgres':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/9-facade
       '@internal/sql-contract-prisma7':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/2-authoring/contract-prisma7
       '@internal/sql-contract-psl':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/2-authoring/contract-psl
       '@internal/sql-operations':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../2-sql-family/1-core/operations
       '@repo/test-utils':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../../test/utils
       '@repo/tsconfig':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../0-config/tsconfig
       '@repo/tsdown':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../0-config/tsdown
       tsdown:
         specifier: 'catalog:'
@@ -6876,7 +6876,7 @@ importers:
         specifier: workspace:8.0.1
         version: link:../../../3-extensions/pg_trgm
       '@internal/extension-pgcrypto':
-        specifier: workspace:8.0.0-rc.29
+        specifier: workspace:8.0.1
         version: link:../../../3-extensions/pgcrypto
       '@internal/extension-unaccent':
         specifier: workspace:8.0.1
