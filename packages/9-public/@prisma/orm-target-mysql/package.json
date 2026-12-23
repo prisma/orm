@@ -17,7 +17,7 @@
   "dependencies": {
     "@standard-schema/spec": "1.1.0",
     "arktype": "^2.2.9",
-    "mariadb": "3.5.5",
+    "mariadb": "3.5.6",
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {

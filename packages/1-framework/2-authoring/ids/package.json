@@ -18,7 +18,7 @@
   "dependencies": {
     "@internal/contract": "workspace:8.0.1",
     "@internal/utils": "workspace:8.0.1",
-    "uniku": "^0.6.0"
+    "uniku": "^0.10.0"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.1",
