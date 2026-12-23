@@ -55,7 +55,13 @@ function latestOf(name: string): string | undefined {
   if (status !== 0) {
     throw new PromotionError(`Reading the current latest of ${name} failed: ${stderr}`);
   }
-  return JSON.parse(stdout).latest;
+  try {
+    return JSON.parse(stdout).latest;
+  } catch {
+    throw new PromotionError(
+      `Reading the current latest of ${name} failed: the registry's answer is not JSON:\n${stdout}`,
+    );
+  }
 }
 
 interface Options {

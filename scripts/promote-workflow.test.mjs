@@ -135,8 +135,12 @@ describe('the promotion jobs of publish.yml', () => {
     assert.match(publish.if, /inputs\.promote-version == ''/);
   });
 
-  it('keep the name by which promote-together in prisma/prisma-cli finds the check job', () => {
+  it('keep the job name and the run title by which promote-together in prisma/prisma-cli finds them', () => {
     assert.equal(workflow.jobs.check.name, 'Check the promotion');
+    assert.equal(
+      workflow['run-name'],
+      "${{ inputs.promote-version != '' && format('Promote {0} to latest{1}', inputs.promote-version, inputs.dry-run && ' (dry run)' || '') || '' }}",
+    );
   });
 
   it('use no stored npm token and write no npm credentials', () => {

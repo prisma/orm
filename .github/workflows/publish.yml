@@ -402,7 +402,7 @@ jobs:
   #     docs/oss/supply-chain.md.
   #   - mark-latest: marks the GitHub Release as Latest, for a stable release.
   check:
-    name: Check the promotion
+    name: Check the promotion # promote-together in prisma/prisma-cli finds this job by this name
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote-version != '' }}
     runs-on: ubuntu-latest
     permissions:

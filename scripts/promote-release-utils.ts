@@ -207,8 +207,8 @@ export function formatPromotion(promotion: Promotion): string {
 
 /**
  * The promote job moves the packages in the plan's order, and stops at the first move that fails.
- * The promotion of `prisma`, in prisma/prisma-cli, waits until this package is at `latest` and takes
- * that as the sign that every package here has moved, so it goes last.
+ * The promotions of Composer (prisma/composer) and `prisma` (prisma/prisma-cli) wait until this
+ * package is at `latest`, and rely on every package here having moved by then, so it goes last.
  */
 const MOVES_LAST = '@prisma/orm-toolchain';
 

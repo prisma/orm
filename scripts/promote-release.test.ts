@@ -18,13 +18,15 @@ const script = fileURLToPath(new URL('./promote-release.ts', import.meta.url));
 
 // Checks the promotion of release 8.1.0, with one package, against a stand-in registry client whose
 // answer is minutes old, with `latest` at 8.0.1, and a stand-in curl that answers with the current
-// `latest`, or fails with the HTTP `status`.
+// `latest`, or with `body`, or fails with the HTTP `status`.
 function check({
   latest = '8.0.1',
+  body = JSON.stringify({ latest }),
   status = 200,
   published = true,
 }: {
   latest?: string;
+  body?: string;
   status?: number;
   published?: boolean;
 }) {
@@ -53,9 +55,7 @@ function check({
       [
         '#!/usr/bin/env bash',
         '[[ "$*" = *" https://registry.npmjs.org/-/package/@prisma%2form-a/dist-tags" ]] || exit 1',
-        status === 200
-          ? `echo '{"latest":"${latest}"}'`
-          : `echo "curl: (22) HTTP ${status}" >&2; exit 22`,
+        status === 200 ? `echo '${body}'` : `echo "curl: (22) HTTP ${status}" >&2; exit 22`,
         '',
       ].join('\n'),
     );
@@ -98,6 +98,16 @@ describe('promote-release.ts', () => {
     const result = check({ status: 503 });
     assert.equal(result.status, 1, result.log);
     assert.match(result.log, /Reading the current latest of @prisma\/orm-a failed.*HTTP 503/);
+    assert.equal(result.plan, undefined);
+  });
+
+  it('names the package when the answer is not JSON', () => {
+    const result = check({ body: '<html>Bad gateway</html>' });
+    assert.equal(result.status, 1, result.log);
+    assert.match(
+      result.log,
+      /^Reading the current latest of @prisma\/orm-a failed: the registry's answer is not JSON/,
+    );
     assert.equal(result.plan, undefined);
   });
 
