@@ -21,6 +21,8 @@ export function formatCube(cube: Cube): string {
   return collapses ? formatCorner(from) : `${formatCorner(from)},${formatCorner(to)}`;
 }
 
+const MAX_DIMENSIONS = 100;
+
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const INFINITY = /^([+-]?)inf(inity)?$/i;
 
@@ -40,7 +42,9 @@ function parseNumber(text: string): number | undefined {
 function parseCorner(text: string): readonly number[] | undefined {
   if (text.trim() === '') return [];
   const numbers: number[] = [];
-  for (const part of text.split(',')) {
+  const parts = text.split(',');
+  if (parts.length > MAX_DIMENSIONS) return undefined;
+  for (const part of parts) {
     const number = parseNumber(part.trim());
     if (number === undefined) return undefined;
     numbers.push(number);

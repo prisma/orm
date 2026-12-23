@@ -30,8 +30,8 @@ describe('cube types', () => {
         containedIn: fns.cubeContainedIn(f.position, { from: [0], to: [1] }),
         overlaps: fns.cubeOverlaps(f.position, [1]),
         dim: fns.cubeDim(f.position),
-        low: fns.cubeLl(f.position, 1),
-        high: fns.cubeUr(f.position, 1),
+        low: fns.cubeLlCoord(f.position, 1),
+        high: fns.cubeUrCoord(f.position, 1),
       }))
       .build();
 
@@ -56,8 +56,8 @@ describe('cube types', () => {
           containedIn: fns.cubeContainedIn(f.position, null),
           overlaps: fns.cubeOverlaps(f.area, f.position),
           dim: fns.cubeDim(f.area),
-          low: fns.cubeLl(f.area, 1),
-          high: fns.cubeUr(f.position, coordinate),
+          low: fns.cubeLlCoord(f.area, 1),
+          high: fns.cubeUrCoord(f.position, coordinate),
         };
       })
       .build();
@@ -76,17 +76,26 @@ describe('cube types', () => {
   test('a field method on a nullable field has a result that compares with null', () => {
     db.orm.public.Place.where((c) => c.area.cubeDistance([0]).eq(null))
       .where((c) => c.area.cubeDim().eq(null))
-      .where((c) => c.area.cubeLl(1).eq(null))
-      .where((c) => c.area.cubeUr(1).eq(null))
-      .where((c) => c.area.cubeContains([1]))
-      .where((c) => c.area.cubeContainedIn([1]))
-      .where((c) => c.area.cubeOverlaps(c.position));
+      .where((c) => c.area.cubeLlCoord(1).eq(null))
+      .where((c) => c.area.cubeUrCoord(1).eq(null))
+      .where((c) => {
+        expectTypeOf(c.area.cubeContains([1]).returnType.nullable).toEqualTypeOf<true>();
+        expectTypeOf(c.area.cubeContainedIn([1]).returnType.nullable).toEqualTypeOf<true>();
+        expectTypeOf(c.area.cubeOverlaps(c.position).returnType.nullable).toEqualTypeOf<true>();
+        return c.area.cubeContains([1]);
+      });
   });
 
   test('a field method on a field that cannot be null is nullable only for an argument that can', () => {
     db.orm.public.Place.where((c) => {
       expectTypeOf(c.position.cubeDistance([0]).returnType.nullable).toEqualTypeOf<false>();
       expectTypeOf(c.position.cubeDistance(c.area).returnType.nullable).toEqualTypeOf<true>();
+      expectTypeOf(c.position.cubeContains([1]).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeContainedIn([1]).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeOverlaps([1]).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeDim().returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeLlCoord(1).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeUrCoord(1).returnType.nullable).toEqualTypeOf<false>();
       return c.position.cubeContains([1]);
     });
   });
@@ -95,9 +104,12 @@ describe('cube types', () => {
     db.orm.public.Place.where((c) => c.position.cubeContains([1]))
       .where((c) => c.area.cubeOverlaps(c.position))
       .where((c) => c.position.cubeDim().eq(2))
-      .where((c) => c.position.cubeLl(1).gt(0))
+      .where((c) => c.position.cubeLlCoord(1).gt(0))
       .where((c, { fns }) => fns.cubeContainedIn(c.position, { from: [0], to: [1] }))
-      .orderBy([(c) => c.position.cubeDistance([0]).asc(), (c) => c.position.cubeUr(1).desc()]);
+      .orderBy([
+        (c) => c.position.cubeDistance([0]).asc(),
+        (c) => c.position.cubeUrCoord(1).desc(),
+      ]);
     db.orm.public.Place.where((c) => {
       expectTypeOf(c.id).not.toHaveProperty('cubeDim');
       expectTypeOf(c.position).toHaveProperty('in');

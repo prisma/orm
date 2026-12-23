@@ -149,7 +149,7 @@ PostgreSQL keeps a box's corners as you wrote them, and compares and measures th
 
 A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `cubeDistance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
 
-A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` and `db migrate` fail the precheck and change nothing. Add the field as optional, set the values, then make it required; or, with migrations, plan with `--backfill Place.position` and write the value.
+A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` and `db migrate` fail the precheck and change nothing. Add the field as optional, set the values, then make it required; or, with migrations, plan with `--backfill Place.position` and write the value, for example `run: () => db.sql.public.place.update({ position: [0, 0] }).where((f, fns) => fns.eq(f.position, null)).build()`. The client that `migration.ts` builds queries with needs `extensions: [cube]`, from `/cube/runtime`.
 
 A column declared as ``Raw(sql`cube`)`` can switch to `cube.Cube` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Cube`.
 
@@ -164,10 +164,10 @@ Every operation applies to cube fields. An `other` argument is a cube value or a
 | `cubeContainedIn(other)` | `field <@ other` | whether `other` contains the field |
 | `cubeOverlaps(other)` | `field && other` | whether the two share any point |
 | `cubeDim()` | `cube_dim(field)` | the number of dimensions |
-| `cubeLl(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
-| `cubeUr(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
+| `cubeLlCoord(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
+| `cubeUrCoord(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
 
-An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. The result's type includes `null` only when the field or an argument can be null.
+An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. The result's type includes `null` only when the field or an argument can be null. Ordered by `cubeDistance` ascending, rows whose field is `null` come last; leave them out with `.where((f, fns) => fns.ne(f.area, null))`.
 
 Give every value in a column the same number of dimensions. When the two sides of `cubeContains` or `cubeContainedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `cubeOverlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `cubeContainedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
 
@@ -195,11 +195,22 @@ const plan = db.sql.public.place
   .select((f, fns) => ({
     distance: fns.cubeDistance(f.position, [1, 1]),
     dimensions: fns.cubeDim(f.position),
-    x: fns.cubeLl(f.position, 1),
+    x: fns.cubeLlCoord(f.position, 1),
   }))
   .where((f, fns) => fns.eq(f.id, 3))
   .build();
 const rows = await db.query(plan).toArray();
+```
+
+The ORM orders by an operation but cannot select its result. To read the distance of the nearest rows, use the SQL query builder:
+
+```typescript
+const nearestPlan = db.sql.public.place
+  .select('id')
+  .select('distance', (f, fns) => fns.cubeDistance(f.position, [4, 4]))
+  .orderBy((f, fns) => fns.cubeDistance(f.position, [4, 4]), { direction: 'asc' })
+  .limit(10)
+  .build();
 ```
 
 ## Indexes
@@ -223,6 +234,7 @@ Without the pack, `contract infer` fails and names each cube column. It reads on
 ## What this package does not cover
 
 - **The taxicab and Chebyshev distances (`<#>`, `<=>`), ordering by one coordinate (`~>`), `->`, `cube_union`, `cube_inter`, `cube_enlarge`, `cube_subset`, `cube_is_point`, `cube_size` and building a cube from columns (`cube(...)`).** Use raw SQL.
+- **A `<field>_nearest` method, as pgvector and PostGIS have.** There is none yet: order by `cubeDistance` with `orderBy` and `limit`, as under Operations.
 - **Operations on `cube[]` lists.** The operations apply to a single cube.
 - **`seg`, the line-segment type.** It is a separate module.
 

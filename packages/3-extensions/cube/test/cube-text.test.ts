@@ -51,4 +51,14 @@ describe('the text of a cube', () => {
   ])('refuses %j', (text) => {
     expect(parseCube(text)).toBeUndefined();
   });
+
+  it('reads 100 dimensions and refuses 101, as PostgreSQL does', () => {
+    const corner = (dimensions: number) => `(${Array(dimensions).fill(1).join(',')})`;
+
+    expect(parseCube(corner(100))).toHaveLength(100);
+    expect([parseCube(corner(101)), parseCube(`${corner(101)},${corner(101)}`)]).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
 });

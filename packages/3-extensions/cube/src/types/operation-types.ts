@@ -72,7 +72,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/int4@1'; nullable: true }>;
     };
   };
-  readonly cubeLl: {
+  readonly cubeLlCoord: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (
@@ -85,7 +85,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
     };
   };
-  readonly cubeUr: {
+  readonly cubeUrCoord: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (

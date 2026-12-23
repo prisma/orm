@@ -33,6 +33,10 @@ const cases: readonly PostgresCodecConformanceCase[] = [
   cubeCase('a point', [1, 2, 3]),
   cubeCase('a box', { from: [3, 4], to: [1, 2] }),
   cubeCase('no dimensions', []),
+  cubeCase(
+    '100 dimensions, the most PostgreSQL allows',
+    Array.from({ length: 100 }, (_, index) => index),
+  ),
   cubeCase('float8 extremes', [0.1, -0, 5e-324, 1.7976931348623157e308, 1e-7]),
   cubeCase('special floats', [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]),
   cubeCase('a null column', null, { nullValue: true }),

@@ -90,12 +90,12 @@ describe('the SQL each cube function renders', () => {
     ]);
   });
 
-  it('cubeDim, cubeLl and cubeUr', () => {
+  it('cubeDim, cubeLlCoord and cubeUrCoord', () => {
     const plan = db.sql.public.place
       .select((f, fns) => ({
         dim: fns.cubeDim(f.position),
-        low: fns.cubeLl(f.position, 1),
-        high: fns.cubeUr(f.position, 2),
+        low: fns.cubeLlCoord(f.position, 1),
+        high: fns.cubeUrCoord(f.position, 2),
       }))
       .build();
 
@@ -113,8 +113,8 @@ describe('the nullability of a result', () => {
     cubeContainedIn: 2,
     cubeOverlaps: 2,
     cubeDim: 1,
-    cubeLl: 2,
-    cubeUr: 2,
+    cubeLlCoord: 2,
+    cubeUrCoord: 2,
   };
   const operand = (nullable: boolean) => ({
     returnType: { codecId: 'pg/cube@1', nullable },

@@ -84,9 +84,9 @@ describe('cube against a database', {
         containedIn: fns.cubeContainedIn(f.area, { from: [0, 0], to: [3, 3] }),
         overlaps: fns.cubeOverlaps(f.area, { from: [2, 2], to: [9, 9] }),
         dim: fns.cubeDim(f.area),
-        low: fns.cubeLl(f.area, 1),
-        high: fns.cubeUr(f.area, 1),
-        pastTheEnd: fns.cubeLl(f.area, 9),
+        low: fns.cubeLlCoord(f.area, 1),
+        high: fns.cubeUrCoord(f.area, 1),
+        pastTheEnd: fns.cubeLlCoord(f.area, 9),
       }))
       .where((f, fns) => fns.lte(f.id, 4))
       .orderBy('id')
@@ -150,14 +150,14 @@ describe('cube against a database', {
           containsNull: fns.cubeContains(f.position, null),
           containedInNull: fns.cubeContainedIn(f.position, null),
           overlapsNull: fns.cubeOverlaps(f.position, null),
-          lowNull: fns.cubeLl(f.position, noCoordinate),
-          highNull: fns.cubeUr(f.position, noCoordinate),
+          lowNull: fns.cubeLlCoord(f.position, noCoordinate),
+          highNull: fns.cubeUrCoord(f.position, noCoordinate),
           distanceToEmpty: fns.cubeDistance(f.position, []),
           containsEmpty: fns.cubeContains(f.position, []),
           containedInEmpty: fns.cubeContainedIn(f.position, []),
           overlapsEmpty: fns.cubeOverlaps(f.position, []),
-          coordinateZero: fns.cubeLl(f.position, 0),
-          negativeCoordinate: fns.cubeUr(f.position, -1),
+          coordinateZero: fns.cubeLlCoord(f.position, 0),
+          negativeCoordinate: fns.cubeUrCoord(f.position, -1),
         };
       })
       .where((f, fns) => fns.eq(f.id, 1))
@@ -185,7 +185,10 @@ describe('cube against a database', {
   it('gives a box its lower and upper coordinates whichever way its corners were written', async () => {
     const plan = db.sql.public.place
       .select('id')
-      .select((f, fns) => ({ low: fns.cubeLl(f.position, 1), high: fns.cubeUr(f.position, 1) }))
+      .select((f, fns) => ({
+        low: fns.cubeLlCoord(f.position, 1),
+        high: fns.cubeUrCoord(f.position, 1),
+      }))
       .where((f, fns) => fns.eq(f.id, 3))
       .build();
 

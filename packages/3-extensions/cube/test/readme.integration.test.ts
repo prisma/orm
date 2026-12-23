@@ -85,10 +85,33 @@ describe('the cube README', {
       .select((f, fns) => ({
         distance: fns.cubeDistance(f.position, [1, 1]),
         dimensions: fns.cubeDim(f.position),
-        x: fns.cubeLl(f.position, 1),
+        x: fns.cubeLlCoord(f.position, 1),
       }))
       .where((f, fns) => fns.eq(f.id, 3))
       .build();
+
+    const nearestPlan = db.sql.public.place
+      .select('id')
+      .select('distance', (f, fns) => fns.cubeDistance(f.position, [4, 4]))
+      .orderBy((f, fns) => fns.cubeDistance(f.position, [4, 4]), { direction: 'asc' })
+      .limit(10)
+      .build();
+
+    expect(await db.query(nearestPlan).toArray()).toEqual([
+      { id: 3, distance: Math.sqrt(2) },
+      { id: 2, distance: Math.sqrt(18) },
+    ]);
+    const byArea = db.orm.public.Place.orderBy((p) => p.area.cubeDistance([0, 0]).asc()).select(
+      'id',
+    );
+    const withoutNull = db.sql.public.place
+      .select('id')
+      .where((f, fns) => fns.ne(f.area, null))
+      .build();
+    expect({
+      byArea: await byArea.all(),
+      withoutNull: await db.query(withoutNull).toArray(),
+    }).toEqual({ byArea: [{ id: 2 }, { id: 3 }], withoutNull: [{ id: 2 }] });
 
     expect({ nearest, inBox, rows: await db.query(plan).toArray() }).toEqual({
       nearest: [{ id: 3 }, { id: 2 }],

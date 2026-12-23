@@ -71,7 +71,7 @@ export function cubeQueryOperations<CT extends CodecTypesBase>(): QueryOperation
       impl: (self: unknown) =>
         operation('cubeDim', 'cube_dim({{self}})', PG_INT4_CODEC_ID, [], self),
     },
-    cubeLl: corner('cubeLl', 'cube_ll_coord'),
-    cubeUr: corner('cubeUr', 'cube_ur_coord'),
+    cubeLlCoord: corner('cubeLlCoord', 'cube_ll_coord'),
+    cubeUrCoord: corner('cubeUrCoord', 'cube_ur_coord'),
   };
 }
