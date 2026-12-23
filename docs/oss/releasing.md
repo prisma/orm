@@ -53,7 +53,7 @@ A level change edits these files in one pull request, and the published policy i
 | The package's README | The level and the install commands. `pnpm lint:docs` checks them against `levels.ts`. |
 | [`versioning.md`](./versioning.md#which-packages-are-at-which-level) | The table "Which packages are at which level". |
 | The published policy, [`apps/docs/content/docs/(index)/versioning-and-support.mdx`](https://github.com/prisma/web/blob/main/apps/docs/content/docs/%28index%29/versioning-and-support.mdx) in prisma/web | In a pull request to prisma/web, everything on the page that names the package's level: its level table, the sentence above the table that names the release it describes, and any example or sentence that uses the package. Merge it when the release is promoted to `latest`. |
-| The extension directory's registry, [`packages/ui/src/data/extensions/official.json`](https://github.com/prisma/web/blob/main/packages/ui/src/data/extensions/official.json) in prisma/web | In the same pull request to prisma/web, the `level` of the package's entry, if the directory lists the package. (The entries have `level` once prisma/web#8969 merges, on the day release 8.0 is published. Until then, make the change on that pull request's branch, so that it does not merge with an out-of-date level.) Then run `node apps/docs/scripts/generate-extensions-catalog.mjs`, which rewrites the docs tables made from the registry. |
+| The extension directory's registry, [`packages/ui/src/data/extensions/official.json`](https://github.com/prisma/web/blob/main/packages/ui/src/data/extensions/official.json) in prisma/web | In the same pull request to prisma/web, the `level` of the package's entry, if the directory lists the package. Then run `node apps/docs/scripts/generate-extensions-catalog.mjs`, which rewrites the docs tables made from the registry. |
 | The root [`README.md`](../../README.md) | "Supported databases" or "For extension authors". |
 | `packages/0-shared/publish-surface/test/levels.test.ts` | The level it pins for the package. |
 | `packages/0-shared/publish-surface/test/release-plan-packages.test.ts` | The expected versions and ranges `AT_8_0_1` and `AT_8_1_0`, which it computes from the real levels. |
@@ -190,16 +190,15 @@ Anything on `main` can be released at any time. The scripts publish no fix to on
 
 ## Procedure: finish release 8.0
 
-Release 8.0 is published, as `8.0.1`. Two steps are left. Delete this section when both are done.
+Release 8.0 is published, as `8.0.1`, and promoted to `latest`. One step is left. Delete this section when it is done.
 
-1. **Promote it to `latest`,** as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes.
-2. **Once release 8.0 is promoted to `latest`, mark the old release candidates as deprecated,** so that a user who is still on one is sent to the release notes. Do it only after that promotion: before it, a plain install still gets an `8.0.0-rc.N` and would print a message saying 8.0 is out. Nothing depends on this step: `8.0.1` and `8.0.1-ea.0` already sort above every `8.0.0-rc.N`. The publish workflow does not do it. Someone with rights on the `@prisma` packages on npm runs this once for each package `node scripts/print-release-plan.ts` lists, with the same message every time:
+**Mark the old release candidates as deprecated,** so that a user who is still on one is sent to the release notes. Nothing depends on this step, so a later release does not have to wait for it: `8.0.1` and `8.0.1-ea.0` already sort above every `8.0.0-rc.N`. The publish workflow does not do it. Someone with rights on the `@prisma` packages on npm runs this once for each package `node scripts/print-release-plan.ts` lists, with the same message every time:
 
-   ```bash
-   npm deprecate "@prisma/orm-mysql@>=8.0.0-rc.0 <8.0.0" "Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1"
-   ```
+```bash
+npm deprecate "@prisma/orm-mysql@>=8.0.0-rc.0 <8.0.0" "Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1"
+```
 
-   The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
+The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
 
 ## Publishing again, or under `beta`
 
