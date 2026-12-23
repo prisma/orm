@@ -222,7 +222,7 @@ const exact = await db.orm.public.Product.where((p) =>
 ).all();
 ```
 
-Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
 
 Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
 
@@ -232,7 +232,17 @@ const heavy = await db.orm.public.Product.where((p, { fns }) =>
 ).all();
 ```
 
-To read values, select them in the SQL query builder, where the operations are in `fns`:
+To order by the number, cast in `orderBy`:
+
+```typescript
+const byWeight = await db.orm.public.Product.orderBy((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::numeric`.returns('pg/numeric@1').asc(),
+).all();
+```
+
+In ascending order, a row with no `weight`, or with a `null` field, sorts last.
+
+The ORM's `select` takes field names only, so read a value such as `hstoreGet` in the SQL query builder. There the operations are in `fns`:
 
 ```typescript
 const plan = db.sql.public.product
@@ -243,6 +253,7 @@ const plan = db.sql.public.product
     values: fns.hstoreValues(f.attributes),
     json: fns.hstoreToJsonb(f.attributes),
   }))
+  .where((f, fns) => fns.hstoreContains(f.attributes, { colour: 'red' }))
   .orderBy('id')
   .build();
 const rows = await db.query(plan).toArray();
@@ -300,7 +311,18 @@ Without the pack, `contract infer` fails and names each hstore column. It reads 
 
 ## What this package does not cover
 
-- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `slice` and subscripting. Use raw SQL.
+- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `skeys`, `slice` and subscripting. Use raw SQL. For example, every distinct key in use, with the table's database name:
+
+  ```typescript
+  const keys = await db
+    .query(
+      db.raw.sql`SELECT DISTINCT skeys(attributes) AS key FROM product ORDER BY key`
+        .returnsRow({ key: 'pg/text@1' })
+        .build(),
+    )
+    .toArray();
+  ```
+
 - **Operations on `hstore[]` lists.** The operations apply to a single hstore.
 - **Enums of hstore values.** Use a text enum.
 - **The GiST operator class's `siglen` parameter.**

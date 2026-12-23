@@ -95,6 +95,18 @@ describe('hstore types', () => {
       .where((c) => c.overrides.hstoreToJsonb().isNull());
   });
 
+  test('an ORM method types its result by the nullability of the field and the argument', () => {
+    db.orm.public.Product.where((c) => {
+      expectTypeOf(c.attributes.hstoreHasKey('colour').returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.overrides.hstoreHasKey('colour').returnType.nullable).toEqualTypeOf<true>();
+      expectTypeOf(
+        c.attributes.hstoreContains(c.overrides).returnType.nullable,
+      ).toEqualTypeOf<true>();
+      expectTypeOf(c.attributes.hstoreGet('colour').returnType.nullable).toEqualTypeOf<true>();
+      return c.attributes.hstoreHasKey('colour');
+    });
+  });
+
   test('the ORM fns types a result by the nullability of the field', () => {
     db.orm.public.Product.where((c, { fns }) => {
       expectTypeOf(

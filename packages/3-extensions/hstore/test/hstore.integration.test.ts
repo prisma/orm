@@ -1,5 +1,5 @@
 /**
- * hstore against a real database: `db init` creates the extension, the hstore columns and the GIN and GiST indexes from the contract, a second plan is empty, values round-trip, each operation returns what PostgreSQL computes, and each index serves `contains` and `hasKey`.
+ * hstore against a real database: `db init` creates the extension, the hstore columns and the GIN and GiST indexes from the contract, a second plan is empty, values round-trip, each operation returns what PostgreSQL computes, and each index serves `hstoreContains` and `hstoreHasKey`.
  */
 
 import postgres from '@internal/postgres/runtime';

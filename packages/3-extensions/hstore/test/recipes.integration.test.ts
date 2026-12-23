@@ -101,6 +101,7 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
         values: fns.hstoreValues(f.attributes),
         json: fns.hstoreToJsonb(f.attributes),
       }))
+      .where((f, fns) => fns.hstoreContains(f.attributes, { colour: 'red' }))
       .orderBy('id')
       .build();
     const rows = await db.query(plan).toArray();
@@ -113,7 +114,6 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
         values: ['XL', 'red'],
         json: { colour: 'red', size: 'XL' },
       },
-      { id: 2, colour: 'blue', keys: ['colour'], values: ['blue'], json: { colour: 'blue' } },
     ]);
   });
 
@@ -124,6 +124,9 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     expect(
       await db.orm.public.Product.where((p) => p.attributes.hstoreKeys().isNull()).all(),
     ).toEqual([]);
+    expect(
+      ids(await db.orm.public.Product.orderBy((p) => p.attributes.hstoreKeys().asc()).all()),
+    ).toEqual([2, 1]);
   });
 
   it('sets and removes one key without reading the row first', async () => {
@@ -175,11 +178,31 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
 
     expect({ asText: ids(asText), heavy: ids(heavy) }).toEqual({ asText: [3, 4], heavy: [3] });
 
+    const byWeight = await db.orm.public.Product.orderBy((p, { fns }) =>
+      fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::numeric`.returns('pg/numeric@1').asc(),
+    ).all();
+    expect({
+      weighed: ids(byWeight).slice(0, 2),
+      withoutWeight: ids(byWeight).slice(2).sort(),
+    }).toEqual({ weighed: [4, 3], withoutWeight: [1, 2] });
+
     await db.orm.public.Product.create({ id: 5, name: 'slab', attributes: { weight: '10 kg' } });
     await expect(
       db.orm.public.Product.where((p, { fns }) =>
         fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
       ).all(),
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
+  });
+
+  it('lists every distinct key in use with raw SQL', async () => {
+    const keys = await db
+      .query(
+        db.raw.sql`SELECT DISTINCT skeys(attributes) AS key FROM product ORDER BY key`
+          .returnsRow({ key: 'pg/text@1' })
+          .build(),
+      )
+      .toArray();
+
+    expect(keys).toEqual([{ key: 'colour' }, { key: 'size' }, { key: 'weight' }]);
   });
 });

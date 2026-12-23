@@ -19,7 +19,7 @@ Every trusted contrib module that adds types or functions gets its pack here, as
 | `unaccent` | `/unaccent/control`, `/unaccent/runtime`, `/unaccent/pack`, `/unaccent/operation-types` | `unaccent` on every text field, which removes accents, for search without regard to accents with `ilike` |
 | `fuzzystrmatch` | `/fuzzystrmatch/control`, `/fuzzystrmatch/runtime`, `/fuzzystrmatch/pack`, `/fuzzystrmatch/operation-types` | Fuzzy matching on every text field: the Levenshtein distance (`fuzzyLevenshtein`), and Soundex, Metaphone and Double Metaphone codes (`fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`) |
 | `ltree` | `/ltree/control`, `/ltree/runtime`, `/ltree/pack`, `/ltree/column-types`, `/ltree/codec-types`, `/ltree/operation-types` | Paths in a tree, such as `Top.Science.Astronomy`: the `ltree.Ltree` PSL type, the `ltree()` column type and the `pg/ltree@1` codec (a `string`); `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree` and `lca`; and a GiST index |
-| `hstore` | `/hstore/control`, `/hstore/runtime`, `/hstore/pack`, `/hstore/column-types`, `/hstore/codec-types`, `/hstore/operation-types` | A set of keys and text values in one column: the `hstore.Hstore` PSL type, the `hstore()` column type and the `pg/hstore@1` codec (a `Record<string, string \| null>`); `get`, `hasKey`, `hasAllKeys`, `hasAnyKeys`, `contains`, `containedIn`, `keys`, `values` and `toJsonb`; and GIN and GiST indexes |
+| `hstore` | `/hstore/control`, `/hstore/runtime`, `/hstore/pack`, `/hstore/column-types`, `/hstore/codec-types`, `/hstore/operation-types` | A set of keys and text values in one column: the `hstore.Hstore` PSL type, the `hstore()` column type and the `pg/hstore@1` codec (a `Record<string, string \| null>`); `hstoreGet`, `hstoreHasKey`, `hstoreHasAllKeys`, `hstoreHasAnyKeys`, `hstoreContains`, `hstoreContainedIn`, `hstoreKeys`, `hstoreValues` and `hstoreToJsonb`; and GIN and GiST indexes |
 
 ## Setting up a module
 
@@ -1094,7 +1094,7 @@ const exact = await db.orm.public.Product.where((p) =>
 ).all();
 ```
 
-Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
 
 Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
 
@@ -1104,7 +1104,17 @@ const heavy = await db.orm.public.Product.where((p, { fns }) =>
 ).all();
 ```
 
-To read values, select them in the SQL query builder, where the operations are in `fns`:
+To order by the number, cast in `orderBy`:
+
+```typescript
+const byWeight = await db.orm.public.Product.orderBy((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::numeric`.returns('pg/numeric@1').asc(),
+).all();
+```
+
+In ascending order, a row with no `weight`, or with a `null` field, sorts last.
+
+The ORM's `select` takes field names only, so read a value such as `hstoreGet` in the SQL query builder. There the operations are in `fns`:
 
 ```typescript
 const plan = db.sql.public.product
@@ -1115,6 +1125,7 @@ const plan = db.sql.public.product
     values: fns.hstoreValues(f.attributes),
     json: fns.hstoreToJsonb(f.attributes),
   }))
+  .where((f, fns) => fns.hstoreContains(f.attributes, { colour: 'red' }))
   .orderBy('id')
   .build();
 const rows = await db.query(plan).toArray();
@@ -1172,7 +1183,18 @@ Without the pack, `contract infer` fails and names each hstore column. It reads 
 
 ### What the hstore pack does not cover
 
-- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `slice` and subscripting. Use raw SQL.
+- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `skeys`, `slice` and subscripting. Use raw SQL. For example, every distinct key in use, with the table's database name:
+
+  ```typescript
+  const keys = await db
+    .query(
+      db.raw.sql`SELECT DISTINCT skeys(attributes) AS key FROM product ORDER BY key`
+        .returnsRow({ key: 'pg/text@1' })
+        .build(),
+    )
+    .toArray();
+  ```
+
 - **Operations on `hstore[]` lists.** The operations apply to a single hstore.
 - **Enums of hstore values.** Use a text enum.
 - **The GiST operator class's `siglen` parameter.**
@@ -1212,6 +1234,8 @@ const documents = await db.orm.public.Document.where((d) => d.tenantId.eq(1))
 ```
 
 For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. With an `hstore` column named `attributes`, the index serves `d.attributes.hstoreContains({ colour: 'red' })` beside the filter on `tenantId`. PostgreSQL has no default GiST operator class for a list column.
+
+With `btree_gin`, a GIN index can also pair an ordinary column with an `hstore` column: `@@index([name, attributes], type: "gin")`.
 
 Without the declaration, creating the index fails with `data type integer has no default operator class for access method "gin"`, or `"gist"`, and the apply rolls back. On Azure Database for PostgreSQL, add the module to the server parameter `azure.extensions` first, and see [Setting up a module](#setting-up-a-module) for the schema to put it in.
 

@@ -140,6 +140,53 @@ it(
   timeouts.spinUpPpgDev,
 );
 
+it(
+  'pairs a text column with an hstore column in one GIN index with btree_gin',
+  async () => {
+    const database = await createDevDatabase();
+    const control = await controlClient(database.connectionString);
+    const contract = defineContract(
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { hstore: hstorePack },
+        entities: [extension('hstore'), extension('btree_gin')],
+      },
+      ({ field, model, type: column }) => ({
+        models: {
+          Product: model('Product', {
+            fields: {
+              id: field.column(column.Int()).id(),
+              name: field.column(column.String()),
+              attributes: field.column(hstore()),
+            },
+          }).sql(({ cols, constraints }) => ({
+            table: 'product',
+            indexes: [
+              constraints.index([cols.name, cols.attributes], {
+                name: 'product_name_attributes',
+                type: 'gin',
+                options: {},
+              }),
+            ],
+          })),
+        },
+      }),
+    );
+    try {
+      const init = await control.dbInit(contract);
+      if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+      const update = await control.planUpdate(contract);
+      if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+
+      expect(update.value.plan.operations).toEqual([]);
+    } finally {
+      await control.close();
+      await database.close();
+    }
+  },
+  timeouts.spinUpPpgDev,
+);
+
 describe.each(cases)(
   'a multi-column $type index with $module',
   ({ module, type, columns, filtered }) => {
