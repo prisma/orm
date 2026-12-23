@@ -1,6 +1,7 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureInterpreterTypes } from './fixture-codec-descriptors';
+import { fixtureGeneratorFunctions } from './fixture-generator-functions';
 import {
   createBuiltinLikeControlMutationDefaults,
   interpretSqlContract,
@@ -19,6 +20,7 @@ export function interpret(schema: string) {
     ...fixtureInterpreterTypes,
     requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults,
+    generatorFunctions: fixtureGeneratorFunctions,
   });
 }
 

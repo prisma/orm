@@ -1,5 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { modelAttribute } from '@internal/psl-parser';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -101,6 +102,79 @@ namespace billing {
     expect(Object.keys(result.value.domain.namespaces['billing']?.models ?? {}).sort()).toEqual([
       'Account',
       'Invoice',
+    ]);
+  });
+
+  it('reports what a mixin gives a single-table variant, or a relation to one, in the file of the mixin', async () => {
+    const dir = await createFixtureDir();
+    const models = join(dir, 'models.prisma');
+    const mixins = join(dir, 'mixins.prisma');
+    const mixinSource = `${DIRECTIVE}model mixin Guarded {
+  @@guarded
+}
+
+model mixin AboutStaff {
+  staffBadge String
+  staff      Staff  @relation(fields: [staffBadge], references: [badge])
+}
+`;
+    await writeFile(
+      models,
+      `${DIRECTIVE}model Person {
+  id   Int    @id
+  kind String
+
+  @@discriminator(kind)
+}
+
+model Staff {
+  badge String?
+
+  @@base(Person, "staff")
+  +Guarded
+}
+
+model Note {
+  id Int @id
+  +AboutStaff
+}
+`,
+      'utf-8',
+    );
+    await writeFile(mixins, mixinSource, 'utf-8');
+
+    const modelTableOutput = { factory: (raw: unknown) => raw, onModelTable: true };
+    const context = createPostgresTestContext({ resolvedInputs: [models, mixins] });
+    const contract = prismaContract(join(dir, 'schema.prisma'), baseOptions);
+    const result = await contract.source.load({
+      ...context,
+      authoringContributions: {
+        ...context.authoringContributions,
+        entityTypes: {
+          guarded: { kind: 'entity', discriminator: 'guarded', output: modelTableOutput },
+        },
+        modelAttributes: {
+          guarded: {
+            kind: 'modelAttribute',
+            attribute: 'guarded',
+            spec: () => modelAttribute('guarded', { documentation: 'Guards the table.' }),
+            lower: (_parsed: Record<never, never>, ctx) => ({ key: ctx.storageName, entity: {} }),
+          },
+        },
+      },
+    });
+
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      {
+        code: 'PSL_TABLE_ENTITY_ON_STI_VARIANT',
+        sourceId: mixins,
+        span: { start: { offset: mixinSource.indexOf('@@guarded') } },
+      },
+      {
+        code: 'PSL_RELATION_TO_STI_VARIANT',
+        sourceId: mixins,
+        span: { start: { offset: mixinSource.indexOf('@relation') } },
+      },
     ]);
   });
 

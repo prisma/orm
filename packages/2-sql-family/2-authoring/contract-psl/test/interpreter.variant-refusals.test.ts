@@ -445,6 +445,42 @@ model Feature {
   });
 });
 
+describe('a generated value on a shared-table variant', () => {
+  const seenAt = (attribute: string) => `  seenAt DateTime ${attribute}`;
+  const bug = (field: string, attributes = '') => `model Bug {
+${field}
+
+  @@base(Task, "bug")
+${attributes}
+}`;
+
+  it.each(['@onCreate(now())', '@onUpdate(now())'])(
+    'is refused with %s, at the field',
+    (attribute) => {
+      const schema = [task(), bug(seenAt(attribute))].join('\n\n');
+      expect(diagnosticsOf(schema)).toEqual([
+        expect.objectContaining({
+          code: 'PSL_GENERATOR_ON_VARIANT_FIELD',
+          message:
+            'Field "Bug.seenAt" generates a value, but "Bug" shares the table of its base model "Task" (single-table inheritance), where a generated value is written to the rows of every variant. Declare the field on "Task", or give "Bug" a table of its own with @@map.',
+          span: at(schema, `seenAt DateTime ${attribute}`),
+        }),
+      ]);
+    },
+  );
+
+  it.each([
+    ['on an own-table variant', task(), '  @@map("bugs")', 'bugs'],
+    ['when it restates a base field exactly', task(seenAt('@onCreate(now())')), '', 'tasks'],
+  ])('is accepted %s', (_case, base, attributes, entry) => {
+    const result = interpret([base, bug(seenAt('@onCreate(now())'), attributes)].join('\n\n'));
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+    expect(result.value.execution?.mutations.defaults).toMatchObject([
+      { ref: { entry, field: 'seenAt' } },
+    ]);
+  });
+});
+
 describe('a relation of a shared-table variant over a field it restates exactly', () => {
   it('is refused when the base declares the same foreign key, instead of failing to build', () => {
     const schema = [
