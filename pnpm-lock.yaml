@@ -3929,6 +3929,9 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/2-adapter
+      '@internal/cli':
+        specifier: workspace:8.0.1
+        version: link:../../1-framework/3-tooling/cli
       '@internal/driver-postgres':
         specifier: workspace:8.0.1
         version: link:../../3-targets/postgres/3-driver
@@ -3950,6 +3953,9 @@ importers:
       '@internal/psl-printer':
         specifier: workspace:8.0.1
         version: link:../../1-framework/2-authoring/psl-printer
+      '@prisma/cli-engine':
+        specifier: 0.12.5
+        version: 0.12.5(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.1
         version: link:../../../test/utils
@@ -4032,6 +4038,9 @@ importers:
       '@internal/psl-parser':
         specifier: workspace:8.0.1
         version: link:../../1-framework/2-authoring/psl-parser
+      '@internal/psl-printer':
+        specifier: workspace:8.0.1
+        version: link:../../1-framework/2-authoring/psl-printer
       '@repo/test-utils':
         specifier: workspace:8.0.1
         version: link:../../../test/utils

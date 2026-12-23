@@ -1,0 +1,270 @@
+/**
+ * A database a Prisma 7 project made: rows, an `Unsupported("vector(3)")` column and an HNSW index added by raw SQL, because Prisma 7 cannot declare one. The `prisma` commands run in process against it, first on the Prisma 7 schema and then on the schema `contract infer` writes, as the "Prisma 7 projects" section of the README describes.
+ */
+
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
+import { prisma7Schema } from '@internal/postgres/config';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import postgres from '@internal/postgres/runtime';
+import { contractFromJson } from '@internal/postgres/static';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import pgvectorPack from '../src/exports/pack';
+import pgvectorRuntime from '../src/exports/runtime';
+import { createProject } from './helpers/project';
+import { indexesUsedWithoutSeqScan } from './helpers/vector-database';
+
+const requiredCapabilities = [...postgres18, ...postgresDriver];
+
+const prisma7SchemaText = `
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+model Document {
+  id        Int                      @id
+  title     String
+  embedding Unsupported("vector(3)")
+}
+`;
+
+const inferredIndex = '@@index([embedding], map: "Document_embedding_idx", type: "hnsw")';
+const expressionIndex =
+  '@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "document_embedding")';
+
+/** The types of the adopted contract. The client itself is built from the contract the commands emit. */
+const documentContract = defineContract(
+  { requiredCapabilities, extensions: { pgvector: pgvectorPack } },
+  ({ field, model, type }) => ({
+    entities: [extension('vector')],
+    models: {
+      Document: model('Document', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          title: field.column(type.String()),
+          embedding: field.column(type.pgvector.Vector(3)),
+        },
+      }).sql({ table: 'Document' }),
+    },
+  }),
+);
+
+describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW index', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let project: Awaited<ReturnType<typeof createProject>>;
+
+  beforeEach(async () => {
+    database = await createDevDatabase();
+    await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE EXTENSION vector');
+      await client.query(
+        'CREATE TABLE "Document" ("id" INTEGER NOT NULL, "title" TEXT NOT NULL, "embedding" vector(3) NOT NULL, CONSTRAINT "Document_pkey" PRIMARY KEY ("id"))',
+      );
+      await client.query(
+        `INSERT INTO "Document" SELECT n, 'document ' || n, ('[' || cos(n) || ',' || sin(n) || ',' || (n % 7) || ']')::vector FROM generate_series(1, 200) AS n`,
+      );
+      await client.query(
+        'CREATE INDEX "Document_embedding_idx" ON "Document" USING hnsw ("embedding" vector_cosine_ops)',
+      );
+    });
+    project = await createProject(database.connectionString);
+    await project.write('schema.prisma', prisma7SchemaText);
+    project.useContract(prisma7Schema('./schema.prisma', { requiredCapabilities }));
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+  }, timeouts.spinUpPpgDev);
+
+  afterEach(async () => {
+    await project?.remove();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  async function databaseState() {
+    return withClient(database.connectionString, async (client) => {
+      const indexes = await client.query<{ indexdef: string }>(
+        `SELECT indexdef FROM pg_indexes WHERE tablename = 'Document' AND indexname <> 'Document_pkey' ORDER BY indexname`,
+      );
+      const rows = await client.query<{ digest: string }>(
+        `SELECT count(*) || ' ' || md5(string_agg(d::text, ',' ORDER BY id)) AS digest FROM "Document" AS d`,
+      );
+      return { indexes: indexes.rows.map((row) => row.indexdef), rows: rows.rows[0]?.digest };
+    });
+  }
+
+  const handMadeIndex =
+    'CREATE INDEX "Document_embedding_idx" ON public."Document" USING hnsw (embedding vector_cosine_ops)';
+
+  it('keeps the vector column with no field on the Prisma 7 schema, where only db verify --strict reports the index', async () => {
+    const contract = JSON.parse(await project.read('contract.json'));
+    const verify = await project.run('db', 'verify');
+    const strict = await project.run('db', 'verify', '--strict');
+    const plan = await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect({
+      column: contract.storage.namespaces.public.entries.table.Document.columns.embedding,
+      fields: Object.keys(contract.domain.namespaces.public.models.Document.fields),
+      verify: verify.exitCode,
+      strict,
+      planNamesTheIndex: plan.includes('Document_embedding_idx'),
+    }).toEqual({
+      column: expect.objectContaining({ typeParams: { sql: 'vector(3)' } }),
+      fields: ['id', 'title'],
+      verify: 0,
+      strict: { exitCode: 4, output: expect.stringContaining('Document_embedding_idx') },
+      planNamesTheIndex: false,
+    });
+  });
+
+  it('drops the index with db update on the Prisma 7 schema, which the dry run lists, and keeps the rows', async () => {
+    const before = await databaseState();
+    const dryRun = await project.runOk('db', 'update', '--dry-run');
+    const afterDryRun = await databaseState();
+    await project.runOk('db', 'update');
+
+    expect({ dryRun, before, afterDryRun, after: await databaseState() }).toEqual({
+      dryRun: expect.stringContaining('DROP INDEX "public"."Document_embedding_idx"'),
+      before: { indexes: [handMadeIndex], rows: expect.stringMatching(/^200 /) },
+      afterDryRun: before,
+      after: { indexes: [], rows: before.rows },
+    });
+  });
+
+  async function inferSchema(): Promise<string> {
+    project.useContract({ path: './contract.prisma', requiredCapabilities });
+    await project.runOk('contract', 'infer', '--output', 'contract.prisma');
+    return project.read('contract.prisma');
+  }
+
+  async function useExpressionIndex(inferred: string) {
+    expect(inferred).toContain(inferredIndex);
+    await project.write('contract.prisma', inferred.replace(inferredIndex, expressionIndex));
+    await project.runOk('contract', 'emit');
+  }
+
+  /** The ids of the operations `db update --dry-run` lists. */
+  async function plannedByUpdate(): Promise<readonly string[]> {
+    const { result } = JSON.parse(await project.runOk('db', 'update', '--dry-run', '--json'));
+    return result.operations.map((operation: { readonly id: string }) => operation.id);
+  }
+
+  /** Applies the project's migrations to an empty database. */
+  async function migrateNewDatabase() {
+    const empty = await createDevDatabase();
+    try {
+      return await project.run('db', 'migrate', '--db', empty.connectionString);
+    } finally {
+      await empty.close();
+    }
+  }
+
+  const expressionIndexDefinition = expect.stringMatching(
+    /^CREATE INDEX document_embedding_[0-9a-f]{8} ON public\."Document" USING hnsw \(embedding vector_cosine_ops\)$/,
+  );
+
+  it('moves to the inferred schema and the expression form with db update, which lists the index it drops, and _nearest uses the new index', async () => {
+    const before = await databaseState();
+    const inferred = await inferSchema();
+    await useExpressionIndex(inferred);
+    const operations = await plannedByUpdate();
+    const afterDryRun = await databaseState();
+    await project.runOk('db', 'update');
+    await project.runOk('db', 'verify', '--strict');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect({
+      inferred,
+      operations,
+      afterDryRun,
+      afterUpdate: await databaseState(),
+      newDatabase: await migrateNewDatabase(),
+    }).toEqual({
+      inferred: expect.stringMatching(/embedding +pgvector\.Vector\(3\)/),
+      operations: [
+        expect.stringMatching(/Document_embedding_idx/),
+        expect.stringMatching(/document_embedding_[0-9a-f]{8}/),
+      ],
+      afterDryRun: before,
+      afterUpdate: { indexes: [expressionIndexDefinition], rows: before.rows },
+      newDatabase: expect.objectContaining({ exitCode: 0 }),
+    });
+
+    const db = postgres({
+      contract: contractFromJson<typeof documentContract>(
+        JSON.parse(await project.read('contract.json')),
+      ),
+      url: database.connectionString,
+      extensions: [pgvectorRuntime],
+    });
+    const nearest = db.orm.public.Document.using.embedding_nearest([1, 0, 0]).select('id').limit(3);
+    const query = db.toSql(nearest.prepared.all().plan);
+    const rows = await nearest.all();
+    await db.close();
+    const driver = await postgresDriverDescriptor.create(database.connectionString);
+    const indexes = await indexesUsedWithoutSeqScan(driver, query);
+    await driver.close();
+
+    expect({ found: rows.length, indexes }).toEqual({
+      found: 3,
+      indexes: [expect.stringMatching(/^document_embedding_[0-9a-f]{8}$/)],
+    });
+  });
+
+  it('only drops the old index when the new one was created first under the name Prisma gives it', async () => {
+    await useExpressionIndex(await inferSchema());
+    const dryRun = await project.runOk('db', 'update', '--dry-run');
+    const name = dryRun.match(/document_embedding_[0-9a-f]{8}/)?.[0];
+    await withClient(database.connectionString, (client) =>
+      client.query(
+        `CREATE INDEX CONCURRENTLY "${name}" ON "Document" USING hnsw ("embedding" vector_cosine_ops)`,
+      ),
+    );
+
+    expect(await plannedByUpdate()).toEqual([expect.stringContaining('Document_embedding_idx')]);
+  });
+
+  it('today asks to convert the column, though its type stays vector(3), when migration plan starts from the Prisma 7 contract', async () => {
+    await useExpressionIndex(await inferSchema());
+
+    expect(await project.run('migration', 'plan', '--name', 'vector-index')).toEqual({
+      exitCode: 2,
+      output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
+    });
+  });
+
+  it('plans the drop of the old index when the inferred contract is signed first, with migrations that today cannot build a new database', async () => {
+    const before = await databaseState();
+    const inferred = await inferSchema();
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+    await useExpressionIndex(inferred);
+    const plan = await project.runOk('migration', 'plan', '--name', 'vector-index');
+    await project.runOk('db', 'migrate');
+
+    expect({
+      plan,
+      after: await databaseState(),
+      newDatabase: await migrateNewDatabase(),
+    }).toEqual({
+      plan: expect.stringContaining('DROP INDEX "public"."Document_embedding_idx"'),
+      after: { indexes: [expressionIndexDefinition], rows: before.rows },
+      newDatabase: {
+        exitCode: expect.not.toBeOneOf([0]),
+        output: expect.stringContaining('has no default operator class for access method "hnsw"'),
+      },
+    });
+  });
+});
