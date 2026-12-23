@@ -855,6 +855,8 @@ await db.transaction(async (tx) => {
 });
 ```
 
+Use the same shape for a statement that may fail, such as an insert that can hit a unique constraint: run it in `tx.transaction(...)` and catch the error outside that call. Catching the error of a statement sent directly on `tx` does not save the rest: PostgreSQL has aborted the transaction, so nothing is stored and `db.transaction(...)` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`.
+
 To read a row and then write it without another transaction changing it in between, lock it when you read it. The lock lasts until the transaction ends; outside a transaction it is released when the statement ends.
 
 ```typescript

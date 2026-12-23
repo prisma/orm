@@ -65,7 +65,7 @@ export async function openDevDriver(
   };
 }
 
-function preparedStatementHandle(): PreparedStatementHandle {
+export function preparedStatementHandle(): PreparedStatementHandle {
   let name: unknown;
   return {
     get: () => name,

@@ -106,6 +106,37 @@ describe('tx.transaction on postgres', () => {
     },
   );
 
+  it.each(['pooled', 'serverless'] as const)(
+    'rejects with RUNTIME.TRANSACTION_COMMIT_FAILED when the outer callback caught a failed statement, saves nothing and runs the next transaction, on a %s client',
+    async (transport) => {
+      const client =
+        transport === 'pooled'
+          ? db
+          : await postgresServerless(options).connect({ url: database.connectionString });
+      try {
+        const run = client.transaction(async (tx) => {
+          await insert(tx, 'A');
+          await failingStatement(tx).catch(() => undefined);
+          await insert(tx, 'B').catch(() => undefined);
+        });
+
+        await expect(run).rejects.toMatchObject({
+          code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+          message: expect.stringMatching(
+            /^Transaction commit failed: .*an earlier statement in it failed.*nested tx\.transaction\(\)/,
+          ),
+          cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: { sqlState: '22012' } },
+        });
+        expect(await names(db)).toEqual([]);
+
+        await client.transaction((tx) => insert(tx, 'C'));
+        expect(await names(db)).toEqual(['C']);
+      } finally {
+        if (client !== db) await client.close();
+      }
+    },
+  );
+
   it('rejects with the database error of a failed statement and lets the outer transaction commit', async () => {
     await db.transaction(async (tx) => {
       await expect(tx.transaction((inner) => failingStatement(inner))).rejects.toThrow(

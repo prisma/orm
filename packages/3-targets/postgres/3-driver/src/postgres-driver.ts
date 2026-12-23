@@ -14,6 +14,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -177,6 +178,22 @@ const clientQueryLocks = new WeakMap<object, AsyncMutex>();
 
 const clientStreams = new WeakMap<ClientBase, Set<() => Promise<void>>>();
 
+const abortingErrors = new WeakMap<ClientBase, SqlQueryError>();
+
+const IN_FAILED_SQL_TRANSACTION = '25P02';
+
+function normalizeStatementError(client: ClientBase, error: unknown): Error {
+  const normalized = normalizePgClientError(client, error);
+  if (
+    SqlQueryError.is(normalized) &&
+    normalized.sqlState !== IN_FAILED_SQL_TRANSACTION &&
+    !abortingErrors.has(client)
+  ) {
+    abortingErrors.set(client, normalized);
+  }
+  return normalized;
+}
+
 function assertClientUsable(client: ClientBase): void {
   if (hasLostConnection(client))
     throw driverError('DRIVER.NOT_CONNECTED', 'Postgres connection is no longer usable.');
@@ -311,12 +328,13 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
             'pg query types require a mutable array but pg does not mutate execution params'
           >(request.params ?? []),
         });
+        abortingErrors.delete(client);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
       }
     } catch (error) {
-      throw normalizePgClientError(client, error);
+      throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
@@ -397,7 +415,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
       rows = await this.executeBuffered(client, request.sql, request.params, name);
     } catch (error) {
-      throw normalizePgClientError(client, error);
+      throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
@@ -417,7 +435,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         assertClientUsable(client);
         const result = await client
           .query(text, request.params === undefined ? undefined : [...request.params])
-          .catch(rethrowClientError(client));
+          .catch(rethrowStatementError(client));
         return {
           rows: blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
             result.rows,
@@ -613,6 +631,7 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
     try {
       assertClientUsable(this.#connection);
       await this.#connection.query(sql).catch(rethrowClientError(this.#connection));
+      abortingErrors.delete(this.#connection);
     } finally {
       releaseLock();
     }
@@ -714,8 +733,13 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
     const releaseLock = await acquireClientQueryLock(this.#connection);
     try {
       assertClientUsable(this.#connection);
-      await this.#connection.query('COMMIT').catch(rethrowClientError(this.#connection));
+      const result = await this.#connection
+        .query('COMMIT')
+        .catch(rethrowClientError(this.#connection));
       this.#onEnded();
+      if (result.command === 'ROLLBACK') {
+        throw transactionRolledBackError(abortingErrors.get(this.#connection));
+      }
     } finally {
       releaseLock();
       this.#settle();
@@ -778,7 +802,8 @@ async function sendSavepointStatement(connection: PoolClient | Client, sql: stri
   const releaseLock = await acquireClientQueryLock(connection);
   try {
     assertClientUsable(connection);
-    await connection.query(sql).catch(rethrowClientError(connection));
+    await connection.query(sql).catch(rethrowStatementError(connection));
+    abortingErrors.delete(connection);
   } finally {
     releaseLock();
   }
@@ -1228,6 +1253,22 @@ function rethrowClientError(client: PoolClient | Client): (error: unknown) => ne
   return (error) => {
     throw normalizePgClientError(client, error);
   };
+}
+
+function rethrowStatementError(client: PoolClient | Client): (error: unknown) => never {
+  return (error) => {
+    throw normalizeStatementError(client, error);
+  };
+}
+
+function transactionRolledBackError(cause: SqlQueryError | undefined): DriverRuntimeError {
+  return Object.assign(
+    driverError(
+      'DRIVER.TRANSACTION_ROLLED_BACK',
+      'PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested tx.transaction().',
+    ),
+    ifDefined('cause', cause),
+  );
 }
 
 // ADR 210 § Stale-handle retry: a re-prepare that fails again surfaces a

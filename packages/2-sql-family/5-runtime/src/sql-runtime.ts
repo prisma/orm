@@ -2104,9 +2104,11 @@ async function runAndSettleTransaction<R>(
       if (settlement?.rolledBack === true) settlement.logDroppedError(rollbackError);
       else await settlement?.abandon();
     }
-    const wrapped = runtimeError('RUNTIME.TRANSACTION_COMMIT_FAILED', 'Transaction commit failed', {
-      commitError: error,
-    });
+    const wrapped = runtimeError(
+      'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      `Transaction commit failed: ${error instanceof Error ? error.message : String(error)}`,
+      { commitError: error },
+    );
     wrapped.cause = error;
     throw wrapped;
   } finally {
