@@ -309,6 +309,15 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     );
   }
 
+  /** Renames the hand-made index to the name Prisma gives the declared one. */
+  async function renameOldIndex() {
+    const { indexes } = JSON.parse(await project.read('contract.json')).storage.namespaces.public
+      .entries.table.Document;
+    await withClient(database.connectionString, (client) =>
+      client.query(`ALTER INDEX "Document_embedding_idx" RENAME TO "${indexes[0].name}"`),
+    );
+  }
+
   async function dropOldIndexConcurrently() {
     await withClient(database.connectionString, (client) =>
       client.query('DROP INDEX CONCURRENTLY "Document_embedding_idx"'),
@@ -325,12 +334,13 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   }
 
-  describe('through migrations, from a baseline of the Prisma 7 contract', () => {
+  describe('through migrations, from a baseline of the Prisma 7 contract, today with --delete for a conversion that does nothing', () => {
     beforeEach(async () => {
       await project.runOk('migration', 'plan', '--name', 'baseline');
       await project.runOk('db', 'migrate');
     }, timeouts.spinUpPpgDev);
 
+    /** Needs `--delete` only because `migration plan` asks to convert the column, which the last "today" test about `vector(3)` pins. When that is fixed, drop the flag here and in step 4 of the README's "Prisma 7 projects". */
     const planTypedEmbedding = () =>
       project.runOk(
         'migration',
@@ -360,6 +370,50 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
     });
 
+    it('keeps the index as it is when it was renamed first', async () => {
+      const before = await databaseState();
+      await useExpressionIndex(await inferSchema());
+      await planTypedEmbedding();
+      await renameOldIndex();
+      const filesBefore = await indexFiles();
+      await project.runOk('db', 'migrate');
+      await project.runOk('db', 'verify', '--strict');
+
+      expect(await indexFiles()).toEqual(filesBefore);
+      expect(await databaseState()).toEqual({
+        indexes: [expressionIndexDefinition],
+        rows: before.rows,
+      });
+    });
+
+    it('is refused where the database forbids data loss, until the conversion is taken out of migration.ts', async () => {
+      await project.runOk('migration', 'ref', 'set', 'production', 'db');
+      await project.runOk(
+        ...['migration', 'ref', 'policy', 'set', 'production'],
+        ...['--change', 'migrate', '--data-loss', 'forbidden'],
+      );
+      await project.runOk('db', 'migrate', '--to', 'production', '--permit-policy-change');
+      await useExpressionIndex(await inferSchema());
+      await planTypedEmbedding();
+      await renameOldIndex();
+      const refused = await project.run('db', 'migrate');
+
+      const folder = await project.migrationFolder('typed_embedding');
+      const planned = await project.read(`${folder}/migration.ts`);
+      const edited = planned.replace(/ *this\.alterColumnType\(\{[^}]*\}\),\n/, '');
+      expect(edited).not.toBe(planned);
+      await project.write(`${folder}/migration.ts`, edited);
+      await project.runMigrationFile(folder);
+      await project.runOk('db', 'migrate');
+      await project.runOk('db', 'verify', '--strict');
+
+      expect(refused).toEqual({
+        exitCode: 2,
+        output: expect.stringContaining('MIGRATION.DATA_PROTECTION_FORBIDS'),
+      });
+      expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
+    });
+
     it('does not build the new index again when it was created first', async () => {
       await useExpressionIndex(await inferSchema());
       await planTypedEmbedding();
@@ -383,6 +437,32 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       await project.runOk('db', 'migrate');
 
       expect((await databaseState()).indexes).toEqual([handMadeIndex, expressionIndexDefinition]);
+    });
+  });
+
+  it('is signed with nothing rebuilt once the index was renamed, unless the database permits only migrations', async () => {
+    const before = await databaseState();
+    await useExpressionIndex(await inferSchema());
+    await renameOldIndex();
+    const filesBefore = await indexFiles();
+    const planned = await plannedByUpdate();
+    await project.runOk('db', 'sign');
+    await project.runOk('db', 'verify', '--strict');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+    const newDatabase = await migrateNewDatabase();
+    await project.runOk('migration', 'ref', 'set', 'production', 'db');
+    await project.runOk('migration', 'ref', 'policy', 'set', 'production', '--change', 'migrate');
+    await project.runOk('db', 'migrate', '--to', 'production', '--permit-policy-change');
+
+    expect({ planned, newDatabase, after: await databaseState() }).toEqual({
+      planned: [],
+      newDatabase: expect.objectContaining({ exitCode: 0 }),
+      after: { indexes: [expressionIndexDefinition], rows: before.rows },
+    });
+    expect(await indexFiles()).toEqual(filesBefore);
+    expect(await project.run('db', 'sign')).toEqual({
+      exitCode: 2,
+      output: expect.stringContaining('MIGRATION.CHANGE_POLICY_FORBIDS'),
     });
   });
 
@@ -441,6 +521,19 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       exitCode: 2,
       output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
     });
+  });
+
+  it('neither drops nor builds the index when a planned migration does both and the index was renamed first', async () => {
+    const inferred = await inferSchema();
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+    await useExpressionIndex(inferred);
+    await project.runOk('migration', 'plan', '--name', 'vector-index');
+    await renameOldIndex();
+    const filesBefore = await indexFiles();
+    await project.runOk('db', 'migrate');
+
+    expect(await indexFiles()).toEqual(filesBefore);
   });
 
   it('plans the drop of the old index when the inferred contract is signed first, with migrations that today cannot build a new database', async () => {

@@ -249,9 +249,11 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Field names you'd prefer to alias.
 - An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class:
   1. Write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
-  2. Run `prisma db update --dry-run`. If it plans nothing, sign as below. Otherwise the index gets a new name, and `db sign` refuses until the new index exists.
-  3. On a database whose history need not be kept, run `prisma db update` in place of `db sign`. It drops the old index, builds the new one while blocking writes to the table, signs, and sets the `db` ref (with `--db` or in CI, only with `--advance-ref db`).
-  4. In production, or on a large table, do not run `db update`. With the user's agreement, run `CREATE INDEX CONCURRENTLY` under the name the dry run shows and `DROP INDEX CONCURRENTLY` on the old index, then `db sign`.
+  2. Run `prisma db update --dry-run`. If it plans nothing, sign as below. Otherwise it lists the drop of the old index and the creation of one with a new name, and `db sign` refuses until that name exists.
+  3. With the user's agreement, rename the index on each database: `ALTER INDEX "<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt. Check first that the expression has the operator class and options of `indexdef`, because Prisma does not compare the operator class.
+  4. Run the dry run again, check that it plans nothing, and sign as below. Do not let `db update` make the change on production or a large table: it builds the index again and blocks writes to the table meanwhile.
+
+  `db sign` is refused with `MIGRATION.CHANGE_POLICY_FORBIDS` on a database that records the change policy `migrate` alone. That database already has migrations: plan one, rename the index to the name the plan shows, and run `prisma db migrate`.
 
   Details: "Adopting an existing index" in `node_modules/@prisma/orm-extension-pgvector/README.md`, and "Adopting an existing trigram index" in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 

@@ -117,19 +117,20 @@ describe('nearest rows of one tenant', {
   });
 
   it('stops after hnsw.max_scan_tuples rows, so raising it fills the limit', async () => {
-    const search = (maxScanTuples: string) =>
+    const search = (raised: boolean) =>
       db.transaction(async (tx) => {
         await tx.execute(tx.raw.sql`SET LOCAL enable_seqscan = off`.affectedCount().build());
         await tx.execute(
           tx.raw.sql`SET LOCAL hnsw.iterative_scan = strict_order`.affectedCount().build(),
         );
-        await tx
-          .query(
-            tx.raw.sql`SELECT set_config('hnsw.max_scan_tuples', ${maxScanTuples}, true) AS value`
-              .returnsRow({ value: 'pg/text@1' })
-              .build(),
+        await tx.execute(
+          (raised
+            ? tx.raw.sql`SET LOCAL hnsw.max_scan_tuples = 100000`
+            : tx.raw.sql`SET LOCAL hnsw.max_scan_tuples = 1`
           )
-          .toArray();
+            .affectedCount()
+            .build(),
+        );
         const rows = await tx.orm.public.Item.where((p) => p.tenantId.eq(tenantId))
           .using.embedding_nearest(queryVector)
           .select('id')
@@ -138,8 +139,8 @@ describe('nearest rows of one tenant', {
         return rows.length;
       });
 
-    expect(await search('1')).toBeLessThan(5);
-    expect(await search('2000')).toBe(5);
+    expect(await search(false)).toBeLessThan(5);
+    expect(await search(true)).toBe(5);
   });
 
   it('finds the exact nearest rows through an index on the filter column, with no iterative scan', async () => {
