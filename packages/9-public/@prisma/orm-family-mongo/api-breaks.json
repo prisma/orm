@@ -4,7 +4,7 @@
     "export": "compileMongoQuery",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.1-ea.0",
+    "lastRelease": "8.0.1",
     "fingerprint": "1b1e0229a2464c61",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
   }
