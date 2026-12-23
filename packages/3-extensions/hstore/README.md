@@ -222,7 +222,17 @@ const exact = await db.orm.public.Product.where((p) =>
 ).all();
 ```
 
-Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
+`fns.eq` compares lists in order, and PostgreSQL stores the keys in its own order, so compare `hstoreKeys` or `hstoreValues` this way only for one key. To match an exact set of several keys, require them all and count the keys:
+
+```typescript
+const exactly = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
+)
+  .where((p, { fns }) => fns.raw`cardinality(akeys(${p.attributes})) = ${2}`.returns('pg/bool@1'))
+  .all();
+```
+
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
 
 Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
 

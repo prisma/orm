@@ -92,6 +92,21 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     });
   });
 
+  it('matches an exact set of keys by requiring and counting them, not by comparing lists', async () => {
+    const asList = await db.orm.public.Product.where((p, { fns }) =>
+      fns.eq(fns.hstoreKeys(p.attributes), ['colour', 'size']),
+    ).all();
+    const exactly = await db.orm.public.Product.where((p) =>
+      p.attributes.hstoreHasAllKeys(['colour', 'size']),
+    )
+      .where((p, { fns }) =>
+        fns.raw`cardinality(akeys(${p.attributes})) = ${2}`.returns('pg/bool@1'),
+      )
+      .all();
+
+    expect({ asList: ids(asList), exactly: ids(exactly) }).toEqual({ asList: [], exactly: [1] });
+  });
+
   it('selects values in the SQL query builder', async () => {
     const plan = db.sql.public.product
       .select('id')
@@ -163,6 +178,15 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     expect(
       (await db.orm.public.Product.where({ id: 2 }).all()).map((row) => row.attributes),
     ).toEqual([{ colour: 'green', size: null }]);
+  });
+
+  it('refuses null interpolated into raw SQL', async () => {
+    await expect(async () =>
+      db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+        // @ts-expect-error null is not a value raw SQL can interpolate
+        attributes: fns.raw`${p.attributes} || hstore(${'size'}, ${null})`.returns('pg/hstore@1'),
+      })),
+    ).rejects.toMatchObject({ code: 'RUNTIME.RAW_SQL_UNSUPPORTED_INTERPOLATION' });
   });
 
   it('compares values as text, so a number needs a cast', async () => {

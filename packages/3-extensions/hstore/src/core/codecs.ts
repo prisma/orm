@@ -6,7 +6,6 @@ import {
   type ColumnHelperForStrict,
   column,
   type DataTypeValue,
-  refuseJsonValue,
 } from '@internal/framework-components/codec';
 import { runtimeError } from '@internal/framework-components/runtime';
 import {
@@ -40,10 +39,15 @@ export class HstoreCodec extends CodecImpl<
     return formatHstore(value);
   }
   async fromWire(wire: string, _ctx: CodecCallContext): Promise<Hstore> {
-    return (
-      parseHstore(wire) ??
-      refuseJsonValue(HSTORE_CODEC_ID, 'the text PostgreSQL prints for an hstore', wire)
-    );
+    const value = typeof wire === 'string' ? parseHstore(wire) : undefined;
+    if (value === undefined) {
+      throw runtimeError(
+        'RUNTIME.DECODE_FAILED',
+        'An hstore is read from the text PostgreSQL prints for it, and this row returned something else.',
+        { codecId: HSTORE_CODEC_ID, wirePreview: String(wire).slice(0, 100) },
+      );
+    }
+    return value;
   }
   fromDataTypeValue(value: DataTypeValue<Hstore>): Hstore {
     return Object.fromEntries(Object.entries(value.value));

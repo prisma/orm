@@ -69,6 +69,12 @@ describe('pg/hstore@1', () => {
     },
   );
 
+  it.each([{ a: '1' }, 42, null])('refuses to read %j, which is not text', async (wire) => {
+    await expect(Reflect.apply(codec.fromWire, codec, [wire, ctx])).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+    });
+  });
+
   it('reads an empty hstore as an object with no keys', async () => {
     expect(await codec.fromWire('', ctx)).toEqual({});
   });

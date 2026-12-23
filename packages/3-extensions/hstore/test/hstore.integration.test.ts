@@ -5,6 +5,8 @@
 import postgres from '@internal/postgres/runtime';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { formatHstore } from '../src/core/hstore-text';
+import type { Hstore } from '../src/core/hstore-value';
 import hstore from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
@@ -350,7 +352,7 @@ describe('hstore against a database', {
         sql,
         params: params.map((param) =>
           param !== null && typeof param === 'object' && !Array.isArray(param)
-            ? '"colour"=>"red"'
+            ? formatHstore(param as Hstore)
             : param,
         ),
       });
