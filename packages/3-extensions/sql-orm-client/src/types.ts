@@ -3945,8 +3945,8 @@ type RelationNamesHoldingKey<
     : never;
 }[RowKeyedRelationNames<TContract, ModelName, NsId>];
 
-/** The fields and relation callbacks of a new row, with the key fields a relation can give left optional. */
-type RowWithOptionalKeys<
+/** The fields every new row of the model has, apart from its keys. */
+type RequiredRowFields<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
@@ -3956,14 +3956,18 @@ type RowWithOptionalKeys<
     RequiredCreateFieldNames<TContract, ModelName, NsId>,
     RelationKeyFieldNames<TContract, ModelName, NsId>
   >
+>;
+
+/** The other fields of a new row, with the keys, and its relation callbacks. */
+type OptionalRowFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = Pick<
+  DefaultModelInputRow<TContract, ModelName, NsId>,
+  | OptionalCreateFieldNames<TContract, ModelName, NsId>
+  | RelationKeyFieldNames<TContract, ModelName, NsId>
 > &
-  Partial<
-    Pick<
-      DefaultModelInputRow<TContract, ModelName, NsId>,
-      | OptionalCreateFieldNames<TContract, ModelName, NsId>
-      | RelationKeyFieldNames<TContract, ModelName, NsId>
-    >
-  > &
   RelationMutationFields<TContract, ModelName, 'create', NsId>;
 
 type RelationKey = { readonly value: unknown; readonly relations: string };
@@ -3980,7 +3984,11 @@ type RelationKeys<
   };
 };
 
-/** The row `create()` takes, with its key fields optional: the model's, or the base model's and the variant's without the discriminator. */
+/**
+ * The row `create()` takes, with its key fields optional: the model's, or the base model's and the variant's without the discriminator.
+ *
+ * The optional properties are one object type. TypeScript compares a row that contains a type parameter with each member of an intersection, and refuses it for a member that has only optional properties when the row's known part shares none of them.
+ */
 type CreateRow<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -3988,21 +3996,31 @@ type CreateRow<
   NsId extends string,
 > = VariantValue extends string
   ? Omit<
-      RowWithOptionalKeys<TContract, ModelName, NsId>,
+      RequiredRowFields<TContract, ModelName, NsId>,
       DiscriminatorFieldName<TContract, ModelName, NsId>
     > &
-      RowWithOptionalKeys<
+      RequiredRowFields<
         TContract,
         VariantModelName<TContract, ModelName, VariantValue, NsId>,
         VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+      > &
+      Partial<
+        Omit<
+          OptionalRowFields<TContract, ModelName, NsId>,
+          DiscriminatorFieldName<TContract, ModelName, NsId>
+        > &
+          OptionalRowFields<
+            TContract,
+            VariantModelName<TContract, ModelName, VariantValue, NsId>,
+            VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+          >
       >
-  : RowWithOptionalKeys<TContract, ModelName, NsId>;
+  : RequiredRowFields<TContract, ModelName, NsId> &
+      Partial<OptionalRowFields<TContract, ModelName, NsId>>;
 
-type AtLeastOne<T> = keyof T extends never
-  ? never
-  : {
-      [K in keyof T]-?: Required<Pick<T, K>> & Partial<Omit<T, K>>;
-    }[keyof T];
+type OneRequired<T> = {
+  [K in keyof T]-?: Required<Pick<T, K>>;
+}[keyof T];
 
 /** At least one relation callback of the model, or of the base model or its variant. */
 type CreateRowCallbacks<
@@ -4011,9 +4029,9 @@ type CreateRowCallbacks<
   VariantValue,
   NsId extends string,
 > =
-  | AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>
+  | OneRequired<RelationMutationFields<TContract, ModelName, 'create', NsId>>
   | (VariantValue extends string
-      ? AtLeastOne<
+      ? OneRequired<
           RelationMutationFields<
             TContract,
             VariantModelName<TContract, ModelName, VariantValue, NsId>,
