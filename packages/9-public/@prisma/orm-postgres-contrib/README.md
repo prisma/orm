@@ -1039,7 +1039,7 @@ Every operation applies to cube fields. An `other` argument is a cube value or a
 | `cubeLl(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
 | `cubeUr(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
 
-An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. Through `fns`, the result's type includes `null` only when an operand can be null. The result of a field method is always typed as if it could be null.
+An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. The result's type includes `null` only when the field or an argument can be null.
 
 Give every value in a column the same number of dimensions. When the two sides of `cubeContains` or `cubeContainedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `cubeOverlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `cubeContainedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
 

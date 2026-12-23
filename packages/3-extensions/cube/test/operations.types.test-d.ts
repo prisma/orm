@@ -83,6 +83,14 @@ describe('cube types', () => {
       .where((c) => c.area.cubeOverlaps(c.position));
   });
 
+  test('a field method on a field that cannot be null is nullable only for an argument that can', () => {
+    db.orm.public.Place.where((c) => {
+      expectTypeOf(c.position.cubeDistance([0]).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(c.position.cubeDistance(c.area).returnType.nullable).toEqualTypeOf<true>();
+      return c.position.cubeContains([1]);
+    });
+  });
+
   test('the ORM offers each operation on a cube field, and refuses other fields and values', () => {
     db.orm.public.Place.where((c) => c.position.cubeContains([1]))
       .where((c) => c.area.cubeOverlaps(c.position))

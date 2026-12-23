@@ -10,6 +10,7 @@ import { contract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
 
 const search = `SELECT count(*)::int4 AS found FROM place WHERE position <@ '(500,500),(600,600)'`;
+const pairSearch = `SELECT count(*)::int4 AS found FROM place WHERE cube_dim(position) = 2 AND position <@ '(5,5),(6,6)'`;
 
 describe('cube values PostgreSQL treats unexpectedly', {
   concurrent: false,
@@ -40,13 +41,13 @@ describe('cube values PostgreSQL treats unexpectedly', {
     await database?.close();
   }, timeouts.spinUpPpgDev);
 
-  async function searched(settings: readonly string[]) {
+  async function searched(query: string, settings: readonly string[]) {
     return withClient(database.connectionString, async (client) => {
       await client.query('BEGIN');
       try {
         for (const setting of settings) await client.query(`SET LOCAL ${setting} = off`);
-        const plan = await client.query(`EXPLAIN (FORMAT JSON) ${search}`);
-        const result = await client.query<{ found: number }>(search);
+        const plan = await client.query(`EXPLAIN (FORMAT JSON) ${query}`);
+        const result = await client.query<{ found: number }>(query);
         return {
           usesIndex: JSON.stringify(plan.rows[0]).includes('place_position_'),
           ...result.rows[0],
@@ -57,13 +58,26 @@ describe('cube values PostgreSQL treats unexpectedly', {
     });
   }
 
+  const sequentialOnly = ['enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan'];
+  const indexOnly = ['enable_seqscan'];
+
   it('finds values with fewer dimensions inside a box in a sequential scan, and not through the index', async () => {
     expect({
-      sequential: await searched(['enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan']),
-      indexed: await searched(['enable_seqscan']),
+      sequential: await searched(search, sequentialOnly),
+      indexed: await searched(search, indexOnly),
     }).toEqual({
       sequential: { usesIndex: false, found: 2 },
       indexed: { usesIndex: true, found: 0 },
+    });
+  });
+
+  it('finds the same two-dimensional values with and without the index', async () => {
+    expect({
+      sequential: await searched(pairSearch, sequentialOnly),
+      indexed: await searched(pairSearch, indexOnly),
+    }).toEqual({
+      sequential: { usesIndex: false, found: 66 },
+      indexed: { usesIndex: true, found: 66 },
     });
   });
 
