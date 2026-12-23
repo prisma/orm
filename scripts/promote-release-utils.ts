@@ -205,11 +205,22 @@ export function formatPromotion(promotion: Promotion): string {
   ].join('\n');
 }
 
+/**
+ * The promote job moves the packages in the plan's order, and stops at the first move that fails.
+ * The promotion of `prisma`, in prisma/prisma-cli, waits until this package is at `latest` and takes
+ * that as the sign that every package here has moved, so it goes last.
+ */
+const MOVES_LAST = '@prisma/orm-toolchain';
+
 export function promotionPlan(version: string, promotion: Promotion): PromotionPlan {
   return {
     version,
     packages: [...promotion.moves, ...promotion.unchanged]
       .map(({ name, version: packageVersion }) => ({ name, version: packageVersion }))
-      .sort((a, b) => (a.name < b.name ? -1 : 1)),
+      .sort(
+        (a, b) =>
+          Number(a.name === MOVES_LAST) - Number(b.name === MOVES_LAST) ||
+          (a.name < b.name ? -1 : 1),
+      ),
   };
 }

@@ -12,6 +12,7 @@ const workflow = matter(
 const moveStep = workflow.jobs.promote.steps.find((step) => step.id === 'move');
 const markStep = workflow.jobs['mark-latest'].steps.at(-1);
 const semverLt = workflow.env.SEMVER_LT;
+const latestOf = workflow.env.LATEST_OF;
 
 function read(file) {
   try {
@@ -21,10 +22,12 @@ function read(file) {
   }
 }
 
-// Runs the move step against a stand-in registry client that logs its calls. `latest` gives a
-// package's current latest; `missing` lists name@version the registry lacks; `failing` lists
-// name@version whose move of latest fails; `unticked` lists packages whose trusted publisher
-// refuses every tag change; `removalFails` lists packages whose throwaway tag cannot be removed.
+// Runs the move step against a stand-in registry client that logs its calls, and a stand-in curl.
+// `latest` gives a package's current latest, which only curl's answer has: the client answers with an
+// older one, as it can for five minutes after a move. `missing` lists name@version the registry
+// lacks; `failing` lists name@version whose move of latest fails; `unticked` lists packages whose
+// trusted publisher refuses every tag change; `removalFails` lists packages whose throwaway tag
+// cannot be removed.
 function runMove(
   plan,
   {
@@ -44,19 +47,13 @@ function runMove(
     writeFileSync(
       join(dir, 'npm'),
       [
-        '#!/bin/bash',
+        '#!/usr/bin/env bash',
         `echo "$*" >> "${calls}"`,
         'if [ "$1" = view ] && [ "$3" = version ]; then',
         `  for m in ${list(missing)}; do [ "$m" = "$2" ] && exit 0; done`,
         '  echo "${2##*@}"; exit 0',
         'fi',
-        'if [ "$1" = view ]; then',
-        `  for f in ${list(lookupFailsOnce)}; do [ "$f" = "$2" ] && [ ! -e "${dir}/lookup-failed" ] && touch "${dir}/lookup-failed" && exit 1; done`,
-        ...Object.entries(latest).map(
-          ([name, version]) => `  [ "$2" = "${name}" ] && echo "${version}" && exit 0`,
-        ),
-        '  echo 0.0.0; exit 0',
-        'fi',
+        'if [ "$1" = view ]; then echo 0.0.0; exit 0; fi',
         `for u in ${list(unticked)}; do [ "$1" = dist-tag ] && [ "\${3%@*}" = "$u" ] && exit 1; done`,
         `for r in ${list(removalFails)}; do [ "$2" = rm ] && [ "$3" = "$r" ] && exit 1; done`,
         `for f in ${list(failing)}; do [ "$f" = "$3" ] && [ "$4" = latest ] && exit 1; done`,
@@ -64,11 +61,32 @@ function runMove(
         '',
       ].join('\n'),
     );
-    chmodSync(join(dir, 'npm'), 0o755);
+    const address = (name) =>
+      `https://registry.npmjs.org/-/package/${name.replace('/', '%2f')}/dist-tags`;
+    writeFileSync(
+      join(dir, 'curl'),
+      [
+        '#!/usr/bin/env bash',
+        ...lookupFailsOnce.map(
+          (name) =>
+            `[[ "$*" = *" ${address(name)}" ]] && [ ! -e "${dir}/lookup-failed" ] && touch "${dir}/lookup-failed" && exit 22`,
+        ),
+        'case "$*" in',
+        ...Object.entries(latest).map(
+          ([name, version]) => `  *" ${address(name)}") echo '{"latest":"${version}"}';;`,
+        ),
+        '  *"/-/package/@prisma%2form-"?"/dist-tags") echo \'{"latest":"0.0.0"}\';;',
+        '  *) exit 22;;',
+        'esac',
+        '',
+      ].join('\n'),
+    );
+    for (const name of ['npm', 'curl']) chmodSync(join(dir, name), 0o755);
     const output = join(dir, 'output');
     writeFileSync(output, '');
     const result = spawnSync('bash', ['-e', '-c', moveStep.run], {
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         PLAN: JSON.stringify(plan),
@@ -77,6 +95,7 @@ function runMove(
         GITHUB_RUN_ID: '7',
         GITHUB_RUN_ATTEMPT: '1',
         SEMVER_LT: semverLt,
+        LATEST_OF: latestOf,
         ALLOW_DOWNGRADE: String(allowDowngrade),
       },
     });
@@ -116,6 +135,10 @@ describe('the promotion jobs of publish.yml', () => {
     assert.match(publish.if, /inputs\.promote-version == ''/);
   });
 
+  it('keep the name by which promote-together in prisma/prisma-cli finds the check job', () => {
+    assert.equal(workflow.jobs.check.name, 'Check the promotion');
+  });
+
   it('use no stored npm token and write no npm credentials', () => {
     const jobs = ['check', 'promote', 'mark-latest'].map((name) => workflow.jobs[name]);
     const envKeys = [
@@ -147,10 +170,11 @@ describe('the npm version check', () => {
   function accepts(version) {
     const dir = mkdtempSync(join(tmpdir(), 'promote-npm-version-'));
     try {
-      writeFileSync(join(dir, 'npm'), `#!/bin/bash\necho ${version}\n`);
+      writeFileSync(join(dir, 'npm'), `#!/usr/bin/env bash\necho ${version}\n`);
       chmodSync(join(dir, 'npm'), 0o755);
       const result = spawnSync('bash', ['-e', '-c', step.run], {
         encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
         env: { PATH: `${dir}:${process.env.PATH}`, SEMVER_LT: semverLt },
       });
       return result.status === 0;
@@ -337,7 +361,7 @@ function runMark(
     writeFileSync(
       join(dir, 'gh'),
       [
-        '#!/bin/bash',
+        '#!/usr/bin/env bash',
         `echo "$*" >> "${calls}"`,
         `if [ "$1 $2" = "release view" ]; then echo ${prerelease}; exit 0; fi`,
         lookupFails
@@ -352,6 +376,7 @@ function runMark(
     chmodSync(join(dir, 'gh'), 0o755);
     const result = spawnSync('bash', ['-e', '-c', markStep.run], {
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         VERSION: version,

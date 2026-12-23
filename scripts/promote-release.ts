@@ -19,21 +19,43 @@ import {
   PromotionError,
   planPromotion,
   promotionPlan,
-  releaseRootMismatch,
+  type RegistryState,
   registryStateFrom,
+  releaseRootMismatch,
 } from './promote-release-utils.ts';
 import { readPublishedManifests } from './release-plan-workspace.ts';
 
 const USAGE =
   'Usage: node scripts/promote-release.ts <root version> [--release-root <dir>] [--allow-downgrade] [--plan-out <file>]';
 
-function readRegistry(name: string) {
-  return registryStateFrom(
+function readRegistry(name: string): RegistryState {
+  const state = registryStateFrom(
     name,
     spawnSync('npm', ['view', name, 'versions', 'dist-tags', 'time', '--json'], {
       encoding: 'utf-8',
     }),
   );
+  return state.versions.length === 0 ? state : { ...state, latest: latestOf(name) };
+}
+
+/** The current `latest`, read from an address the registry does not cache, unlike `npm view`'s. */
+function latestOf(name: string): string | undefined {
+  const { status, stdout, stderr } = spawnSync(
+    'curl',
+    [
+      '-fsS',
+      '--max-time',
+      '30',
+      '--retry',
+      '3',
+      `https://registry.npmjs.org/-/package/${name.replace('/', '%2f')}/dist-tags`,
+    ],
+    { encoding: 'utf-8' },
+  );
+  if (status !== 0) {
+    throw new PromotionError(`Reading the current latest of ${name} failed: ${stderr}`);
+  }
+  return JSON.parse(stdout).latest;
 }
 
 interface Options {
