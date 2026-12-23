@@ -131,35 +131,43 @@ This used to be called *diamond convergence* in some Prisma 8 docs; the situatio
 
 Either way, the on-disk plan is stale.
 
-**Resolution.** The on-disk plan is stale because its `from` hash is no longer the head of the graph; apply the cluster's standard *edit → plan → apply* loop to the post-rebase state and the planner produces a fresh migration whose `from` matches the new head. Step by step, for a branch and `main`: *Workflow — bring `main` into your branch* below.
+**Resolution.** The on-disk plan is stale because its `from` hash is no longer the contract the deploy starts from. Plan the change again from the contract the destination ref names (`migration plan --from <ref>`); `migration plan` never chains from the newest migration on disk, so name the ref. The new migration's `from` is then where the deploy starts. Step by step, for a branch and `main`: *Workflow — bring `main` into your branch* below.
 
 **The one thing the planner can't do for you** is port custom data-transform logic from the abandoned `migration.ts` into the new one — schema deltas are derived from the contract, but any hand-written `data` operations are yours to carry across before applying. There is no separate "revalidate" step, no special "diamond apply" flow.
 
 ## Workflow — bring `main` into your branch
 
-Use it when `main` has moved since your branch began: git rejects your push, or you are about to merge a branch that has a migration. Merge; don't throw your branch away and make the changes again, which gets harder with every commit on it.
+Use it when `main` has moved on since your branch began and your branch has a migration: git rejects your push, or you are about to merge. Merge `main` in; don't throw your branch away and make the changes again, which gets harder with every commit on it.
 
-1. **`git merge origin/main`.** Your migration directories and `main`'s don't conflict. Expect conflicts in these files:
+1. **`git fetch`, then `git merge origin/main`.** Your migration directories and `main`'s don't conflict. Expect conflicts in these files:
    - `contract.prisma` (or `contract.ts`), if both sides changed the same lines: settle it like code.
    - `contract.json` and `contract.d.ts`: don't edit them. Run `prisma contract emit`, which writes them from the merged source.
-   - `migrations/app/refs/<ref>.json` for the ref your deploy goes to (`production`, say): take `main`'s `hash`, and keep the `invariants` of both sides.
+   - `migrations/app/refs/<ref>.json` for the ref your deploy goes to (`production`, say). A ref file holds the `hash` of the contract the deploy goes to, and in `invariants` the ids of the data changes its database must have had (step 3 explains them). Take `main`'s `hash`, and keep the ids of both sides.
    - `migrations/app/refs/db.json`: take `main`'s side. Step 5 moves it to the merged contract.
-2. **Read the migrations that came from `main`** (`git diff --stat HEAD...MERGE_HEAD -- migrations` while the merge is open, then each one's `migration.ts`). Your data changes run after them, so they must work with the schema and the data as `main` left them.
-3. **Plan from the contract the deploy starts from:** `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. It should contain only your changes. If it has operations for changes you didn't make, it started from the wrong contract: delete it and plan again with `--from <ref>`. Then copy your data transforms into it, with the same `invariantId` as before, and run `node <migration dir>/migration.ts`. Rewrite each one against the merged contract and against what `main`'s migrations did to the data it reads and writes. Check each transform against the findings in *Workflow — "What's about to run on deploy?"*.
-4. **Point the ref at it:** `prisma migration ref set <ref> <migration dir>`, then check that the ref's file still lists both sides' ids.
-5. **Bring your development database to the merged contract with `prisma db update`.** It asks about each change that would lose data; answer each with the flag the question names, the way `main`'s migrations answered it. It runs no data transforms, so `main`'s data changes don't reach your development rows; that is acceptable for development data. Never change the database by hand with SQL, and never edit or delete rows in Prisma's own tables.
-6. **Rehearse the deploy** on an empty scratch database, for example one you create on your local database server. Bring it to where the deployed database is, with `main`'s ref and its data changes, then run what the deploy will run:
+2. **Read the migrations that came from `main`:** `git diff --stat <your branch>...origin/main -- migrations`, then each one's `migration.ts`. Your data changes run after them, so they must work with the schema and the data as `main` left them.
+3. **Plan your change again from where the deploy starts.**
+   1. Run `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. After step 1 the ref names `main`'s contract, so the new migration should contain only your changes. If it has operations for changes you didn't make, the ref's `hash` is not `main`'s: fix the ref file as step 1 says, delete the new migration, and plan again.
+   2. Copy the data transforms of your branch's old migration into the new one, each with the same `invariantId`. An `invariantId` names a data change. The ref lists the ids its database must have had, and a deploy takes a route that runs each one the database has not had, so keeping the id keeps the ref's requirement pointing at your change.
+   3. Rewrite each transform against the merged contract and against what `main`'s migrations did to the data it reads and writes. Check each one against the findings in *Workflow — "What's about to run on deploy?"*.
+   4. Run `node <migration dir>/migration.ts`.
+   5. Your branch's old migration is now abandoned: no deploy goes through it. If no shared database has run it (check any preview database with `prisma migration log --db <url>`), delete its directory. If one has, keep it, so that database's contract stays in the migration graph, and tell the user that database needs to be brought to the merged contract.
+4. **Point the ref at the new migration:** `prisma migration ref set <ref> <migration dir>`. Then check that the ref's file still lists both sides' ids.
+5. **Bring your development database to the merged contract with `prisma db update`.** It asks about each change that would lose data. Answer each with the flag the question names, the way `main`'s migrations answered it: a rename in their `migration.ts` is `--rename`, a drop is `--delete`. It runs no data transforms, so `main`'s data changes don't reach your development rows; that is acceptable for development data. Never change the database by hand with SQL, and never edit or delete rows in Prisma's own tables.
+6. **Rehearse the deploy** on an empty scratch database that you create for this, for example on your local database server. Bring it to where the deployed database is, with `main`'s ref and its data changes, then run what the deploy will run:
 
    ```bash
    git show origin/main:migrations/app/refs/<ref>.json > migrations/app/refs/main-<ref>.json
-   prisma db migrate --db <scratch> --to main-<ref>
+   prisma db migrate --db <scratch> --to main-<ref> --permit-policy-change
    rm migrations/app/refs/main-<ref>.json
    prisma db migrate --db <scratch> --to <ref>
    ```
 
-   A refusal of the last command (`MIGRATION.PATH_UNREACHABLE`, `MIGRATION.NO_INVARIANT_PATH`) is the deploy's refusal: fix it before you push. Drop the scratch database afterwards.
+   - `--permit-policy-change` records the ref's policies in the scratch database, as the deployed database records them. Without it, a ref that declares policies is refused with `MIGRATION.POLICY_MISMATCH` before anything runs. Pass it only on a scratch database you created, never on a shared one.
+   - If the first command is refused because no migration starts at the empty contract (a project adopted with `db sign` and no baseline migration), this rehearsal cannot run. Skip it, and run `prisma db migrate --dry-run --to <ref> --db <url>` against the deployed database instead, if you may connect to it; it only reads.
+   - A refusal of the last command (`MIGRATION.PATH_UNREACHABLE`, `MIGRATION.NO_INVARIANT_PATH`, `MIGRATION.POLICY_MISMATCH`) is the deploy's refusal: fix it before you push.
+   - Drop the scratch database when you are done. The rule against dropping databases protects databases that hold data; this one holds nothing anyone needs.
 
-Leave your branch's earlier migration on disk; it keeps its `invariantId`, which the new migration shares. Commit the merge, then push. If `main` moves again before your push, do this again. If you rebase instead of merging, settle the same files the same way at each stop, then do steps 2 to 6.
+Commit the merge, then push. If `main` moves again before your push, do this again. If you rebase instead of merging, settle the same files the same way at each stop where they conflict, then do steps 2 to 6 once the rebase is done.
 
 ## Workflow — set, list, get, delete refs
 

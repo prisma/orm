@@ -665,24 +665,52 @@ pnpm prisma db sign --db $DATABASE_URL
 
 ## Workflow — A deploy refused because the database already has part of a migration
 
-Use it when `db migrate` on a shared database fails its precheck (`MIGRATION.PRECHECK_FAILED`) because an object the migration creates is already there: someone changed that database by hand, or another tool did. On Postgres the failed run rolled back, so the database is still at the contract it records and has not run the migration.
+Use it when `db migrate` on a shared database refuses a migration because someone, or another tool, already made part of its change by hand. The runner skips an operation whose result already holds, so the refusal comes in one of two forms:
 
-1. **Find out what the database really has, without changing it.** `prisma db schema --db <url>` prints its schema, and `prisma db verify --strict --db <url>` lists what differs from the contract, extras included (without `--strict`, extra tables, columns and indexes don't count). Compare that with what the refused migration's operations create, object by object.
-2. **Don't make the database fit by hand,** and don't take a route that records the migration without running it: `db sign` checks the schema first and refuses a database that differs, and inferring the contract from this database (`contract infer`) would throw away what the migration was meant to do.
-3. **Change the refused migration so that it runs both on this database and on a new one.** No shared database has run it (check each one the deploy reaches, staging and previews included, with `migration log --db <url>`; if one has, don't change it, and ask the user), so it may be changed (*Never edit a migration a shared database has run*, in SKILL.md). It must still build a new database from its starting contract, so don't write it for this database alone. An operation is skipped where its result already holds, so where the database already has an object, start with an operation whose result is what it has, then change that to what the contract wants; where no operation expresses that, a `rawSql` step with its own check does (*Author a migration by hand*). Keep the data already there; changes to rows go in a `dataTransform` (*Data changes go in a data transform*). If anything holding data would have to be dropped, ask the user first. Then run `node <migration dir>/migration.ts`.
-4. **Check before pushing:** `prisma db migrate --dry-run --to <ref> --db <url>` shows what the deploy will run on that database, and changes nothing. Run them on an empty scratch database too (`prisma db migrate --db <scratch url>`), to check a new one still builds; the deploy's schema check after the run is what confirms the changed migration fits this database.
+- `MIGRATION.PRECHECK_FAILED`: a column or index the migration creates is already there with another definition, such as another type. The `why` names it, for example `the database already has index "Item_state_idx"`.
+- `MIGRATION.SCHEMA_VERIFY_FAILED`: a table the migration creates was already there. Creating a table checks only that the table exists, so the runner skipped it, and the check after the run found that its columns differ from the contract.
+
+If what was made by hand matches the migration exactly, the deploy skips those operations and succeeds, and nothing needs repair. On Postgres and SQLite the failed run rolled back, so the database is still at the contract it records and has not run the migration. On MySQL and MongoDB the operations before the failure stay applied: start with *Workflow — Recover from a partially-applied migration*. This workflow is for a database with a contract signature. A database with no signature that is already ahead is adopted with `db sign` instead (*Common Pitfalls*, "Replaying migrations onto a database that is already ahead").
+
+1. **Find out what the database really has, without changing it.**
+   - `prisma db schema --db <url>` prints its schema.
+   - `prisma db verify --strict --db <url>` lists what differs from the contract the database records, extras included. Without `--strict`, extra tables, columns and indexes don't count.
+   - `prisma migration show <migration dir>` lists what the refused migration's operations do.
+
+   Compare the two, object by object.
+2. **Don't make the database fit by hand, and don't record the migration as run without running it.**
+   - A change by hand is what caused the refusal. It is in no migration, so no other database gets it, and dropping what is there so the migration can create it can lose data.
+   - `db sign` records a contract without running the migrations that lead there. It refuses only when the schema does not satisfy the contract. When it does, signing skips the migration's data transforms.
+   - `contract infer` writes the contract from this database, which throws away what the migration was meant to do.
+3. **If no shared database has run the refused migration, change it so that it runs both on this database and on a new one.**
+   1. Check each database the deploy reaches, staging and previews included, with `prisma migration log --db <url>`. If one has run it, don't change it; ask the user. (SKILL.md, *Never edit a migration a shared database has run*, says why.)
+   2. Keep the contract it ends at. Don't change the contract source for this repair, so the ref and any later migration that starts there stay valid.
+   3. Keep it working on a new database: it must still build one from its starting contract. Don't write it for this database alone.
+   4. Where the database has an object in another form, start with an operation whose result is what the database has, then add one that changes it to what the contract wants. The first is skipped on this database and runs on a new one; the second runs on both. For example, the migration adds a column `email` of type `text`, and production already has `email varchar(255)`: change the migration's `this.addColumn` to create `email` as `varchar(255)`, then add `this.alterColumnType` to `text` after it, with `operationClass: 'widening'`, since every `varchar` value fits in `text`.
+   5. Where no operation expresses a step, use a `rawSql` step with its own precheck and postcheck (*Workflow — Author a migration by hand*).
+   6. Keep the data already there. Changes to rows go in a `dataTransform` (*Data changes go in a data transform*). If anything holding data would have to be dropped, ask the user first.
+   7. Run `node <migration dir>/migration.ts`.
+4. **Check before pushing.**
+   - `prisma db migrate --dry-run --to <ref> --db <url>` shows the route the deploy will take on that database, and changes nothing. It does not run the migration's checks, so it cannot show that the changed migration runs there.
+   - On an empty scratch database you create, run `prisma db migrate --db <scratch url>`, to check that a new database still builds. If it is refused because no migration starts at the empty contract (a project adopted with `db sign` and no baseline migration), skip this check.
+   - Nothing before the deploy runs the changed migration on this database. The deploy's check after the run, the one that raises `MIGRATION.SCHEMA_VERIFY_FAILED`, confirms that it fits, apart from extra objects, which that check accepts.
 5. Development databases that ran the old version of the migration: bring them along with `prisma db update`.
 6. Push. The deploy runs the changed migration, then checks the database's schema against the contract.
 
 ## Workflow — Change what a deployed migration did
 
-Use it when a column, table or value that a migration on `main` created has to be different. That migration has run in every database a deploy reaches, so leave its files as they are: editing them either changes where it ends, and those databases then refuse to deploy (*A database whose contract signature is not in the migration graph*, below), or never reaches them, because a database does not run a migration again.
+Use it when a column, table or stored value that a migration on `main` created has to be different. That migration has run in every database a deploy reaches, so leave its files as they are and add a new migration. SKILL.md, *Never edit a migration a shared database has run*, says why.
 
-1. Change the contract source and run `prisma contract emit`.
-2. `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. It starts from the contract that database is at, so it holds only this change. When only rows change and the contract does not, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead.
-3. If existing rows need new values, add a `dataTransform` with an `invariantId` to the new migration (*Data changes go in a data transform*), run `node <migration dir>/migration.ts`, and add the id to the ref with `prisma migration ref invariant add <ref> <invariantId>`.
-4. `prisma migration ref set <ref> <migration dir>`.
-5. Bring your development database along with `prisma db migrate`.
+1. Change the contract source and run `prisma contract emit`. If only rows change, the contract stays as it is.
+2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`, with the ref your deploy goes to. That is the contract the deployed database is at once its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
+3. To give existing rows new values, add a `dataTransform` to the new migration (*Data changes go in a data transform*), with an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had.
+   1. Run `node <migration dir>/migration.ts`.
+   2. Add the id to the ref your deploy goes to: `prisma migration ref invariant add <ref> <invariantId>`. *Workflow — Author a migration by hand* puts such an id on a new ref without policies, because there you apply the change yourself; here the deploy must run it, so it goes on the deploy's ref.
+   3. On SQLite the `dataTransform` takes no `invariantId`, and MySQL has no `dataTransform`. There a change to rows only, at an unchanged contract, cannot be deployed this way: tell the user.
+4. Point the ref at the new migration: `prisma migration ref set <ref> <migration dir>`.
+5. Check the route: `prisma db migrate --dry-run --to <ref> --db <url>` on a database the deploy reaches, if you may connect to it, shows that the deploy runs the new migration, and changes nothing.
+6. Bring your development database along with `prisma db migrate`. If it refuses, because `db update` moved it to a contract no migration ends at, use `prisma db update`.
+7. Commit and push.
 
 ## Workflow — A database whose contract signature is not in the migration graph
 

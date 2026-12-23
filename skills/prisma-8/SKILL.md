@@ -12,10 +12,9 @@ description: >-
   asks to upgrade or bump Prisma 8 in an app or an extension package. Use when
   you see @prisma/orm-* imports, prisma.config.ts with
   definePrismaConfig, or contract.json / contract.d.ts. Do not use for Prisma
-  ORM 7 or earlier (schema.prisma + @prisma/client). Use when `main` moved
-  under a branch with a migration (push rejected, merge, rebase, refs
-  conflict): merge, don't redo it. Never edit a deployed migration; add a new
-  one.
+  ORM 7 or earlier (schema.prisma + @prisma/client). Use when `main` moved on
+  while your branch has a migration (push rejected, merge, rebase, conflict
+  in a ref file): merge `main` in. Never edit a deployed migration; add one.
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'
@@ -40,11 +39,21 @@ Check these before acting on anything below. Halt on the first one that fails an
 
 ## Never reset or drop a database
 
-Never reset or drop a database to fix a migration, contract signature or contract problem, and never propose it. A database can always be moved to the contract you want. When its migration history does not need to be kept (a local, development, staging or preview database), reconcile it with `prisma db update`. When it changes only through migrations, as production should, author the migrations that bring it there. The database's change policy, recorded in its signature, says which it is, and `db update` refuses one that permits only migrations; never edit a ref's `policies` or pass `--permit-policy-change` to get past that. A deploy that says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, is covered in [`references/migrations.md`](references/migrations.md) § *A database whose signature is not in the migration graph*.
+Never reset or drop a database to fix a migration, contract signature or contract problem, and never propose it. A database can always be moved to the contract you want. When its migration history does not need to be kept (a local, development, staging or preview database), reconcile it with `prisma db update`. When it changes only through migrations, as production should, author the migrations that bring it there. The database's change policy, recorded in its signature, says which it is, and `db update` refuses one that permits only migrations; never edit a ref's `policies` or pass `--permit-policy-change` to get past that. A deploy that says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, is covered in [`references/migrations.md`](references/migrations.md) § *Workflow — A database whose contract signature is not in the migration graph*.
 
 ## Never edit a migration a shared database has run
 
-A database records the contract it is at, and a deploy follows the migration graph from there. Editing a migration that a shared database (production, staging, a teammate's) has already run either changes where that migration ends, so the database's contract drops out of the graph and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, or, when it still ends at the same contract, never reaches that database, because a database does not run a migration again. Treat every migration on `main`, or named by a ref, as run. To change what it did, change the contract, plan a new migration from where the deployed database is (`prisma migration plan --from <ref>`), put any data change it needs in it, and point the ref at it: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*. A migration only on your branch, which no shared database has run, can be planned again instead. So can a migration whose deploy failed: on Postgres a failed `db migrate` rolls back the whole run, so that database never ran it; `migration log --db <url>` shows what a database has run.
+A database records the contract it is at, a deploy follows the migration graph from there, and a database never runs a migration again. So an edit to a migration that a shared database (production, staging, a preview, a teammate's) has already run does one of two things:
+
+- If the edit changes the contract the migration ends at, that database's contract drops out of the graph, and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+- If the migration still ends at the same contract, the edit never reaches that database.
+
+To change what such a migration did, add a new migration: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*.
+
+Until you have checked, treat every migration on `main`, or named by a ref, as run. `prisma migration log --db <url>` shows what a database has run; check each database the deploy reaches. You may change a migration, or plan it again, when no shared database has run it. Two common cases:
+
+- A migration only on your branch, never deployed.
+- A migration whose deploy failed on Postgres or SQLite. A failed `db migrate` there rolls back the whole run, so the database never ran it. On MySQL and MongoDB the operations before the failure stay applied: see [`references/migrations.md`](references/migrations.md) § *Workflow — Recover from a partially-applied migration*.
 
 Prisma 8 is a contract-first data layer. This skill routes every Prisma 8 task to the right reference file — open the reference before writing code; do not answer from this file alone.
 
