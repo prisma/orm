@@ -12,14 +12,10 @@ description: >-
   asks to upgrade or bump Prisma 8 in an app or an extension package. Use when
   you see @prisma/orm-* imports, prisma.config.ts with
   definePrismaConfig, or contract.json / contract.d.ts. Do not use for Prisma
-  ORM 7 or earlier (schema.prisma + @prisma/client). Use when `main` has
-  moved under a branch that has a migration: git rejects your push, you merge
-  or rebase onto `main`, or contract.json, contract.d.ts or a file in
-  migrations/app/refs/ conflicts. Merge, don't redo your branch: follow
-  references/migration-review.md, Workflow: bring `main` into your branch.
-  Use when something a migration on `main` or in a deployed database did has
-  to change: add a new migration, don't edit the old one (SKILL.md, Never
-  edit a migration a shared database has run).
+  ORM 7 or earlier (schema.prisma + @prisma/client). Use when `main` moved
+  under a branch with a migration (push rejected, merge, rebase, refs
+  conflict): merge, don't redo it. Never edit a deployed migration; add a new
+  one.
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'
@@ -48,7 +44,7 @@ Never reset or drop a database to fix a migration, contract signature or contrac
 
 ## Never edit a migration a shared database has run
 
-A database records the contract it is at, and a deploy follows the migration graph from there. Editing a migration that a shared database (production, staging, a teammate's) has already run changes where that migration ends, so the database's contract drops out of the graph and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Treat every migration on `main`, or named by a ref, as run. To change what it did, change the contract, plan a new migration from where the deployed database is (`prisma migration plan --from <ref>`), put any data change it needs in it, and point the ref at it: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*. A migration only on your branch, which no shared database has run, can be planned again instead. So can a migration whose deploy failed: on Postgres a failed `db migrate` rolls back the whole run, so that database never ran it; `migration log --db <url>` shows what a database has run.
+A database records the contract it is at, and a deploy follows the migration graph from there. Editing a migration that a shared database (production, staging, a teammate's) has already run either changes where that migration ends, so the database's contract drops out of the graph and its next deploy refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, or, when it still ends at the same contract, never reaches that database, because a database does not run a migration again. Treat every migration on `main`, or named by a ref, as run. To change what it did, change the contract, plan a new migration from where the deployed database is (`prisma migration plan --from <ref>`), put any data change it needs in it, and point the ref at it: [`references/migrations.md`](references/migrations.md) § *Workflow — Change what a deployed migration did*. A migration only on your branch, which no shared database has run, can be planned again instead. So can a migration whose deploy failed: on Postgres a failed `db migrate` rolls back the whole run, so that database never ran it; `migration log --db <url>` shows what a database has run.
 
 Prisma 8 is a contract-first data layer. This skill routes every Prisma 8 task to the right reference file — open the reference before writing code; do not answer from this file alone.
 
