@@ -30,6 +30,7 @@ import {
   columnOfContractField,
   type FieldColumn,
   getModelAndVariantFieldColumns,
+  isFieldNullable,
   isToOneCardinality,
   relationTargetName,
   resolveModelRelations,
@@ -324,7 +325,7 @@ function createModelAccessorInScope<
         return createScalarFieldAccessor(
           fieldTable.column(columnName),
           column.codecId,
-          column.nullable,
+          isFieldNullable(contract, addressedNamespaceId, addressed, prop, column),
           codec,
           context,
           { ...place, model: addressed, field: prop },

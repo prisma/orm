@@ -8942,7 +8942,7 @@
     "db.scalarList"
   ],
   "extensions": {},
-  "defaultControlPolicy": "external",
+  "defaultControlPolicy": "observed",
   "meta": {},
   "_generated": {
     "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
