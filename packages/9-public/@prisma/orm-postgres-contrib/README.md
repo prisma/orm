@@ -908,7 +908,7 @@ A GiST index with ltree's default operator class serves `isAncestorOf`, `isDesce
 
 A Prisma 7 schema writes the column as `Unsupported("ltree")` and lists the extension (`extensions = [ltree]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its GiST index, but gives the model no field for the column, so queries cannot use it.
 
-To use the column, move the contract to Prisma 8's own schema. Add the pack to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+To use the column, move the contract to Prisma 8's own schema. Add `@prisma/orm-postgres-contrib/ltree/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
 
 ```prisma
 path ltree.Ltree
