@@ -1,0 +1,17 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension btree_gin {}
+
+model Document {
+  id       Int      @id
+  tenantId Int
+  tags     String[]
+
+  @@index([tenantId, tags], type: "gin", name: "document_tenant")
+  @@map("document")
+}

@@ -67,12 +67,12 @@ Operations appear as a method on a field (`p.title.similarity(q)`) and as `fns.s
 Three limits of the extension interface shape the design. Each is recorded as follow-up work, not worked around.
 
 - **One package gives one operation name to one codec, or to one trait set.** A package's operations are a record keyed by name, each with one `self` (`packages/1-framework/1-core/operations/src/index.ts:29`), and the traits are a closed set of five. So pgvector cannot offer `l2Distance` on `vector` and also on `halfvec`, and PostGIS cannot offer `stDistance` on `geometry` and also on `geography`. Names that differ per type (`halfvecL2Distance`) would be promised for the whole major version, so we do not use them.
-- **The result of an operation that returns a value offers only the comparison methods** (`eq`, `gt`, `like`, `isNull` and the rest, `packages/3-extensions/sql-orm-client/src/model-accessor.ts:438`), not target operations such as `ilike` or other operations. Nested calls go through `fns`: `fns.ilike(fns.unaccent(p.name), pattern)`.
+- **An operation that returns a list gives a result the ORM cannot use as a list.** Since prisma/orm#31564 an operation's result is a field of its codec, with that codec's methods, but a list result gets the methods of a single element: `p.attributes.hstoreKeys().eq(['a'])` compiles and then fails in PostgreSQL. hstore is the first package with such operations (`hstoreKeys`, `hstoreValues`); its README says to compare them through `fns`. The fix belongs to the ORM client.
 - **An operation on a list field applies to every list field**, because a list element's traits are not checked at run time, and it is reachable only through `fns`.
 
 ### Names
 
-- Every operation takes the module's name as a prefix: `trgmSimilarity`, `unaccent`, `fuzzyLevenshtein`, `pgcryptoDigest`, `hstoreGet`, `cubeDistance`; PostGIS uses `st`, after its `ST_` functions (`stContains`). Until 2026-12-22 only operations on a trait, a list or no type took one, but Serhii pointed out that PostGIS then claimed plain words such as `equals` (beside the built-in `eq`), `length` and `contains` on geometry fields, which read as built-ins. pgvector and ltree keep their names, which already name their own domain (`cosineDistance`, `isAncestorOf`). Without the prefix, a package would claim a plain name on every text field and keep the Postgres target from ever adding that name for text, and two such packages composed together would make `fns.<name>` ambiguous ([ADR 342](../../docs/architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md), [ADR 214](../../docs/architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). The template tells third-party authors the same.
+- Every operation in a package we add takes the module's name as a prefix: `trgmSimilarity`, `unaccent`, `fuzzyLevenshtein`, `pgcryptoDigest`, `hstoreGet`, `cubeDistance`; PostGIS uses `st`, after its `ST_` functions (`stContains`). Until 2026-12-22 only operations on a trait, a list or no type took one, but Serhii pointed out that PostGIS then claimed plain words such as `equals` (beside the built-in `eq`), `length` and `contains` on geometry fields, which read as built-ins. pgvector and ltree, which were already in the 8.0 list, keep their names, which already name their own domain (`cosineDistance`, `isAncestorOf`). Without the prefix, a package would claim a plain name on every text field and keep the Postgres target from ever adding that name for text, and two such packages composed together would make `fns.<name>` ambiguous ([ADR 342](../../docs/architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md), [ADR 214](../../docs/architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). The template tells third-party authors the same.
 - Identifiers that are public or are written into contracts follow citext: pack id and directory are the Postgres extension's name (`pg_trgm`, `ltree`), the entrypoint group is `/<name>/*` of `@prisma/orm-postgres-contrib`, codec ids are `pg/<type>@1` and data type ids `<extension>/<type>`.
 - The names in this spec are proposals. They are settled once, as one table for all packages, checked against the registry's clash rules before the second contrib slice starts, and kept in the plan; a slice that needs to change one says so in its pull request. Prefixes follow the module's name in camel case, shortened only where the plan's table says so (`trgm`, `fuzzy`).
 
@@ -90,14 +90,14 @@ By the extension's tier, as [ADR 313](../../docs/architecture%20docs/adrs/ADR%20
 | Extension | Tier | Published as |
 | --- | --- | --- |
 | pgvector, PostGIS | third party | their existing `@prisma/orm-extension-pgvector` and `@prisma/orm-extension-postgis` |
-| pg_trgm, unaccent, fuzzystrmatch, ltree, pgcrypto, hstore, intarray, cube | trusted contrib | new entrypoint groups of `@prisma/orm-postgres-contrib`, beside `/citext` |
+| pg_trgm, unaccent, fuzzystrmatch, ltree, pgcrypto, hstore, cube | trusted contrib | new entrypoint groups of `@prisma/orm-postgres-contrib`, beside `/citext` |
 | btree_gin, btree_gist | trusted contrib | no package: docs and a test, see below |
 
 earthdistance, the one untrusted module on the agreed list, is deferred: it would need a new public package for three functions, with a peer dependency on cube's codec, and PostGIS already covers distance on the Earth wherever PostGIS is offered.
 
 ### Indexes that need an operator class
 
-HNSW and IVFFlat indexes on a vector, trigram indexes and intarray's indexes must name an operator class, such as `vector_cosine_ops`. An index column cannot carry one, and adding that changes the SQL family. An expression index can, because its expression is the whole element list between the parentheses of `CREATE INDEX` (`packages/3-targets/postgres/1-target/src/core/ddl/nodes.ts:337`):
+HNSW and IVFFlat indexes on a vector, and trigram indexes must name an operator class, such as `vector_cosine_ops`. An index column cannot carry one, and adding that changes the SQL family. An expression index can, because its expression is the whole element list between the parentheses of `CREATE INDEX` (`packages/3-targets/postgres/1-target/src/core/ddl/nodes.ts:337`):
 
 ```prisma
 model Post {
@@ -140,7 +140,7 @@ Two related gaps are follow-up work in the Postgres target, reported to the GA c
 
 ### Contrib modules
 
-In delivery order, highest demand first. The last three are the first to cut if time runs short.
+In delivery order, highest demand first.
 
 | Extension | Types | Operations | Indexes |
 | --- | --- | --- | --- |
@@ -149,9 +149,8 @@ In delivery order, highest demand first. The last three are the first to cut if 
 | fuzzystrmatch | none | on text fields: `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzySoundex`, `fuzzyDifference`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt` | none |
 | ltree | `ltree`, plus `lquery` and `ltxtquery` as argument types | `isAncestorOf` (`@>`), `isDescendantOf` (`<@`), `matchesLquery` (`~`), `matchesLtxtquery` (`@`), `nlevel`, `subpath`, `subltree`, `lca` | GiST with the default operator class |
 | pgcrypto | none | `pgcryptoDigest`, `pgcryptoHmac`, `pgcryptoCrypt`, `pgcryptoGenSalt`, `pgcryptoPgpSymEncrypt`, `pgcryptoPgpSymDecrypt`, `pgcryptoGenRandomBytes`; whether they can be used in `create` and `update` values, not only in queries, is checked in its slice, and the README says which | none |
-| hstore | `hstore`, as `Record<string, string \| null>` | `get` (`->`), `hasKey` (`?`), `hasAllKeys` (`?&`), `hasAnyKeys` (`?\|`), `contains` (`@>`), `containedIn` (`<@`), `keys`, `values`, `toJsonb` | GIN and GiST with the default operator classes |
-| intarray | `query_int` as an argument type | through `fns`, on list fields: `intarrayMatches` (`@@`), `intarrayCount`, `intarraySort`, `intarrayUniq`, `intarrayIdx`, `intarraySubarray`; typed for every list, valid on `Int[]` only, as the README says; first to cut | GIN and GiST expression indexes with `gin__int_ops` or `gist__int_ops` |
-| cube | `cube` | `distance` (`<->`), `contains`, `containedIn`, `overlaps`, `cubeDim`, `cubeLl`, `cubeUr` | GiST with the default operator class |
+| hstore | `hstore`, as `Record<string, string \| null>` | `hstoreGet` (`->`), `hstoreHasKey` (`?`), `hstoreHasAllKeys` (`?&`), `hstoreHasAnyKeys` (`?\|`), `hstoreContains` (`@>`), `hstoreContainedIn` (`<@`), `hstoreKeys`, `hstoreValues`, `hstoreToJsonb` | GIN and GiST with the default operator classes |
+| cube | `cube` | `cubeDistance` (`<->`), `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLl`, `cubeUr` | GiST with the default operator class |
 
 **btree_gin and btree_gist get no package.** They add operator classes that let GIN and GiST index ordinary columns, and no type or function. The Postgres target's `gin` and `gist` index types already accept any column (`packages/3-targets/postgres/1-target/src/core/index-types.ts`), so an application declares the extension and writes `@@index([tenantId, tags], type: "gin")`. The project adds a docs section and an integration test for each.
 
@@ -214,6 +213,7 @@ The template is for extensions that live outside this repository: third-party Po
 - **PostGIS geometry subtypes**, which need a SQL-family change to data type texts.
 - **PostGIS `geometry[]` list columns**, which fail today because PostGIS separates array elements with a colon and the Postgres target writes commas: a Postgres target fix, found by S3.
 - **earthdistance**, deferred as above.
+- **intarray**, cut while it was being built. Installing it stops a normal GIN index from serving `@>` and `&&` on every `Int[]` column, and the ORM client's types refuse its operations. Postgres's built-in array operators cover most of what it offers.
 - **Exclusion constraints and range types**, btree_gist's main use; they need SQL-family work.
 - **Partitioning (pg_partman) and TimescaleDB.** Both need the contract to model partitioned tables, and Prisma Postgres offers neither.
 - **pg_search (ParadeDB).** Its package is built in its own repository.
@@ -251,7 +251,7 @@ The template is for extensions that live outside this repository: third-party Po
 
 - **Riskiest: an expression index with an operator class works end to end for a type a package registers** (`hnsw`): the contract builds, the planner renders `USING hnsw ("embedding" vector_cosine_ops) WITH (m = '16')`, the migration applies, and a second plan is empty. The architect reviewer traced the code path and found it sound; the first slice proves it against a database. If it fails, the index parts come back to Will.
 - Every contrib module above loads in the PGlite build the tests use (`@prisma/dev`), as PGlite's docs say.
-- The Postgres target has codecs for the argument and result types these operations need (`bytea` for pgcrypto, `int4[]` for intarray, `float8`, `text`).
+- The Postgres target has codecs for the argument and result types these operations need (`bytea` for pgcrypto, `float8`, `text`).
 - A package can contribute aggregates, as the architect reviewer found.
 - The published `@prisma/*` entrypoints are enough to build the template's example extension. ParadeDB suggests so, and the template's first step checks it. If something is missing, that is a change to what a Prisma package publishes, which comes back to Will.
 
