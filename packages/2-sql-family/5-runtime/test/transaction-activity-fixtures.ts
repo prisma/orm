@@ -309,13 +309,13 @@ export const transactionCases: ReadonlyArray<TransactionCase> = [
     failures: { commit: new Error('commit failed') },
     callbackFails: false,
     outcome: 'unknown',
-    error: 'Transaction commit failed',
+    error: 'Transaction commit failed: commit failed',
   },
   {
     title: 'commit rejects and the cleanup rollback rejects',
     failures: { commit: new Error('commit failed'), rollback: new Error('rollback failed') },
     callbackFails: false,
     outcome: 'unknown',
-    error: 'Transaction commit failed',
+    error: 'Transaction commit failed: commit failed',
   },
 ];

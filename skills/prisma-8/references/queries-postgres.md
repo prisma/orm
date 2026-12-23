@@ -855,6 +855,26 @@ await db.transaction(async (tx) => {
 });
 ```
 
+Do the same for a statement that may fail, such as an insert that can hit a unique constraint. Catch the error outside the nested call, continue only for the failure you expect, and rethrow the rest:
+
+```typescript
+await db.transaction(async (tx) => {
+  try {
+    await tx.transaction((inner) => inner.orm.public.User.create({ id, email }));
+  } catch (error) {
+    // Your constraint's name: <table>_<column>_key unless the schema or a migration names it.
+    // The table has the model's name, case included, unless @@map sets another.
+    const emailTaken = error instanceof Error && 'constraint' in error && error.constraint === 'User_email_key';
+    if (!emailTaken) throw error;
+  }
+  await tx.orm.public.Post.create({ userId: authorId, title: 'welcome' });
+});
+```
+
+Catching the error of a statement sent directly on `tx`, or inside the nested callback, does not work. On `tx`, PostgreSQL has aborted the transaction, so later statements on `tx` fail too, nothing is stored and `db.transaction(...)` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`. Inside the nested callback, the nested call rejects with that code.
+
+After a nested call rejects, `tx` can still be used, unless undoing the nested work failed too: then `tx` rejects with `RUNTIME.TRANSACTION_CLOSED`. For several statements that may each fail, await one nested call before starting the next: `Promise.allSettled` over them hides that all but the first were refused with `RUNTIME.TRANSACTION_SUSPENDED`.
+
 To read a row and then write it without another transaction changing it in between, lock it when you read it. The lock lasts until the transaction ends; outside a transaction it is released when the statement ends.
 
 ```typescript

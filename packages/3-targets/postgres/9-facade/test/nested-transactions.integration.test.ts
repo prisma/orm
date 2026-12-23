@@ -1,6 +1,6 @@
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresTransactionContext } from '../src/exports/runtime';
 import postgresServerless from '../src/exports/serverless';
 import { contractFromJson } from '../src/exports/static';
@@ -103,6 +103,41 @@ describe('tx.transaction on postgres', () => {
       }
 
       expect(await names(db)).toEqual(['A', 'C']);
+    },
+  );
+
+  it.each(['pooled', 'serverless'] as const)(
+    'rejects with RUNTIME.TRANSACTION_COMMIT_FAILED when the outer callback caught a failed statement, saves nothing and runs the next transaction on the same connection, on a %s client',
+    async (transport) => {
+      const client =
+        transport === 'pooled'
+          ? db
+          : await postgresServerless(options).connect({ url: database.connectionString });
+      const removed = vi.fn();
+      pool.on('remove', removed);
+      try {
+        const run = client.transaction(async (tx) => {
+          await insert(tx, 'A');
+          await failingStatement(tx).catch(() => undefined);
+          await insert(tx, 'B').catch(() => undefined);
+        });
+
+        await expect(run).rejects.toMatchObject({
+          code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+          message: expect.stringMatching(
+            /^Transaction commit failed: .*an earlier statement in it failed.*nested transaction.*tx\.transaction\(\)/,
+          ),
+          cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: { sqlState: '22012' } },
+        });
+        expect(await names(db)).toEqual([]);
+
+        await client.transaction((tx) => insert(tx, 'C'));
+        expect(await names(db)).toEqual(['C']);
+        expect(removed).not.toHaveBeenCalled();
+      } finally {
+        pool.off('remove', removed);
+        if (client !== db) await client.close();
+      }
     },
   );
 

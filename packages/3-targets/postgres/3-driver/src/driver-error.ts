@@ -1,7 +1,12 @@
 export interface DriverRuntimeError extends Error {
-  readonly code: 'DRIVER.NOT_CONNECTED' | 'DRIVER.ALREADY_CONNECTED' | 'DRIVER.PREPARE_FAILED';
+  readonly code:
+    | 'DRIVER.NOT_CONNECTED'
+    | 'DRIVER.ALREADY_CONNECTED'
+    | 'DRIVER.PREPARE_FAILED'
+    | 'DRIVER.TRANSACTION_ROLLED_BACK';
   readonly category: 'DRIVER';
   readonly severity: 'error';
+  readonly fix?: string;
   readonly details?: Record<string, unknown>;
 }
 

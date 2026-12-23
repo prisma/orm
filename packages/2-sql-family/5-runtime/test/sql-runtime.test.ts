@@ -922,6 +922,7 @@ describe('withTransaction', () => {
 
     await expect(result).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      message: 'Transaction commit failed: commit failed',
       cause: commitError,
     });
   });
