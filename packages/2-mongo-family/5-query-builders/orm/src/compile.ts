@@ -48,12 +48,12 @@ function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineSt
         from: inc.from,
         localField: inc.localField,
         foreignField: inc.foreignField,
-        as: inc.relationName,
+        as: inc.alias,
       }),
     );
 
     if (isToOne(inc)) {
-      stages.push(new MongoUnwindStage(`$${inc.relationName}`, true));
+      stages.push(new MongoUnwindStage(`$${inc.alias}`, true));
     }
   }
 
@@ -107,7 +107,7 @@ export function compileMongoQuery(
   const resultShape = contractModelToMongoResultShape(model, {
     ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
-      state.includes.map((inc) => [inc.relationName, includeShape(inc, storage)]),
+      state.includes.map((inc) => [inc.alias, includeShape(inc, storage)]),
     ),
     storage,
   });

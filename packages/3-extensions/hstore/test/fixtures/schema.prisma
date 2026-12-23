@@ -1,0 +1,19 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension hstore {}
+
+model Product {
+  id         Int            @id
+  name       String
+  attributes hstore.Hstore
+  overrides  hstore.Hstore?
+
+  @@index([attributes], type: "gin", name: "product_attributes")
+  @@index([overrides], type: "gist", name: "product_overrides")
+  @@map("product")
+}

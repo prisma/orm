@@ -8,7 +8,7 @@ export function keptStoredKeys(
 ): ReadonlySet<string> | undefined {
   const selected = state.selectedFields;
   if (selected === undefined || selected.length === 0) return undefined;
-  return new Set([...selected, ...state.includes.map((include) => include.relationName)]);
+  return new Set([...selected, ...state.includes.map((include) => include.alias)]);
 }
 
 /** The `$project` stage document that keeps `kept`, and drops `_id` unless it is kept. */
