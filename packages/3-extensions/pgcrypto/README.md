@@ -62,6 +62,7 @@ model Account {
   passwordHash String?
   note         String?
   secret       Bytes?
+  noteHmac     Bytes?
   tokenHash    Bytes?  @unique
 
   @@map("account")
@@ -265,16 +266,51 @@ const read = db.sql.public.account
 `key` is a passphrase your application keeps outside the database, such as in an environment variable.
 
 - Encrypting the same text twice gives different bytes, so you cannot search an encrypted column by encrypting the value again. A filter that decrypts it reads every row.
+- If the passphrase is lost, the data cannot be recovered.
 - One row encrypted with another passphrase fails the whole query.
 - The default cipher is AES-128. Pass `'cipher-algo=aes256'` as `options` for AES-256. See [the PGP options](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PGP-ENC-FUNCS).
 - Encrypting a column you already have does not remove its plain text everywhere: backups and replicas taken before still hold it.
 - pgcrypto does not resist [side-channel attacks](https://en.wikipedia.org/wiki/Side-channel_attack). For example, the time to decrypt varies between messages of one size.
 
+### Searching an encrypted value
+
+Store an HMAC of the value, made with a second key, in its own `Bytes` field, and set both in one update:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
+  noteHmac: fns.pgcryptoHmac(a.note, hmacKey, 'sha256'),
+  note: null,
+}));
+```
+
+```typescript
+const found = await db.orm.public.Account.where((a, { fns }) =>
+  fns.eq(a.noteHmac, fns.pgcryptoHmac(value, hmacKey, 'sha256')),
+)
+  .select('id')
+  .all();
+```
+
+The HMAC shows which rows hold the same value. Keep `hmacKey` as carefully as the passphrase.
+
+### Changing the passphrase
+
+Encrypt again in one update, with the same `options` as before:
+
+```typescript
+await db.orm.public.Account.where((a) => a.secret.isNotNull()).updateAndCount((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(fns.pgcryptoPgpSymDecrypt(a.secret, oldKey), newKey),
+}));
+```
+
+One update is one transaction. If you change a large table in ranges, record which passphrase each row uses, because decrypting a row with the wrong one fails the whole query.
+
 ## Tokens
 
 A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store its SHA-256 hash and look the row up by that hash. Encrypt a token only when you must read it back.
 
-`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives.
+`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives. `pgcryptoGenRandomBytes` makes random bytes in the database, for a select of the SQL query builder; a token is better made in your application.
 
 ```typescript
 import { createHash, randomBytes } from 'node:crypto';
@@ -296,6 +332,8 @@ const account = await db.orm.public.Account.where({ tokenHash: hashToken(present
 ## Prisma 7 projects
 
 A Prisma 7 schema that lists the extension (`extensions = [pgcrypto]`) reads as `namespace unbound { extension pgcrypto {} }`: the extension is wherever the search path finds it, as Prisma 7 created it. With `extensions = [pgcrypto(schema: "extensions")]` it reads as the extension in that schema. Compose the pack in `prisma.config.ts` as above to use the operations. Prisma 7 had no pgcrypto operations, so queries that used them through raw SQL can move to the `pgcrypto*` operations.
+
+A column default that calls pgcrypto must be written as PostgreSQL reads it back. `dbgenerated("encode(gen_random_bytes(16), 'hex'::text)")` works, and `db init` creates the extension before the table. Without `::text`, `db init` fails its schema check.
 
 ## What this package does not cover
 

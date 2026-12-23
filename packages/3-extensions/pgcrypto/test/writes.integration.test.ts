@@ -197,6 +197,54 @@ describe('pgcrypto where a value is written', {
     expect(await db.query(read).toArray()).toEqual([{ id: 1, note: null, read: 'meet at noon' }]);
   });
 
+  it('finds an encrypted value by its HMAC, stored beside it', async () => {
+    const key = 'phrase';
+    const hmacKey = 'another secret';
+    await db.orm.public.Account.where({ id: 1 }).updateAndCount({ note: 'meet at noon' });
+    await db.orm.public.Account.where({ id: 2 }).updateAndCount({ note: 'meet at one' });
+    await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+      secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
+      noteHmac: fns.pgcryptoHmac(a.note, hmacKey, 'sha256'),
+      note: null,
+    }));
+
+    const find = async (value: string) => {
+      const found = await db.orm.public.Account.where((a, { fns }) =>
+        fns.eq(a.noteHmac, fns.pgcryptoHmac(value, hmacKey, 'sha256')),
+      )
+        .select('id')
+        .all();
+      return found;
+    };
+
+    expect({ right: await find('meet at noon'), wrong: await find('meet at ten') }).toEqual({
+      right: [{ id: 1 }],
+      wrong: [],
+    });
+  });
+
+  it('changes the passphrase of the encrypted rows in one update', async () => {
+    const oldKey = 'phrase';
+    const newKey = 'new phrase';
+    await db.orm.public.Account.where({ id: 1 }).updateAndCount((_, { fns }) => ({
+      secret: fns.pgcryptoPgpSymEncrypt('meet at noon', oldKey),
+    }));
+
+    await db.orm.public.Account.where((a) => a.secret.isNotNull()).updateAndCount((a, { fns }) => ({
+      secret: fns.pgcryptoPgpSymEncrypt(fns.pgcryptoPgpSymDecrypt(a.secret, oldKey), newKey),
+    }));
+
+    expect(
+      await postgresRows(
+        'SELECT id, pgp_sym_decrypt(secret, $1) AS read FROM account ORDER BY id',
+        [newKey],
+      ),
+    ).toEqual([
+      { id: 1, read: 'meet at noon' },
+      { id: 2, read: null },
+    ]);
+  });
+
   it('creates a row with a hash computed by a query first', async () => {
     await createAccount(3, 'cy@example.com', 'correct horse');
 

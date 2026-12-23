@@ -13,6 +13,7 @@ model Account {
   passwordHash String?
   note         String?
   secret       Bytes?
+  noteHmac     Bytes?
   tokenHash    Bytes?  @unique
 
   @@map("account")

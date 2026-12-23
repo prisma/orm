@@ -110,6 +110,16 @@ describe('pgcrypto operation types', () => {
     });
   });
 
+  test('decrypting a required Bytes field has a result that is not nullable', () => {
+    const tags = postgres({ contract: varcharContract, extensions: [pgcrypto, citext] });
+    tags.orm.public.Tag.where((t) => {
+      expectTypeOf(
+        t.sealed.pgcryptoPgpSymDecrypt('phrase').returnType.nullable,
+      ).toEqualTypeOf<false>();
+      return t.id.eq(1);
+    });
+  });
+
   test('the ORM offers the operations as methods of text fields and of Bytes fields, and in fns', () => {
     accounts
       .where((a) => a.email.pgcryptoDigest('sha256').eq(new Uint8Array()))

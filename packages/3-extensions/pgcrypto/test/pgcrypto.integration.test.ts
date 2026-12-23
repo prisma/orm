@@ -2,6 +2,7 @@
  * pgcrypto against a real database: `db init` creates the extension, a second plan is empty, each operation returns what PostgreSQL computes, also for a null field and an empty text, and the ORM filters with them.
  */
 
+import { createHash } from 'node:crypto';
 import postgres from '@internal/postgres/runtime';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -210,6 +211,28 @@ describe('pgcrypto against a database', {
     ).toEqual(rows.map(({ id, note }) => ({ id, note })));
     expect(
       await db.orm.public.Account.where((a) => a.secret.pgcryptoPgpSymDecrypt('phrase').eq('hello'))
+        .select('id')
+        .all(),
+    ).toEqual([{ id: 1 }]);
+  });
+
+  it('decrypts a message the application sends as bytes', async () => {
+    const [row] = await db.orm.public.Account.where({ id: 1 }).select('secret').all();
+    const message = row?.secret;
+    if (!message) expect.unreachable('account 1 has no encrypted note');
+    const plan = db.sql.public.account
+      .select((_, fns) => ({ note: fns.pgcryptoPgpSymDecrypt(message, 'phrase') }))
+      .limit(1)
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([{ note: 'hello' }]);
+  });
+
+  it('compares a hash with bytes the application sends', async () => {
+    const hash = createHash('sha256').update('ada@example.com').digest();
+
+    expect(
+      await db.orm.public.Account.where((a) => a.email.pgcryptoDigest('sha256').eq(hash))
         .select('id')
         .all(),
     ).toEqual([{ id: 1 }]);

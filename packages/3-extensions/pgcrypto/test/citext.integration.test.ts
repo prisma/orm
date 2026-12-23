@@ -25,7 +25,9 @@ describe('pgcrypto on a citext column', {
     const init = await control.dbInit(varcharContract);
     if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
     await withClient(database.connectionString, (client) =>
-      client.query("INSERT INTO tag (id, name, code, label) VALUES (1, 'a', 'a', 'Smith')"),
+      client.query(
+        "INSERT INTO tag (id, name, code, label, sealed) VALUES (1, 'a', 'a', 'Smith', '')",
+      ),
     );
     db = postgres({
       contract: varcharContract,

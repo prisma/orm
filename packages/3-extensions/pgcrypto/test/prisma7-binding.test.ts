@@ -11,8 +11,10 @@ import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import postgresTarget from '@internal/target-postgres/control';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import pgcrypto from '../src/exports/control';
+import { controlClient } from './helpers/control';
 
 const serializer = new PostgresContractSerializer();
 type SqlContract = Parameters<typeof serializer.serializeContract>[0];
@@ -86,5 +88,64 @@ describe('a Prisma 7 schema that lists pgcrypto', () => {
         entries: { extension: { pgcrypto: { kind: 'extension', name: 'pgcrypto' } } },
       },
     });
+  });
+});
+
+describe('a Prisma 7 column default that calls pgcrypto', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  async function initNewDatabase(schema: string) {
+    const loaded = await load(schema);
+    if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
+    const contract = loaded.value as SqlContract;
+    const database = await createDevDatabase();
+    const control = await controlClient(database.connectionString);
+    return {
+      contract,
+      control,
+      connectionString: database.connectionString,
+      init: await control.dbInit(contract),
+      async close() {
+        await control.close();
+        await database.close();
+      },
+    };
+  }
+
+  it('is created by db init after the extension, written as PostgreSQL reads it back', async () => {
+    const created = await initNewDatabase('schema-default-cast');
+    try {
+      if (!created.init.ok) expect.unreachable(JSON.stringify(created.init.failure, null, 2));
+      const second = await created.control.planUpdate(created.contract);
+      if (!second.ok) expect.unreachable(JSON.stringify(second.failure, null, 2));
+      const rows = await withClient(
+        created.connectionString,
+        async (client) =>
+          (await client.query('INSERT INTO "Account" (id) VALUES (1) RETURNING token')).rows,
+      );
+
+      expect({ rows, secondPlan: second.value.plan.operations }).toEqual({
+        rows: [{ token: expect.stringMatching(/^[0-9a-f]{32}$/) }],
+        secondPlan: [],
+      });
+    } finally {
+      await created.close();
+    }
+  });
+
+  it('is refused by the schema check without the cast PostgreSQL adds', async () => {
+    const created = await initNewDatabase('schema-default');
+    try {
+      expect(created.init).toMatchObject({
+        ok: false,
+        failure: {
+          code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+          why: expect.stringContaining("sql`encode(gen_random_bytes(16), 'hex'::text)`"),
+        },
+      });
+    } finally {
+      await created.close();
+    }
   });
 });

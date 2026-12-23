@@ -22,6 +22,7 @@ export const varcharContract = defineContract(
           name: field.column(type.Varchar(64)),
           code: field.column(type.Char(8)),
           label: field.column(citext()),
+          sealed: field.column(type.Bytes()),
         },
       }).sql({ table: 'tag' }),
     },
