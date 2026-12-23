@@ -193,7 +193,7 @@ const items = await db.transaction(async (tx) => {
 });
 ```
 
-`strict_order` keeps the rows in exact order of distance; `relaxed_order` is faster and can return them slightly out of order. The search stops after `hnsw.max_scan_tuples` rows, 20,000 by default, so a very small tenant in a large table can still get too few. An IVFFlat index has `ivfflat.iterative_scan`, with `relaxed_order` only. `SELECT extversion FROM pg_extension WHERE extname = 'vector'` shows the version your database has.
+`strict_order` keeps the rows in exact order of distance; `relaxed_order` is faster and can return them slightly out of order. The search stops after `hnsw.max_scan_tuples` rows, 20,000 by default, so a small tenant in a large table can still get too few. Then raise `hnsw.max_scan_tuples` in the same transaction, or add an ordinary index on the filter column (`@@index([tenantId])`): PostgreSQL can then read only that tenant's rows and sort them by exact distance, which suits a small tenant. An IVFFlat index has `ivfflat.iterative_scan`, with `relaxed_order` only. `SELECT extversion FROM pg_extension WHERE extname = 'vector'` shows the version your database has.
 
 ## Indexes
 
@@ -299,7 +299,11 @@ For `lists`, pgvector suggests the number of rows divided by 1000, up to a milli
 @@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
 ```
 
-That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`. What happens next depends on who created the index:
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`.
+
+Change the line before you run `db sign` on the inferred contract, whoever created the index. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and for `hnsw` that migration fails on a new database.
+
+What happens next depends on who created the index:
 
 - **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
 
@@ -307,10 +311,10 @@ That contract matches the database it was read from, and migrations plan nothing
   @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
   ```
 
-  That gives the same name, so nothing is rebuilt and the next plan is empty.
+  That gives the same name, so nothing is rebuilt and `db update` plans nothing. Run `contract emit` and `db sign`.
 - **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` compares the contract with the database, so it drops the old index and creates the new one, once. `prisma migration plan` compares two contracts and does not read the database, so its migration drops the old index only if the contract it starts from records that index, as the inferred contract does. `db init` only adds. Where the old index is left in place, drop it yourself.
 
-  Change the line before you run `db sign` on the inferred contract. Otherwise the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and for `hnsw` that migration fails on a new database. With no migrations yet, apply the changed contract with `db update`; the baseline that `migration plan` writes afterwards then has the expression form.
+  With no migrations yet, apply the changed contract with `db update`, which also signs the database; the baseline that `migration plan` writes afterwards then has the expression form.
 
   Building the new index reads the whole table, and `CREATE INDEX` blocks writes to the table until it finishes. An HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`). On a busy table, create the index yourself first with `CREATE INDEX CONCURRENTLY` under the name Prisma would give it (the `name:` with its hash, which the plan shows), and the migration then has nothing to build.
 
@@ -324,16 +328,19 @@ Prisma 7 cannot declare an HNSW or IVFFlat index, so yours was created with raw 
 - `migration plan` compares contracts, so it leaves the index alone.
 - `db verify` passes. `db verify --strict` reports the index.
 
-To use the column, move the contract to Prisma 8's own schema:
+To use the column, move the contract to Prisma 8's own schema. Do this when Prisma 7 no longer migrates the database and you have no Prisma 8 migrations yet. If you planned a baseline from the Prisma 7 schema and never applied it, delete it first.
 
-1. Add `@prisma/orm-extension-pgvector/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file.
-2. Follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column as `pgvector.Vector(1536)`, and the index with its name but without its operator class. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand.
-3. Before you run `db sign` on the inferred contract, replace the index line with the expression form, as [Adopting an existing index](#adopting-an-existing-index) describes, and run `contract emit`.
+1. Add `@prisma/orm-extension-pgvector/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, here `src/prisma/contract.prisma`.
+2. Run `prisma contract infer --output src/prisma/contract.prisma`, and stop there: do not run `db sign` yet, because step 5 signs the database. The command writes the column as `pgvector.Vector(1536)`, and the index with its name but without its operator class. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract) says what else to review in the file.
+3. Replace the index line with the expression form, as [Adopting an existing index](#adopting-an-existing-index) describes, and run `contract emit`.
 4. Run `db update --dry-run`. It lists the drop of the old index and the creation of the new one, and nothing for the column. Creating the index blocks writes to the table. On a busy table, first run `CREATE INDEX CONCURRENTLY` yourself under the new name the dry run shows; `db update` then only drops the old index.
-5. Run `db update`. It changes the index and signs the database with the new contract. Do the same on each database that has the hand-made index.
-6. Run `migration plan`. It writes a baseline migration, from which `db migrate` can build a new database.
+5. Run `db update` on the database `prisma.config.ts` names, without `--db`. It changes the index, signs the database with the new contract, and sets the `db` ref, which is the contract `migration plan` starts from. With `--db`, or in CI, it sets the ref only if you add `--advance-ref db`. Then do the same on each other database that has the hand-made index; there `--db` alone is enough.
+6. Run `migration plan`. It writes a baseline migration, from which `db migrate` can build a new database. On a database from step 5, `db migrate` applies nothing, because that database already has this contract.
 
-Do not run `migration plan` between steps 3 and 5: it would start from the Prisma 7 contract and ask to convert the vector column, although its type stays the same.
+Two mistakes to avoid:
+
+- **Planning before step 5 has set the ref.** `migration plan` then starts from the Prisma 7 contract and asks to convert the vector column, although its type stays the same. Do not answer; run `db update --advance-ref db` first.
+- **Signing the inferred contract before step 3.** If you already did, change the index line, run `contract emit` and `db update`, and only then `migration plan`.
 
 ## Types
 

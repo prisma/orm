@@ -246,6 +246,7 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(1536)`).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
+- An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` writes it with `map:` and leaves the operator class out. Fix that line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. Write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``. If the index then gets a new name, run `db update` in place of `db sign` below: it rebuilds the index and signs. The "Adopting an existing index" section of the extension package's README has the details.
 
 Then re-emit and sign:
 

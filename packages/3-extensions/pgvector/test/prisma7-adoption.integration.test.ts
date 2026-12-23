@@ -145,7 +145,14 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
 
   async function inferSchema(): Promise<string> {
     project.useContract({ path: './contract.prisma', requiredCapabilities });
-    await project.runOk('contract', 'infer', '--output', 'contract.prisma');
+    await project.runOk(
+      'contract',
+      'infer',
+      '--output',
+      'contract.prisma',
+      '--confirm',
+      'contract.prisma',
+    );
     return project.read('contract.prisma');
   }
 
@@ -184,6 +191,7 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     await project.runOk('db', 'update');
     await project.runOk('db', 'verify', '--strict');
     await project.runOk('migration', 'plan', '--name', 'baseline');
+    await project.runOk('db', 'migrate');
 
     expect({
       inferred,
@@ -220,6 +228,75 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     expect({ found: rows.length, indexes }).toEqual({
       found: 3,
       indexes: [expect.stringMatching(/^document_embedding_[0-9a-f]{8}$/)],
+    });
+  });
+
+  it('plans a working baseline after db update --db only once --advance-ref db has moved the ref', async () => {
+    await useExpressionIndex(await inferSchema());
+    await project.runOk('db', 'update', '--db', database.connectionString);
+    const withoutRef = await project.run('migration', 'plan', '--name', 'baseline');
+    await project.runOk('db', 'update', '--db', database.connectionString, '--advance-ref', 'db');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect({ withoutRef, newDatabase: await migrateNewDatabase() }).toEqual({
+      withoutRef: {
+        exitCode: 2,
+        output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
+      },
+      newDatabase: expect.objectContaining({ exitCode: 0 }),
+    });
+  });
+
+  it('plans a working baseline after db update when the inferred contract was signed first', async () => {
+    const inferred = await inferSchema();
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
+    await useExpressionIndex(inferred);
+    await project.runOk('db', 'update');
+    await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
+  });
+
+  describe('when Prisma created the index', () => {
+    let inferred: string;
+    let adopted: string;
+
+    beforeEach(async () => {
+      await useExpressionIndex(await inferSchema());
+      await project.runOk('db', 'update');
+      inferred = await inferSchema();
+      adopted = inferred.replace(
+        /@@index\(\[embedding\], map: "document_embedding_[0-9a-f]{8}", type: "hnsw"\)/,
+        expressionIndex,
+      );
+      expect(adopted).not.toBe(inferred);
+      await project.runOk('contract', 'emit');
+    }, timeouts.spinUpPpgDev);
+
+    it('plans nothing for the expression form with the same name, and a working baseline after db sign', async () => {
+      await project.write('contract.prisma', adopted);
+      await project.runOk('contract', 'emit');
+      const operations = await plannedByUpdate();
+      await project.runOk('db', 'sign');
+      await project.runOk('migration', 'plan', '--name', 'baseline');
+
+      expect({ operations, newDatabase: await migrateNewDatabase() }).toEqual({
+        operations: [],
+        newDatabase: expect.objectContaining({ exitCode: 0 }),
+      });
+    });
+
+    it('today plans a baseline that cannot build a new database when the inferred contract is signed first', async () => {
+      await project.runOk('db', 'sign');
+      await project.write('contract.prisma', adopted);
+      await project.runOk('contract', 'emit');
+      await project.run('migration', 'plan', '--name', 'baseline');
+
+      expect(await migrateNewDatabase()).toEqual({
+        exitCode: expect.not.toBeOneOf([0]),
+        output: expect.stringContaining('has no default operator class for access method "hnsw"'),
+      });
     });
   });
 

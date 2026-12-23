@@ -441,11 +441,18 @@ A column declared as plain `geometry` becomes `postgis.Geometry()`. The field th
 
 `postgis.Geometry` cannot name a subtype yet, so a column such as `geometry(Point, 4326)` has no PostGIS field type, and `contract infer` fails on it with `CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED` and writes no schema. There are two ways forward.
 
-**Keep the column as it is.** Write the schema by hand and declare the field as raw SQL. The database does not change, but the field has no PostGIS operations and no `<field>_nearest`; use raw SQL for those:
+**Keep the column as it is.** Declare the field as raw SQL. The database does not change, but the field has no PostGIS operations and no `<field>_nearest`; use raw SQL for those:
 
 ```prisma
 location Raw(sql`geometry(Point,4326)`)
 ```
+
+`contract infer` writes nothing while the database has such a column. To get the rest of the schema without writing it by hand, infer it from a copy:
+
+1. Make a scratch copy of the database. The structure is enough (`pg_dump --schema-only`).
+2. In the copy only, run `ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)` for each such column.
+3. Run `prisma contract infer --db <url of the copy> --output <file>`.
+4. In that file, change each such field from `postgis.Geometry(4326)` to the `Raw` form above. The schema then matches your real database.
 
 **Change the column to `geometry(Geometry, 4326)`.** The field is then `postgis.Geometry(4326)`, with every operation, and `contract infer` writes it. A check constraint keeps the rule that every value is a point:
 

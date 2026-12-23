@@ -78,10 +78,10 @@ describe.runIf(postgisServerUrl)(
       return planned.value.plan.operations.map((operation) => operation.id);
     }
 
-    async function inferredSchema() {
-      const document = await client.inferPslContract(await client.introspect({}));
+    async function inferredSchema(from = client) {
+      const document = await from.inferPslContract(await from.introspect({}));
       if (document === undefined) throw new Error('the Postgres family infers a PSL contract');
-      return printPsl(document, { pslBlockDescriptors: client.getPslBlockDescriptors() });
+      return printPsl(document, { pslBlockDescriptors: from.getPslBlockDescriptors() });
     }
 
     it('stays as it is under a Raw field, with its GiST index', async () => {
@@ -91,6 +91,34 @@ describe.runIf(postgisServerUrl)(
       );
 
       expect(await plannedOperations(schema)).toEqual([]);
+    });
+
+    it('gets a schema with the Raw field from a copy of the database whose column was altered', async () => {
+      const copy = await createPostgisDatabase(postgisServerUrl!);
+      const copyClient = createPostgresControlClient({ extensions: [postgisControl] });
+      try {
+        await withClient(copy.url, async (pg) => {
+          await pg.query(
+            'CREATE TABLE cafe (id int4 PRIMARY KEY, location geometry(Point, 4326) NOT NULL)',
+          );
+          await pg.query('CREATE INDEX cafe_location_idx ON cafe USING gist (location)');
+          await pg.query('ALTER TABLE cafe ALTER COLUMN location TYPE geometry(Geometry, 4326)');
+        });
+        await copyClient.connect(copy.url);
+        const inferred = await inferredSchema(copyClient);
+        expect(inferred).toContain('postgis.Geometry(4326)');
+
+        expect(
+          await plannedOperations(
+            inferred
+              .replace(/^\/\/.*$/gm, '')
+              .replace('postgis.Geometry(4326)', 'Raw(sql`geometry(Point,4326)`)'),
+          ),
+        ).toEqual([]);
+      } finally {
+        await copyClient.close();
+        await copy.drop();
+      }
     });
 
     it('becomes postgis.Geometry(4326) after ALTER TABLE, which rewrites the table and its indexes, and the check keeps it to points', async () => {
