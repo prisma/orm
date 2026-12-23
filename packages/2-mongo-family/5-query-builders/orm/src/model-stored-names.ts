@@ -7,6 +7,7 @@ import {
   storedNamesOf,
 } from '@internal/mongo-contract';
 import type { StructuredError } from '@internal/utils/structured-error';
+import type { MongoIncludeExpr } from './collection-state';
 import { ormError } from './orm-errors';
 
 /** A model's fields mapped to the names its documents store them under, and back, with the same for its embed relations. */
@@ -124,20 +125,20 @@ export function mapEach(
   return isRecord(value) ? map(value) : value;
 }
 
-/** A document of a model as a row of its fields: each stored name under the name of the field that stores it, embedded models likewise, and stored names no field stores left out. */
+interface IncludedRelation {
+  readonly relationName: string;
+  rowsOf(related: unknown): unknown;
+}
+
+/** A document of a model as a row of its fields: each stored name under the name of the field that stores it, embedded models likewise, each include alias in `included` under its relation's name, and stored names no field stores left out. A variant's field can have the name of a relation of its base; the included relation then takes its place. */
 export function rowOfStoredDocument(
   document: Record<string, unknown>,
   names: ModelStoredNames,
-  extra: Readonly<Record<string, (value: unknown) => unknown>> = {},
+  included: Readonly<Record<string, IncludedRelation>> = {},
 ): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   const relationOfEmbed = invert(names.embedStoredNames);
   for (const [storedName, value] of Object.entries(document)) {
-    const extraKey = Object.hasOwn(extra, storedName) ? extra[storedName] : undefined;
-    if (extraKey !== undefined) {
-      row[storedName] = extraKey(value);
-      continue;
-    }
     const fieldName = Object.hasOwn(names.fieldNames, storedName)
       ? names.fieldNames[storedName]
       : undefined;
@@ -154,6 +155,9 @@ export function rowOfStoredDocument(
       embeddedStorage === undefined
         ? value
         : mapEach(value, (embedded) => rowOfStoredDocument(embedded, embeddedStorage));
+  }
+  for (const [alias, include] of Object.entries(included)) {
+    if (Object.hasOwn(document, alias)) row[include.relationName] = include.rowsOf(document[alias]);
   }
   return row;
 }
@@ -181,8 +185,31 @@ export function storedDocumentOfRow(
   return document;
 }
 
-/** The model each included relation reads, keyed by relation name. */
-export type IncludedModels = Readonly<Record<string, string>>;
+/**
+ * The alias of an include of relation `relationName`: the relation's name, with a suffix when a document of model `modelName`, or of one of its variants, stores something under that name or another include has it.
+ */
+export function includeAliasOf(
+  contract: MongoContract,
+  modelName: string,
+  relationName: string,
+  includes: readonly MongoIncludeExpr[],
+): string {
+  const sameRelation = includes.find((include) => include.relationName === relationName);
+  if (sameRelation !== undefined) return sameRelation.alias;
+  const model = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId)[modelName];
+  const variantNames = Object.values(model?.variants ?? {}).map((variant) => variant.model);
+  const taken = new Set(includes.map((include) => include.alias));
+  for (const name of [modelName, ...variantNames]) {
+    const { storedNames, embedStoredNames } = modelStoredNamesOf(contract, name);
+    for (const storedName of Object.values(storedNames)) taken.add(storedName);
+    for (const storedName of Object.values(embedStoredNames)) taken.add(storedName);
+  }
+  let alias = relationName;
+  for (let n = 2; taken.has(alias); n += 1) {
+    alias = `${relationName}_${n}`;
+  }
+  return alias;
+}
 
 /**
  * Maps each document of model `modelName` to its row. A document of a model with variants is read with the fields of the variant its discriminator value names, unless `variantModelName` already names one; each included relation is read as rows of the model it reads.
@@ -191,7 +218,7 @@ export function documentRowMapper(
   contract: MongoContract,
   modelName: string,
   variantModelName: string | undefined,
-  includes: IncludedModels = {},
+  includes: readonly MongoIncludeExpr[] = [],
 ): (document: unknown) => unknown {
   const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
   const model = models[modelName];
@@ -206,15 +233,15 @@ export function documentRowMapper(
       ? base
       : modelStoredNamesOf(contract, modelName, variantModel);
   };
-  const extra = Object.fromEntries(
-    Object.entries(includes).map(([relationName, target]) => {
-      const targetRow = documentRowMapper(contract, target, undefined);
-      return [relationName, (value: unknown) => mapEach(value, targetRow)];
+  const included = Object.fromEntries(
+    includes.map(({ alias, relationName, targetModelName }) => {
+      const targetRow = documentRowMapper(contract, targetModelName, undefined);
+      return [alias, { relationName, rowsOf: (related: unknown) => mapEach(related, targetRow) }];
     }),
   );
   return (document) => {
     if (!isRecord(document)) return document;
     const names = discriminator === undefined ? base : namesOfVariant(document[discriminator]);
-    return rowOfStoredDocument(document, names, extra);
+    return rowOfStoredDocument(document, names, included);
   };
 }

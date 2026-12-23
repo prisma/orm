@@ -84,6 +84,7 @@ import {
 } from './field-accessor';
 import {
   documentRowMapper,
+  includeAliasOf,
   type ModelStoredNames,
   mapEach,
   modelStoredNamesOf,
@@ -607,6 +608,7 @@ export class MongoCollectionImpl<
 
     const includeExpr: MongoIncludeExpr = {
       relationName,
+      alias: includeAliasOf(this.#contract, this.#modelName, relationName, this.#state.includes),
       targetModelName,
       targetModel,
       from: resolveCollectionName(targetModel, targetModelName),
@@ -1088,9 +1090,7 @@ export class MongoCollectionImpl<
       this.#contract,
       this.#modelName,
       this.#variantModelName(),
-      Object.fromEntries(
-        this.#state.includes.map((include) => [include.relationName, include.targetModelName]),
-      ),
+      this.#state.includes,
     );
   }
 

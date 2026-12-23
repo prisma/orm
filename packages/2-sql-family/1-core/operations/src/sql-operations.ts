@@ -90,6 +90,7 @@ const targetOperationNames: ReadonlySet<string> = new Set([
 const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['arktype-json', new Set()],
   ['citext', new Set()],
+  ['cube', new Set()],
   [
     'fuzzystrmatch',
     new Set([
@@ -102,6 +103,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'fuzzySoundex',
     ]),
   ],
+  ['hstore', new Set()],
   [
     'ltree',
     new Set([
@@ -129,6 +131,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'trgmWordSimilarity',
     ]),
   ],
+  ['pgcrypto', new Set()],
   [
     'pgvector',
     new Set([

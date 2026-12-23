@@ -28,6 +28,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **The implementer owns its pull request until it merges** (Will, 2026-12-22): it watches checks with the drive skill's `wait-for-pr.sh`, fixes failures, answers and resolves every review thread (main requires all conversations resolved before a pull request joins the merge queue, and CodeRabbit opens new ones on each push), and reports when merged. Before pushing anything except a merge of main, it converts the pull request to draft and asks the coordinator, so no unreviewed commit merges; it leaves Will's threads for him, and restarts the watcher whenever it stops (at most two hours). `wait-for-pr.sh` exits when a pull request enters the merge queue (GitHub then reports auto-merge as off), so the owner keeps watching the queue until it merges. A pull request that changes a published `api.txt` needs an `## API changes` section in its description naming each changed export, or the "API changes named" check fails. A change in `packages/3-extensions/` needs an upgrade-instructions declaration under `upgrade-instructions/pending/<name>/` (`changes: []` when nothing changes for users), or `lint:publishability` fails. The coordinator writes the description and opens the pull request, and asks Will for review.
 - **Operation types are a named object type** that the pack's `/pack` entry exports, with no `SqlQueryOperationTypes` wrapper, no private aliases over `CodecExpression` or `Expression`, and never an interface (which silently drops the operations). Otherwise TypeScript writes every signature out in full, and an exported contract that composes several packs exceeds the compiler's limit (TS7056). A declaration-emit source composes all the packs and reads an operation of each back.
 - **Every operation is tested against the database with a null and an empty value**, and a README example is copied from its test with every condition the test has. ltree's `lca` failed the whole query on one null path, and its README example failed on any tree with a root row. A result that can be null when no input is null is typed nullable.
+- **Work that builds or changes something runs in the workspace it belongs to,** as a worker started there. A review pass may be a subagent of the coordinator, but it only reads: it does not copy, link or edit the project to try something; it marks the finding open and the implementer runs the experiment. An agent that meets a permission it does not need skips the step and tells the coordinator; Will should not see the prompt.
 - **Infix operations parenthesize** each operand and the whole expression, `(({{self}}) <-> ({{arg0}}))`, with a database test that passes a raw expression as each operand. Without it, a raw operand such as `body || ' x'` regroups and returns the wrong type (found on #31543).
 - **`EXPLAIN` tests** turn sequential scans off with `SET LOCAL` inside the test's transaction, so the setting doesn't leak to later queries,, so a small table still shows the index.
 - **Each contrib slice** (S5 to S10) meets the same checklist as S5: an entrypoint group of `@prisma/orm-postgres-contrib` with `shells.ts`, the facade's `package.json`, `publish-surface/test/shells.test.ts`, `architecture.config.json`, `ourExtensionOperationNames` and `api.txt`; the names from `wip/drive/postgres-extensions/names.md`; spec criteria 1 to 6, 9 and 10 as they apply; a README, plus its section in the `@prisma/orm-postgres-contrib` README and its line in the `prisma-8` skill.
@@ -75,6 +76,17 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Acceptance criteria:** the functions, metre functions and aggregates in the spec, each pinned by a unit test and checked against the database; `<field>_nearest(point, { maxDistance })` uses a GiST index, shown with `EXPLAIN`; README with the GiST, SP-GiST and BRIN indexes and the `geography` cast index.
 - **Status:** Merged in #31546.
 
+### S11. PostGIS operations take the `st` prefix
+
+- **Why:** the PostGIS package gave geometry fields plain names such as `equals` (beside the built-in `eq`), `length` and `contains`, which read as built-ins and would be fixed once 8.0.1 shipped. Every PostGIS operation and aggregate is now `st` plus its old name (`stContains`, `stDwithin`, `stMakePoint`, `stExtent`); `<field>_nearest` is unchanged. Upgrade instructions cover the seven names rc.29 had.
+- **Status:** Merged in #31571, in rc.30 and 8.0.1.
+
+### S12. What an existing application meets, from a user review
+
+- **Why:** a review from the users' side (2026-12-23) found that a Prisma 7 application with a vector column and an HNSW index made by hand is not told that `db update` drops that index, that the PostGIS quick-start orders "nearest" by degrees, and that a `geometry(Point, 4326)` column has no documented way through.
+- **Acceptance criteria:** pgvector's README has a "Prisma 7 projects" section and an integration test for criterion 9's pgvector case; a filtered `_nearest` example with `SET LOCAL hnsw.iterative_scan`, tested; PostGIS's quick-start orders by metres or says it orders by degrees, and its README gives both routes for a subtype column (a `Raw` field, or `ALTER` to `geometry(Geometry, 4326)`) and a line for Prisma Postgres users; pgvector's README says the later per-column index form renames, and so rebuilds, the index.
+- **Status:** Merged in #31588; schema names and adoption wording in #31589.
+
 ### S5. pg_trgm
 
 - **Outcome:** text fields gain trigram similarity, and a trigram index can be declared.
@@ -102,22 +114,25 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** hashing and encryption functions in queries, and in writes if the ORM accepts expressions there.
 - **Depends on:** S7.
 - **Acceptance criteria:** the `pgcrypto*` operations; a test that shows whether they work in `create` and `update` values, with the README saying which.
+- **Status:** Merged in #31584; ships in 8.1. `update` takes the operations in the SQL query builder and the ORM client; `create`, `createAll`, `insert` and `upsert` refuse them in the types, and the README shows how to create a row with a hash.
 
 ### S9. hstore, btree_gin and btree_gist
 
 - **Outcome:** a key-value column type, and docs proving GIN and GiST work on ordinary columns.
 - **Depends on:** S8.
 - **Acceptance criteria:** `hstore` type, codec, operations and GIN and GiST indexes; for btree_gin and btree_gist, an integration test each that declares the extension and creates a multi-column GIN or GiST index over ordinary columns, and a docs section.
+- **Status:** Merged in #31581; ships in 8.1.
 
-### S10. intarray and cube
+### S10. cube (intarray was cut; see Revisions)
 
-- **Outcome:** the last two contrib packages. First to cut if time runs short.
+- **Outcome:** the last contrib package.
 - **Depends on:** S9.
-- **Acceptance criteria:** as the spec lists for each; intarray's README states that its operations are typed for every list and valid on `Int[]` only.
+- **Acceptance criteria:** as the spec lists for cube.
+- **Status:** Merged in #31586; ships in 8.1.
 
 ### W1 and W2 are on hold
 
-Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test the extension submission page with the new extensions once they are released on npm. W1 and W2 start only when he says so.
+Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test the extension submission page with the new extensions once they are released on npm. W1 and W2 start only when he says so. On 2026-12-23, after QA of the live directory, he had the site's problems sent to its owner and W2 go ahead.
 
 ### W1. prisma/web: pgvector and PostGIS pages
 
@@ -129,6 +144,7 @@ Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test 
 
 - **Outcome:** citext and every new contrib module are listed at prisma.io/extensions and in the docs catalog; ParadeDB's stale entry fixed.
 - **Depends on:** S10 (or the last contrib slice that ships) merged and released.
+- **Status:** the five 8.0.1 modules (citext, pg_trgm, unaccent, fuzzystrmatch, ltree) merged in prisma/web#9258, after prisma/web#9255 let one package have several listings; hstore, pgcrypto and cube are listed once 8.1 is released.
 
 ### T1. Starter template
 
@@ -145,9 +161,16 @@ Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test 
 
 ## Close-out
 
-Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, geometry subtypes, `geometry[]` lists, PostGIS nearest in metres, earthdistance, operation results typed never-null on nullable columns (now a required GA item, stream 6 row 36, owned by the nullable-op-results session, which will ask our open pull requests to adopt its pattern; no README warnings meanwhile), the Prisma 7 `ops:` refusal message, which tells users to remove `ops:` although a trigram index then fails to create (SQL family), a shared type for text operands so packages don't copy it (SQL family), a way for a contract to declare a function, or for a pack to render an operation as the user's wrapper, so the `unaccent` index needs no raw SQL; three documentation gaps from the ltree trial (the `prisma-8` skill's `debug.md` points to a repository path for SQL driver errors and does not say which error carries `sqlState`; the contrib README's setup example has no `db` connection); the same named type for the Postgres target's own operations, which are now the largest part of an emitted contract; the Postgres renderer grouping an operation's operands itself, so no package has to (the target's own full-text `@@` template has the ungrouped form today); a select alias that matches a column name taking the column's type in the SQL query builder (found by S6; SQL family), the `spatial_ref_sys` replan (GA plan stream 6 row 33, owned by the GA coordinator), and whether PSL and TypeScript write different storage JSON for the same index (`options` left out versus `{}`)) moved to Linear or the GA plan; this folder deleted.
+Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (the prisma-8 skill's description says not to use it for Prisma 7, so it may not load for an app moving its extension columns (found by S12; check with the migration evals before changing it), PostGIS nearest-first in metres, through `<->` on the `geography` cast, as an option on `_nearest`; PostGIS subtypes, the first SQL family follow-up; a note in `db verify`'s output that an expression was not compared; a `<field>_nearest` method for cube, as PostGIS has (additive; the ORM orders by `cubeDistance` meanwhile), list results in the ORM, which get the methods of a single element (found by S9; ORM client), one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, geometry subtypes, `geometry[]` lists, PostGIS nearest in metres, earthdistance, operation results typed never-null on nullable columns (now a required GA item, stream 6 row 36, owned by the nullable-op-results session, which will ask our open pull requests to adopt its pattern; no README warnings meanwhile), the Prisma 7 `ops:` refusal message, which tells users to remove `ops:` although a trigram index then fails to create (SQL family), a shared type for text operands so packages don't copy it (SQL family), a way for a contract to declare a function, or for a pack to render an operation as the user's wrapper, so the `unaccent` index needs no raw SQL; three documentation gaps from the ltree trial (the `prisma-8` skill's `debug.md` points to a repository path for SQL driver errors and does not say which error carries `sqlState`; the contrib README's setup example has no `db` connection); the same named type for the Postgres target's own operations, which are now the largest part of an emitted contract; the Postgres renderer grouping an operation's operands itself, so no package has to (the target's own full-text `@@` template has the ungrouped form today); a select alias that matches a column name taking the column's type in the SQL query builder (found by S6; SQL family), the `spatial_ref_sys` replan (GA plan stream 6 row 33, owned by the GA coordinator), and whether PSL and TypeScript write different storage JSON for the same index (`options` left out versus `{}`); `create`, `insert`, `upsert` and the query builder's object-form `update` store the JSON of a query expression forced past their types instead of refusing it (found by S8; SQL family and ORM client); a column default with a string argument, such as `encode(gen_random_bytes(16), 'hex')`, fails the schema check of `db init` because PostgreSQL reads it back with a `::text` cast (found by S8 on Prisma 8 and Prisma 7 schemas; Postgres target); the doc comment on `ourExtensionOperationNames` describing the empty entry of a module first released after 8.0 (SQL family)) moved to Linear or the GA plan; this folder deleted.
 
 ## Revisions
+
+- 2026-12-22: a result that is null when an operand is null follows prisma/orm#31557: two overloads, first operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true` (last, because ORM field methods read the last overload), and `returns: returnsNullOnNullInput(codecId, operands)` from `@internal/sql-relational-core/expression`, given the operands before `toExpr`. An operation that can be null with no null operand keeps one signature with `nullable: true`. pgcrypto, hstore and cube switch once #31557 is on `main`, before they merge.
+- 2026-12-22: packages that ship in 8.1 (pgcrypto, hstore, cube) have an empty entry in `ourExtensionOperationNames` from the start, because that list records the names our extensions have in 8.0 (ADR 342). Their `operation-names.test.ts` requires that none of their operations is on it. They do not merge before 8.0 is cut.
+
+- 2026-12-22: the final 8.0 release candidate is cut today. pgcrypto, hstore and cube ship in 8.1 and do not merge before the cut. The clean-up of duplicate exports in pgvector, PostGIS and citext's `/runtime` was considered and dropped: carrying them through 8.x harms no user.
+
+- 2026-12-22: intarray is cut (S10's implementer, with evidence in `wip/drive/postgres-extensions/S10/intarray-findings.md`). The ORM client types a list field as a single value, so none of its operations type-check there. And once the extension is installed, a normal GIN index on an `Int[]` column stops serving `@>` and `&&`, and `@>` fails on arrays with nulls. The built-in array operators cover most of what it offers. S10 is now cube alone.
 
 - 2026-12-22: S8 (pgcrypto), S9 (hstore, btree_gin, btree_gist) and S10 (intarray, cube) are built in parallel from the ltree branch, not one after another: their conflicts are entries in the same lists, which a merge resolves in minutes, and waiting cost more. T1 (the template) started beside them, on the released packages; creating its repository still waits for Will.
 
@@ -158,3 +181,5 @@ Manual QA across the packages; replies on the `prisma/orm` issues the spec lists
 - 2026-12-21: principal engineer review. PostGIS tests run in the shared `test-packages` CI job with its image switched to `postgis/postgis:15-3.5`, so no pull request fails for lack of PostGIS. Added the rules for every slice. S4 starts by listing its final function set, and splits into two pull requests if the list is long. T1's check that the published packages are enough runs early, beside S1.
 - 2026-12-21: PostGIS subtypes moved to follow-up: data type texts take integer placeholders only (S3's implementer). S3 is now the CI job and real-database tests. The devrel and open-source review added README notes, a single name table settled in S5 (`wip/drive/postgres-extensions/names.md`), and the template's contribution path, licence and development-build CI job.
 - 2026-12-21: W1, W2 and the issue replies held until the packages are released, at Will's request. Slices may run in parallel without the two-at-a-time limit.
+- 2026-12-23: S12 added after a review from the users' side (Primer's trial of a user reviewer), checked against the code in `wip/drive/postgres-extensions/primer-review-check.md`.
+- 2026-12-22: S11 added after Serhii pointed out PostGIS's plain names. Every operation in the packages we add now takes its module's prefix (hstore and cube renamed on their branches); pgvector and ltree keep theirs.

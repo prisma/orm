@@ -8,7 +8,7 @@ Prisma 8 packs for the PostgreSQL contrib modules that PostgreSQL marks trusted,
 pnpm add @prisma/orm-postgres-contrib
 ```
 
-Every trusted contrib module gets its pack here, as one group of entrypoints named after the module. Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
+Every trusted contrib module that adds types or functions gets its pack here, as one group of entrypoints named after the module; `btree_gin` and `btree_gist` add only index support and [need no pack](#btree_gin-and-btree_gist). Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
 
 ## Modules
 
@@ -19,6 +19,11 @@ Every trusted contrib module gets its pack here, as one group of entrypoints nam
 | `unaccent` | `/unaccent/control`, `/unaccent/runtime`, `/unaccent/pack`, `/unaccent/operation-types` | `unaccent` on every text field, which removes accents, for search without regard to accents with `ilike` |
 | `fuzzystrmatch` | `/fuzzystrmatch/control`, `/fuzzystrmatch/runtime`, `/fuzzystrmatch/pack`, `/fuzzystrmatch/operation-types` | Fuzzy matching on every text field: the Levenshtein distance (`fuzzyLevenshtein`), and Soundex, Metaphone and Double Metaphone codes (`fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`) |
 | `ltree` | `/ltree/control`, `/ltree/runtime`, `/ltree/pack`, `/ltree/column-types`, `/ltree/codec-types`, `/ltree/operation-types` | Paths in a tree, such as `Top.Science.Astronomy`: the `ltree.Ltree` PSL type, the `ltree()` column type and the `pg/ltree@1` codec (a `string`); `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree` and `lca`; and a GiST index |
+| `pgcrypto` | `/pgcrypto/control`, `/pgcrypto/runtime`, `/pgcrypto/pack`, `/pgcrypto/operation-types` | Hashing and encryption inside PostgreSQL: password hashes (`pgcryptoCrypt`, `pgcryptoGenSalt`), checksums (`pgcryptoDigest`, `pgcryptoHmac`), PGP encryption with a passphrase (`pgcryptoPgpSymEncrypt`, `pgcryptoPgpSymDecrypt`) and `pgcryptoGenRandomBytes` |
+| `hstore` | `/hstore/control`, `/hstore/runtime`, `/hstore/pack`, `/hstore/column-types`, `/hstore/codec-types`, `/hstore/operation-types` | A set of keys and text values in one column: the `hstore.Hstore` PSL type, the `hstore()` column type and the `pg/hstore@1` codec (a `Record<string, string \| null>`); `hstoreGet`, `hstoreHasKey`, `hstoreHasAllKeys`, `hstoreHasAnyKeys`, `hstoreContains`, `hstoreContainedIn`, `hstoreKeys`, `hstoreValues` and `hstoreToJsonb`; and GIN and GiST indexes |
+| `cube` | `/cube/control`, `/cube/runtime`, `/cube/pack`, `/cube/column-types`, `/cube/codec-types`, `/cube/operation-types` | Points and boxes in several dimensions: the `cube.Cube` PSL type, the `cube()` column type and the `pg/cube@1` codec (a `number[]` or `{ from, to }`); `cubeDistance`, `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLlCoord` and `cubeUrCoord`; and a GiST index |
+
+There is no pack for `intarray`: once it is installed, a plain GIN index on an integer array column no longer serves `@>` and `&&`, and the ORM's types cannot take its operations. Leave it uninstalled and use PostgreSQL's built-in array operators, such as `@>` and `&&` through raw SQL, with a plain GIN index. If your database already has `intarray`, those names mean its operators on integer arrays; write `OPERATOR(pg_catalog.@>)` or `OPERATOR(pg_catalog.&&)` to get the built-in ones.
 
 ## Setting up a module
 
@@ -284,7 +289,9 @@ What to know about this form:
 
 #### Adopting an existing trigram index
 
-`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above. What happens next depends on who created the index.
+`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above before you run `db sign`. If you sign first and have no migrations yet, the first `migration plan` also writes a baseline migration that creates the index as it was inferred, and that migration fails on a new database. If you already signed, change the line and finish the steps below before you run `migration plan`.
+
+What happens next depends on who created the index.
 
 An index Prisma 8 created has a name ending in an 8-character hash:
 
@@ -292,7 +299,7 @@ An index Prisma 8 created has a name ending in an 8-character hash:
 @@index([title], map: "post_title_trgm_c034797f", type: "gin")
 ```
 
-Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match and nothing is rebuilt; the next plan is empty. With another `name:`, the plan renames the index and still does not rebuild it.
+Write the expression form with `name:` set to the name without the hash (`post_title_trgm`), and keep the original expression, type and options, because the hash covers them. The names then match, and nothing is rebuilt. Run `contract emit`, then `db update --dry-run`, which plans nothing. If it lists a drop and a creation, the line differs from the index: correct it. If you cannot find the original expression, keep your line and treat the index as one created by hand, as below: compare the definitions, then rename the index to the name the dry run prints. With no migrations yet, sign the development database, the one `prisma.config.ts` names, with `db sign`. That sets the `db` ref, which `migration plan` starts from and which follows the development database only. Sign every other database with `db sign --db <url> --no-advance-ref`. Otherwise go through a migration, as below. If you choose another `name:`, the plan only renames the index and still does not rebuild it. With no migrations, rename it yourself on each database first, `ALTER INDEX "public"."post_title_trgm_c034797f" RENAME TO "<name from the dry run>"`, because `db sign` refuses until the new name exists.
 
 An index created another way, by Prisma 7 or a hand-written migration, has a name without that hash:
 
@@ -300,7 +307,28 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 @@index([title], map: "post_title_idx", type: "gin")
 ```
 
-After you replace the line, the next `db update` drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. `db init` only adds, so it creates the new index and leaves the old one in place; drop the old one yourself, or use `db update`. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt.
+
+First check that the two definitions match. Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'post_title_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name and the quotes must be the same:
+
+```sql
+-- printed by the plan or the dry run
+CREATE INDEX "post_title_trgm_c034797f" ON "public"."post" USING "gin" ("title" gin_trgm_ops);
+-- indexdef in the database
+CREATE INDEX post_title_idx ON public.post USING gin (title gin_trgm_ops)
+```
+
+With no migrations yet, first run `contract emit`. Then do these steps for each existing database, naming it with `--db <url>`:
+
+1. Run `db update --dry-run`. It lists the drop of `post_title_idx` and the creation of the new index, with its name.
+2. Compare the definitions, then run `ALTER INDEX "public"."post_title_idx" RENAME TO "<name from the dry run>"`.
+3. Run `db update --dry-run` again. It now plans nothing. Then sign this database: the development database, the one `prisma.config.ts` names, with `db sign`, and every other one with `db sign --db <url> --no-advance-ref`. Only the first sets the `db` ref, which `migration plan` starts from and which follows the development database.
+
+`db sign` works on a database whose change policy permits `reconcile`. A database that has never been on Prisma 8 records no policy, which permits it. A database that records only `migrate` refuses `db sign` with `MIGRATION.CHANGE_POLICY_FORBIDS`. Such a database already has migrations, so change the index through a migration, as below. If you want production to permit only `migrate`, declare that policy after this step.
+
+With migrations, run `migration plan`. On each database, compare the definitions, rename the index to the name the plan shows, run `db migrate`, which leaves the index as it is, and run `db verify`. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration. If the contract the database is signed with records the index under its old name, as an inferred contract does, `db verify` against that contract reports the old name as missing until the migration is applied. Do not run `db sign` or `db update` instead: the database would then be at a contract outside its migrations, and the next `db migrate` refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+
+`db migrate` refuses an index whose type differs from the contract, with `MIGRATION.PRECHECK_FAILED`, and changes nothing. Your rename stays. If another database has already applied the migration, keep the migration: this database's index is the odd one, so rename it back, create the index the plan describes with `CREATE INDEX CONCURRENTLY`, drop the old one, and then run `db migrate`. If no database has applied it, correct the index line to match `indexdef`, run `contract emit`, delete the refused migration, and plan it again. The new plan has another name, because the hash covers the type, so rename the index to that and run `db migrate`. If you want another operator class, create the new index under the printed name with `CREATE INDEX CONCURRENTLY`, then drop the old one with `DROP INDEX CONCURRENTLY`. `db update` does both for you, but blocks writes to the table while it builds, so use it only on a database whose history need not be kept. `db init` only adds: it creates the new index and leaves the old one.
 
 ### Prisma 7 projects
 
@@ -312,13 +340,18 @@ Prisma 7 declared a trigram index with an operator class on the column:
 @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
 ```
 
-The Prisma 7 contract source refuses `ops:`. Its message suggests removing `ops:`, but a GIN index on a text column without `gin_trgm_ops` fails to create. When you move the contract to Prisma 8's own schema, write the index as an expression index instead:
+The Prisma 7 contract source refuses `ops:`, so `contract emit` fails. Its message suggests removing `ops:`, but do not: the baseline migration would then create a GIN index with no operator class, which fails on a new database. Remove the whole `@@index` line instead, and put the index back in Prisma 8's own schema:
 
-```prisma
-@@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
-```
+1. In the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql), after you replace the Prisma 7 CLI (step 1) and before the guide's `contract emit` (step 2.2), delete the `@@index` line from the Prisma 7 schema. The index stays in the database. A Prisma 7 migration, or `db update`, would now drop it, so run neither.
+2. Carry on with the guide until every database is signed and `migration plan` has written the baseline. `db verify` passes; only `db verify --strict` reports the index.
+3. Run `prisma contract print --output src/prisma/contract.prisma` and point `contract` at that file. Add the index to its model as an expression index, and run `contract emit`:
 
-It replaces the Prisma 7 index once under `db update`, as described under "Adopting an existing trigram index".
+   ```prisma
+   @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+   ```
+
+4. Run `migration plan --name title-index`. It plans one operation, the creation of the index.
+5. On each database, production included, compare the definitions, as under "Adopting an existing trigram index". Then rename the index to the name the plan shows, `ALTER INDEX "public"."Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then `db verify` still passes, because the Prisma 7 contract does not record the index. A new database gets the index from the migration.
 
 ### What the pg_trgm pack does not cover
 
@@ -907,7 +940,7 @@ A GiST index with ltree's default operator class serves `isAncestorOf`, `isDesce
 
 A Prisma 7 schema writes the column as `Unsupported("ltree")` and lists the extension (`extensions = [ltree]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its GiST index, but gives the model no field for the column, so queries cannot use it.
 
-To use the column, move the contract to Prisma 8's own schema. Add the pack to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+To use the column, move the contract to Prisma 8's own schema. Add `@prisma/orm-postgres-contrib/ltree/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
 
 ```prisma
 path ltree.Ltree
@@ -924,3 +957,808 @@ Without the pack, `contract infer` fails and names each ltree column. It reads o
 - **`like`, `ilike`, `min` and `max`.** A path is not text: use `matchesLquery`. PostgreSQL has no `min` or `max` for ltree: order by the path and take the first row.
 - **Operations on `ltree[]` lists.** The operations apply to a single path.
 - **The GiST operator class's `siglen` parameter.**
+
+## Using pgcrypto
+
+`pgcrypto` hashes and encrypts inside PostgreSQL: password hashes with `crypt` and `gen_salt`, checksums with `digest` and `hmac`, and encryption with a passphrase. The pack adds no type and no index: it adds query operations. See also [pgcrypto in the PostgreSQL documentation](https://www.postgresql.org/docs/current/pgcrypto.html).
+
+Install the package and add the module to the config and the client first: see [Setting up a module](#setting-up-a-module).
+
+### Security
+
+Read this before you use the operations.
+
+- **The database server sees your plain text.** Passwords, keys and data travel between your application and pgcrypto in clear text. Connect locally or over SSL, and trust the database's system and database administrators. If you cannot, hash or encrypt in your application instead. See [pgcrypto's security limitations](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-NOTES-SEC-LIMITS).
+- **Passwords and keys can end up in logs.** Prisma sends them as query parameters. PostgreSQL writes parameter values to its log when it logs statements (`log_statement`, `log_min_duration_statement`), in full unless [`log_parameter_max_length`](https://www.postgresql.org/docs/current/runtime-config-logging.html#GUC-LOG-PARAMETER-MAX-LENGTH) says otherwise. A slow password hash is the kind of statement `log_min_duration_statement` catches. Set `log_parameter_max_length = 0` to keep values out of those logs, and `log_parameter_max_length_on_error` at its default, `0`. Middleware that logs parameters and monitoring tools that capture them keep them too.
+- **`digest` and `hmac` are not for passwords.** They are fast, so a stolen hash can be guessed fast. Use `crypt` with `gen_salt`, which are slow on purpose and salted.
+
+### Declare the extension
+
+Your contract declares the extension:
+
+```prisma
+extension pgcrypto {}
+```
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
+
+pgcrypto adds no type, so without the declaration no table fails to create. A query that uses an operation fails when it runs, with an error such as `function gen_salt(unknown) does not exist`.
+
+#### Column defaults
+
+A column default may call pgcrypto, and `db init` creates the extension before the table. Write a text argument with the cast PostgreSQL adds to it, `'hex'::text`, or `db init` fails its schema check:
+
+```prisma
+token String @default(sql`encode(gen_random_bytes(16), 'hex'::text)`)
+```
+
+In a Prisma 7 schema that is `@default(dbgenerated("encode(gen_random_bytes(16), 'hex'::text)"))`.
+
+The examples below use this model:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension pgcrypto {}
+
+model Account {
+  id           Int     @id
+  email        String  @unique
+  passwordHash String?
+  note         String?
+  secret       Bytes?
+  noteHmac     Bytes?
+  tokenHash    Bytes?  @unique
+
+  @@map("account")
+}
+```
+
+`passwordHash` is optional on purpose. A required text column added to a table with rows is filled with `''`, and a password check on such a row fails the whole query with `invalid salt`.
+
+In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgcrypto from '@prisma/orm-postgres-contrib/pgcrypto/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pgcrypto },
+    entities: [extension('pgcrypto')],
+  },
+  ({ field, model, type }) => ({
+    // models
+  }),
+);
+```
+
+### Operations
+
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `pgcryptoCrypt(password, salt)` | `crypt(password, salt)` | the password hash, a `string` |
+| `pgcryptoGenSalt(type, iterationCount?)` | `gen_salt(type, iterationCount)` | a new random salt for `pgcryptoCrypt`, a `string`; only in `fns` |
+| `pgcryptoDigest(data, algorithm)` | `digest(data, algorithm)` | a hash of the text, a `Uint8Array`; `algorithm` is a name such as `'sha256'` or `'sha512'` |
+| `pgcryptoHmac(data, key, algorithm)` | `hmac(data, key, algorithm)` | a keyed hash of the text, a `Uint8Array` |
+| `pgcryptoPgpSymEncrypt(data, passphrase, options?)` | `pgp_sym_encrypt(data, passphrase, options)` | the text as an encrypted PGP message, a `Uint8Array` |
+| `pgcryptoPgpSymDecrypt(message, passphrase, options?)` | `pgp_sym_decrypt(message, passphrase, options)` | the text of a PGP message, a `string` |
+| `pgcryptoGenRandomBytes(count)` | `gen_random_bytes(count)` | from 1 to 1024 random bytes, a `Uint8Array`; only in `fns` |
+
+`pgcryptoCrypt`, `pgcryptoDigest`, `pgcryptoHmac` and `pgcryptoPgpSymEncrypt` are also methods of every text field (`String`, `varchar`, `char`, `citext` and any other field whose codec has the `textual` trait), and `pgcryptoPgpSymDecrypt` is a method of every `Bytes` field. A method takes the field as the first argument. So `a.passwordHash.pgcryptoCrypt(x)` hashes the stored hash with `x` as the salt, which is not a password check: use `fns.pgcryptoCrypt(password, a.passwordHash)`.
+
+- An argument that is `undefined` throws before the query runs.
+- A result is `null` when an argument is, and its type says so: `pgcryptoPgpSymDecrypt` of an optional field is `string | null`, and of a required one `string`. No operation returns null otherwise. `pgcryptoGenRandomBytes` is never null.
+- A `Uint8Array` result of a field method has `eq` and the other equality methods, and no ordering or `like`. Compare a result from `fns` with `fns.eq`.
+- A value PostgreSQL refuses fails the whole query: an unknown algorithm, a salt that is empty, an empty passphrase (`Illegal argument to function`), a wrong passphrase or a damaged message (`Wrong key or corrupt data`).
+
+In the ORM client, the operations are in `where`, `orderBy` and the values of `update`. To select a computed value, such as a decrypted text, use the SQL query builder.
+
+### Passwords
+
+#### Storing a password
+
+`update` takes an operation, in the ORM client:
+
+```typescript
+await db.orm.public.Account.where({ id }).updateAndCount((_, { fns }) => ({
+  passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+}));
+```
+
+and in the SQL query builder:
+
+```typescript
+const plan = db.sql.public.account
+  .update((_, fns) => ({
+    passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+  }))
+  .where((f, fns) => fns.eq(f.id, id))
+  .build();
+await db.execute(plan);
+```
+
+`create`, `createAll`, `insert` and `upsert` take values only, not operations. TypeScript refuses an operation there. **Do not silence that error**: the query would succeed and store a description of the operation instead of a hash.
+
+To create a row with a hash, compute the hash with a query first, which keeps everything `create` does, such as defaults and relations:
+
+```typescript
+const [row] = await db.query(
+  db.raw.sql`SELECT crypt(${password}, gen_salt('bf', 12)) AS "passwordHash"`
+    .returnsRow({ passwordHash: 'pg/text@1' })
+    .build(),
+);
+if (!row?.passwordHash) throw new Error('no password hash');
+await db.orm.public.Account.select('id', 'email').create({
+  id,
+  email,
+  passwordHash: row.passwordHash,
+});
+```
+
+or insert the row in one raw statement, which fills only the columns it names and the database's own defaults:
+
+```typescript
+await db.execute(
+  db.raw.sql`INSERT INTO "public"."account" ("id", "email", "passwordHash")
+    VALUES (${id}, ${email}, crypt(${password}, gen_salt('bf', 12)))`
+    .affectedCount()
+    .build(),
+);
+```
+
+A write returns the whole row, the hash with it, so name the fields you want back with `select` before you send a row to a client.
+
+A `varchar` column does not take the `text` result of `pgcryptoCrypt` as it is. Wrap it: ``fns.raw`${fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12))}`.returns('sql/varchar@1')``. A `bf` hash is 60 characters.
+
+#### Checking a password
+
+Hash the given password with the stored hash as the salt, and compare the result with the stored hash:
+
+```typescript
+const account = await db.orm.public.Account.where({ email })
+  .where((a, { fns }) => fns.eq(a.passwordHash, fns.pgcryptoCrypt(password, a.passwordHash)))
+  .select('id')
+  .first();
+```
+
+`account` is `null` for a wrong password, an unknown email and a row without a hash. An unknown email answers faster, because nothing is hashed, so response times can show which emails have an account.
+
+#### Hashing passwords you stored as plain text
+
+Add the hash as an optional field beside the old column, then hash every row in one update. Here `note` stands for the old column:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull())
+  .where((a) => a.note.neq(''))
+  .updateAndCount((a, { fns }) => ({
+    passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
+    note: null,
+  }));
+```
+
+Leave out rows with an empty password: an empty text there usually means no password, and pgcrypto hashes it like any other, so the empty password would then log in. For the same reason, have your application refuse an empty password. Each row gets its own salt. The update is one transaction that takes the time of one slow hash for every row, and holds its row locks until it ends, so on a large table update a range of rows at a time. Remove the old column afterwards. Do not tell the migration planner that the old column was renamed to the hash: a rename keeps the plain text. Backups and replicas taken before still hold it.
+
+#### Choosing an algorithm for `gen_salt`
+
+Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password, so refuse a longer one where a password is set. Do not refuse it at login: a longer password that is already hashed, for example by the update above, still logs in.
+
+The count of `'bf'` goes from 4 to 31 and is 6 when you leave it out. Each step up roughly doubles the time of a hash, on your database server, for every password you store or check. Time it there and pick a count: pgcrypto's documentation calls more than 100 hashes a second probably too fast, and fewer than 4 a second too slow to use. The `12` in the examples is a starting point.
+
+The others: `'des'` and `'md5'` cannot be made slower, `'des'` and `'xdes'` read only the first 8 characters, and `'sha256crypt'` and `'sha512crypt'`, from PostgreSQL 18, take a password of any length but have a default count that is too low. See [pgcrypto's password hashing functions](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PASSWORD-HASHING-FUNCS).
+
+### Encrypting a value
+
+Encrypt in an update:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
+  note: null,
+}));
+```
+
+and decrypt in a query of the SQL query builder:
+
+```typescript
+const read = db.sql.public.account
+  .select('id', 'note')
+  .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, key) }))
+  .where((f, fns) => fns.eq(f.id, 1))
+  .build();
+```
+
+`key` is a passphrase your application keeps outside the database, such as in an environment variable.
+
+- Encrypting the same text twice gives different bytes, so you cannot search an encrypted column by encrypting the value again. A filter that decrypts it reads every row.
+- If the passphrase is lost, the data cannot be recovered.
+- One row encrypted with another passphrase fails the whole query.
+- The default cipher is AES-128. Pass `'cipher-algo=aes256'` as `options` for AES-256. See [the PGP options](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PGP-ENC-FUNCS).
+- Encrypting a column you already have does not remove its plain text everywhere: backups and replicas taken before still hold it.
+- pgcrypto does not resist [side-channel attacks](https://en.wikipedia.org/wiki/Side-channel_attack). For example, the time to decrypt varies between messages of one size.
+
+#### Searching an encrypted value
+
+Store an HMAC of the value, made with a second key, in its own `Bytes` field, and set both in one update:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
+  noteHmac: fns.pgcryptoHmac(a.note, hmacKey, 'sha256'),
+  note: null,
+}));
+```
+
+```typescript
+const found = await db.orm.public.Account.where((a, { fns }) =>
+  fns.eq(a.noteHmac, fns.pgcryptoHmac(value, hmacKey, 'sha256')),
+)
+  .select('id')
+  .all();
+```
+
+The HMAC shows which rows hold the same value. Keep `hmacKey` as carefully as the passphrase.
+
+#### Changing the passphrase
+
+Encrypt again in one update, with the same `options` as before:
+
+```typescript
+await db.orm.public.Account.where((a) => a.secret.isNotNull()).updateAndCount((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(fns.pgcryptoPgpSymDecrypt(a.secret, oldKey), newKey),
+}));
+```
+
+One update is one transaction. If you change a large table in ranges, record which passphrase each row uses, because decrypting a row with the wrong one fails the whole query.
+
+### Tokens
+
+A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store its SHA-256 hash and look the row up by that hash. Encrypt a token only when you must read it back.
+
+`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives. `pgcryptoGenRandomBytes` makes random bytes in the database, in a query or an update; a token is better made in your application.
+
+```typescript
+import { createHash, randomBytes } from 'node:crypto';
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest();
+```
+
+```typescript
+const token = randomBytes(32).toString('base64url');
+await db.orm.public.Account.select('id').create({ id, email, tokenHash: hashToken(token) });
+```
+
+```typescript
+const account = await db.orm.public.Account.where({ tokenHash: hashToken(presented) })
+  .select('id')
+  .first();
+```
+
+### Prisma 7 projects
+
+A Prisma 7 schema that lists the extension (`extensions = [pgcrypto]`) reads as `namespace unbound { extension pgcrypto {} }`: the extension is wherever the search path finds it, as Prisma 7 created it. With `extensions = [pgcrypto(schema: "extensions")]` it reads as the extension in that schema. Compose the pack in `prisma.config.ts` as above to use the operations. Prisma 7 had no pgcrypto operations, so queries that used them through raw SQL can move to the `pgcrypto*` operations.
+
+A column default that calls pgcrypto needs the cast that [Column defaults](#column-defaults) describes.
+
+### What the pgcrypto pack does not cover
+
+- **The `bytea` forms of `digest`, `hmac` and PGP encryption** (`pgp_sym_encrypt_bytea`, `pgp_sym_decrypt_bytea`). The operations take text.
+- **Public-key PGP** (`pgp_pub_encrypt`, `pgp_pub_decrypt`, `pgp_key_id`), raw encryption (`encrypt`, `decrypt` and their `_iv` forms), `armor` and `dearmor`. Use raw SQL.
+- **`gen_random_uuid`**, which PostgreSQL has without pgcrypto.
+
+## Using hstore
+
+`hstore` stores a set of keys and text values in one column, which a GIN or GiST index makes fast to search. The pack adds the `hstore.Hstore` type (a `Record<string, string | null>`) and query operations on hstore fields. See also [hstore in the PostgreSQL documentation](https://www.postgresql.org/docs/current/hstore.html).
+
+Install the package and add the module to the config and the client first: see [Setting up a module](#setting-up-a-module).
+
+### hstore or Jsonb
+
+Most new schemas use `Jsonb`, which nests and keeps numbers, booleans and arrays as what they are. An hstore is flat, and every value is a string or `null`. Use `hstore` for a column that is already `hstore`, or for a flat set of strings where you want that enforced by the database.
+
+### Declare the extension
+
+Your contract declares the extension:
+
+```prisma
+extension hstore {}
+```
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create it before the first table that uses it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
+
+Without the declaration, or when the extension's schema is not on the search path, `db init`, `db update` or `db migrate` fails at the first table with an hstore column, with PostgreSQL's `type "hstore" does not exist`, and the apply rolls back.
+
+A model with two hstore columns, one with a GIN and one with a GiST index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension hstore {}
+
+model Product {
+  id         Int            @id
+  name       String
+  attributes hstore.Hstore
+  overrides  hstore.Hstore?
+
+  @@index([attributes], type: "gin", name: "product_attributes")
+  @@index([overrides], type: "gist", name: "product_overrides")
+  @@map("product")
+}
+```
+
+In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `hstore()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/hstore@1" is registered`, and the operations are not typed. An index with `type:` also requires `options`; `{}` means none:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import { hstore } from '@prisma/orm-postgres-contrib/hstore/column-types';
+import hstorePack from '@prisma/orm-postgres-contrib/hstore/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { hstore: hstorePack },
+    entities: [extension('hstore')],
+  },
+  ({ field, model, type }) => ({
+    models: {
+      Product: model('Product', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          name: field.column(type.String()),
+          attributes: field.column(hstore()),
+          overrides: field.column(hstore()).optional(),
+        },
+      }).sql(({ cols, constraints }) => ({
+        table: 'product',
+        indexes: [
+          constraints.index([cols.attributes], {
+            name: 'product_attributes',
+            type: 'gin',
+            options: {},
+          }),
+          constraints.index([cols.overrides], {
+            name: 'product_overrides',
+            type: 'gist',
+            options: {},
+          }),
+        ],
+      })),
+    },
+  }),
+);
+```
+
+### The hstore type
+
+An hstore field is a `Record<string, string | null>`:
+
+```typescript
+await db.orm.public.Product.create({
+  id: 1,
+  name: 'shirt',
+  attributes: { colour: 'red', size: 'XL' },
+});
+```
+
+Keys and values may hold any text, including the empty string. A `null` value is not the text `'NULL'`. A number or a nested object is refused when the query runs. PostgreSQL stores the keys in its own order, so do not rely on the order you wrote them in.
+
+A field has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull`. Two values are equal when they have the same keys and values, in any order. There is no `lt`, `like`, `min`, `max` or ordering by the field: order by one value, with `hstoreGet`.
+
+In PSL, write a default as a JSON document:
+
+```prisma
+empty   hstore.Hstore   @default(json`{}`)
+```
+
+A required hstore column that you add to a table with rows gives those rows an empty hstore. It has no keys, so `hstoreHasKey` is false for it, while `hstoreContainedIn` matches it whatever you pass.
+
+A column declared as ``Raw(sql`hstore`)`` can switch to `hstore.Hstore` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Record<string, string | null>`.
+
+### Operations
+
+Every operation applies to hstore fields. An hstore argument is an object or another hstore field. A key is a string.
+
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `hstoreGet(key)` | `field -> key` | the value of `key`; `null` when the field has no such key, its value is `null`, or the field is `null` |
+| `hstoreHasKey(key)` | `field ? key` | whether the field has the key, also with a `null` value |
+| `hstoreHasAllKeys(keys)` | `field ?& keys` | whether the field has every key; true for an empty list |
+| `hstoreHasAnyKeys(keys)` | `field ?\| keys` | whether the field has at least one of the keys; false for an empty list |
+| `hstoreContains(other)` | `field @> other` | whether every pair of `other` is in the field; true when `other` is empty |
+| `hstoreContainedIn(other)` | `field <@ other` | whether every pair of the field is in `other` |
+| `hstoreKeys()` | `akeys(field)` | the keys, as a `string[]` |
+| `hstoreValues()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `hstoreKeys()` |
+| `hstoreToJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
+
+Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored. In types, the result of `hstoreGet` can always be `null`, and the others can when the field or the argument can.
+
+In the ORM, each operation is a method of an hstore field and is also in `fns`, in `where` and `orderBy`:
+
+```typescript
+const red = await db.orm.public.Product.where((p) => p.attributes.hstoreGet('colour').eq('red')).all();
+const byColour = await db.orm.public.Product.orderBy((p) =>
+  p.attributes.hstoreGet('colour').asc(),
+).all();
+const sized = await db.orm.public.Product.where((p) => p.attributes.hstoreHasKey('size')).all();
+const both = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
+).all();
+const either = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAnyKeys(['size', 'material']),
+).all();
+const large = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreContains({ size: 'XL' }),
+).all();
+const plain = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreContainedIn({ colour: 'blue', size: 'S' }),
+).all();
+const onlyColour = await db.orm.public.Product.where((p, { fns }) =>
+  fns.eq(fns.hstoreKeys(p.attributes), ['colour']),
+).all();
+const allBlue = await db.orm.public.Product.where((p, { fns }) =>
+  fns.eq(fns.hstoreValues(p.attributes), ['blue']),
+).all();
+const exact = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreToJsonb().eq({ colour: 'blue' }),
+).all();
+```
+
+`fns.eq` compares lists in order, and PostgreSQL stores the keys in its own order, so compare `hstoreKeys` or `hstoreValues` this way only for one key. To match an exact set of several keys, require them all and count the keys:
+
+```typescript
+const exactly = await db.orm.public.Product.where((p) =>
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
+)
+  .where((p, { fns }) => fns.raw`cardinality(akeys(${p.attributes})) = ${2}`.returns('pg/bool@1'))
+  .all();
+```
+
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons and operations of a single string. Except for `isNull`, `isNotNull`, `asc` and `desc`, they compile and then fail in PostgreSQL, often with `malformed array literal`.
+
+Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
+
+```typescript
+const heavy = await db.orm.public.Product.where((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+).all();
+```
+
+To order by the number, cast in `orderBy`:
+
+```typescript
+const byWeight = await db.orm.public.Product.orderBy((p, { fns }) =>
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::numeric`.returns('pg/numeric@1').asc(),
+).all();
+```
+
+In ascending order, a row with no `weight`, or with a `null` field, sorts last.
+
+The ORM's `select` takes field names only, so read a value such as `hstoreGet` in the SQL query builder. There the operations are in `fns`:
+
+```typescript
+const plan = db.sql.public.product
+  .select('id')
+  .select((f, fns) => ({
+    colour: fns.hstoreGet(f.attributes, 'colour'),
+    keys: fns.hstoreKeys(f.attributes),
+    values: fns.hstoreValues(f.attributes),
+    json: fns.hstoreToJsonb(f.attributes),
+  }))
+  .where((f, fns) => fns.hstoreContains(f.attributes, { colour: 'red' }))
+  .orderBy('id')
+  .build();
+const rows = await db.query(plan).toArray();
+```
+
+### Changing one key
+
+Writing `attributes` in an update replaces the whole hstore. To set or remove one key without reading the row first, use raw SQL in `updateAll`:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`${p.attributes} || hstore(${'size'}, ${'M'})`.returns('pg/hstore@1'),
+}));
+```
+
+`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To set a key to `null`, write `NULL` in the SQL, because `${null}` is refused:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`${p.attributes} || hstore(${'size'}, NULL)`.returns('pg/hstore@1'),
+}));
+```
+
+To remove a key:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`delete(${p.attributes}, ${'size'}::text)`.returns('pg/hstore@1'),
+}));
+```
+
+### Indexes
+
+A GIN or a GiST index with hstore's default operator class can serve `hstoreContains`, `hstoreHasKey`, `hstoreHasAllKeys` and `hstoreHasAnyKeys`. It does not serve `hstoreGet(key).eq(value)`: write that as `hstoreContains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
+
+```prisma
+@@index([attributes], type: "gin", name: "product_attributes")
+```
+
+The migration creates `CREATE INDEX product_attributes_<hash> ON product USING gin (attributes)`. The name you give gains a hash suffix, which changes when the index changes. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+
+### Prisma 7 projects
+
+A Prisma 7 schema writes the column as `Unsupported("hstore")` and lists the extension (`extensions = [hstore]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its index, but gives the model no field for the column, so queries cannot use it.
+
+To use the column, move the contract to Prisma 8's own schema. Add `@prisma/orm-postgres-contrib/hstore/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+
+```prisma
+attributes hstore.Hstore
+
+@@index([attributes], map: "Product_attributes_idx", type: "gin")
+```
+
+Without the pack, `contract infer` fails and names each hstore column. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Keep `map:` to adopt the index as it is: the next plan is empty. Or replace it with `name:` (`name: "product_attributes"`), and the next plan renames the index to that name with a hash suffix, without rebuilding it.
+
+### What the hstore pack does not cover
+
+- **The other hstore functions and operators**, such as `||`, `delete`, `each`, `skeys`, `slice` and subscripting. Use raw SQL. For example, every distinct key in use, with the table's database name:
+
+  ```typescript
+  const keys = await db
+    .query(
+      db.raw.sql`SELECT DISTINCT skeys(attributes) AS key FROM product ORDER BY key`
+        .returnsRow({ key: 'pg/text@1' })
+        .build(),
+    )
+    .toArray();
+  ```
+
+- **Operations on `hstore[]` lists.** The operations apply to a single hstore.
+- **Enums of hstore values.** Use a text enum.
+- **The GiST operator class's `siglen` parameter.**
+
+## Using cube
+
+`cube` stores a point, or a box between two corners, in several dimensions in one column, and measures distance and containment, which a GiST index makes fast. The pack adds the `cube.Cube` type and query operations on cube fields. Use it for vectors of a few dimensions and for numeric ranges; for places on a map use PostGIS (`@prisma/orm-extension-postgis`), and for embeddings pgvector. See also [cube in the PostgreSQL documentation](https://www.postgresql.org/docs/current/cube.html).
+
+Install the package and add the module to the config and the client first: see [Setting up a module](#setting-up-a-module).
+
+### Declare the extension
+
+Your contract declares the extension:
+
+```prisma
+extension cube {}
+```
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create it before the first table that uses it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
+
+Without the declaration, or when the extension's schema is not on the search path, `db init`, `db update` or `db migrate` fails at the first table with a cube column, with PostgreSQL's `type "cube" does not exist`, and the apply rolls back.
+
+A model with cube columns and a GiST index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension cube {}
+
+model Place {
+  id       Int        @id
+  position cube.Cube
+  area     cube.Cube?
+
+  @@index([position], type: "gist", name: "place_position")
+  @@map("place")
+}
+```
+
+In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `cube()`. An index with `type:` also requires `options`; `{}` means none:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import { cube } from '@prisma/orm-postgres-contrib/cube/column-types';
+import cubePack from '@prisma/orm-postgres-contrib/cube/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { cube: cubePack },
+    entities: [extension('cube')],
+  },
+  ({ field, model, type }) => ({
+    models: {
+      Place: model('Place', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          position: field.column(cube()),
+          area: field.column(cube()).optional(),
+        },
+      }).sql(({ cols, constraints }) => ({
+        table: 'place',
+        indexes: [
+          constraints.index([cols.position], { name: 'place_position', type: 'gist', options: {} }),
+        ],
+      })),
+    },
+  }),
+);
+```
+
+### The cube type
+
+A value is a point or a box:
+
+| Value | Written and read as | Stored as |
+| --- | --- | --- |
+| a point | `[1, 2, 3]`, a `number[]` | `(1, 2, 3)` |
+| a box | `{ from: [0, 0], to: [2, 2] }` | `(0, 0),(2, 2)` |
+| a point with no dimensions | `[]` | `()` |
+
+The type of a field is `Cube`, exported from `@prisma/orm-postgres-contrib/cube/codec-types`. A row can hold either, so tell them apart with `'from' in value`, which is true for a box.
+
+PostgreSQL keeps a box's corners as you wrote them, and compares and measures the box by its lower and upper coordinates, so `from` need not be the lower corner. A box whose corners are equal is a point, and reads back as one. Both corners need the same number of dimensions, and a cube has at most 100. Numbers are double precision and, at PostgreSQL's default `extra_float_digits`, read back exactly, including `-0`, `NaN` and `Infinity`. Avoid `NaN`: PostgreSQL treats it as equal to any number when it compares cubes.
+
+A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `cubeDistance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
+
+A required cube column with no `@default` cannot be added to a table that has rows, because no cube is a safe value for them: `db update` and `db migrate` fail the precheck and change nothing. A required `cube.Cube[]` list can be added: its rows get an empty list. For a single cube, add the field as optional, set the values, then make it required; or, with migrations, plan with `--backfill Place.position` and write the two slots of the data transform, for example `check: () => db.sql.public.place.select('id').where((f, fns) => fns.eq(f.position, null)).limit(1).build()`, which finds a row still to fill, and `run: () => db.sql.public.place.update({ position: [0, 0] }).where((f, fns) => fns.eq(f.position, null)).build()`, which fills them. The client that `migration.ts` builds queries with needs `extensions: [cube]`, from `/cube/runtime`.
+
+A column declared as ``Raw(sql`cube`)`` can switch to `cube.Cube` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Cube`.
+
+### Operations
+
+Every operation applies to cube fields. An `other` argument is a cube value or another cube field.
+
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `cubeDistance(other)` | `field <-> other` | the straight-line distance. A coordinate one side lacks counts as 0 |
+| `cubeContains(other)` | `field @> other` | whether the field contains `other` |
+| `cubeContainedIn(other)` | `field <@ other` | whether `other` contains the field |
+| `cubeOverlaps(other)` | `field && other` | whether the two share any point |
+| `cubeDim()` | `cube_dim(field)` | the number of dimensions |
+| `cubeLlCoord(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
+| `cubeUrCoord(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
+
+An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. The result's type includes `null` only when the field or an argument can be null. Ordered by `cubeDistance` ascending, rows whose field is `null` come last; leave them out with `.where((p) => p.area.isNotNull())` in the ORM, or `.where((f, fns) => fns.ne(f.area, null))` in the SQL query builder.
+
+Give every value in a column the same number of dimensions. When the two sides of `cubeContains` or `cubeContainedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `cubeOverlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `cubeContainedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
+
+In the ORM, each operation is a method of a cube field and is also in `fns`, in `where` and `orderBy`:
+
+```typescript
+const nearest = await db.orm.public.Place.orderBy((p) => p.position.cubeDistance([4, 4]).asc())
+  .limit(2)
+  .select('id')
+  .all();
+
+const inBox = await db.orm.public.Place.where((p) =>
+  p.position.cubeContainedIn({ from: [0.5, 0.5], to: [6, 6] }),
+)
+  .select('id')
+  .orderBy((p) => p.id.asc())
+  .all();
+```
+
+In the SQL query builder, the operations are in `fns`:
+
+```typescript
+const plan = db.sql.public.place
+  .select('id')
+  .select((f, fns) => ({
+    distance: fns.cubeDistance(f.position, [1, 1]),
+    dimensions: fns.cubeDim(f.position),
+    x: fns.cubeLlCoord(f.position, 1),
+  }))
+  .where((f, fns) => fns.eq(f.id, 3))
+  .build();
+const rows = await db.query(plan).toArray();
+```
+
+The ORM orders by an operation but cannot select its result. To read the distance of the nearest rows, use the SQL query builder:
+
+```typescript
+const nearestPlan = db.sql.public.place
+  .select('id')
+  .select('distance', (f, fns) => fns.cubeDistance(f.position, [4, 4]))
+  .orderBy((f, fns) => fns.cubeDistance(f.position, [4, 4]), { direction: 'asc' })
+  .limit(10)
+  .build();
+```
+
+### Indexes
+
+A GiST index with cube's default operator class serves `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, equality and ordering by `cubeDistance` ascending with a limit. The contracts above declare it: `@@index([position], type: "gist", name: "place_position")`. The name gains a hash suffix, which changes when the index changes. The table is locked against writes while the index builds, so plan for that on a large table.
+
+### Prisma 7 projects
+
+A Prisma 7 schema writes the column as `Unsupported("cube")` and lists the extension (`extensions = [cube]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its GiST index, but gives the model no field for the column, so queries cannot use it.
+
+To use the column, move the contract to Prisma 8's own schema. Add the pack to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
+
+```prisma
+position cube.Cube()
+
+@@index([position], map: "Place_position_idx", type: "gist")
+```
+
+Without the pack, `contract infer` fails and names each cube column. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Keep `map:` to adopt the index as it is: the next plan is empty. Or replace it with `name:`, and the next plan renames the index to that name with a hash suffix, without rebuilding it.
+
+### What the cube pack does not cover
+
+- **The taxicab and Chebyshev distances (`<#>`, `<=>`), ordering by one coordinate (`~>`), `->`, `cube_union`, `cube_inter`, `cube_enlarge`, `cube_subset`, `cube_is_point`, `cube_size` and building a cube from columns (`cube(...)`).** Use raw SQL.
+- **A `<field>_nearest` method, as pgvector and PostGIS have.** There is none yet: order by `cubeDistance` with `orderBy` and `limit`, as under Operations.
+- **Operations on `cube[]` lists.** The operations apply to a single cube.
+- **`seg`, the line-segment type.** It is a separate module.
+
+## btree_gin and btree_gist
+
+These two modules let a GIN or a GiST index cover ordinary columns, such as integers, text and timestamps, so that one index can serve a filter on such a column and on a column that needs GIN or GiST. They add no type and no function, so there is no pack: nothing to import, and nothing to add to the config or the client.
+
+Declare the module in your contract, and name both columns in an index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension btree_gin {}
+
+model Document {
+  id       Int      @id
+  tenantId Int
+  tags     String[]
+
+  @@index([tenantId, tags], type: "gin", name: "document_tenant")
+  @@map("document")
+}
+```
+
+This index serves a filter on both columns. A list field has no method for `@>`, so write that part with `fns.raw`:
+
+```typescript
+const documents = await db.orm.public.Document.where((d) => d.tenantId.eq(1))
+  .where((d, { fns }) => fns.raw`${d.tags} @> ARRAY[${'a'}]`.returns('pg/bool@1'))
+  .all();
+```
+
+For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. With an `hstore` column named `attributes`, the index serves `d.attributes.hstoreContains({ colour: 'red' })` beside the filter on `tenantId`. PostgreSQL has no default GiST operator class for a list column.
+
+With `btree_gin`, a GIN index can also pair an ordinary column with an `hstore` column: `@@index([name, attributes], type: "gin")`.
+
+Without the declaration, creating the index fails with `data type integer has no default operator class for access method "gin"`, or `"gist"`, and the apply rolls back. On Azure Database for PostgreSQL, add the module to the server parameter `azure.extensions` first, and see [Setting up a module](#setting-up-a-module) for the schema to put it in.
+

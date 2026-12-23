@@ -2,6 +2,12 @@
  * `contract infer` writes a trigram index without its operator class. An index Prisma 8 did not create is replaced once by the expression form under `db update`, and left in place by `db init`. An index Prisma 8 created keeps its name, so the expression form plans nothing.
  */
 
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { contract, postContract } from './fixtures/contract';
@@ -109,6 +115,49 @@ describe('a trigram index Prisma 8 created', {
         /^Rename index "post_title_trgm_([0-9a-f]{8})" to "post_title_search_\1" on "post"$/,
       ),
     ]);
+  });
+});
+
+/** The index line as `contract infer` writes it: a field list and `map:`, with no operator class. */
+const inferredContract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    entities: [extension('pg_trgm')],
+  },
+  ({ field, model, type }) => ({
+    models: {
+      Post: model('Post', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          title: field.column(type.String()),
+        },
+      }).sql(({ cols, constraints }) => ({
+        table: 'post',
+        indexes: [
+          constraints.index([cols.title], { map: 'post_title_idx', type: 'gin', options: {} }),
+        ],
+      })),
+    },
+  }),
+);
+
+describe('the trigram index line contract infer writes', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  it('today cannot create the index on a new database', async () => {
+    const database = await createDevDatabase();
+    const control = await controlClient(database.connectionString);
+    try {
+      const init = await control.dbInit(inferredContract);
+
+      expect(init.ok ? 'applied' : JSON.stringify(init.failure)).toContain(
+        'data type text has no default operator class for access method',
+      );
+    } finally {
+      await control.close();
+      await database.close();
+    }
   });
 });
 
