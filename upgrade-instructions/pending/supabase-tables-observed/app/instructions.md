@@ -3,7 +3,7 @@ changes:
   - id: supabase-tables-observed
     summary: "`db verify` and `db sign` no longer fail on differences in the `auth` and `storage` tables Supabase owns; run `prisma contract emit` to replace the stored copy of the extension's contract."
     detection:
-      glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '@prisma/orm-extension-supabase/pack(?![\w/-])'
   - id: undeclared-policies-on-observed-tables
@@ -19,7 +19,7 @@ changes:
 
 Supabase changes its own `auth` and `storage` tables between platform versions. `db verify` and `db sign` used to fail when a table differed from the one `@prisma/orm-extension-supabase` describes. The new version of the extension makes these differences warnings, which `db verify` lists under "Schema warnings".
 
-The commands read a copy of the extension's contract that the project keeps under `migrations/snapshots/`, so the old behaviour stays until that copy is replaced. After installing the new version, run this for each `prisma.config` that lists the extension:
+The commands read a copy of the extension's contract that the project keeps under `migrations/snapshots/`, so the old behaviour stays until that copy is replaced. After installing the new version, run this for each config that lists the extension, adding `--config <path>` for one that is not the project's `prisma.config` file:
 
 ```bash
 prisma contract emit
