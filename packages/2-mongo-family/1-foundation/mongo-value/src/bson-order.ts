@@ -2,15 +2,13 @@ import { compareNumeric } from './bson-numeric';
 import { bsonClassTag } from './bson-walk';
 import { bytesOfBinary } from './bytes';
 
-type Order = -1 | 0 | 1;
-
-function orderOf(left: number, right: number): Order {
+function orderOf(left: number, right: number): -1 | 0 | 1 {
   if (left < right) return -1;
   return left > right ? 1 : 0;
 }
 
 /** The first difference between two lists of numbers, by position and then by length. */
-function orderOfLists(left: ArrayLike<number>, right: ArrayLike<number>): Order {
+function orderOfLists(left: ArrayLike<number>, right: ArrayLike<number>): -1 | 0 | 1 {
   const shared = Math.min(left.length, right.length);
   for (let index = 0; index < shared; index++) {
     const order = orderOf(left[index] ?? 0, right[index] ?? 0);
@@ -57,7 +55,7 @@ function sortKeyOf(
 /**
  * Which of two BSON scalars comes first, as MongoDB's `$gt` and `$lt` order them, or `undefined` when they have no order: MongoDB orders only values of the same type, numbers of any type counting as one. A document, an array, a regular expression, a `Code`, a `MinKey` and a `MaxKey` have no order here.
  */
-export function compareBsonScalars(left: unknown, right: unknown): Order | undefined {
+export function compareBsonScalars(left: unknown, right: unknown): -1 | 0 | 1 | undefined {
   const numeric = compareNumeric(left, right);
   if (numeric !== undefined) return numeric;
   const a = sortKeyOf(left);

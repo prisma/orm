@@ -254,7 +254,6 @@
 (not exported) type OnlyKeys<Params, Allowed extends PropertyKey> = Params & { readonly [Key in Exclude<keyof Params, Allowed>]: never; }
 (not exported) type OptionalOnCreate<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = DocumentIdField<TContract, ModelName> | GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName>
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
-(not exported) type Order = -1 | 0 | 1
 (not exported) type ParameterNames<Chosen> = Chosen extends { readonly args: readonly (infer Parameter)[]; } ? Parameter extends { readonly name: infer Name extends string; } ? Name : never : never
 (not exported) type ParameterizedOutputTypesFromDefinition<Definition> = ExtractParameterizedOutputTypesFromPack<DefinitionTarget<Definition>> | { [K in keyof DefinitionExtensions<Definition>]: ExtractParameterizedOutputTypesFromPack<DefinitionExtensions<Definition>[K]>; }[keyof DefinitionExtensions<Definition>]
 (not exported) type PassedOnArguments<Parameters extends readonly AuthoringArgumentDescriptor[], Written extends object, Row extends AuthoringTypeChoiceRow> = { readonly [Index in keyof Parameters]: Parameters[Index] extends { readonly name: infer Name extends string; } ? Name extends keyof Written ? Written[Name] extends undefined ? RowDefault<Row, Name> : Written[Name] : RowDefault<Row, Name> : undefined; }
@@ -3443,7 +3442,7 @@
 ./value: function bsonClassTag(value: object): string | undefined
 ./value: function bsonScalarKey(value: unknown): string | undefined
 ./value: function bsonTypeTag(value: object): string | undefined
-./value: function compareBsonScalars(left: unknown, right: unknown): Order | undefined
+./value: function compareBsonScalars(left: unknown, right: unknown): -1 | 0 | 1 | undefined
 ./value: function documentEntries(value: object): [string, unknown][]
 ./value: function isMongoPreparedParamRef(value: unknown): value is MongoPreparedParamRef
 ./value: interface MongoArray extends ReadonlyArray<MongoValue>
