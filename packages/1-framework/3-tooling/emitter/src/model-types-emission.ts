@@ -31,6 +31,58 @@ type MemberLines = {
 
 const TYPESCRIPT_IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
 
+const RESERVED_TYPE_ALIAS_NAMES = new Set<string>([
+  // JavaScript reserved words (invalid syntax in `export type <name> = ...`)
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'import',
+  'in',
+  'instanceof',
+  'new',
+  'null',
+  'return',
+  'super',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  // TypeScript predefined type names (TS2457) and `as` (invalid in `export type as = ...`)
+  'any',
+  'as',
+  'bigint',
+  'boolean',
+  'never',
+  'number',
+  'object',
+  'string',
+  'symbol',
+  'undefined',
+  'unknown',
+]);
+
 type MemberNamer = (namespaceId: string, modelName: string) => string;
 
 type ModelIndex = {
@@ -54,6 +106,17 @@ function claimMemberName(claims: Map<string, string>, memberName: string, source
       {
         why: 'Every entry in the emitted Models namespace is declared as `export type <name>`, so the name must be a TypeScript identifier.',
         fix: 'Rename the namespace or model so that <namespace>_<Model> contains only letters, digits, `$`, and `_`, and does not start with a digit.',
+        meta: { memberName, source },
+      },
+    );
+  }
+  if (RESERVED_TYPE_ALIAS_NAMES.has(memberName)) {
+    throw emitterError(
+      'CONTRACT.MODEL_TYPE_NAME_INVALID',
+      `Emitted model type name "${memberName}" (from ${source}) is a reserved TypeScript keyword or built-in type name`,
+      {
+        why: 'Every entry in the emitted Models namespace is declared as `export type <name>`, which cannot use JavaScript reserved keywords or TypeScript built-in type names.',
+        fix: 'Rename the model so that the emitted type name is not a reserved TypeScript keyword or built-in type name.',
         meta: { memberName, source },
       },
     );
