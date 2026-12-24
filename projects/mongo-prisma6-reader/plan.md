@@ -14,7 +14,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 2 | `reader-ids` | TML-4386 | prisma/orm#31632 (a `Bytes` id that holds a UUID then fails on read, and is not silently missed by every filter); 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` | In review, prisma/orm#31629 |
 | 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do | In review, prisma/orm#31631 |
 | 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader | Not started |
-| 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
+| 5 | `id-generators` | TML-4182 | 1, 2, and the rewrite of `upsert` (prisma/orm#31621): generated ids become common here, and until then some upserts with one are refused | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document | Not started |
 | 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's | Not started |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed | Not started |
@@ -49,9 +49,12 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 5. `id-generators`
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
+- **First,** the values of `$all` in a filter: they are not encoded, unlike those of `$eq` and `$in`. An upsert whose filter fixes the id with a one-value `$all` counts as giving the id, and MongoDB copies that value into the new document. With `uuid()` on the `Uuid` type it would store text instead of the binary value. Encode them as `$in` does, with a test that reads the stored id back (found by reading in slice 1's design review, not yet run).
+- **Also here,** a relation with `@ignore` only on the side that holds the key. Prisma 6 accepts it, and the reader refuses the other side with `PSL_ORPHANED_BACKRELATION`. The reader knows the pair from the Prisma 6 schema, so look first at giving the other side its relation; otherwise the message must say what is wrong and give an edit that Prisma 6 accepts (found while building slice 3).
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
+- `nested-indexes` also decides what every source does with an index on the id alone, `@@index([id])`: Prisma 6's `validate` accepts it, its `db push` fails, and our reader emits it, so `db sign` reports it missing (found in slice 2's QA).
 - Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### After slice 7
