@@ -4,7 +4,6 @@ import type { RequiredInVariants } from '@internal/sql-contract/check-expression
 import {
   checkRawTypeText,
   isSqlDataType,
-  knownSqlCatalogText,
   type ResolvedSqlType,
   renderSqlCatalogText,
   renderSqlTypeName,
@@ -14,7 +13,6 @@ import {
   type SqlTypeParams,
 } from '@internal/sql-contract/data-type';
 import type { SqlColumnType } from '@internal/sql-schema-ir/types';
-import { ifDefined } from '@internal/utils/defined';
 import { postgresError } from '../errors';
 import { postgresCreateNamespace } from '../postgres-schema';
 import { escapeLiteral, quoteIdentifier } from '../sql-utils';
@@ -130,15 +128,7 @@ export function writtenColumnType(
 ): SqlColumnType | undefined {
   const read = readWrittenType(type, dataTypes);
   return read.ok
-    ? {
-        storedType: read.type,
-        storedTypeParams: read.typeParams,
-        many: read.many,
-        ...ifDefined(
-          'expectedReportedText',
-          knownSqlCatalogText(read.type, read.writtenTypeParams),
-        ),
-      }
+    ? { storedType: read.type, storedTypeParams: read.typeParams, many: read.many }
     : undefined;
 }
 

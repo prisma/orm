@@ -562,6 +562,22 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     ]);
   });
 
+  it('is refused by db sign and db verify while the type is written without its dimension, as Prisma 7 db pull writes it', async () => {
+    await project.write('schema.prisma', prisma7SchemaText.replace('"vector(3)"', '"vector"'));
+    await project.runOk('contract', 'emit');
+    const namesBothTexts = {
+      exitCode: expect.not.toBeOneOf([0]),
+      output: expect.stringContaining(
+        'The column type is "vector", but the database reports "vector(3)"',
+      ),
+    };
+
+    expect({
+      sign: await project.run('db', 'sign'),
+      verify: await project.run('db', 'verify', '--schema-only'),
+    }).toEqual({ sign: namesBothTexts, verify: namesBothTexts });
+  });
+
   it('leaves the db ref when it is signed with --no-advance-ref, and sets it with a plain db sign', async () => {
     const ref = () => project.read('migrations/app/refs/db.json');
     await useExpressionIndex(await inferSchema());

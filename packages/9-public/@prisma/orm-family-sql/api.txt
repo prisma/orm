@@ -2421,6 +2421,7 @@
 ./family/control: interface ContractColumns, required method columnOf(namespaceIds: readonly string[] | undefined, table: string, column: string): ContractColumn | undefined
 ./family/control: interface ContractToSchemaIROptions extends TypeLookups
 ./family/control: interface ContractToSchemaIROptions, readonly optional property resolveDefault?: DefaultResolver
+./family/control: interface ContractToSchemaIROptions, readonly optional property resolveExpectedReportedText?: ExpectedReportedTextResolver
 ./family/control: interface ContractToSchemaIROptions, readonly required property annotationNamespace: string
 ./family/control: interface ControlPolicySubject
 ./family/control: interface ControlPolicySubject, readonly optional property column?: string
@@ -2838,6 +2839,7 @@
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
 ./family/control: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
 ./family/control: type DocumentPlace = readonly string[]
+./family/control: type ExpectedReportedTextResolver = (type: SqlDataType, params: SqlTypeParams) => string | undefined
 ./family/control: type FieldEvent = NonExhaustive<'added' | 'altered' | 'dropped'>
 ./family/control: type JsonPathStep = { readonly kind: 'member'; readonly name: string; } | { readonly kind: 'wildcard'; }
 ./family/control: type ReadColumnDefault = ReadReportedDefault & { readonly defaultExpressionValue?: SqlDefaultValue; }
@@ -5267,6 +5269,7 @@
 ./schema-ir/types: class SqlColumnIR, readonly optional property defaultExpressionValue?: SqlDefaultValue
 ./schema-ir/types: class SqlColumnIR, readonly optional property defaultUnreadable?: string
 ./schema-ir/types: class SqlColumnIR, readonly optional property defaultValue?: SqlDefaultValue
+./schema-ir/types: class SqlColumnIR, readonly optional property expectedReportedText?: string
 ./schema-ir/types: class SqlColumnIR, readonly optional property many?: boolean
 ./schema-ir/types: class SqlColumnIR, readonly optional property reportedType?: ReportedSqlType
 ./schema-ir/types: class SqlColumnIR, readonly optional property resolvedDefault?: ColumnDefault
@@ -5396,6 +5399,7 @@
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property defaultExpressionValue?: SqlDefaultValue
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property defaultUnreadable?: string
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property defaultValue?: SqlDefaultValue
+./schema-ir/types: interface SqlColumnIRInput, readonly optional property expectedReportedText?: string
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property many?: boolean
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property reportedType?: ReportedSqlType
 ./schema-ir/types: interface SqlColumnIRInput, readonly optional property resolvedDefault?: ColumnDefault
@@ -5436,7 +5440,7 @@
 ./schema-ir/types: interface SqlUniqueIRInput, readonly required property columns: readonly string[]
 ./schema-ir/types: type RelationalSchemaNodeKind = NonExhaustive<(typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]>
 ./schema-ir/types: type SqlAnnotations = { readonly [namespace: string]: unknown; }
-./schema-ir/types: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>
+./schema-ir/types: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'expectedReportedText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>
 ./schema-ir/types: type SqlDefaultValue = DataTypeValue | readonly (DataTypeValue | null)[]
 ./schema-ir/types: type SqlExpressionLiteralFor = (text: string) => string | undefined
 ./schema-ir/types: type SqlIndexIRInput = SqlIndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; readonly annotations: SqlAnnotations | undefined; readonly dependsOn: readonly SchemaNodeRef[] | undefined; readonly partial: boolean; }

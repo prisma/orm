@@ -429,11 +429,13 @@ Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field the
 
 ```prisma
 // Prisma 7
-location Unsupported("geometry(Geometry, 4326)")
+location Unsupported("geometry(Geometry,4326)")
 
 // Prisma 8
 location postgis.Geometry(4326)
 ```
+
+Write the text in `Unsupported(...)` as the database prints it, with the geometry type and SRID, no space after the comma and no schema. Prisma 7's `db pull` writes only `geometry`. `db sign` and `db verify` report a text without the parentheses, or with a space, as a mismatch and name both texts.
 
 A column declared as plain `geometry` becomes `postgis.Geometry()`. The field then reads and writes GeoJSON-shaped values, and raw `ST_*` calls become the field methods above.
 
@@ -479,7 +481,7 @@ ALTER TABLE cafe
   ADD CONSTRAINT cafe_location_is_point CHECK (GeometryType(location) = 'POINT');
 ```
 
-- Run it once Prisma 7 no longer migrates the database. Before that, make the change with a Prisma 7 migration that holds this SQL, and write `Unsupported("geometry(Geometry, 4326)")` in the Prisma 7 schema, so the schema and the database agree.
+- Run it once Prisma 7 no longer migrates the database. Before that, make the change with a Prisma 7 migration that holds this SQL, and write `Unsupported("geometry(Geometry,4326)")` in the Prisma 7 schema, so the schema and the database agree.
 - The values stay the same, but PostgreSQL rewrites the table and rebuilds all its indexes, and nothing can read or write the table until it finishes. Plan for that on a large table.
 - PostgreSQL refuses the change while a view uses the column. Drop the view first and create it again afterwards.
 - Run it before `contract infer`, which then writes the check constraint into the schema as well. If you write the schema by hand, declare the constraint with `@@check`, or a later `db update` drops it.

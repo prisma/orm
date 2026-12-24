@@ -525,7 +525,7 @@ function storedColumnType(column: SqlColumnTypeFields, lookup: Pick<DataTypeLook
 }
 
 /**
- * Whether two contract columns have the same type: the types their data types are stored as are one type, those types' parameters are equal in normal form, and both or neither are lists. ADR 254.
+ * Whether two contract columns have the same type: the types their data types are stored as are one type, those types' parameters are equal in normal form, and both or neither are lists. ADR 254. Unlike the planner's `sqlColumnTypesEqual`, it does not compare a raw column by its text, so a raw `integer` differs from an `Int`.
  */
 export function sameSqlColumnType(
   a: SqlColumnTypeFields,

@@ -52,7 +52,7 @@ export function sqliteContractToSchema(
   return contractToSchemaIR(contract, {
     annotationNamespace: 'sqlite',
     resolveDefault: sqliteResolveDefault,
-    reportedTextOf: declaredTypeSql,
+    resolveExpectedReportedText: declaredTypeSql,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });

@@ -9,7 +9,6 @@ export type {
 } from '../sql-data-type';
 export {
   isSqlDataType,
-  knownSqlCatalogText,
   nameIsCatalogText,
   renderSqlCatalogText,
   renderSqlTypeName,

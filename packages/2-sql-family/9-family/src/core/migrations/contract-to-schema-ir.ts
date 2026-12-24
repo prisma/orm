@@ -11,7 +11,6 @@ import {
 } from '@internal/framework-components/codec';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
 import {
-  knownSqlCatalogText,
   nameIsCatalogText,
   renderSqlTypeName,
   type SqlDataType,
@@ -19,7 +18,7 @@ import {
   sqlDataTypeOfCodec,
   unquotedSqlBaseName,
 } from '@internal/sql-contract/data-type';
-import { sqlStorageType } from '@internal/sql-contract/family-wiring';
+import { knownSqlCatalogText, sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { printSqlExpressionLiteral, sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
   type CheckConstraint,
@@ -61,11 +60,17 @@ export interface DefaultResolverColumn {
 }
 
 /**
- * Target-supplied hook that gives the text the database reports for a column a migration created with `type` and `params` as the contract writes them, or `undefined` when it is not known. A raw column of the other contract is compared with it (ADR 273). When omitted, it is the type's catalog text.
+ * Target-supplied hook that gives the text the database would report for a column a migration creates with `type` and `params` as the contract writes them, or `undefined` when it is not known. A raw column of another contract is compared with it (ADR 273). When omitted, it is the type's catalog text, so a target whose database reports another text must supply the hook: without it, a raw column with the catalog text plans no change, although the database reports a different text.
  */
-export type ReportedTextResolver = (type: SqlDataType, params: SqlTypeParams) => string | undefined;
+export type ExpectedReportedTextResolver = (
+  type: SqlDataType,
+  params: SqlTypeParams,
+) => string | undefined;
 
-type ColumnHooks = Pick<ContractToSchemaIROptions, 'resolveDefault' | 'reportedTextOf'>;
+type ColumnHooks = Pick<
+  ContractToSchemaIROptions,
+  'resolveDefault' | 'resolveExpectedReportedText'
+>;
 
 function convertColumn(
   name: string,
@@ -76,7 +81,7 @@ function convertColumn(
   const dataType = sqlDataTypeOfCodec(column.codecId, types);
   const storage = sqlStorageType(dataType, types.dataTypeLookup);
   const typeText = schemaTypeText(storage, column.typeParams);
-  const reportedTextOf = hooks.reportedTextOf ?? knownSqlCatalogText;
+  const resolveExpectedReportedText = hooks.resolveExpectedReportedText ?? knownSqlCatalogText;
   const many = column.many !== undefined && column.many !== false;
   const rawColumnDefault = column.default ?? undefined;
   const resolvedColumnDefault =
@@ -103,7 +108,7 @@ function convertColumn(
       ? { catalogText: typeText }
       : ifDefined(
           'expectedReportedText',
-          reportedTextOf(storage, dataTypeParams(storage, column.typeParams)),
+          resolveExpectedReportedText(storage, dataTypeParams(storage, column.typeParams)),
         )),
     ...ifDefined(
       'defaultValue',
@@ -414,7 +419,7 @@ function convertTable(
 export interface ContractToSchemaIROptions extends TypeLookups {
   readonly annotationNamespace: string;
   readonly resolveDefault?: DefaultResolver;
-  readonly reportedTextOf?: ReportedTextResolver;
+  readonly resolveExpectedReportedText?: ExpectedReportedTextResolver;
 }
 
 /**

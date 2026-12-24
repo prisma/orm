@@ -257,7 +257,10 @@ function unboundStorage(
 
 function contractToSchemaIR(
   contract: Contract<SqlStorage> | null,
-  options?: Pick<Parameters<typeof contractToSchemaIRImpl>[1], 'resolveDefault' | 'reportedTextOf'>,
+  options?: Pick<
+    Parameters<typeof contractToSchemaIRImpl>[1],
+    'resolveDefault' | 'resolveExpectedReportedText'
+  >,
 ): SqlSchemaIR {
   return contractToSchemaIRImpl(contract, {
     annotationNamespace: 'pg',
@@ -566,7 +569,7 @@ describe('contractToSchemaIR', () => {
 
     expect({
       catalog: textsOf(),
-      fromTarget: textsOf({ reportedTextOf: (type) => `reported ${type.id}` }),
+      fromTarget: textsOf({ resolveExpectedReportedText: (type) => `reported ${type.id}` }),
     }).toEqual({
       catalog: {
         precise: 'time(3) without time zone',
