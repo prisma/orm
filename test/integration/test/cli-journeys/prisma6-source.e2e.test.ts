@@ -14,6 +14,10 @@
  * A second schema has an id of each type, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
  * through the Prisma 8 client.
+ *
+ * A third schema has indexes on fields inside composite types, and one on the id
+ * alone. Its indexes are those Prisma 6.19.3 `db push` created for the same
+ * schema (`projects/mongo-prisma6-reader/prisma6-probe/nested-indexes`).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -284,6 +288,34 @@ withTempDir(({ createTempDir }) => {
 
       const verify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+    });
+
+    it('accepts the indexes Prisma 6 built inside composite types, and none for an index on the id alone', async () => {
+      await client.db(dbName).dropDatabase();
+      const shops = await client.db(dbName).createCollection('Shop');
+      await shops.createIndexes([
+        { name: 'Shop_addr_city_idx', key: { 'addr.city': 1 } },
+        { name: 'Shop_addr_city_name_idx', key: { 'addr.city': -1, name: 1 } },
+        { name: 'Shop_addr_geo_idx', key: { 'addr.geo': 1 } },
+        { name: 'Shop_second_city_idx', key: { 'second.city': 1 } },
+        { name: 'Shop_items_sku_items_note_idx', key: { 'items.sku': 1, 'items.note': 1 } },
+        { name: 'mine', key: { 'items.sku': 1 } },
+        { name: 'Shop__id_name_idx', key: { _id: 1, name: 1 } },
+        { name: 'Shop_addr_geo_lng_key', key: { 'addr.geo.lng': 1 }, unique: true },
+        { name: 'Shop_second_city_name_key', key: { 'second.city': 1, name: 1 }, unique: true },
+        { name: 'Shop_items_note_key', key: { 'items.note': 1 }, unique: true },
+        { name: 'Shop_items_note_name_idx', key: { 'items.note': 'text', name: 'text' } },
+      ]);
+
+      const ctx = await emitAndSign(join(JOURNEY_FIXTURES, 'prisma6-nested-indexes.prisma'));
+      const verify = await runDbVerify(ctx, ['--json', '--strict']);
+      expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+      expect(verify.presented?.data).toMatchObject({
+        outcome: 'match',
+        strict: true,
+        spaces: [{ spaceId: 'app', warnings: [] }],
+        unclaimed: [],
+      });
     });
 
     describe('with ids of every type, optional generated fields and Unsupported fields', () => {
