@@ -125,7 +125,7 @@ console.log(user?.address?.city);
 The key behaviors:
 
 - **Embedded documents need no `include`**, because they are part of the parent document. A `select` still limits the fields returned, so `select('name')` leaves out `address`.
-- **References are loaded only when included.** `include` takes the relation name and loads one level; there is no refinement callback, so the included documents cannot be filtered, ordered or limited.
+- **References are loaded only when included.** `include` takes the relation name and loads one level; there is no refinement callback, so the included documents cannot be filtered, ordered or limited. An include never changes which documents the read itself returns, and a document whose key is null or missing gets `null` or `[]`.
 - **The ORM's `where` takes an object of equalities or a filter expression.** For comparisons, `$in` and boolean composition, pass a filter built with `MongoFieldFilter` (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `nin`, `isNull`, `isNotNull`) and combine filters with `.and(...)`, `.not()` and `MongoOrExpr.of([...])`. These name fields as strings, so the field names are not checked at compile time. There is no callback form of `where` and no `ilike`, `contains` or list operators such as `has`.
 
 #### Aggregation
@@ -162,7 +162,7 @@ await db.orm.posts
   .where({ id: postId })
   .updateFirst((p) => [p.views.inc(1), p.tags.push('mongodb')]);
 
-// One update takes one operation per field, so a second change to `tags` is its own update.
+// One update takes one operation per field: two on `tags` are refused, so a second change to it is its own update.
 await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
 
 await db.orm.users.where({ id: user.id }).deleteFirst();
