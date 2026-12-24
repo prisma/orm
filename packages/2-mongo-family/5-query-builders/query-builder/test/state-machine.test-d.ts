@@ -2,6 +2,7 @@ import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { type BsonScalar, MongoParamRef } from '@internal/mongo-value';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PipelineChain } from '../src/builder';
+import { fn } from '../src/expression-helpers';
 import type { FindAndModifyEnabled, UpdateEnabled } from '../src/markers';
 import { mongoQuery } from '../src/query';
 import type { CollectionHandle, FilteredCollection } from '../src/state-classes';
@@ -135,5 +136,13 @@ describe('state machine', () => {
     expectTypeOf(orders.insertMany).toBeCallableWith([{ _id: id, ref: MongoParamRef.of(1) }]);
     // @ts-expect-error -- a function is not a BSON value
     orders.insertOne({ total: () => 1 });
+  });
+
+  it('updates with a pipeline whose stage takes the node of an expression', () => {
+    const update = mongoQuery({ context: contextOf(contract) })
+      .from('orders')
+      .match((f) => f.status.eq('new'))
+      .updateMany((f) => [f.stage.set({ note: fn.concat(f.status, f.status).node })]);
+    expectTypeOf(update.command.kind).toEqualTypeOf<'updateMany'>();
   });
 });

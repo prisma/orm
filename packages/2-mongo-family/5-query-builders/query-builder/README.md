@@ -148,9 +148,10 @@ For updates expressed as aggregation pipeline stages, use `f.stage.*`:
 ```typescript
 q.from('orders')
   .match((f) => f.status.eq('new'))
-  .addFields((f) => ({ total: fn.multiply(f.quantity, f.price) }))
-  .updateMany()  // no callback — the chain is the update pipeline
+  .updateMany((f) => [f.stage.set({ total: fn.multiply(f.quantity, f.price).node })])
 ```
+
+A stage takes the `.node` of an expression. (`match(…).addFields(…).updateMany()`, where the chain itself is the pipeline, works when it runs, but does not type-check after `from(…)` yet.)
 
 Stage emitters: `f.stage.set(fields)`, `f.stage.unset(...fields)`, `f.stage.replaceRoot(expr)`, `f.stage.replaceWith(expr)`.
 

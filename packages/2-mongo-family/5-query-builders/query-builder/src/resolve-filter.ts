@@ -17,15 +17,45 @@ function isPlainValue(value: unknown): boolean {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
 
-/** `{ state: 'open' }` as a callback, or a fixed example when a field or a value needs more than `eq`. */
-function asCallback(given: unknown): string {
-  if (typeof given !== 'object' || given === null) return EXAMPLE;
-  const [first, ...others] = Object.entries(given);
-  const isSimple = ([name, value]: [string, unknown]) =>
-    !NOT_FIELDS.has(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && isPlainValue(value);
-  if (first === undefined || !isSimple(first) || !others.every(isSimple)) return EXAMPLE;
-  const equality = ([name, value]: [string, unknown]) => `f.${name}.eq(${JSON.stringify(value)})`;
-  return `(f) => ${equality(first)}${others.map((other) => `.and(${equality(other)})`).join('')}`;
+const METHODS: ReadonlyMap<string, string> = new Map(
+  ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists'].map((name) => [`$${name}`, name]),
+);
+
+/** One field of `{ state: 'open' }` as the builder writes it, with `…` for a value too long to print. */
+function asCondition([name, value]: [string, unknown]): string {
+  const [operator, ...others] =
+    typeof value === 'object' && value !== null ? Object.keys(value) : [];
+  const method = others.length === 0 ? METHODS.get(operator ?? '') : undefined;
+  return `f.${name}.${method ?? 'eq'}(${isPlainValue(value) ? JSON.stringify(value) : '…'})`;
+}
+
+/** `{ state: 'open' }` as a callback, or a fixed example when a name is not one the accessor has as a property. */
+function asCallback(given: object): string {
+  const fields = Object.entries(given);
+  const [first, ...others] = fields;
+  const isProperty = ([name]: [string, unknown]) =>
+    !NOT_FIELDS.has(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+  if (first === undefined || !fields.every(isProperty)) return EXAMPLE;
+  return `(f) => ${asCondition(first)}${others.map((other) => `.and(${asCondition(other)})`).join('')}`;
+}
+
+/** What was given in place of a filter, and what to write instead. */
+function describeGiven(given: unknown): { readonly found: string; readonly write: string } {
+  if (typeof given === 'function') return { found: 'a function', write: EXAMPLE };
+  if (typeof given !== 'object' || given === null) return { found: String(given), write: EXAMPLE };
+  if ('node' in given) {
+    const path: unknown = Reflect.get(given, '_path');
+    return typeof path === 'string'
+      ? { found: 'a field alone', write: `(f) => ${asCondition([path, undefined])}` }
+      : {
+          found: 'an aggregation expression',
+          write: '(f) => expr(…) around it, with expr from "@prisma/orm-mongo/query-builder"',
+        };
+  }
+  const prototype: unknown = Object.getPrototypeOf(given);
+  return prototype === Object.prototype || prototype === null
+    ? { found: 'an object of fields and values', write: asCallback(given) }
+    : { found: 'something that is not a filter', write: EXAMPLE };
 }
 
 /** The filter given to `method`, as an expression or as a callback that returns one. A migration file runs without a type check, so anything else is refused here. */
@@ -38,7 +68,8 @@ export function resolveFilter<Shape extends DocShape, Nested extends NestedDocSh
       ? filterOrFn(createFieldAccessor<Shape, Nested>())
       : filterOrFn;
   if (isMongoFilterExpr(filter)) return filter;
-  throw notAFilter(method, 'a callback that returns a filter', filter, asCallback(filter));
+  const { found, write } = describeGiven(filter);
+  throw notAFilter(method, 'a callback that returns a filter', found, write);
 }
 
 /** Refuses an option of a stage that is not a filter expression, for the reason `resolveFilter` has. */
@@ -51,19 +82,15 @@ export function requireFilterOption(
   throw notAFilter(
     method,
     `a filter expression as ${option}`,
-    filter,
+    describeGiven(filter).found,
     'MongoFieldFilter.eq("status", "active"), and import the class from "@prisma/orm-mongo/query-ast/execution"',
   );
 }
 
-function notAFilter(method: string, takes: string, filter: unknown, example: string) {
-  const given =
-    typeof filter === 'object' && filter !== null
-      ? 'an object of fields and values'
-      : String(filter);
+function notAFilter(method: string, takes: string, found: string, write: string) {
   return ormError(
     'ORM.ARGUMENT_INVALID',
-    `${method}() takes ${takes}, not ${given}. Write ${example}.`,
+    `${method}() takes ${takes}, not ${found}. Write ${write}.`,
     { meta: { problem: 'not-a-filter', method } },
   );
 }

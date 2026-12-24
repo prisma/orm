@@ -7,6 +7,7 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { PipelineChain } from '../src/builder';
 import { collection } from '../src/contract-free/collection';
+import { fn } from '../src/expression-helpers';
 import { mongoQuery } from '../src/query';
 import type { ModelToDocShape } from '../src/types';
 import { contextOf } from './fixtures/test-context';
@@ -118,23 +119,27 @@ describe('a filter that is not a filter expression', () => {
     );
   });
 
+  const object = 'an object of fields and values';
+  const example = '(f) => f.status.eq("active")';
+
   it.each<readonly [given: unknown, kind: string, callback: string]>([
+    [{ status: 'open', tries: 3 }, object, '(f) => f.status.eq("open").and(f.tries.eq(3))'],
+    [{ status: { $in: ['open'] } }, object, '(f) => f.status.in(…)'],
+    [{ customer: new Date(0) }, object, '(f) => f.customer.eq(…)'],
+    [{ 'home.city': 'x' }, object, example],
+    [{ stage: 'x' }, object, example],
+    [{}, object, example],
+    [undefined, 'undefined', example],
+    [() => ({ status: 'open' }), object, '(f) => f.status.eq("open")'],
+    [() => () => true, 'a function', example],
+    [new Date(0), 'something that is not a filter', example],
+    [(f: { status: unknown }) => f.status, 'a field alone', '(f) => f.status.eq(…)'],
     [
-      { status: 'open', tries: 3 },
-      'an object of fields and values',
-      '(f) => f.status.eq("open").and(f.tries.eq(3))',
+      (f: { amount: never }) => fn.multiply(f.amount, f.amount),
+      'an aggregation expression',
+      '(f) => expr(…) around it, with expr from "@prisma/orm-mongo/query-builder"',
     ],
-    [
-      { status: { $in: ['open'] } },
-      'an object of fields and values',
-      '(f) => f.status.eq("active")',
-    ],
-    [{ 'home.city': 'x' }, 'an object of fields and values', '(f) => f.status.eq("active")'],
-    [{ stage: 'x' }, 'an object of fields and values', '(f) => f.status.eq("active")'],
-    [{}, 'an object of fields and values', '(f) => f.status.eq("active")'],
-    [undefined, 'undefined', '(f) => f.status.eq("active")'],
-    [() => ({ status: 'open' }), 'an object of fields and values', '(f) => f.status.eq("open")'],
-  ])('shows the callback for %j', (given, kind, callback) => {
+  ])('says for %o what it is and what to write', (given, kind, callback) => {
     expect(() => orders().match(given as never)).toThrow(refusal('match', kind, callback));
   });
 
@@ -168,5 +173,27 @@ describe('a filter that is not a filter expression', () => {
     expect(() =>
       orders().upsertOne((() => ({ status: 'open' })) as never, (f) => [f.amount.set(1)]),
     ).toThrow(refusal('upsertOne', 'an object of fields and values', '(f) => f.status.eq("open")'));
+  });
+});
+
+describe('an update callback that does not return a list', () => {
+  it.each<readonly [name: string, returned: string, callback: (f: never) => unknown]>([
+    [
+      'one update',
+      'something else',
+      (f: { status: { set(value: string): unknown } }) => f.status.set('x'),
+    ],
+    ['nothing', 'nothing', () => undefined],
+  ])('is refused when it returns %s', (_name, returned, callback) => {
+    expect(() =>
+      orders()
+        .match((f) => f.status.eq('new'))
+        .updateMany(callback as never),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `The update callback must return a list of updates, and returned ${returned}. Write (f) => [f.amount.set(0)], with the brackets.`,
+      }),
+    );
   });
 });

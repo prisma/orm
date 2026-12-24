@@ -163,6 +163,30 @@ describe('the operations a migration.ts gives', () => {
     });
   });
 
+  it.each<readonly [name: string, change: (promise: Promise<unknown>) => unknown, message: string]>(
+    [
+      [
+        'a spread of',
+        (promise) => ({ ...promise, label: 'Mine' }),
+        "Entry 1 of the migration's operations is not an operation: it has no id.",
+      ],
+      [
+        'a label set on',
+        (promise) => Object.assign(promise, { label: 'Mine' }),
+        'Entry 1 of the migration\'s operations is a promise with the member "label" set on it, which the operation would not get.',
+      ],
+    ],
+  )('refuses %s the promise of an operation, and shows then()', async (_name, change, message) => {
+    const { migration } = migrationOf(() => [
+      change(encodeBsonValues(deleting({ a: 1 }))) as never,
+    ]);
+    await expect(buildMigrationArtifacts(migration, null)).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      message,
+      fix: expect.stringContaining('dataTransform(…).then((operation) => ({ ...operation, label:'),
+    });
+  });
+
   it('writes an operation encodeBsonValues converted', async () => {
     const { migration, reads } = migrationOf(() => [encodeBsonValues(deleting({ name: /^a/ }))]);
     const { opsJson } = await buildMigrationArtifacts(migration, null);

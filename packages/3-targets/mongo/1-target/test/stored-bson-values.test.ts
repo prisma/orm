@@ -9,14 +9,17 @@ import {
 import {
   AggregateCommand,
   type AnyMongoCommand,
+  DeleteManyCommand,
   FindOneAndDeleteCommand,
   MongoAggFieldRef,
   MongoAggLiteral,
   MongoAndExpr,
   MongoBucketStage,
   MongoExprFilter,
+  type MongoFilterExpr,
   MongoGeoNearStage,
   MongoLimitStage,
+  MongoLookupStage,
   MongoMatchStage,
   MongoNotExpr,
   type MongoPipelineStage,
@@ -532,6 +535,63 @@ describe('encodeBsonValues', () => {
         message: `At ${place}, operation "data_transform.t" holds ${holds}.`,
       }),
     );
+  });
+
+  it.each<readonly [name: string, filter: MongoFilterExpr, found: string, instead: string]>([
+    [
+      'eq',
+      MongoFieldFilter.eq('state', /^op/i as never),
+      'f.state.eq(/^op/i)',
+      'f.state.in([/^op/i])',
+    ],
+    [
+      'ne',
+      MongoFieldFilter.neq('state', /^op/ as never),
+      'f.state.ne(/^op/)',
+      'f.state.nin([/^op/])',
+    ],
+    [
+      'a nested condition',
+      MongoAndExpr.of([all, new MongoNotExpr(MongoFieldFilter.eq('a.b', /x/ as never))]),
+      'f.rawPath("a.b").eq(/x/)',
+      'f.rawPath("a.b").in([/x/])',
+    ],
+    [
+      'a BSONRegExp',
+      MongoFieldFilter.eq('a', new BSONRegExp('x') as never),
+      'f.a.eq(new BSONRegExp(…))',
+      'f.a.in([new BSONRegExp(…)])',
+    ],
+  ])('refuses a regular expression in %s of a query', async (_name, given, found, instead) => {
+    const plan = (command: AnyMongoCommand) => () => ({ collection, command, meta: rawMeta });
+    const nested = new MongoLookupStage({
+      from: 'b',
+      as: 'b',
+      pipeline: [new MongoMatchStage(given)],
+    });
+    for (const command of [
+      new DeleteManyCommand(collection, given),
+      new AggregateCommand(collection, [nested]),
+    ]) {
+      await expect(dataTransform('t', { run: plan(command) })).rejects.toThrow(
+        expect.objectContaining({
+          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+          message: expect.stringContaining(
+            `holds ${found}, which compares with the regular expression itself`,
+          ),
+          fix: `In migration.ts, write ${instead}. Then run the file again.`,
+        }),
+      );
+    }
+  });
+
+  it('takes a regular expression where MongoDB matches text with it, and where it is stored', async () => {
+    const filter = MongoFieldFilter.in('state', [/^op/i as never]);
+    const command = new UpdateManyCommand(collection, filter, { $set: { pattern: /x/ as never } });
+    const operation = await dataTransform('t', {
+      run: () => ({ collection, command, meta: rawMeta }),
+    });
+    expect(JSON.stringify(operation.run)).toContain('{"state":{"$in":[{"$regularExpression":');
   });
 
   it.each<readonly [name: string, filter: unknown, at: string]>([

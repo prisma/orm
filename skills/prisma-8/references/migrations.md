@@ -239,7 +239,7 @@ pnpm prisma db migrate --dry-run --db $DATABASE_URL
 pnpm prisma db migrate --dry-run --to <ref> --db $DATABASE_URL
 ```
 
-`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes, so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
+`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes (on MongoDB it takes none either), so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
@@ -426,23 +426,25 @@ Keep the class and the contract imports of the rendered file; the example is a f
 
   dataTransform('add-depot', {
     check: { source: () => depot.limit(1), expect: 'notExists' },
-    run: () => depot.upsertOne((f) => [f.name.set('Depot'), f.city.setOnInsert('Berlin')]),
+    run: () => depot.upsertOne((f) => [f.name.setOnInsert('Depot'), f.city.setOnInsert('Berlin')]),
   });
   ```
+
+  `setOnInsert` writes a field only when the document is inserted. `set` would also overwrite it in a document that somebody else inserts between the check and the write.
 
   For several documents, write one such transform for each. That is right in every database, also where some of the documents exist or a run stopped half way.
 
   Use `insertMany` only for documents that no database has yet. It has one check for all of them: if that finds the first document, the next run after a stop half way skips the rest, and nothing reports it. So give every document a fixed `_id`, and let the check find the last one, because MongoDB inserts them in order. After a stop half way, the next run then stops with a duplicate key, and somebody has to delete the documents that were inserted before it can go on.
 
   An upsert that must also change documents that are already there needs two transforms: this one, and an `updateMany` with the usual check.
-- **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `upsertOne`, `insertMany`, `deleteMany`, an update pipeline, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
+- **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `upsertOne`, `insertMany`, `deleteMany`, an update that reads the document's own values, `updateMany((f) => [f.stage.set({ note: fn.concat(f.state, f.city).node })])`, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
 - **For a field the end contract no longer has, use `f.rawPath('old')`,** as in `f.rawPath('old').exists()` or `f.rawPath('old').unset()`.
 - **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)` when the write has to skip the collection's validator,** with `{ bypassDocumentValidation: true }`, or when an update sets a list or an embedded document that holds an `ObjectId` or another BSON class, which the types of `set` and `push` do not take yet. Both take stored names. `migration plan` writes them with the filter filled in and `placeholder(…)` where your update goes.
 - **`dataTransform` returns a promise,** which `operations` takes as it is. To change the operation: `dataTransform(…).then((operation) => ({ ...operation, label: 'Mine' }))`.
 
-Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId` and a ref, or `db migrate` does not run it: see *Workflow — Author a migration by hand*.
+Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId`, beside `check` and `run`, and a ref that requires it, or `db migrate` does not run it: `dataTransform('close-old-orders', { invariantId: 'old-orders-closed', check: …, run: … })`. Give each transform its own. See *Workflow — Author a migration by hand*.
 
-**Dates, ObjectIds and other BSON values.** Write the value itself, in any filter, update, pipeline, check, validator or partial index: `new Date('2020-01-01T00:00:00Z')`, `/^a/i`, or a class imported from `@prisma/orm-mongo/bson` (`ObjectId`, `Long`, `Decimal128`, `UUID`, `BSONRegExp`, …). `ops.json` stores it as MongoDB Extended JSON (`{ "$oid": "…" }`), and `db migrate` turns it back. A string does not match a stored date or ObjectId.
+**Dates, ObjectIds and other BSON values.** Write the value itself, in any filter, update, pipeline, check, validator or partial index: `new Date('2020-01-01T00:00:00Z')`, or a class imported from `@prisma/orm-mongo/bson` (`ObjectId`, `Long`, `Decimal128`, `UUID`, `BSONRegExp`, …). `ops.json` stores it as MongoDB Extended JSON (`{ "$oid": "…" }`), and `db migrate` turns it back. A string does not match a stored date or ObjectId. To match text with a regular expression, write `f.state.in([/^op/i])` in the query builder, and `{ state: /^op/i }` in a raw command. `eq` and `ne` would compare with the expression itself, so self-emit refuses them with one.
 
 - **Don't write Extended JSON in `migration.ts`,** such as `{ $oid: '…' }` copied from Compass or `mongoexport`. MongoDB does not read it as that value, so self-emit refuses it, and the message names the class to write. Operators such as `{ $regex: '^a', $options: 'i' }` are fine.
 - **Self-emit also refuses `undefined`,** because `{ _id: undefined }` would select every document (write the missing value; don't leave the key out), and a regular expression with a flag other than `i`, `m` and `s`. The error is `MIGRATION.INVALID_OPERATION_ENTRY`; it gives the path of the value and what to write.

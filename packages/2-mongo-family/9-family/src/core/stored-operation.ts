@@ -1,6 +1,10 @@
 import { rawCommandOf } from '@internal/mongo-lowering';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import type { AnyMongoCommand, RawMongoCommand } from '@internal/mongo-query-ast/execution';
+import {
+  type AnyMongoCommand,
+  MongoFieldFilter,
+  type RawMongoCommand,
+} from '@internal/mongo-query-ast/execution';
 import { bsonClassTag, isMongoPreparedParamRef, MongoParamRef } from '@internal/mongo-value';
 import {
   type BsonLibrary,
@@ -112,13 +116,51 @@ function isBuilderCommand(command: unknown): command is AnyMongoCommand {
   return isRecord(command) && !isPlainRecord(command) && typeof command['kind'] === 'string';
 }
 
+function isRegularExpression(value: unknown): boolean {
+  return value instanceof RegExp || (isRecord(value) && bsonClassTag(value) === 'BSONRegExp');
+}
+
+/** The filters of a syntax tree that compare a field with a regular expression for equality. */
+function regularExpressionEqualities(node: unknown): readonly MongoFieldFilter[] {
+  if (node instanceof MongoFieldFilter) {
+    const isEquality = node.op === '$eq' || node.op === '$ne';
+    return isEquality && isRegularExpression(node.value) ? [node] : [];
+  }
+  if (typeof node !== 'object' || node === null || isChangedByJson(node)) return [];
+  return Object.values(node).flatMap(regularExpressionEqualities);
+}
+
+/** Refuses `f.state.eq(/^op/)`: MongoDB takes `$eq` with a regular expression for the stored expression itself, so the query would match no text, and `$ne` would match every one. */
+function refuseRegularExpressionEquality(
+  command: AnyMongoCommand,
+  owner: string,
+  path: string,
+): void {
+  const [filter] = regularExpressionEqualities(command);
+  if (filter === undefined) return;
+  const [method, instead] = filter.op === '$eq' ? ['eq', 'in'] : ['ne', 'nin'];
+  const field = /^[A-Za-z_][A-Za-z0-9_]*$/.test(filter.field)
+    ? `f.${filter.field}`
+    : `f.rawPath(${JSON.stringify(filter.field)})`;
+  const expression = filter.value instanceof RegExp ? String(filter.value) : 'new BSONRegExp(…)';
+  throw refusalError(owner, path, {
+    path: '',
+    found: `${field}.${method}(${expression}), which compares with the regular expression itself and not with the text it matches`,
+    fix: `write ${field}.${instead}([${expression}])`,
+    kind: 'other',
+  });
+}
+
 /**
  * An operation whose queries are as `ops.json` stores them. A query of the query builder becomes the raw command it stands for, so that applying it compiles nothing. Its `resultShape` is left out: it says how a client decodes rows, and no migration reads it.
  */
 function withStoredQueries<T>(operation: T, owner: string): T {
   const command: Mapped = (value, path) => {
     if (isRecord(value) && isRawKind(value['kind'])) return value;
-    if (isBuilderCommand(value)) return rawCommandOf(value);
+    if (isBuilderCommand(value)) {
+      refuseRegularExpressionEquality(value, owner, path);
+      return rawCommandOf(value);
+    }
     throw refusalError(owner, path, {
       path: '',
       found: 'something other than a command, such as a copy of one the query builder made',
@@ -409,8 +451,31 @@ async function storedOperation<T extends AnyMongoMigrationOperation>(operation: 
   return holdsExtendedJson ? marked(encoded) : encoded;
 }
 
+const CHANGE_A_PROMISED_OPERATION =
+  "In migration.ts, dataTransform(…) and encodeBsonValues(…) return a promise, so a spread or an assignment doesn't reach the operation. Write dataTransform(…).then((operation) => ({ ...operation, label: 'Mine' })) to change it. Then run the file again.";
+
+const OPERATION_MEMBERS = ['id', 'label', 'operationClass', 'precheck', 'run', 'postcheck'];
+
+/** Refuses the promise of an operation that has a member of an operation set on it, such as a label, which would be lost. */
+export function refuseChangedPromise(promise: object, position: number): void {
+  const changed = OPERATION_MEMBERS.find((member) => Object.hasOwn(promise, member));
+  if (changed === undefined) return;
+  throw invalidEntry(
+    `Entry ${position + 1} of the migration's operations is a promise with the member "${changed}" set on it, which the operation would not get.`,
+    CHANGE_A_PROMISED_OPERATION,
+    { context: 'operations', path: changed },
+  );
+}
+
 /** An operation of a `migration.ts` as `ops.json` stores it. Refuses one that would lose a value on its way there. */
 export function checkedStoredOperation<T>(operation: T, position: number): T {
+  if (isRecord(operation) && typeof operation['id'] !== 'string') {
+    throw invalidEntry(
+      `Entry ${position + 1} of the migration's operations is not an operation: it has no id.`,
+      CHANGE_A_PROMISED_OPERATION,
+      { context: 'operations', path: 'id' },
+    );
+  }
   const owner = ownerOf(operation, position);
   return encodeDocuments(operation, owner, ({ converted }, document, place) => {
     if (converted === undefined) return document;

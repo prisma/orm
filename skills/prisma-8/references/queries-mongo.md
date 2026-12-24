@@ -302,7 +302,7 @@ await runtime.query(
 );
 ```
 
-Update callbacks return arrays of field operations (`.set`, `.setOnInsert`, `.inc`, `.push`, `.pull`, …). Pipeline-style updates use `f.stage.set(...)` inside an aggregation chain, then `.updateMany()` with no callback.
+Update callbacks return arrays of field operations (`.set`, `.setOnInsert`, `.inc`, `.push`, `.pull`, …). An update that reads the document's own values is a pipeline: `.updateMany((f) => [f.stage.set({ total: fn.multiply(f.quantity, f.price).node })])`, with `fn` from `@prisma/orm-mongo/query-builder`. A stage takes the `.node` of an expression.
 
 **Plans vs ORM.** The ORM's `.create` / `.updateFirst` / `.all` issue queries directly. Don't pass ORM collections to `runtime.query` / `runtime.execute` — those entry points are for `db.query` plans (and migration/runtime internals).
 

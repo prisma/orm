@@ -9,11 +9,15 @@ import {
   InsertManyCommand,
   type MongoExistsExpr,
   MongoFieldFilter,
+  type MongoFilterExpr,
   MongoLimitStage,
   MongoMatchStage,
+  type MongoPipelineStage,
   type MongoQueryPlan,
+  MongoSkipStage,
   RawAggregateCommand,
   RawUpdateManyCommand,
+  UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { dataTransform } from '../src/core/migrations/migration-factories';
@@ -263,6 +267,115 @@ describe('the check of a transform that inserts', () => {
     ],
   ])('is taken when it %s', async (_name, options) => {
     expect((await dataTransform('add-depot', options)).precheck).toHaveLength(1);
+  });
+});
+
+describe('a function of a transform that does not give a query', () => {
+  const run = () => makeRunPlan();
+  const source = () => makeCheckPlan();
+
+  it.each<readonly [name: string, options: object, message: string, fix: string]>([
+    [
+      'an async run',
+      { run: async () => run() },
+      'The run of data transform "t" returns a promise.',
+      'without async',
+    ],
+    [
+      'an async run that fails',
+      { run: async () => Promise.reject(new Error('x')) },
+      'The run of data transform "t" returns a promise.',
+      'without async',
+    ],
+    [
+      'an async check',
+      { check: { source: async () => source() }, run },
+      'The check.source of data transform "t" returns a promise.',
+      'without async',
+    ],
+    [
+      'a run without return',
+      { run: () => undefined },
+      'The run of data transform "t" returns nothing.',
+      'return the query',
+    ],
+    [
+      'a check without return',
+      { check: { source: () => undefined }, run },
+      'The check.source of data transform "t" returns nothing.',
+      'return the query',
+    ],
+    [
+      'a run that returns something else',
+      { run: () => ({ $set: { a: 1 } }) },
+      'The run of data transform "t" returns something that is not a query.',
+      'return the query',
+    ],
+    ['no run', {}, 'The run of data transform "t" is missing.', 'as a function'],
+    [
+      'a query as run',
+      { run: run() },
+      'The run of data transform "t" is not a function.',
+      'as a function',
+    ],
+    [
+      'a check without source',
+      { check: {}, run },
+      'The check.source of data transform "t" is missing.',
+      'as a function',
+    ],
+  ])('refuses %s', async (_name, options, message, fix) => {
+    await expect(dataTransform('t', options as never)).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      message,
+      fix: expect.stringContaining(fix),
+    });
+  });
+});
+
+describe('the check of a transform that upserts', () => {
+  const berlin = MongoFieldFilter.eq('_id', 'berlin');
+  const upsert = (filter: MongoFilterExpr, isUpsert = true): MongoQueryPlan => ({
+    collection: 'users',
+    command: new UpdateOneCommand('users', filter, { $set: { name: 'Berlin' } }, isUpsert),
+    meta: makePlanMeta(),
+  });
+  const find =
+    (filter: MongoFilterExpr, ...stages: MongoPipelineStage[]) =>
+    () => ({
+      collection: 'users',
+      command: new AggregateCommand('users', [new MongoMatchStage(filter), ...stages]),
+      meta: makePlanMeta(),
+    });
+
+  it('is refused when it expects to find a document, with the filter of the upsert', async () => {
+    await expect(
+      dataTransform('t', {
+        check: { source: find(berlin, new MongoLimitStage(1)) },
+        run: () => upsert(MongoFieldFilter.eq('_id', 'berlin')),
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      message: expect.stringContaining('is an upsert with the filter of the check'),
+      fix: expect.stringContaining("add expect: 'notExists' to the check"),
+    });
+  });
+
+  const open = MongoFieldFilter.eq('state', 'open');
+
+  it.each<readonly [name: string, options: Parameters<typeof dataTransform>[1]]>([
+    [
+      'expects to find none',
+      { check: { source: find(berlin), expect: 'notExists' }, run: () => upsert(berlin) },
+    ],
+    ['has another filter', { check: { source: find(open) }, run: () => upsert(berlin) }],
+    [
+      'does more than match',
+      { check: { source: find(berlin, new MongoSkipStage(1)) }, run: () => upsert(berlin) },
+    ],
+    ['is for an update', { check: { source: find(berlin) }, run: () => upsert(berlin, false) }],
+  ])('is taken when it %s', async (_name, options) => {
+    expect((await dataTransform('t', options)).run).toHaveLength(1);
   });
 });
 
