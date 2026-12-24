@@ -27,7 +27,7 @@
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",
     "file": "schema.prisma",
     "line": 23,
-    "message": "Field \"Updated.id\" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the \"_id\" of a document. Write @default(now()) in place of @updatedAt: the Prisma 6 client then still fills the id on create, and no longer sets it on update."
+    "message": "Field \"Updated.id\" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the \"_id\" of a document. Remove @updatedAt, and give the id @default(now()) if it has no default: the Prisma 6 client then still fills the id on create, and no longer sets it on update."
   },
   {
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",
@@ -39,7 +39,7 @@
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",
     "file": "schema.prisma",
     "line": 31,
-    "message": "Field \"IgnoredKey.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default."
+    "message": "Field \"IgnoredKey.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too."
   },
   {
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",
@@ -51,12 +51,90 @@
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",
     "file": "schema.prisma",
     "line": 40,
+    "message": "Field \"IgnoredAutoText.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 40,
     "message": "Field \"IgnoredAutoText.id\" is the model's @id, but it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto())."
   },
   {
     "code": "PSL.PRISMA6_MONGO_NATIVE_TYPE_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 45,
-    "message": "Field \"TimestampKey.id\": native type \"@db.Timestamp\" is not supported: Prisma 6 stores it as a BSON timestamp, and Prisma 8 has no codec for that BSON type. Remove it; this also changes the Prisma 6 app: its client then stores new DateTime values as BSON date instead of timestamp. Documents already stored keep their timestamp values, which the Prisma 6 client still reads. Rewrite them as dates before Prisma 8 reads them."
+    "message": "Field \"TimestampKey.id\": native type \"@db.Timestamp\" is not supported: Prisma 6 stores it as a BSON timestamp, and Prisma 8 has no type that reads a BSON timestamp as a DateTime. Remove it; this also changes the Prisma 6 app: its client then stores new DateTime values as BSON date instead of timestamp. Documents already stored keep their timestamp values, which the Prisma 6 client still reads. Before Prisma 8 reads them, replace each document: MongoDB never changes an \"_id\", so insert a copy with the date as its \"_id\", delete the old document, and update every field that refers to it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 49,
+    "message": "Field \"JsonKey.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 53,
+    "message": "Field \"JsonDefaultKey.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 53,
+    "message": "Field \"JsonDefaultKey.id\": @default(\"{}\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"id\". Without the default, that read fails, and every Prisma 6 create call must then pass \"id\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 57,
+    "message": "Field \"NowUpdated.id\" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the \"_id\" of a document. Remove @updatedAt, and give the id @default(now()) if it has no default: the Prisma 6 client then still fills the id on create, and no longer sets it on update."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 61,
+    "message": "Field \"IgnoredJson.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 61,
+    "message": "Field \"IgnoredJson.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 66,
+    "message": "Field \"IgnoredUpdated.id\" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the \"_id\" of a document. Remove @updatedAt, and give the id @default(now()) if it has no default: the Prisma 6 client then still fills the id on create, and no longer sets it on update."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 66,
+    "message": "Field \"IgnoredUpdated.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 71,
+    "message": "Field \"IgnoredComposite.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Removing @ignore does not help: the Prisma 6 client fails on an id with a composite type. This model cannot use this contract source until the stored ids are rewritten with another type, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 82,
+    "message": "Field \"BlockNotMapped.id\" is the model's @id, but it is not stored as \"_id\", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map(\"_id\")."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 88,
+    "message": "Field \"BlockOptional.id\" is the model's @id, but it is optional. Prisma 6 refuses this too, because every document has an \"_id\". Remove \"?\"."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 94,
+    "message": "Field \"BlockAutoText.id\" is the model's @id, but it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto())."
   }
 ]

@@ -9,12 +9,12 @@
     "code": "PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 13,
-    "message": "Field \"Address.zip\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Prisma 6 accepts no field named \"_zip\", so remove @map and rename \"_zip\" to \"zip\" in every stored document. The Prisma 6 client reads and writes \"zip\" from then on, so rename the stored keys when you deploy that change."
+    "message": "Field \"Address.zip\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Prisma 6 accepts no field named \"_zip\", so remove @map and rename \"_zip\" to \"zip\" in every stored document. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client fails to read the document, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
   },
   {
     "code": "PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 14,
-    "message": "Field \"Address.floor\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Prisma 8 accepts no field named \"2nd\", so remove @map and rename \"2nd\" to \"floor\" in every stored document. The Prisma 6 client reads and writes \"floor\" from then on, so rename the stored keys when you deploy that change."
+    "message": "Field \"Address.floor\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Prisma 8 accepts no field named \"2nd\", so remove @map and rename \"2nd\" to \"floor\" in every stored document. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client fails to read the document, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
   }
 ]

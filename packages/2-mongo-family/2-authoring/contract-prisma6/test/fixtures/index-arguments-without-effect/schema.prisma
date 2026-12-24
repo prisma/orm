@@ -12,4 +12,6 @@ model Post {
   @@index([title], type: BTree)
   @@index([body(ops: raw("x"), sort: Desc)])
   @@index([tags(ops: JsonbOps)])
+  @@index([title(type: BTree), body])
+  @@unique([body(type: Hash), tags(sort: Desc)])
 }

@@ -117,9 +117,9 @@ function buildStorageFields(
     const firstField = fieldsByStoredName.get(storedName);
     if (firstField !== undefined) {
       refusals.push({ kind: 'storedNameDuplicate', key, storedName, firstField });
-      continue;
+    } else {
+      fieldsByStoredName.set(storedName, fieldName);
     }
-    fieldsByStoredName.set(storedName, fieldName);
     defineOwn(storageFields, fieldName, { field: storedName });
   }
   return storageFields;
