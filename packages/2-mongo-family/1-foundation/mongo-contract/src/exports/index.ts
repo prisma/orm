@@ -62,7 +62,11 @@ export {
 export type { CollectionValidatorsInput } from '../derive-collection-validators';
 export { deriveCollectionValidators } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
-export { documentIdRefusalReason } from '../document-id-refusal';
+export {
+  documentIdRefusalReason,
+  MONGO_OBJECTID_CODEC_ID,
+  mongoFillsDocumentId,
+} from '../document-id-refusal';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
 export type { MongoIndexLookupInput, MongoIndexOptionKey } from '../index-lookup-key';

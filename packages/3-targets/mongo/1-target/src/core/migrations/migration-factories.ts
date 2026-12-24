@@ -45,8 +45,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
-import type { Document, MongoValue } from '@internal/mongo-value';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { Document, MongoCollation, MongoValue } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
@@ -615,7 +614,7 @@ function noDocumentMatches(
   collectionName: string,
   match: Document,
   description: string,
-  collation?: CollationOptions,
+  collation?: MongoCollation,
 ): MongoDmlCheck {
   return {
     description,
@@ -1077,7 +1076,7 @@ export interface DeleteDocumentsOptions {
   readonly collection: string;
   readonly filter: Document;
   /** The collation the delete and its check select with, in place of the collection's own. */
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
 }
 
 /** The documents a filter selects, in words where the planner wrote it, for an operation's label. */
