@@ -33,7 +33,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "591d0c8afa848921",
-    "reason": "Safe for users: `prepare` returns the same type for every command. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
     "path": "./runtime",
@@ -42,6 +42,6 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "b9f571d14c22e7b3",
-    "reason": "Safe for users: `prepare` returns the same type for every command. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   }
 ]

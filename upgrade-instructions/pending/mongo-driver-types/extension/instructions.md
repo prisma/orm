@@ -7,9 +7,17 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '@prisma/orm-family-mongo/value/mongodb-types'
+  - id: mongo-collation-fields-readonly
+    summary: |
+      The fields of a `collation` in the MongoDB types, such as `MongoIndex` and the options that create an index or a collection, are `readonly`. Build a collation in one expression instead of assigning to its fields.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\b[cC]ollation\??\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
+        - '\bCollationOptions\b[^;]*;[\s\S]*\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
   - id: mongo-control-driver-instance-without-db
     summary: |
-      `MongoControlDriverInstance` from `@prisma/orm-family-mongo/lowering` no longer has `db`. Read the database with `extractDb(driver)` from `@prisma/orm-target-mongo/adapter/control`. `isMongoControlDriver` from the same path now returns `false` for a driver that has no `db`.
+      `MongoControlDriverInstance` from `@prisma/orm-family-mongo/lowering` no longer has `db`. Read the database with `extractDb(driver)` from `@prisma/orm-target-mongo/adapter/control`, and type a control driver you write as `MongoControlDriverWithDb` from the same path. `isMongoControlDriver` from the same path now returns `false` for a driver that has no `db`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -23,7 +31,7 @@ Replace each import from `@prisma/orm-family-mongo/value/mongodb-types`:
 
 | Type | Now |
 | --- | --- |
-| `CollationOptions` | `MongoCollation` from `@prisma/orm-family-mongo/value`. It has the same fields, all `readonly`, so build the object in one expression instead of assigning to its fields. |
+| `CollationOptions` | `MongoCollation` from `@prisma/orm-family-mongo/value`. It has the same nine fields, but `readonly`; see the next section. |
 | `CreateCollectionOptions`, `CreateIndexesOptions`, `IndexSpecification` | The type of the same name from `mongodb`. List `mongodb` in your `package.json`. |
 
 ```ts
@@ -35,6 +43,23 @@ import type { MongoCollation } from '@prisma/orm-family-mongo/value';
 ```
 
 `@prisma/orm-family-mongo` no longer installs `mongodb`. If your package imports `mongodb` and does not list it, add it.
+
+## `mongo-collation-fields-readonly`
+
+The fields of every `collation` in our MongoDB types are now `readonly`: on `MongoIndex`, on the schema types, and on the options and commands that create an index or a collection, delete documents or run an aggregation. Code that assigns to one stops compiling, also when it never imported the removed path. Build the object in one expression:
+
+```ts
+import type { MongoCollation } from '@prisma/orm-family-mongo/value';
+
+// Before
+// const collation: CollationOptions = { locale: 'fr' };
+// if (ignoreCase) collation.strength = 2;
+
+// After
+const collation: MongoCollation = { locale: 'fr', ...(ignoreCase ? { strength: 2 } : {}) };
+```
+
+To change a collation you have, copy it: `{ ...collation, strength: 2 }`.
 
 ## `mongo-control-driver-instance-without-db`
 
@@ -50,4 +75,22 @@ function collectionsOf(driver: MongoControlDriverInstance) {
 }
 ```
 
-After `isMongoControlDriver(driver)` returns `true`, `driver.db` is still typed. A control driver of your own, or a test double, must have `db` for that function to accept it; without it, `extractDb` throws `CONFIG.VALIDATION_FAILED`.
+After `isMongoControlDriver(driver)` returns `true`, `driver.db` is still typed.
+
+A control driver of your own, or a test double, must have `db`; without it, `isMongoControlDriver` returns `false` and `extractDb` throws `CONFIG.VALIDATION_FAILED`. If you typed it `MongoControlDriverInstance`, the compiler now rejects `db` in an object literal. Keep `db` and change the type:
+
+```ts
+import type { MongoControlDriverWithDb } from '@prisma/orm-target-mongo/adapter/control';
+
+// Before: const driver: MongoControlDriverInstance = {
+const driver: MongoControlDriverWithDb = {
+  familyId: 'mongo',
+  targetId: 'mongo',
+  db,
+  async *execute<Row>(): AsyncIterable<Row> {},
+  async run() {},
+  async close() {},
+};
+```
+
+Change `implements MongoControlDriverInstance` on a class in the same way, so that the compiler checks that it has `db`.

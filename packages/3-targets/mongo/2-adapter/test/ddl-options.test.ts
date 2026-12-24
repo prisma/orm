@@ -11,7 +11,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MongoControlAdapterImpl } from '../src/exports/control';
 
-const collation: Required<Omit<MongoCollation, 'version'>> = {
+const collation: Required<MongoCollation> = {
   locale: 'fr',
   caseLevel: true,
   caseFirst: 'upper',

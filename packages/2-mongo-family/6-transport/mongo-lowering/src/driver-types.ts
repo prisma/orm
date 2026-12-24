@@ -11,6 +11,7 @@ export interface MongoDriver<TBinding = void> extends MongoQueryable {
   close(): Promise<void>;
 }
 
+/** A connection the command line uses. The MongoDB adapter also needs its `db`: type a driver you write as `MongoControlDriverWithDb` from `@prisma/orm-target-mongo/adapter/control`. */
 export interface MongoControlDriverInstance
   extends ControlDriverInstance<'mongo', 'mongo'>,
     MongoQueryable {}

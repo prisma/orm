@@ -61,7 +61,7 @@ describe('MongoControlAdapterImpl', () => {
     ).rejects.toMatchObject({
       code: 'CONFIG.VALIDATION_FAILED',
       message:
-        'Expected a Mongo control driver with an execute() method and a db, as mongoControlDriver.create() from `@internal/driver-mongo/control` returns.',
+        'Expected a Mongo control driver with an execute() method and a db, as create() of `@prisma/orm-target-mongo/driver/control` returns.',
     });
   });
 });

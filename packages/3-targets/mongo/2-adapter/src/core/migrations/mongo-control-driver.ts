@@ -3,13 +3,14 @@ import type { MongoControlDriverInstance } from '@internal/mongo-lowering';
 import type { Db } from 'mongodb';
 import { describeReceivedValue, mongoAdapterError } from '../errors';
 
-interface MongoDatabaseControlDriver extends MongoControlDriverInstance {
+/** A control driver the MongoDB adapter accepts: `isMongoControlDriver` narrows to it. */
+export interface MongoControlDriverWithDb extends MongoControlDriverInstance {
   readonly db: Db;
 }
 
 export function isMongoControlDriver(
   driver: ControlDriverInstance<'mongo', string>,
-): driver is MongoDatabaseControlDriver {
+): driver is MongoControlDriverWithDb {
   return (
     driver.familyId === 'mongo' &&
     driver.targetId === 'mongo' &&
@@ -23,12 +24,12 @@ export function isMongoControlDriver(
 
 export function requireMongoControlDriver(
   driver: ControlDriverInstance<'mongo', 'mongo'>,
-): MongoDatabaseControlDriver {
+): MongoControlDriverWithDb {
   if (!isMongoControlDriver(driver)) {
     throw mongoAdapterError(
       'CONFIG.VALIDATION_FAILED',
       'Expected a Mongo control driver with an execute() method and a db, as ' +
-        'mongoControlDriver.create() from `@internal/driver-mongo/control` returns.',
+        'create() of `@prisma/orm-target-mongo/driver/control` returns.',
       { meta: { received: describeReceivedValue(driver) } },
     );
   }
