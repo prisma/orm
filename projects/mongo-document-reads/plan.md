@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 1. Fields
 
-- **Criteria:** 1 to 4, 9, 10 and 11 as far as they concern fields, the measurement, and TML-3384.
+- **Criteria:** 1 to 4, 9, 10 and 11 as far as they concern fields, `Vector(n)`, the script that finds documents a read refuses, the measurement, and TML-3384.
 - **Files:** codecs in `packages/3-targets/mongo/1-target/src/core/`, `7-runtime/src/codecs/decoding.ts`, `query-ast/src/result-shape.ts`, `query-builder/src/result-shape.ts` (all under `packages/2-mongo-family/` where not stated), the condition in `mongo-contract`.
 - **Risk:** the ORM wrong-data project changes the `Binary` codec's `fromWire` at the same time. Leave binary subtypes to it.
 
@@ -24,6 +24,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 - **Criteria:** 8.
 - **Note:** the reader project's slice that accepts literals must not merge before this one.
+- **Proposed shape, not fixed yet:** `onCreate: { kind: 'generator', id: 'literal', params: { value } }`, with `value` in the form the field's codec writes to `contract.json` (`projects/mongo-prisma6-reader/specs/literal-defaults.spec.md` on `wmadden-electric/mongo-prisma6-reader`). A read needs only the entry of a required field that is not a list: Prisma 6 reads a missing list as `[]` and an optional field as `null`, whatever the default. Don't build on it until neville-65 says it is fixed.
 
 ## Validation for every slice
 
