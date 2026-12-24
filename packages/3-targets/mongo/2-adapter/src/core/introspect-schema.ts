@@ -32,20 +32,20 @@ export function isDefaultIdIndex(doc: Document): boolean {
 }
 
 /**
- * The indexes of a collection, each with whether MongoDB is still building it. `includeBuildUUIDs` makes a replica set or a sharded cluster report an unfinished index as `{ buildUUID, spec }`. MongoDB does not document the option, and a standalone server ignores it: see ADR 188, "An index that is still being built".
+ * The indexes of a collection, each with whether MongoDB is still building it. A replica set or a sharded cluster answers `includeBuildUUIDs` with `{ buildUUID, spec }` for an unfinished index, or, on some versions for a time-series collection, leaves the index out. The plain list is read first, so an index whose build ends between the two reads is not taken for an unfinished one. MongoDB does not document the option, and a standalone server ignores it: see ADR 188, "An index that is still being built".
  */
 async function listIndexesWithBuilds(
   db: Db,
   collection: string,
 ): Promise<readonly { readonly spec: Document; readonly building: boolean }[]> {
-  const listed = await db
+  const listed = await db.collection(collection).listIndexes().toArray();
+  const marked = await db
     .runCursorCommand({ listIndexes: collection, cursor: {}, includeBuildUUIDs: true })
     .toArray();
-  return listed.map((doc) =>
-    doc['buildUUID'] === undefined
-      ? { spec: doc, building: false }
-      : { spec: doc['spec'], building: true },
+  const finished = new Set(
+    marked.filter((doc) => doc['buildUUID'] === undefined).map((doc) => doc['name']),
   );
+  return listed.map((spec) => ({ spec, building: !finished.has(spec['name']) }));
 }
 
 function parseIndex(doc: Document, building: boolean): MongoSchemaIndex {

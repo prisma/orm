@@ -125,4 +125,17 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       `${cannotHoldBoth} This migration belongs to an extension, so only a new version of the extension can change its operations. D${drop.slice(1)}`,
     );
   });
+
+  it('keeps the general message when the failed check is about another collection', async () => {
+    const [, sameIndexCheck] = createIndex('accounts', [{ field: 'email', direction: 1 }]).precheck;
+    if (sameIndexCheck === undefined) throw new Error('createIndex has no second precheck');
+
+    const result = await execute(harnessWithOtherName(), [
+      { ...createEmailIndex, precheck: [sameIndexCheck] },
+    ]);
+
+    expect(result.assertNotOk().message).toBe(
+      'Operation index.users.create(email_1) failed during precheck: no index with the same keys and options exists on accounts',
+    );
+  });
 });

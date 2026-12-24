@@ -285,15 +285,20 @@ describe('introspectSchema', () => {
       collections: ReadonlyArray<{
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
+        /** The answer with `includeBuildUUIDs`, when it differs from `indexes`. */
+        readonly marked?: readonly IndexDoc[];
       }>,
     ): Db {
+      const named = (name: string) => collections.find((c) => c.info['name'] === name);
       const fake = {
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),
+        collection: (name: string) => ({
+          listIndexes: () => ({ toArray: async () => named(name)?.indexes ?? [] }),
+        }),
         runCursorCommand: ({ listIndexes }: { readonly listIndexes: string }) => ({
-          toArray: async () =>
-            collections.find((c) => c.info['name'] === listIndexes)?.indexes ?? [],
+          toArray: async () => named(listIndexes)?.marked ?? named(listIndexes)?.indexes ?? [],
         }),
       };
       return fake as unknown as Db;
@@ -305,6 +310,36 @@ describe('introspectSchema', () => {
 
     it('isDefaultIdIndex returns true for the canonical _id_ index spec', () => {
       expect(isDefaultIdIndex({ key: { _id: 1 } })).toBe(true);
+    });
+
+    it.each([
+      {
+        answer: 'marks it with its buildUUID',
+        unfinished: [{ buildUUID: 'uuid', spec: { name: 'new', key: { a: 1 } } }],
+      },
+      { answer: 'leaves it out, as MongoDB 8.0 does for a time-series collection', unfinished: [] },
+    ])('takes an index as still being built when the server $answer', async ({ unfinished }) => {
+      const ready = { name: 'ready', key: { b: 1 } };
+      const ir = await introspectSchema(
+        makeDb([
+          {
+            info: { name: 'metrics' },
+            indexes: [ready, { name: 'new', key: { a: 1 } }],
+            marked: [ready, ...unfinished],
+          },
+        ]),
+      );
+
+      expect(
+        ir.collection('metrics')?.indexes.map(({ name, keys, building }) => ({
+          name,
+          keys,
+          building,
+        })),
+      ).toEqual([
+        { name: 'ready', keys: [{ field: 'b', direction: 1 }], building: undefined },
+        { name: 'new', keys: [{ field: 'a', direction: 1 }], building: true },
+      ]);
     });
 
     it('treats a non-jsonSchema validator as no validator', async () => {

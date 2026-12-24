@@ -290,8 +290,14 @@ function planCollectionDiff(
     if (existing?.name !== idx.name || existing.building) {
       const asWritten =
         writtenDestColl?.indexes.find((written) => written.name === idx.name) ?? idx;
+      const unfinished = existing?.name === idx.name ? existing : undefined;
       creates.push(
-        new CreateIndexCall(collName, asWritten.keys, schemaIndexToCreateIndexOptions(asWritten)),
+        new CreateIndexCall(collName, asWritten.keys, {
+          ...schemaIndexToCreateIndexOptions(asWritten),
+          // The pairing ignores the order of these documents' fields, and the operation's checks do not.
+          ...ifDefined('partialFilterExpression', unfinished?.partialFilterExpression),
+          ...ifDefined('wildcardProjection', unfinished?.wildcardProjection),
+        }),
       );
     }
   }

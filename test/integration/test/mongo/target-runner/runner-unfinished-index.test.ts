@@ -28,7 +28,10 @@ const slug = [{ field: 'slug', direction: 1 as const }];
 const newIndex = { name: 'slug_unique', unique: true };
 const newContractIndex: MongoIndexInput = { ...newIndex, keys: slug };
 
-function contractWith(indexes: readonly MongoIndexInput[]): MongoContract {
+function contractWith(
+  indexes: readonly MongoIndexInput[],
+  otherCollections: Readonly<Record<string, unknown>> = {},
+): MongoContract {
   return {
     storage: {
       storageHash: 'dest',
@@ -36,7 +39,7 @@ function contractWith(indexes: readonly MongoIndexInput[]): MongoContract {
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { posts: { indexes } } },
+          entries: { collection: { posts: { indexes }, ...otherCollections } },
         },
       },
     },
@@ -256,6 +259,36 @@ describe.each([
         { name: 'slug_unique', building: marksUnfinished ? true : undefined },
       ]);
     });
+
+    it.runIf(marksUnfinished)(
+      'is marked on a time-series collection, and planned as a drop when the contract lacks it',
+      async () => {
+        const timeseries = { timeField: 'at', metaField: 'meta' };
+        const metrics = await db.createCollection('metrics', { timeseries });
+        await metrics.insertOne({ at: new Date(), meta: { host: 'a' } });
+        await holdBuilds('alwaysOn');
+        const ended = metrics.createIndex({ 'meta.host': 1 }, { name: 'by_host' }).catch(() => {});
+        await until(async () =>
+          (await metrics.listIndexes().toArray()).some(({ name }) => name === 'by_host'),
+        );
+
+        const schema = await introspectSchema(db);
+        const operations = planned(
+          contractWith([], { metrics: { options: { timeseries } } }),
+          schema,
+        );
+        await holdBuilds('off');
+        await ended;
+
+        expect({
+          building: schema
+            .collection('metrics')
+            ?.indexes.filter(({ building }) => building)
+            .map(({ name }) => name),
+          plansDrop: operations.some(({ id }) => id === 'index.metrics.drop(by_host)'),
+        }).toEqual({ building: ['by_host'], plansDrop: true });
+      },
+    );
 
     it.runIf(marksUnfinished)(
       'fails a schema check, and is planned as a create that waits for the build',

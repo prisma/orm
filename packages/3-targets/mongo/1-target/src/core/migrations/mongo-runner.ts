@@ -2498,6 +2498,7 @@ export class MongoMigrationRunner {
     if (
       !(create instanceof CreateIndexCommand) ||
       !(failed.source instanceof ListIndexesCommand) ||
+      failed.source.collection !== create.collection ||
       failed.expect !== 'notExists'
     ) {
       return undefined;
