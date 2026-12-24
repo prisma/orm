@@ -1,0 +1,191 @@
+[
+  {
+    "id": "validator.nodes.update",
+    "label": "Update validator on nodes (added: note)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "collection nodes exists",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "nodes"
+        },
+        "expect": "exists",
+        "object": "collection \"nodes\""
+      },
+      {
+        "description": "every document in nodes fits the new validator",
+        "source": {
+          "collection": "nodes",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "nodes",
+            "pipeline": [
+              {
+                "$match": {
+                  "$nor": [
+                    {
+                      "$jsonSchema": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "_id": {
+                            "bsonType": "objectId"
+                          },
+                          "children": {
+                            "bsonType": "array",
+                            "items": {
+                              "bsonType": "object"
+                            }
+                          },
+                          "label": {
+                            "bsonType": "string"
+                          },
+                          "note": {
+                            "bsonType": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "_id",
+                          "label"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [
+      {
+        "description": "modify nodes",
+        "command": {
+          "kind": "collMod",
+          "collection": "nodes",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "children": {
+                  "bsonType": "array",
+                  "items": {
+                    "bsonType": "object"
+                  }
+                },
+                "label": {
+                  "bsonType": "string"
+                },
+                "note": {
+                  "bsonType": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "_id",
+                "label"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "validator applied on nodes",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "nodes"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator.$jsonSchema",
+              "op": "$eq",
+              "value": {
+                "additionalProperties": false,
+                "bsonType": "object",
+                "properties": {
+                  "_id": {
+                    "bsonType": "objectId"
+                  },
+                  "children": {
+                    "bsonType": "array",
+                    "items": {
+                      "bsonType": "object"
+                    }
+                  },
+                  "label": {
+                    "bsonType": "string"
+                  },
+                  "note": {
+                    "bsonType": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "_id",
+                  "label"
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]

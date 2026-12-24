@@ -1,0 +1,388 @@
+[
+  {
+    "id": "collection.posts.create",
+    "label": "Create collection posts",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "collection posts does not exist",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "posts"
+        },
+        "expect": "notExists",
+        "object": "collection \"posts\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "create collection posts",
+        "command": {
+          "kind": "createCollection",
+          "collection": "posts",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "author": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "email": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "email"
+                  ]
+                },
+                "title": {
+                  "bsonType": "string"
+                }
+              },
+              "required": [
+                "_id",
+                "title"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "collection posts exists with the options it is created with",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "posts"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "collection"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator",
+              "op": "$eq",
+              "value": {
+                "$jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "author": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "_id": {
+                          "bsonType": "objectId"
+                        },
+                        "email": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": [
+                        "_id",
+                        "email"
+                      ]
+                    },
+                    "title": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "title"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "exists",
+              "field": "options.capped",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.size",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.max",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.timeseries",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.collation",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.changeStreamPreAndPostImages",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.clusteredIndex",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.viewOn",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.pipeline",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.expireAfterSeconds",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.storageEngine",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.indexOptionDefaults",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.encryptedFields",
+              "exists": false
+            }
+          ]
+        },
+        "expect": "exists",
+        "object": "collection \"posts\""
+      }
+    ]
+  },
+  {
+    "id": "collection.users.create",
+    "label": "Create collection users",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "collection users does not exist",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "users"
+        },
+        "expect": "notExists",
+        "object": "collection \"users\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "create collection users",
+        "command": {
+          "kind": "createCollection",
+          "collection": "users",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "email": {
+                  "bsonType": "string"
+                }
+              },
+              "required": [
+                "_id",
+                "email"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "collection users exists with the options it is created with",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "users"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "collection"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator",
+              "op": "$eq",
+              "value": {
+                "$jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "email": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "email"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "exists",
+              "field": "options.capped",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.size",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.max",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.timeseries",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.collation",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.changeStreamPreAndPostImages",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.clusteredIndex",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.viewOn",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.pipeline",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.expireAfterSeconds",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.storageEngine",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.indexOptionDefaults",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.encryptedFields",
+              "exists": false
+            }
+          ]
+        },
+        "expect": "exists",
+        "object": "collection \"users\""
+      }
+    ]
+  }
+]

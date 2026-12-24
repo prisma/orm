@@ -266,7 +266,7 @@ describe('mongo defineContract refuses what a collection validator cannot descri
       expect.objectContaining({
         code: 'CONTRACT.RELATION_INVALID',
         message:
-          'Relation "Owner.task" embeds model "Task", which has variants. The ORM reads and writes only the base fields of an embedded model, so an embedded model cannot have variants.',
+          'Relation "Owner.task" embeds model "Task", which has variants. The ORM reads and writes only the base fields of an embedded model, so an embedded model cannot have variants. Store "Task" in a collection and refer to it with { from, to }, or embed a model without variants.',
         meta: { modelName: 'Owner', relationName: 'task', reason: 'embedded-model-has-variants' },
       }),
     );

@@ -13,6 +13,7 @@ import {
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { buildCollections } from './build-collections';
+import { checkEmbedRelations } from './build-embed-relations';
 import { buildEnums } from './build-enums';
 import {
   buildExecutionDefaults,
@@ -74,6 +75,7 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
+  checkEmbedRelations(models, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({

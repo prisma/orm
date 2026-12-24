@@ -12,6 +12,7 @@ import type {
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
+import { embedRelationError } from './embed-relation-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -45,7 +46,7 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
     case 'embeddedModelHasVariants':
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason}`,
+        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason} Store "${refusal.embeddedModel}" in a collection and refer to it with { from, to }, or embed a model without variants.`,
         {
           meta: {
             modelName: refusal.modelName,
@@ -353,6 +354,11 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
+    case 'embeddedModelNotOwned':
+    case 'embeddedModelContainsItself':
+    case 'embeddedModelIsVariant':
+    case 'embedRelationSharedWithBase':
+      return embedRelationError(refusal);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';

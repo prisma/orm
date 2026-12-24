@@ -115,6 +115,35 @@ export type BuildRefusal = NonExhaustive<
       readonly ownsForeignKey: boolean;
       readonly contradiction: 'declared-optional' | 'declared-required';
     }
+  /** An embed relation to a model that belongs to another model, to none, or has a collection. */
+  | {
+      readonly kind: 'embeddedModelNotOwned';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly owner: string | undefined;
+      readonly collection: string | undefined;
+    }
+  /** An embed relation to the model that declares it, or to one whose documents already hold that model. */
+  | {
+      readonly kind: 'embeddedModelContainsItself';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'embeddedModelIsVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
+    }
+  /** A variant's embed relation with the name of a relation of its base, or stored under a name its base uses. */
+  | {
+      readonly kind: 'embedRelationSharedWithBase';
+      readonly key: RelationKey;
+      readonly storedName: string;
+      readonly baseModel: string;
+      /** The base's field or relation that has the name. */
+      readonly baseMember: { readonly kind: 'field' | 'relation'; readonly name: string };
+    }
   | {
       readonly kind: 'collectionSettingWithoutCollection';
       readonly key: CollectionSettingsKey;

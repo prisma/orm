@@ -1,0 +1,191 @@
+[
+  {
+    "id": "collection.nodes.create",
+    "label": "Create collection nodes",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "collection nodes does not exist",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "nodes"
+        },
+        "expect": "notExists",
+        "object": "collection \"nodes\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "create collection nodes",
+        "command": {
+          "kind": "createCollection",
+          "collection": "nodes",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "children": {
+                  "bsonType": "array",
+                  "items": {
+                    "bsonType": "object"
+                  }
+                },
+                "label": {
+                  "bsonType": "string"
+                }
+              },
+              "required": [
+                "_id",
+                "label"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "collection nodes exists with the options it is created with",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "nodes"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "collection"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator",
+              "op": "$eq",
+              "value": {
+                "$jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "children": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "object"
+                      }
+                    },
+                    "label": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "label"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "exists",
+              "field": "options.capped",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.size",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.max",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.timeseries",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.collation",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.changeStreamPreAndPostImages",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.clusteredIndex",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.viewOn",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.pipeline",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.expireAfterSeconds",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.storageEngine",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.indexOptionDefaults",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "options.encryptedFields",
+              "exists": false
+            }
+          ]
+        },
+        "expect": "exists",
+        "object": "collection \"nodes\""
+      }
+    ]
+  }
+]

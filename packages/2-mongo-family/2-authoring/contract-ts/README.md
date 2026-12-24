@@ -23,7 +23,7 @@ The current implementation supports:
 
 - aggregate roots and collection-backed models
 - typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`
-- owned models via `owner` plus parent `storageRelations`
+- owned models via `owner` plus parent `storageRelations`; a relation without `{ from, to }` embeds its target, which must name the embedding model as its `owner` (the rules are in [Embedded documents](../../../../docs/architecture%20docs/subsystems/10.%20MongoDB%20Family.md#embedded-documents))
 - discriminator-based polymorphism via `base`, `discriminator`, and `variants`
 - top-level value objects referenced from fields
 - Mongo collection index authoring via model-local `indexes`

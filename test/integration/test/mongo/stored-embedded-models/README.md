@@ -1,0 +1,14 @@
+# Contracts 8.0.1 wrote that `defineContract` now refuses
+
+The published packages `prisma` 8.0.1 and `@prisma/orm-mongo` 8.0.1-ea.0 wrote every file under `8.0.1/`, on 2026-12-24. Each folder holds a contract that embeds a model against the rule that an embedded model belongs to the model that embeds it. A later release refuses the source, but must still read these files, plan from them and run on them.
+
+| Folder | What the contract holds |
+| --- | --- |
+| `self-embedding` | `Node`, stored in `nodes`, embeds a list of `Node` |
+| `embedding-each-other` | `Folder`, stored in `folders`, embeds a list of `File`, which embeds a `Folder` |
+| `embedded-with-own-collection` | `Post` embeds `User`, which is stored in `users` |
+| `variant-embed-clash` | `Task` and its variant `Bug` each embed a model through a relation named `notes`; the validator describes only the base's |
+
+In each folder, `contract.json` is the first contract, and `next/contract.json` adds an optional field `note` to the first model. `migrations/app/init/ops.json` is the release's plan from an empty database, and `migrations/app/add-note/ops.json` its plan from the first contract to the second.
+
+Never edit, format or write these files again: they would then show what the code writes today, and prove nothing.

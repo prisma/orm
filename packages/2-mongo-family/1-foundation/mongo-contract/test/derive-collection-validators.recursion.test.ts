@@ -3,7 +3,6 @@ import { crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   derive,
-  embedMany,
   embedOne,
   jsonSchemas,
   model,
@@ -210,136 +209,70 @@ describe('deriveCollectionValidators for types that contain themselves', () => {
     });
   });
 
-  describe('embedded models', () => {
-    it('describes a model embedded in itself in full, and its own embed as a list of open objects', () => {
-      const validators = derive({
-        roots: { roots: crossRef('Root') },
-        models: {
-          Root: model({ _id: objectId() }, { relations: { nodes: embedMany('Node') } }),
-          Node: model({ label: label() }, { relations: { children: embedMany('Node') } }),
-        },
-      });
+  it('describes a value object that contains itself in full inside an embedded model', () => {
+    const validators = derive({
+      roots: { roots: crossRef('Root') },
+      models: {
+        Root: model({ _id: objectId() }, { relations: { menu: embedOne('Menu') } }),
+        Menu: model({ items: voArrayField('NavItem') }, { owner: 'Root' }),
+      },
+      valueObjects: { NavItem: { fields: { label: label(), children: voArrayField('NavItem') } } },
+    });
 
-      expect(jsonSchemas(validators)['roots']).toEqual(
-        rootSchema(
-          {
-            nodes: {
-              bsonType: 'array',
-              items: closed(
-                {
-                  label: { bsonType: 'string' },
-                  children: { bsonType: 'array', items: openObject },
-                },
-                ['label'],
-              ),
+    expect(jsonSchemas(validators)['roots']).toEqual(
+      rootSchema(
+        {
+          menu: closed(
+            {
+              items: {
+                bsonType: 'array',
+                items: closed(
+                  {
+                    label: { bsonType: 'string' },
+                    children: { bsonType: 'array', items: openObject },
+                  },
+                  ['children', 'label'],
+                ),
+              },
             },
-          },
-          [],
+            ['items'],
+          ),
+        },
+        [],
+      ),
+    );
+  });
+
+  it('describes a value object that contains itself in full in the base and in a variant', () => {
+    const subtask = closed({ parts: { bsonType: 'array', items: openObject } }, ['parts']);
+    const validators = derive({
+      roots: { tasks: crossRef('Task') },
+      models: {
+        Task: model(
+          { _id: objectId(), type: label(), main: voField('Subtask') },
+          { discriminator: { field: 'type' }, variants: { bug: crossRef('Bug') } },
         ),
-      );
+        Bug: model({ extra: voField('Subtask') }, { base: crossRef('Task') }),
+      },
+      valueObjects: { Subtask: { fields: { parts: voArrayField('Subtask') } } },
     });
 
-    it('opens every embed that refers back into the group of the model it entered', () => {
-      const validators = derive({
-        roots: { roots: crossRef('Root') },
-        models: {
-          Root: model({ _id: objectId() }, { relations: { a: embedOne('A') } }),
-          A: model({}, { relations: { b: embedOne('B') } }),
-          B: model({}, { relations: { a: embedOne('A') } }),
+    expect(jsonSchemas(validators)['tasks']).toEqual({
+      bsonType: 'object',
+      required: ['_id', 'main', 'type'],
+      properties: { _id: { bsonType: 'objectId' }, type: { bsonType: 'string' }, main: subtask },
+      oneOf: [
+        {
+          properties: {
+            _id: { bsonType: 'objectId' },
+            type: { enum: ['bug'] },
+            main: subtask,
+            extra: subtask,
+          },
+          required: ['extra', 'type'],
+          additionalProperties: false,
         },
-      });
-
-      expect(jsonSchemas(validators)['roots']).toEqual(
-        rootSchema({ a: closed({ b: openObject }) }, []),
-      );
-    });
-
-    describe('in a polymorphic collection', () => {
-      const typeField = () => scalarField('mongo/string@1');
-      const task = (variants: Record<string, string>) =>
-        model(
-          { _id: objectId(), type: typeField() },
-          {
-            discriminator: { field: 'type' },
-            variants: Object.fromEntries(
-              Object.entries(variants).map(([value, name]) => [value, crossRef(name)]),
-            ),
-          },
-        );
-      const tasksBase = {
-        bsonType: 'object',
-        required: ['_id', 'type'],
-        properties: { _id: { bsonType: 'objectId' }, type: { bsonType: 'string' } },
-      };
-
-      it('opens the embed of a root model that embeds itself, for comparison', () => {
-        const validators = derive({
-          roots: { nodes: crossRef('Node') },
-          models: {
-            Node: model({ _id: objectId() }, { relations: { children: embedMany('Node') } }),
-          },
-        });
-
-        expect(jsonSchemas(validators)['nodes']).toEqual(
-          rootSchema({ children: { bsonType: 'array', items: openObject } }, []),
-        );
-      });
-
-      it('opens the embed of a variant that embeds itself, as for a root model', () => {
-        const validators = derive({
-          roots: { tasks: crossRef('Task') },
-          models: {
-            Task: task({ bug: 'Bug' }),
-            Bug: model(
-              { _id: objectId(), type: typeField() },
-              { relations: { subtasks: embedMany('Bug') } },
-            ),
-          },
-        });
-
-        expect(jsonSchemas(validators)['tasks']).toEqual({
-          ...tasksBase,
-          oneOf: [
-            {
-              properties: {
-                _id: { bsonType: 'objectId' },
-                type: { enum: ['bug'] },
-                subtasks: { bsonType: 'array', items: openObject },
-              },
-              required: ['type'],
-              additionalProperties: false,
-            },
-          ],
-        });
-      });
-
-      it('describes the base model in full where a variant embeds it', () => {
-        const validators = derive({
-          roots: { tasks: crossRef('Task') },
-          models: {
-            Task: task({ bug: 'Bug' }),
-            Bug: model(
-              { _id: objectId(), type: typeField() },
-              { relations: { parent: embedOne('Task') } },
-            ),
-          },
-        });
-
-        expect(jsonSchemas(validators)['tasks']).toEqual({
-          ...tasksBase,
-          oneOf: [
-            {
-              properties: {
-                _id: { bsonType: 'objectId' },
-                type: { enum: ['bug'] },
-                parent: { ...tasksBase, additionalProperties: false },
-              },
-              required: ['type'],
-              additionalProperties: false,
-            },
-          ],
-        });
-      });
+      ],
     });
   });
 });

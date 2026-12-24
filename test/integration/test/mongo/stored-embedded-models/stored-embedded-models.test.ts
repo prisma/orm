@@ -1,0 +1,113 @@
+import { readFileSync } from 'node:fs';
+import mongoAdapterControl from '@internal/adapter-mongo/control';
+import mongoDriverControl from '@internal/driver-mongo/control';
+import { contractToMongoSchemaIR, mongoFamilyDescriptor } from '@internal/family-mongo/control';
+import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
+import type {
+  AnyMongoTypeMaps,
+  MongoContract,
+  MongoContractWithTypeMaps,
+} from '@internal/mongo-contract';
+import { mongoTargetDescriptor } from '@internal/target-mongo/control';
+import { ObjectId } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import { timeouts, withMongoPort } from '../../_harness/mongo';
+
+const stack = createControlStack({
+  family: mongoFamilyDescriptor,
+  target: mongoTargetDescriptor,
+  adapter: mongoAdapterControl,
+  driver: mongoDriverControl,
+  extensions: [],
+});
+const family = mongoFamilyDescriptor.create(stack);
+
+function stored(name: string, file: string): unknown {
+  return JSON.parse(readFileSync(new URL(`./8.0.1/${name}/${file}`, import.meta.url), 'utf8'));
+}
+
+async function operationsBetween(from: MongoContract | null, to: MongoContract): Promise<unknown> {
+  const planner = mongoTargetDescriptor.migrations.createPlanner(mongoAdapterControl.create(stack));
+  const result = planner.plan({
+    contract: to,
+    schema: contractToMongoSchemaIR(from),
+    policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
+    fromContract: from,
+    origin: from === null ? null : { storageHash: from.storage.storageHash },
+    statements: [],
+    frameworkComponents: [mongoTargetDescriptor, mongoAdapterControl, mongoDriverControl],
+    spaceId: APP_SPACE_ID,
+    snapshotsImportPath: '../../snapshots',
+  });
+  if (result.kind !== 'success') throw new Error(JSON.stringify(result));
+  return JSON.parse(JSON.stringify(await Promise.all(result.plan.operations)));
+}
+
+const _id = '000000000000000000000001';
+
+const cases = [
+  {
+    name: 'self-embedding',
+    root: 'nodes',
+    row: { _id, label: 'a', children: [{ label: 'b', children: [{ label: 'c' }] }] },
+  },
+  {
+    name: 'embedding-each-other',
+    root: 'folders',
+    row: { _id, name: 'a', files: [{ title: 'b', folder: { name: 'c' } }] },
+  },
+  {
+    name: 'embedded-with-own-collection',
+    root: 'posts',
+    row: { _id, title: 'a', author: { _id: '000000000000000000000002', email: 'b' } },
+  },
+  {
+    name: 'variant-embed-clash',
+    root: 'tasks',
+    row: { _id, kind: 'bug', severity: 'high', notes: [{ text: 'a' }] },
+  },
+];
+
+function documentOf(row: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => {
+      if (key === '_id') return [key, new ObjectId(String(value))];
+      const isEmbedded = typeof value === 'object' && !Array.isArray(value);
+      return [key, isEmbedded ? documentOf(value) : value];
+    }),
+  );
+}
+
+interface AnyRoot {
+  all(): { toArray(): Promise<unknown[]> };
+}
+
+describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row }) => {
+  const read = (file: string) => family.deserializeContract(stored(name, file)) as MongoContract;
+
+  it('is planned from an empty database as 8.0.1 planned it', async () => {
+    expect(await operationsBetween(null, read('contract.json'))).toEqual(
+      stored(name, 'migrations/app/init/ops.json'),
+    );
+  });
+
+  it('is planned to the next contract as 8.0.1 planned it', async () => {
+    expect(await operationsBetween(read('contract.json'), read('next/contract.json'))).toEqual(
+      stored(name, 'migrations/app/add-note/ops.json'),
+    );
+  });
+
+  it(
+    'is applied to a database, and a client reads a document that fits it',
+    () =>
+      withMongoPort<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
+        { contractJson: stored(name, 'contract.json') },
+        async ({ db, mongoDb }) => {
+          await mongoDb.collection(root).insertOne(documentOf(row));
+          const roots = db as unknown as Record<string, AnyRoot>;
+          expect(await roots[root]?.all().toArray()).toEqual([row]);
+        },
+      ),
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
