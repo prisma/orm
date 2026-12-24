@@ -63,6 +63,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 48 | A copy written by hand with the typed aggregate command gets the same advice when its connection drops | 1.8 (TML-4536) | A test on a real server |
 | 49 | The release notes say that `db migrate`, `db update`, `db init` and the other database commands always read from the primary on MongoDB, whatever the connection string says | Whoever writes the notes, from prisma/orm#31641 | The published notes |
 | 50 | The assembled upgrade guide checks the version of the MongoDB server in its "Order of the steps", before the install. An agent that follows it reads the other instructions only after it has upgraded | Whoever assembles the guide, from prisma/orm#31655 | The published guide |
+| 51 | Whether the query builder offers a variant's fields on a polymorphic collection is settled. It can't be added after GA (ADR 361) | 1.5 | A decision record |
 
 ## 2. The release
 
