@@ -758,7 +758,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'contract',
           subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
           unpublished: {
-            'reserved-names': 'only the ORM sends the reserved field name',
+            'reserved-names': 'only the ORM and the contract builder need these names',
           },
         },
         {
@@ -796,6 +796,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/4-query/query-ast',
           name: '@internal/mongo-query-ast',
           entry: 'query-ast',
+          subpaths: ['.', 'control', 'execution'],
+          unpublished: {
+            'driver-errors':
+              'only the runtime records a driver error, and only the ORM asks for it',
+          },
         },
         {
           dir: 'packages/2-mongo-family/5-query-builders/orm',

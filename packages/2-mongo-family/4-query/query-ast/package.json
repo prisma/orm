@@ -53,6 +53,10 @@
       "types": "./dist/exports/control.d.mts",
       "import": "./dist/exports/control.mjs"
     },
+    "./driver-errors": {
+      "types": "./dist/exports/driver-errors.d.mts",
+      "import": "./dist/exports/driver-errors.mjs"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

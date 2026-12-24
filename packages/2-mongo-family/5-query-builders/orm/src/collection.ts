@@ -27,6 +27,7 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import { isDriverErrorOf } from '@internal/mongo-query-ast/driver-errors';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -166,7 +167,7 @@ export interface MongoCollection<
    *
    * An object's values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. A value may not be `undefined`: leave the key out, or put an optional filter in `with()`.
    *
-   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
+   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.mql`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
    */
   where<Given>(
     filter: MongoFilterExpr | CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
@@ -275,7 +276,7 @@ export interface MongoCollection<
   deleteAndCount(): Promise<number>;
   /**
    * Finds one document by the `.where()` and updates it, or inserts one, in a single atomic command.
-   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts; `create` wins where both give a field, and nothing comes from `update`. After a `.where()` on a dot path, give the embedded document in `create`.
+   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
    * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. Where the stored value is `null`, `inc`, `mul`, `push` and `addToSet` treat it as absent, and `pull` and `pop` leave it.
    * Returns the inserted or updated document, limited to the selected fields.
    * When a simultaneous insert of the same unique key wins, the command is sent once more. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
@@ -921,6 +922,7 @@ export class MongoCollectionImpl<
       >();
       const ops = input.update(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps('upsert', ops);
       const dotPathOp = ops.find((op) => op.field.includes('.'));
       if (dotPathOp) {
         throw ormError(
@@ -961,14 +963,14 @@ export class MongoCollectionImpl<
     >(this.#rowOf(results[0]));
   }
 
-  /** Sends the command once more after a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. */
+  /** Sends the command once more after the server refused it with a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. A duplicate-key error that middleware throws is not a refusal of this command, which may have been stored. */
   async #drainUpsert(command: FindOneAndUpdateCommand): Promise<unknown[]> {
-    const shape = this.#modelResultShape();
+    const plan = this.#wrapCommand(command, this.#modelResultShape());
     try {
-      return await this.#drainPlan(command, shape);
+      return await this.#drain(plan);
     } catch (error) {
-      if (!isDuplicateKeyError(error)) throw error;
-      return this.#drainPlan(command, shape);
+      if (!isDuplicateKeyError(error) || !isDriverErrorOf(error, plan)) throw error;
+      return this.#drain(plan);
     }
   }
 
@@ -1099,6 +1101,30 @@ export class MongoCollectionImpl<
     }
   }
 
+  /** An update document holds one value per operator and field, so a second operation with the same operator would replace the first. */
+  #rejectRepeatedFieldOps(method: 'upsert', ops: readonly FieldOperation[]): void {
+    const opsByStoredPath = new Map<string, FieldOperation[]>();
+    for (const op of ops) {
+      const storedPath = this.#storedPath(op.field);
+      opsByStoredPath.set(storedPath, [...(opsByStoredPath.get(storedPath) ?? []), op]);
+    }
+    for (const [first, ...others] of opsByStoredPath.values()) {
+      if (first === undefined || others.length === 0) continue;
+      const model = this.#modelName;
+      const { field } = first;
+      const operators = [first, ...others].map((op) => op.operator);
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
+        {
+          why: 'One MongoDB update takes one operation per field.',
+          fix: `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list. Otherwise send a second update, which is a separate write.`,
+          meta: { problem: 'repeated-field-operation', model, method, field, operators },
+        },
+      );
+    }
+  }
+
   #compile(): MongoQueryPlan<Record<string, unknown>> {
     const model = this.#modelWithVariantFields();
     if (!model) {
@@ -1129,10 +1155,12 @@ export class MongoCollectionImpl<
   }
 
   async #drainPlan(command: AnyMongoCommand, resultShape?: MongoResultShape): Promise<unknown[]> {
-    const plan = this.#wrapCommand(command, resultShape);
-    const result = this.#executor.query(plan);
+    return this.#drain(this.#wrapCommand(command, resultShape));
+  }
+
+  async #drain(plan: MongoQueryPlan): Promise<unknown[]> {
     const rows: unknown[] = [];
-    for await (const row of result) {
+    for await (const row of this.#executor.query(plan)) {
       rows.push(row);
     }
     return rows;

@@ -196,9 +196,8 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
 
     const allUsers = await orm.User.all();
     expect(allUsers).toHaveLength(1);
-    // $set always applies on insert, so `name` comes from update, rest from $setOnInsert
     expect(allUsers[0]).toMatchObject({
-      name: 'Updated Name',
+      name: 'New User',
       email: 'new@example.com',
       bio: 'New bio',
     });

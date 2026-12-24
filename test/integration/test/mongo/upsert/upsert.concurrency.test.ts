@@ -87,6 +87,39 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
     expect(outcomes).toHaveLength(ROUNDS * SIMULTANEOUS + refused);
   });
 
+  it.each(['onRow', 'activityEnded'] as const)(
+    'a duplicate key that %s throws reaches the caller, and the update is applied once',
+    async (hook) => {
+      const id = new ObjectId().toHexString();
+      await upsertDoc(ormOver(server.client, 'race').orm.Doc.where({ id }), id);
+      const audit = server.client.db('race').collection<{ _id: string }>('audit');
+      await audit.insertOne({ _id: id });
+      let statements = 0;
+      const failing = async () => {
+        await audit.insertOne({ _id: id });
+      };
+      const { orm } = ormOver(server.client, 'race', [
+        {
+          name: 'audit',
+          familyId: 'mongo',
+          activityStarted: async () => {
+            statements++;
+          },
+          [hook]: failing,
+        },
+      ]);
+      await expect(upsertDoc(orm.Doc.where({ id }), id)).rejects.toMatchObject({
+        code: 11000,
+        message: expect.stringContaining('race.audit'),
+      });
+      const stored = await server.client
+        .db('race')
+        .collection<{ _id: string }>('docs')
+        .findOne({ _id: id });
+      expect({ statements, int32: stored?.['int32'] }).toEqual({ statements: 1, int32: 1 });
+    },
+  );
+
   it('succeeds with a client that does not promote BSON values', async () => {
     const client = new MongoClient(server.uri, { promoteValues: false });
     try {

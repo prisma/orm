@@ -10,6 +10,7 @@ import {
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import { type MongoModelStorage, unsupportedStoredNameReason } from '@internal/mongo-contract';
+import { isUnusableAsKey } from '@internal/mongo-contract/reserved-names';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
 import {
@@ -361,9 +362,8 @@ export function refuseUnsupportedNames(
   definition: ContractDefinition,
   refusals: BuildRefusal[],
 ): void {
-  const unsupported = (name: string) => name === '__proto__';
   for (const model of definition.models) {
-    if (unsupported(model.modelName)) {
+    if (isUnusableAsKey(model.modelName)) {
       refusals.push({
         kind: 'nameUnsupported',
         key: { kind: 'model', model: model.modelName },
@@ -372,7 +372,7 @@ export function refuseUnsupportedNames(
       });
     }
     for (const field of model.fields) {
-      if (unsupported(field.fieldName)) {
+      if (isUnusableAsKey(field.fieldName)) {
         refusals.push({
           kind: 'nameUnsupported',
           key: modelFieldKey(model.modelName, field.fieldName),
@@ -382,7 +382,7 @@ export function refuseUnsupportedNames(
       }
     }
     for (const relation of model.relations ?? []) {
-      if (unsupported(relation.relationName)) {
+      if (isUnusableAsKey(relation.relationName)) {
         refusals.push({
           kind: 'nameUnsupported',
           key: { kind: 'relation', model: model.modelName, relation: relation.relationName },
@@ -391,7 +391,7 @@ export function refuseUnsupportedNames(
         });
       }
     }
-    if (model.collection !== undefined && unsupported(model.collection)) {
+    if (model.collection !== undefined && isUnusableAsKey(model.collection)) {
       refusals.push({
         kind: 'nameUnsupported',
         key: { kind: 'collectionSettings', model: model.modelName },
@@ -401,7 +401,7 @@ export function refuseUnsupportedNames(
     }
   }
   for (const valueObject of definition.valueObjects ?? []) {
-    if (unsupported(valueObject.name)) {
+    if (isUnusableAsKey(valueObject.name)) {
       refusals.push({
         kind: 'nameUnsupported',
         key: { kind: 'valueObject', valueObject: valueObject.name },
@@ -410,7 +410,7 @@ export function refuseUnsupportedNames(
       });
     }
     for (const field of valueObject.fields) {
-      if (unsupported(field.fieldName)) {
+      if (isUnusableAsKey(field.fieldName)) {
         refusals.push({
           kind: 'nameUnsupported',
           key: valueObjectFieldKey(valueObject.name, field.fieldName),
@@ -422,7 +422,7 @@ export function refuseUnsupportedNames(
   }
   for (const [enumName, handle] of Object.entries(definition.enums ?? {})) {
     for (const name of new Set([enumName, handle.enumName])) {
-      if (unsupported(name)) {
+      if (isUnusableAsKey(name)) {
         refusals.push({
           kind: 'nameUnsupported',
           key: { kind: 'enum', enumName },
@@ -433,7 +433,7 @@ export function refuseUnsupportedNames(
     }
   }
   for (const [rootName, modelName] of Object.entries(definition.roots ?? {})) {
-    if (unsupported(rootName)) {
+    if (isUnusableAsKey(rootName)) {
       refusals.push({
         kind: 'nameUnsupported',
         key: { kind: 'model', model: modelName },

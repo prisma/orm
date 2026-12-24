@@ -103,9 +103,15 @@ const storedDocuments: Record<string, Document> = {
   'no optional field': withoutOptional,
   'one item in each list': { ...stored, tags: ['a'], items: [{ label: null, marks: [] }] },
   'empty lists': { ...stored, tags: [], items: [] },
+  'nothing but the key': {},
 };
 
-const text = (value: unknown) => BSON.EJSON.stringify(value, { relaxed: false });
+/** A document with its BSON types. The order of its own fields is left out: `updateFirst` and `upsert` add absent fields in different orders. */
+const text = (document: Document) =>
+  BSON.EJSON.stringify(
+    Object.fromEntries(Object.entries(document).sort(([a], [b]) => (a < b ? -1 : 1))),
+    { relaxed: false },
+  );
 
 describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   let server: UpsertServer;
@@ -144,7 +150,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   ) {
     const { docs, orm, read } = setup(dbName);
     const id = uniqueId();
-    await docs.insertOne({ _id: id, key: id, ...document });
+    await docs.insertOne({ _id: id, key: id, ...document }, { bypassDocumentValidation: true });
     const failed = await write(orm, id).then(
       () => false,
       () => true,
@@ -294,7 +300,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     });
   });
 
-  it('adds the equality values of the filter, and create wins over them', async () => {
+  it('stores the equality values of the filter, and the value of create for a field that both give', async () => {
     const { orm, read } = setup('plain');
     const id = uniqueId();
     await orm.Doc.where({ id })
@@ -305,16 +311,40 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     );
   });
 
-  it('replaces the document a dot path of the filter starts with the one create gives', async () => {
+  it.each<[string, DocUpdate]>([
+    ['with fields', (u) => [u.int32.set(7)]],
+    ['that is empty', () => []],
+  ])('refuses a create whose _id differs from the filter, with an update %s', async (_, update) => {
     const { docs, orm } = setup('plain');
-    const id = uniqueId();
-    const place = { city: 'Lima', zip: '1' };
-    const upsert = (given: { place?: typeof place }, key: string) =>
-      orm.Doc.where({ key })
-        .where({ note: key })
-        .upsert({ create: { ...create, ...given, id: key, key }, update: { place: null } });
-    await upsert({ place }, id);
-    expect(await docs.findOne({ _id: id })).toMatchObject({ place });
+    const [filtered, given] = [uniqueId(), uniqueId()];
+    await expect(
+      orm.Doc.where({ id: filtered }).upsert({
+        create: { ...create, id: given, key: given },
+        update,
+      }),
+    ).rejects.toMatchObject({ code: 66 });
+    expect(await docs.find({ _id: { $in: [filtered, given] } }).toArray()).toEqual([]);
+  });
+
+  describe.each<[string, DocUpdate]>([
+    ['with fields', (u) => [u.int32.set(7), u.place.set({ city: 'Oslo', zip: '2' })]],
+    ['that is empty', () => []],
+  ])('inserting for a filter on a dot path, with an update %s', (_, update) => {
+    it.each<[string, Pick<DocCreate, 'place'>, Document]>([
+      [
+        'stores the document create gives',
+        { place: { city: 'Lima', zip: '1' } },
+        { city: 'Lima', zip: '1' },
+      ],
+      ['stores the member of the filter when create leaves the document out', {}, { city: 'Rome' }],
+    ])('%s', async (_name, given, place) => {
+      const { orm, read } = setup('plain');
+      const id = uniqueId();
+      await orm.Doc.where({ key: id })
+        .where(MongoFieldFilter.eq('place.city', 'Rome'))
+        .upsert({ create: { ...create, ...given, id, key: id }, update });
+      expect(await read(id)).toEqual(text({ ...inserted, place }));
+    });
   });
 
   it.each([['id'], ['key']] as const)(
@@ -366,6 +396,31 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       }),
     });
     expect(await upsertWith(removing)).toEqual({ failed: false, stored: text(nulls) });
+  });
+
+  it.each<[string, Document, DocUpdate]>([
+    ['inc of a double by a decimal', { decimal: new Double(1.1) }, (u) => [u.decimal.inc('2.20')]],
+    ['mul of a double by a decimal', { decimal: new Double(1.1) }, (u) => [u.decimal.mul('2.20')]],
+    [
+      'inc of an int64 by a double',
+      { double: long(9007199254740993n) },
+      (u) => [u.double.inc(0.5)],
+    ],
+    [
+      'mul of an int64 by a double',
+      { double: long(9007199254740993n) },
+      (u) => [u.double.mul(0.5)],
+    ],
+  ])('stores the digits updateFirst stores, on %s', async (_, document, update) => {
+    const expected = await resultOf('plain', document, (orm, id) =>
+      orm.Doc.where({ id }).updateFirst(update),
+    );
+    expect(expected.stored).not.toEqual(text(document));
+    expect(
+      await resultOf('plain', document, (orm, id) =>
+        orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+      ),
+    ).toEqual(expected);
   });
 
   it.each<[string, Document, DocUpdate]>([

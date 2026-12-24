@@ -199,12 +199,14 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the count. An update counts the documents that matched, whether or not they changed, so 0 means that no document matched; `db.execute(plan)` counts the same way.
 
-**What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command:
+**What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command that returns the inserted or updated document. Filter on `id` or on fields with a unique index: without one, two simultaneous upserts can both insert.
 
-- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`; `create` wins where both give a field. After a `.where(...)` on a dot path such as `address.city`, give the whole `address` in `create`, or the new document gets an address with only a city.
-- **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. Where the stored value is `null`, `updateFirst` fails on `inc`, `mul`, `push`, `addToSet`, `pull` and `pop`; an upsert starts the first four from 0 or an empty list, and leaves the field `null` for `pull` and `pop`.
+- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
+- **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. To find or create, pass `update: {}`, which changes nothing. On a stored `null`, where `updateFirst` fails, `inc`, `mul`, `push` and `addToSet` start from 0 or an empty list, and `pull` and `pop` leave the `null`. A `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED`; so does `pull` with a regular expression.
 
-Filter on `id` or on fields with a unique index. Without one, two simultaneous upserts can both insert. With one, the upsert that loses the race is sent once more and updates the document, so do not add your own retry; a duplicate-key error (code 11000) that reaches you usually comes from another unique field.
+With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry; a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
+
+**One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Combine them into one.
 
 **Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
 
