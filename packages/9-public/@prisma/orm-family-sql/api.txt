@@ -2906,8 +2906,8 @@
 ./family/control: type StoredEnumValue = number | string
 ./family/diff: function classifyDiffSubjectGranularity(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): DiffSubjectGranularity | undefined
 ./family/diff: function isViewIssue(issue: SchemaDiffIssue): boolean
-./family/diff: function reportedViewIssues<TNode extends DiffableNode>(issues: readonly SchemaDiffIssue<TNode>[]): readonly SchemaDiffIssue<TNode>[]
 ./family/diff: function verifySqlSchemaByDiff(input: VerifySqlSchemaByDiffInput): VerifyDatabaseSchemaResult
+./family/diff: function withoutUnreportedViewIssues<TNode extends DiffableNode>(issues: readonly SchemaDiffIssue<TNode>[]): readonly SchemaDiffIssue<TNode>[]
 ./family/diff: interface VerifySqlSchemaByDiffInput
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn | undefined
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property pslContext?: SqlPslBuildContext | undefined

@@ -5,10 +5,11 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import {
-  explainColumnTypeMismatch,
+  catalogTexts,
   type ReportedSqlType,
   type SqlColumnIRInput,
   type SqlColumnType,
+  shownTypeOf,
   sqlColumnTypesEqual,
 } from './sql-column-ir';
 import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
@@ -65,10 +66,17 @@ export class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode {
       };
     }
     const actual = viewColumn(other);
-    return explainColumnTypeMismatch(this, {
-      ...withStatedParamsOnly(this, actual),
-      typeText: actual.typeText,
-    });
+    const texts = catalogTexts(this, actual);
+    const declared = texts === undefined ? shownTypeOf(this) : `"${texts.expected}"`;
+    const reported = texts === undefined ? shownTypeOf(actual) : `"${texts.actual}"`;
+    const unclaimed =
+      texts === undefined && actual.storedType === undefined
+        ? ', which no data type in the configured stack declares'
+        : '';
+    return {
+      text: `The contract column is ${declared} and the database column is ${reported}${unclaimed}.`,
+      cause: 'differs',
+    };
   }
 
   children(): readonly DiffableNode[] {

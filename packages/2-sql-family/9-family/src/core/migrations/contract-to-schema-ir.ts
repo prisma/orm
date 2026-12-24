@@ -412,19 +412,17 @@ function convertTable(
   });
 }
 
-/** A view's column, with the type parameters its author states and no others: a view may return any precision or length the contract doesn't name. */
+/** A view's column, with the type parameters its author states and no others, also in its text: a view may return any precision or length the contract doesn't name. */
 function convertViewColumn(
   name: string,
   column: StorageColumn,
   types: TypeLookups,
 ): SqlViewColumnIRInput {
   const { storedTypeParams, ...type } = convertColumnType(column, types).type;
-  const statesParams = Object.keys(column.typeParams ?? {}).length > 0;
-  return {
-    name,
-    ...type,
-    ...ifDefined('storedTypeParams', statesParams ? storedTypeParams : undefined),
-  };
+  if (Object.keys(column.typeParams ?? {}).length === 0) {
+    return { name, ...type, typeText: renderSqlTypeName(type.storedType, {}) };
+  }
+  return { name, ...type, storedTypeParams };
 }
 
 /** The views one namespace of a contract declares, as `db verify` compares them with the database, keyed by name. */

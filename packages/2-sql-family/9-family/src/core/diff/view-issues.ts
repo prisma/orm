@@ -15,9 +15,9 @@ export function isViewIssue(issue: SchemaDiffIssue): boolean {
 }
 
 /**
- * The issues verification reports, out of all a diff finds. A view or a view's column that the contract doesn't declare is never reported, whatever the strictness. A view that is missing, or is no view in the database, is one issue: its columns are not listed again.
+ * All of `issues` but those about views that verification doesn't report; issues about anything else pass through. Left out are a view or a view's column that the contract doesn't declare, whatever the strictness, and the columns of a view that is itself missing or is no view in the database.
  */
-export function reportedViewIssues<TNode extends DiffableNode>(
+export function withoutUnreportedViewIssues<TNode extends DiffableNode>(
   issues: readonly SchemaDiffIssue<TNode>[],
 ): readonly SchemaDiffIssue<TNode>[] {
   const pathKey = (path: readonly string[]) => JSON.stringify(path);

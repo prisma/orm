@@ -10,6 +10,8 @@ import {
   SqlViewColumnIR,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { pgBit, pgChar } from '../data-types';
+import { dataTypeWithoutLength } from '../native-type-normalizer';
 import { prisma7FieldTypeOf } from '../prisma7-field-type';
 
 /**
@@ -25,7 +27,12 @@ export function withViewColumnTypeAdvice(
     const actual = viewColumnOf(issue.actual);
     const { explanation } = issue;
     if (expected === undefined || actual?.reportedType === undefined || !explanation) return issue;
-    const advice = typeAdvice(expected, actual, actual.reportedType, pslContext);
+    const advice = typeAdvice(
+      expected,
+      actual,
+      { reported: actual.reportedType, viewSchema: issue.path[1] ?? '' },
+      pslContext,
+    );
     return { ...issue, explanation: { ...explanation, text: `${explanation.text} ${advice}` } };
   });
 }
@@ -42,16 +49,18 @@ function viewColumnOf(node: SchemaDiffIssue['expected']): SqlViewColumnIR | unde
 function typeAdvice(
   expected: SqlViewColumnIR,
   actual: SqlViewColumnIR,
-  reported: ReportedSqlType,
+  { reported, viewSchema }: { readonly reported: ReportedSqlType; readonly viewSchema: string },
   pslContext: SqlPslBuildContext,
 ): string {
   const list = actual.many === true;
   const prisma8 = prisma8FieldType(reported, list, pslContext);
-  const prisma7 = prisma7FieldTypeOf(reported, list);
+  const prisma7 = prisma7FieldTypeOf(reported, list, viewSchema);
   const fieldType =
     prisma8 === prisma7
       ? prisma8
-      : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
+      : prisma7 === undefined
+        ? `${prisma8} in a Prisma 8 schema (a Prisma 7 schema can't use an enum of another schema than the view's)`
+        : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
   return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${castType(expected)}.`;
 }
 
@@ -61,9 +70,11 @@ function prisma8FieldType(
   pslContext: SqlPslBuildContext,
 ): string {
   const suffix = list ? '[]' : '';
+  const withoutLength = dataTypeWithoutLength(reported);
   if (reported.kind === 'enum') {
     return `pg.enum(...)${suffix} of the native_enum that maps to ${reported.text}`;
   }
+  if (withoutLength !== undefined) return `${withoutLength === pgChar ? 'Char' : 'Bit'}${suffix}`;
   const call = pslTypeOfReported(reported, pslContext);
   return call === undefined
     ? `Raw(${printSqlExpressionLiteral(reported.text)})${suffix}`
@@ -79,9 +90,20 @@ function typeCallText({ path, args }: PslTypeCall): string {
   return `${name}(${written.join(', ')})`;
 }
 
+/** The casts to `character` and `bit` when the author states no length. A cast to the bare name means a length of 1 and would cut the values. */
+const CASTS_WITHOUT_LENGTH: ReadonlyMap<string, string> = new Map([
+  [pgChar.id, 'bpchar'],
+  [pgBit.id, 'bit(<length>)'],
+]);
+
 /** The declared type as a cast in SQL writes it. */
 function castType(column: SqlViewColumnIR): string {
-  const { storedType, codecRef } = column;
+  const { storedType, storedTypeParams, codecRef } = column;
+  const withoutLength =
+    storedType !== undefined && storedTypeParams === undefined
+      ? CASTS_WITHOUT_LENGTH.get(storedType.id)
+      : undefined;
+  if (withoutLength !== undefined) return `${withoutLength}${column.many === true ? '[]' : ''}`;
   const named =
     storedType !== undefined && isSqlDataType(storedType) && storedType.sql.claimsKind !== undefined
       ? renderSqlTypeName(

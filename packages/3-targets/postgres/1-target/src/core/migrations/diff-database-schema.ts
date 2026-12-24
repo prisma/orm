@@ -1,7 +1,7 @@
 import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlSchemaDiffInput, SqlSchemaDiffResult } from '@internal/family-sql/control';
 import { sqlTypeLookupsOf } from '@internal/family-sql/control';
-import { isViewIssue, reportedViewIssues } from '@internal/family-sql/diff';
+import { isViewIssue, withoutUnreportedViewIssues } from '@internal/family-sql/diff';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
@@ -132,15 +132,6 @@ function namespacesToVerify(expected: PostgresDatabaseSchemaNode): PostgresDatab
   });
 }
 
-/** Whether an issue reports the absence of a schema that the contract only has views in. Each of those views is reported as missing, with its own control policy. */
-function isMissingViewsOnlySchema(issue: SchemaDiffIssue): boolean {
-  if (issueOutcome(issue) !== 'not-found' || issue.expected === undefined) return false;
-  const node = blindCast<SqlSchemaIRNode, 'every Postgres diff-tree node is a SqlSchemaIRNode'>(
-    issue.expected,
-  );
-  return PostgresNamespaceSchemaNode.is(node) && Object.keys(node.tables).length === 0;
-}
-
 /**
  * Resolves a verdict-diff issue's subject's declared control policy directly
  * from the contract, by delegating to the same node-typed resolver
@@ -195,7 +186,6 @@ export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResu
   );
   const owned = ownedSchemaNames(expected);
   const found = diffSchemas(expected, actual).filter((issue) => {
-    if (isMissingViewsOnlySchema(issue)) return false;
     if (undeclaredExtensionName(issue) !== undefined) return false;
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;
     if (issueOutcome(issue) !== 'not-expected') return true;
@@ -203,7 +193,7 @@ export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResu
     const namespaceSegment = issue.path[1];
     return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
-  const issues = withViewColumnTypeAdvice(reportedViewIssues(found), input.pslContext);
+  const issues = withViewColumnTypeAdvice(withoutUnreportedViewIssues(found), input.pslContext);
   const namespacePairs = Object.values(expected.namespaces)
     .filter((ns) => Object.keys(ns.tables).length > 0)
     .map((ns) => ({ actual: ownEntry(actual.namespaces, ns.schemaName) }));

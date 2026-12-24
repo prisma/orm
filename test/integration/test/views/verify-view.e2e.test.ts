@@ -24,6 +24,15 @@ const TABLES_SQL = `
   create table "order" (customer_id int4 not null, price numeric not null, state order_state not null);
 `;
 
+/** A view of the declared table alone, so that the database has no table that `db update` would drop. */
+const VIEW_OF_DECLARED_TABLE_SQL = `
+  create view customer_totals as
+    select id as customer_id, region, 1::int4 as orders, 1::numeric as spent,
+      1::numeric(10, 2) as average, 'open'::order_state as last_state,
+      null::jsonb as address, array['x'::text] as products
+    from customer;
+`;
+
 const viewSql = (kind: string, orders: string) => `
   create ${kind} customer_totals as
     select c.id as customer_id, c.region, ${orders} as orders, sum(o.price) as spent,
@@ -50,6 +59,16 @@ withTempDir(({ createTempDir }) => {
     return project;
   }
 
+  const signatures = (connectionString: string) =>
+    withClient(connectionString, async (client) => {
+      const { rows } = await client.query(
+        `select to_regclass('prisma.signatures') is not null as signed_table, to_regclass('public.customer') is not null as customer`,
+      );
+      if (!rows[0].signed_table) return { customer: rows[0].customer, signed: 0 };
+      const signed = await client.query("select 1 from prisma.signatures where space = 'app'");
+      return { customer: rows[0].customer, signed: signed.rows.length };
+    });
+
   describe.each(['view', 'materialized view'])('a contract that declares a %s', (kind) => {
     it(
       'is signed once the view returns the declared types',
@@ -66,6 +85,7 @@ withTempDir(({ createTempDir }) => {
           expect(stripAnsi(refused.stderr).replace(/\s+/g, ' ')).toContain(
             'The contract column is "int8" and the database column is "integer".',
           );
+          expect(await signatures(connectionString)).toEqual({ customer: true, signed: 0 });
           const verified = await runOnEngine(project, ['db', 'verify', '--schema-only', '--json']);
           expect(verified.exitCode).toBe(4);
           expect(verified.presented?.data).toMatchObject({
@@ -90,16 +110,6 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
-
-  const signatures = (connectionString: string) =>
-    withClient(connectionString, async (client) => {
-      const { rows } = await client.query(
-        `select to_regclass('prisma.signatures') is not null as signed_table, to_regclass('public.customer') is not null as customer`,
-      );
-      if (!rows[0].signed_table) return { customer: rows[0].customer, signed: 0 };
-      const signed = await client.query("select 1 from prisma.signatures where space = 'app'");
-      return { customer: rows[0].customer, signed: signed.rows.length };
-    });
 
   describe('a command that changes the database', () => {
     it(
@@ -131,11 +141,15 @@ withTempDir(({ createTempDir }) => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
             await client.query(TABLES_SQL);
-            await client.query(viewSql('view', 'count(*)::int4'));
+            await client.query('drop table "order"');
+            await client.query(VIEW_OF_DECLARED_TABLE_SQL);
           });
           const project = projectOn(connectionString);
           const run = await runOnEngine(project, ['db', command]);
           expect(run.exitCode, run.stderr).not.toBe(0);
+          expect(stripAnsi(run.stderr).replace(/\s+/g, ' ')).toContain(
+            'The contract column is "int8" and the database column is "integer".',
+          );
           expect(await signatures(connectionString)).toEqual({ customer: true, signed: 0 });
         });
       },

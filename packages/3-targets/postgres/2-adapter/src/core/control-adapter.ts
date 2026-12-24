@@ -122,7 +122,10 @@ import { withoutDefaultNulls } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
 import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
-import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
+import {
+  dataTypeWithoutLength,
+  introspectedTypeText,
+} from '@internal/target-postgres/native-type-normalizer';
 import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-policy-sql';
 import { PostgresSchemaNodeKind } from '@internal/target-postgres/schema-node-kinds';
 import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version-number';
@@ -1706,6 +1709,16 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     });
   }
 
+  /** As {@link resolveIntrospectedColumnType}, and without parameters for a type that has lost its length in an expression. */
+  private viewColumnType(
+    reported: ReportedSqlType,
+  ): Pick<SqlViewColumnIRInput, 'storedType' | 'storedTypeParams'> {
+    const withoutLength = dataTypeWithoutLength(reported);
+    return withoutLength === undefined
+      ? resolveIntrospectedColumnType(reported, this.declaredDataTypes)
+      : { storedType: withoutLength };
+  }
+
   /**
    * Reads the views of `schema` that the contract declares, and no others: Prisma never mentions a view nobody declared. Where another relation has the name of a declared view, the node says what it is. It reads `pg_catalog`, because `information_schema.columns` leaves out materialized views and everything the connection has no privilege on.
    */
@@ -1774,9 +1787,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           typeText,
           ...ifDefined('many', many),
           ...ifDefined('reportedType', reportedType),
-          ...(reportedType === undefined
-            ? {}
-            : resolveIntrospectedColumnType(reportedType, this.declaredDataTypes)),
+          ...(reportedType === undefined ? {} : this.viewColumnType(reportedType)),
         });
       }
       defineOwn(views, name, new SqlViewIR({ name, columns }));

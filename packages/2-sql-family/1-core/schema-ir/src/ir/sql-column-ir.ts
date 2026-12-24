@@ -240,8 +240,24 @@ export class SqlColumnIR extends SqlSchemaIRNode implements DiffableNode {
       'every diff-tree node the differ pairs is a SqlSchemaIRNode'
     >(actual);
     assertNode(node, 'SqlColumnIR', SqlColumnIR.is);
-    const typeMismatch = explainColumnTypeMismatch(this, node);
-    if (typeMismatch !== undefined) return typeMismatch;
+    const texts = catalogTexts(this, node);
+    if (texts !== undefined && texts.expected !== texts.actual) {
+      return differs(
+        `The column type is "${texts.expected}", but the database reports "${texts.actual}". A type named by its catalog text is compared with the text the database reports, exactly.`,
+      );
+    }
+    if (node.storedType === undefined && node.reportedType !== undefined) {
+      return differs(
+        node.typeText === ''
+          ? 'The database column has no declared type.'
+          : `The database column is ${shownTypeOf(node)}, which no data type in the configured stack declares.`,
+      );
+    }
+    if (!sqlColumnTypesEqual(this, node)) {
+      return differs(
+        `The contract column is ${shownTypeOf(this)} and the database column is ${shownTypeOf(node)}.`,
+      );
+    }
     if (this.nullable !== node.nullable) {
       return differs(
         `The contract column is ${nullability(this)} and the database column is ${nullability(node)}.`,
@@ -257,9 +273,6 @@ export type SqlColumnType = Pick<
   'storedType' | 'storedTypeParams' | 'many' | 'catalogText' | 'reportedType'
 >;
 
-/** The type of a column, with the text that names it in a message. */
-type ShownSqlColumnType = SqlColumnType & Pick<SqlColumnIR, 'typeText'>;
-
 /**
  * Whether two columns have the same type: both have a stored type, the two are one data type, their parameters are equal as canonical JSON, and both or neither are lists. A column no data type claims has no stored type and never has the same type as another. ADR 254.
  *
@@ -274,30 +287,6 @@ export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean
     a.storedType.id === b.storedType.id &&
     canonicalizeJson(a.storedTypeParams ?? {}) === canonicalizeJson(b.storedTypeParams ?? {}) &&
     Boolean(a.many) === Boolean(b.many)
-  );
-}
-
-/** Why the type of `actual` is not the type of `expected`, or `undefined` when they are the same. */
-export function explainColumnTypeMismatch(
-  expected: ShownSqlColumnType,
-  actual: ShownSqlColumnType,
-): NodeMismatchExplanation | undefined {
-  const texts = catalogTexts(expected, actual);
-  if (texts !== undefined && texts.expected !== texts.actual) {
-    return differs(
-      `The column type is "${texts.expected}", but the database reports "${texts.actual}". A type named by its catalog text is compared with the text the database reports, exactly.`,
-    );
-  }
-  if (actual.storedType === undefined && actual.reportedType !== undefined) {
-    return differs(
-      actual.typeText === ''
-        ? 'The database column has no declared type.'
-        : `The database column is ${shownTypeOf(actual)}, which no data type in the configured stack declares.`,
-    );
-  }
-  if (sqlColumnTypesEqual(expected, actual)) return undefined;
-  return differs(
-    `The contract column is ${shownTypeOf(expected)} and the database column is ${shownTypeOf(actual)}.`,
   );
 }
 
@@ -319,7 +308,7 @@ function comparedText(column: SqlColumnType, other: SqlColumnType): string | und
 }
 
 /** The two texts a pair of columns compares by, when either carries a catalog text. A side with no text to compare gives the empty text, which no catalog text equals. */
-function catalogTexts(
+export function catalogTexts(
   expected: SqlColumnType,
   actual: SqlColumnType,
 ): { readonly expected: string; readonly actual: string } | undefined {
@@ -331,7 +320,7 @@ function catalogTexts(
 }
 
 /** The column's type as the contract writes it, or as introspection gives it, with `[]` for a list, in double quotes unless the text has double quotes of its own, as `"char"` does. */
-function shownTypeOf(column: ShownSqlColumnType): string {
+export function shownTypeOf(column: Pick<SqlColumnIR, 'typeText' | 'many'>): string {
   const text = `${column.typeText}${column.many === true ? '[]' : ''}`;
   return text.includes('"') ? text : `"${text}"`;
 }

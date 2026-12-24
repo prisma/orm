@@ -3,6 +3,7 @@ import { type ResolvedSqlType, resolveReportedSqlType } from '@internal/sql-cont
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { postgresDataTypes } from './data-types';
+import { dataTypeWithoutLength } from './native-type-normalizer';
 import { type Prisma7ColumnType, prisma7PostgresTypes } from './prisma7-type-map';
 
 type Prisma7Scalar = keyof typeof prisma7PostgresTypes.scalars;
@@ -46,15 +47,24 @@ const NATIVE_TYPES = blindCast<
 const NATIVE_TYPE_ARGUMENTS = ['length', 'precision', 'scale'] as const;
 
 /**
- * The field type a Prisma 7 schema states a view's column with, whose type the database reports as `reported`: a scalar, with the `@db.*` attribute where the scalar alone names another type, or `Unsupported("...")` for a type Prisma 7 has no scalar for.
+ * The field type a Prisma 7 schema states a view's column with, whose type the database reports as `reported`: a scalar, with the `@db.*` attribute where the scalar alone names another type, or `Unsupported("...")` for a type Prisma 7 has no scalar for. `undefined` for an enum outside `viewSchema`, which the Prisma 7 reader refuses.
  */
-export function prisma7FieldTypeOf(reported: ReportedSqlType, list: boolean): string {
+export function prisma7FieldTypeOf(
+  reported: ReportedSqlType,
+  list: boolean,
+  viewSchema: string,
+): string | undefined {
   const suffix = list ? '[]' : '';
   if (reported.kind === 'enum') {
+    if (reported.schema !== viewSchema) return undefined;
     return `${list ? 'a list of ' : ''}the enum that maps to ${reported.text}`;
   }
   if (reported.text === 'citext') return `String${suffix} @db.Citext`;
-  const resolved = resolveReportedSqlType(reported, postgresDataTypes);
+  const withoutLength = dataTypeWithoutLength(reported);
+  const resolved =
+    withoutLength === undefined
+      ? resolveReportedSqlType(reported, postgresDataTypes)
+      : { dataType: withoutLength, typeParams: {} };
   const native = resolved && nativeTypeOf(resolved.dataType.id);
   if (resolved === undefined || native === undefined) {
     return `Unsupported(${JSON.stringify(`${reported.text}${suffix}`)})`;

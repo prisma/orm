@@ -396,12 +396,158 @@ describe('db verify of the views a contract declares', {
     });
   });
 
+  describe('a type that loses its length in an expression', () => {
+    const char = { dataType: 'pg/char', codecId: 'pg/char@1', nullable: false } as const;
+    const bit = { dataType: 'pg/bit', codecId: 'pg/bit@1', nullable: false } as const;
+    const list = { many: { elementNullable: true } } as const;
+    const length = (digits: number) => ({ typeParams: { length: digits } });
+
+    beforeEach(async () => {
+      await driver.query('create table code (c char(3), b bit(3))');
+      await driver.query(`create view totals as
+        select max(c) as max_c, coalesce(c, 'x') as coalesced, c::char(3) as cast_c,
+          array_agg(c) as list_c, b | b as either_b, array_agg(b | b) as list_b, b as plain_b
+        from code group by c, b`);
+    });
+
+    it('matches a field without a length, whatever length the view returns', async () => {
+      const declared = {
+        max_c: char,
+        coalesced: char,
+        cast_c: char,
+        list_c: { ...char, ...list },
+        either_b: bit,
+        list_b: { ...bit, ...list },
+        plain_b: bit,
+      };
+      expect(await verify(totalsOf(declared))).toEqual(clean);
+    });
+
+    it('matches a stated length only where the view returns that length', async () => {
+      const declared = {
+        cast_c: { ...char, ...length(3) },
+        plain_b: { ...bit, ...length(3) },
+        max_c: { ...char, ...length(3) },
+        coalesced: { ...char, ...length(1) },
+        list_c: { ...char, ...list, ...length(3) },
+        either_b: { ...bit, ...length(1) },
+      };
+      const { issues } = await verify(totalsOf(declared));
+      expect(issues.map(({ outcome, path }) => [outcome, path.split(':')[1]])).toEqual([
+        ['not-equal', 'max_c'],
+        ['not-equal', 'coalesced'],
+        ['not-equal', 'list_c'],
+        ['not-equal', 'either_b'],
+      ]);
+      expect(issues[0]?.explanation).toBe(
+        'The contract column is "character(3)" and the database column is "bpchar". Either give the field the type the view returns, Char in a Prisma 8 schema or String @db.Char in a Prisma 7 schema, which can change the values your code gets, or cast the column in the view\'s SQL: <expression>::character(3).',
+      );
+    });
+
+    it('is never cast to a length the author did not state, which would cut the values', async () => {
+      await driver.query(
+        "create view texts as select 'abc'::text as c, array['abc'::text] as list_c, 'abc'::text as b",
+      );
+      const { issues } = await verify(
+        contractOf({
+          public: {
+            tables: { order: orderTable },
+            views: {
+              texts: {
+                columns: { c: char, list_c: { ...char, ...list }, b: bit },
+                control: 'external',
+              },
+            },
+          },
+        }),
+      );
+      expect(issues.map(({ explanation }) => explanation)).toEqual(
+        [
+          ['character', 'text', 'String', 'bpchar'],
+          ['character[]', 'text[]', 'String[]', 'bpchar[]'],
+          ['bit', 'text', 'String', 'bit(<length>)'],
+        ].map(
+          ([contract, live, field, cast]) =>
+            `The contract column is "${contract}" and the database column is "${live}". Either give the field the type the view returns, ${field}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${cast}.`,
+        ),
+      );
+    });
+  });
+
+  it('compares a column of a domain by its name, as on a table', async () => {
+    await driver.query('create domain posint as int4 check (value > 0)');
+    await driver.query('create view totals as select 1::posint as value');
+    expect(await verify(totalsOf({ value: raw('posint') }))).toEqual(clean);
+    const { issues } = await verify(totalsOf({ value: int4 }));
+    expect(issues).toMatchObject([
+      {
+        outcome: 'not-equal',
+        explanation: expect.stringContaining(
+          'the database column is "posint", which no data type in the configured stack declares. Either give the field the type the view returns, Raw(sql`posint`) in a Prisma 8 schema or Unsupported("posint") in a Prisma 7 schema',
+        ),
+      },
+    ]);
+  });
+
+  it('compares an enum of the schema the view is in, and names no Prisma 7 type for one of another', async () => {
+    await driver.query('create schema reports');
+    await driver.query("create type reports.mood as enum ('happy', 'sad')");
+    await driver.query("create view reports.totals as select 'happy'::reports.mood as value");
+    await driver.query("create view totals as select 'happy'::reports.mood as value");
+    const mood = {
+      dataType: 'pg/enum',
+      codecId: 'pg/enum@1',
+      nullable: false,
+      typeParams: { typeName: 'reports.mood' },
+    } as const;
+    const view = (column: StorageViewColumnInput) =>
+      ({ totals: { columns: { value: column }, control: 'external' } }) as const;
+    const inBoth = (column: StorageViewColumnInput) =>
+      contractOf({
+        public: { tables: { order: orderTable }, views: view(column) },
+        reports: { views: view(column) },
+      });
+    expect(await verify(inBoth(mood))).toEqual(clean);
+    const { issues } = await verify(inBoth(text));
+    expect(issues).toMatchObject([
+      {
+        path: 'database/public/totals/column:value',
+        explanation: expect.stringContaining(
+          "of the native_enum that maps to reports.mood in a Prisma 8 schema (a Prisma 7 schema can't use an enum of another schema than the view's), which can change",
+        ),
+      },
+      {
+        path: 'database/reports/totals/column:value',
+        explanation: expect.stringContaining(
+          'or the enum that maps to reports.mood in a Prisma 7 schema',
+        ),
+      },
+    ]);
+  });
+
   it('compares a raw type by its text, and its parameters only when the author states them', async () => {
     await driver.query('create view totals as select 1::numeric(12,4) as value');
     expect(await verify(totalsOf({ value: raw('numeric') }))).toEqual(clean);
     expect(await verify(totalsOf({ value: raw('numeric(12,4)') }))).toEqual(clean);
     expect(await verify(totalsOf({ value: raw('numeric(10,2)') }))).toMatchObject({
-      issues: [{ outcome: 'not-equal', path: 'database/public/totals/column:value' }],
+      issues: [
+        {
+          outcome: 'not-equal',
+          path: 'database/public/totals/column:value',
+          explanation: expect.stringContaining(
+            'The contract column is "numeric(10,2)" and the database column is "numeric(12,4)".',
+          ),
+        },
+      ],
+    });
+    expect(await verify(totalsOf({ value: raw('text') }))).toMatchObject({
+      issues: [
+        {
+          explanation: expect.stringContaining(
+            'The contract column is "text" and the database column is "numeric(12,4)".',
+          ),
+        },
+      ],
     });
   });
 
