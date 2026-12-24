@@ -18,7 +18,7 @@ import {
 } from './errors';
 import { printMigrationMetadataDocument } from './formats/migration-metadata/versions';
 import { computeMigrationHash } from './hash';
-import { changesOnlyData, deriveProvidedInvariants } from './invariants';
+import { deriveProvidedInvariants, isDataOnlyMigration } from './invariants';
 import type { MigrationMetadata } from './metadata';
 import { MigrationOpSchema } from './op-schema';
 import type { MigrationOps } from './package';
@@ -304,7 +304,7 @@ export async function buildMigrationArtifacts(
   }
 
   const metadata = buildAttestedMetadata(parsed, ops, existing);
-  if (changesOnlyData(metadata, ops) && metadata.providedInvariants.length === 0) {
+  if (isDataOnlyMigration(metadata, ops) && metadata.providedInvariants.length === 0) {
     throw errorDataChangeWithoutInvariant(metadata.to);
   }
 

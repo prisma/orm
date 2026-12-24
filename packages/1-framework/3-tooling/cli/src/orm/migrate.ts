@@ -50,7 +50,7 @@ import {
   resolveContractRef,
   retryCommandFor,
 } from '../control-api/operations/ref-resolution';
-import { forgottenDataMigrations } from '../control-api/operations/skipped-data-migrations';
+import { skippedDataMigrations } from '../control-api/operations/skipped-data-migrations';
 import type { CreateControlClient, MigrateSuccess, MigrateTarget } from '../control-api/types';
 import { errorAdvanceRefArgConflict, errorContractValidationFailed } from '../utils/cli-errors';
 import {
@@ -587,16 +587,19 @@ export function createMigrateCommand(
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
           signaturesToRemove: plan.signaturesToRemove,
         });
-        const diagnostics = forgottenDataMigrations({
-          space: plan.aggregate.app,
+        const diagnostics = skippedDataMigrations(plan.aggregate.app, {
+          databaseHash: plan.databaseContract,
           targetHash: plan.targetHash,
+          refName: plan.targetRefName,
           recorded: plan.databaseInvariants,
-          route: plan.migrations.map((migration) => migration.migrationHash),
+          migrations: plan.migrations.filter(
+            ({ spaceId }) => spaceId === plan.aggregate.app.spaceId,
+          ),
         }).map((migration) =>
           skippedDataMigrationDiagnostic(migration, {
             refName: plan.targetRefName,
-            thenMigrate: true,
             invocation: cliInvocation(ctx, args.flags.db),
+            deploy: { kind: 'planned' },
           }),
         );
         return ok(
@@ -861,16 +864,22 @@ export function createMigrateCommand(
         }
 
         diagnostics.push(
-          ...forgottenDataMigrations({
-            space: aggregate.app,
+          ...skippedDataMigrations(aggregate.app, {
+            databaseHash: appSignature?.storageHash,
             targetHash,
+            refName: target.refName,
             recorded: appSignature?.invariants ?? [],
-            route: value.applied.map((migration) => migration.migrationHash),
+            migrations: value.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
           }).map((migration) =>
             skippedDataMigrationDiagnostic(migration, {
               refName: target.refName,
-              thenMigrate: true,
               invocation,
+              deploy: {
+                kind: 'applied',
+                graph: appGraph,
+                targetHash,
+                emittedHash: appContract.storage.storageHash,
+              },
             }),
           ),
         );

@@ -186,16 +186,28 @@ export function errorInvalidOperationEntry(index: number, reason: string): Migra
   );
 }
 
-/**
- * A migration that only changes data provides no invariant, so no route `db migrate` takes contains it (ADR 208).
- */
+/** A data-only migration that provides no invariant, which no route `db migrate` takes contains (ADR 208). */
 export function errorDataChangeWithoutInvariant(hash: string): MigrationToolsError {
+  const giveId =
+    "Give the operation whose class is `data`, usually a `dataTransform`, an `invariantId`: a name for this data change that no other migration provides, such as `invariantId: 'fill-values'`. If its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: 'fill-values' }`";
+  const addCommand = '{bin} migration ref invariant add <ref> <invariantId>';
+  const inExtension =
+    'In an extension, add the id to the `invariants` of the head ref it ships instead';
   return new MigrationToolsError(
     'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
     'No deploy could ever run this migration',
     {
       why: 'It starts and ends at the same contract, so `db migrate` runs it only when the ref it goes to requires an invariant the migration provides. It provides none, because its data operation has no `invariantId`.',
-      fix: "Give the data operation, usually a `dataTransform`, an `invariantId`: a name for this data change that no other migration provides, such as `invariantId: 'fill-values'`. Run this file again. Then run `{bin} migration ref invariant add <ref> <invariantId>` for each ref whose deploys must run it. If this database's `dataTransform` takes no `invariantId`, delete this migration and make the change in each database yourself.",
+      fix: `${giveId}. Run this file again. Then run \`${addCommand}\` for each ref whose deploys must run it. ${inExtension}.`,
+      nextActions: [
+        { kind: 'edit-file', label: giveId },
+        { kind: 'user-choice', label: 'Run this file again with `node`' },
+        {
+          kind: 'run-command',
+          label: `Make each ref whose deploys must run it require the id. ${inExtension}`,
+          command: addCommand,
+        },
+      ],
       meta: { storageHash: hash },
     },
   );

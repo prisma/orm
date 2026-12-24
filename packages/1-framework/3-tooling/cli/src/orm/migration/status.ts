@@ -59,8 +59,8 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import {
-  forgottenDataMigrations,
   type SkippedDataMigration,
+  skippedDataMigrations,
 } from '../../control-api/operations/skipped-data-migrations';
 import { CliStructuredError } from '../../utils/cli-errors';
 import {
@@ -666,7 +666,7 @@ export const migrationStatusCommand = defineOrmCommand({
       /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
       let extensionFailure: MigrationToolsError | undefined;
       let appDataRunsAgain = false;
-      let forgotten: readonly SkippedDataMigration[] = [];
+      let skipped: readonly SkippedDataMigration[] = [];
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -823,14 +823,17 @@ export const migrationStatusCommand = defineOrmCommand({
         totalPending += pending;
         if (isAppSpace) {
           appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
-          forgotten = forgottenDataMigrations({
-            space,
-            targetHash,
-            recorded: signature?.invariants ?? [],
-            route: migrations
-              .filter((migration) => migration.status === 'pending')
-              .map((migration) => migration.migrationHash),
-          });
+          if (!signatureDiverged && !hasNoPath) {
+            skipped = skippedDataMigrations(space, {
+              databaseHash: signature?.storageHash,
+              targetHash,
+              refName: activeRefName,
+              recorded: signature?.invariants ?? [],
+              migrations: [...graph.migrationByHash.values()].filter(
+                ({ migrationHash }) => annotations.get(migrationHash)?.status === 'pending',
+              ),
+            });
+          }
         }
 
         statusSpaces.push({
@@ -898,11 +901,11 @@ export const migrationStatusCommand = defineOrmCommand({
       }
 
       findings.push(
-        ...forgotten.map((migration) =>
+        ...skipped.map((migration) =>
           skippedDataMigrationDiagnostic(migration, {
             refName: activeRefName,
-            thenMigrate: true,
             invocation,
+            deploy: { kind: 'planned' },
           }),
         ),
       );

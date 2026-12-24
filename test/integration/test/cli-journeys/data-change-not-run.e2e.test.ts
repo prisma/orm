@@ -24,6 +24,7 @@ import {
   selfEmitMigration,
   setupJourney,
   sql,
+  swapContract,
   timeouts,
   useDevDatabase,
 } from '../utils/journey-test-helpers';
@@ -116,7 +117,7 @@ withTempDir(({ createTempDir }) => {
           expect(
             engineDiagnostics(run).map(({ code, severity }) => ({ code, severity })),
             step,
-          ).toEqual([{ code: 'MIGRATION.DATA_CHANGE_NOT_REQUIRED', severity: 'warn' }]);
+          ).toEqual([{ code: 'MIGRATION.DATA_CHANGE_NOT_RUN', severity: 'warn' }]);
           expect(run.stderr, step).toContain(
             'migration ref invariant add production values-filled',
           );
@@ -139,6 +140,68 @@ withTempDir(({ createTempDir }) => {
           engineDiagnostics(await runRef(ctx, ['set', 'production', dirName])),
           'ref set after',
         ).toEqual([]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('a data change the next deploy would leave behind', () => {
+    const db = useDevDatabase();
+
+    it(
+      'is named by the dry run of the deploy that leaves its contract, and the printed commands run it first',
+      async () => {
+        const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
+        expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
+        const init = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
+        const hash = parseJsonOutput<{ to: string }>(init).to;
+        expect((await runRef(ctx, ['set', 'production', hash])).exitCode, 'create the ref').toBe(0);
+        expect((await runMigrate(ctx, ['--to', 'production'])).exitCode, 'first deploy').toBe(0);
+        await sql(
+          db.connectionString,
+          `INSERT INTO "public"."user" (id, email) VALUES (1, 'old@example.com')`,
+        );
+        const created = await runMigrationNew(ctx, ['--from', hash, '--name', 'fill_values']);
+        expect(created.exitCode, `migration new: ${created.stderr}`).toBe(0);
+        const fill = latestMigrationDirName(ctx);
+        const dir = join(ctx.testDir, 'migrations', 'app', fill);
+        writeFileSync(
+          join(dir, 'migration.ts'),
+          dataMigration(hash, "invariantId: 'values-filled',"),
+        );
+        expect((await selfEmitMigration(ctx, ['--dir', dir])).exitCode, 'fill').toBe(0);
+
+        swapContract(ctx, 'contract-additive');
+        expect((await runContractEmit(ctx)).exitCode, 'emit the next contract').toBe(0);
+        const next = await planMigrationAndSelfEmit(ctx, [
+          '--name',
+          'next',
+          '--from',
+          hash,
+          '--json',
+        ]);
+        expect(next.exitCode, `plan: ${next.stderr}`).toBe(0);
+        const nextHash = parseJsonOutput<{ to: string }>(next).to;
+        expect((await runRef(ctx, ['set', 'production', nextHash])).exitCode, 'move').toBe(0);
+
+        const dryRun = await runMigrate(ctx, ['--dry-run', '--to', 'production']);
+        const [warning, ...others] = engineDiagnostics(dryRun);
+        expect(others).toEqual([]);
+        expect(warning?.summary).toContain(fill);
+        expect(warning?.why).toContain('the last one that can run the migration');
+
+        for (const command of printedCommands(warning)) {
+          const run = await runOnEngine(ctx, command.split(' ').slice(1));
+          expect(run.exitCode, `${command}: ${run.stderr}`).toBe(0);
+          expect(engineDiagnostics(run), command).toEqual([]);
+        }
+        const rows = await sql(db.connectionString, 'SELECT email FROM "public"."user"');
+        expect(rows.rows).toEqual([{ email: FILLED }]);
+        const signature = await sql(
+          db.connectionString,
+          `SELECT core_hash FROM "prisma"."signatures" WHERE space = 'app'`,
+        );
+        expect(signature.rows).toEqual([{ core_hash: nextHash }]);
       },
       timeouts.spinUpPpgDev,
     );

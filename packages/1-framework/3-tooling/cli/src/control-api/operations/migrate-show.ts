@@ -123,6 +123,8 @@ export interface MigrateShowPlanSuccess {
   readonly targetHash: string;
   /** The ref `--to` named, when it named one. */
   readonly targetRefName?: string;
+  /** The contract the database's signature names for the application space; undefined when it has none. */
+  readonly databaseContract?: string;
   /** The invariants the database's contract signature records for the application space. */
   readonly databaseInvariants: readonly string[];
   readonly summary: string;
@@ -493,6 +495,7 @@ export async function executeMigrateShowPlan<TFailure = never>(
     ...ifDefined('pathDecision', pathDecision),
     targetHash,
     ...ifDefined('targetRefName', namedRef?.name),
+    ...ifDefined('databaseContract', signatures.get(aggregate.app.spaceId)?.storageHash),
     databaseInvariants: signatures.get(aggregate.app.spaceId)?.invariants ?? [],
     summary,
     databaseSignatureHashBySpace,

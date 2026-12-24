@@ -46,7 +46,7 @@ import {
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
-import { dataMigrationNotRequired, type SkippedDataMigration } from './skipped-data-migrations';
+import { type SkippedDataMigration, skippedByRef } from './skipped-data-migrations';
 
 export interface RefSetResult {
   readonly ok: true;
@@ -58,7 +58,7 @@ export interface RefSetResult {
   readonly addedInvariants: readonly string[];
   /** The ref named as the contract, when it was one. */
   readonly fromRef?: string;
-  /** The migration named as the contract, when it changes only data and a deploy to the ref does not run it. */
+  /** The migration named as the contract, when it is data-only and a deploy to the ref does not run it. */
   readonly skippedDataMigration?: SkippedDataMigration;
 }
 
@@ -181,7 +181,7 @@ export async function executeRefSetCommand(
     const skippedDataMigration =
       namedMigration === undefined || name === HEAD_REF_NAME
         ? undefined
-        : dataMigrationNotRequired(loaded.value.aggregate.app, namedMigration, written.invariants);
+        : skippedByRef(loaded.value.aggregate.app, namedMigration, written.invariants);
     return ok({
       ok: true as const,
       ref: name,

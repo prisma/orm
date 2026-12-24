@@ -10,6 +10,7 @@ import type {
   IntegrityQueryOptions,
   IntegrityViolation,
 } from '../integrity-violation';
+import { isDataOnlyMigration } from '../invariants';
 import type { PackageLoadProblem } from '../io';
 import type { OnDiskMigrationPackage } from '../package';
 import type { RefLoadProblem } from '../refs';
@@ -86,9 +87,7 @@ export function computeIntegrityViolations(
 
     for (const pkg of space.packages) {
       const from = pkg.metadata.from ?? EMPTY_CONTRACT_HASH;
-      const isSelfEdge = from === pkg.metadata.to;
-      const hasDataOp = pkg.ops.some((op) => op.operationClass === 'data');
-      if (isSelfEdge && !hasDataOp) {
+      if (from === pkg.metadata.to && !isDataOnlyMigration(pkg.metadata, pkg.ops)) {
         violations.push({ kind: 'sameSourceAndTarget', spaceId, dirName: pkg.dirName, hash: from });
       }
     }

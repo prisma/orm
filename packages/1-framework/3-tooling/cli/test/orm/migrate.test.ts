@@ -257,38 +257,113 @@ describe('migrate', () => {
     });
   });
 
-  it('names a migration at the target that changes only data and that no ref requires, until one does', async () => {
-    const cwd = await buildProject();
-    const ops: MigrationPlanOperation[] = [
-      { id: 'data.fill', label: 'Fill', operationClass: 'data', invariantId: 'values-filled' },
-    ];
-    const base = {
-      from: C2,
-      to: C2,
-      providedInvariants: ['values-filled'],
-      createdAt: '2026-01-01T10:02:00.000Z',
-    };
-    await writeMigrationPackage(
-      join(cwd, 'migrations', 'app', '20260101_100002_fill'),
-      { ...base, migrationHash: computeMigrationHash(base, ops) },
-      ops,
-    );
-    const migrate = () =>
-      harness(ormConfig(cwd)).run(['db', 'migrate', '--no-advance-ref', '--json'], { cwd });
+  describe('with a data-only migration on disk', () => {
+    /** Adds a migration from `hash` to itself that provides `values-filled`. */
+    async function projectWithFill(hash: string): Promise<string> {
+      const cwd = await buildProject();
+      const ops: MigrationPlanOperation[] = [
+        { id: 'data.fill', label: 'Fill', operationClass: 'data', invariantId: 'values-filled' },
+      ];
+      const base = {
+        from: hash,
+        to: hash,
+        providedInvariants: ['values-filled'],
+        createdAt: '2026-01-01T10:02:00.000Z',
+      };
+      await writeMigrationPackage(
+        join(cwd, 'migrations', 'app', '20260101T1000_fill'),
+        { ...base, migrationHash: computeMigrationHash(base, ops) },
+        ops,
+      );
+      return cwd;
+    }
 
-    expect((await migrate()).envelope).toMatchObject({
-      exitCode: 0,
-      diagnostics: [
+    async function skippedIn(cwd: string, argv: readonly string[] = []) {
+      const run = await harness(ormConfig(cwd)).run(
+        ['db', 'migrate', '--no-advance-ref', ...argv, '--json'],
+        { cwd },
+      );
+      expect(run.exitCode, run.stdout).toBe(0);
+      return run.envelope?.diagnostics ?? [];
+    }
+
+    function databaseAt(storageHash: string, invariants: readonly string[] = []) {
+      mocks.readAllSignatures.mockResolvedValue(
+        new Map([['app', { storageHash, invariants, meta: {} }]]),
+      );
+    }
+
+    function applies(...applied: { from: string; to: string; migrationHash: string }[]) {
+      mocks.migrate.mockResolvedValue(
+        ok({
+          ...appliedSuccess(),
+          applied: applied.map((edge) => ({
+            spaceId: 'app',
+            dirName: 'applied',
+            operationsExecuted: 1,
+            ...edge,
+          })),
+        }),
+      );
+    }
+
+    it('names one at the target that it did not run, until a ref requires it', async () => {
+      const cwd = await projectWithFill(C2);
+      databaseAt(C2);
+      applies();
+
+      expect(await skippedIn(cwd)).toMatchObject([
         {
-          code: 'MIGRATION.DATA_CHANGE_NOT_REQUIRED',
+          code: 'MIGRATION.DATA_CHANGE_NOT_RUN',
           severity: 'warn',
-          summary: '`db migrate` does not run migration 20260101_100002_fill',
+          summary: 'This deploy did not run migration 20260101T1000_fill',
         },
-      ],
+      ]);
+
+      await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: ['values-filled'] });
+      expect(await skippedIn(cwd)).toEqual([]);
     });
 
-    await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: ['values-filled'] });
-    expect((await migrate()).envelope?.diagnostics).toEqual([]);
+    it('says nothing about one the database records', async () => {
+      const cwd = await projectWithFill(C2);
+      databaseAt(C2, ['values-filled']);
+      applies();
+
+      expect(await skippedIn(cwd)).toEqual([]);
+    });
+
+    it('says nothing about one it just ran', async () => {
+      const cwd = await projectWithFill(C2);
+      databaseAt(C2);
+      const metadata = JSON.parse(
+        await readFile(
+          join(cwd, 'migrations', 'app', '20260101T1000_fill', 'migration.json'),
+          'utf-8',
+        ),
+      );
+      applies({ from: C2, to: C2, migrationHash: metadata.migrationHash });
+
+      expect(await skippedIn(cwd)).toEqual([]);
+    });
+
+    it('says to write one again at the contract the database is at once it has left its own', async () => {
+      const cwd = await projectWithFill(C1);
+      await storeSnapshot(cwd, C2);
+      await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: [] });
+      databaseAt(C1);
+      applies({ from: C1, to: C2, migrationHash: 'second' });
+
+      const [warning, ...others] = await skippedIn(cwd, ['--to', 'production']);
+
+      expect(others).toEqual([]);
+      expect(warning?.why).toContain('The database has now left that contract');
+      expect(warning?.nextActions.map(({ kind }) => kind)).toEqual(['user-choice', 'user-choice']);
+      const label = warning?.nextActions[0]?.label;
+      expect(label).toContain(`migration new --from ${C2} --name values_filled\``);
+      expect(label).toMatch(
+        /Then run `[\w-]+ migration ref invariant add production values-filled` and `[\w-]+ db migrate --to production`$/,
+      );
+    });
   });
 
   it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {

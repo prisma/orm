@@ -12,9 +12,12 @@ import {
   seedMigrationPackage,
 } from './fixtures/offline-project';
 import {
+  CONNECTION,
   driverConfig,
   fakeDatabase,
+  HASH_BASE,
   HASH_HEAD,
+  HASH_UNKNOWN,
   harness,
   projectWithOneMigration,
 } from './fixtures/status-database';
@@ -22,10 +25,12 @@ import {
 afterEach(removeOfflineProjects);
 
 const FILL = '20260102T0000_fill_values';
-const SKIPPED_CODES = [
-  'MIGRATION.DATA_CHANGE_NOT_REQUIRED',
-  'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
-];
+const HASH_MIDDLE = `cafe${'4'.repeat(60)}`;
+const CODE = 'MIGRATION.DATA_CHANGE_NOT_RUN';
+const DELETE_IF_INTENDED = {
+  kind: 'user-choice',
+  label: 'If this is intended and no database has applied the migration, delete its directory',
+};
 
 const { invariantId: _, ...DATA_OP_WITHOUT_ID } = {
   ...dataOp('values-filled'),
@@ -57,18 +62,19 @@ async function run(
   project: OfflineProject,
   argv: readonly string[],
   recorded: readonly string[] | 'empty database' = [],
+  storageHash = HASH_HEAD,
 ) {
   const db = fakeDatabase({
     signatures:
       recorded === 'empty database'
         ? new Map()
-        : new Map([['app', { storageHash: HASH_HEAD, invariants: recorded }]]),
+        : new Map([['app', { storageHash, invariants: recorded }]]),
   });
   const result = await harness(driverConfig(project, db)).run([...argv, '--json'], {
     cwd: project.dir,
   });
   expect(result.exitCode, result.stdout).toBe(0);
-  return (result.envelope?.diagnostics ?? []).filter(({ code }) => SKIPPED_CODES.includes(code));
+  return (result.envelope?.diagnostics ?? []).filter(({ code }) => code === CODE);
 }
 
 function commandsOf(diagnostic: Diagnostic | undefined) {
@@ -81,16 +87,18 @@ describe('migration ref set with a migration that changes only data', () => {
 
     expect(await run(project, ['migration', 'ref', 'set', 'production', FILL])).toEqual([
       {
-        code: 'MIGRATION.DATA_CHANGE_NOT_REQUIRED',
+        code: CODE,
         severity: 'warn',
         summary: `\`db migrate --to production\` does not run migration ${FILL}`,
         why: `${RULE} Ref \`production\` does not require "values-filled".`,
         nextActions: [
           {
             kind: 'run-command',
-            label: 'Make ref `production` require it, so deploys to `production` run it',
+            label:
+              'If the databases `production` deploys to need this data change, make the ref require it',
             command: 'prisma-test migration ref invariant add production values-filled',
           },
+          DELETE_IF_INTENDED,
         ],
         meta: { dirName: FILL, invariants: ['values-filled'], ref: { name: 'production' } },
       },
@@ -115,7 +123,7 @@ describe('migration ref set with a migration that changes only data', () => {
     const [warning] = await run(project, ['migration', 'ref', 'set', 'production', FILL]);
 
     expect(warning).toMatchObject({
-      code: 'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
+      code: CODE,
       severity: 'warn',
       why: `${RULE} It provides none, because its data operation has no \`invariantId\`.`,
     });
@@ -152,7 +160,7 @@ describe.each([
 
     expect(others).toEqual([]);
     expect(warning).toMatchObject({
-      code: 'MIGRATION.DATA_CHANGE_NOT_REQUIRED',
+      code: CODE,
       severity: 'warn',
       summary: `\`db migrate --to production\` does not run migration ${FILL}`,
     });
@@ -169,6 +177,7 @@ describe.each([
 
     expect(warning?.why).toBe(`${RULE} No ref requires "values-filled".`);
     expect(commandsOf(warning)).toEqual([
+      `prisma-test migration ref set <ref> ${FILL}`,
       'prisma-test migration ref invariant add <ref> values-filled',
       'prisma-test db migrate --to <ref>',
     ]);
@@ -181,7 +190,61 @@ describe.each([
     expect(await run(project, [...argv, '--to', 'production'])).toEqual([]);
   });
 
-  it('says nothing about one another ref requires', async () => {
+  it('names, as information, one that only another ref requires', async () => {
+    const project = await projectWithDataMigration();
+    await ref(project, 'production', []);
+    await ref(project, 'staging', ['values-filled']);
+
+    const [finding] = await run(project, [...argv, '--to', 'production']);
+
+    expect(finding).toMatchObject({
+      code: CODE,
+      severity: 'info',
+      why: `${RULE} Ref \`staging\` requires "values-filled"; ref \`production\` does not.`,
+      meta: { requiredBy: ['staging'] },
+    });
+    expect(finding?.nextActions.at(-1)?.label).toBe(
+      'If only the databases `staging` deploys to need this data change, there is nothing to do',
+    );
+  });
+
+  it('names only the invariants the database lacks, and keeps a migration it has applied', async () => {
+    const project = await projectWithDataMigration([dataOp('a'), dataOp('b')]);
+    await ref(project, 'production', ['a']);
+
+    const [warning] = await run(project, [...argv, '--to', 'production'], ['a']);
+
+    expect(warning).toMatchObject({ severity: 'warn', meta: { invariants: ['b'] } });
+    expect(commandsOf(warning)?.[0]).toBe('prisma-test migration ref invariant add production b');
+    expect(warning?.nextActions.at(-1)?.label).toContain('Keep the migration');
+  });
+
+  it('prints commands that work in a project with no refs', async () => {
+    const project = await projectWithDataMigration();
+    const [warning] = await run(project, argv);
+
+    for (const command of commandsOf(warning) ?? []) {
+      if (command.includes('db migrate')) continue;
+      await run(project, command.replace('<ref>', 'staging').split(' ').slice(1));
+    }
+
+    expect(await run(project, argv)).toEqual([]);
+    expect(await run(project, [...argv, '--to', 'staging'])).toEqual([]);
+  });
+
+  it('repeats --db in the command that connects, and names every id', async () => {
+    const project = await projectWithDataMigration([dataOp('a'), dataOp('b')]);
+    await ref(project, 'production', []);
+
+    const [warning] = await run(project, [...argv, '--to', 'production', '--db', CONNECTION]);
+
+    expect(commandsOf(warning)).toEqual([
+      'prisma-test migration ref invariant add production a b',
+      'prisma-test db migrate --to production --db <url>',
+    ]);
+  });
+
+  it('says nothing without --to about one a ref requires', async () => {
     const project = await projectWithDataMigration();
     await ref(project, 'production', ['values-filled']);
 
@@ -211,5 +274,93 @@ describe.each([
     }
 
     expect(await run(project, argv, 'empty database')).toEqual([]);
+  });
+
+  describe('when the deploy leaves the contract of the migration', () => {
+    /** base → middle → head, with a data-only migration at each of the first two. */
+    async function projectMovingOn() {
+      const project = await createOfflineProject({ storageHash: HASH_HEAD });
+      const steps = [
+        ['20260101T0000_base', null, HASH_BASE],
+        ['20260102T0000_at_base', HASH_BASE, HASH_BASE],
+        ['20260103T0000_middle', HASH_BASE, HASH_MIDDLE],
+        ['20260104T0000_at_middle', HASH_MIDDLE, HASH_MIDDLE],
+        ['20260105T0000_head', HASH_MIDDLE, HASH_HEAD],
+      ] as const;
+      for (const [dirName, from, to] of steps) {
+        await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: to });
+        await seedMigrationPackage({
+          appMigrationsDir: project.appMigrationsDir,
+          dirName,
+          from,
+          to,
+          ...(from === to ? { ops: [dataOp(dirName.slice(14))] } : {}),
+        });
+      }
+      await ref(project, 'production', []);
+      return project;
+    }
+
+    it('names each migration it passes by, and says it is the last chance', async () => {
+      const project = await projectMovingOn();
+
+      const warnings = await run(project, [...argv, '--to', 'production'], [], HASH_BASE);
+
+      expect(warnings.map(({ meta }) => meta?.['invariants'])).toEqual([
+        ['at_base'],
+        ['at_middle'],
+      ]);
+      for (const { why } of warnings) {
+        expect(why).toContain('it is the last one that can run the migration');
+      }
+    });
+
+    it('says nothing once the printed command makes the ref require each', async () => {
+      const project = await projectMovingOn();
+      const toProduction = [...argv, '--to', 'production'];
+      for (const warning of await run(project, toProduction, [], HASH_BASE)) {
+        await run(project, (commandsOf(warning)?.[0] ?? '').split(' ').slice(1));
+      }
+
+      expect(await run(project, toProduction, [], HASH_BASE)).toEqual([]);
+    });
+
+    it('says nothing for a database with no signature, which holds no earlier rows', async () => {
+      const project = await projectMovingOn();
+
+      expect(await run(project, [...argv, '--to', 'production'], 'empty database')).toEqual([]);
+    });
+
+    it('says nothing about a contract the database has already left', async () => {
+      const project = await projectMovingOn();
+
+      expect(await run(project, [...argv, '--to', 'production'], [], HASH_HEAD)).toEqual([]);
+    });
+  });
+});
+
+describe('migration status that finds no route', () => {
+  it.each([
+    ['the signature is not in the graph', HASH_UNKNOWN, HASH_HEAD],
+    ['no migration leads to the target', HASH_HEAD, HASH_BASE],
+  ])('leaves a skipped migration out when %s', async (_name, databaseHash, target) => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    for (const [dirName, from, to] of [
+      ['20260101T0000_base', null, HASH_BASE],
+      ['20260102T0000_head', HASH_BASE, HASH_HEAD],
+      ['20260103T0000_fill', target, target],
+    ] as const) {
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName,
+        from,
+        to,
+        ...(from === to ? { ops: [dataOp('values-filled')] } : {}),
+      });
+    }
+
+    expect(await run(project, ['migration', 'status', '--to', target], [], databaseHash)).toEqual(
+      [],
+    );
   });
 });

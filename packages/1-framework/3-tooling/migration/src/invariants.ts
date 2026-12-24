@@ -56,11 +56,11 @@ export function deriveProvidedInvariants(ops: MigrationOps): readonly string[] {
 }
 
 /**
- * Whether a migration changes only data: it starts and ends at one contract and has a `data` operation. `db migrate` runs such a migration only when its target requires an invariant the migration provides, because the shortest route between a contract and itself is no migration at all.
+ * Whether a migration is a data-only migration: it starts and ends at one contract and has a `data` operation. `db migrate` runs one only when its target requires an invariant the migration provides, because the shortest route between a contract and itself is no migration at all.
  *
  * @see docs/architecture docs/adrs/ADR 208 - Invariant-aware migration routing.md
  */
-export function changesOnlyData(
+export function isDataOnlyMigration(
   migration: { readonly from: string | null; readonly to: string },
   ops: MigrationOps,
 ): boolean {

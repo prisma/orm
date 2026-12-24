@@ -97,8 +97,8 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
           : [
               skippedDataMigrationDiagnostic(skippedDataMigration, {
                 refName: ref,
-                thenMigrate: false,
                 invocation: cliInvocation(ctx, undefined),
+                deploy: { kind: 'ref-set' },
               }),
             ];
       return ok(

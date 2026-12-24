@@ -502,7 +502,30 @@ The concept: the same `Migration` class shape lets you author operations directl
 pnpm prisma migration new --name <snake_slug>
 ```
 
-When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration must have a data step: without one, `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again. With one, `db migrate` runs it only when the ref it goes to requires an invariant the migration provides; otherwise it reports the database as up to date, and warns with `MIGRATION.DATA_CHANGE_NOT_REQUIRED` while no ref requires it. `node migration.ts` refuses one whose data step has no `invariantId` (`MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`), because nothing could ever run it. On PostgreSQL and MongoDB, give its data transform a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped), add that id to the `invariants` of a new ref, one that declares no policies, that names the contract (`migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id), and apply it with `db migrate --to <ref>`. On SQLite (whose `dataTransform` takes no `invariantId`) and MySQL (which has no `dataTransform`), a `dataTransform` cannot carry a data change at a contract the database is already at: run that SQL against the database yourself.
+When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration changes only data, and `db migrate` runs it only when the ref it goes to requires an invariant it provides that the database does not record:
+
+- **No data step:** `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again.
+- **A data step without an `invariantId`:** `node migration.ts` refuses it with `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`, because nothing could ever run it.
+- **An `invariantId` the ref does not require:** `db migrate` succeeds without running it, and reports `MIGRATION.DATA_CHANGE_NOT_RUN`.
+
+To run it, give its data step a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped). Add that id to the `invariants` of a new ref, one that declares no policies, that names the contract: `migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id. Then apply it with `db migrate --to <ref>`.
+
+On SQLite, `dataTransform` takes no `invariantId`, so add it to the operation it returns: `{ ...dataTransform({ id: 'fill-values', … }), invariantId: 'fill-values' }`. MySQL and MariaDB have no `dataTransform`, so write the operation with `rawSql`:
+
+```ts
+rawSql({
+  id: 'fill-values',
+  label: 'Fill values',
+  operationClass: 'data',
+  invariantId: 'fill-values',
+  target: { id: 'mysql' },
+  precheck: [],
+  execute: [{ description: 'fill the plan', sql: "UPDATE `User` SET `plan` = 'free' WHERE `plan` IS NULL" }],
+  postcheck: [],
+})
+```
+
+A data-only migration on MySQL or MariaDB is the one case where `rawSql` carries a change to rows. Write the SQL so that running it twice changes nothing more.
 
 On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
@@ -515,7 +538,7 @@ On Postgres the operations are **methods on the `Migration` base class**, each t
 - Enums: `createNativeEnumType`, `addNativeEnumValue`, `dropNativeEnumType`.
 - Row-level security: `enableRowLevelSecurity`, `disableRowLevelSecurity`, `createRlsPolicy`, `renameRlsPolicy`, `dropRlsPolicy`.
 - Dependencies: `createSchema`, `createExtension`, `dropExtension`, `setExtensionSchema`, `installExtension`.
-- Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Never use `rawSql` for inserts, updates or deletes; see *Data changes go in a data transform*. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
+- Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Never use `rawSql` for inserts, updates or deletes, except in a data-only migration on MySQL or MariaDB, as above; see *Data changes go in a data transform*. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
 - Data transforms: `this.dataTransform(this.endContract, name, { check, run })`, using the migration's hydrated `this.endContract` view.
 
 **Mongo** factories (from `@prisma/orm-mongo/target/migration`):
