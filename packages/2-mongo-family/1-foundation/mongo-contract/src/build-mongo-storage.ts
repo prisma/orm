@@ -7,11 +7,13 @@ import type { MongoValueSetInput } from './ir/mongo-value-set';
 import { normalizeMongoStorage } from './normal-form';
 
 /**
- * Builds a Mongo contract's storage: the namespace `namespaceId` holding the collections, value sets and value objects, and the storage hash that `db sign` and `db verify` compare. Every Mongo contract source calls this, so they hash storage the same way. Give each collection its `documentShapes`: a contract without them is read as one that 8.0.1 wrote, in which the filter of an index cannot hold a BSON value.
+ * Builds a Mongo contract's storage: the namespace `namespaceId` holding the collections, value sets and value objects, and the storage hash that `db sign` and `db verify` compare. Every Mongo contract source calls this, so they hash storage the same way. Each collection needs its `documentShapes`, because a contract without them reads as one that 8.0.1 wrote, in which the filter of an index cannot hold a BSON value.
  */
 export function buildMongoStorage(input: {
   readonly namespaceId: string;
-  readonly collections: Readonly<Record<string, MongoCollectionInput>>;
+  readonly collections: Readonly<
+    Record<string, MongoCollectionInput & Required<Pick<MongoCollectionInput, 'documentShapes'>>>
+  >;
   readonly valueSets: Readonly<Record<string, MongoValueSetInput>>;
   readonly valueObjects?: Readonly<Record<string, MongoValueObjectInput>>;
 }): MongoStorage {

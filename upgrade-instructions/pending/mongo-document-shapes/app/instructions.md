@@ -37,7 +37,9 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 
 The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the migration has no operations, and the command says so.
 
-Operations in the plan come from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents. Check what the documents hold before you apply it or answer a question.
+Operations in the plan come from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents of a collection that is `managed`. Check what the documents hold before you apply it or answer a question.
+
+In a collection that is not `managed`, the plan never changes documents, and it does not say that they differ. If a stored name or a type changed there, look at some of its documents, as described under "Before you sign".
 
 A field that a Prisma 6 schema marks `@ignore` is now in the contract too, and the plan leaves its values alone, also when `@ignore` was added after the last migration.
 
@@ -53,7 +55,9 @@ Merge the upgrade into the branch, delete the branch's own migration folder, the
 
 ### Going back
 
-Restore the project's files and run `prisma db sign` with the earlier release, on each database that has the new contract. If it stops with `MIGRATION.CHANGE_POLICY_FORBIDS`, that database allows only migrations. The person responsible for the database can then run `prisma db sign --force`. It still checks that the database matches the contract, and it keeps the policy. Use `--force` only for going back, not for the upgrade.
+Look at the operations of the upgrade's migration first. Restoring files and signing do not change documents back. If the upgrade renamed a field or changed values, the earlier version of the application does not find them, so tell the user which changes have to be reversed in the documents, and let them decide.
+
+Then restore the project's files and run `prisma db sign` with the earlier release, on each database that has the new contract. If it stops with `MIGRATION.CHANGE_POLICY_FORBIDS`, that database allows only migrations. The person responsible for the database can then run `prisma db sign --force`. It still checks that the database matches the contract, and it keeps the policy. Use `--force` only for going back, not for the upgrade.
 
 ## `mongo-document-id-refused`
 

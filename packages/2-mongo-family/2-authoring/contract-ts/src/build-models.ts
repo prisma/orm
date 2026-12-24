@@ -165,6 +165,11 @@ export function buildUnmappedFields(
       }
       return false;
     });
+    if (fields.some(({ storedName, many }) => storedName === DOCUMENT_ID && many)) {
+      throw new InvariantError(
+        `Model "${modelName}" has an unmapped "_id" that is a list, which MongoDB does not allow`,
+      );
+    }
     for (const { storedName } of fields) {
       const reason = unsupportedStoredNameReason(storedName);
       if (reason === undefined) continue;

@@ -160,7 +160,7 @@ function isSameField(a: MongoDocumentField, b: MongoDocumentField): boolean {
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * The stored names under which `stored` and `declared` differ: one of them lacks the field, or it has another type, nullability or list setting. `unmapped` are the names that `stored` holds beside `declared`, of any type.
+ * The stored names under which `stored` and `declared` differ: one of them lacks the field, or it has another type, nullability or list setting. An embedded model has no variants, so one that `stored` gives variants differs. `unmapped` are the names that `stored` holds beside `declared`, of any type.
  */
 function* differingFields(
   declared: MongoDocumentFields,
@@ -174,7 +174,11 @@ function* differingFields(
       yield name;
     } else if (field.type.kind !== 'document' || held.type.kind !== 'document') {
       if (!isSameField(field, held)) yield name;
-    } else if (isSameStoredField({ ...field, type: held.type }, held)) {
+    } else if (
+      held.type.discriminator === undefined &&
+      held.type.variants === undefined &&
+      isSameStoredField({ ...field, type: held.type }, held)
+    ) {
       for (const nested of differingFields(field.type.fields, held.type.fields)) {
         yield `${name}.${nested}`;
       }

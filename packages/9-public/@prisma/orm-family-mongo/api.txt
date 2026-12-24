@@ -831,7 +831,7 @@
 ./contract: function applyPolymorphicScopeToMongoIndex(index: MongoIndex, scope: PolymorphicIndexScope): ApplyScopeResult
 ./contract: function buildMongoContractView<TContract extends MongoContract>(contract: TContract): MongoContractView<TContract>
 ./contract: function buildMongoNamespace(input: MongoNamespaceCollectionsInput): MongoNamespace
-./contract: function buildMongoStorage(input: { readonly namespaceId: string; readonly collections: Readonly<Record<string, MongoCollectionInput>>; readonly valueSets: Readonly<Record<string, MongoValueSetInput>>; readonly valueObjects?: Readonly<Record<string, MongoValueObjectInput>>; }): MongoStorage
+./contract: function buildMongoStorage(input: { readonly namespaceId: string; readonly collections: Readonly<Record<string, MongoCollectionInput & Required<Pick<MongoCollectionInput, 'documentShapes'>>>>; readonly valueSets: Readonly<Record<string, MongoValueSetInput>>; readonly valueObjects?: Readonly<Record<string, MongoValueObjectInput>>; }): MongoStorage
 ./contract: function canonicalize(obj: unknown): string
 ./contract: function collectionControlPoliciesOf(contract: { readonly storage: { readonly namespaces: Readonly<Record<string, { readonly entries: { readonly collection?: Readonly<Record<string, { readonly control?: ControlPolicy; }>>; }; }>>; }; readonly defaultControlPolicy?: ControlPolicy | undefined; }): CollectionControlPolicies
 ./contract: function collectionControlPolicyOf(collection: string, policies: CollectionControlPolicies): ControlPolicy
