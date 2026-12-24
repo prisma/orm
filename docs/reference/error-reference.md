@@ -2715,14 +2715,16 @@ Follow these steps for the collection the error names, if it holds documents you
 
 #### Checking that a MongoDB copy has ended
 
-MongoDB can keep running an aggregate that ends in `$out` or `$merge` after the connection that sent it drops, so a count taken while it runs shows a copy that has not finished yet. This is how to check, for a copy into `items`:
+MongoDB can keep running an aggregate that ends in `$out` or `$merge` after the connection that sent it drops, so a count taken while it runs shows a copy that has not finished yet. This query, run in `mongosh`, lists the copy while it runs:
+
+```js
+db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ op: "none", lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [db.getName()]] }, op: { $nin: ["query", "getmore"] }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }] }] } }])
+```
+
+This is how to use it, for a copy into `items`:
 
 1. Stop the application's writes.
-2. In `mongosh`, connected to the database the copy runs on, on the primary of its replica set, run this query. If the copy writes into another database, add that database's name after `db.getName()`, as in `[db.getName(), "archive"]`.
-
-   ```js
-   db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ op: "none", lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [db.getName()]] }, op: { $nin: ["query", "getmore"] }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }] }] } }])
-   ```
+2. In `mongosh`, connected to the database the copy runs on, on the primary of its replica set, run the query. If the copy writes into another database, add that database's name after `db.getName()`, as in `[db.getName(), "archive"]`.
 
 3. When it lists nothing, run it again after a few seconds. Go on only if it still lists nothing.
 4. Compare `items` with the collections the copy reads. An empty answer shows that the copy has ended, not that it is complete: it may have failed. **Never empty or drop a collection the copy reads because the query lists nothing.** Do that only when the comparison shows that `items` holds every document it should.
