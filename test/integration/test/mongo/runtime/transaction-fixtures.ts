@@ -34,6 +34,7 @@ export const dbName = 'runtime_transaction';
 /** MongoDB 9 refuses the settings `mongodb-memory-server` uses by default. */
 export function startReplicaSet(): Promise<MongoMemoryReplSet> {
   return MongoMemoryReplSet.create({
+    instanceOpts: [{ args: ['--setParameter', 'enableTestCommands=1'] }],
     replSet: {
       count: 1,
       storageEngine: 'wiredTiger',

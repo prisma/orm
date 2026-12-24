@@ -49,7 +49,7 @@ An application must not find out about these one at a time. The purpose of a tra
 
 A function that takes part in its caller's transaction takes `tx` as a parameter, and the outermost caller opens the transaction. A function that calls `runtime.transaction()` inside another transaction opens a second, independent one. Its writes stay when the first is rolled back.
 
-A statement sent on the runtime inside `fn`, and not on `tx`, is not part of the transaction. When it writes to a document that the transaction has changed, it waits until the server ends the transaction at its time limit, 60 seconds by default. Finding this mistake would need ambient context, which [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) does not use.
+A statement sent on the runtime inside `fn`, and not on `tx`, is not part of the transaction. When it writes to a document that the transaction has changed, it waits until the server ends the transaction at its time limit, 60 seconds by default. It is then stored on its own, and a loop that runs the transaction again stores it once more on each attempt. Finding this mistake would need ambient context, which [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) does not use.
 
 ### 2. The first failed statement ends the transaction
 
@@ -77,6 +77,7 @@ The application decides instead, and MongoDB says when a second run can help: it
 function canRunAgain(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
     if (error.hasErrorLabel('TransientTransactionError')) return true;
   }
   return canRunAgain(error.cause);
@@ -102,7 +103,7 @@ The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An
 
 | `cause` of `RUNTIME.TRANSACTION_COMMIT_FAILED` | Stored? | When |
 | --- | --- | --- |
-| `DRIVER.TRANSACTION_ROLLED_BACK` | Nothing | A statement had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone |
+| `DRIVER.TRANSACTION_ROLLED_BACK` | Nothing | A statement had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, and not the label `UnknownTransactionCommitResult` |
 | Any other error | Unknown | Usually the connection failed. Also when the replica set does not confirm the write in time, or cannot meet the write concern. MongoDB gives the last of these no label, although the transaction may be stored |
 
 For an unknown result, the message says to read the data before running the transaction again, and `canRunAgain` answers no.
@@ -131,7 +132,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors |
+| Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED` |
 | Runtime | `transaction(fn)`. It owns the transaction activity, the refusal of work after the end, and the two `RUNTIME.*` errors |
 
 `rollback()` never rejects, and does nothing after a commit attempt or an abort. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.

@@ -7,6 +7,7 @@ import {
   isStandaloneRefusal,
   isTransactionGone,
   statementFailedError,
+  transactionClosedError,
   transactionUnsupportedError,
 } from './transaction-errors';
 
@@ -15,6 +16,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   readonly #openCursors = new Set<AbstractCursor<Document>>();
   #lastTurn: Promise<unknown> = Promise.resolve();
   #firstFailure: { readonly error: unknown } | undefined;
+  #closed = false;
 
   private constructor(db: Db, session: ClientSession) {
     super(db);
@@ -34,7 +36,8 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
 
   commit(): Promise<void> {
     return this.#inTurn(async () => {
-      if (this.#firstFailure !== undefined) throw statementFailedError(this.#firstFailure.error);
+      this.#assertUsable();
+      this.#closed = true;
       try {
         await this.#closeCursors();
         await this.#session.commitTransaction();
@@ -47,7 +50,10 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   }
 
   rollback(): Promise<void> {
-    return this.#inTurn(() => this.#end());
+    return this.#inTurn(() => {
+      this.#closed = true;
+      return this.#end();
+    });
   }
 
   protected override async send<T>(
@@ -88,7 +94,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
 
   #request<T>(request: () => Promise<T>): Promise<T> {
     return this.#inTurn(async () => {
-      if (this.#firstFailure !== undefined) throw statementFailedError(this.#firstFailure.error);
+      this.#assertUsable();
       try {
         return await request();
       } catch (cause) {
@@ -99,6 +105,11 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
         throw error;
       }
     });
+  }
+
+  #assertUsable(): void {
+    if (this.#firstFailure !== undefined) throw statementFailedError(this.#firstFailure.error);
+    if (this.#closed) throw transactionClosedError();
   }
 
   /** Finds a value that isn't BSON before anything is sent. The same error raised later could come from a reply, or from the second batch of an insert. */

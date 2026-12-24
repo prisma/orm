@@ -136,6 +136,7 @@ MongoDB marks those errors with the label `TransientTransactionError`. We pass i
 function canRunAgain(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
     if (error.hasErrorLabel('TransientTransactionError')) return true;
   }
   return canRunAgain(error.cause);
@@ -161,7 +162,7 @@ Section 3 is what makes this correct: a duplicate key that the callback caught i
 
 **When the commit fails,** the application must know whether anything was stored:
 
-- **Nothing was stored** if, and only if, the `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`. The driver gives it in two cases only: a statement had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, for example at its time limit. Its own `cause` is that error.
+- **Nothing was stored** if, and only if, the `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`. The driver gives it in two cases only: a statement had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, for example at its time limit, and not the label `UnknownTransactionCommitResult`. Its own `cause` is that error.
 - **Unknown** with any other `cause`, whatever its label. Usually the connection failed, and the driver has then already sent the commit a second time, which MongoDB makes safe. It also happens when the replica set does not confirm the write in time, or cannot meet the write concern. MongoDB gives that last error no label, although the transaction may be stored. The message says that the transaction may have been stored, and to read the data before running it again. `canRunAgain` answers no.
 
 Both reject with `RUNTIME.TRANSACTION_COMMIT_FAILED`, as on PostgreSQL, and the code of the `cause` tells them apart.

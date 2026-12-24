@@ -23,20 +23,27 @@ export function isStandaloneRefusal(error: unknown): boolean {
   return 'originalError' in error && isStandaloneRefusal(error.originalError);
 }
 
-/** MongoDB says with this label that the transaction is gone and nothing in it was stored. */
-export function isTransactionGone(error: unknown): boolean {
+function hasLabel(error: unknown, label: string): boolean {
   return (
     error instanceof Error &&
     'hasErrorLabel' in error &&
     typeof error.hasErrorLabel === 'function' &&
-    error.hasErrorLabel('TransientTransactionError') === true
+    error.hasErrorLabel(label) === true
+  );
+}
+
+/** Whether MongoDB says that the transaction is gone and nothing in it was stored. An error that also says the result is unknown doesn't count. */
+export function isTransactionGone(error: unknown): boolean {
+  return (
+    hasLabel(error, 'TransientTransactionError') &&
+    !hasLabel(error, 'UnknownTransactionCommitResult')
   );
 }
 
 export function transactionUnsupportedError(cause: unknown): StructuredError {
   const code = 'DRIVER.TRANSACTION_UNSUPPORTED';
   const docsUrl = docsUrlFor(code);
-  const fix = `Run MongoDB as a replica set. One member is enough for development, and the data in the server stays: start mongod with --replSet rs0, then run this once in mongosh: rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }). The steps for Docker and for mongod are at ${docsUrl}`;
+  const fix = `Run MongoDB as a replica set. One member is enough for development, and the data in the server stays. For a server without a password, start mongod with --replSet rs0, then run this once in mongosh: rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }). The steps for Docker, for mongod and for a server with a password are at ${docsUrl}`;
   return structuredError(
     code,
     `MongoDB transactions need a replica set or a sharded cluster, and this server is standalone. Nothing was stored. ${fix}`,
@@ -54,10 +61,22 @@ export function statementFailedError(cause: unknown): StructuredError {
   );
 }
 
+export function transactionClosedError(): StructuredError {
+  return structuredError(
+    'RUNTIME.TRANSACTION_CLOSED',
+    'Cannot use a MongoDB transaction after its commit() or rollback().',
+    {
+      fix: 'Send every statement, and read every row stream to its end, before the transaction ends.',
+    },
+  );
+}
+
 export function endedByServerError(cause: unknown): StructuredError {
+  const fix =
+    'Check first that every statement in the transaction callback is sent on the transaction. One that is not can wait for the transaction until the limit, and is then stored on its own. If the transaction needs more time than the server allows, make it shorter. Otherwise run the whole transaction again.';
   return structuredError(
     'DRIVER.TRANSACTION_ROLLED_BACK',
-    'MongoDB ended the transaction before it was committed, for example because it ran longer than the server allows. Nothing the transaction wrote was stored.',
-    { fix: 'Run the whole transaction again.', cause },
+    `MongoDB ended the transaction before it was committed, for example because it ran longer than the server allows. Nothing the transaction wrote was stored. ${fix}`,
+    { fix, cause },
   );
 }

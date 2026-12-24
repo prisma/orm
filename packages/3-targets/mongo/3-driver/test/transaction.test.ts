@@ -17,6 +17,7 @@ import mongoRuntimeDriver from '../src/exports/runtime';
 import {
   collect,
   dbName,
+  loseConnectionOn,
   type ObservedDriver,
   observedDriver,
   run,
@@ -109,8 +110,10 @@ describe('requests in one transaction', () => {
     await rows.next();
 
     await transaction[end]();
-    await rows.return?.();
 
+    await expect(collect({ [Symbol.asyncIterator]: () => rows })).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_CLOSED',
+    });
     expect(observed.sent).toEqual([
       'aggregate',
       'killCursors',
@@ -280,7 +283,9 @@ describe('ending a transaction', () => {
     await run(transaction, insert(1));
     await transaction.commit();
 
-    await expect(run(transaction, insert(2))).rejects.toThrow();
+    const closed = { code: 'RUNTIME.TRANSACTION_CLOSED' };
+    await expect(run(transaction, insert(2))).rejects.toMatchObject(closed);
+    await expect(transaction.commit()).rejects.toMatchObject(closed);
     expect(await items.countDocuments()).toBe(1);
   });
 
@@ -304,6 +309,55 @@ describe('ending a transaction', () => {
       cause: { codeName: 'NoSuchTransaction' },
     });
     expect(await items.findOne({ k: 0 })).toMatchObject({ n: 10 });
+  });
+});
+
+describe('a lost connection', () => {
+  let failing: ObservedDriver;
+
+  beforeEach(async () => {
+    failing = await observedDriver(replSet.getUri());
+  });
+
+  afterEach(async () => {
+    expect(failing.openSessions()).toEqual([]);
+    await failing.close();
+    await observed.client.db('admin').command({ killAllSessions: [] });
+  });
+
+  it('leaves the result of a commit unknown when both attempts lose it', async () => {
+    const transaction = await failing.driver.beginTransaction();
+    await run(transaction, insert(1));
+    await loseConnectionOn(observed.client, 'commitTransaction', 2);
+
+    await expect(transaction.commit()).rejects.toMatchObject({ name: 'MongoNetworkError' });
+    expect(failing.sent).toEqual(['insert', 'commitTransaction', 'commitTransaction']);
+  });
+
+  it('commits once when only the first attempt loses it', async () => {
+    const transaction = await failing.driver.beginTransaction();
+    await run(transaction, insert(1));
+    await loseConnectionOn(observed.client, 'commitTransaction', 1);
+
+    await transaction.commit();
+
+    expect(await items.countDocuments()).toBe(1);
+  });
+
+  it('ends the transaction when a statement loses it', async () => {
+    const transaction = await failing.driver.beginTransaction();
+    await run(transaction, insert(1));
+    await loseConnectionOn(observed.client, 'insert', 1);
+
+    const failure = await run(transaction, insert(2)).catch((error: unknown) => error);
+    failing.sent.length = 0;
+
+    expect(failure).toMatchObject({ name: 'MongoNetworkError' });
+    const rolledBack = { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: failure };
+    await expect(run(transaction, insert(3))).rejects.toMatchObject(rolledBack);
+    await expect(transaction.commit()).rejects.toMatchObject(rolledBack);
+    expect(failing.sent).toEqual([]);
+    expect(await items.countDocuments()).toBe(0);
   });
 });
 

@@ -1903,12 +1903,12 @@ Committing a transaction, or releasing the savepoint of a nested one, failed; th
 
 On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
+In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
+
 On MongoDB, a statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. The code of the `cause` says what happened:
 
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored.
 - Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
-
-In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
@@ -1962,7 +1962,7 @@ On MongoDB, nothing the transaction wrote was stored either, and the driver rais
 
 - **A later statement** of a transaction in which a statement has failed. It is not sent. The `cause` is the first failure. On PostgreSQL the server refuses such a statement itself, with SQLSTATE `25P02`.
 - **`commit()`** after a statement failed. The `cause` is the first failure.
-- **`commit()`** when MongoDB had already ended the transaction, for example at its time limit of 60 seconds. The `cause` is MongoDB's error, which has the label `TransientTransactionError`.
+- **`commit()`** when MongoDB had already ended the transaction, for example at its time limit of 60 seconds. The `cause` is MongoDB's error, which has the label `TransientTransactionError`. Before you run the transaction again, check that every statement in the callback is sent on `tx`. One that is sent outside the transaction, to a document the transaction changed, waits until the limit and is then stored on its own, once more on each run. Shorten a transaction that needs more time than the server allows.
 
 An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
 
@@ -1970,7 +1970,7 @@ An error raised before anything was sent, such as a value that a codec refuses, 
 
 The first statement of a transaction was sent to a standalone MongoDB server. Transactions need a replica set or a sharded cluster. Nothing was stored. MongoDB Atlas clusters are replica sets already.
 
-For development, turn the server into a replica set of one member. The data in it stays. The steps assume the server's port is 27017.
+For development, turn the server into a replica set of one member. The data in it stays. The steps assume the server's port is 27017 and that it has no password. For a server with a password, such as a container with `MONGO_INITDB_ROOT_PASSWORD`, use the steps at the end: with `--replSet` alone it does not start.
 
 **With Docker Compose:**
 
@@ -1996,6 +1996,14 @@ For development, turn the server into a replica set of one member. The data in i
    ```
 
 2. Create the replica set, once: `mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+
+**A server with a password** also needs a key file, or it stops with "security.keyFile is required when authorization is enabled with replica sets". With Docker Compose and the `mongo` image:
+
+1. While the server still runs without `--replSet`, create the key file in its data volume: `docker compose exec --user mongodb mongodb bash -c "openssl rand -base64 756 > /data/db/replica.key && chmod 400 /data/db/replica.key"`
+2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again with `docker compose up -d`.
+3. Create the replica set, once, signed in as the administrator: `docker compose exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+
+For a `mongod` you run yourself, see MongoDB's page on [key files](https://www.mongodb.com/docs/manual/tutorial/enforce-keyfile-access-control-in-existing-replica-set/).
 
 The server accepts writes a few seconds later. The connection string needs no change, with or without `directConnection=true`. Keep `directConnection=true` when your application reaches the server under another host or port than `localhost:27017`, because the replica set gives out that address.
 

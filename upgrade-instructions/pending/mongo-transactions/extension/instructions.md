@@ -32,6 +32,7 @@ Add `beginTransaction(): Promise<MongoTransaction>`. `MongoTransaction` is expor
 - `execute(wireCommand)` sends a command in the transaction, as the driver's own `execute` does outside one.
 - `commit()` waits for the statements that reached the transaction before it. When nothing was stored, it rejects with an error whose code is `DRIVER.TRANSACTION_ROLLED_BACK`. The runtime reports any other error as "may have been stored".
 - `rollback()` never rejects, and does nothing after a commit attempt.
+- After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed.
 
 The first statement that fails after it was sent ends the transaction: later statements and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, with that failure as `cause`.
 

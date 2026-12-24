@@ -263,7 +263,10 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
       const before = observed.sent.length;
       failing = tx.query(insertProduct(1)).toArray();
       failing.catch(() => undefined);
-      while (observed.sent.length === before) await Promise.resolve();
+      for (let round = 0; observed.sent.length === before; round++) {
+        if (round === 1000) throw new Error('the statement was not sent');
+        await Promise.resolve();
+      }
     });
 
     await expect(outcome).rejects.toMatchObject({
@@ -305,6 +308,7 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
 function canRunAgain(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
     if (error.hasErrorLabel('TransientTransactionError')) return true;
   }
   return canRunAgain(error.cause);
@@ -415,6 +419,39 @@ describe('running a transaction again', { timeout: timeouts.spinUpMongoMemorySer
     } finally {
       await other.close();
     }
+  });
+
+  it('does not run again after an error that also says the result is unknown', async () => {
+    const both = new MongoError('commit failed');
+    both.addErrorLabel('TransientTransactionError');
+    both.addErrorLabel('UnknownTransactionCommitResult');
+    let calls = 0;
+    const run = () => {
+      calls++;
+      return Promise.reject(new Error('wrapped', { cause: both }));
+    };
+    await expect(withRetries(run)).rejects.toThrow('wrapped');
+    expect(calls).toBe(1);
+  });
+
+  it('does not run again when the connection is lost during the commit', async () => {
+    const admin = observer.db('admin');
+    const { calls, failure } = await runInLoop(observed.runtime, async (tx) => {
+      await tx.execute(addStock(1));
+      await admin.command({
+        configureFailPoint: 'failCommand',
+        mode: { times: 2 },
+        data: { failCommands: ['commitTransaction'], closeConnection: true },
+      });
+    });
+    await admin.command({ killAllSessions: [] });
+
+    expect(failure).toMatchObject({
+      code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      message: expect.stringMatching(/may have been stored\. Read the data/),
+      cause: { name: 'MongoNetworkError' },
+    });
+    expect(calls).toBe(1);
   });
 
   it('runs again after the server ended the transaction at its time limit', async () => {

@@ -11,6 +11,8 @@ export interface MongoQueryable {
  * An open transaction. Its requests are sent one at a time, in the order they reach it; a row stream holds its place for one batch, not until it is read to the end.
  *
  * The first statement that fails after it was sent ends the transaction. It rejects with MongoDB's error, and every later statement and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is that error. On a standalone server the error is `DRIVER.TRANSACTION_UNSUPPORTED`.
+ *
+ * After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed.
  */
 export interface MongoTransaction extends Pick<MongoQueryable, 'execute'> {
   /** Waits for the statements that reached the transaction before it, commits, and ends the session. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored. After any other error the transaction may have been stored. */
