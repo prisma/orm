@@ -132,9 +132,6 @@ import {
   storedKeyPath,
 } from './stored-key-path';
 
-/** The `lane` in the `meta` of a query the query builder made. */
-const QUERY_BUILDER_LANE = 'mongo-query';
-
 const READ_ONLY_CHECK_COMMAND_KINDS: ReadonlySet<string> = new Set(['aggregate', 'rawAggregate']);
 
 const WRITING_STAGES: readonly string[] = ['$out', '$merge'];
@@ -1791,7 +1788,6 @@ function copyRejectedWhy(
   },
   later: LaterValidator,
   source: OperationSource,
-  builtWithQueryBuilder: boolean,
 ): string {
   const name =
     target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
@@ -1799,7 +1795,7 @@ function copyRejectedWhy(
     target.stage === '$merge'
       ? `Documents the copy wrote before the error stay in collection ${name}, and the copy runs again on a re-run.`
       : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
-  const bypass = `in the migration's migration.ts, ${builtWithQueryBuilder ? 'write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true })' : "add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call"}`;
+  const bypass = `in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true })`;
   const node = 'run that migration.ts with node; then run the command again';
   const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then ${node}`;
   const renamed = (collection: string) =>
@@ -1851,6 +1847,26 @@ function isWriteConcernError(error: object): boolean {
   );
 }
 
+/** What a failed write of a data transform left behind, and what a re-run does with it. */
+function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: unknown): string {
+  switch (plan.command.kind) {
+    case 'rawUpdateMany':
+      return `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)}`;
+    case 'rawInsertMany':
+      return `Documents inserted before the error stay. Delete them before you run the command again. ${
+        op.postcheck.length === 0
+          ? 'Without a check, a re-run inserts every document again, and those without a fixed _id are then stored twice.'
+          : 'A re-run skips the whole insert when its check finds one of them, and otherwise inserts every document again.'
+      }`;
+    case 'rawDeleteMany':
+      return 'Documents the delete removed before the error stay removed.';
+    default:
+      return isWriteConcernError(error)
+        ? 'MongoDB may have made the change, because the error is about confirming it. Look before you run the command again.'
+        : 'The query changed no document.';
+  }
+}
+
 /**
  * The failure when a rewrite fails after MongoDB began it: documents it reached may already be
  * rewritten. A planner cast that meets a value `$convert` cannot cast names the field, which the
@@ -1892,7 +1908,6 @@ function rewriteFailure(
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),
             position.source,
-            plan.meta.lane === QUERY_BUILDER_LANE,
           ),
           meta: {
             operationId: op.id,
@@ -1926,7 +1941,7 @@ function rewriteFailure(
         },
       );
     }
-    return mongoCode === MONGO_CONVERSION_FAILURE
+    return mongoCode === MONGO_CONVERSION_FAILURE && plan.command instanceof RawUpdateManyCommand
       ? runnerFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: its update met a value MongoDB cannot convert`,
@@ -1939,7 +1954,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
           {
-            why: `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${position.source === 'appMigration' ? "Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node." : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+            why: `${afterFailedWrite(op, plan, error)} ${position.source === 'appMigration' ? `Fix what MongoDB names; when it comes from the ${plan.command.kind === 'rawUpdateMany' ? 'update' : "transform's query"}, change it in the migration's migration.ts; then run that migration.ts with node.` : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
             meta: {
               operationId: op.id,
               mongoCode,

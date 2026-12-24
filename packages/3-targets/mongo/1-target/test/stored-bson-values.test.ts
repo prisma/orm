@@ -68,6 +68,7 @@ const storedFilter = {
   n: { $gt: { $numberLong: '5' } },
 };
 const collection = 'events';
+const all = MongoFieldFilter.neq('a', null);
 const rawMeta = { target: 'mongo', storageHash: '', lane: 'mongo-raw' };
 
 function written(operation: AnyMongoMigrationOperation): Document {
@@ -170,7 +171,7 @@ describe('the documents an operation factory is given', () => {
     async (_factory, build) => {
       const read = readBack(await build(filter));
       expect(read).not.toHaveProperty('valueFormat');
-      expect(encodeBsonValues(read)).toEqual(await build(filter));
+      expect(await encodeBsonValues(read)).toEqual(await build(filter));
       // An id is text made from the stored form.
       expect(JSON.stringify({ ...read, id: '', name: '' })).not.toContain('$oid');
     },
@@ -325,8 +326,8 @@ describe('encodeBsonValues', () => {
     meta: rawMeta,
   });
 
-  it('stores the documents of every raw command, and a typed aggregate as a raw one', () => {
-    const operation = encodeBsonValues({
+  it('stores the documents of every raw command, and a typed aggregate as a raw one', async () => {
+    const operation = await encodeBsonValues({
       id: 'x',
       label: 'x',
       operationClass: 'data',
@@ -378,12 +379,12 @@ describe('encodeBsonValues', () => {
         ],
       },
     ]);
-    expect(encodeBsonValues(readBack(operation))).toEqual(encodeBsonValues(operation));
+    expect(await encodeBsonValues(readBack(operation))).toEqual(await encodeBsonValues(operation));
   });
 
-  it('stores a value added to a stored operation, and leaves the stored ones', () => {
+  it('stores a value added to a stored operation, and leaves the stored ones', async () => {
     const made = deleteDocuments({ collection, filter: { at } });
-    const changed = encodeBsonValues({
+    const changed = await encodeBsonValues({
       ...made,
       postcheck: [
         ...made.postcheck,
@@ -402,12 +403,12 @@ describe('encodeBsonValues', () => {
     });
   });
 
-  it('refuses stored documents copied without the marker, and says to copy it', () => {
+  it('refuses stored documents copied without the marker, and says to copy it', async () => {
     const { valueFormat: _valueFormat, ...copied } = deleteDocuments({
       collection,
       filter: { at },
     });
-    expect(() => encodeBsonValues(copied)).toThrow(
+    await expect(encodeBsonValues(copied)).rejects.toThrow(
       expect.objectContaining({
         message: expect.stringContaining('holds a document with the key "$date"'),
         fix: expect.stringContaining('copy that operation\'s "valueFormat" field too'),
@@ -516,18 +517,46 @@ describe('encodeBsonValues', () => {
     },
   );
 
-  it('leaves the syntax tree of a query read from a file of 8.0.1 as it is', () => {
-    const made = deleteDocuments({ collection, filter: { a: 1 } });
-    const command = new AggregateCommand(collection, [
-      new MongoMatchStage(MongoFieldFilter.eq('a', 1)),
-    ]);
-    const stored = JSON.parse(
-      JSON.stringify({ ...made, run: [{ collection, command, meta: rawMeta }] }),
+  it.each<readonly [name: string, command: unknown]>([
+    [
+      'a spread copy of an update',
+      { ...new UpdateManyCommand(collection, all, { $set: { a: 1 } }) },
+    ],
+    ['a pipeline read from JSON', JSON.parse(JSON.stringify(new AggregateCommand(collection, [])))],
+    ['no command', undefined],
+  ])('refuses %s, which db migrate could not read', async (_name, command) => {
+    const run = () => ({ collection, command, meta: rawMeta }) as never;
+    await expect(dataTransform('t', { run })).rejects.toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message: expect.stringMatching(
+          /^At run\[0\]\.command, operation "data_transform\.t" holds something other than a command/,
+        ),
+        fix: expect.stringContaining('pass the query as the query builder made it'),
+      }),
     );
-    expect(encodeBsonValues(stored)).toEqual(stored);
   });
 
-  it('takes an operation or a query plan that is an instance of a class, whose members JSON keeps', () => {
+  it('says which filter to write for a check made by hand that has none', async () => {
+    const made = deleteDocuments({ collection, filter: { a: 1 } });
+    const { filter: _filter, ...check } = made.postcheck[0] ?? {};
+    await expect(encodeBsonValues({ ...made, postcheck: [check] } as never)).rejects.toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('holds a check without a filter'),
+        fix: expect.stringContaining('write MongoExistsExpr.exists("_id") as the filter'),
+      }),
+    );
+  });
+
+  it('does not send the filter of an index check to a $match it has not', async () => {
+    const made = createIndex(collection, [{ field: 'a', direction: 1 }]);
+    const precheck = made.precheck.map((check) => ({ ...check, filter: { name: 'a_1' } }));
+    await expect(encodeBsonValues({ ...made, precheck } as never)).rejects.toThrow(
+      expect.objectContaining({ fix: expect.stringContaining('MongoFieldFilter.eq("name"') }),
+    );
+  });
+
+  it('takes an operation or a query plan that is an instance of a class, whose members JSON keeps', async () => {
     class Made {
       constructor(members: object) {
         Object.assign(this, members);
@@ -535,26 +564,28 @@ describe('encodeBsonValues', () => {
     }
     const made = deleteDocuments({ collection, filter: { a: 1 } });
     const instance = new Made({ ...made, run: made.run.map((plan) => new Made(plan)) });
-    expect(JSON.stringify(encodeBsonValues(instance as never))).toBe(JSON.stringify(made));
+    expect(JSON.stringify(await encodeBsonValues(instance as never))).toBe(JSON.stringify(made));
   });
 
-  it('names an operation that JSON would replace as a whole without a place', () => {
+  it('names an operation that JSON would replace as a whole without a place', async () => {
     const made = deleteDocuments({ collection, filter: { a: 1 } });
-    expect(() => encodeBsonValues({ ...made, toJSON: () => 'x' } as never)).toThrow(
+    await expect(encodeBsonValues({ ...made, toJSON: () => 'x' } as never)).rejects.toThrow(
       /^Operation ".*" holds /,
     );
   });
 
-  it.each(['other', null])('refuses the field valueFormat with %j', (valueFormat) => {
+  it.each(['other', null])('refuses the field valueFormat with %j', async (valueFormat) => {
     const operation = { ...deleteDocuments({ collection, filter: { a: 1 } }), valueFormat };
-    expect(() => encodeBsonValues(operation as never)).toThrow(/^The field valueFormat of /);
+    await expect(encodeBsonValues(operation as never)).rejects.toThrow(
+      /^The field valueFormat of /,
+    );
   });
 
-  it('sets the field valueFormat where an operation has it as undefined', () => {
+  it('sets the field valueFormat where an operation has it as undefined', async () => {
     const { valueFormat: _valueFormat, ...live } = readBack(
       deleteDocuments({ collection, filter }),
     );
-    expect(encodeBsonValues({ ...live, valueFormat: undefined } as never)).toEqual(
+    expect(await encodeBsonValues({ ...live, valueFormat: undefined } as never)).toEqual(
       deleteDocuments({ collection, filter }),
     );
   });
@@ -568,14 +599,14 @@ describe('encodeBsonValues', () => {
     ['an array with a toJSON method', Object.assign([1], { toJSON: () => 'x' })],
   ])(
     'refuses %s outside the documents of an operation, where ops.json would lose it',
-    (_name, note) => {
+    async (_name, note) => {
       const made = deleteDocuments({ collection, filter });
       const [run] = made.run;
       const operation = {
         ...made,
         run: [{ ...run, meta: { ...rawMeta, annotations: { user: { note } } } }],
       };
-      expect(() => encodeBsonValues(operation as never)).toThrow(
+      await expect(encodeBsonValues(operation as never)).rejects.toThrow(
         expect.objectContaining({
           code: 'MIGRATION.INVALID_OPERATION_ENTRY',
           message: expect.stringMatching(
@@ -586,12 +617,12 @@ describe('encodeBsonValues', () => {
     },
   );
 
-  it("is applied to the operation of another package's call", () => {
+  it("is applied to the operation of another package's call", async () => {
     const { valueFormat: _valueFormat, ...live } = readBack(
       deleteDocuments({ collection, filter }),
     );
     const call = { factoryName: 'theirs', toOp: () => live } as unknown as OpFactoryCall;
-    expect(renderOps([call])).toEqual([deleteDocuments({ collection, filter })]);
+    expect(await Promise.all(renderOps([call]))).toEqual([deleteDocuments({ collection, filter })]);
   });
 });
 
@@ -607,10 +638,10 @@ describe('the result shape of a query', async () => {
     expect(made.run).toEqual([rawAggregate(collection, [{ $match: { a: 1 } }])]);
   });
 
-  it("is not stored for the operation of another package's call", () => {
+  it("is not stored for the operation of another package's call", async () => {
     const operation = { ...made, run: [shaped] };
     const call = { factoryName: 'theirs', toOp: () => operation } as unknown as OpFactoryCall;
-    expect(renderOps([call])).toEqual([made]);
+    expect(await Promise.all(renderOps([call]))).toEqual([made]);
   });
 });
 
@@ -677,8 +708,8 @@ describe('the edit that keeps the documents a removal found', () => {
   });
 });
 
-it('a check on an index source is not a document', () => {
+it('a check on an index source is not a document', async () => {
   const operation = createIndex(collection, [{ field: 'a', direction: 1 }]);
   expect(operation.precheck[0]?.source).toBeInstanceOf(ListIndexesCommand);
-  expect(encodeBsonValues(operation)).toBe(operation);
+  expect(await encodeBsonValues(operation)).toBe(operation);
 });

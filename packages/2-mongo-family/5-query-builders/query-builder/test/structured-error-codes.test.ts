@@ -1,4 +1,8 @@
-import { InsertOneCommand, MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import {
+  InsertOneCommand,
+  MongoAggFieldRef,
+  MongoFieldFilter,
+} from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { PipelineChain } from '../src/builder';
@@ -86,6 +90,7 @@ describe('a filter that is not a filter expression', () => {
     expect.objectContaining({
       code: 'ORM.ARGUMENT_INVALID',
       message: `${method}() takes a callback that returns a filter, not ${given}. Write ${callback}.`,
+      meta: { problem: 'not-a-filter', method },
     });
 
   it.each<readonly [name: string, match: (filter: never) => unknown]>([
@@ -125,11 +130,38 @@ describe('a filter that is not a filter expression', () => {
       '(f) => f.status.eq("active")',
     ],
     [{ 'home.city': 'x' }, 'an object of fields and values', '(f) => f.status.eq("active")'],
+    [{ stage: 'x' }, 'an object of fields and values', '(f) => f.status.eq("active")'],
     [{}, 'an object of fields and values', '(f) => f.status.eq("active")'],
     [undefined, 'undefined', '(f) => f.status.eq("active")'],
     [() => ({ status: 'open' }), 'an object of fields and values', '(f) => f.status.eq("open")'],
   ])('shows the callback for %j', (given, kind, callback) => {
     expect(() => orders().match(given as never)).toThrow(refusal('match', kind, callback));
+  });
+
+  it.each<readonly [name: string, stage: () => unknown]>([
+    [
+      'geoNear() takes a filter expression as query',
+      () => orders().geoNear({ near: {}, distanceField: 'd', query: { a: 1 } as never }),
+    ],
+    [
+      'graphLookup() takes a filter expression as restrictSearchWithMatch',
+      () =>
+        orders().graphLookup({
+          from: 'orders',
+          startWith: MongoAggFieldRef.of('a'),
+          connectFromField: 'a',
+          connectToField: 'b',
+          as: 'c',
+          restrictSearchWithMatch: { a: 1 } as never,
+        }),
+    ],
+  ])('is refused where %s', (message, stage) => {
+    expect(stage).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: expect.stringContaining(message),
+      }),
+    );
   });
 
   it('is refused by upsertOne()', () => {

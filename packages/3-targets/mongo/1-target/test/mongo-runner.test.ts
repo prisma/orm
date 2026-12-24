@@ -13,7 +13,20 @@ import {
   CollModCommand,
   MongoExistsExpr,
 } from '@internal/mongo-query-ast/control';
-import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
+import {
+  AggregateCommand,
+  type AnyMongoCommand,
+  DeleteManyCommand,
+  DeleteOneCommand,
+  FindOneAndDeleteCommand,
+  InsertManyCommand,
+  InsertOneCommand,
+  MongoFieldFilter,
+  MongoMatchStage,
+  type MongoQueryPlan,
+  RawAggregateCommand,
+  UpdateOneCommand,
+} from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
@@ -1131,5 +1144,72 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
         executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
       }),
     ).rejects.toBe(ddlError);
+  });
+});
+
+describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses', () => {
+  const query = (command: AnyMongoCommand): MongoQueryPlan => ({
+    collection: 'depots',
+    command,
+    meta: { target: 'mongo', storageHash: 'test', lane: 'mongo-query' },
+  });
+  const berlin = MongoFieldFilter.eq('_id', 'berlin');
+  const insert = new InsertManyCommand('depots', [{ _id: 'berlin' }, { _id: 'bonn' }]);
+  const error = Object.assign(new Error('E11000 duplicate key'), {
+    code: 11000,
+    codeName: 'DuplicateKey',
+  });
+
+  async function whyOf(
+    command: AnyMongoCommand,
+    options: { readonly check?: boolean; readonly error?: unknown } = {},
+  ): Promise<unknown> {
+    const harness = makeHarness();
+    harness.driver.failUpdateManyWith(options.error ?? error);
+    const source = () => query(new AggregateCommand('depots', [new MongoMatchStage(berlin)]));
+    const operation = await dataTransform('change-depots', {
+      ...(options.check === true ? { check: { source, expect: 'notExists' } } : {}),
+      run: () => query(command),
+    });
+    const result = await executeFromMigrationDirectory(harness, [operation], {
+      dirName: '20261201T0000_change',
+    });
+    return failureFields(result.assertNotOk()).why;
+  }
+
+  it('says that inserted documents stay, and what a re-run does with and without a check', async () => {
+    expect(await whyOf(insert)).toMatch(
+      /^Documents inserted before the error stay\. Delete them before you run the command again\. Without a check, a re-run inserts every document again/,
+    );
+    expect(await whyOf(insert, { check: true })).toMatch(
+      /^Documents inserted before the error stay\..* A re-run skips the whole insert when its check finds one of them/,
+    );
+  });
+
+  it('says that deleted documents stay removed', async () => {
+    expect(await whyOf(new DeleteManyCommand('depots', berlin))).toMatch(
+      /^Documents the delete removed before the error stay removed\. Fix what MongoDB names/,
+    );
+  });
+
+  it.each<readonly [kind: string, command: AnyMongoCommand]>([
+    ['insertOne', new InsertOneCommand('depots', { _id: 'berlin' })],
+    ['updateOne', new UpdateOneCommand('depots', berlin, { $set: { a: 1 } }, true)],
+    ['deleteOne', new DeleteOneCommand('depots', berlin)],
+    ['findOneAndDelete', new FindOneAndDeleteCommand('depots', berlin)],
+  ])('says that a failed %s changed no document', async (_kind, command) => {
+    expect(await whyOf(command)).toMatch(
+      /^The query changed no document\. Fix what MongoDB names; when it comes from the transform's query, /,
+    );
+  });
+
+  it('does not say so when MongoDB could not confirm the write', async () => {
+    const unconfirmed = Object.assign(new Error('waiting for replication timed out'), {
+      code: 64,
+      result: { writeConcernError: { code: 64 } },
+    });
+    expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: unconfirmed })).toMatch(
+      /^MongoDB may have made the change/,
+    );
   });
 });

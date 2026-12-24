@@ -173,6 +173,13 @@ describe('a query in ops.json', () => {
     },
   );
 
+  it.each([UpdateOneCommand, UpdateManyCommand])('sends the upsert of %o', async (Command) => {
+    const command = new Command('c', open, { $set: { at } }, true);
+    const sent = await sentFromOpsJson(command);
+    expect(sent).toMatchObject({ upsert: true });
+    expect(sent).toEqual(await sentByClient(command));
+  });
+
   it.each(Object.entries(STAGES))(
     'sends what the client sends for the stage %s',
     async (_kind, stage) => {

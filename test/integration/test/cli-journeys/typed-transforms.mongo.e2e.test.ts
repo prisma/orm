@@ -187,6 +187,45 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     expect(ops).not.toContain('"kind": "updateMany"');
   });
 
+  it('inserts only what is missing, with a check that expects to find none', async () => {
+    const journey = await initialized('typed_inserts');
+    const orders = journey.db.collection('orders');
+    await orders.insertMany(
+      ['insertMany here', 'upsertOne here'].map((step) => ({ step, n: 1, tags: [] })),
+    );
+    const transform = (name: string, run: string) =>
+      `dataTransform('${name}', { check: { source: () => orders.match((f) => f.step.eq('${name}')).limit(1), expect: 'notExists' }, run: () => ${run} })`;
+    const insert = (step: string) =>
+      transform(step, `orders.insertMany([{ step: '${step}', n: 2, tags: [] }])`);
+    const upsert = (step: string) =>
+      transform(
+        step,
+        `orders.match((f) => f.step.eq('${step}')).upsertOne((f) => [f.n.set(2), f.tags.setOnInsert([])])`,
+      );
+
+    await expectApplied(
+      journey,
+      [
+        insert('insertMany here'),
+        insert('insertMany missing'),
+        upsert('upsertOne here'),
+        upsert('upsertOne missing'),
+      ].join(',\n'),
+    );
+
+    expect(
+      await orders
+        .find({}, { projection: { _id: 0 } })
+        .sort({ step: 1 })
+        .toArray(),
+    ).toEqual([
+      { step: 'insertMany here', n: 1, tags: [] },
+      { step: 'insertMany missing', n: 2, tags: [] },
+      { step: 'upsertOne here', n: 1, tags: [] },
+      { step: 'upsertOne missing', n: 2, tags: [] },
+    ]);
+  });
+
   it('refuses an object given to match(), shows the callback, and writes no ops.json', async () => {
     const journey = await initialized('typed_object_filter');
     const { emitted, output, opsPath } = await author(

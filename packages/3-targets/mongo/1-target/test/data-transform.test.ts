@@ -6,11 +6,13 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  InsertManyCommand,
   type MongoExistsExpr,
   MongoFieldFilter,
   MongoLimitStage,
   MongoMatchStage,
   type MongoQueryPlan,
+  RawAggregateCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
@@ -211,6 +213,56 @@ describe('dataTransform', () => {
       code: 'MIGRATION.UNFILLED_PLACEHOLDER',
       meta: { slot: 'backfill-product-status:run' },
     });
+  });
+});
+
+describe('the check of a transform that inserts', () => {
+  const insert = (collection: string): MongoQueryPlan => ({
+    collection,
+    command: new InsertManyCommand(collection, [{ _id: 'berlin' }]),
+    meta: makePlanMeta(),
+  });
+
+  it('is refused when it expects to find a document in the collection it inserts into', async () => {
+    await expect(
+      dataTransform('add-depot', {
+        check: { source: () => makeCheckPlan() },
+        run: () => insert('users'),
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      message: expect.stringContaining('"data_transform.add-depot" expects to find a document'),
+      fix: expect.stringContaining("expect: 'notExists'"),
+    });
+  });
+
+  it.each<readonly [name: string, options: Parameters<typeof dataTransform>[1]]>([
+    [
+      'expects to find none',
+      { check: { source: () => makeCheckPlan(), expect: 'notExists' }, run: () => insert('users') },
+    ],
+    [
+      'reads another collection',
+      { check: { source: () => makeCheckPlan() }, run: () => insert('depots') },
+    ],
+    [
+      'does more than match',
+      {
+        check: {
+          source: () => ({
+            ...makeCheckPlan(),
+            command: new RawAggregateCommand('users', [
+              { $match: { status: null } },
+              { $group: { _id: null, n: { $sum: 1 } } },
+              { $match: { n: { $lt: 2 } } },
+            ]),
+          }),
+        },
+        run: () => insert('users'),
+      },
+    ],
+  ])('is taken when it %s', async (_name, options) => {
+    expect((await dataTransform('add-depot', options)).precheck).toHaveLength(1);
   });
 });
 

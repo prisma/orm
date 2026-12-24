@@ -119,7 +119,9 @@ describe('deserializeDmlCommand', () => {
         const upserting = JSON.stringify(new Command('users', {}, update, { upsert: true }));
         expect(JSON.parse(upserting)).toHaveProperty('upsert', true);
         expect(JSON.stringify(deserializeDmlCommand(JSON.parse(upserting)))).toBe(upserting);
-        expect(JSON.stringify(new Command('users', {}, update))).not.toContain('upsert');
+        for (const options of [undefined, {}, { upsert: false }]) {
+          expect(JSON.stringify(new Command('users', {}, update, options))).not.toContain('upsert');
+        }
       },
     );
 

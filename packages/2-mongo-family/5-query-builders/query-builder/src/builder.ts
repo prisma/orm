@@ -67,7 +67,7 @@ import {
 import type { FindAndModifyEnabled, LeadingMatch, UpdateEnabled } from './markers';
 import { ormError } from './orm-errors';
 import { computePipelineResultShape } from './pipeline-result-shape';
-import { resolveFilter } from './resolve-filter';
+import { requireFilterOption, resolveFilter } from './resolve-filter';
 import type { ModelArrayField, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import type {
@@ -577,6 +577,7 @@ export class PipelineChain<
     distanceMultiplier?: number;
     includeLocs?: string;
   }): PipelineChain<TContract, DocShape, 'update-cleared', 'fam-cleared', 'past-leading'> {
+    requireFilterOption('geoNear', 'query', options.query);
     return this.#withStage<DocShape, 'update-cleared', 'fam-cleared'>(
       new MongoGeoNearStage(options),
     );
@@ -602,6 +603,7 @@ export class PipelineChain<
     depthField?: string;
     restrictSearchWithMatch?: MongoFilterExpr;
   }): PipelineChain<TContract, DocShape, 'update-cleared', 'fam-cleared', 'past-leading'> {
+    requireFilterOption('graphLookup', 'restrictSearchWithMatch', options.restrictSearchWithMatch);
     return this.#withStage<DocShape, 'update-cleared', 'fam-cleared'>(
       new MongoGraphLookupStage(options),
     );

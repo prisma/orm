@@ -45,6 +45,8 @@ import {
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
+  RawInsertManyCommand,
+  RawInsertOneCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
@@ -134,6 +136,9 @@ interface DataTransformOptions {
   check?: {
     source: () => MongoQueryPlan | Buildable;
     filter?: MongoFilterExpr;
+    /**
+     * What `source` finds while there is work to do. `'exists'`, the default, is for changing documents: it finds one still to change. `'notExists'` is for inserting one, with `insertMany` or `upsertOne`: it finds nothing yet. The transform is skipped when `source` finds the opposite, and fails when it does not find the opposite after `run`.
+     */
     expect?: 'exists' | 'notExists';
     description?: string;
   };
@@ -141,14 +146,14 @@ interface DataTransformOptions {
 }
 
 /**
- * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
+ * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. For a `run` that inserts, `check` finds the document it inserts, with `expect: 'notExists'`. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
  */
 export function dataTransform(
   name: string,
   options: DataTransformOptions,
 ): Promise<MongoDmlOperation> {
   const operation = buildDataTransform(name, options);
-  // Another operation can throw before anything awaits this one, and Node would then report two errors.
+  // As for encodeBsonValues: another operation can throw before anything awaits this one.
   operation.catch(() => undefined);
   return operation;
 }
@@ -174,7 +179,7 @@ async function buildDataTransform(
 
   const run: MongoQueryPlan[] = [resolveQuery(options.run())];
 
-  return encodeBsonValues({
+  const operation = await encodeBsonValues<MongoDmlOperation>({
     id: `data_transform.${name}`,
     label: `Data transform: ${name}`,
     operationClass: 'data',
@@ -184,6 +189,32 @@ async function buildDataTransform(
     run,
     postcheck,
   });
+  refuseCheckAnInsertCannotMeet(operation);
+  return operation;
+}
+
+/**
+ * Refuses a check that expects to find a document, for a `run` that only inserts into the collection the check reads. While nothing matches, the transform would be skipped, and an insert can't make a match go away. A check that reads another collection, or does more than match, can be met by an insert.
+ */
+function refuseCheckAnInsertCannotMeet(operation: MongoDmlOperation): void {
+  const [check] = operation.precheck;
+  const command = operation.run[0]?.command;
+  if (check?.expect !== 'exists' || check.filter !== MATCH_ALL_FILTER) return;
+  if (!(command instanceof RawInsertManyCommand || command instanceof RawInsertOneCommand)) return;
+  const source = check.source.command;
+  if (!(source instanceof RawAggregateCommand) || source.collection !== command.collection) return;
+  const onlyMatches = source.pipeline.every((stage) =>
+    Object.keys(stage).every((key) => key === '$match' || key === '$limit'),
+  );
+  if (!onlyMatches) return;
+  throw mongoTargetError(
+    'MIGRATION.INVALID_OPERATION_ENTRY',
+    `The check of operation "${operation.id}" expects to find a document while there is work to do, but its run only inserts into the collection the check reads, so the transform would be skipped or fail.`,
+    {
+      fix: "In migration.ts, let the check find the document that run inserts, and add expect: 'notExists' to it. Then run the file again.",
+      meta: { context: 'dataTransform', operationId: operation.id },
+    },
+  );
 }
 
 /**

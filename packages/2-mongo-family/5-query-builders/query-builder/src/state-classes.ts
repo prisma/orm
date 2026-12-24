@@ -34,7 +34,8 @@ import {
   UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
-import type { MongoValue } from '@internal/mongo-value';
+import type { BsonInputValue, MongoValue } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
@@ -71,6 +72,22 @@ function resolveUpdaterCallback<
   const accessor = createFieldAccessor<Shape, Nested>();
   const items = updaterFn(accessor);
   return resolveUpdaterResult(items);
+}
+
+/** A value of a document to insert: what a query can hold, or any BSON value such as an `ObjectId`, at any depth. */
+type InsertValue =
+  | MongoValue
+  | BsonInputValue
+  | ReadonlyArray<InsertValue>
+  | { readonly [key: string]: InsertValue };
+
+type InsertDocument = Readonly<Record<string, InsertValue>>;
+
+function insertedDocument(document: InsertDocument): Record<string, MongoValue> {
+  return blindCast<
+    Record<string, MongoValue>,
+    "the syntax tree carries a BSON value as it is; MongoValue's readers, the adapter first, accept one"
+  >(document);
 }
 
 /**
@@ -181,10 +198,8 @@ export class CollectionHandle<
    * Returns a `MongoQueryPlan<InsertOneResult>` whose row stream yields a
    * single result document with the server-assigned `insertedId`.
    */
-  insertOne(
-    document: Record<string, MongoValue>,
-  ): MongoQueryPlan<InsertOneResult, InsertOneCommand> {
-    const command = new InsertOneCommand(this.#ctx.collection, document);
+  insertOne(document: InsertDocument): MongoQueryPlan<InsertOneResult, InsertOneCommand> {
+    const command = new InsertOneCommand(this.#ctx.collection, insertedDocument(document));
     return {
       collection: this.#ctx.collection,
       command,
@@ -197,12 +212,12 @@ export class CollectionHandle<
    * `insertedIds` array.
    */
   insertMany(
-    documents: ReadonlyArray<Record<string, MongoValue>>,
+    documents: ReadonlyArray<InsertDocument>,
   ): MongoQueryPlan<InsertManyResult, InsertManyCommand> {
     if (documents.length === 0) {
       throw ormError('ORM.MUTATION_DATA_MISSING', 'insertMany() requires at least one document.');
     }
-    const command = new InsertManyCommand(this.#ctx.collection, documents);
+    const command = new InsertManyCommand(this.#ctx.collection, documents.map(insertedDocument));
     return {
       collection: this.#ctx.collection,
       command,

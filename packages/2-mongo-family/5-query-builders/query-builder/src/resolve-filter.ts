@@ -10,6 +10,9 @@ type FilterCallback<Shape extends DocShape, Nested extends NestedDocShape> = (
 
 const EXAMPLE = '(f) => f.status.eq("active")';
 
+/** Names that mean something else than a field on the accessor. */
+const NOT_FIELDS: ReadonlySet<string> = new Set(['rawPath', 'stage']);
+
 function isPlainValue(value: unknown): boolean {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
@@ -19,7 +22,7 @@ function asCallback(given: unknown): string {
   if (typeof given !== 'object' || given === null) return EXAMPLE;
   const [first, ...others] = Object.entries(given);
   const isSimple = ([name, value]: [string, unknown]) =>
-    /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && isPlainValue(value);
+    !NOT_FIELDS.has(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && isPlainValue(value);
   if (first === undefined || !isSimple(first) || !others.every(isSimple)) return EXAMPLE;
   const equality = ([name, value]: [string, unknown]) => `f.${name}.eq(${JSON.stringify(value)})`;
   return `(f) => ${equality(first)}${others.map((other) => `.and(${equality(other)})`).join('')}`;
@@ -35,12 +38,32 @@ export function resolveFilter<Shape extends DocShape, Nested extends NestedDocSh
       ? filterOrFn(createFieldAccessor<Shape, Nested>())
       : filterOrFn;
   if (isMongoFilterExpr(filter)) return filter;
+  throw notAFilter(method, 'a callback that returns a filter', filter, asCallback(filter));
+}
+
+/** Refuses an option of a stage that is not a filter expression, for the reason `resolveFilter` has. */
+export function requireFilterOption(
+  method: 'geoNear' | 'graphLookup',
+  option: string,
+  filter: unknown,
+): void {
+  if (filter === undefined || isMongoFilterExpr(filter)) return;
+  throw notAFilter(
+    method,
+    `a filter expression as ${option}`,
+    filter,
+    'MongoFieldFilter.eq("status", "active")',
+  );
+}
+
+function notAFilter(method: string, takes: string, filter: unknown, example: string) {
   const given =
     typeof filter === 'object' && filter !== null
       ? 'an object of fields and values'
       : String(filter);
-  throw ormError(
+  return ormError(
     'ORM.ARGUMENT_INVALID',
-    `${method}() takes a callback that returns a filter, not ${given}. Write ${asCallback(filter)}.`,
+    `${method}() takes ${takes}, not ${given}. Write ${example}.`,
+    { meta: { problem: 'not-a-filter', method } },
   );
 }

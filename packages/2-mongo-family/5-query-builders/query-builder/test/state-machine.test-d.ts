@@ -1,4 +1,5 @@
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import { type BsonScalar, MongoParamRef } from '@internal/mongo-value';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PipelineChain } from '../src/builder';
 import type { FindAndModifyEnabled, UpdateEnabled } from '../src/markers';
@@ -8,6 +9,7 @@ import { contextOf } from './fixtures/test-context';
 import type { TContract } from './fixtures/test-contract';
 
 declare const contract: TContract;
+declare const id: Extract<BsonScalar, { readonly _bsontype: 'ObjectId' }>;
 
 /**
  * Extract the `UpdateEnabled` marker from any `PipelineChain` (or subclass).
@@ -125,5 +127,13 @@ describe('state machine', () => {
       );
     expectTypeOf<GetU<typeof looked>>().toEqualTypeOf<'update-cleared' & UpdateEnabled>();
     expectTypeOf<GetF<typeof looked>>().toEqualTypeOf<'fam-cleared' & FindAndModifyEnabled>();
+  });
+
+  it('inserts documents that hold a BSON value at any depth', () => {
+    const orders = mongoQuery({ context: contextOf(contract) }).from('orders');
+    expectTypeOf(orders.insertOne).toBeCallableWith({ _id: id, lines: [{ product: id, n: 1 }] });
+    expectTypeOf(orders.insertMany).toBeCallableWith([{ _id: id, ref: MongoParamRef.of(1) }]);
+    // @ts-expect-error -- a function is not a BSON value
+    orders.insertOne({ total: () => 1 });
   });
 });

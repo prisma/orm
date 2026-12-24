@@ -380,7 +380,7 @@ Self-emit regenerates `ops.json` and recomputes `migrationHash` in `migration.js
 
 ### Mongo
 
-Mongo `dataTransform` is a free factory that takes `{ check, run }`. Write both queries with the typed query builder over the end contract. `check.source` finds a document that still has to change, so a run that stopped part way is finished by the next `db migrate`. Give `check.source` and `run` the same filter.
+Mongo `dataTransform` is a free factory that takes `{ check, run }`. Write both queries with the typed query builder over the end contract. `check.source` finds a document that still has to change, so a run that stopped part way is finished by the next `db migrate`. When `run` changes documents, give `check.source` and `run` the same filter. When it inserts one, see `expect: 'notExists'` below.
 
 ```typescript
 import { ObjectId } from '@prisma/orm-mongo/bson';
@@ -419,8 +419,21 @@ Keep the class and the contract imports of the rendered file; the example is a f
 - **Write an id as `new ObjectId(id)`, not as text.** In a migration the builder sends a value as you wrote it, and MongoDB does not take a string for an ObjectId. With `f.customerId.eq('64b0…')` the check finds no document, so `db migrate` skips the transform and reports success. The same holds for a date and for a `Decimal128`.
 - **The builder names fields as the documents store them:** `f._id` for `id ObjectId @id @map("_id")`.
 - **`match()` takes a callback, not an object.** `.match({ state: 'open' })` is refused when `migration.ts` runs, and the message shows the callback to write.
+- **For `insertMany` and `upsertOne`, the work is a document that is missing, so turn the check round** with `expect: 'notExists'`. It finds the document that `run` inserts, and the transform is skipped when it is there. With the default, `expect: 'exists'`, the transform would be skipped exactly when the document is missing, and `db migrate` would report success:
+
+  ```typescript
+  const depot = query.from('locations').match((f) => f._id.eq(new ObjectId('64b000000000000000000002')));
+
+  dataTransform('add-depot', {
+    check: { source: () => depot.limit(1), expect: 'notExists' },
+    run: () => depot.upsertOne((f) => [f.name.set('Depot'), f.city.setOnInsert('Berlin')]),
+  });
+  ```
+
+  An upsert that must also change documents that are already there needs two transforms: this one, and an `updateMany` with the usual check.
 - **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `insertMany`, `upsertOne`, `deleteMany`, an update pipeline, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
-- **Use `rawUpdateMany(collection, filter, update, options?)` and `rawAggregate(collection, pipeline, options?)` for a field the end contract no longer has, or when the write has to skip the collection's validator** with `{ bypassDocumentValidation: true }`. Both take stored names. `migration plan` writes them with the filter filled in and `placeholder(…)` where your update goes.
+- **For a field the end contract no longer has, use `f.rawPath('old')`,** as in `f.rawPath('old').exists()` or `f.rawPath('old').unset()`.
+- **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)` when the write has to skip the collection's validator,** with `{ bypassDocumentValidation: true }`, or when an update sets a list or an embedded document that holds an `ObjectId` or another BSON class, which the types of `set` and `push` do not take yet. Both take stored names. `migration plan` writes them with the filter filled in and `placeholder(…)` where your update goes.
 - **`dataTransform` returns a promise,** which `operations` takes as it is. To change the operation: `dataTransform(…).then((operation) => ({ ...operation, label: 'Mine' }))`.
 
 Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId` and a ref, or `db migrate` does not run it: see *Workflow — Author a migration by hand*.
@@ -429,7 +442,7 @@ Self-emit the same way: `node <package dir>/migration.ts`. If the contract has n
 
 - **Don't write Extended JSON in `migration.ts`,** such as `{ $oid: '…' }` copied from Compass or `mongoexport`. MongoDB does not read it as that value, so self-emit refuses it, and the message names the class to write. Operators such as `{ $regex: '^a', $options: 'i' }` are fine.
 - **Self-emit also refuses `undefined`,** because `{ _id: undefined }` would select every document (write the missing value; don't leave the key out), and a regular expression with a flag other than `i`, `m` and `s`. The error is `MIGRATION.INVALID_OPERATION_ENTRY`; it gives the path of the value and what to write.
-- **Pass an operation you assemble yourself, or change after a factory made it, to `encodeBsonValues`,** imported with the factories: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. The factories do this by themselves. Self-emit refuses an operation that needs it.
+- **Pass an operation you assemble yourself, or change after a factory made it, to `encodeBsonValues`,** imported with the factories: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. It returns a promise, which `operations` takes as it is. The factories do this by themselves. Self-emit refuses an operation that needs it.
 - **Change an operation with a spread, not by copying some of its fields.** An operation whose documents hold Extended JSON has a field `valueFormat` that says so. `{ ...made, label: 'Mine' }` keeps it. `{ id, label, operationClass, name, run: made.run, … }` loses it, and self-emit refuses that.
 
 ## A variant that gains or loses a table of its own
@@ -448,7 +461,7 @@ To keep the rows, write the move in the planned `migration.ts` (with `db update`
 
 **Why.** Migrations form a graph (`references/migration-model.md`), and a migration is an edge. `db migrate` can run a migration on any database whose contract signature is at its `from` hash, however that database got there. Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. A data transform stays correct on all of them for two reasons:
 
-- **`check` is the guard.** The runner skips the transform when `check` finds no rows (the work is done or was never needed), runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. `check` is optional in the type, but a transform without it runs `run` on every database and can never refuse, so always write it.
+- **`check` is the guard.** The runner skips the transform when `check` finds no rows (the work is done or was never needed), runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. (On MongoDB, a check with `expect: 'notExists'` is the other way round, for a transform that inserts.) `check` is optional in the type, but a transform without it runs `run` on every database and can never refuse, so always write it.
 - **On Postgres, the queries are checked against a contract.** Self-emit checks each query plan against the contract passed to `this.dataTransform` and refuses a mismatch with `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`.
 
 A `rawSql` step that changes rows has neither: no contract checks its SQL, and its checks are whatever its author wrote.

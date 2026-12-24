@@ -82,7 +82,7 @@ function emptyIR(): MongoSchemaIR {
 }
 
 describe('renderOps', () => {
-  it("lowers a call that is not one of the target's through its own toOp(), keeping a MongoDB operation", () => {
+  it("lowers a call that is not one of the target's through its own toOp(), keeping a MongoDB operation", async () => {
     const operation = {
       id: 'widget',
       label: 'Create widget',
@@ -99,7 +99,7 @@ describe('renderOps', () => {
       importRequirements: () => [],
       toOp: () => operation,
     };
-    expect(renderOps([foreign])).toEqual([operation]);
+    expect(await Promise.all(renderOps([foreign]))).toEqual([operation]);
   });
 
   it("refuses a call that is not one of the target's when its operation is not a MongoDB one", () => {

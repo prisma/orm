@@ -67,10 +67,6 @@ Ask the user which databases the project has. For each, run `prisma migration st
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
 
-### Queries made with the typed query builder
-
-A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, works as before and needs no change, when the query holds only values JSON holds. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
-
 ### Code that now stops
 
 Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.
@@ -78,7 +74,7 @@ Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, 
 - **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Write the value that is missing. Do not only leave the key out: without it a filter, a `$pull` or a validator means something else. If a factory's `filter` was `undefined` to mean every document, leave `filter` out, or pass `{}`.
 - **A regular expression with a flag other than `i`, `m` and `s`.** Only these mean the same in MongoDB. Write it without the flag, `/é/` for `/é/u`, and check that the pattern still matches what it should.
 - **Extended JSON written by hand,** such as `{ $oid: '…' }` or `{ $date: '…' }`. In an update, 8.0.1 stored it as a subdocument. Write `new ObjectId('…')` or `new Date('…')`. The classes are exported from `@prisma/orm-mongo/bson`.
-- **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`.
+- **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. It returns a promise, which `operations` takes as it is.
 - **A check written by hand that compares in one of the ways below.** Checks now compare as MongoDB does, also in a migration that 8.0.1 wrote. Look at each hand-written `check.filter`, `precheck` and `postcheck` in the migrations that some database has not applied yet. A migration a database has applied is not checked there again. The checks Prisma writes are not affected. Because the same files can now run or skip an operation that 8.0.1 did not, a new environment can end up with other data than a database 8.0.1 migrated: where you find such a check, compare the data of the two, and tell the user what differs.
   - With `null`, by `$eq`, `$ne`, `$in`, `$gte` or `$lte`: a missing field now equals `null`. If the check is about whether the field is there, write it with `$exists` (`MongoExistsExpr.exists('field')` or `MongoExistsExpr.notExists('field')`, imported from `@prisma/orm-mongo/query-ast/execution`).
   - By `$gt`, `$gte`, `$lt` or `$lte`, between values of different types, such as a date with a `null`: this no longer matches. Check that the operation still runs when it should.
