@@ -110,6 +110,10 @@ Nothing moves into the framework. TML-2213 proposes a shared base class there; t
 - **An embedded document is matched whole, as today.** MongoDB compares the entire object, so a partial one does not compile, except that a nullable member may be left out as in `create`. Two traps are documented with the dot-path filter as the way out: the order of members counts, and a member that was left out is not equal to one stored as `null`. Changing how such a filter matches belongs to typed filters, which must settle it before GA.
 - **Writes.** Updates and creates through a variant take a field's input type, as `create` does. Today they take its output type (TML-2229), so a field whose two types differ cannot be written with the value `create` accepts.
 
+- **A model with no fields** takes no key in `where`. Today it takes any key there, though its rows and writes already refuse one (TML-3573).
+
+A contract loaded without naming its type gives rows whose values are `unknown`. PostgreSQL does the same, and `unknown` cannot be misused, so it stays (TML-2951).
+
 The user promise calls querying type-safe, and narrowing any of these after GA would break code. Operators and callback filters belong to the project on typed filters.
 
 ### 7. A count is the documents that matched
