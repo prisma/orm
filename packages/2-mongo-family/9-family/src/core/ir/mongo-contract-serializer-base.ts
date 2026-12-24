@@ -24,6 +24,7 @@ import {
   validateMongoStorage,
 } from '@internal/mongo-contract';
 import { composeMongoEntityKinds } from '@internal/mongo-contract/entity-kinds';
+import { withFilterValuesInOrder } from '@internal/mongo-contract/index-filter';
 import { normalizeMongoDomain, normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { blindCast } from '@internal/utils/casts';
 import type { JsonObject, JsonValue } from '@internal/utils/json';
@@ -213,7 +214,7 @@ export abstract class MongoContractSerializerBase<TContract>
     const validatedShape = parsed as unknown as MongoContract;
 
     const hydratedContract = this.hydrateMongoContract(
-      withMongoToOneRelationNullability(validatedShape),
+      withMongoToOneRelationNullability(withFilterValuesInOrder(validatedShape)),
     );
 
     validateContractDomain(hydratedContract);

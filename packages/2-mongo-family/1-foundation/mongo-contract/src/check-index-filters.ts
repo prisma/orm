@@ -1,4 +1,6 @@
 import { checkExtendedJson } from '@internal/mongo-value/extended-json';
+import { withExtendedJsonKeysInOrder } from '@internal/mongo-value/stored-values';
+import { blindCast } from '@internal/utils/casts';
 import type { MongoContract } from './contract-types';
 
 /**
@@ -27,4 +29,55 @@ export function indexFilterErrors(contract: MongoContract): string[] {
       }),
     ),
   );
+}
+
+type Namespaces = MongoContract['storage']['namespaces'];
+
+/** A stored contract with the values in its indexes' filters in the form `toExtendedJson` writes, before it is checked and used. `contract.json` has every key sorted, also the keys of a value. */
+export function withFilterValuesInOrder<Contract extends MongoContract>(
+  contract: Contract,
+): Contract {
+  if (!filtersHoldBsonValues(contract)) return contract;
+  const namespaces = Object.fromEntries(
+    Object.entries(contract.storage.namespaces).map(([id, namespace]) => [
+      id,
+      {
+        ...namespace,
+        entries: {
+          ...namespace.entries,
+          ...(namespace.entries.collection !== undefined && {
+            collection: Object.fromEntries(
+              Object.entries(namespace.entries.collection).map(([name, collection]) => [
+                name,
+                collection.indexes === undefined
+                  ? collection
+                  : {
+                      ...collection,
+                      indexes: collection.indexes.map((index) =>
+                        index.partialFilterExpression === undefined
+                          ? index
+                          : {
+                              ...index,
+                              partialFilterExpression: withExtendedJsonKeysInOrder(
+                                index.partialFilterExpression,
+                              ),
+                            },
+                      ),
+                    },
+              ]),
+            ),
+          }),
+        },
+      },
+    ]),
+  );
+  return {
+    ...contract,
+    storage: {
+      ...contract.storage,
+      namespaces: blindCast<Namespaces, 'only the order of keys inside a filter changes'>(
+        namespaces,
+      ),
+    },
+  };
 }

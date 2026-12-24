@@ -1,4 +1,6 @@
+import { canonicalizeContractToObject } from '@internal/contract/hashing';
 import { effectiveControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import {
   MongoCollationOptions,
   MongoCollection,
@@ -9,7 +11,11 @@ import {
   MongoValueObject,
   MongoValueSet,
 } from '@internal/mongo-contract';
+import { indexFilterValues } from '@internal/mongo-schema-ir';
+import { mongoshText } from '@internal/mongo-value/extended-json';
+import { EXTENDED_JSON_KEYS, exampleExtendedJson } from '@internal/mongo-value/stored-values';
 import { applicationDomainOf } from '@repo/test-utils';
+import * as bson from 'bson';
 import { describe, expect, it } from 'vitest';
 import { MongoTargetContractSerializer } from '../src/core/mongo-target-contract-serializer';
 import { MongoTargetUnboundDatabase } from '../src/core/mongo-target-database';
@@ -379,5 +385,46 @@ describe('MongoTargetContractSerializer', () => {
         serialized: out.storage.namespaces[UNBOUND_NAMESPACE_ID].entries.valueObject,
       }).toEqual({ hydrated: true, serialized: { Address: address } });
     });
+  });
+});
+
+describe('a BSON value in the filter of an index', () => {
+  const serializer = new MongoTargetContractSerializer();
+
+  function contractWith(partialFilterExpression: unknown): unknown {
+    const contract = makeSingletonUnboundContractJson();
+    const posts = {
+      kind: 'mongo-collection',
+      documentShapes: [],
+      indexes: [
+        {
+          kind: 'mongo-index',
+          name: 'at_1',
+          keys: [{ field: 'at', direction: 1 }],
+          partialFilterExpression,
+        },
+      ],
+    };
+    Object.assign(contract.storage.namespaces[UNBOUND_NAMESPACE_ID].entries.collection, { posts });
+    return storedContract(contract);
+  }
+
+  it.each(EXTENDED_JSON_KEYS)('of the kind %s reaches the server through contract.json', (key) => {
+    const filter = { at: { $gte: exampleExtendedJson({ [key]: null }) } };
+    const file = JSON.stringify(
+      canonicalizeContractToObject(serializer.deserializeContract(contractWith(filter)), {
+        serializeContract: (contract) =>
+          serializer.serializeContract(
+            contract as Parameters<typeof serializer.serializeContract>[0],
+          ),
+        normalizeStorage: serializer.normalizeStorage,
+      }),
+    );
+    const [index] =
+      contractToMongoSchemaIR(serializer.deserializeContract(JSON.parse(file))).collection('posts')
+        ?.indexes ?? [];
+    const read = index?.partialFilterExpression ?? {};
+    expect(JSON.stringify(read)).toBe(JSON.stringify(filter));
+    expect(mongoshText(indexFilterValues(read, bson))).toBe(mongoshText(filter, { stored: true }));
   });
 });

@@ -32,6 +32,8 @@ export const KEY_MEANINGS: ReadonlyMap<string, KeyMeaning> = new Map([
   ['$uuid', { value: 'a UUID', code: 'new UUID("…")' }],
 ]);
 
+export const EXTENDED_JSON_KEYS: readonly string[] = [...KEY_MEANINGS.keys()];
+
 /** The code to write in place of the Extended JSON `document` with the key `key`. */
 export function codeInsteadOf(document: object, key: string): string | undefined {
   return key === '$date' && typeof Reflect.get(document, key) !== 'string'
