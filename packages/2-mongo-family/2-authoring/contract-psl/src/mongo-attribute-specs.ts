@@ -372,7 +372,8 @@ function buildIndexModelSpec(name: 'index' | 'unique') {
       },
       filter: {
         type: optional(json()),
-        documentation: 'A JSON partial-filter expression limiting which documents are indexed.',
+        documentation:
+          'A JSON partial-filter expression limiting which documents are indexed. A date, an ObjectId and other values JSON has no type for are written as MongoDB Extended JSON, such as `{ "$date": "2020-01-01T00:00:00Z" }`.',
       },
       include: {
         type: optional(list(str())),
@@ -410,7 +411,8 @@ function buildTextIndexModelSpec() {
       map: indexMapArg,
       filter: {
         type: optional(json()),
-        documentation: 'A JSON partial-filter expression limiting which documents are indexed.',
+        documentation:
+          'A JSON partial-filter expression limiting which documents are indexed. A date, an ObjectId and other values JSON has no type for are written as MongoDB Extended JSON, such as `{ "$date": "2020-01-01T00:00:00Z" }`.',
       },
       weights: {
         type: optional(record(int({ min: 1, max: 99_999 }))),

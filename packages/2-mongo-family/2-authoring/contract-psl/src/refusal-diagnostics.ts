@@ -40,6 +40,8 @@ export interface FieldSite {
 export interface IndexSite extends Site {
   readonly index: IndexNode;
   readonly label: string;
+  /** The value of its `filter` argument. */
+  readonly filterSpan?: PslSpan;
 }
 
 /** Where a model's polymorphism and indexes are written. */
@@ -358,6 +360,20 @@ export function refusalDiagnostic(
         base,
         'PSL_MONGO_VARIANT_SEPARATE_COLLECTION',
         `Mongo variant "${refusal.key.model}" cannot use a different collection than its base "${refusal.baseModel}". Mongo only supports single-collection polymorphism.`,
+      );
+    }
+    case 'indexFilterValue': {
+      const site = indexSiteOf(sites, refusal.key.model, refusal.key.position);
+      const { path, found, fix, spelling } = refusal.refusal;
+      // The filter is a string in the schema, so the quotes of the JSON in it are escaped.
+      const instead =
+        spelling === undefined
+          ? fix
+          : `write ${JSON.stringify(spelling.json).slice(1, -1)} instead${spelling.isExample ? ', with your own value' : ''}`;
+      return at(
+        { source: site.source, span: site.filterSpan ?? site.span },
+        'PSL_INVALID_INDEX',
+        `The filter of an index on model "${refusal.key.model}" holds ${path === '' ? '' : `at ${path} `}${found}. In the filter, ${instead}.`,
       );
     }
     case 'indexFieldUnknown':

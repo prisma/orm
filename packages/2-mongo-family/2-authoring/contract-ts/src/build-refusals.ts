@@ -6,7 +6,11 @@ import type {
 } from '@internal/framework-components/authoring';
 import type { DataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { GeneratorPhase } from '@internal/framework-components/components';
-import type { FieldOwner, MongoContractRefusal } from '@internal/mongo-contract';
+import type {
+  FieldOwner,
+  IndexFilterRefusal,
+  MongoContractRefusal,
+} from '@internal/mongo-contract';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 
 /** The part of a definition a refusal is about, by names and positions the definition carries. */
@@ -143,6 +147,13 @@ export type BuildRefusal = NonExhaustive<
       readonly kind: 'indexShape';
       readonly key: IndexKey;
       readonly rule: IndexShapeRule;
+      readonly signature: string;
+    }
+  | {
+      readonly kind: 'indexFilterValue';
+      readonly key: IndexKey;
+      readonly refusal: IndexFilterRefusal;
+      /** The index without its filter. */
       readonly signature: string;
     }
   | {

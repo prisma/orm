@@ -424,6 +424,19 @@ describe('buildMongoContractFromDefinition refusals', () => {
       [{ kind: 'indexShape', key: { kind: 'index', model: 'User', position: 0 } }],
     ],
     [
+      'a filter that spells a BSON value in another way',
+      {
+        models: [
+          user([scalar('a')], {
+            indexes: [
+              { fields: { a: 1 }, options: { partialFilterExpression: { a: { $oid: 'ann' } } } },
+            ],
+          }),
+        ],
+      },
+      [{ kind: 'indexFilterValue', key: { kind: 'index', model: 'User', position: 0 } }],
+    ],
+    [
       'a variant index whose filter contradicts its discriminator value',
       {
         models: [

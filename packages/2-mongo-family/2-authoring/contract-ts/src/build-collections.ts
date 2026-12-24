@@ -8,13 +8,16 @@ import {
   type MongoCollectionOptionsAuthoringInput,
   type MongoCollectionOptionsInput,
   MongoIndex,
+  type MongoIndexFilter,
   type MongoIndexInput,
   type PolymorphicIndexScope,
+  storedIndexFilter,
 } from '@internal/mongo-contract';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { notOk, ok, type Result } from '@internal/utils/result';
 import { storedFieldNameIn } from './build-models';
 import type { BuildRefusal, IndexKey, IndexShapeRule } from './build-refusals';
 import type { FieldNode, IndexNode, ModelNode } from './contract-definition';
@@ -167,13 +170,33 @@ function resolveVariantScope(
   };
 }
 
+/** The index with its filter as the contract holds it, or the builder's refusal of a value in it. */
+function withStoredFilter(
+  index: IndexNode,
+  key: IndexKey,
+  fields: readonly FieldNode[],
+): Result<IndexNode, BuildRefusal> {
+  const { partialFilterExpression: filter, ...others } = index.options ?? {};
+  if (filter === undefined) return ok(index);
+  const stored = storedIndexFilter(filter);
+  if (!stored.ok) {
+    const signature = indexSignature({ fields: index.fields, options: others }, fields);
+    return notOk({ kind: 'indexFilterValue', key, refusal: stored.failure, signature });
+  }
+  const partialFilterExpression = blindCast<
+    MongoIndexFilter,
+    'a filter in stored form is plain JSON'
+  >(stored.value);
+  return ok({ ...index, options: { ...index.options, partialFilterExpression } });
+}
+
 /** What the builder makes of one index a model writes, before it compares the index with the others in its collection. */
 export type CheckedIndex =
   | { readonly kind: 'accepted'; readonly written: IndexNode; readonly index: MongoIndex }
   | { readonly kind: 'refused'; readonly refusal: BuildRefusal };
 
 /**
- * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for an unknown field, a shape MongoDB refuses or a scope conflict.
+ * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for a value in its filter, an unknown field, a shape MongoDB refuses or a scope conflict.
  */
 export function checkModelIndexes(
   model: ModelNode,
@@ -181,8 +204,11 @@ export function checkModelIndexes(
   variantValues: ReadonlyMap<string, string>,
 ): readonly CheckedIndex[] {
   const polymorphicScope = resolveVariantScope(model, modelsByName, variantValues);
-  return (model.indexes ?? []).map((written, position): CheckedIndex => {
+  return (model.indexes ?? []).map((authored, position): CheckedIndex => {
     const key: IndexKey = { kind: 'index', model: model.modelName, position };
+    const converted = withStoredFilter(authored, key, model.fields);
+    if (!converted.ok) return { kind: 'refused', refusal: converted.failure };
+    const written = converted.value;
     const signature = indexSignature(written, model.fields);
     const missingField = findMissingIndexField(written, model.fields);
     if (missingField !== undefined) {

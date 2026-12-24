@@ -412,6 +412,26 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'indexFilterValue': {
+      const { path, found, fix, spelling } = refusal.refusal;
+      const at = path === '' ? 'holds' : `holds, at ${path},`;
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `The filter of model "${refusal.key.model}" index ${refusal.signature} ${at} ${found}.`,
+        {
+          fix:
+            spelling === undefined
+              ? `In the filter, ${fix}.`
+              : `Write ${spelling.typescript}, or ${spelling.json}${spelling.isExample ? ', with your own value' : ''}.${/^(?:new Date\(|-?[\dIN])/.test(spelling.typescript) ? '' : ' Import the class from "@prisma/orm-mongo/bson".'}`,
+          meta: {
+            modelName: refusal.key.model,
+            indexSignature: refusal.signature,
+            path,
+            reason: 'filter-value',
+          },
+        },
+      );
+    }
     case 'indexScopeConflict':
       return contractError(
         'CONTRACT.INDEX_INVALID',

@@ -675,9 +675,21 @@ function collectIndexes(
       source,
       span: attr.span,
       label: `${attributeText('@@', attr)} on model "${pslModel.name}"`,
+      ...ifDefined('filterSpan', argumentSpan(node, 'filter', sources)),
     });
   }
   return indexes;
+}
+
+/** Where the value of an attribute's named argument is written. */
+function argumentSpan(
+  node: ModelAttributeAst,
+  name: string,
+  sources: PslSources,
+): PslSpan | undefined {
+  const argument = [...(node.argList()?.args() ?? [])].find((arg) => arg.name()?.name() === name);
+  const value = argument?.value();
+  return value === undefined ? undefined : nodePslSpan(value.syntax, sources);
 }
 
 /** An attribute as the schema writes it, with its arguments as written. */
