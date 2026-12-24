@@ -214,6 +214,8 @@ Options besides the binding:
 
 `db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.User.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime, not against `db`: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
 
+`db.transaction(async (tx) => …)` runs the callback in a transaction: what it sends on `tx` is stored when it returns, and nothing is stored when it throws. `tx` is a `MongoTransactionContext<Contract>` with the client's `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`; a prepared handle runs in the transaction when it is given `tx`. The callback runs once, and transactions cannot be nested. It needs a replica set or a sharded cluster. `close()` waits for open transactions. See [ADR 357](../../../../docs/architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20has%20one%20level%2C%20runs%20once%20and%20ends%20at%20its%20first%20failed%20statement.md), which also has a loop that runs a transaction again when that can help.
+
 #### Writing a MongoDB extension
 
 A MongoDB extension declares each codec once, as a codec descriptor, and its pack and its runtime descriptor share that declaration:
@@ -258,7 +260,7 @@ export const shoutRuntime: MongoRuntimeExtensionDescriptor<'mongo'> = {
 - `__codecTypes`: a type-only field that gives each codec id its TypeScript input and output types, so fields that use the codec are typed in the contract and in `db.orm` results.
 - The pack goes in `defineContract({ extensions: { shout: shoutPack } })`, and the runtime descriptor in `mongo({ extensions: [shoutRuntime] })` and `mongoStatic({ extensions: [shoutRuntime] })`. The control descriptor for `extensions` in `prisma.config.ts` spreads the same metadata and adds `create()`, as the runtime descriptor does.
 
-Also exports the `MongoBinding`, `MongoBindingInput`, `MongoClient`, `MongoOptions` and `MongoTargetId` types.
+Also exports the `MongoBinding`, `MongoBindingInput`, `MongoClient`, `MongoOptions`, `MongoQueryMembers`, `MongoTargetId` and `MongoTransactionContext` types.
 
 ### `@internal/mongo/migration`
 

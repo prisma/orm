@@ -27,9 +27,7 @@ const accountsContract = defineContract({
 //
 // `MongoMemoryReplSet` (not `MongoMemoryServer`) is deliberate: FR4.4
 // documents that transactions and change streams require a replica set, so
-// the e2e environment matches the production story we point users at. A
-// future test that exercises `withTransaction()` (when TML-2313 lands) will
-// already work against this fixture without changes.
+// the e2e environment matches the production story we point users at.
 //
 // We use `{ uri, dbName }` rather than `{ url }` because `MongoMemoryReplSet`
 // returns URIs with a `?replicaSet=...` query string, which makes path-based

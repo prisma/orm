@@ -22,6 +22,8 @@ await runtime.transaction(async (tx) => {
 });
 ```
 
+The client's `db.transaction(fn)` does the same, and adds the client's members to `tx`, so an application writes `tx.orm.Product.where({ sku: 'a' }).updateFirst((p) => [p.stock.inc(-1)])`. This record describes the runtime, on which that is built.
+
 `transaction(fn)` calls `fn` with a context, `tx`. What `fn` sends on `tx` is stored when `fn` returns. When `fn` throws, nothing is stored and the call rejects with that error. This is what the SQL runtime's `withTransaction` does. MongoDB differs from SQL databases in what it can do inside a transaction, so this record decides five things:
 
 1. A transaction has one level.
@@ -96,7 +98,7 @@ async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
   }
 }
 
-await withRetries(() => runtime.transaction(async (tx) => { /* … */ }));
+await withRetries(() => db.transaction(async (tx) => { /* … */ }));
 ```
 
 The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An application that passes the connection of another library, such as Mongoose, can have two copies of `mongodb`, and the class of one does not match the errors of the other. For the same reason the driver recognises errors by name, code and label. That the labelled error can be reached through `cause` is part of this decision. The rule of section 2 makes the loop correct: a duplicate key that `fn` caught is not reported as an error to run again.
@@ -138,6 +140,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 | --- | --- |
 | Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED` |
 | Runtime | `transaction(fn)`. It owns the transaction activity, the refusal of work after the end, and the two `RUNTIME.*` errors |
+| Client | `db.transaction(fn)`. It connects on first use and adds `orm`, `mql`, `raw`, `enums` and `prepare` to the runtime's context. `db` is not assignable to the type of that context, `MongoTransactionContext`, so a function that takes one is not called outside a transaction by mistake |
 
 `rollback()` never rejects, and does nothing after a commit attempt or an abort. The driver sends the abort first, and then closes the cursors of open row streams, for at most one second. (While the transaction goes on, a stream that is stopped early has no such limit, because the next request must wait for its cursor.) When no primary can be reached, the abort waits for one as long as the client's `serverSelectionTimeoutMS` says, 30 seconds by default, so a failed statement, `rollback()` and a call whose `fn` threw reject only after that. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.
 

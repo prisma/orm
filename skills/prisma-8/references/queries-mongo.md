@@ -12,6 +12,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 - **`db.mql`** — typed aggregation-pipeline builder, by collection name. Start with `db.mql.from('<collection>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. It only builds a plan.
 - **`db.query(plan)`** — runs a plan and returns its documents. **`db.execute(plan)`** is only for an update or delete you want a count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on any other command. Both connect the client if needed.
 - **`db.raw.collection('<collection>')`** — commands sent as written, by collection name.
+- **`db.transaction(async (tx) => …)`** — stores the changes to several documents, or none. See [*Transactions*](#workflow--transactions).
 
 A model `User` with `@@map("users")` is `db.orm.User` in the ORM and `'users'` in `db.mql` and `db.raw`. A contract written in TypeScript can name its own `roots`; `db.orm` then has those names. An older `contract.json` keeps its collection names in `db.orm` until the next `contract emit`; the keys of `roots` in `contract.json` are what `db.orm` has.
 
@@ -204,11 +205,118 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 - **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
 - **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. To find or create, pass `update: {}`, which changes nothing. On a stored `null`, where `updateFirst` fails, `inc`, `mul`, `push` and `addToSet` start from 0 or an empty list, and `pull` and `pop` leave the `null`. A `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED`; so does `pull` with a regular expression.
 
-With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry; a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
+With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry (in a transaction it is not sent again; see [*Transactions*](#workflow--transactions)); a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
 
 **One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Combine them into one.
 
 **Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
+
+## Workflow — Transactions
+
+`db.transaction(async (tx) => …)` stores every write sent on `tx`, or none of them. It commits when the callback returns and resolves with its result. When the callback throws, nothing is stored and the call rejects with that error. `tx` has `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`, typed as on `db`; a prepared handle runs in the transaction when you pass it `tx`.
+
+```typescript
+await db.transaction(async (tx) => {
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
+});
+```
+
+**Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6's `update` and `delete` threw. Without the check, the example takes stock from one product and gives it to none.
+
+**One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents and all its field operations. `updateAll` and `deleteAll` are atomic for each document only: use a transaction when all of them must change or none.
+
+**The server must be a replica set or a sharded cluster.** Atlas clusters are. A standalone server refuses the first statement with `DRIVER.TRANSACTION_UNSUPPORTED`; a replica set of one member is enough for development, and the [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has the steps.
+
+**Mistakes to avoid,** the likeliest first:
+
+1. **`db` instead of `tx` in the callback, or in a function it calls.** Nothing refuses it. The write is not part of the transaction and stays when the transaction is rolled back. If it is to a document the transaction changed, it waits until the server ends the transaction, after 60 seconds by default; the transaction is then lost and the stray write is stored, once more on each attempt of a retry loop. When a transaction hangs or a change is stored several times, look for the `db` call before you add retries.
+2. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Return what they need from the callback, and do them after `db.transaction(...)` has resolved.
+3. **Catching a failed statement and going on.** Any statement that MongoDB refuses ends the transaction. If the callback returns anyway, the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` and nothing is stored. Let the error through. Where a duplicate is expected, use `upsert`, or read first.
+4. **Calling `db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. `tx` has no `transaction`. A function that takes part in its caller's transaction takes `tx`, and the outermost caller opens the transaction:
+
+   ```typescript
+   import type { MongoTransactionContext } from '@prisma/orm-mongo/runtime';
+
+   type Tx = MongoTransactionContext<Contract>;
+   async function createUser(tx: Tx, input: NewUser) { /* writes through tx */ }
+
+   await db.transaction((tx) => createUser(tx, input));
+   ```
+
+5. **Not awaiting a call on `tx`.** After the callback has returned, `tx` refuses work with `RUNTIME.TRANSACTION_CLOSED`. Read results inside the callback.
+
+**Running a transaction again.** When two transactions change the same document, MongoDB refuses one of them with `WriteConflict` (code 112), which Prisma 6 reported as `P2034`. Prisma runs the callback once and leaves a second run to you. Use this loop as it is. It repeats only when MongoDB says that a second run can help, so not after a duplicate key, and not when the first run may have been stored:
+
+```typescript
+function canRunAgain(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
+    if (error.hasErrorLabel('TransientTransactionError')) return true;
+  }
+  return canRunAgain(error.cause);
+}
+
+async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt === attempts || !canRunAgain(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 20 * 2 ** attempt));
+    }
+  }
+}
+
+await withRetries(() => db.transaction(async (tx) => { /* … */ }));
+```
+
+When the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, `error.cause.code` says what happened: with `DRIVER.TRANSACTION_ROLLED_BACK`, nothing was stored; with any other `cause`, the transaction may have been stored, so read the data before you run it again.
+
+**Coming from Prisma 6:**
+
+| Prisma 6 | Prisma 8 on MongoDB |
+| --- | --- |
+| `prisma.$transaction(async (tx) => …)` | `db.transaction(async (tx) => …)` |
+| `tx.x.update(…)` or `tx.x.delete(…)`, which throws `P2025` when nothing matches | `updateFirst(…)` or `deleteFirst()`, and throw if it returns `null` |
+| `prisma.$transaction([a, b])` | The callback form, with each call awaited on `tx` |
+| `timeout`, `maxWait` | None. Prisma 6 stopped a callback after 5 seconds by default; now only the server's limit applies, 60 seconds by default |
+| `isolationLevel` | None, and Prisma 6 had none on MongoDB either |
+| `Prisma.TransactionClient` | `MongoTransactionContext<Contract>` |
+| `P2034` | `WriteConflict` (112), and the loop above |
+| `prisma.$transaction` inside a callback | `db.transaction` inside a callback: in both, a second, independent transaction |
+
+### What replaces `onDelete`
+
+Prisma 8 never carries out `onDelete` on MongoDB. Write its steps in a transaction, in the retry loop above:
+
+```typescript
+await withRetries(() =>
+  db.transaction(async (tx) => {
+    // Cascade: delete the posts.
+    await tx.orm.Post.where({ authorId: id }).deleteAndCount();
+    // SetNull instead: await tx.orm.Post.where({ authorId: id }).updateAndCount({ authorId: null });
+    // Restrict instead: if ((await tx.orm.Post.where({ authorId: id }).first()) !== null) throw new Error('The user has posts');
+    await tx.orm.User.where({ id }).deleteFirst();
+  }),
+);
+```
+
+This alone does not stop another client from adding a post after the first step: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user:
+
+```typescript
+await withRetries(() =>
+  db.transaction(async (tx) => {
+    const author = await tx.orm.User.where({ id: authorId }).updateFirst((u) => [u.postCount.inc(1)]);
+    if (author === null) throw new Error('No such user');
+    await tx.orm.Post.create({ title, authorId });
+  }),
+);
+```
+
+One of the two then gets a write conflict, runs again and sees what the other stored. The change must be real: setting a field to the value it already has does not conflict. One place that adds a post without it leaves the gap open.
 
 ## Workflow — Aggregates
 
@@ -301,7 +409,7 @@ Update callbacks return arrays of field operations (`.set`, `.inc`, `.push`, `.p
 
 ## Workflow — Prepared statements (`db.prepare`)
 
-The concept: `db.prepare(declaration, (p) => plan)` builds a query-builder plan or an ORM read once and runs it many times with different values. The declaration names each parameter's codec (`{ email: 'mongo/string@1' }`, or `{ codecId: 'mongo/string@1', nullable: true }` to allow `null`); unknown codec ids fail to compile. The callback receives one placeholder per name and puts it where a value goes: filter operators (`eq`, `in`, …), update operators (`set`, `push`, …), insert documents, `fn.literal(p.x)`, and `limit` / `skip` (with a codec whose input is a number, such as `mongo/int32@1`). Each run encodes the value with the declared codec. Preparing opens no connection. Run the handle against `await db.runtime()`; do not pass `db` itself, which compiles and then fails when it runs:
+The concept: `db.prepare(declaration, (p) => plan)` builds a query-builder plan or an ORM read once and runs it many times with different values. The declaration names each parameter's codec (`{ email: 'mongo/string@1' }`, or `{ codecId: 'mongo/string@1', nullable: true }` to allow `null`); unknown codec ids fail to compile. The callback receives one placeholder per name and puts it where a value goes: filter operators (`eq`, `in`, …), update operators (`set`, `push`, …), insert documents, `fn.literal(p.x)`, and `limit` / `skip` (with a codec whose input is a number, such as `mongo/int32@1`). Each run encodes the value with the declared codec. Preparing opens no connection. Run the handle against `await db.runtime()`, or `tx` in a transaction; do not pass `db` itself, which compiles and then fails when it runs:
 
 ```typescript
 const byAuthor = await db.prepare(
@@ -339,7 +447,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
 4. **Mixing up model names and collection names.** `db.orm` takes the model's name (`db.orm.User`); `db.mql.from(...)`, `from(...)` inside `lookup`, and `db.raw.collection(...)` take the collection's name in the database (`'users'`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
-6. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
+6. **Using `db` inside `db.transaction(async (tx) => …)`.** Send everything through `tx`, and pass `tx` to the functions the callback calls. See [*Transactions*](#workflow--transactions).
 7. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
 8. **Reading documents with `db.execute(plan)`, or building with `db.query`.** `db.mql` builds a plan and `db.query(plan)` runs it. `db.execute(plan)` resolves a count only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for anything but an update or delete.
 9. **Expecting ORM `.aggregate(...)` / `.groupBy(...)`.** Use `db.mql.from(...).group(...).build()` instead.
@@ -361,5 +469,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 - [ ] Ran query-builder plans with `db.query(plan)`; used `db.execute(plan)` only for the count of an update or delete.
 - [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`.
 - [ ] For aggregations, used `db.mql.from(...).group(...)` rather than a non-existent ORM `.aggregate(...)`.
-- [ ] Did NOT confabulate `db.transaction`, `db.sql`, or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.
+- [ ] In a transaction: every call goes through `tx`, each document that must exist is checked for `null`, and nothing in the callback reaches outside the database.
+- [ ] Did NOT use the `mongodb` package's sessions for a transaction; used `db.transaction(...)`.
+- [ ] Did NOT confabulate `db.sql` or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.
 - [ ] Did NOT use the lower-level builder for something the ORM cleanly expresses.

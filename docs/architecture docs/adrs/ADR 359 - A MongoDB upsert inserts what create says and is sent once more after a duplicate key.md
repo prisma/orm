@@ -92,6 +92,6 @@ To tell the first case from the third, our runtime records each error that the M
 ## Consequences
 
 - Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is how MongoDB works, and the method's documentation says so.
-- After an error in one operation, a MongoDB transaction [has to be aborted and run again](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/). When the client gets transactions, `upsert` must not make the second attempt inside one.
+- After an error in one operation, a MongoDB transaction [has to be aborted and run again](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/). So `upsert` makes no second attempt inside a transaction, and the caller gets the duplicate-key error ([ADR 357](ADR%20357%20-%20A%20MongoDB%20transaction%20has%20one%20level%2C%20runs%20once%20and%20ends%20at%20its%20first%20failed%20statement.md)).
 - A value that both `create` and `update` give is sent twice, so a document of about half [MongoDB's size limit of 16 MiB](https://www.mongodb.com/docs/manual/reference/limits/#bson-documents) can make the command too large.
 - An executor that is not our runtime records no driver errors, so an `upsert` through it gets no second attempt, and the caller sees the 11000. One that wraps our runtime keeps it by passing on the same plan object, not a copy.

@@ -170,6 +170,19 @@ await db.orm.User.where({ id: user.id }).deleteFirst();
 
 Writes other than `create` and `createAll` require a `where`. Updating an embedded document is part of the parent's update, so it is atomic without a transaction.
 
+#### Transactions
+
+`db.transaction` stores the changes to several documents, or none of them. It needs a replica set or a sharded cluster.
+
+```typescript
+await db.transaction(async (tx) => {
+  await tx.orm.Post.where({ authorId: userId }).deleteAndCount();
+  await tx.orm.User.where({ id: userId }).deleteFirst();
+});
+```
+
+The callback runs once. When another transaction changed the same document, MongoDB refuses one of the two, and the application decides whether to run it again.
+
 #### The escape hatch
 
 `db.raw` sends MongoDB commands as written, for anything the ORM and the pipeline builder do not express.
@@ -192,7 +205,6 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 - **Portability between SQL and Mongo.** The contract model is shared, but a SQL contract and a Mongo contract are not interchangeable, and the ORM surfaces differ: the SQL ORM's `where` takes a callback with typed operators, Mongo's takes an object or a filter expression.
 - **Referential integrity.** Prisma 8 does not enforce referential actions on MongoDB: deleting a document does not cascade to, restrict on, or null out the documents that reference it.
-- **Transactions.** The Mongo client has no `db.transaction(...)`.
 - **Change streams.** There is no change-stream surface.
 - **Hiding that it's MongoDB.** Embedded documents, `ObjectId`, array operations and aggregation pipelines are all concepts the user will meet. Prisma 8 makes them type-safe, not invisible.
 - **Field-level encryption.** MongoDB's CSFLE and Queryable Encryption are driver-level concerns that Prisma 8 does not manage.
@@ -214,7 +226,7 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 | Vector / Atlas Search | 🟡 Raw pipeline stages | 🟡 Raw pipeline stages | 🟡 Raw queries | 🟡 `vectorSearch` and `search` stages on the pipeline builder |
 | Change streams | ✅ Native | ✅ Native | ❌ Not supported | ❌ Not supported |
 | Schema evolution | ❌ Manual scripts | 🟡 Manual (middleware) | ❌ No Mongo migrations | ✅ Planned migrations with data transforms |
-| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | ❌ Not supported |
+| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | ✅ `db.transaction` (replica set) |
 | Cross-family support | ➖ N/A | ➖ N/A | 🟡 SQL + Mongo (separate) | ✅ One contract model and toolchain for SQL and Mongo |
 | Plugin/middleware | ❌ None | 🟡 Mongoose plugins | 🟡 Limited | ✅ Middleware chain on `mongo()` |
 
