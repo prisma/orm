@@ -8,6 +8,9 @@ changes:
       matches:
         - 'findOneAndUpdate'
         - '\$setOnInsert'
+        - '\bcommand\??\.update\b'
+        - '\bintercept\b'
+        - '\bonRow\b'
         - 'activityEnded'
         - 'beforeEncode'
 ---
