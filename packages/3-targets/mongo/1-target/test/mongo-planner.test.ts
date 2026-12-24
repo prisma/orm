@@ -27,6 +27,7 @@ import {
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
+  type MongoSchemaCollectionOptionsInput,
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
@@ -2031,8 +2032,12 @@ describe('MongoMigrationPlanner', () => {
       });
     });
 
+    /** Collection options that a contract and a schema both take. */
+    type Options = Omit<MongoSchemaCollectionOptionsInput, 'collation'> & {
+      readonly collation?: MongoCollationOptionsInput;
+    };
+
     describe('options in the form MongoDB reports them', () => {
-      type Options = ConstructorParameters<typeof MongoSchemaCollectionOptions>[0];
       const planFrom = (origin: Options, written: Options, fromDatabase: boolean) => {
         const result = planner.plan({
           spaceId: 'app',
@@ -2054,7 +2059,9 @@ describe('MongoMigrationPlanner', () => {
           snapshotsImportPath: '../../snapshots',
         });
         return result.kind === 'success'
-          ? result.plan.operations.map(({ label }) => label)
+          ? settledOperations(result.plan as PlannerProducedMongoMigration).map(
+              ({ label }) => label,
+            )
           : result.conflicts.map(({ summary }) => summary);
       };
       const refused = (option: string) => [
@@ -2197,14 +2204,7 @@ describe('MongoMigrationPlanner', () => {
       });
     });
 
-    it.each<
-      [
-        string,
-        ConstructorParameters<typeof MongoSchemaCollectionOptions>[0],
-        ConstructorParameters<typeof MongoSchemaCollectionOptions>[0],
-        string,
-      ]
-    >([
+    it.each<[string, Options, Options, string]>([
       [
         'a changed value',
         { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'minutes' } },
