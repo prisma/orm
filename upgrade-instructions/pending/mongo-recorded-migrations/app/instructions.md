@@ -19,26 +19,46 @@ If no database is waiting for a `prisma db migrate` that stopped part way, there
 
 8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. The new release reads the same signature, so it starts at the first of them again too. That can fail on every run, for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`, and a data transform without a `check` changes the data a second time. So do this before `prisma db migrate` runs there again.
 
-1. **Find the migration in which the first failed run stopped.** Its output, for example in the deploy log, names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations `prisma migration status` lists as pending. A later run may have stopped earlier than the first, so use the first one's output. If you don't have it, or the `id` is in several pending migrations, stop and ask the user: naming a migration too late means that an earlier one is never applied.
+1. **Find the migration in which the first failed run stopped.** Its output, for example in the deploy log, names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations `prisma migration status` lists as pending. A later run may have stopped earlier than the first, so use the first one's output. If the first run stopped with `MIGRATION.SCHEMA_VERIFY_FAILED`, no operation is named: 8.0.1 checked the schema only after the last migration, so the last one of that run is the one that stopped. If you don't have it, or the `id` is in several pending migrations, stop and ask the user: naming a migration too late means that an earlier one is never applied.
 2. **If it is the first pending migration, this database needs no correction.** Fix what stopped it and run `prisma db migrate`.
 3. **Otherwise collect three values:**
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
    - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
    - `invariants`: every entry of `providedInvariants` in the `migration.json` of each pending migration before the one that stopped. Often there are none.
-4. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database:
+4. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database, look at the present signature:
+
+   ```js
+   db.prisma_signatures.findOne({ _id: 'app' });
+   ```
+
+   For the migrations of an extension, `_id` is the name of its folder under `migrations/`, here and below. Its `storageHash` has to be the `from` in the `migration.json` of the first pending migration. If it isn't, start again at step 1.
+
+   If there is a signature, change it. The filter names the present `storageHash`, so that a change by somebody else in between is not overwritten:
 
    ```js
    db.prisma_signatures.updateOne(
-     { _id: 'app' },
+     { _id: 'app', storageHash: '<present storageHash>' },
      {
        $set: { storageHash: '<storageHash>', profileHash: '<profileHash>', updatedAt: new Date() },
        $addToSet: { invariants: { $each: [/* '<invariant>', … */] } },
      },
-     { upsert: true },
    );
    ```
 
-   For the migrations of an extension, `_id` is the name of its folder under `migrations/`.
+   If it answers `matchedCount: 0`, the signature has changed since: start again at step 1.
+
+   If `findOne` answers `null`, because 8.0.1 had not finished any run on this database, insert one. It fails when somebody else has written one in between; then start again at step 1.
+
+   ```js
+   db.prisma_signatures.insertOne({
+     _id: 'app',
+     storageHash: '<storageHash>',
+     profileHash: '<profileHash>',
+     invariants: [/* '<invariant>', … */],
+     updatedAt: new Date(),
+   });
+   ```
+
 5. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. If it doesn't, compare the values again before you go on.
 6. **Finish.** Fix what stopped that migration, then run `prisma db migrate --db <url>`. Operations whose check shows they already ran are skipped. In this one migration, a data transform without a `check` that had finished runs again: if that would change the data twice, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`.
 
