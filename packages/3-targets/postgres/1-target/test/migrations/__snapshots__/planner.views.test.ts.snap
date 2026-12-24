@@ -1,0 +1,83 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migration plan > says what changed in the declaration of a view 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/a3c1032699509c1fcfbda3804e34e6b1a7cac6f4cbbe9a36c9a6d99772a834ad/contract';
+import endContract from '../../snapshots/a3c1032699509c1fcfbda3804e34e6b1a7cac6f4cbbe9a36c9a6d99772a834ad/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-postgres/migration';
+
+export default class M extends Migration<never, End> {
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The declaration of view "public"."totals" changed: column "orders" changes from int8 to numeric; column "spent" of type numeric is new; column "gone" is gone.
+      // If the view in the database was right all along and only the declaration is corrected, delete this step.
+      // Otherwise replace placeholder(...) with a string that holds your SQL, because Prisma doesn't change views:
+      //   DROP VIEW "public"."totals";
+      //   CREATE VIEW "public"."totals" AS
+      //   SELECT ...;
+      // or, for a materialized view:
+      //   DROP MATERIALIZED VIEW "public"."totals";
+      //   CREATE MATERIALIZED VIEW "public"."totals" AS
+      //   SELECT ...;
+      // Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.
+      // If this migration drops or changes a column that the view reads, PostgreSQL refuses while the view exists. Then drop the view in a \`rawSql\` step of its own before that change, and only create it here.
+      rawSql({
+        id: "view.\\"public\\".\\"totals\\"",
+        label: "Replace view \\"totals\\"",
+        operationClass: "widening",
+        target: {
+        id: "postgres",
+        details: { schema: "public", objectType: "view", name: "totals" },
+      },
+        precheck: [],
+        execute: [{ description: "Replace view \\"totals\\"", sql: placeholder("the SQL of view \\"public\\".\\"totals\\"") }],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > writes the step as rawSql, with the SQL of a new view in its comment 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/30bcbea368b28722a49a11cca8330548e0ae95ca6f100c93275fd97ae882a78f/contract';
+import endContract from '../../snapshots/30bcbea368b28722a49a11cca8330548e0ae95ca6f100c93275fd97ae882a78f/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-postgres/migration';
+
+export default class M extends Migration<never, End> {
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // View "public"."totals" is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.
+      // This works whether or not a database already has the view:
+      //   CREATE OR REPLACE VIEW "public"."totals" AS
+      //   SELECT ...;
+      // or, for a materialized view:
+      //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
+      //   SELECT ...;
+      // Delete this step only if every database already has the view before this migration runs, a new and empty one included.
+      rawSql({
+        id: "view.\\"public\\".\\"totals\\"",
+        label: "Create view \\"totals\\"",
+        operationClass: "additive",
+        target: {
+        id: "postgres",
+        details: { schema: "public", objectType: "view", name: "totals" },
+      },
+        precheck: [],
+        execute: [{ description: "Create view \\"totals\\"", sql: placeholder("the SQL of view \\"public\\".\\"totals\\"") }],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;

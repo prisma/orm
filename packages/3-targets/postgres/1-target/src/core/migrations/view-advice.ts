@@ -1,0 +1,93 @@
+import type { DeclaredView } from './declared-view';
+
+function listed(items: readonly string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/** The SQL that drops a view, as advice writes it: Prisma doesn't record whether a view is materialized. */
+export function dropViewText(sqlName: string): string {
+  return `\`DROP VIEW ${sqlName}\`, or DROP MATERIALIZED VIEW for a materialized one`;
+}
+
+const FILL_AND_APPLY =
+  'Write the SQL that creates the view into that step, run the file with `node`, and apply the migration with `prisma db migrate`.';
+
+/** How to build an empty database, where no view can exist before the tables it reads. */
+export const EMPTY_DATABASE_ADVICE = `Prisma never creates a view, and a view can't exist before the tables it reads, so build an empty database with migrations. Run \`prisma migration plan\`, with \`--from @empty\` if the project has no migrations yet: a migration it writes has a step for each view in its migration.ts. ${FILL_AND_APPLY} If the migrations on disk already lead to this contract, run only \`prisma db migrate\`.`;
+
+/** The way that works for every database `db init` or `db update` changes: tables first, then the view, then both. */
+function withoutViewsFirst(views: readonly DeclaredView[], dropFirst: boolean): string {
+  const [it, them] = views.length === 1 ? ['the view', 'it'] : ['the views', 'them'];
+  const drop = dropFirst
+    ? `, drop ${them} from the database with ${listed(views.map(({ sqlName }) => dropViewText(sqlName)))}`
+    : '';
+  return `take ${it} out of the contract source, run \`prisma contract emit\`${drop}, and run this command; then create ${it} in the database with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again.`;
+}
+
+/**
+ * How to go on when a change to tables is pending and a view the contract declares stands in the way: the view is missing or differs, or, with `dropFirst`, it reads what the change touches. A migration can start only from a contract the project has recorded, so it is offered only for a database whose contract is known.
+ */
+export function pendingChangesAdvice(input: {
+  readonly views: readonly DeclaredView[];
+  readonly databaseContractKnown: boolean;
+  readonly dropFirst: boolean;
+}): string {
+  const without = withoutViewsFirst(input.views, input.dropFirst);
+  if (!input.databaseContractKnown) {
+    return `Prisma never creates, changes or drops a view, and this run would also change other things, which a view may read. ${without.charAt(0).toUpperCase()}${without.slice(1)}`;
+  }
+  const inMigration = input.dropFirst
+    ? 'in its migration.ts, add a `rawSql` step that drops the view before the change, and one that creates it again after the change; run the file with `node`, and apply the migration with `prisma db migrate`.'
+    : `it writes a step for each view into migration.ts. ${FILL_AND_APPLY}`;
+  return `Prisma never creates, changes or drops a view, and this run would also change other things, which a view may read. If \`prisma db migrate\` keeps this database up to date, or the project has no migrations yet and its \`db\` ref is at this database's contract, plan a migration with \`prisma migration plan\`: ${inMigration} Otherwise ${without}`;
+}
+
+/** How to go on when only views differ. */
+export const ONLY_VIEWS_DIFFER_ADVICE =
+  'Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run `prisma contract emit`; then run this command again.';
+
+export function viewStepComment(input: {
+  readonly sqlName: string;
+  readonly change:
+    | { readonly kind: 'new' }
+    | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
+    | { readonly kind: 'changed'; readonly differences: readonly string[] };
+}): string {
+  const { sqlName, change } = input;
+  const create = (statement: string) => [`  ${statement} ${sqlName} AS`, '  SELECT ...;'];
+  switch (change.kind) {
+    case 'new':
+      return [
+        `View ${sqlName} is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.`,
+        'This works whether or not a database already has the view:',
+        ...create('CREATE OR REPLACE VIEW'),
+        'or, for a materialized view:',
+        ...create('CREATE MATERIALIZED VIEW IF NOT EXISTS'),
+        'Delete this step only if every database already has the view before this migration runs, a new and empty one included.',
+      ].join('\n');
+    case 'replacesTable':
+      return [
+        change.tableDropped
+          ? `View ${sqlName} takes the place of the table of that name, which an earlier step of this migration drops.`
+          : `View ${sqlName} takes the place of the table of that name. This migration doesn't drop that table, because its control policy doesn't let Prisma change it: drop or rename it before this step.`,
+        "Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL:",
+        ...create('CREATE VIEW'),
+        'or, for a materialized view:',
+        ...create('CREATE MATERIALIZED VIEW'),
+        "Don't delete this step: without the view, the migration fails.",
+      ].join('\n');
+    case 'changed':
+      return [
+        `The declaration of view ${sqlName} changed: ${change.differences.join('; ')}.`,
+        'If the view in the database was right all along and only the declaration is corrected, delete this step.',
+        "Otherwise replace placeholder(...) with a string that holds your SQL, because Prisma doesn't change views:",
+        `  DROP VIEW ${sqlName};`,
+        ...create('CREATE VIEW'),
+        'or, for a materialized view:',
+        `  DROP MATERIALIZED VIEW ${sqlName};`,
+        ...create('CREATE MATERIALIZED VIEW'),
+        'Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.',
+        'If this migration drops or changes a column that the view reads, PostgreSQL refuses while the view exists. Then drop the view in a `rawSql` step of its own before that change, and only create it here.',
+      ].join('\n');
+  }
+}

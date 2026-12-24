@@ -109,6 +109,7 @@ export function contractToPostgresDatabaseSchemaNode(
       extensions: [],
       existingSchemas: [],
       serverVersionNumber: undefined,
+      derivedFrom: 'contract',
     });
   }
 
@@ -336,5 +337,6 @@ export function contractToPostgresDatabaseSchemaNode(
     extensions,
     existingSchemas: ownedSchemas,
     serverVersionNumber: undefined,
+    derivedFrom: 'contract',
   });
 }

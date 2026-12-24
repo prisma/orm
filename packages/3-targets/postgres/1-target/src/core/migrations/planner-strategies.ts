@@ -150,7 +150,7 @@ function namespaceIdForDdlSchema(ctx: StrategyContext, ddlSchemaName: string): s
 // ============================================================================
 
 /** `allowed`, or why the plan may not drop a foreign key: the control policy keeps it away from the table, or another contract space owns the table. */
-export type ForeignKeyDropAuthority = 'allowed' | 'controlPolicy' | 'otherSpace';
+export type ForeignKeyDropAuthority = 'allowed' | 'controlPolicy' | 'otherSpace' | 'underViewName';
 
 /**
  * Context passed to each migration strategy.
