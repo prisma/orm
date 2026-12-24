@@ -1,5 +1,7 @@
 import type { CONTRACT_FORMAT_VERSIONS_READ } from '@internal/contract/stored-format';
+import { blindCast } from '@internal/utils/casts';
 import type { JsonObject } from '@internal/utils/json';
+import type { SerializedIndex } from './serialized-index';
 
 export type SqlContractFormatVersion = (typeof CONTRACT_FORMAT_VERSIONS_READ)[number];
 
@@ -36,14 +38,15 @@ export const formatVersionContent: readonly FormatVersionContent[] = [
   { version: 2, nameIn: operatorClassesIn },
 ];
 
-function operatorClassesIn({ storage }: Contract<SqlStorage>): string | undefined {
+function operatorClassesIn({ storage }: SqlContractJson): string | undefined {
   const named = Object.values(storage.namespaces).flatMap(({ entries }) =>
-    Object.entries(entries.table ?? {}).flatMap(([table, { indexes }]) =>
-      indexes.flatMap(({ name, opclasses }) =>
-        opclasses === undefined
-          ? []
-          : [`the operator classes of index "${name}" on table "${table}"`],
-      ),
+    Object.entries(entries['table'] ?? {}).flatMap(([table, { indexes }]) =>
+      blindCast<
+        readonly Pick<SerializedIndex, 'name' | 'opclasses'>[],
+        'the contract schema has checked the indexes of a file, and a contract that is written was built from them'
+      >(indexes)
+        .filter(({ opclasses }) => opclasses !== undefined)
+        .map(({ name }) => `the operator classes of index "${name}" on table "${table}"`),
     ),
   );
   return named.length === 0 ? undefined : named.join(', ');
