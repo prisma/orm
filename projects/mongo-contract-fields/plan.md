@@ -20,7 +20,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
-| B1 | `storage` lists each collection's documents | TML-2961 | A2 | Not started |
+| B1 | `storage` lists each collection's documents | TML-2961 | A2 | Being built |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1 | Not started |
 | B3 | The validator in its final form | TML-4003, TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
