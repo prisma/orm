@@ -51,7 +51,7 @@ describe('Prisma 7 partial indexes against the database Prisma 7 built', () => {
         {
           path: ['database', 'public', 'Item', 'index:Item_raw_enum'],
           explanation: {
-            text: `The contract's index has the predicate "status = 'ACTIVE'", and the database's index has the predicate "(status = 'ACTIVE'::\\"Status\\")". Each text is shown as a double-quoted string, in which \\" stands for a double quote and \\\\ for a backslash. ${advice}`,
+            text: `The contract's index has the predicate "status = 'ACTIVE'", and the database's index has the predicate "(status = 'ACTIVE'::\\"Status\\")". Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break. ${advice}`,
             cause: 'possibly-equivalent',
           },
         },
