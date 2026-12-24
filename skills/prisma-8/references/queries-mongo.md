@@ -232,7 +232,7 @@ await db.transaction(async (tx) => {
 **Mistakes to avoid,** the likeliest first:
 
 1. **`db` instead of `tx` in the callback, or in a function it calls.** Nothing refuses it. The write is not part of the transaction and stays when the transaction is rolled back. If it is to a document the transaction changed, it waits until the server ends the transaction, after 60 seconds by default; the transaction is then lost and the stray write is stored, once more on each attempt of a retry loop. When a transaction hangs or a change is stored several times, look for the `db` call before you add retries.
-2. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Return what they need from the callback, and do them after `db.transaction(...)` has resolved.
+2. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Do them after `db.transaction(...)` has resolved. If one then fails, the transaction stays stored, so record work that must not be lost as a document in the transaction.
 3. **Catching a failed statement and going on.** Any statement that MongoDB refuses ends the transaction. If the callback returns anyway, the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` and nothing is stored. Let the error through. Where a duplicate is expected, use `upsert`, or read first.
 4. **Calling `db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. `tx` has no `transaction`. A function that takes part in its caller's transaction takes `tx`, and the outermost caller opens the transaction:
 
@@ -286,7 +286,7 @@ When the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, `error.cause.cod
 | `isolationLevel` | None, and Prisma 6 had none on MongoDB either |
 | `Prisma.TransactionClient` | `MongoTransactionContext<Contract>` |
 | `P2034` | `WriteConflict` (112), and the loop above |
-| `prisma.$transaction` inside a callback | `db.transaction` inside a callback: in both, a second, independent transaction |
+| `prisma.$transaction` inside a callback | The same as `db.transaction` inside a callback: mistake 4 |
 
 ### What replaces `onDelete`
 
@@ -299,12 +299,13 @@ await withRetries(() =>
     await tx.orm.Post.where({ authorId: id }).deleteAndCount();
     // SetNull instead: await tx.orm.Post.where({ authorId: id }).updateAndCount({ authorId: null });
     // Restrict instead: if ((await tx.orm.Post.where({ authorId: id }).first()) !== null) throw new Error('The user has posts');
-    await tx.orm.User.where({ id }).deleteFirst();
+    const deleted = await tx.orm.User.where({ id }).deleteFirst();
+    if (deleted === null) throw new Error('No such user');
   }),
 );
 ```
 
-This alone does not stop another client from adding a post after the first step: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user:
+This alone does not stop another client from adding a post after the first step: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. Set it to 0 in existing users in the migration that adds it. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
 
 ```typescript
 await withRetries(() =>
@@ -316,7 +317,7 @@ await withRetries(() =>
 );
 ```
 
-One of the two then gets a write conflict, runs again and sees what the other stored. The change must be real: setting a field to the value it already has does not conflict. One place that adds a post without it leaves the gap open.
+One of the two then gets a write conflict, runs again and sees what the other stored. Setting a field to the value it already has does not conflict.
 
 ## Workflow — Aggregates
 
@@ -470,6 +471,5 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 - [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`.
 - [ ] For aggregations, used `db.mql.from(...).group(...)` rather than a non-existent ORM `.aggregate(...)`.
 - [ ] In a transaction: every call goes through `tx`, each document that must exist is checked for `null`, and nothing in the callback reaches outside the database.
-- [ ] Did NOT use the `mongodb` package's sessions for a transaction; used `db.transaction(...)`.
 - [ ] Did NOT confabulate `db.sql` or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.
 - [ ] Did NOT use the lower-level builder for something the ORM cleanly expresses.
