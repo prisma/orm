@@ -107,7 +107,7 @@ A contract groups its storage entries by kind: tables are under `entries.table`,
 
 Say an extension stores entries of a kind named `view`, and a later release adds a built-in kind of that name. If the extension's kind won wherever the extension is installed, `entries.view` would mean two things in a stored file. The file doesn't say which one. The check of the format version reads it without knowing the extensions, and takes every `entries.view` for a database view, which needs version 2 ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)). So our kind wins, and a contract with the extension's entries is refused, because they don't have the shape of ours.
 
-This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused. An application that merely has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types, or an attribute of its name to the registry of model attributes, while that registry refuses a duplicate.
+This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused, and code of the extension that creates a contract serializer with the kind. Otherwise an application that has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types, or an attribute of its name to the registry of model attributes, while that registry refuses a duplicate.
 
 A block has two names: the keyword in the schema, for which the rules above hold, and the kind it stores under. A model attribute that stores an entry has one name for both, so it falls under this exception. One that adds an index doesn't.
 
@@ -139,7 +139,7 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - Extension authors meet new refusals: an operation named like a built-in function or field method, such as `eq` or `and`, or like a query operation a SQL target has in 8.0, such as `ilike` or `fullTextMatches`; and an aggregate overload from one package on a codec another package's overload already reaches, where today an exact claim silently wins.
 - An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
 - An extension whose kind of storage entry has the name of a built-in kind we add later must rename it, and contracts already stored with it are refused.
-- An application with such an extension installed, and no entry of that kind in its contracts, keeps working.
+- An application with such an extension installed, and no entry of that kind in its contracts, keeps working, unless the extension creates a contract serializer with that kind.
 - Apart from operations and `using` methods, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins over the added one.
 
 ## Alternatives considered

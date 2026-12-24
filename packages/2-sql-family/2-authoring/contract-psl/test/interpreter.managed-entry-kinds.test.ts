@@ -17,12 +17,14 @@ const interpretingWith = (authoringContributions: AuthoringContributions, schema
     authoringContributions,
   });
 
-const blockStoringUnder = (discriminator: string): AuthoringContributions => ({
+const nameOnly = (block: { readonly name: string }): object => ({ name: block.name });
+
+const blockStoringUnder = (discriminator: string, factory = nameOnly): AuthoringContributions => ({
   entityTypes: {
     acmeThing: {
       kind: 'entity',
       discriminator,
-      output: { factory: (block: { readonly name: string }) => ({ name: block.name }) },
+      output: { factory },
     },
   },
   pslBlockDescriptors: {
@@ -67,5 +69,22 @@ describe('an extension that stores entries under a kind', () => {
     ['model attribute', attributeStoringUnder('acme-view'), user('@@acme-view')],
   ])('is accepted for a %s when the kind has a prefix', (_, contributions, schema) => {
     expect(interpretingWith(contributions, schema)()).toMatchObject({ ok: true });
+  });
+
+  it('is accepted for a block that stores a table in a namespace without one', () => {
+    const table = {
+      columns: { id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false } },
+      uniques: [],
+      indexes: [],
+      foreignKeys: [],
+    };
+    const result = interpretingWith(
+      blockStoringUnder('table', () => table),
+      `namespace audit {\n  acme_thing log {}\n}\n${user()}`,
+    )();
+    expect(result).toMatchObject({
+      ok: true,
+      value: { storage: { namespaces: { audit: { entries: { table: { log: table } } } } } },
+    });
   });
 });

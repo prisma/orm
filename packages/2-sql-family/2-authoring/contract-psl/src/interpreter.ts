@@ -3191,12 +3191,13 @@ export function interpretPslDocumentToSqlContract(
         }
       }
     }
-    // An extension's entity may derive a value set, which joins the namespace's own below.
-    const { valueSet: _derivedValueSets, ...storedEntities } = {
-      ...entities,
-      ...attributeEntities,
-    };
-    assertNoManagedEntityKinds(nsInput.id, storedEntities);
+    // An extension's entity may derive a value set, which joins the namespace's own below. A block may store a table, as in 8.0.
+    const {
+      valueSet: _valueSets,
+      table: _tables,
+      ...otherEntities
+    } = { ...entities, ...attributeEntities };
+    assertNoManagedEntityKinds(nsInput.id, otherEntities);
     const mergedValueSet = { ...nsInput.entries['valueSet'], ...entities?.['valueSet'] };
     const extended: SqlNamespaceInput = {
       ...nsInput,

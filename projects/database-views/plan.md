@@ -91,6 +91,10 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 **Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. A table that has the name of an `observed` view would be planned for dropping today. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
+A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's.
+
+After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework: find a way without changing it, or ask the coordinator.
+
 **Criteria.** 6 and 7.
 
 ## 3c. TypeScript declares a view
@@ -113,7 +117,7 @@ A many-to-many relation to a view states the view's columns it joins on (`target
 
 The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
 
-**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. A test covers it. The case this misses, a configuration composed by hand from the family package, is stated in the pull request.
+**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. The control client of each database package composes the same components and makes the same choice. Tests cover both. This misses a configuration composed by hand from the family package, which would still stop, and ADR 342 allows no such case. So before slice 4 starts, the coordinator decides between an optional member on the framework's `AuthoringAttributeSpecContributions`, which marks an attribute that gives way, and a sentence in ADR 342 that allows the gap.
 
 **Criteria.** 10 in PSL.
 
@@ -138,4 +142,3 @@ From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn onl
 ## Close-out
 
 Manual QA of the whole path by a fresh agent, an answer on prisma/orm#31367 once a release has it, and removal of this folder.
-- A Linear ticket for a check that fails when a release adds a name to a registry that refuses every duplicate, without letting an extension's name win (ADR 342). Without it nothing reminds the author of such a change.
