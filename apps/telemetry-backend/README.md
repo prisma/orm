@@ -115,21 +115,21 @@ The app is described in `prisma.config.ts` and deployed with Prisma Composer. It
 
 On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml) deploys two services that run the same code and write to the same database:
 
-1. `prisma deploy` creates or updates the project `cli-telemetry` and its database, applies the pending migrations, and deploys the service `events`. No CLI sends to it yet. It is there for a later CLI release, which can then use a hostname of our own.
+1. `prisma deploy` creates or updates the database, applies the pending migrations, and deploys the service `events`. No CLI sends to it yet. It is there for a later CLI release, which can then use a hostname of our own.
 2. `pnpm run deploy:for-released-clis` deploys to the service whose address is compiled into every published CLI. Composer cannot manage a service it did not create, so this stays until those versions are out of use.
 
 | Secret | Meaning |
 | --- | --- |
-| `TELEMETRY_DEPLOY_SERVICE_TOKEN` | Prisma service token for the whole workspace "ORM Telemetry". |
-| `TELEMETRY_DEPLOY_PROJECT_ID` | The older project, which holds the service whose address released CLIs use. |
-| `TELEMETRY_DEPLOY_SERVICE_ID` | That service. |
+| `TELEMETRY_DEPLOY_SERVICE_TOKEN` | Prisma service token that can deploy to that project, in the workspace "ORM Telemetry". |
+| `TELEMETRY_DEPLOY_PROJECT_ID` | The project `cli-telemetry`, which holds both services. |
+| `TELEMETRY_DEPLOY_SERVICE_ID` | The service whose address released CLIs use. |
 | `TELEMETRY_DATABASE_URL` | Direct connection string of the database `prisma deploy` created. Create a connection only for this in the Prisma Console after the first deploy, then run the workflow again. When you rotate it, update the secret and run the workflow. |
 
-**These changes lose stored events:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Deleting the project `cli-telemetry` deletes the database. Deleting the older project deletes the service that released CLIs use, and its address cannot be created again.
+**These changes lose stored events:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Deleting the project also deletes the service that released CLIs use, and its address cannot be created again.
 
 ### Reading the events
 
-Events from before 4 June 2026 are in the older project's database, `telemetry-events`. Later ones are in the database of the project `cli-telemetry`. Leave out rows whose `installationId` is `telemetry-check`.
+Events from before 4 June 2026 are in the project's old database, `telemetry-events`. Later ones are in the database Composer created, `database`. Leave out rows whose `installationId` is `telemetry-check`.
 
 ### Checking that events are stored
 
