@@ -136,30 +136,15 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};
-  private inheritsCollation: boolean | undefined;
 
   evaluate(filter: MongoFilterExpr, doc: Record<string, unknown>): boolean {
     this.doc = doc;
-    this.inheritsCollation = undefined;
-    return filter.accept(this);
-  }
-
-  /**
-   * Evaluates the filter against an index as `listIndexes` reports it. MongoDB gives an index created without a collation its collection's default one and reports that, and reports none for the `simple` collation. So the index has a collation of its own only when it does not inherit the collection's, and one reported without a collation compares as `simple`.
-   */
-  evaluateIndex(
-    filter: MongoFilterExpr,
-    index: Record<string, unknown>,
-    inheritsCollation: boolean,
-  ): boolean {
-    this.doc = index;
-    this.inheritsCollation = inheritsCollation;
     return filter.accept(this);
   }
 
   field(expr: MongoFieldFilter): boolean {
     if (!SUPPORTED_FIELD_OPERATORS.has(expr.op)) throw unsupportedOperator(expr.op);
-    const { values, throughArray } = valuesAt(this.comparedDoc(expr.field), expr.field);
+    const { values, throughArray } = valuesAt(this.doc, expr.field);
     if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
     return expr.op === '$ne'
       ? values.every((value) => evaluateFieldOp(expr.op, value, expr.value))
@@ -179,19 +164,8 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   exists(expr: MongoExistsExpr): boolean {
-    if (this.inheritsCollation !== undefined && expr.field === 'collation') {
-      return expr.exists === !this.inheritsCollation;
-    }
     const has = valuesAt(this.doc, expr.field).values.some((value) => value !== undefined);
     return expr.exists ? has : !has;
-  }
-
-  private comparedDoc(field: string): Record<string, unknown> {
-    const reportedSimple =
-      this.inheritsCollation !== undefined && this.doc['collation'] === undefined;
-    return reportedSimple && field.split('.')[0] === 'collation'
-      ? { ...this.doc, collation: { locale: 'simple' } }
-      : this.doc;
   }
 
   expr(_expr: MongoExprFilter): boolean {

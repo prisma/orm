@@ -18,9 +18,12 @@ export class ListIndexesCommand extends MongoAstNode {
 
 export class ListCollectionsCommand extends MongoAstNode {
   readonly kind = 'listCollections' as const;
+  /** Lists only the collection of this name. A check stored in `ops.json` cannot name one. */
+  declare readonly collection?: string;
 
-  constructor() {
+  constructor(collection?: string) {
     super();
+    if (collection !== undefined) this.collection = collection;
     this.freeze();
   }
 
