@@ -76,6 +76,30 @@ describe('a postgres client with no database', () => {
     );
     expectNothingCreated();
   });
+
+  it('sends the backslashes of a raw SQL template as written', () => {
+    const db = postgres({ contract });
+
+    expect({
+      regularExpression: db.toSql(
+        db.raw.sql`update r set a = regexp_replace(a, '\s+', '')`.affectedCount().build(),
+      ).sql,
+      malformedEscape: db.toSql(
+        db.raw.sql`update r set a = regexp_replace(a, '(\w)\x', '\1')`.affectedCount().build(),
+      ).sql,
+      expression: db.toSql(
+        db.sql.public.posts
+          .select('stripped', (_f, fns) =>
+            fns.raw`regexp_replace(a, '(\w)\x', '\1')`.returns('pg/text@1'),
+          )
+          .build(),
+      ).sql,
+    }).toEqual({
+      regularExpression: "update r set a = regexp_replace(a, '\\s+', '')",
+      malformedEscape: "update r set a = regexp_replace(a, '(\\w)\\x', '\\1')",
+      expression: `SELECT regexp_replace(a, '(\\w)\\x', '\\1') AS "stripped" FROM "public"."posts"`,
+    });
+  });
 });
 
 describe('a postgres client given a URL', () => {

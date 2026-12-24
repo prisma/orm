@@ -33,6 +33,25 @@ describe('createRawSql factory', () => {
     });
   });
 
+  describe('backslashes in the template', () => {
+    it('reach the parts as written', () => {
+      expect(
+        rawSql`regexp_replace(${'a'}, '(\w)\x', '\1')`.returns('pg/text').buildAst(),
+      ).toMatchObject({
+        parts: ['regexp_replace(', expect.any(ParamRef), ", '(\\w)\\x', '\\1')"],
+      });
+    });
+
+    it('are refused in \\b', () => {
+      expect(() => rawSql`a ~ '\bword'`).toThrow(
+        expect.objectContaining({
+          code: 'RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED',
+          meta: { escape: '\\b', part: 0 },
+        }),
+      );
+    });
+  });
+
   describe('back-to-back interpolations', () => {
     it('preserves the empty string between consecutive interpolations in parts', () => {
       const a = param(1, { codecId: 'pg/int4' });
