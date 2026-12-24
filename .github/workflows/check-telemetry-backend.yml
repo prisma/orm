@@ -1,0 +1,50 @@
+name: Check telemetry-backend
+
+# Sends an event to the address released CLIs use. The service answers 202 only
+# once the event is stored. A failure posts to the Slack webhook in the
+# NIGHTLY_SLACK_WEBHOOK_URL repository secret.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_run:
+    workflows: ["Deploy telemetry-backend"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Store an event
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The last deploy succeeded
+        if: github.event_name == 'workflow_run'
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: test "$CONCLUSION" = success
+      - name: Send an event as a released CLI does
+        run: |
+          url="$(grep -oE 'https://[a-z0-9.]+prisma\.build' packages/1-framework/3-tooling/cli-telemetry/src/endpoint.ts)"
+          status="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
+            -H 'content-type: application/json' "$url/events" \
+            -d '{"installationId":"telemetry-check","version":"0.0.0","command":"telemetry-check","runtimeName":"node","runtimeVersion":"0","os":"linux","arch":"x64"}')"
+          echo "The service answered $status"
+          test "$status" = 202
+      - name: Report failure to Slack
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.NIGHTLY_SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::warning::The NIGHTLY_SLACK_WEBHOOK_URL secret is not set, so this failure was not posted to Slack."
+            exit 0
+          fi
+          jq -n --arg text "CLI telemetry is not being stored, or its deploy failed: $RUN_URL" '{text: $text}' |
+            curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

@@ -5,7 +5,7 @@ with arktype, and inserts them into Postgres through Prisma 8 itself
 (dogfooded). The production/deploy entrypoint uses `Bun.serve`; the same
 handler can also run behind `node:http` for repo tests that must not require a
 Bun binary. The service is unauthenticated by design — events are anonymous —
-and rate-limited at the edge to mitigate abuse.
+and rate-limited per client address to mitigate abuse.
 
 This package lives under `apps/` rather than `packages/` because the
 backend is a deployable service, not a framework component. It sits
@@ -76,10 +76,7 @@ The service is configured exclusively through environment variables:
 | `RATE_LIMIT_RPM` | no | `120` | Requests/minute/IP. The token-bucket capacity is set to this value (i.e. it doubles as the burst budget). |
 | `TRUST_FORWARDED_FOR` | no | `false` | Set to `1` / `true` / `yes` only when the backend sits behind a proxy that strips inbound `x-forwarded-for` and writes its own (e.g. Prisma Compute). When unset, the per-IP rate-limit key is taken from the socket address, because any direct caller could otherwise set the header to bypass the limit. |
 
-The Postgres schema is the model authored in `src/prisma/contract.prisma`
-(committed in `src/prisma/contract.json` / `contract.d.ts`). Use
-`pnpm db init` or any equivalent migration of your choice to create the
-`telemetry_event` table before pointing the service at a database.
+The Postgres schema is the model authored in `src/prisma/contract.prisma` (committed in `src/prisma/contract.json` / `contract.d.ts`). Every deploy applies the migrations in `migrations/`. After a contract change, run `pnpm exec prisma migration plan --name <name>` and commit the result.
 
 ## Local development
 
@@ -90,6 +87,8 @@ pnpm --filter telemetry-backend test       # vitest, spins up @prisma/dev Postgr
 pnpm --filter telemetry-backend typecheck
 pnpm --filter telemetry-backend lint
 ```
+
+To run the whole app locally, with its database, run `pnpm --filter telemetry-backend dev`.
 
 To start the Bun server against a Postgres of your choice:
 
@@ -110,42 +109,22 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5433/telemetry \
 The repository ships a `docker-compose.yaml` at its root that exposes
 Postgres on `localhost:5433` for local-dev use.
 
-## Deploy hand-off
+## Deployment
 
-Deployment goes through Prisma Compute via `pnpm run deploy`, which runs `scripts/deploy.ts`. The script uses `@prisma/compute-sdk`'s `BunBuild` strategy to build the package from `src/server.ts`, archive and upload it, create a new deployment, and promote it on the configured app. The assigned `*.prisma.build` URL is the build-time constant the CLI client embeds.
+The app is described in `prisma.config.ts` and deployed with Prisma Composer. It uses the published Prisma packages, not this workspace's, so a change to the ORM on `main` cannot break telemetry.
 
-`scripts/deploy.ts` reads three env vars (in addition to `DATABASE_URL`,
-which is only needed for the migrate step):
+On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml) deploys twice:
 
-| Variable | Required | Meaning |
-| --- | --- | --- |
-| `TELEMETRY_DEPLOY_SERVICE_TOKEN` | yes | Prisma Management API token. |
-| `TELEMETRY_DEPLOY_PROJECT_ID` | yes | Prisma Compute project ID. |
-| `TELEMETRY_DEPLOY_SERVICE_ID` | yes | Prisma Compute app ID. |
+1. `prisma deploy` creates or updates the project `prisma-next-telemetry`: its database, the pending migrations, and the service `events`.
+2. `pnpm run deploy:installed-clis` deploys the same code to the service that released CLIs send to. Its address is compiled into every published CLI, and Composer cannot manage a service it did not create, so this stays until those versions are out of use. It writes to the same database.
 
-In CI, the canonical entry point is
-[`.github/workflows/deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml),
-which on `main` pushes (and via `workflow_dispatch`) applies any
-pending migrations against the production database with `pnpm run
-migrate` and then runs `pnpm run deploy` against the configured
-project/service. All four secrets above are provided by the workflow.
+| Secret | Meaning |
+| --- | --- |
+| `TELEMETRY_DEPLOY_SERVICE_TOKEN` | Prisma service token for the workspace "ORM Telemetry". |
+| `TELEMETRY_DEPLOY_PROJECT_ID` | Project of the service that released CLIs send to. |
+| `TELEMETRY_DEPLOY_SERVICE_ID` | That service. |
+| `TELEMETRY_DATABASE_URL` | Direct connection string of the database `prisma deploy` created. Set it after the first deploy, then run the workflow again. |
 
-To deploy manually from a developer machine, set the four env vars and
-run the same two commands from `apps/telemetry-backend/`:
+### Checking that events are stored
 
-```bash
-DATABASE_URL=<production-postgres-url> \
-  TELEMETRY_DEPLOY_SERVICE_TOKEN=<token> \
-  TELEMETRY_DEPLOY_PROJECT_ID=<project-id> \
-  TELEMETRY_DEPLOY_SERVICE_ID=<app-id> \
-  pnpm run migrate && pnpm run deploy
-```
-
-Post-deploy verification:
-
-```bash
-curl -i -X POST https://<url>/events \
-  -H 'content-type: application/json' \
-  -d '{"installationId":"smoke-test","version":"0.0.0","command":"smoke","runtimeName":"node","runtimeVersion":"24","os":"linux","arch":"x64"}'
-# expect: HTTP/2 202
-```
+The service answers `202` only after the event is in the database. [`check-telemetry-backend.yml`](../../.github/workflows/check-telemetry-backend.yml) sends an event to the address released CLIs use, after each deploy and every six hours, and posts to Slack when it is not stored. Leave its events out of usage numbers: their `installationId` is `telemetry-check`.

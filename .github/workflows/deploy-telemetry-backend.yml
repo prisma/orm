@@ -1,12 +1,7 @@
 name: Deploy telemetry-backend
 
-# Publishes `apps/telemetry-backend` to Prisma Compute and applies any
-# pending migrations against the production database first.
-#
-# Triggers:
-#   - workflow_dispatch        — manual deploy from any branch.
-#   - push to `main` filtered  — only when changes touch the telemetry-backend
-#                                source or this workflow itself.
+# Deploys `apps/telemetry-backend` on pushes to `main` that touch it.
+# Its README explains the two deploys and the secrets.
 
 on:
   workflow_dispatch:
@@ -15,7 +10,6 @@ on:
     paths:
       - "apps/telemetry-backend/**"
       - ".github/workflows/deploy-telemetry-backend.yml"
-      - "pnpm-lock.yaml"
 
 # Serialize deploys: never let two runs race on the same service / database.
 # `cancel-in-progress: false` so an in-flight migrate+deploy completes before
@@ -55,24 +49,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build packages
-        run: pnpm build
-
-      # Re-install after build so pnpm relinks workspace bins now that
-      # their target files exist (mirrors `ci.yml`'s `fixtures` job).
-      - name: Link built binaries
-        run: pnpm install --frozen-lockfile
-
-      - name: Apply migrations
+      - name: Migrate and deploy with Prisma Composer
         working-directory: apps/telemetry-backend
         env:
-          DATABASE_URL: ${{ secrets.TELEMETRY_DATABASE_URL_PRODUCTION }}
-        run: pnpm run migrate
+          PRISMA_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
+          PRISMA_REGION: us-east-1
+        run: pnpm run deploy
 
-      - name: Deploy to Prisma Compute
+      - name: Deploy to the address released CLIs send to
         working-directory: apps/telemetry-backend
         env:
+          TELEMETRY_DATABASE_URL: ${{ secrets.TELEMETRY_DATABASE_URL }}
           TELEMETRY_DEPLOY_PROJECT_ID: ${{ secrets.TELEMETRY_DEPLOY_PROJECT_ID }}
           TELEMETRY_DEPLOY_SERVICE_ID: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_ID }}
           TELEMETRY_DEPLOY_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
-        run: pnpm run deploy
+        run: pnpm run deploy:installed-clis
