@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./single-client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model SinglePost {
+  id     String    @id @map("_id")
+  tagIDs String[]
+  tag    SingleTag @relation(fields: [tagIDs], references: [id])
+}
+
+model SingleTag {
+  id    String       @id @map("_id")
+  posts SinglePost[]
+}

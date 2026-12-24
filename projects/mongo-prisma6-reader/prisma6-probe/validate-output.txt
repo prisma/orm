@@ -1,0 +1,198 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 5.7s using pnpm v10.27.0
+=== autononid.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error validating field `o` in model `A`: MongoDB `@default(auto())` fields must have the `@id` attribute.
+  -->  autononid.prisma:11
+   | 
+10 |   id String @id @default(auto()) @map("_id") @db.ObjectId
+11 |   o  String @default(auto()) @db.ObjectId
+12 | }
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== boolid.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 8.0.1                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The schema at boolid.prisma is valid 🚀
+=== compdef.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@default": The function `auto()` is not supported on composite fields.
+  -->  compdef.prisma:12
+   | 
+11 |   n DateTime @default(now())
+12 |   o String @default(auto()) @db.ObjectId
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== enumid.prisma
+The schema at enumid.prisma is valid 🚀
+=== floatid.prisma
+The schema at floatid.prisma is valid 🚀
+=== idxjson.prisma
+The schema at idxjson.prisma is valid 🚀
+=== idxwhole.prisma
+The schema at idxwhole.prisma is valid 🚀
+=== jsonid.prisma
+The schema at jsonid.prisma is valid 🚀
+=== listtosingle.prisma
+   | 
+15 |   id String @id @map("_id")
+16 |   a A?
+17 | }
+   | 
+error: Error parsing attribute "@relation": The relation field `a` on Model `B` must specify the `references` argument in the @relation attribute.
+  -->  listtosingle.prisma:16
+   | 
+15 |   id String @id @map("_id")
+16 |   a A?
+17 | }
+   | 
+error: Error parsing attribute "@relation": The relation field `b` on Model `A` must not specify the `fields` or `references` argument in the @relation attribute. You must only specify it on the opposite field `a` on model `B`.
+  -->  listtosingle.prisma:12
+   | 
+11 |   bs String[]
+12 |   b B[] @relation(fields: [bs], references: [id])
+13 | }
+   | 
+Validation Error Count: 3
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== m2maction.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error validating: Referential actions on two-way embedded many-to-many relations are not supported
+  -->  m2maction.prisma:12
+   | 
+11 |   bs String[]
+12 |   b B[] @relation(fields: [bs], references: [id], onDelete: Cascade)
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== m2mnotid.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@relation": The `references` argument must point to a singular `id` field
+  -->  m2mnotid.prisma:12
+   | 
+11 |   bs String[]
+12 |   b B[] @relation(fields: [bs], references: [code])
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== m2moneside.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@relation": The `references` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+  -->  m2moneside.prisma:16
+   | 
+15 |   id String @id @map("_id")
+16 |   a A[]
+17 | }
+   | 
+error: Error parsing attribute "@relation": The `fields` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+  -->  m2moneside.prisma:16
+   | 
+15 |   id String @id @map("_id")
+16 |   a A[]
+17 | }
+   | 
+Validation Error Count: 2
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== main.prisma
+The schema at main.prisma is valid 🚀
+=== noundid.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error validating field `id` in model `A`: MongoDB model IDs must have an @map("_id") annotation.
+  -->  noundid.prisma:10
+   | 
+ 9 | model A {
+10 |   id String @id @default(auto()) @db.ObjectId
+11 | }
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== optid.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@id": Fields that are marked as id must be required.
+  -->  optid.prisma:10
+   | 
+ 9 | model A {
+10 |   id String? @id @map("_id")
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== unsupported.prisma
+The schema at unsupported.prisma is valid 🚀
+=== uuidlist.prisma
+The schema at uuidlist.prisma is valid 🚀
+=== PUSH
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+
+[+] Collection `Post`
+[+] Collection `Tag`
+[+] Collection `Person`
+[+] Collection `IntId`
+[+] Collection `UuidId`
+[+] Collection `DateId`
+[+] Collection `BigId`
+[+] Collection `BytesId`
+[+] Index `Person_addr_city_idx` on ({"addr.city":1})
+[+] Index `Person_addrs_z__id_idx` on ({"addrs.z":1,"_id":1})
+[+] Unique index `Person_addr_z_key` on ({"addr.z":-1})
+[+] Unique index `IntId_v_key` on ({"v":1})
+
+
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 118ms
+
+Running generate... (Use --skip-generate to skip the generators)
+Running generate... - Prisma Client
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 61ms
+
+Post [{"_id":{"$oid":"6b2cd5563225f875a4b9854f"},"title":"p1","createdAt":{"$date":"2026-12-24T08:18:30.418Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.418Z"},"tagIDs":[{"$oid":"6b2cd5563225f875a4b9854e"}]},{"_id":{"$oid":"6b2cd5563225f875a4b98550"},"title":"none","createdAt":{"$date":"2026-12-24T08:18:30.425Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.425Z"}},{"_id":{"$oid":"6b2cd5563225f875a4b98551"},"title":"made","createdAt":{"$date":"2026-12-24T08:18:30.429Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.429Z"},"tagIDs":[{"$oid":"6b2cd5563225f875a4b98552"}]}]
+Tag [{"_id":{"$oid":"6b2cd5563225f875a4b9854e"},"name":"t1","postIDs":[{"$oid":"6b2cd5563225f875a4b9854f"}]},{"_id":{"$oid":"6b2cd5563225f875a4b98552"},"name":"t2","postIDs":[{"$oid":"6b2cd5563225f875a4b98551"}]}]
+[{"id":"6b2cd5563225f875a4b9854f","title":"p1","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:18:30.418Z","updatedAt":"2026-12-24T08:18:30.418Z","tags":[{"id":"6b2cd5563225f875a4b9854e","name":"t1","postIDs":["6b2cd5563225f875a4b9854f"]}]},{"id":"6b2cd5563225f875a4b98550","title":"none","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:18:30.425Z","updatedAt":"2026-12-24T08:18:30.425Z","tags":[]},{"id":"6b2cd5563225f875a4b98551","title":"made","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:18:30.429Z","updatedAt":"2026-12-24T08:18:30.429Z","tags":[{"id":"6b2cd5563225f875a4b98552","name":"t2","postIDs":["6b2cd5563225f875a4b98551"]}]}]
+after deleting t1
+Post [{"_id":{"$oid":"6b2cd5563225f875a4b9854f"},"title":"p1","createdAt":{"$date":"2026-12-24T08:18:30.418Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.418Z"},"tagIDs":[{"$oid":"6b2cd5563225f875a4b9854e"}]},{"_id":{"$oid":"6b2cd5563225f875a4b98550"},"title":"none","createdAt":{"$date":"2026-12-24T08:18:30.425Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.425Z"}},{"_id":{"$oid":"6b2cd5563225f875a4b98551"},"title":"made","createdAt":{"$date":"2026-12-24T08:18:30.429Z"},"updatedAt":{"$date":"2026-12-24T08:18:30.429Z"},"tagIDs":[{"$oid":"6b2cd5563225f875a4b98552"}]}]
+Tag [{"_id":{"$oid":"6b2cd5563225f875a4b98552"},"name":"t2","postIDs":[{"$oid":"6b2cd5563225f875a4b98551"}]}]
+PrismaClientKnownRequestError: 
+Invalid `p.person.create()` invocation in
+/w/run.js:12:55
+
+   9 console.log(JSON.stringify(await p.post.findMany({include:{tags:true}})));
+  10 await p.tag.delete({where:{id:t1.id}});console.log('after deleting t1');await show('Post');
+  11 await p.post.deleteMany({where:{title:'made'}});await show('Tag');
+→ 12 await p.person.create(
+Unique constraint failed on the constraint: `Person_addr_z_key`
+    at ei.handleRequestError (/w/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3/node_modules/@prisma/client/runtime/library.js:121:7268)
+    at ei.handleAndLogRequestError (/w/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3/node_modules/@prisma/client/runtime/library.js:121:6593)
+    at ei.request (/w/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3/node_modules/@prisma/client/runtime/library.js:121:6300)
+    at async a (/w/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3/node_modules/@prisma/client/runtime/library.js:130:9551)
+    at async /w/run.js:12:40 {
+  code: 'P2002',
+  meta: { modelName: 'Person', target: 'Person_addr_z_key' },
+  clientVersion: '6.19.3'
+}
