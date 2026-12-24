@@ -85,6 +85,7 @@ export type RelationJoinProblem = NonExhaustive<
   | {
       readonly kind: 'inheritedField';
       readonly field: JoinedFieldName;
+      readonly side: 'local' | 'target';
       readonly baseModel: string;
     }
   | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName }
@@ -92,13 +93,7 @@ export type RelationJoinProblem = NonExhaustive<
       readonly kind: 'typesNeverEqual';
       readonly local: JoinedFieldName;
       readonly target: JoinedFieldName;
-    } & JoinTypeMismatch)
-  /** MongoDB matches a missing value to every document that lacks the other. */
-  | {
-      readonly kind: 'optionalBesideList';
-      readonly list: JoinedFieldName;
-      readonly optional: JoinedFieldName;
-    },
+    } & JoinTypeMismatch),
   'kind'
 >;
 

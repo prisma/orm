@@ -8,7 +8,7 @@ model Tag {
   code  String @unique
   other String
 
-  oneSided Post[]
+  oneSided Post[] @relation("one-sided")
 }
 
 model Post {
@@ -23,4 +23,6 @@ model Post {
   noList  Tag[]    @relation("no-list", fields: [id], references: [id])
   action  Tag[]    @relation("action", fields: [tagIDs], references: [id], onDelete: Cascade)
   single  Tag      @relation("single", fields: [tagIDs], references: [id])
+  count   Int
+  counted Tag      @relation("counted", fields: [count], references: [code])
 }

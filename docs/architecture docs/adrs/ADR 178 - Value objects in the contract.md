@@ -43,7 +43,7 @@ Three things to notice:
 
 1. **Value objects live in `valueObjects`, not `models`.** They are typed data structures with no framework guarantees — no identity, no lifecycle hooks, no referential integrity. Models are full framework citizens with all of those.
 2. **Fields reference value objects via `type`, not `codecId`.** `"type": "Address"` means "this field holds an Address value object." `codecId` is for scalar types with a codec. The two are mutually exclusive.
-3. **`many: { elementNullable: false }` expresses a list of non-null value objects.** `nullable` controls whether the whole list can be null; `many.elementNullable` controls whether its elements can be null. Relations use `cardinality`, such as `1:N` and `N:1`, for what the relation's own side loads ([ADR 354](ADR%20354%20-%20A%20relation's%20cardinality%20says%20what%20its%20own%20side%20loads.md)).
+3. **`many: { elementNullable: false }` expresses a list of non-null value objects.** `nullable` controls whether the whole list can be null; `many.elementNullable` controls whether its elements can be null. Relations use `cardinality` instead, such as `1:N` and `N:1`; `1:N` promises a list and nothing about the other side ([ADR 354](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)).
 
 The resulting TypeScript row type:
 
@@ -153,7 +153,7 @@ Value object references describe cardinality with `many`: omission or `false` me
 
 A nullable list permits the whole value to be null, which is distinct from an empty list. Nullable elements permit null entries inside a present list without making the container nullable. The four list shapes correspond to `Address[]`, `(Address | null)[]`, `Address[] | null`, and `(Address | null)[] | null`. [ADR 258](ADR%20258%20-%20List%20cardinality%20has%20independent%20container%20and%20element%20nullability.md) describes the shared representation and family-specific enforcement.
 
-Relations keep `cardinality: "1:N" | "N:1" | "1:1"` because one relation can differ from another even when both load one document: "I have one manager" (`N:1`, my key) is different from "I have one passport" (`1:1`). `1:N` says that this side loads a list, not that each related document has one parent ([ADR 354](ADR%20354%20-%20A%20relation's%20cardinality%20says%20what%20its%20own%20side%20loads.md)). Value object references have no inverse relation; their `many` descriptor records list cardinality and element nullability without relation cardinality.
+Relations keep `cardinality: "1:N" | "N:1" | "1:1"` because one relation can differ from another even when both load one document: "I have one manager" (`N:1`, my key) is different from "I have one passport" (`1:1`). `1:N` says that this side loads a list, not that each related document has one parent ([ADR 354](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)). Value object references have no inverse relation; their `many` descriptor records list cardinality and element nullability without relation cardinality.
 
 ### Fixed-length lists don't need contract representation
 

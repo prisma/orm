@@ -184,12 +184,6 @@ describe('Mongo PSL relations over a list of ids', () => {
       'Relation field "Post.tags" joins on the list "Post.tagIDs" together with another field. Join on the list alone.',
     ],
     [
-      'an optional field on the other side',
-      [TAG_IDS, 'tags Tag[] @relation(fields: [tagIDs], references: [code])'],
-      ['code ObjectId?', 'posts Post[]'],
-      'Relation field "Post.tags" joins the list "Post.tagIDs" to "Tag.code", which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make "Tag.code" required, or join on a required field.',
-    ],
-    [
       'text ids of an ObjectId',
       ['tagIDs String[]', TAGS],
       ['posts Post[]'],
@@ -235,9 +229,44 @@ model Tag {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.',
+          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.',
         at: 'tags Tag[] @relation(fields: [tagIDs], references: [id])',
       },
+    ]);
+  });
+
+  it('reads a list of ids of an optional field', () => {
+    expect(
+      relationsOf(
+        schemaOf(
+          [TAG_IDS, 'tags Tag[] @relation(fields: [tagIDs], references: [code])'],
+          ['code ObjectId?'],
+        ),
+      )['Post'],
+    ).toEqual({ tags: toMany('Tag', 'tagIDs', 'code') });
+  });
+
+  it('adds no second refusal to the other side of a named relation on an inherited field', () => {
+    const schema = `model Doc {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+}
+
+model Post {
+  notes Note[] @relation("notes")
+  @@base(Doc, "post")
+}
+
+model Note {
+  id     ObjectId @id @map("_id")
+  postId ObjectId
+  post   Post @relation("notes", fields: [postId], references: [id])
+}
+`;
+    expect(refusalsOf(schema).map(({ code }) => code)).toEqual([
+      'PSL_UNRESOLVED_REFERENCE',
+      'PSL_INVALID_RELATION_ATTRIBUTE',
     ]);
   });
 
@@ -264,7 +293,7 @@ model Note {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.',
+          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Point the relation at "Doc", or repeat the field in "Post" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.',
         at: 'post   Post @relation(fields: [postId], references: [id])',
       },
     ]);

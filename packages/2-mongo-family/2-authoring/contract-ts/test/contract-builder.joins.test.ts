@@ -147,21 +147,13 @@ describe('defineContract — a relation over a list of ids', () => {
     );
   });
 
-  it('refuses an optional field on the other side', () => {
+  it('accepts an optional field on the other side', () => {
     expect(
-      refusalOf(
-        postAndTag(
-          { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'code' }) },
-          { tag: { code: objectId().optional() } },
-        ),
+      postAndTag(
+        { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'code' }) },
+        { tag: { code: objectId().optional() } },
       ),
-    ).toEqual(
-      refused(
-        'tags',
-        'optional-beside-list',
-        'joins the list "Post.tagIDs" to "Tag.code", which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make "Tag.code" required, or join on a required field.',
-      ),
-    );
+    ).not.toThrow();
   });
 
   it('refuses a list whose elements never equal the other field', () => {
@@ -201,7 +193,7 @@ describe('defineContract — a relation over a list of ids', () => {
       refused(
         'tags',
         'joined-field-inherited',
-        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.`,
+        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name, but without .onCreate() or .onUpdate(), which the base already gives it.`,
       ),
     );
   });

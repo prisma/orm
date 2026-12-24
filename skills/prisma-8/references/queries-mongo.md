@@ -145,7 +145,16 @@ Relation names match the contract's `@relation` field names. `.include(...)` tak
 
 A relation over a list of ids is included from either side (`references/contract.md`, *Many-to-many on Mongo*). The related documents come in no promised order, not the order of the list, and an id whose document is gone is left out. Sort them in your code if the order matters.
 
-A relation of a Prisma 6 schema that `contract emit` lists in the warning `PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT` is not in the contract, because its two fields never match in MongoDB. Use the two queries the warning gives. Do not add a cast to make `.include(...)` compile.
+A relation of a Prisma 6 schema that `contract emit` lists in the warning `PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT` is not in the contract, because its two fields never match in MongoDB. Use the two queries the warning gives, and do not add a cast to make `.include(...)` compile. Those queries load the related documents of one document. For a list, load all of them with one query, not one for each:
+
+```typescript
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
+
+const sessions = await db.orm.sessions.all();
+const userIds = [...new Set(sessions.map((s) => s.userId))]; // leave out null for an optional key
+const users = await db.orm.users.where(MongoFieldFilter.in('id', userIds)).all();
+const userById = new Map(users.map((u) => [u.id, u]));
+```
 
 ## Workflow — ORM writes
 

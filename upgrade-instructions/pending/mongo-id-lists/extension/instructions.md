@@ -2,7 +2,7 @@
 changes:
   - id: mongo-relation-joins
     summary: |
-      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, beside another joined field, or joined to an optional field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. Such a relation loaded nothing, one document once per match, or documents that are not related, without an error.
+      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, or beside another joined field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. Such a relation loaded nothing, one document once per match, or documents that are not related, without an error.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
@@ -24,7 +24,7 @@ This applies only to a MongoDB contract. Emit it: each relation concerned is rep
 **The two types can never be equal.** Find out which type the stored values have, for example with `db.posts.aggregate([{ $group: { _id: { $type: '$authorId' } } }])` in `mongosh`. If the relation is not used, remove it and its back-reference, and stop here. Otherwise give both fields the same type in the contract, emit it, and tell the plan what to do with the stored values. A changed type stops `migration plan` until you do, also when the values already have the new type:
 
 - **Text to `ObjectId`, or already an `ObjectId`:** `prisma migration plan --delete Post.authorId`. Despite its name, the statement keeps the field: the migration casts each value, and leaves one that already is an ObjectId as it is. When a value is not the text of an ObjectId, `prisma db migrate` stops and names the field.
-- **Values that no cast converts:** `prisma migration plan --convert Post.authorId`. The migration then holds `placeholder('Post.authorId:update')`. Replace it with an update under the stored field name, such as `[{ $set: { authorId: { $toObjectId: '$authorId' } } }]`, and run the migration's `migration.ts` with `node` before `prisma db migrate`.
+- **Values that no cast converts:** `prisma migration plan --convert Post.authorId`. The migration then holds `placeholder('Post.authorId:update')`. Replace it with an update that decides what each value becomes. For an optional key, `[{ $set: { authorId: { $convert: { input: '$authorId', to: 'objectId', onError: null } } } }]` clears a value that is not the text of an ObjectId. For a required key, correct or delete those documents first. Then run the migration's `migration.ts` with `node` before `prisma db migrate`.
 
 Ask the user before you convert data another program also reads or writes. The running application reads and writes text until it has the new contract, so plan when to deploy it.
 
@@ -40,7 +40,7 @@ author   User     @relation(fields: [authorId], references: [id])
 
 **A list of ids.** The relation must be a list (`tags Tag[]`, `rel.hasMany`), join the list alone, and refer to a required field that holds one value, usually the id.
 
-**A field a variant inherits.** Repeat the field in the variant, exactly as the base declares it.
+**A field a variant inherits.** Repeat the field in the variant with the same type and stored name, but without `@onCreate` and `@onUpdate`, which the base already gives it. When another model refers to the inherited field, you can also point that relation at the base.
 
 ## `mongo-list-relation-keys`
 

@@ -140,15 +140,13 @@ export function relationJoinWording(problem: RelationJoinProblem, relation: Fiel
           : `Make it a list without fields and references, "${relation.name} ${relation.typeName}[]", and state the relation on "${problem.list.model}": a list relation field there with @relation(fields: [${problem.list.field}], references: [...]).`
       }`;
     case 'inheritedField':
-      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". Repeat the field in "${problem.field.model}", exactly as the base declares it.`;
+      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.`;
     case 'twoLists':
       return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
     case 'listBesideOtherField':
       return `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`;
     case 'typesNeverEqual':
       return `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`;
-    case 'optionalBesideList':
-      return `joins the list ${joinedFieldText(problem.list)} to ${joinedFieldText(problem.optional)}, which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make ${joinedFieldText(problem.optional)} required, or join on a required field.`;
     default: {
       const later: FutureCase = problem.kind;
       throw new InvariantError(`A join problem of kind "${later}" has no wording.`);
@@ -504,7 +502,7 @@ export function refusalDiagnostic(
       return atField(
         field,
         'PSL_GENERATOR_ON_VARIANT_FIELD',
-        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove "${refusal.key.field}" from "${refusal.key.owner.name}".` : 'so declare them on the base model.'}`,
+        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove @onCreate and @onUpdate from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
       );
     }
     case 'generatedConflict': {

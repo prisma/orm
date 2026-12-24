@@ -128,7 +128,7 @@ Post: Post.relations({
 
 The PSL interpreters for SQL and for MongoDB match each back-reference to a foreign key declaration on the model it names. The field's form sets the relation's cardinality: a list is one-to-many, and a single field is one-to-one.
 
-On MongoDB, the key can be a list of ids. The side with the list then states the join, `tags Tag[] @relation(fields: [tagIDs], references: [id])`, and `posts Post[]` on the other model is its back-reference ([ADR 354](ADR%20354%20-%20A%20relation's%20cardinality%20says%20what%20its%20own%20side%20loads.md)). A MongoDB list field whose `fields` names no list is refused, because it would be a second way to write a back-reference. On SQL, every list field with `fields` is refused, because a foreign key cannot be a list.
+On MongoDB, the key can be a list of ids. The side with the list then states the join, `tags Tag[] @relation(fields: [tagIDs], references: [id])`, and `posts Post[]` on the other model is its back-reference ([ADR 354](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)). A MongoDB list field whose `fields` names no list is refused, because it would be a second way to write a back-reference. On SQL, every list field with `fields` is refused, because a foreign key cannot be a list.
 
 On SQL, a list field may instead name a model it reaches through a join model, a model with a foreign key to each end. That declares a many-to-many relation, matched to the join model's two foreign keys. It is declared on the model like any other relation.
 

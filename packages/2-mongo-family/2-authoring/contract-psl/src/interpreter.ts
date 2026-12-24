@@ -94,6 +94,7 @@ import {
   type ModelAttributeAst,
   PathExprAst,
   type PslSources,
+  StringLiteralExprAst,
   type SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { assertDefined, invariant } from '@internal/utils/assertions';
@@ -1039,6 +1040,17 @@ function withoutMergedIndexSites(
   );
 }
 
+/** The relation name as `@relation` writes it, for an attribute that could not be read. */
+function writtenRelationName(relation: FieldSymbol): string | undefined {
+  const args = relation.attributes.find(({ name }) => name === 'relation')?.args ?? [];
+  const expression = args.find(
+    ({ kind, name }) => kind === 'positional' || name === 'name',
+  )?.expression;
+  return expression === undefined
+    ? undefined
+    : StringLiteralExprAst.cast(expression.syntax)?.value();
+}
+
 /** The first field `@relation` names that a model only inherits from its base, which the name does not resolve to. */
 function inheritedJoinedField(
   model: ModelSymbol,
@@ -1047,9 +1059,9 @@ function inheritedJoinedField(
   bases: PolymorphismDeclarations['bases'],
 ): RelationJoinProblem | undefined {
   const args = relation.attributes.find(({ name }) => name === 'relation')?.args ?? [];
-  for (const [argument, owner] of [
-    ['fields', model],
-    ['references', target],
+  for (const [argument, owner, side] of [
+    ['fields', model, 'local'],
+    ['references', target, 'target'],
   ] as const) {
     const expression = args.find(({ name }) => name === argument)?.expression;
     const list = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
@@ -1062,6 +1074,7 @@ function inheritedJoinedField(
         return {
           kind: 'inheritedField',
           field: { model: owner.name, field },
+          side,
           baseModel: base.name,
         };
       }
@@ -1335,7 +1348,10 @@ export function interpretPslDocumentToMongoContract(
             message: `Relation field "${pslModel.name}.${field.name}" ${relationJoinWording(inherited, field)}`,
             ...source.at(field.span),
           });
-          invalidFkPairings.push({ pairKey: fkRelationPairKey(pslModel.name, target.name) });
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', writtenRelationName(field)),
+          });
           continue;
         }
 

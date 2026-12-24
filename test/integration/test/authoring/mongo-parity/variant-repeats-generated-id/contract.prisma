@@ -1,0 +1,24 @@
+// use prisma-8
+
+model Task {
+  id   DateTime @id @onCreate(now()) @map("_id")
+  type String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  id    DateTime @id @map("_id")
+  notes Note[]
+
+  @@base(Task, "bug")
+}
+
+model Note {
+  id    ObjectId @id @map("_id")
+  bugId DateTime
+  bug   Bug      @relation(fields: [bugId], references: [id])
+
+  @@map("notes")
+}

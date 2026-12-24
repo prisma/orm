@@ -1,12 +1,12 @@
 {
   "ts": {
     "code": "CONTRACT.DEFAULT_INVALID",
-    "message": "Field \"Bug.id\" has executionDefaults, but \"Bug\" is a variant of \"Task\". Execution defaults apply to every document in collection \"tasks\", and \"Task.id\" already declares them, so remove \"id\" from \"Bug\"."
+    "message": "Field \"Bug.id\" has executionDefaults, but \"Bug\" is a variant of \"Task\". Execution defaults apply to every document in collection \"tasks\", and \"Task.id\" already declares them, so remove .onCreate() and .onUpdate() from \"Bug.id\", or the whole field when no relation joins on it."
   },
   "psl": [
     {
       "code": "PSL_GENERATOR_ON_VARIANT_FIELD",
-      "message": "Generated value on variant \"Bug\" field \"id\": execution defaults apply to every document in collection \"tasks\", and \"Task.id\" already declares them, so remove \"id\" from \"Bug\".",
+      "message": "Generated value on variant \"Bug\" field \"id\": execution defaults apply to every document in collection \"tasks\", and \"Task.id\" already declares them, so remove @onCreate and @onUpdate from \"Bug.id\", or the whole field when no relation joins on it.",
       "spanText": "id DateTime @id @onCreate(now()) @map(\"_id\")"
     }
   ]

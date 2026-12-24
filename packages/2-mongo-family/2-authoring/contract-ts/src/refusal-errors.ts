@@ -205,7 +205,7 @@ function relationJoinWording(problem: RelationJoinProblem): {
     case 'inheritedField':
       return {
         reason: 'joined-field-inherited',
-        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". Repeat the field in "${problem.field.model}", exactly as the base declares it.`,
+        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name, but without .onCreate() or .onUpdate(), which the base already gives it.`,
       };
     case 'twoLists':
       return {
@@ -221,11 +221,6 @@ function relationJoinWording(problem: RelationJoinProblem): {
       return {
         reason: 'types-never-equal',
         message: `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`,
-      };
-    case 'optionalBesideList':
-      return {
-        reason: 'optional-beside-list',
-        message: `joins the list ${joinedFieldText(problem.list)} to ${joinedFieldText(problem.optional)}, which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make ${joinedFieldText(problem.optional)} required, or join on a required field.`,
       };
     default: {
       const later: FutureCase = problem.kind;
@@ -590,7 +585,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       return defaultError(
         refusal.key,
         'executionDefaults-on-variant',
-        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove "${refusal.key.field}" from "${refusal.key.owner.name}".` : 'so declare them on the base model.'}`,
+        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove .onCreate() and .onUpdate() from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
       );
     case 'documentIdGeneratedOnUpdate':
       return defaultError(

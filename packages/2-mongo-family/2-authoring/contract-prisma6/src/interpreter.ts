@@ -1613,6 +1613,16 @@ function readRelationFields(
         reject();
         continue;
       }
+      const opposite = field.list ? idListOpposite(field, symbol.name, target) : undefined;
+      if (opposite !== undefined) {
+        diagnostics.push({
+          code: 'PSL_ORPHANED_BACKRELATION',
+          message: `${label}: "${field.typeName}.${opposite}" is a many-to-many relation over a list of ids, so "${symbol.name}" needs a list of its own. Prisma 6 refuses the relation without it. Add a list with the type of the "${field.typeName}" id, such as "${field.typeName.charAt(0).toLowerCase()}${field.typeName.slice(1)}IDs", and name it in @relation(fields: [...], references: [...]) on "${field.name}".`,
+          sourceId,
+          span: field.span,
+        });
+        continue;
+      }
       out.backRelations.push({
         modelName: symbol.name,
         field,
@@ -1737,6 +1747,19 @@ function readRelationFields(
       });
       continue;
     }
+    const differing = localNames.findIndex(
+      (name, position) =>
+        symbol.fields[name]?.typeName !==
+        target.located.symbol.fields[targetNames[position] ?? '']?.typeName,
+    );
+    if (differing >= 0) {
+      const local = localNames[differing] ?? '';
+      const referenced = targetNames[differing] ?? '';
+      invalidJoin(
+        `"${symbol.name}.${local}" is ${withArticle(symbol.fields[local]?.typeName ?? '')} and "${field.typeName}.${referenced}" is ${withArticle(target.located.symbol.fields[referenced]?.typeName ?? '')}. Prisma 6 refuses a relation between two types too. Give the key the type of the field it refers to.`,
+      );
+      continue;
+    }
     const nullability = resolveToOneRelationNullable({
       declaredNullable: field.optional,
       localFieldNullability: localNames.map((name) => symbol.fields[name]?.optional === true),
@@ -1767,6 +1790,22 @@ function readRelationFields(
       ...on,
     });
   }
+}
+
+function relationNameOf(field: FieldSymbol | undefined): string | undefined {
+  const relation = field?.attributes.find(({ name }) => name === 'relation');
+  return relation === undefined ? undefined : stringArgument(relation);
+}
+
+/** The relation field over a list of ids on `model` that `field`, a list without keys, is the other side of. */
+function idListOpposite(field: FieldSymbol, owner: string, model: ModelBuild): string | undefined {
+  return model.relationFields.find(
+    (candidate) =>
+      candidate.field.list &&
+      candidate.field.typeName === owner &&
+      candidate.relation?.args.some(({ name }) => name === 'fields') &&
+      relationNameOf(candidate.field) === relationNameOf(field),
+  )?.field.name;
 }
 
 /** Whether a list relation joins as Prisma 6 requires: one list of ids, with the type of the other model's id. */
@@ -1812,20 +1851,24 @@ function leaveOutRelationsThatNeverMatch(
               {
                 local,
                 target: targetName,
+                optional: localField.nullable,
                 mismatch: joinTypeMismatchOf(localField, targetField, lookups),
               },
             ];
       });
       if (keys.every(({ mismatch }) => mismatch === undefined)) continue;
-      const backs = [...target.relations].filter(
-        ([, candidate]) =>
+      const relationName = relationNameOf(symbol);
+      const backs = [...target.relations].filter(([backField, candidate]) => {
+        const backName = relationNameOf(target.located.symbol.fields[backField]);
+        return (
           candidate.cardinality !== 'N:1' &&
           candidate.to.model === modelName &&
-          isDeepStrictEqual(candidate.on, { localFields: targetFields, targetFields: localFields }),
-      );
+          (backName === undefined || backName === relationName) &&
+          isDeepStrictEqual(candidate.on, { localFields: targetFields, targetFields: localFields })
+        );
+      });
       build.relations.delete(fieldName);
       for (const [backField] of backs) target.relations.delete(backField);
-      const [back] = backs;
       leftOut.push({
         model: modelName,
         field: fieldName,
@@ -1833,7 +1876,10 @@ function leaveOutRelationsThatNeverMatch(
         targetModel: relation.to.model,
         targetCollection: target.collection,
         keys,
-        back: back && { field: back[0], list: back[1].cardinality === '1:N' },
+        backs: backs.map(([backField, { cardinality }]) => ({
+          field: backField,
+          list: cardinality === '1:N',
+        })),
         sourceId: build.located.sourceId,
         span: symbol.span,
       });

@@ -281,6 +281,8 @@ model Post {
   id     ObjectId   @id @map("_id")
   tagIDs ObjectId[]
   tags   Tag[]      @relation(fields: [tagIDs], references: [id])
+
+  @@index([tagIDs])
 }
 
 model Tag {
@@ -296,9 +298,11 @@ Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } }
 ```
 
 - **Prefer one list.** Put it on the side whose list stays short, because a document is limited to 16 MB and is read whole. With one list nothing can disagree. Both `Post.include('tags')` and `Tag.include('posts')` work.
+- **Index the list.** `Tag.include('posts')` searches `Post.tagIDs`, and without `@@index([tagIDs])` MongoDB reads the whole `posts` collection for it.
+- **For a tag with many posts, query the list instead of including:** `db.orm.Post.where({ tagIDs: tag.id }).limit(20).all()`. An include cannot be limited, and loads every post into one document.
 - **A list on each model** (`Tag.postIDs` too, with its own `@relation(fields: [postIDs], ...)`) is what a Prisma 6 schema has. These are two relations, and Prisma 8 does not keep them in step: write both lists, as in `references/queries-mongo.md`.
-- **Use a model of its own for the link** when it has data (who added the tag, when) or when both lists would grow without limit: `PostTag` with `postId` and `tagId`, and an ordinary relation to each. An include then loads one step at a time.
-- The list has the type of the id, and is the only field in `fields`. The field it refers to is required.
+- **Use a model of its own for the link** when it has data (who added the tag, when) or when both lists would grow without limit: `PostTag` with `postId` and `tagId`, an ordinary relation to each, and `@@unique([postId, tagId])`, without which a link can be stored twice. An include then loads one step at a time.
+- The list has the type of the id, and is the only field in `fields`.
 
 ## Workflow — Edit a model / field / relation (TS builder)
 
@@ -485,7 +489,7 @@ model Feature {
 
 On SQL, only a Prisma schema can declare polymorphism. The SQL TypeScript builder's `model()` refuses `discriminator`, `variants` and `base` with `CONTRACT.VALIDATION_FAILED`.
 
-A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing.
+A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing. On Mongo there is one reason to repeat a field: a relation that joins on it, on either side, needs it listed in the variant. Repeat it with the same type and stored name, but without `@onCreate` and `@onUpdate`. If other models refer to it, pointing their relation at the base is simpler.
 
 **A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to the base table, when Prisma manages that table (see *Workflow — `@@control`*; it does by default):
 

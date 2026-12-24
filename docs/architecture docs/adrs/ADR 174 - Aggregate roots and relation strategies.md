@@ -170,7 +170,7 @@ This design means:
 ### Costs
 
 - **Reference relation join details are now explicit.** A `"strategy": "reference"` relation carries `on: { localFields, targetFields }` to make both sides of the FK join unambiguous regardless of cardinality. A `"strategy": "embed"` relation carries `field` to identify the parent field that holds the embedded data.
-- ~~**Many-to-many without a join model** (Mongo: `student.courseIds: ObjectId[]`)~~: **Resolved.** It is a reference relation with cardinality `1:N` whose joined field is a list. See [ADR 354 — A relation's cardinality says what its own side loads](ADR%20354%20-%20A%20relation's%20cardinality%20says%20what%20its%20own%20side%20loads.md).
+- ~~**Many-to-many without a join model** (Mongo: `student.courseIds: ObjectId[]`)~~: **Resolved.** It is a reference relation with cardinality `1:N` whose joined field is a list. See [ADR 354 — A one-to-many relation promises a list, not a single parent](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md).
 - ~~**Value objects**~~: **Resolved.** Value objects are now a top-level `valueObjects` section in the contract. See [ADR 178 — Value objects in the contract](ADR%20178%20-%20Value%20objects%20in%20the%20contract.md).
 
 ### Open questions

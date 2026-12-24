@@ -39,9 +39,11 @@ function joinProblemOf(
     ...localFields.map((field) => ({ model: model.modelName, field })),
     ...targetFields.map((field) => ({ model: relation.toModel, field })),
   ];
-  for (const field of joined) {
+  for (const [position, field] of joined.entries()) {
     const baseModel = baseDeclaring(models, field.model, field.field);
-    if (baseModel !== undefined) return { kind: 'inheritedField', field, baseModel };
+    if (baseModel === undefined) continue;
+    const side = position < localFields.length ? 'local' : 'target';
+    return { kind: 'inheritedField', field, side, baseModel };
   }
   const fields = joined.map((name): JoinedField | undefined => {
     const node = fieldNamed(modelNamed(models, name.model), name.field);
@@ -69,10 +71,6 @@ function joinProblemOf(
     const mismatch = joinTypeMismatchOf(local.node, target.node, lookups);
     if (mismatch !== undefined) {
       return { kind: 'typesNeverEqual', local: local.name, target: target.name, ...mismatch };
-    }
-    const other = local.node.many ? target : local;
-    if (list !== undefined && other.node.nullable) {
-      return { kind: 'optionalBesideList', list: list.name, optional: other.name };
     }
   }
   return undefined;
