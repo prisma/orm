@@ -18,7 +18,7 @@ function withoutViewsFirst(views: readonly DeclaredView[], dropThem: boolean): s
   const drop = dropThem
     ? `, drop ${them} from the database with ${listed(views.map(({ sqlName }) => dropViewText(sqlName)))}`
     : '';
-  return `take ${it} out of the contract source, run \`prisma contract emit\`${drop}, and run this command; then create ${it} in the database with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again.`;
+  return `take ${it} out of the contract source, run \`prisma contract emit\`${drop}, and run this command; then create or replace ${it} in the database with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again.`;
 }
 
 /** The two ways to change tables and views together. A migration can start only from a contract the project has recorded, so it is offered only for a database whose contract is known. */
