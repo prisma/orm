@@ -76,6 +76,8 @@ First find out whether the database has both indexes, with the command in the ne
 - **The database does not have both.** Remove from the contract the index the database does not have, or either one if it has neither, and run `contract emit`. A migration that creates the second index has never applied: delete its folder, also when it creates both, and run `migration plan` again. Keep a migration that has applied.
 - **The database has both.** Keep both, and write the collection's collation on the index that has it, such as `@@index([email], map: "by_email", collationLocale: "en", collationStrength: 2)`. Run `contract emit`. Without migrations, run `db sign`, which records the new contract; `db update` refuses such a collection, as before. With migrations, run `migration plan` and `db migrate`, which build that index again.
 
+An index whose collation leaves out a field MongoDB fills in is another index, and stays accepted. But beside an index without a collation it has to write that field: with the default `{ locale: 'en', strength: 2 }`, write `{ locale: 'en', strength: 3 }` and not `{ locale: 'en' }`. Otherwise the command that creates the two can stop with `MIGRATION.PRECHECK_FAILED`, and `db sign`, which the message suggests, does not help.
+
 ## `mongo-default-collation-indexes`
 
 Most projects have nothing to do. To find out, run this in `mongosh` on each of the application's databases. If you have no access to one, ask the user to run it.

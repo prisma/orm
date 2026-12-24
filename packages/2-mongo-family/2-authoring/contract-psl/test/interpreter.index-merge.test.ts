@@ -295,7 +295,7 @@ model Feature {
       {
         line: 5,
         message:
-          '@@index([a], map: "a2", collationLocale: "simple") on model "User" has the same keys and options as @@index([a], map: "a1") on model "User", in collection "users", but another name. MongoDB cannot hold both. Remove one of them, or give them the same `map`.',
+          '@@index([a], map: "a2", collationLocale: "simple") on model "User" has the same keys and options as @@index([a], map: "a1") on model "User", in collection "users", but another name. MongoDB cannot hold both. An index without a collation gets the collection\'s default collation, or simple when the collection has none, so their collations are the same. Remove one of them, or give them the same `map`.',
       },
     ],
     [

@@ -158,7 +158,10 @@ export type BuildRefusal = NonExhaustive<
       readonly collection: string;
       readonly firstModel: string;
       readonly firstPosition: number;
+      readonly firstSignature: string;
       readonly signature: string;
+      /** Whether the two write their collation differently, so that only the collection's default makes them equal. */
+      readonly equalByDefaultCollation: boolean;
     }
   /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
   | {

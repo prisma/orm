@@ -264,6 +264,12 @@ function checkNoCollectionSettings(model: ModelNode, refusals: BuildRefusal[]): 
   }
 }
 
+interface IndexOwner {
+  readonly key: IndexKey;
+  readonly signature: string;
+  readonly writtenLookupKey: string;
+}
+
 /** Each collection the models are stored in, with its indexes, options and control policy. Validators are added later. */
 export function buildCollections(input: {
   readonly models: readonly ModelNode[];
@@ -272,7 +278,7 @@ export function buildCollections(input: {
 }): Record<string, MongoCollectionInput> {
   const { models, variantValues, refusals } = input;
   const intermediate: Record<string, MongoCollectionInput> = {};
-  const indexOwnersByCollection = new Map<string, Map<string, IndexKey>>();
+  const indexOwnersByCollection = new Map<string, Map<string, IndexOwner>>();
   const indexNameOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const textIndexCollections = new Set<string>();
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
@@ -287,7 +293,7 @@ export function buildCollections(input: {
     const collectionKey = { kind: 'collectionSettings', model: modelName } as const;
     const existingCollection: MongoCollectionInput = ownEntry(intermediate, collection) ?? {};
     const existingIndexes = existingCollection.indexes ?? [];
-    const indexOwners = indexOwnersByCollection.get(collection) ?? new Map<string, IndexKey>();
+    const indexOwners = indexOwnersByCollection.get(collection) ?? new Map<string, IndexOwner>();
     indexOwnersByCollection.set(collection, indexOwners);
     const nameOwners = indexNameOwnersByCollection.get(collection) ?? new Map<string, IndexKey>();
     indexNameOwnersByCollection.set(collection, nameOwners);
@@ -337,15 +343,18 @@ export function buildCollections(input: {
         checked.index,
         collationByCollection.get(collection),
       );
+      const writtenLookupKey = indexLookupKey(checked.index);
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({
           kind: 'indexDuplicate',
           key,
           collection,
-          firstModel: first.model,
-          firstPosition: first.position,
+          firstModel: first.key.model,
+          firstPosition: first.key.position,
+          firstSignature: first.signature,
           signature,
+          equalByDefaultCollation: first.writtenLookupKey !== writtenLookupKey,
         });
         return;
       }
@@ -361,7 +370,7 @@ export function buildCollections(input: {
         });
         return;
       }
-      indexOwners.set(lookupKey, key);
+      indexOwners.set(lookupKey, { key, signature, writtenLookupKey });
       nameOwners.set(checked.index.name, key);
       storageIndexes.push(checked.index);
     });

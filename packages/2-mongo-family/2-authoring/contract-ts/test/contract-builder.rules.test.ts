@@ -304,6 +304,26 @@ describe('defineContract — indexes that differ only in how they write their co
     });
   });
 
+  it('says why two that write their collation differently are equal', () => {
+    expect(build(docs(undefined, simple))).toThrow(
+      `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1"}} on model "Doc" and {"fields":{"a":1},"options":{"collation":{"locale":"simple"},"name":"a2"}} on model "Doc". An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same. Remove one of them.`,
+    );
+  });
+
+  it('does not speak of collations when two indexes differ only in name', () => {
+    const models = {
+      Doc: model('Doc', {
+        collection: 'docs',
+        fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+        indexes: [index({ a: 1 }, { name: 'a1' }), index({ a: 1 }, { name: 'a2' })],
+      }),
+    };
+
+    expect(build({ models })).toThrow(
+      `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1"}} on model "Doc" and {"fields":{"a":1},"options":{"name":"a2"}} on model "Doc". Remove one of them.`,
+    );
+  });
+
   it('accepts an inheriting index beside a simple one', () => {
     expect(build(docs(en, simple))).not.toThrow();
   });
