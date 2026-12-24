@@ -87,7 +87,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "16f7049463f77818",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and of the commands that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`, and two others, `RawUpdateOneCommand` and `RawUpdateManyCommand`, gain an optional `upsert`."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and of the commands that condition lists, `RawDeleteManyCommand` now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`, and two others, `RawUpdateOneCommand` and `RawUpdateManyCommand`, gain an optional `upsert`."
   },
   {
     "path": "./runtime",
@@ -96,6 +96,6 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "e8a706734e5eea60",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and of the commands that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`, and two others, `RawUpdateOneCommand` and `RawUpdateManyCommand`, gain an optional `upsert`."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and of the commands that condition lists, `RawDeleteManyCommand` now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`, and two others, `RawUpdateOneCommand` and `RawUpdateManyCommand`, gain an optional `upsert`."
   }
 ]
