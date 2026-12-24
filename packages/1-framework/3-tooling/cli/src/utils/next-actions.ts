@@ -81,13 +81,15 @@ export function opsOutOfDateReason(packageDir: string, cwd: string): string {
   return `db migrate runs ${relative(cwd, join(packageDir, 'ops.json'))}, so a change to the operations in migration.ts would not run.`;
 }
 
-const DEPLOYED_ALREADY =
-  'a deployed database already has this migration, stop: that database would never get the change, so it may belong in a new migration. The prisma-8 skill\'s section "ops.json is out of date" says how to decide';
+const DEPLOYED_ALREADY = 'a deployed database already has this migration, stop:';
+const SKILL_SAYS_HOW = 'The prisma-8 skill\'s section "ops.json is out of date" says how to decide';
 
 /** How an out-of-date `ops.json` is written again. The condition comes first, because running the file can give the migration a new hash, which a database that applied it would not have. */
 export function writeOpsAgainActions(packageDir: string, invocation: CliInvocation): NextAction[] {
   return [
-    chooseAction(`If ${DEPLOYED_ALREADY}`),
+    chooseAction(
+      `If ${DEPLOYED_ALREADY} that database would never get the change, so it may belong in a new migration. ${SKILL_SAYS_HOW}`,
+    ),
     runCommandAction(
       'Otherwise write ops.json again',
       selfEmitCommand(invocation, join(packageDir, 'migration.ts')),
@@ -102,7 +104,9 @@ export function opsSourceRepairActions(
 ): NextAction[] {
   return [
     chooseAction('Restore ops.source.json from version control'),
-    chooseAction(`If it cannot be restored and ${DEPLOYED_ALREADY}`),
+    chooseAction(
+      `If it cannot be restored and ${DEPLOYED_ALREADY} migration.ts may hold a change that database would never get. ${SKILL_SAYS_HOW}`,
+    ),
     runCommandAction(
       'Otherwise write it again',
       selfEmitCommand(invocation, join(packageDir, 'migration.ts')),

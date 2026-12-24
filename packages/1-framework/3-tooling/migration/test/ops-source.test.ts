@@ -56,8 +56,8 @@ describe('ops.source.json beside a migration', () => {
     });
 
     it('without an ops.source.json', async () => {
-      await deleteOpsSource(dir);
-      await deleteOpsSource(dir);
+      expect(await deleteOpsSource(dir)).toBe(true);
+      expect(await deleteOpsSource(dir)).toBe(false);
       expect(await compareWithOpsSource(dir, HASH)).toBe('unchanged');
     });
 

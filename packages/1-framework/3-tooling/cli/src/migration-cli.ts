@@ -513,7 +513,7 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
 }
 
 /**
- * Persist a migration instance's artifacts to `migrationDir`. In
+ * Persist a migration instance's artifacts beside `migrationFile`. In
  * `dryRun` mode the artifacts are printed to stdout (with the same
  * `--- migration.json --- / --- ops.json ---` framing the legacy
  * `serializeMigration` helper used) and no files are written. Otherwise
@@ -521,7 +521,7 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
  * `ops.source.json` with `migrationTs`, and a confirmation line is printed.
  * `migrationTs` is undefined when the file that runs has another name, such as
  * a compiled `migration.js`: its text cannot be compared with `migration.ts`,
- * so an `ops.source.json` from an earlier run is deleted.
+ * so an `ops.source.json` from an earlier run is deleted, and the output says so.
  *
  * File I/O lives in the CLI rather than `@internal/migration-tools`
  * so the migration-tools package stays focused on the pure
@@ -531,11 +531,12 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
  */
 async function serializeMigrationToDisk(
   instance: Migration,
-  migrationDir: string,
+  migrationFile: string,
   migrationTs: string | undefined,
   dryRun: boolean,
   stdout: MigrationCliWritable,
 ): Promise<void> {
+  const migrationDir = dirname(migrationFile);
   const metadataPath = join(migrationDir, 'migration.json');
   const existing = readExistingMetadata(metadataPath);
   const { opsJson, metadata, metadataJson } = await buildMigrationArtifacts(instance, existing);
@@ -551,8 +552,13 @@ async function serializeMigrationToDisk(
   writeFileSync(metadataPath, metadataJson);
 
   if (migrationTs === undefined) {
-    await deleteOpsSource(migrationDir);
+    const deleted = await deleteOpsSource(migrationDir);
     stdout.write(`Wrote ops.json + migration.json to ${migrationDir}\n`);
+    if (deleted) {
+      stdout.write(
+        `Deleted ops.source.json, because ${basename(migrationFile)} ran and not migration.ts\n`,
+      );
+    }
     return;
   }
   await writeOpsSource(migrationDir, { migrationHash: metadata.migrationHash, migrationTs });
@@ -579,7 +585,6 @@ async function runMigration(
   const migrationFile = fileURLToPath(importMetaUrl);
   const migrationTs =
     basename(migrationFile) === 'migration.ts' ? readFileSync(migrationFile, 'utf-8') : undefined;
-  const migrationDir = dirname(migrationFile);
 
   const configResult = await loadMigrationFileConfig({
     configPath: parsed.config,
@@ -614,6 +619,6 @@ async function runMigration(
   const stack = createControlStack(config);
   const instance = new MigrationClass(stack);
 
-  await serializeMigrationToDisk(instance, migrationDir, migrationTs, parsed.dryRun, ctx.stdout);
+  await serializeMigrationToDisk(instance, migrationFile, migrationTs, parsed.dryRun, ctx.stdout);
   void ctx.stderr;
 }

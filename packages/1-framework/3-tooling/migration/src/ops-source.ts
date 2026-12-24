@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import type { OpsSource } from './formats/ops-source/v1';
@@ -13,9 +14,12 @@ export async function writeOpsSource(packageDir: string, source: OpsSource): Pro
   await writeFile(join(packageDir, OPS_SOURCE_FILE), `${document}\n`);
 }
 
-/** Deletes `ops.source.json`, so that `ops.json` is not compared with `migration.ts`. */
-export async function deleteOpsSource(packageDir: string): Promise<void> {
-  await rm(join(packageDir, OPS_SOURCE_FILE), { force: true });
+/** Deletes `ops.source.json`, so that `ops.json` is not compared with `migration.ts`. Returns whether there was one. */
+export async function deleteOpsSource(packageDir: string): Promise<boolean> {
+  const path = join(packageDir, OPS_SOURCE_FILE);
+  if (!existsSync(path)) return false;
+  await rm(path);
+  return true;
 }
 
 /** `'unreadable'`: `ops.source.json` is damaged, so nothing can be said about `migration.ts`. */

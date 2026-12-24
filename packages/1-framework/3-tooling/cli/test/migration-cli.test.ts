@@ -227,17 +227,23 @@ describe('MigrationCLI.run', () => {
     writeFileSync(join(workDir, 'ops.source.json'), '{}');
     loadConfigMock.mockResolvedValue(ok(okConfig));
     createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
-    const stdout = new BufferStream();
+    const outputOfRun = async () => {
+      const stdout = new BufferStream();
+      const exitCode = await MigrationCLI.run(pathToFileURL(compiled).href, FakeMigration, {
+        argv: ['node', compiled],
+        stdout,
+        stderr: new BufferStream(),
+      });
+      expect(exitCode).toBe(0);
+      return stdout.text;
+    };
+    const wrote = `Wrote ops.json + migration.json to ${workDir}\n`;
 
-    const exitCode = await MigrationCLI.run(pathToFileURL(compiled).href, FakeMigration, {
-      argv: ['node', compiled],
-      stdout,
-      stderr: new BufferStream(),
-    });
-
-    expect(exitCode).toBe(0);
-    expect(stdout.text).toBe(`Wrote ops.json + migration.json to ${workDir}\n`);
+    expect(await outputOfRun()).toBe(
+      `${wrote}Deleted ops.source.json, because migration.js ran and not migration.ts\n`,
+    );
     expect(existsSync(join(workDir, 'ops.source.json'))).toBe(false);
+    expect(await outputOfRun()).toBe(wrote);
   });
 
   it('prints artifacts to stdout in --dry-run mode without writing files', async () => {

@@ -257,10 +257,17 @@ withTempDir(({ createTempDir }) => {
       addCopyStep();
       succeeded(await run());
       expect(contents(generated)).not.toEqual(planned.slice(0, 3));
+      const dryRunKeepsTheHash = async () => {
+        const preview = await run('--dry-run');
+        succeeded(preview);
+        return preview.stdout.includes(`"migrationHash": "${metadata().migrationHash}"`);
+      };
+      expect(await dryRunKeepsTheHash()).toBe(true);
 
       for (const [index, name] of generated.entries()) {
         writeFileSync(join(migrationDir, name), planned[index] ?? '');
       }
+      expect(await dryRunKeepsTheHash()).toBe(false);
       execFileSync('sh', ['-c', undoCommandFor(migrationDir)]);
 
       expect(contents([...generated, 'migration.ts'])).toEqual(planned);

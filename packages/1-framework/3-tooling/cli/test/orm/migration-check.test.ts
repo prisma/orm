@@ -332,7 +332,8 @@ describe('migration check', () => {
             { kind: 'user-choice', label: 'Restore ops.source.json from version control' },
             {
               kind: 'user-choice',
-              label: expect.stringMatching(/^If it cannot be restored and a deployed database/),
+              label:
+                'If it cannot be restored and a deployed database already has this migration, stop: migration.ts may hold a change that database would never get. The prisma-8 skill\'s section "ops.json is out of date" says how to decide',
             },
             {
               kind: 'run-command',
