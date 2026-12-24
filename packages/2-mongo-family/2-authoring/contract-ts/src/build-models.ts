@@ -146,6 +146,11 @@ export function buildUnmappedFields(
         `Model "${modelName}" has no collection and no base, so a source cannot give it unmapped fields`,
       );
     }
+    if (unmappedFields.some(({ storedName, many }) => storedName === DOCUMENT_ID && many)) {
+      throw new InvariantError(
+        `Model "${modelName}" has an unmapped "_id" that is a list, which MongoDB does not allow`,
+      );
+    }
     const base = model.base === undefined ? undefined : modelsByName.get(model.base.model);
     const mapped = new Set(storedMembersOf(model).map(({ storedName }) => storedName));
     const fields = unmappedFields.filter((field) => {

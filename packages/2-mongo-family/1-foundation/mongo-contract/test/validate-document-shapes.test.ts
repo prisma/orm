@@ -85,9 +85,9 @@ function errorsOf(contract: MongoContract): readonly string[] {
     validateMongoStorage(contract);
     return [];
   } catch (error) {
-    return String((error as Error).message)
-      .split('\n- ')
-      .slice(1);
+    const [heading, ...errors] = String((error as Error).message).split('\n- ');
+    if (heading !== 'Contract storage validation failed:' || errors.length === 0) throw error;
+    return errors;
   }
 }
 
@@ -364,6 +364,22 @@ describe('validateMongoStorage() on documentShapes', () => {
           }),
         ),
       ).toEqual(lacks('field "comments.tags"'));
+    });
+
+    it('refuses variants of an embedded model', () => {
+      const author = post.fields['author'];
+      expect(
+        errorsOfShapes(
+          withPostField('author', {
+            ...author,
+            type: {
+              ...author?.type,
+              discriminator: 'role',
+              variants: { admin: { fields: { level: text } } },
+            },
+          }),
+        ),
+      ).toEqual(lacks('field "author"'));
     });
 
     it('refuses a missing variant, and a missing field of one', () => {

@@ -934,6 +934,13 @@ describe('stored fields that no model maps', () => {
     },
   );
 
+  it('cannot be a list stored as _id', () => {
+    const ids = { ...documentId, many: { elementNullable: false } };
+    expect(() => build({ models: [{ ...taskWithoutId, unmappedFields: [ids] }, bug] })).toThrow(
+      'Model "Task" has an unmapped "_id" that is a list, which MongoDB does not allow',
+    );
+  });
+
   it('cannot be given to a model without a collection and a base', () => {
     const { collection: _, indexes: __, ...loose } = withoutDiscriminator(task);
     expect(() => build({ models: [{ ...loose, unmappedFields: [legacy] }] })).toThrow(
