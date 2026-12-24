@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b)[\s\S]*(?:(?<!\\)(?:\\\\)*\\(?![\\`$"''nrtvf\r\n]|0(?!\d)|u(?:[\da-fA-F]{4}|\{))|(?<![''\\])''\\''(?!\\?''))'
+        - '(?<![\s\S])(?:(?!(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b))[\s\S])*?(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b)[\s\S]*(?:(?<!\\)(?:\\\\)*\\(?![\\`$"''nrtvf\r\n]|0(?!\d)|u(?:[\da-fA-F]{4}|\{))|(?<![''\\])''\\''(?!\\?''))'
 ---
 
 ## `raw-sql-template-backslashes`
@@ -21,4 +21,9 @@ Look at the single backslashes inside each `db.raw.sql`, `tx.raw.sql`, `fns.raw`
 
 On MySQL and MariaDB, the database itself drops an unknown backslash inside a string literal, so a backslash it should receive there takes four in the template: `'\\\\s+'`, `'\\\\bword'`, `ESCAPE '\\\\'`.
 
-**Check what such a statement has written.** In a raw SQL template, `'\s+'` matched the letter "s", and a part of the template with `\1`, or with `\x` or `\u` without its digits, was not sent at all. If a statement like that has changed data, check that data.
+**Check what such a statement has written.** In a raw SQL template, `'\s+'` matched the letter "s", and a part of the template with `\1`, or with `\x` or `\u` without its digits, was not sent at all. If such a statement has run, find out which happened, because the repair differs:
+
+- **It did nothing**, because the part that did the work was not sent. The corrected statement does the missing work.
+- **It changed rows.** The corrected statement doesn't bring back what was lost: `'\s+'` deleted every "s", and running the corrected one over those rows only deletes the spaces too. Find the original values first, in a backup or another table. If there are none, ask the user.
+
+**Migrations your extension ships.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a published `migration.ts` has such a template and its `ops.json` differs from it, leave that migration as it is, because you can't tell which databases have run it, and put the repair in a new migration.

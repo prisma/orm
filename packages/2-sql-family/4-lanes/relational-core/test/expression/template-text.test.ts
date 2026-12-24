@@ -8,22 +8,25 @@ const handBuilt = (strings: readonly (string | undefined)[], raw?: readonly stri
 
 describe('rawSqlTexts', () => {
   it.each([
-    ['line breaks and tabs', texts`'\n\r\t\v\f\0'`, cooked`'\n\r\t\v\f\0'`],
-    ['quotes', texts`\'it\'\'s\' \"a\"`, cooked`\'it\'\'s\' \"a\"`],
-    ['code points', texts`\u0041\u{1F600}\u{0010FFFF}`, cooked`\u0041\u{1F600}\u{0010FFFF}`],
-    ['a doubled backslash', texts`'\\s' '\\\\' '\\b\\x61'`, cooked`'\\s' '\\\\' '\\b\\x61'`],
-    ['a backtick and a dollar', texts`\`a\` \$1`, cooked`\`a\` \$1`],
-    ['both ways to write ${', texts`\${a} $\{b} \$\{c}`, cooked`\${a} $\{b} \$\{c}`],
+    ['line breaks and tabs', texts`'\n\r\t\v\f\0\s'`, cooked`'\n\r\t\v\f\0\\s'`],
+    ['quotes', texts`\'it\'\'s\' \"a\" \s`, cooked`\'it\'\'s\' \"a\" \\s`],
+    ['code points', texts`\u004a\u{1F600}\u{0010FFFF}\s`, cooked`\u004a\u{1F600}\u{0010FFFF}\\s`],
+    ['a doubled backslash', texts`'\\s' '\\\\' '\\b\\x61' \s`, cooked`'\\s' '\\\\' '\\b\\x61' \\s`],
+    ['a backtick and a dollar', texts`\`a\` \$1 \s`, cooked`\`a\` \$1 \\s`],
+    ['both ways to write ${', texts`\${a} $\{b} \$\{c} \s`, cooked`\${a} $\{b} \$\{c} \\s`],
     [
       'a backslash at the end of a line',
       texts`a \
-b`,
+b \s`,
       cooked`a \
-b`,
+b \\s`,
     ],
-  ])('sends %s as JavaScript reads it', (_name, sent, javascript) => {
-    expect(sent).toEqual(javascript);
-  });
+  ])(
+    'sends %s as JavaScript reads it, beside a backslash JavaScript drops',
+    (_name, sent, javascript) => {
+      expect(sent).toEqual(javascript);
+    },
+  );
 
   it.each([
     ['a regular expression', texts`'^\s+\d\.\w\{2\}$'`, "'^\\s+\\d\\.\\w\\{2\\}$'"],
@@ -52,6 +55,8 @@ b`,
     ['an escaped quote after', texts`'\'\''`, ["''''"]],
     ['a word after', texts`'it'\'s'`, ["'it''s'"]],
     ['a word after that starts outside ASCII', texts`'it'\'été'`, ["'it''été'"]],
+    ['a combining mark after', texts`'it'\'ा'`, ["'it''ा'"]],
+    ['a digit after that is not ASCII', texts`'it'\'٣'`, ["'it''٣'"]],
     ['only escaped quotes', texts`\'\'`, ["''"]],
     ['a longer string', texts`'C:\'`, ["'C:'"]],
     ['an interpolation after the first quote', texts`'${1}\'`, ["'", "'"]],

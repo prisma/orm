@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b)[\s\S]*(?:(?<!\\)(?:\\\\)*\\(?![\\`$"''nrtvf\r\n]|0(?!\d)|u(?:[\da-fA-F]{4}|\{))|(?<![''\\])''\\''(?!\\?''))'
+        - '(?<![\s\S])(?:(?!(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b))[\s\S])*?(?:(?<!\bString\s*\.\s*)\braw\b|\btsquery\b)[\s\S]*(?:(?<!\\)(?:\\\\)*\\(?![\\`$"''nrtvf\r\n]|0(?!\d)|u(?:[\da-fA-F]{4}|\{))|(?<![''\\])''\\''(?!\\?''))'
 ---
 
 ## `raw-sql-template-backslashes`
@@ -21,10 +21,13 @@ Look at the single backslashes inside each `db.raw.sql`, `tx.raw.sql`, `fns.raw`
 
 On MySQL and MariaDB, the database itself drops an unknown backslash inside a string literal, so a backslash it should receive there takes four in the template: `'\\\\s+'`, `'\\\\bword'`, `ESCAPE '\\\\'`.
 
-**Check what such a statement has written.** In a raw SQL template, `'\s+'` matched the letter "s", and a part of the template with `\1`, or with `\x` or `\u` without its digits, was not sent at all. If a statement like that has changed data, check that data.
+**Check what such a statement has written.** In a raw SQL template, `'\s+'` matched the letter "s", and a part of the template with `\1`, or with `\x` or `\u` without its digits, was not sent at all. If such a statement has run, find out which happened, because the repair differs:
 
-**Migrations.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a `migration.ts` has such a template, compare the SQL in its `ops.json` with the template. When they differ:
+- **It did nothing**, because the part that did the work was not sent. The corrected statement does the missing work.
+- **It changed rows.** The corrected statement doesn't bring back what was lost: `'\s+'` deleted every "s", and running the corrected one over those rows only deletes the spaces too. Find the original values first, in a backup or another table. If there are none, ask the user.
 
-- **No database has run it:** correct the template and run `node migration.ts` to write `ops.json` again.
-- **Only local, development, staging or preview databases have run it:** do the same. Correcting the migration doesn't reach a database that has already run it, so if the rows there matter, run the corrected statement on that database yourself.
-- **A production database has run it:** leave the migration as it is, and repair the data in a new one. A new migration at an unchanged contract runs only when the ref you deploy to requires it: give the step that repairs the rows a new `invariantId`, and run `prisma migration ref invariant add <ref> <invariantId>`. Without that the repair is skipped with no error. The Prisma 8 skill has every step, and the form for each database: *Change what a deployed migration did* in `references/deployed-migrations.md`, and `references/migrations.md`.
+**Migrations.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a `migration.ts` has such a template, compare the SQL in its `ops.json` with the template. When they differ, what to do depends on the databases that have run it. `prisma migration status --db <url>` shows a database's change policy.
+
+- **None has run it:** correct the template and run `node migration.ts` to write `ops.json` again.
+- **Only databases whose change policy includes `reconcile` have run it**, as local, development, staging and preview databases usually do: correct the migration in the same way. That doesn't reach a database that has already run it, so if the rows there matter, make the repair on that database yourself.
+- **A database that changes only through migrations has run it**, such as production, or you can't tell: leave the migration as it is, and put the repair in a new one. A new migration at an unchanged contract runs only when the ref you deploy to requires it. Give the step that repairs the rows a new `invariantId`, run its `migration.ts` with `node`, then run `prisma migration ref invariant add <ref> <invariantId>`. Until the ref requires that id, deploys pass over the repair. The Prisma 8 skill has every step, and the form for each database: *Change what a deployed migration did* in `references/deployed-migrations.md`, and `references/migrations.md`.
