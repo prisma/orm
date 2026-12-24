@@ -17,7 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createSqliteControlClient } from '@internal/sqlite/control';
 import { join } from 'pathe';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
+import { withTempDir, writeProjectManifest } from './utils/cli-test-helpers';
 import {
   appMigrationsDir,
   type EngineCommandResult,
@@ -33,7 +33,7 @@ import {
   selfEmitMigration,
   sqlitePslConfigFixture,
   timeouts,
-} from '../utils/journey-test-helpers';
+} from './utils/journey-test-helpers';
 
 const psl = (...fields: readonly string[]) =>
   `// use prisma-8\n\nmodel Person {\n  id Int @id @default(autoincrement())\n${fields.map((field) => `  ${field}\n`).join('')}}\n`;
