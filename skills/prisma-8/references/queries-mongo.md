@@ -306,7 +306,7 @@ await withRetries(() =>
 );
 ```
 
-If other models refer to the posts, handle those first, in the same way.
+If other models refer to the posts, repeat the steps for them: delete the posts with `deleteAll()`, which returns them, then handle the documents that refer to their ids. A post then needs a counter too.
 
 This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. Set it to 0 in existing users in the migration that adds it. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
 
