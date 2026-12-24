@@ -328,7 +328,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
   const FIND = {
     kind: 'run-command',
-    label: `${MISSING} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, you deleted or planned it again there. Find the branch`,
+    label: `${MISSING} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless you planned ${MISSING} again or deleted it there. Find the branch`,
     command: `git fetch --all && git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
   const mergeKeeping = (added: string) =>

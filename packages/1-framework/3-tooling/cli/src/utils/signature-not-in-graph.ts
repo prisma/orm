@@ -194,7 +194,7 @@ function reconcileArgs(
 function findTheBranch(found: ContractSignatureOutsideGraph, { newest }: MissingMigrations) {
   const directory = printedPath(found.invocation, join(found.migrationsDir, found.spaceId, newest));
   return runCommandAction(
-    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, you deleted or planned it again there. Find the branch`,
+    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless you planned ${newest} again or deleted it there. Find the branch`,
     `git fetch --all && git log --all --source --oneline -- ${shellQuoted(directory)}`,
   );
 }

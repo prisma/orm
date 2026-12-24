@@ -2860,7 +2860,7 @@ The database's contract signature names a contract that no migration in the spac
 
 When the ledger of the application space names an applied migration that is not in this checkout, the summary is "The database has a migration that this checkout does not have", and the next actions are, in this order:
 
-1. Find the branch that has the newest missing migration, with a `git fetch` and a `git log` over every branch. If git finds nothing, ask whoever deployed it: the branch may not be pushed. If it names your own branch, you deleted or planned the migration again there, and the third action applies.
+1. Find the branch that has the newest missing migration, with a `git fetch` and a `git log` over every branch. If git finds nothing, ask whoever deployed it: the branch may not be pushed. If it names your own branch, your checkout may only be behind: pull it. The third action applies only when you planned the migration again or deleted it there.
 2. Merge that branch, or `main` once the branch is merged there, and keep both sides' changes in the contract source, so nothing the migration added is lost; emit the contract; plan your change again from the missing migration; point the ref at the new migration, when the command was given a ref; and deploy again. When the database is already at the target, merging is enough. When `db update`, `db sign` or another migration moved the database after the missing migration, the action names no `--from`, and says that the deploy may still refuse the database.
 3. Only for a migration you planned again under another name, or deleted on purpose: the recovery described below, with `db update` as a `--dry-run` alone. `db update` drops everything the target contract does not have, with its rows.
 

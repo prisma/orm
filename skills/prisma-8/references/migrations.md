@@ -678,7 +678,7 @@ When the error names an extension's contract space (`meta.spaceId` is not `app`)
 
 Do this first, unless you know the user's own branch planned the migration again: both recoveries below drop what the target contract does not have, such as another branch's tables and rows.
 
-1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed. If it names only the user's own branch, the migration was planned again or deleted there: skip to the last paragraph.
+1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed. If it names the user's own branch, the checkout may only be behind: pull. Skip to the last paragraph only when that branch's own commits planned the migration again or deleted it.
 2. Merge that branch, or `main` once the branch is merged there, keep both sides' changes in the contract source, and plan your change again from the missing migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*. If the branch is not merged into `main`, ask the user which of the two to do.
 3. Deploy again.
 
