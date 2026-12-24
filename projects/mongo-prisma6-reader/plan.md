@@ -8,16 +8,16 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 
 ## Slices
 
-| # | Slice | Ticket | Depends on | Outcome |
-| --- | --- | --- | --- | --- |
-| 1 | `document-id-on-create` | TML-4389 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id |
-| 2 | `reader-ids` | TML-4386 | 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` |
-| 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do |
-| 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader |
-| 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
-| 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document |
-| 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
-| 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed |
+| # | Slice | Ticket | Depends on | Outcome | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `document-id-on-create` | TML-4389 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id | Merged, prisma/orm#31623 |
+| 2 | `reader-ids` | TML-4386 | prisma/orm#31632 (a `Bytes` id that holds a UUID then fails on read, and is not silently missed by every filter); 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` | In review, prisma/orm#31629 |
+| 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do | In review, prisma/orm#31631 |
+| 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader | Not started |
+| 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
+| 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document | Not started |
+| 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's | Not started |
+| 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed | Not started |
 
 At most one implementer runs at a time. A slice that depends on an unmerged one is stacked on its branch.
 
@@ -43,6 +43,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 4. `id-lists`
 
 - **Criteria:** spec 1 to 3, 5 and 6 for id lists.
+- **Also here,** two older refusals whose advice does not fit an id on a variant (found in slice 1's QA). A variant that copies its base's id with `@onCreate(now())` is told to declare the default on the base, where it already is: say to remove it from the variant. A variant whose own field is stored as `_id` beside the base's is told to give it another stored name, which an id can't have: say to remove the field.
 - **Notes:** the warning that lists id lists. The new decision record, with links from ADR 174, 178 and 319. An upgrade instruction covers contracts the builder now refuses and PSL list relations whose `fields` was ignored until now.
 
 ### 5. `id-generators`
