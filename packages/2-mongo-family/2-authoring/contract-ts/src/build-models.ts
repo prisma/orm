@@ -351,7 +351,7 @@ export function buildRoots(
   const roots: Record<string, CrossReference> = {};
   for (const model of models) {
     if (!model.collection || model.owner || model.base) continue;
-    defineOwn(roots, model.collection, crossRef(model.modelName, namespaceId));
+    defineOwn(roots, model.modelName, crossRef(model.modelName, namespaceId));
   }
   return roots;
 }

@@ -8,7 +8,7 @@ describe('array update operators', { timeout: timeouts.spinUpMongoMemoryServer }
   const ctx = setupTestDb('update_operators_test');
 
   it('$push adds status entry to order statusHistory', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Carol',
       email: 'carol@example.com',
       address: null,

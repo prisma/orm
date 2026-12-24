@@ -35,9 +35,9 @@ describe('ports/prisma/functional/composites/selection', () => {
     'composites are selected by default',
     () =>
       withComposites(async ({ db }) => {
-        await db.user.create(seedUser);
+        await db.User.create(seedUser);
 
-        const user = await db.user.all().firstOrThrow();
+        const user = await db.User.all().firstOrThrow();
 
         expect(user).toHaveProperty('profile');
         expect(user.profile).toHaveProperty('url');
@@ -63,9 +63,9 @@ describe('ports/prisma/functional/composites/selection', () => {
     'composites can be selected explicitly',
     () =>
       withComposites(async ({ db }) => {
-        await db.user.create(seedUser);
+        await db.User.create(seedUser);
 
-        const user = await db.user.select('profile').all().firstOrThrow();
+        const user = await db.User.select('profile').all().firstOrThrow();
 
         expect(user).toHaveProperty('profile');
         expect(user.profile).toHaveProperty('url');

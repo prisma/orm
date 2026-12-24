@@ -11,12 +11,12 @@ describe('db.enums on a Mongo contract emitted from PSL', () => {
     'writes members through the ORM past the collection validator, and finds every value read',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        await db.readings.create({
+        await db.Reading.create({
           text: enums.TextLevel.members.High,
           int32: enums.Int32Level.members.High,
           double: enums.DoubleLevel.members.Whole,
         });
-        const row = await db.readings.first();
+        const row = await db.Reading.first();
         if (row === null) expect.unreachable('the document reads back');
 
         expect({

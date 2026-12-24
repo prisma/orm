@@ -1,3 +1,4 @@
+import type { MongoContract } from '@internal/mongo-contract';
 import type {
   MongoQueryPlan,
   RawAggregateCommand,
@@ -14,14 +15,20 @@ import type { RawMongoCollection } from '../src/raw-collection';
 
 type Raw = MongoRawClient<Contract>;
 
-test('collection accepts valid root names', () => {
+test('collection accepts collection names', () => {
   expectTypeOf<Raw['collection']>().toBeCallableWith('tasks');
   expectTypeOf<Raw['collection']>().toBeCallableWith('users');
 });
 
-test('collection rejects invalid root names', () => {
-  // @ts-expect-error - 'nonexistent' is not a valid root name
+test('collection rejects a name that is no collection, such as a model's', () => {
+  // @ts-expect-error - 'nonexistent' is not a collection
   expectTypeOf<Raw['collection']>().toBeCallableWith('nonexistent');
+  // @ts-expect-error - 'User' is a model
+  expectTypeOf<Raw['collection']>().toBeCallableWith('User');
+});
+
+test('collection takes any string for a plain MongoContract', () => {
+  expectTypeOf<MongoRawClient<MongoContract>['collection']>().toBeCallableWith('anything');
 });
 
 test('collection returns RawMongoCollection', () => {

@@ -14,7 +14,7 @@ const db = mongo({ contract, url: process.env['MONGODB_URL']! });
 const byStatus = await db.prepare(
   { status: 'mongo/string@1', skip: 'mongo/int32@1', take: 'mongo/int32@1' },
   (p) =>
-    db.query
+    db.mql
       .from('accounts')
       .match((f) => f.status.eq(p.status))
       .sort({ email: 1 })
@@ -27,7 +27,7 @@ const runtime = await db.runtime();
 const page = await byStatus.query(runtime, { status: 'active', skip: 0, take: 20 }).toArray();
 
 const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' }, (p) =>
-  db.query
+  db.mql
     .from('accounts')
     .match((f) => f.status.eq(p.from))
     .updateMany((f) => [f.status.set(p.to)]),
@@ -35,7 +35,7 @@ const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' 
 const { affectedRows } = await promote.execute(runtime, { from: 'new', to: 'active' });
 
 const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.orm.accounts.where({ email: p.email }).prepared.first(),
+  db.orm.Account.where({ email: p.email }).prepared.first(),
 );
 const account = await byEmail.query(runtime, { email: 'alice@example.com' });
 ```

@@ -14,7 +14,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
     'write through the ORM, store as BSON long, decimal and binData, and read back decoded',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.posts.create({
+        await db.Post.create({
           views: 9_007_199_254_740_993n,
           price: '1234.5600',
           thumbnail,
@@ -22,7 +22,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
           notes: null,
           raw: null,
         });
-        await db.posts.create({
+        await db.Post.create({
           views: 7n,
           price: '0.015',
           thumbnail: new Uint8Array([]),
@@ -37,7 +37,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
         expect(stored[1]?.['thumbnail']).toBeInstanceOf(Binary);
         expect(stored[1]?.['meta']).toEqual(meta);
 
-        const rows = await db.posts.orderBy({ views: 1 }).all();
+        const rows = await db.Post.orderBy({ views: 1 }).all();
         expect(
           rows.map(({ views, price, thumbnail: bytes, meta: value, notes }) => ({
             views,
@@ -73,7 +73,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         const objectId = new ObjectId('64b7f0c2a1b2c3d4e5f60718');
         const uuid = new Uint8Array(16).fill(9);
-        await db.posts.create({
+        await db.Post.create({
           views: 1n,
           price: '1',
           thumbnail: new Uint8Array([1]),
@@ -92,7 +92,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
         const stored = await mongoDb.collection('posts').findOne({});
         expect(stored?.['raw']?.['objectId']).toBeInstanceOf(ObjectId);
 
-        const [row] = await db.posts.all();
+        const [row] = await db.Post.all();
         const raw = row?.raw as Record<string, Record<string, unknown>>;
         const pattern = raw['pattern'];
         expect(pattern).toBeInstanceOf(RegExp);
@@ -143,7 +143,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
           notes: null,
           raw: { link: new DBRef('authors', id, 'blog') },
         });
-        await db.posts.create({
+        await db.Post.create({
           views: 2n,
           price: '2',
           thumbnail: new Uint8Array([2]),
@@ -152,7 +152,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
           raw: { $ref: 'authors', $id: id },
         });
 
-        const rows = await db.posts.orderBy({ views: 1 }).all();
+        const rows = await db.Post.orderBy({ views: 1 }).all();
         expect(rows.map((row) => row.raw)).toEqual([
           { link: { $ref: 'authors', $id: id, $db: 'blog' } },
           { $ref: 'authors', $id: id },
@@ -178,7 +178,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
           notes: null,
         });
 
-        await expect(db.posts.all()).rejects.toMatchObject({
+        await expect(db.Post.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           message: expect.stringContaining(
             'mongo/json@1 wire value contains a non-JSON BSON date at events.0.at',
@@ -218,7 +218,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         await expect(
-          db.posts.create({
+          db.Post.create({
             views: 1n,
             price: '1',
             thumbnail: new Uint8Array([1]),
@@ -252,7 +252,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
           notes: null,
         });
 
-        const [row] = await db.posts.all();
+        const [row] = await db.Post.all();
         expect(row?.price).toBe('1000');
         expect(row?.views).toBe(1n);
       }),

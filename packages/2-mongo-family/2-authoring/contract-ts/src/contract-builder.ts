@@ -294,15 +294,14 @@ type ModelStorageRelationsSection<T> =
       ? EmptyObject
       : { readonly relations: ExtractModelStorageRelations<T> }
     : EmptyObject;
-type RootModelCollection<T> =
+type RootModelName<T> =
   ExtractModelCollection<T> extends string
     ? ExtractModelOwner<T> extends undefined
       ? ExtractModelBase<T> extends undefined
-        ? ExtractModelCollection<T>
+        ? ExtractModelName<T>
         : never
       : never
     : never;
-type RootModelName<T> = RootModelCollection<T> extends never ? never : ExtractModelName<T>;
 type CollectionName<T> =
   ExtractModelCollection<T> extends string ? ExtractModelCollection<T> : never;
 
@@ -508,9 +507,7 @@ type ContractModelsFromRecord<Models extends Record<string, AnyModelBuilder>> = 
 type CrossRefFor<M extends string> = CrossReference & { readonly model: M };
 
 type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{
-  readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<
-    RootModelName<Models[K]>
-  >;
+  readonly [K in keyof Models as RootModelName<Models[K]>]: CrossRefFor<RootModelName<Models[K]>>;
 }>;
 
 type StorageCollectionsFromModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{

@@ -44,7 +44,7 @@ import { createClient } from './src/db';
 const db = createClient({ url: process.env.MONGODB_URL!, dbName: 'blog' });
 const runtime = await db.runtime();
 
-const leaderboard = db.query
+const leaderboard = db.mql
   .from('posts')
   .group((f) => ({
     _id: f.authorId,
@@ -96,8 +96,8 @@ export function createClient({ url, dbName }: { url: string; dbName?: string }) 
 
 The returned `MongoClient` exposes:
 
-- `db.orm` — typed collection accessors (`db.orm.users`, `db.orm.posts`).
-- `db.query` — the pipeline DSL entry point (`db.query.from('posts')...`).
+- `db.orm` — typed collection accessors (`db.orm.User`, `db.orm.Post`).
+- `db.query` — the pipeline DSL entry point (`db.mql.from('posts')...`).
 - `db.runtime()` — lazily materialises the underlying runtime (a `Promise<MongoRuntime>`) on first use.
 - `db.close()` — releases the driver and any in-flight runtime.
 

@@ -40,7 +40,7 @@ describe('db.prepare', () => {
   it('prepares on a client with no binding, without connecting', async () => {
     const db = mongo({ contract });
     const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .build(),
@@ -54,7 +54,7 @@ describe('db.prepare', () => {
   it('prepares on a client with a URL without connecting', async () => {
     const db = mongo({ contract, url: 'mongodb://localhost:27017/app' });
     await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .build(),
@@ -85,7 +85,7 @@ describe('db.prepare', () => {
 
     await expect(
       db.prepare({ email: 'mongo/string@1' }, (p) =>
-        db.query
+        db.mql
           .from('accounts')
           .match((f) => f.email.eq(p.email))
           .build(),
@@ -101,7 +101,7 @@ describe('db.prepare with an ORM read', () => {
   it('returns a frozen handle with query only', async () => {
     const db = mongo({ contract });
     const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.all(),
+      db.orm.Account.where({ email: p.email }).prepared.all(),
     );
 
     expect({ frozen: Object.isFrozen(byEmail), keys: Object.keys(byEmail) }).toEqual({
@@ -115,7 +115,7 @@ describe('db.prepare with an ORM read', () => {
   it('runs all() as a stream of rows', async () => {
     const db = mongo({ contract, url });
     const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).select('email').prepared.all(),
+      db.orm.Account.where({ email: p.email }).select('email').prepared.all(),
     );
     documents = [{ email: 'a@example.com' }, { email: 'b@example.com' }];
 
@@ -128,7 +128,7 @@ describe('db.prepare with an ORM read', () => {
   it('runs first() as one row or null', async () => {
     const db = mongo({ contract, url });
     const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).select('email').prepared.first(),
+      db.orm.Account.where({ email: p.email }).select('email').prepared.first(),
     );
     const runtime = await db.runtime();
 
@@ -144,7 +144,7 @@ describe('db.prepare with an ORM read', () => {
   it('runs firstOrThrow() as one row, rejecting when there is none', async () => {
     const db = mongo({ contract, url });
     const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).select('email').prepared.firstOrThrow(),
+      db.orm.Account.where({ email: p.email }).select('email').prepared.firstOrThrow(),
     );
     const runtime = await db.runtime();
 
@@ -162,7 +162,7 @@ describe('db.prepare with an ORM read', () => {
   it('rejects on a closed client before calling the callback', async () => {
     const db = mongo({ contract, url });
     await db.close();
-    const callback = vi.fn(() => db.orm.accounts.prepared.all());
+    const callback = vi.fn(() => db.orm.Account.prepared.all());
 
     await expect(db.prepare({}, callback)).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',

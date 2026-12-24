@@ -97,28 +97,28 @@ A Prisma 6 MongoDB schema can be the contract source as it is (`prisma6Schema`),
 
 **The problem without Prisma 8**: The `mongodb` driver's TypeScript support is shallow: dot-notation for nested fields is untyped, aggregation pipelines are `Document[]`, and update operators are not checked against your schema. Mongoose relaxes `FilterQuery` to `any` for generic functions to compile.
 
-**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The pipeline builder (`db.query.from('<collection>')`) covers aggregation.
+**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The pipeline builder (`db.mql.from('<collection>')`) covers aggregation.
 
 #### Reading data
 
 ```typescript
 // ORM roots are the keys of the contract's `roots` map. An authored contract names each after its collection (`@@map`).
-const users = await db.orm.users.limit(10).all();
+const users = await db.orm.User.limit(10).all();
 
 // Equality filters are a plain object; values are encoded through the field's codec.
-const alice = await db.orm.users.where({ email: 'alice@example.com' }).first();
+const alice = await db.orm.User.where({ email: 'alice@example.com' }).first();
 
 // Sorting uses Mongo's directions.
-const recent = await db.orm.posts.orderBy({ createdAt: -1 }).limit(10).all();
+const recent = await db.orm.Post.orderBy({ createdAt: -1 }).limit(10).all();
 
 // A reference is loaded with include, which lowers to $lookup.
-const posts = await db.orm.posts.include('author').all();
+const posts = await db.orm.Post.include('author').all();
 
 // A variant narrows the collection and adds the discriminator filter.
-const articles = await db.orm.posts.variant('article').all();
+const articles = await db.orm.Post.variant('article').all();
 
 // Embedded data is part of the document; no include is needed.
-const user = await db.orm.users.where({ id: userId }).first();
+const user = await db.orm.User.where({ id: userId }).first();
 console.log(user?.address?.city);
 ```
 
@@ -133,7 +133,7 @@ The key behaviors:
 ```typescript
 import { acc } from '@prisma/orm-mongo/query-builder';
 
-const plan = db.query
+const plan = db.mql
   .from('posts')
   .match((f) => f.authorId.eq(authorId))
   .group((f) => ({ _id: f.kind, postCount: acc.count() }))
@@ -147,7 +147,7 @@ The pipeline builder is typed against the contract: stage by stage, it knows the
 #### Writing data
 
 ```typescript
-const user = await db.orm.users.create({
+const user = await db.orm.User.create({
   name: 'Alice',
   email: 'alice@example.com',
   role: 'reader',
@@ -155,17 +155,17 @@ const user = await db.orm.users.create({
 });
 
 // Plain-object update: replaces the named top-level fields with $set.
-await db.orm.users.where({ id: user.id }).updateFirst({ name: 'Bob' });
+await db.orm.User.where({ id: user.id }).updateFirst({ name: 'Bob' });
 
 // Field operations: atomic, server-side, checked against the field's type.
-await db.orm.posts
+await db.orm.Post
   .where({ id: postId })
   .updateFirst((p) => [p.views.inc(1), p.tags.push('mongodb')]);
 
 // One update takes one operation per field, so a second change to `tags` is its own update.
-await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
+await db.orm.Post.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
 
-await db.orm.users.where({ id: user.id }).deleteFirst();
+await db.orm.User.where({ id: user.id }).deleteFirst();
 ```
 
 Writes other than `create` and `createAll` require a `where`. Updating an embedded document is part of the parent's update, so it is atomic without a transaction.

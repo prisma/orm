@@ -34,7 +34,7 @@ describe('ports/prisma/functional/composites/object/upsert-create', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             update: {},
             create: {
               id,
@@ -63,7 +63,7 @@ describe('ports/prisma/functional/composites/object/upsert-create', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             update: {},
             create: {
               id,
@@ -94,7 +94,7 @@ describe('ports/prisma/functional/composites/object/upsert-create', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          const comment = db.comments_required.where({ id }).upsert({
+          const comment = db.CommentRequired.where({ id }).upsert({
             update: {},
             create: {
               id,
@@ -113,7 +113,7 @@ describe('ports/prisma/functional/composites/object/upsert-create', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             update: {},
             create: {
               id,
@@ -149,7 +149,7 @@ describe('ports/prisma/functional/composites/object/upsert-create', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             update: {},
             create: {
               id,

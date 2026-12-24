@@ -60,7 +60,7 @@ These forward; they do not copy. `@prisma/orm-mongo/contract/types` and `@prisma
 
 ```ts
 const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.query
+  db.mql
     .from('users')
     .match((f) => f.email.eq(p.email))
     .build(),
@@ -72,7 +72,7 @@ ORM reads are prepared through `.prepared.all()`, `.prepared.first()` and `.prep
 
 ```ts
 const userByEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.orm.users.where({ email: p.email }).prepared.first(),
+  db.orm.User.where({ email: p.email }).prepared.first(),
 );
 const user = await userByEmail.query(await db.runtime(), { email: 'alice@example.com' });
 ```

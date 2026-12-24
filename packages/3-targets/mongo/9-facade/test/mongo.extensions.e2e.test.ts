@@ -46,12 +46,12 @@ describe('mongo() with extensions', { timeout: timeouts.spinUpMongoMemoryServer 
       });
       const client = new MongoClient(replSet.getUri());
       try {
-        await db.orm.greetings.create({ text: 'hello' });
+        await db.orm.Greeting.create({ text: 'hello' });
 
         const stored = await client.db('ext_round_trip').collection('greetings').findOne({});
         expect(stored?.['text']).toBe('shout:HELLO');
 
-        const read = await db.orm.greetings.first();
+        const read = await db.orm.Greeting.first();
         expect(read?.text).toBe('hello');
       } finally {
         await client.close();

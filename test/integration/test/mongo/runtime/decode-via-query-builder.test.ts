@@ -46,7 +46,7 @@ describe('Mongo runtime decode integration via query-builder', {
       });
 
       const plan = mongoStatic({ contract })
-        .query.from('users')
+        .mql.from('users')
         .match((f) =>
           f['_id']!.eq(MongoParamRef.of(insert.insertedId, { codecId: 'mongo/objectId@1' })),
         )

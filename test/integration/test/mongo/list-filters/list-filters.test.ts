@@ -87,7 +87,7 @@ describe('Mongo where on list and nullable fields', () => {
 
         const results = [];
         for (const { filter } of cases) {
-          const rows = await db.lists.where(filter).select('name').orderBy({ name: 1 }).all();
+          const rows = await db.Lists.where(filter).select('name').orderBy({ name: 1 }).all();
           results.push({ filter, rows });
         }
 
@@ -102,7 +102,7 @@ describe('Mongo where on list and nullable fields', () => {
     'upserts after a one-element filter on a list by inserting only what the create data gives',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.lists.where({ optionalStrings: 'a' }).upsert({
+        await db.Lists.where({ optionalStrings: 'a' }).upsert({
           create: { name: 'created', strings: ['x'], nullableStrings: [] },
           update: { nickname: 'updated' },
         });

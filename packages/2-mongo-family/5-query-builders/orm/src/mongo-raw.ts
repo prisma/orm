@@ -1,42 +1,36 @@
-import type { PlanMeta } from '@internal/contract/types';
-import {
-  defaultMongoDomainNamespaceId,
-  type MongoContract,
-  mongoModelsOf,
-} from '@internal/mongo-contract';
+import { UNBOUND_NAMESPACE_ID, type PlanMeta } from '@internal/contract/types';
+import type { CollectionName, MongoContract } from '@internal/mongo-contract';
 import type { MongoExecutionContext } from '@internal/mongo-query-ast/execution';
 import { ormError } from './orm-errors';
 import { createRawMongoCollection, type RawMongoCollection } from './raw-collection';
 
 export interface MongoRawClient<TContract extends MongoContract> {
-  collection<K extends keyof TContract['roots'] & string>(rootName: K): RawMongoCollection;
+  /** Raw commands on one of the contract's collections, by its name in the database. */
+  collection<K extends CollectionName<TContract>>(collection: K): RawMongoCollection;
 }
 
 export function mongoRaw<TContract extends MongoContract>(options: {
   readonly context: MongoExecutionContext<TContract>;
 }): MongoRawClient<TContract> {
   const { contract } = options.context;
+  const collections = contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection ?? {};
 
   return {
-    collection<K extends keyof TContract['roots'] & string>(rootName: K): RawMongoCollection {
-      const modelName = contract.roots[rootName]?.model;
-      const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
-      if (!modelName || !Object.hasOwn(models, modelName)) {
+    collection<K extends CollectionName<TContract>>(collection: K): RawMongoCollection {
+      if (!Object.hasOwn(collections, collection)) {
         throw ormError(
           'ORM.MODEL_UNKNOWN',
-          `Unknown model "${modelName ?? ''}" for root "${rootName}"`,
-          { meta: { model: modelName ?? '', root: rootName } },
+          `raw.collection(): the contract has no collection "${collection}". It takes a collection's name in the database, not a model's. Collections: ${Object.keys(collections).join(', ')}`,
+          { meta: { collection } },
         );
       }
-      const collectionName = models[modelName]?.storage.collection ?? modelName;
-
       const meta: PlanMeta = {
         target: 'mongo',
         storageHash: contract.storage.storageHash,
         lane: 'mongo-raw',
       };
 
-      return createRawMongoCollection(collectionName, meta);
+      return createRawMongoCollection(collection, meta);
     },
   };
 }

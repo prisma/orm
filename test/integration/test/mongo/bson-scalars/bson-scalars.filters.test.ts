@@ -22,12 +22,12 @@ describe('Mongo where filters on a Bson field', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const post = { views: 1n, price: '1', thumbnail: new Uint8Array([1]), meta: {} };
         for (const raw of [objectId, long, decimal]) {
-          await db.posts.create({ ...post, raw });
+          await db.Post.create({ ...post, raw });
         }
-        await db.posts.create({ ...post, raw: 'other' });
+        await db.Post.create({ ...post, raw: 'other' });
 
         const count = async (filter: MongoFilterExpr) =>
-          (await db.posts.where(filter).all()).length;
+          (await db.Post.where(filter).all()).length;
 
         expect({
           objectId: await count(MongoFieldFilter.eq('raw', objectId as never)),
@@ -40,7 +40,7 @@ describe('Mongo where filters on a Bson field', () => {
               MongoFieldFilter.eq('raw', long as never),
             ]),
           ),
-          object: (await db.posts.where({ raw: objectId }).all()).length,
+          object: (await db.Post.where({ raw: objectId }).all()).length,
         }).toEqual({ objectId: 1, long: 1, decimal: 1, in: 2, nested: 2, object: 1 });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -51,8 +51,8 @@ describe('Mongo where filters on a Bson field', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, client, mongoDb }) => {
         const post = { views: 1n, price: '1', thumbnail: new Uint8Array([1]), meta: {} };
-        const created = await db.posts.create({ ...post, raw: { owner: objectId, count: long } });
-        await db.posts.create({ ...post, raw: { owner: new ObjectId() } });
+        const created = await db.Post.create({ ...post, raw: { owner: objectId, count: long } });
+        await db.Post.create({ ...post, raw: { owner: new ObjectId() } });
 
         const facade = mongo({
           contract: contractFromJson<Contract>(contractJson),
@@ -62,15 +62,15 @@ describe('Mongo where filters on a Bson field', () => {
         try {
           const runtime = await facade.runtime();
           const matched = async (filter: MongoFilterExpr) =>
-            (await runtime.query(facade.query.from('posts').match(filter).build()).toArray())
+            (await runtime.query(facade.mql.from('posts').match(filter).build()).toArray())
               .length;
 
           expect({
             ormSubPath: (
-              await db.posts.where(MongoFieldFilter.eq('raw.owner', objectId as never)).all()
+              await db.Post.where(MongoFieldFilter.eq('raw.owner', objectId as never)).all()
             ).length,
             ormSubPathLong: (
-              await db.posts.where(MongoFieldFilter.eq('raw.count', long as never)).all()
+              await db.Post.where(MongoFieldFilter.eq('raw.count', long as never)).all()
             ).length,
             builderId: await matched(MongoFieldFilter.eq('_id', new ObjectId(created.id) as never)),
             builderBson: await matched(MongoFieldFilter.eq('raw.owner', objectId as never)),

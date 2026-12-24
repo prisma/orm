@@ -45,13 +45,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).updateFirst({
+          const comment = await db.CommentRequired.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -76,14 +76,14 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
           // @ts-expect-error required `content` cannot be null
-          const promise = db.comments_required.where({ id }).updateFirst({
+          const promise = db.CommentRequired.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -97,13 +97,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).updateFirst({
+          const comment = await db.CommentRequired.where({ id }).updateFirst({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -136,13 +136,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).updateFirst({
+          const comment = await db.CommentOptional.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -164,13 +164,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).updateFirst({
+          const comment = await db.CommentOptional.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -191,13 +191,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).updateFirst({
+          const comment = await db.CommentOptional.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -216,13 +216,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).updateFirst({
+          const comment = await db.CommentOptional.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -240,13 +240,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).updateFirst({
+          const comment = await db.CommentOptional.where({ id }).updateFirst({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -279,13 +279,13 @@ describe('ports/prisma/functional/composites/object/update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional
+          const comment = await db.CommentOptional
             .where({ id })
             .updateFirst((u) => [u.content.unset()]);
 

@@ -19,7 +19,7 @@ describe('Mongo optional fields a stored document leaves out', () => {
           role: 'USER',
         });
 
-        const [author] = await db.authors.select('id', 'karma', 'avatar').all();
+        const [author] = await db.Author.select('id', 'karma', 'avatar').all();
         expect(author).toStrictEqual({ id: authorId.toHexString(), karma: 1n, avatar: null });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -29,8 +29,8 @@ describe('Mongo optional fields a stored document leaves out', () => {
     'accept null or no value at all on create, and store null only when given',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.authors.create({ karma: 1n, balance: '1', role: 'USER', avatar: null });
-        await db.authors.create({ karma: 2n, balance: '2', role: 'USER' });
+        await db.Author.create({ karma: 1n, balance: '1', role: 'USER', avatar: null });
+        await db.Author.create({ karma: 2n, balance: '2', role: 'USER' });
 
         const stored = await mongoDb
           .collection('authors')
@@ -41,7 +41,7 @@ describe('Mongo optional fields a stored document leaves out', () => {
           stored.map((document) => ({ ...document, karma: String(document['karma']) })),
         ).toEqual([{ karma: '1', avatar: null }, { karma: '2' }]);
         expect(
-          (await db.authors.orderBy({ karma: 1 }).all()).map(({ avatar, address }) => ({
+          (await db.Author.orderBy({ karma: 1 }).all()).map(({ avatar, address }) => ({
             avatar,
             address,
           })),
@@ -58,7 +58,7 @@ describe('Mongo optional fields a stored document leaves out', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await expect(
-          db.authors.create({ karma: null as unknown as bigint, balance: '1', role: 'USER' }),
+          db.Author.create({ karma: null as unknown as bigint, balance: '1', role: 'USER' }),
         ).rejects.toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
           message:
@@ -66,13 +66,13 @@ describe('Mongo optional fields a stored document leaves out', () => {
           details: { label: 'karma', collection: 'authors' },
         });
         await expect(
-          db.authors.create({ karma: 1n, balance: '1', role: null as unknown as 'USER' }),
+          db.Author.create({ karma: 1n, balance: '1', role: null as unknown as 'USER' }),
         ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED', details: { label: 'role' } });
         expect(await mongoDb.collection('authors').countDocuments()).toBe(0);
 
-        await db.authors.create({ karma: 1n, balance: '1', role: 'USER', avatar: null });
-        expect(await db.authors.where(MongoFieldFilter.eq('avatar', null)).all()).toHaveLength(1);
-        expect(await db.authors.where({ karma: null as unknown as bigint }).all()).toHaveLength(0);
+        await db.Author.create({ karma: 1n, balance: '1', role: 'USER', avatar: null });
+        expect(await db.Author.where(MongoFieldFilter.eq('avatar', null)).all()).toHaveLength(1);
+        expect(await db.Author.where({ karma: null as unknown as bigint }).all()).toHaveLength(0);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

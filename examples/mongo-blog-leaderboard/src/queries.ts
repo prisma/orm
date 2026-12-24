@@ -11,7 +11,7 @@ type Runtime = Awaited<ReturnType<Db['runtime']>>;
  * the runtime returned from the canonical `mongo()` facade.
  */
 export async function getAuthorLeaderboard(db: Db, runtime: Runtime) {
-  const leaderboard = db.query
+  const leaderboard = db.mql
     .from('posts')
     .group((f) => ({
       _id: f.authorId,

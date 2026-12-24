@@ -150,17 +150,17 @@ describe('optional filters on the MongoDB ORM', () => {
           (await articles.select('title').orderBy({ title: 1 }).all()).map((row) => row.title);
 
         for (const { input, titles } of cases) {
-          expect({ input, titles: await titlesOf(destructured(db.articles, input)) }).toEqual({
+          expect({ input, titles: await titlesOf(destructured(db.Article, input)) }).toEqual({
             input,
             titles,
           });
-          expect({ input, titles: await titlesOf(fromInput(db.articles, input)) }).toEqual({
+          expect({ input, titles: await titlesOf(fromInput(db.Article, input)) }).toEqual({
             input,
             titles,
           });
         }
-        expect(await titlesOf(shortForm(db.articles, { status: '' }))).toEqual(['a', 'b', 'c']);
-        expect(await titlesOf(shortForm(db.articles, { status: 'draft' }))).toEqual(['a']);
+        expect(await titlesOf(shortForm(db.Article, { status: '' }))).toEqual(['a', 'b', 'c']);
+        expect(await titlesOf(shortForm(db.Article, { status: 'draft' }))).toEqual(['a']);
       }),
     timeouts.spinUpMongoMemoryServer,
   );
@@ -173,10 +173,10 @@ describe('optional filters on the MongoDB ORM', () => {
         const status = undefined as string | undefined;
 
         expect(() =>
-          db.articles.where({ tenantId: 1, ...({ status } as { status?: string }) }),
+          db.Article.where({ tenantId: 1, ...({ status } as { status?: string }) }),
         ).toThrow(expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }));
         await expect(
-          db.articles.with((q) => status && q.where({ status })).deleteAndCount(),
+          db.Article.with((q) => status && q.where({ status })).deleteAndCount(),
         ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
         expect(await mongoDb.collection('articles').countDocuments()).toBe(documents.length);
       }),
@@ -189,15 +189,15 @@ describe('optional filters on the MongoDB ORM', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await mongoDb.collection('articles').insertMany(documents.map((d) => ({ ...d })));
 
-        expect(await db.articles.where(all()).updateAndCount({ stock: 9 })).toBe(documents.length);
+        expect(await db.Article.where(all()).updateAndCount({ stock: 9 })).toBe(documents.length);
         expect(
-          (await db.articles.where(all()).updateAll({ status: 'archived' }).toArray()).length,
+          (await db.Article.where(all()).updateAll({ status: 'archived' }).toArray()).length,
         ).toBe(documents.length);
         expect(
           await mongoDb.collection('articles').countDocuments({ stock: 9, status: 'archived' }),
         ).toBe(documents.length);
 
-        expect((await db.articles.where(all()).deleteAll().toArray()).length).toBe(
+        expect((await db.Article.where(all()).deleteAll().toArray()).length).toBe(
           documents.length,
         );
         expect(await mongoDb.collection('articles').countDocuments()).toBe(0);

@@ -40,13 +40,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_required.where({ id }).updateAndCount({
+          const count = await db.CommentRequired.where({ id }).updateAndCount({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -64,14 +64,14 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
           // @ts-expect-error required `content` cannot be null
-          const promise = db.comments_required.where({ id }).updateAndCount({
+          const promise = db.CommentRequired.where({ id }).updateAndCount({
             country: 'France',
             content: null,
           });
@@ -85,13 +85,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_required.where({ id }).updateAndCount({
+          const count = await db.CommentRequired.where({ id }).updateAndCount({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -114,13 +114,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_optional.where({ id }).updateAndCount({
+          const count = await db.CommentOptional.where({ id }).updateAndCount({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -135,13 +135,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_optional.where({ id }).updateAndCount({
+          const count = await db.CommentOptional.where({ id }).updateAndCount({
             country: 'France',
             content: null,
           });
@@ -156,13 +156,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_optional.where({ id }).updateAndCount({
+          const count = await db.CommentOptional.where({ id }).updateAndCount({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -186,13 +186,13 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.comments_optional
+          const count = await db.CommentOptional
             .where({ id })
             .updateAndCount((u) => [u.content.unset()]);
 

@@ -12,7 +12,7 @@ function productOf({ _id, ...product }: StoredProduct): Product {
 }
 
 export function findProducts(db: Db) {
-  return db.orm.products.all();
+  return db.orm.Product.all();
 }
 
 export async function findProductsPaginated(
@@ -20,12 +20,12 @@ export async function findProductsPaginated(
   skip: number,
   take: number,
 ): Promise<Product[]> {
-  const plan = db.query.from('products').sort({ _id: 1 }).skip(skip).limit(take).build();
+  const plan = db.mql.from('products').sort({ _id: 1 }).skip(skip).limit(take).build();
   return (await (await db.runtime()).query(plan)).map(productOf);
 }
 
 export function findProductById(db: Db, id: string) {
-  return db.orm.products.where({ id }).first();
+  return db.orm.Product.where({ id }).first();
 }
 
 function escapeRegex(str: string) {
@@ -39,12 +39,12 @@ export async function searchProducts(db: Db, query: string): Promise<Product[]> 
     MongoFieldFilter.of('brand', '$regex', regex),
     MongoFieldFilter.of('articleType', '$regex', regex),
   ]);
-  const plan = db.query.from('products').match(filter).build();
+  const plan = db.mql.from('products').match(filter).build();
   return (await (await db.runtime()).query(plan)).map(productOf);
 }
 
 export async function getRandomProducts(db: Db, count: number): Promise<Product[]> {
-  const plan = db.query.from('products').sample(count).build();
+  const plan = db.mql.from('products').sample(count).build();
   return (await (await db.runtime()).query(plan)).map(productOf);
 }
 
@@ -58,7 +58,7 @@ export async function findSimilarProducts(
   embedding: number[],
   limit: number,
 ): Promise<Product[]> {
-  const plan = db.query
+  const plan = db.mql
     .from('products')
     .vectorSearch({
       index: 'product_embedding_index',

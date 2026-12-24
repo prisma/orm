@@ -35,7 +35,7 @@ test("an extension's codec types reach the client's row types", () => {
     }),
   );
   const db = mongo({ contract, url: 'mongodb://localhost/db', extensions: [shoutRuntime] });
-  type Row = NonNullable<Awaited<ReturnType<typeof db.orm.greetings.first>>>;
+  type Row = NonNullable<Awaited<ReturnType<typeof db.orm.Greeting.first>>>;
   expectTypeOf<Row['text']>().toEqualTypeOf<string>();
 });
 

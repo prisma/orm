@@ -1,3 +1,4 @@
+import { crossRef } from '@internal/contract/types';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoExecutionContext, RawMongoCommand } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
@@ -24,20 +25,29 @@ const contract = blindCast<Contract, 'orm fixture JSON carries domain.namespaces
 describe('mongoRaw', () => {
   const raw = mongoRaw({ context: contextOf(contract) });
 
-  describe('collection name resolution', () => {
-    it('resolves root name to storage collection via contract', () => {
-      const plan = raw.collection('tasks').aggregate([]).build();
-      expect(plan.collection).toBe('tasks');
+  describe('collection()', () => {
+    it('takes a collection name', () => {
+      expect(raw.collection('tasks').aggregate([]).build().collection).toBe('tasks');
     });
 
-    it('throws when root maps to a missing model', () => {
-      const badContract = {
+    it('takes a collection whose name is a root of another model', () => {
+      const ownRoots = blindCast<Contract, 'only the names of the roots differ'>({
         ...ormContractJson,
-        roots: { ghost: { namespace: 'unbound', model: 'NoSuchModel' } },
-      } as unknown as MongoContract;
-      const badRaw = mongoRaw({ context: contextOf(badContract) });
-      expect(() => badRaw.collection('ghost')).toThrow(
-        'Unknown model "NoSuchModel" for root "ghost"',
+        roots: { users: crossRef('Task') },
+      });
+      const plan = mongoRaw({ context: contextOf(ownRoots) }).collection('users').aggregate([]);
+      expect(plan.build().collection).toBe('users');
+    });
+
+    it('refuses a name that is no collection', () => {
+      // @ts-expect-error -- a model's name is not a collection's
+      expect(() => raw.collection('User')).toThrow(
+        expect.objectContaining({
+          code: 'ORM.MODEL_UNKNOWN',
+          message:
+            'raw.collection(): the contract has no collection "User". It takes a collection\'s name in the database, not a model\'s. Collections: tasks, users',
+          meta: { collection: 'User' },
+        }),
       );
     });
   });

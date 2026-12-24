@@ -6,7 +6,7 @@ describe('product search and pagination', () => {
   const ctx = setupTestDb('search-test');
 
   async function seedProducts() {
-    await ctx.db.orm.products.createAll([
+    await ctx.db.orm.Product.createAll([
       {
         name: 'Classic Oxford Shirt',
         brand: 'Heritage',

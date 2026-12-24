@@ -129,7 +129,7 @@ describe('mongo enum — end-to-end (replica set)', {
     });
 
     // Now build the ORM facade against the same replica set + dbName. Writes
-    // go through db.orm.accounts.create(...) and hit the validator at the
+    // go through db.orm.Account.create(...) and hit the validator at the
     // MongoDB layer; reads of db.enums come from the same facade.
     db = mongo({ contract, uri: replSet.getUri(), dbName });
     await db.connect();
@@ -145,7 +145,7 @@ describe('mongo enum — end-to-end (replica set)', {
     it('rejects an insert with a role value not in the enum', async () => {
       // 'nope' is not in the value union — bypass TS; the ORM refuses it before the validator sees it.
       await expect(
-        db.orm.accounts.create({ role: 'nope' as never, mood: null, tags: [] }),
+        db.orm.Account.create({ role: 'nope' as never, mood: null, tags: [] }),
       ).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         details: { label: 'role', received: 'nope', allowed: ['user', 'admin'] },
@@ -155,7 +155,7 @@ describe('mongo enum — end-to-end (replica set)', {
     it('rejects an insert with a null value on a non-nullable field', async () => {
       // null is not valid for a non-nullable field — bypass TS; the ORM refuses it before the validator sees it.
       await expect(
-        db.orm.accounts.create({ role: null as never, mood: null, tags: [] }),
+        db.orm.Account.create({ role: null as never, mood: null, tags: [] }),
       ).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         message:
@@ -166,30 +166,30 @@ describe('mongo enum — end-to-end (replica set)', {
 
   describe('in-set scalar write succeeds', () => {
     it('accepts a valid role value and round-trips it', async () => {
-      const created = await db.orm.accounts.create({ role: 'user', mood: null, tags: [] });
+      const created = await db.orm.Account.create({ role: 'user', mood: null, tags: [] });
       expect(created._id).toBeTruthy();
       expect(created.role).toBe('user');
 
-      const found = await db.orm.accounts.where({ _id: created._id }).first();
+      const found = await db.orm.Account.where({ _id: created._id }).first();
       expect(found?.role).toBe('user');
     });
   });
 
   describe('nullable scalar enum', () => {
     it('accepts null for a nullable enum field', async () => {
-      const created = await db.orm.accounts.create({
+      const created = await db.orm.Account.create({
         role: 'admin',
         mood: null,
         tags: [],
       });
       expect(created._id).toBeTruthy();
 
-      const found = await db.orm.accounts.where({ _id: created._id }).first();
+      const found = await db.orm.Account.where({ _id: created._id }).first();
       expect(found?.mood).toBeNull();
     });
 
     it('accepts an in-set value for a nullable enum field', async () => {
-      const created = await db.orm.accounts.create({
+      const created = await db.orm.Account.create({
         role: 'user',
         mood: 'admin',
         tags: [],
@@ -201,14 +201,14 @@ describe('mongo enum — end-to-end (replica set)', {
     it('rejects an out-of-set value on a nullable enum field', async () => {
       // 'bogus' is not in the value union — bypass TS; the ORM refuses it before the validator sees it.
       await expect(
-        db.orm.accounts.create({ role: 'user', mood: 'bogus' as never, tags: [] }),
+        db.orm.Account.create({ role: 'user', mood: 'bogus' as never, tags: [] }),
       ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED', details: { label: 'mood' } });
     });
   });
 
   describe('array enum field', () => {
     it('accepts an array of in-set values', async () => {
-      const created = await db.orm.accounts.create({
+      const created = await db.orm.Account.create({
         role: 'user',
         mood: null,
         tags: ['user', 'admin'],
@@ -218,14 +218,14 @@ describe('mongo enum — end-to-end (replica set)', {
     });
 
     it('accepts an empty array', async () => {
-      const created = await db.orm.accounts.create({ role: 'admin', mood: null, tags: [] });
+      const created = await db.orm.Account.create({ role: 'admin', mood: null, tags: [] });
       expect(created._id).toBeTruthy();
     });
 
     it('rejects an array containing an out-of-set element', async () => {
       // 'bogus' is not in the value union — bypass TS; the ORM refuses it before the validator sees it.
       await expect(
-        db.orm.accounts.create({ role: 'user', mood: null, tags: ['bogus' as never] }),
+        db.orm.Account.create({ role: 'user', mood: null, tags: ['bogus' as never] }),
       ).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         details: { label: 'tags', received: 'bogus' },

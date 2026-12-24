@@ -64,7 +64,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.orderBy({ name: 1 }).all();
+    const results = await orm.User.orderBy({ name: 1 }).all();
 
     expect(results).toHaveLength(2);
     expect(results[0]).toMatchObject({ name: 'Alice', email: 'alice@example.com' });
@@ -79,7 +79,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.where(MongoFieldFilter.eq('email', 'alice@example.com')).all();
+    const results = await orm.User.where(MongoFieldFilter.eq('email', 'alice@example.com')).all();
 
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ name: 'Alice' });
@@ -103,7 +103,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     });
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.tasks.include('assignee').all();
+    const results = await orm.Task.include('assignee').all();
 
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({
@@ -124,7 +124,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     });
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const users = await orm.users.all();
+    const users = await orm.User.all();
 
     expect(users).toHaveLength(1);
     expect(users[0]!.addresses).toHaveLength(2);
@@ -145,7 +145,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     });
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const tasks = await orm.tasks.all();
+    const tasks = await orm.Task.all();
 
     expect(tasks).toHaveLength(1);
     expect(tasks[0]!.comments).toHaveLength(1);
@@ -174,7 +174,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const tasks = await orm.tasks.all();
+    const tasks = await orm.Task.all();
 
     expect(tasks).toHaveLength(2);
     const bug = tasks.find((t) => t.type === 'bug');
@@ -198,7 +198,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     });
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.tasks.all();
+    const results = await orm.Task.all();
     const r0 = results[0]!;
 
     if (r0.type === 'bug') {
@@ -220,7 +220,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.where(MongoFieldFilter.eq('name', 'Alice').not()).all();
+    const results = await orm.User.where(MongoFieldFilter.eq('name', 'Alice').not()).all();
 
     expect(results).toHaveLength(2);
     const names = results.map((r) => r.name).sort();
@@ -236,7 +236,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.orderBy({ name: 1 }).all();
+    const results = await orm.User.orderBy({ name: 1 }).all();
 
     expect(results).toHaveLength(3);
     expect(results[0]!.name).toBe('Alice');
@@ -253,7 +253,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.orderBy({ name: 1 }).offset(1).limit(1).all();
+    const results = await orm.User.orderBy({ name: 1 }).offset(1).limit(1).all();
 
     expect(results).toHaveLength(1);
     expect(results[0]!.name).toBe('Bob');
@@ -267,7 +267,7 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
     ]);
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
-    const results = await orm.users.select('name').all();
+    const results = await orm.User.select('name').all();
 
     expect(results).toHaveLength(2);
     for (const row of results) {
@@ -299,11 +299,11 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
 
     const orm = mongoOrm({ context: ctx.context, runtime: ctx.runtime });
 
-    const users = await orm.users.where(MongoFieldFilter.eq('name', 'Alice')).all();
+    const users = await orm.User.where(MongoFieldFilter.eq('name', 'Alice')).all();
     expect(users).toHaveLength(1);
     expect(users[0]!.addresses).toHaveLength(1);
 
-    const tasks = await orm.tasks.include('assignee').all();
+    const tasks = await orm.Task.include('assignee').all();
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
       title: 'Ship it',

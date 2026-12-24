@@ -35,33 +35,33 @@ type Db = MongoClient<Contract>;
 
 declare const db: Db;
 
-test('db.orm.users.where(...) returns a chainable collection (not never)', () => {
-  const chain = db.orm.users.where({ email: 'a@x' });
+test('db.orm.User.where(...) returns a chainable collection (not never)', () => {
+  const chain = db.orm.User.where({ email: 'a@x' });
   expectTypeOf(chain).not.toBeNever();
   expectTypeOf(chain.where({ name: 'A' })).not.toBeNever();
 });
 
-test('db.orm.users.where(...).first() resolves to Promise<row | null>', () => {
-  const promised = db.orm.users.where({ email: 'a@x' }).first();
+test('db.orm.User.where(...).first() resolves to Promise<row | null>', () => {
+  const promised = db.orm.User.where({ email: 'a@x' }).first();
   expectTypeOf(promised).not.toBeNever();
   expectTypeOf(promised).resolves.toEqualTypeOf<UserRow | null>();
 });
 
-test('db.orm.users.all() yields rows via AsyncIterableResult', () => {
-  const all = db.orm.users.all();
+test('db.orm.User.all() yields rows via AsyncIterableResult', () => {
+  const all = db.orm.User.all();
   expectTypeOf(all).not.toBeNever();
   expectTypeOf(all).toEqualTypeOf<AsyncIterableResult<UserRow>>();
 });
 
-test('db.orm.tasks.variant("bug").where(...) narrows to the variant', () => {
-  const bugChain = db.orm.tasks.variant('bug').where({ title: 'X' });
+test('db.orm.Task.variant("bug").where(...) narrows to the variant', () => {
+  const bugChain = db.orm.Task.variant('bug').where({ title: 'X' });
   expectTypeOf(bugChain).not.toBeNever();
   expectTypeOf(bugChain).toEqualTypeOf<MongoCollection<Contract, 'Task', NoIncludes, 'bug'>>();
 });
 
-test('db.orm.tasks.variant() rejects a variant model name', () => {
+test('db.orm.Task.variant() rejects a variant model name', () => {
   // @ts-expect-error variant() takes a discriminator value, not a model name
-  db.orm.tasks.variant('Bug');
+  db.orm.Task.variant('Bug');
 });
 
 test('db.orm key set matches the emitted roots (lowercased plurals only)', () => {

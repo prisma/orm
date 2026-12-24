@@ -2,8 +2,10 @@ import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
 import {
   AsyncIterableResult,
+  type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
+  type RuntimeStatementStats,
 } from '@internal/framework-components/runtime';
 import type {
   AnyMongoTypeMaps,
@@ -43,11 +45,15 @@ export interface MongoClient<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
 > extends MongoPrepareMember<TContract> {
   readonly orm: MongoOrmClient<TContract>;
-  readonly query: MongoStaticContext<TContract>['query'];
+  readonly mql: MongoStaticContext<TContract>['mql'];
   readonly raw: MongoRawClient<TContract>;
   readonly contract: TContract;
   readonly enums: UnboundEnums<TContract>;
   readonly context: MongoExecutionContext<TContract>;
+  /** Runs a plan from `db.mql` or `db.raw` and returns its rows. The first statement connects the client. */
+  query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
+  /** Runs an update or delete plan and resolves the number of documents it matched or deleted. The first statement connects the client. */
+  execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
   connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>;
   runtime(): Promise<MongoRuntime>;
   close(): Promise<void>;
@@ -83,7 +89,7 @@ export type MongoOptions<
 /**
  * Creates a lazy Mongo client. The client infers its contract type from `contract`: a value from
  * `contractFromJson` for an emitted contract, or a TypeScript-authored contract. A contract is
- * validated once, however many clients are built from it. The `orm` and `query` surfaces are
+ * validated once, however many clients are built from it. The `orm`, `mql` and `raw` surfaces are
  * available at once; the driver connects on the first query or `connect()`.
  *
  * @example
@@ -109,7 +115,7 @@ export default function mongo<
     driver: mongoRuntimeDriver,
     extensions: options.extensions ?? [],
   });
-  const { context, query, enums, raw } = buildMongoStaticContext<TContract>(contract, stack);
+  const { context, mql, enums, raw } = buildMongoStaticContext<TContract>(contract, stack);
 
   // Single source of truth for the lifecycle. `runtimePromise` is the in-flight
   // or settled build; `closed` is the terminal state set by `close()`. A failed
@@ -168,28 +174,33 @@ export default function mongo<
     return runtimePromise;
   };
 
-  function queryRows<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
+  function query<Row>(
+    plan: MongoQueryPlan<Row>,
+    options?: RuntimeExecuteOptions,
+  ): AsyncIterableResult<Row> {
     async function* iterate(): AsyncGenerator<Row, void, unknown> {
       const runtime = await getRuntime();
-      yield* runtime.query(plan);
+      yield* runtime.query(plan, options);
     }
     return new AsyncIterableResult(iterate());
   }
 
-  async function executeStats(plan: MongoQueryPlan<unknown>) {
+  async function execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
     const runtime = await getRuntime();
-    return runtime.execute(plan);
+    return runtime.execute(plan, options);
   }
 
   const orm = mongoOrm<TContract>({
     context,
-    runtime: { query: queryRows, execute: executeStats },
+    runtime: { query, execute },
   });
 
   return {
     orm,
-    query,
+    mql,
     raw,
+    query,
+    execute,
     contract,
     enums,
     context,

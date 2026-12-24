@@ -113,7 +113,7 @@ export interface ContractDefinition {
   readonly models: readonly ModelNode[];
   readonly valueObjects?: readonly ValueObjectNode[];
   readonly enums?: Readonly<Record<string, EnumTypeHandle>>;
-  /** Root name to model name. Derived from the models when absent. */
+  /** The entries of `db.orm`: root name to model name. When absent, each root model under its own name. */
   readonly roots?: Readonly<Record<string, string>>;
   /** Whether each collection gets a validator derived from its models. Without validators, an enum a validator could not list is not refused. */
   readonly writesCollectionValidators: boolean;

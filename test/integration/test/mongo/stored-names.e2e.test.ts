@@ -129,10 +129,10 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     'creates and reads whole rows of fields, and stores the documents under the stored names',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const created = await db.users.create(ada as never);
+        const created = await db.User.create(ada as never);
         const id = String(created.id);
         expect(created).toEqual(rowOf(id));
-        expect(await db.users.all().toArray()).toEqual([rowOf(id)]);
+        expect(await db.User.all().toArray()).toEqual([rowOf(id)]);
         expect(await mongoDb.collection('users').findOne({})).toEqual({
           _id: new ObjectId(id),
           display_name: 'Ada',
@@ -150,8 +150,8 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     'filters by field names, through raw paths into a value object and an embedded model, and inside $expr',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const id = String((await db.users.create(ada as never)).id);
-        await db.users.create({
+        const id = String((await db.User.create(ada as never)).id);
+        await db.User.create({
           ...ada,
           displayName: 'Bob',
           tags: ['b'],
@@ -167,11 +167,11 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
         const names = async (users: { all(): { toArray(): Promise<unknown[]> } }) =>
           (await users.all().toArray()).map((row) => (row as { displayName: string }).displayName);
         expect([
-          await names(db.users.where({ id })),
-          await names(db.users.where(MongoFieldFilter.eq('home.city', 'London'))),
-          await names(db.users.where(MongoFieldFilter.eq('addresses.street', 'Main'))),
+          await names(db.User.where({ id })),
+          await names(db.User.where(MongoFieldFilter.eq('home.city', 'London'))),
+          await names(db.User.where(MongoFieldFilter.eq('addresses.street', 'Main'))),
           await names(
-            db.users.where(
+            db.User.where(
               MongoExprFilter.of(
                 MongoAggOperator.of('$eq', [
                   MongoAggFieldRef.of('displayName'),
@@ -180,9 +180,9 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
               ),
             ),
           ),
-          await names(db.users.orderBy({ displayName: -1 })),
-          await names(db.users.where({ tags: 'a' })),
-          await names(db.users.where({ tags: null } as never)),
+          await names(db.User.orderBy({ displayName: -1 })),
+          await names(db.User.where({ tags: 'a' })),
+          await names(db.User.where({ tags: null } as never)),
         ]).toEqual([['Ada'], ['Ada'], ['Ada'], ['Ada'], ['Cy', 'Bob', 'Ada'], ['Ada'], ['Cy']]);
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -192,13 +192,13 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     'joins an include on mapped fields in both directions',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const user = await db.users.create(ada as never);
+        const user = await db.User.create(ada as never);
         const id = String(user.id);
-        const post = await db.posts.create({ authorId: user.id, title: 'Hi' });
+        const post = await db.Post.create({ authorId: user.id, title: 'Hi' });
         const postId = String(post.id);
         expect([
-          await db.posts.include('author').all().toArray(),
-          await db.users.include('posts').all().toArray(),
+          await db.Post.include('author').all().toArray(),
+          await db.User.include('posts').all().toArray(),
         ]).toEqual([
           [{ id: postId, authorId: id, title: 'Hi', author: rowOf(id) }],
           [{ ...rowOf(id), posts: [{ id: postId, authorId: id, title: 'Hi' }] }],
@@ -211,8 +211,8 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     'updates through field operations on a dot path into an embedded model, and upserts on both paths',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const id = String((await db.users.create(ada as never)).id);
-        const updated = await db.users
+        const id = String((await db.User.create(ada as never)).id);
+        const updated = await db.User
           .where({ id })
           .updateFirst((u) => [
             u.visits.inc(2),
@@ -220,11 +220,11 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
               'Side',
             ),
           ]);
-        const inserted = await db.users.where({ displayName: 'Cy' }).upsert({
+        const inserted = await db.User.where({ displayName: 'Cy' }).upsert({
           create: { ...ada, displayName: 'Cy' } as never,
           update: { visits: 5 },
         });
-        const matched = await db.users.where({ displayName: 'Cy' }).upsert({
+        const matched = await db.User.where({ displayName: 'Cy' }).upsert({
           create: { ...ada, displayName: 'Cy' } as never,
           update: { visits: 6 },
         });
@@ -246,12 +246,12 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     'writes a variant under the stored discriminator and variant field names, and reads it from the base',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const bug = await db.tasks.variant('bug').create({ title: 'Crash', severity: 'high' });
+        const bug = await db.Task.variant('bug').create({ title: 'Crash', severity: 'high' });
         const id = String(bug.id);
         const row = { id, kind: 'bug', title: 'Crash', severity: 'high' };
         expect([
           bug,
-          await db.tasks.all().toArray(),
+          await db.Task.all().toArray(),
           await mongoDb.collection('tasks').findOne({}),
         ]).toEqual([
           row,

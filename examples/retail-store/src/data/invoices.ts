@@ -2,11 +2,11 @@ import type { InvoiceLineItemInput } from '../contract';
 import type { Db } from '../db';
 
 export function findInvoiceById(db: Db, id: string) {
-  return db.orm.invoices.where({ id }).first();
+  return db.orm.Invoice.where({ id }).first();
 }
 
 export function findInvoiceWithOrder(db: Db, id: string) {
-  return db.orm.invoices.include('order').where({ id }).first();
+  return db.orm.Invoice.include('order').where({ id }).first();
 }
 
 export function createInvoice(
@@ -20,7 +20,7 @@ export function createInvoice(
     issuedAt: Date;
   },
 ) {
-  return db.orm.invoices.create({
+  return db.orm.Invoice.create({
     orderId: invoice.orderId,
     items: [...invoice.items],
     subtotal: invoice.subtotal,

@@ -1,0 +1,46 @@
+import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { collectionRootModelsOf, type MongoContract } from '@internal/mongo-contract';
+import { ormError } from './orm-errors';
+
+const waysAroundASharedCollection = {
+  'from()':
+    'Query each model through the ORM, or build the command with db.raw. Where there is only mongoQuery(...), as in a migration, use rawCommand(...).',
+  'lookup() from()':
+    'Add the $lookup stage with .pipe(stage), or query each model through the ORM.',
+} as const;
+
+/** The name of the one root model stored in `collection`. Throws for a collection the contract does not have, and for one that stores several root models. */
+export function rootModelStoredIn(
+  contract: MongoContract,
+  collection: string,
+  call: keyof typeof waysAroundASharedCollection,
+): string {
+  const models = domainModelsAtDefaultNamespace(contract.domain);
+  const rootModels = collectionRootModelsOf(models);
+  const [name, ...others] = Object.hasOwn(rootModels, collection)
+    ? (rootModels[collection] ?? [])
+    : [];
+  if (name === undefined) {
+    const ownCollection = Object.hasOwn(models, collection)
+      ? models[collection]?.storage['collection']
+      : undefined;
+    const hint =
+      typeof ownCollection === 'string'
+        ? ` The model "${collection}" is stored in the collection "${ownCollection}".`
+        : '';
+    throw ormError(
+      'ORM.MODEL_UNKNOWN',
+      `${call}: the contract stores no model in a collection "${collection}". It takes a collection's name in the database, not a model's.${hint} Collections: ${Object.keys(rootModels).join(', ')}`,
+      { meta: { collection } },
+    );
+  }
+  if (others.length > 0) {
+    const names = [name, ...others];
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `${call}: the collection "${collection}" stores several root models: ${names.join(', ')}. Nothing in its documents tells them apart, so they have no one set of fields. ${waysAroundASharedCollection[call]}`,
+      { meta: { collection, models: names } },
+    );
+  }
+  return name;
+}

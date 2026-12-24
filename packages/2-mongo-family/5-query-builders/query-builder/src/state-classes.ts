@@ -1,16 +1,11 @@
-import {
-  type ContractModel,
-  domainModelsAtDefaultNamespace,
-  type PlanMeta,
-} from '@internal/contract/types';
+import type { PlanMeta } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
+  CollectionRootModelName,
   ExtractMongoCodecTypes,
   MongoContract,
   MongoContractWithTypeMaps,
-  MongoModelStorage,
   MongoModelsMap,
-  RootModelName,
 } from '@internal/mongo-contract';
 import type {
   DeleteResult,
@@ -35,13 +30,15 @@ import {
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
-import { ormError, unknownRootMessage } from './orm-errors';
+import { ormError } from './orm-errors';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
+import { rootModelStoredIn } from './root-model-stored-in';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
 
@@ -635,34 +632,16 @@ export interface BindingContext<
   readonly storageHash: string;
 }
 
-/**
- * Construct a `CollectionHandle` from a validated contract + root name.
- * Used by `mongoQuery(...).from(name)` to enter the state machine.
- */
+/** Starts the state machine on `collection`, for `mongoQuery(...).from(collection)`. */
 export function createCollectionHandle<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
-  RootName extends keyof TContract['roots'] & string,
+  Collection extends string,
 >(
   contract: TContract,
-  rootName: RootName,
-): CollectionHandle<TContract, RootModelName<TContract, RootName>> {
+  collection: Collection,
+): CollectionHandle<TContract, CollectionRootModelName<TContract, Collection>> {
   const c = asMongoContract(contract);
-  const modelName = c.roots[rootName]?.model;
-  if (!modelName) {
-    throw ormError('ORM.MODEL_UNKNOWN', unknownRootMessage('from()', rootName, c.roots), {
-      meta: { root: rootName },
-    });
-  }
-  const model = domainModelsAtDefaultNamespace(c.domain)[modelName] as
-    | ContractModel<MongoModelStorage>
-    | undefined;
-  if (!model) {
-    throw contractError(
-      'CONTRACT.MODEL_UNKNOWN',
-      `Unknown model: "${modelName}" referenced by root "${rootName}".`,
-    );
-  }
-  const collectionName = model.storage.collection ?? rootName;
+  const modelName = rootModelStoredIn(c, collection, 'from()');
   if (!c.storage?.storageHash) {
     throw contractError(
       'CONTRACT.VALIDATION_FAILED',
@@ -670,11 +649,10 @@ export function createCollectionHandle<
     );
   }
   return new CollectionHandle(
-    {
-      contract,
-      collection: collectionName,
-      storageHash: String(c.storage.storageHash),
-    },
-    modelName as RootModelName<TContract, RootName>,
+    { contract, collection, storageHash: String(c.storage.storageHash) },
+    blindCast<
+      CollectionRootModelName<TContract, Collection>,
+      'rootModelStoredIn finds the one root model stored in the collection, which this type names'
+    >(modelName),
   );
 }
