@@ -1902,7 +1902,8 @@ function valueAt(value: unknown, path: readonly string[]): unknown {
  * that MongoDB says the document breaks. A `$merge` into an existing document gets no query, because
  * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
  * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
- * would reject it otherwise.
+ * would reject it otherwise. A validator of query operators gets no query either: MongoDB compares
+ * its strings by the target's collation, and the query would by the source's.
  */
 function unidentifiedDocumentText(
   error: object,
@@ -1917,6 +1918,8 @@ function unidentifiedDocumentText(
       ? ''
       : ` MongoDB rejected a document that the copy writes: ${rules.join('; ')}.`;
   }
+  const validatorKind = valueAt(error, ['errInfo', 'details', 'operatorName']);
+  if (validatorKind !== undefined && validatorKind !== '$jsonSchema') return '';
   const database =
     target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
   const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
