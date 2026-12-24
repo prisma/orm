@@ -81,6 +81,13 @@ import {
   prisma6IndexNameProblem,
 } from './indexes';
 import {
+  actionsInEffect,
+  type ReferentialAction,
+  type RelationActions,
+  referentialActionNamed,
+  referentialActionsNotApplied,
+} from './referential-actions';
+import {
   fieldSiteKey,
   type IndexSite,
   type Prisma6Sites,
@@ -104,6 +111,7 @@ export interface InterpretPrisma6DocumentsInput {
   readonly codecLookup: CodecLookupWithDescriptors;
   readonly dataTypes: DataTypeSupport;
   readonly defaultNamespaceId: string;
+  readonly reportWarning?: (warning: ContractSourceDiagnostic) => void;
 }
 
 const SUMMARY = 'Prisma 6 MongoDB schema interpretation failed';
@@ -377,11 +385,12 @@ export function interpretPrisma6Documents(
   const foreignKeys: MongoForeignKeyRelation[] = [];
   const invalidFkPairings: InvalidFkPairing[] = [];
   const backRelations: MongoBackRelationCandidate[] = [];
+  const relationActions: RelationActions[] = [];
   for (const build of builds.values()) {
     readRelationFields(
       build,
       builds,
-      { foreignKeys, invalidFkPairings, backRelations },
+      { foreignKeys, invalidFkPairings, backRelations, relationActions },
       diagnostics,
       input.defaultNamespaceId,
     );
@@ -466,6 +475,8 @@ export function interpretPrisma6Documents(
   if (!built.ok || diagnostics.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
   }
+  const notApplied = referentialActionsNotApplied(relationActions);
+  if (notApplied !== undefined) input.reportWarning?.(notApplied);
   return ok(built.value.contract);
 }
 
@@ -1283,6 +1294,8 @@ interface RelationArguments {
   readonly name: string | undefined;
   readonly fields: readonly string[] | undefined;
   readonly references: readonly string[] | undefined;
+  readonly onDelete: ReferentialAction | undefined;
+  readonly onUpdate: ReferentialAction | undefined;
 }
 
 function identifierList(
@@ -1300,55 +1313,16 @@ function identifierList(
   return names;
 }
 
-/** The relation a `@relation` attribute sits on: the model that holds the key, the model it refers to, and whether the relation is optional. */
-interface RelationSides {
-  readonly model: string;
-  readonly target: string;
-  readonly optional: boolean;
-}
-
-/**
- * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onDelete` is `Restrict` on a required relation (a delete fails with P2014) and `SetNull` on an optional one, and `onUpdate` is `Cascade`.
- */
-function referentialActionRemoval(
-  key: 'onDelete' | 'onUpdate',
-  declared: string,
-  sides: RelationSides,
-): string {
-  const fallback =
-    key === 'onUpdate'
-      ? {
-          action: 'Cascade',
-          when: 'its default',
-          effect: `changing the field a ${sides.model} refers to in a ${sides.target} updates the key in its ${sides.model} documents`,
-        }
-      : sides.optional
-        ? {
-            action: 'SetNull',
-            when: 'its default for an optional relation',
-            effect: `deleting a ${sides.target} sets the key to null in its ${sides.model} documents`,
-          }
-        : {
-            action: 'Restrict',
-            when: 'its default for a required relation',
-            effect: `deleting a ${sides.target} that still has ${sides.model} documents fails with P2014`,
-          };
-  if (declared === fallback.action) {
-    return `Removing "${key}: ${declared}" leaves the Prisma 6 app as it is: ${declared} is already what the Prisma 6 client does for this relation.`;
-  }
-  return `The Prisma 6 client emulates referential actions, so removing "${key}: ${declared}" also changes the Prisma 6 app: its client then applies ${fallback.action}, ${fallback.when}, so ${fallback.effect}.`;
-}
-
 function readRelationArguments(
   attribute: ResolvedAttribute,
   label: string,
-  sides: RelationSides,
   sourceId: string,
   diagnostics: Diagnostics,
 ): RelationArguments | undefined {
   let name: string | undefined;
   let fields: readonly string[] | undefined;
   let references: readonly string[] | undefined;
+  const actions: { onDelete?: ReferentialAction; onUpdate?: ReferentialAction } = {};
   let rejected = false;
   const invalid = (what: string, span: PslSpan): void => {
     rejected = true;
@@ -1380,15 +1354,28 @@ function readRelationArguments(
         if (references === undefined) invalid('references must be a list of field names', arg.span);
         break;
       case 'onDelete':
-      case 'onUpdate':
+      case 'onUpdate': {
+        const written =
+          arg.expression === undefined
+            ? undefined
+            : IdentifierAst.cast(arg.expression.syntax)?.name();
+        const action = referentialActionNamed(written);
+        if (action === undefined) {
+          invalid(
+            `${key} must be Cascade, Restrict, NoAction or SetNull, the actions Prisma 6 accepts on MongoDB`,
+            arg.span,
+          );
+        } else {
+          actions[key] = action;
+        }
+        break;
+      }
       case 'map':
         rejected = true;
         diagnostics.push(
           prisma6Diagnostic(
-            'PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED',
-            key === 'map'
-              ? `${label}: @relation argument "map" is not supported; it names a foreign key constraint, and MongoDB has none. Remove "map"; the Prisma 6 app has no foreign key on MongoDB either, so nothing changes there.`
-              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".`,
+            'PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED',
+            `${label}: @relation argument "map" is not supported: it names a foreign key constraint, and MongoDB has none. Prisma 6 refuses it on MongoDB too. Remove "map".`,
             sourceId,
             arg.span,
           ),
@@ -1398,7 +1385,15 @@ function readRelationArguments(
         invalid(`argument "${key ?? ''}" is not supported`, arg.span);
     }
   }
-  return rejected ? undefined : { name, fields, references };
+  return rejected
+    ? undefined
+    : {
+        name,
+        fields,
+        references,
+        onDelete: actions.onDelete,
+        onUpdate: actions.onUpdate,
+      };
 }
 
 /** What uses an ignored field: an index (or `@unique`) Prisma 6 `db push` maintains, or a relation field of the Prisma 6 client. */
@@ -1435,6 +1430,7 @@ function readRelationFields(
     readonly foreignKeys: MongoForeignKeyRelation[];
     readonly invalidFkPairings: InvalidFkPairing[];
     readonly backRelations: MongoBackRelationCandidate[];
+    readonly relationActions: RelationActions[];
   },
   diagnostics: Diagnostics,
   namespaceId: string,
@@ -1451,13 +1447,7 @@ function readRelationFields(
     const args =
       relation === undefined
         ? undefined
-        : readRelationArguments(
-            relation,
-            label,
-            { model: symbol.name, target: field.typeName, optional: field.optional },
-            sourceId,
-            diagnostics,
-          );
+        : readRelationArguments(relation, label, sourceId, diagnostics);
     if (relation !== undefined && args === undefined) {
       reject();
       continue;
@@ -1571,6 +1561,17 @@ function readRelationFields(
       ...ifDefined('relationName', args?.name),
       localFields: localNames,
       targetFields: targetNames,
+    });
+    out.relationActions.push({
+      relationField: `${symbol.name}.${field.name}`,
+      actions: actionsInEffect({
+        onDelete: args?.onDelete,
+        onUpdate: args?.onUpdate,
+        keyIsOptional: nullability.nullable,
+        refersToDocumentId: targetFields.every((name) => name === '_id'),
+      }),
+      sourceId,
+      span: field.span,
     });
   }
 }
