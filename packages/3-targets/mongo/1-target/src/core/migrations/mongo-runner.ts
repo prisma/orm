@@ -1847,7 +1847,7 @@ function rejectedDocumentOf(
     : { text: ` The copy wrote the rejected document with _id ${value}.`, findable: false };
 }
 
-/** Whether a `$merge` changes the document it matches, so that the validator judges a document the copy did not send. */
+/** Whether a `$merge` changes the document it matches, and so may write a document the copy did not send. */
 function mergesIntoMatched(merge: unknown): boolean {
   const whenMatched: unknown =
     typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'whenMatched') : undefined;
@@ -1893,8 +1893,10 @@ function valueAt(value: unknown, path: readonly string[]): unknown {
 /**
  * What to say of a rejected document that no `_id` identifies: how to list the documents that do
  * not fit, where the copy writes each document as its pipeline sends it, and otherwise the rules
- * that MongoDB says the merged document breaks. The query gives a document without an `_id` one, as
- * MongoDB does when it writes it, since a validator that requires `_id` would reject it otherwise.
+ * that MongoDB says the document breaks. A `$merge` into an existing document gets no query, because
+ * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
+ * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
+ * would reject it otherwise.
  */
 function unidentifiedDocumentText(
   error: object,
@@ -1905,7 +1907,9 @@ function unidentifiedDocumentText(
   const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
   if (merge !== undefined && mergesIntoMatched(merge)) {
     const rules = brokenRulesOf(error);
-    return ` The validator judged the document as it would be after the $merge${rules.length === 0 ? '' : `: ${rules.join('; ')}`}.`;
+    return rules.length === 0
+      ? ''
+      : ` MongoDB rejected a document that the copy writes: ${rules.join('; ')}.`;
   }
   const database =
     target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;

@@ -456,7 +456,7 @@ describe('a plan that moves documents into a collection whose validator it then 
         { $merge: { into: 'members', on: 'user' } },
       ]);
       expect(why).toContain(
-        'The validator judged the document as it would be after the $merge: it has "note", which the validator does not allow.',
+        'MongoDB rejected a document that the copy writes: it has "note", which the validator does not allow.',
       );
     });
 
@@ -486,7 +486,7 @@ describe('a plan that moves documents into a collection whose validator it then 
       const { why } = await rejectedCopy(stages);
       expect(why).not.toMatch(/ObjectId\("/);
       expect(why).toMatch(
-        /Document failed validation\. (To find the documents that do not fit|The validator judged the document)/,
+        /Document failed validation\. (To find the documents that do not fit|MongoDB rejected a document that the copy writes: it )/,
       );
     });
   });

@@ -1678,7 +1678,7 @@ describe('MongoMigrationPlanner', () => {
       expect(cmd.collection).toBe('events');
     });
 
-    it('reports conflict for immutable option change (capped)', () => {
+    it('reports conflict for a changed capped size', () => {
       const contract = makeContract({
         events: {
           options: { capped: { size: 2097152 } },
@@ -1708,9 +1708,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.find((c) => c.summary.includes('immutable'))?.kind).toBe(
-        'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-      );
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'capped' on events",
+        },
+      ]);
     });
 
     it('reports conflict when adding collation to existing collection without options', () => {
@@ -1735,7 +1738,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'collation' on users",
+        },
+      ]);
     });
 
     it('reports conflict when removing capped from existing collection', () => {
@@ -1764,7 +1772,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'capped' on events",
+        },
+      ]);
     });
 
     it('reports conflict when clusteredIndex changes', () => {
@@ -2374,7 +2387,7 @@ describe('MongoMigrationPlanner', () => {
       expect(calls[0]!.factoryName).toBe('dropIndex');
     });
 
-    it('returns failure with conflicts for immutable option changes', () => {
+    it('returns failure with conflicts for option changes', () => {
       const contract = makeContract({
         users: { options: { capped: { size: 2048 } } },
       });
