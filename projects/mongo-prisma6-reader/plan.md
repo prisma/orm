@@ -19,7 +19,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's | Not started |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed | Not started |
 
-At most one implementer runs at a time. A slice that depends on an unmerged one is stacked on its branch.
+A slice that depends on an unmerged one is stacked on its branch.
 
 Every slice updates the documents its own change makes untrue: the package README, "10. MongoDB Family", the error reference, the `prisma-8` skill, and the upgrade instructions.
 
