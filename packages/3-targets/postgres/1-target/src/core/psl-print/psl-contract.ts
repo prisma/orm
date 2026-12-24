@@ -281,7 +281,6 @@ function buildNamespace(
   namespace: SqlStorage['namespaces'][string],
 ): PslNamespace | undefined {
   const { contract, models, variants } = all;
-  refuseUnprintedEntryKinds(namespaceId, namespace.entries);
   const valueSets = new Map(
     Object.entries(namespace.entries.valueSet ?? {}).map(([name, valueSet]) => [
       name,
@@ -373,6 +372,9 @@ export function buildPostgresPslContract(
   contract: Contract<SqlStorage>,
   context: SqlPslBuildContext,
 ): PslDocumentAst {
+  for (const [namespaceId, { entries }] of Object.entries(contract.storage.namespaces)) {
+    refuseUnprintedEntryKinds(namespaceId, entries);
+  }
   refuseUnwritableTableNames(contract);
   const models = indexContractModels(contract);
   refuseDuplicateModelNames(models);

@@ -318,15 +318,33 @@ export interface ModelNode extends TableProperties {
 }
 
 /** A scalar field of a model read from a view. A view is not written, so the field has no default. */
-export type ViewFieldNode = Omit<FieldNode, 'default' | 'executionDefaults'>;
+export type ViewFieldNode = Pick<
+  FieldNode,
+  | 'fieldName'
+  | 'columnName'
+  | 'descriptor'
+  | 'nullable'
+  | 'many'
+  | 'elementNullable'
+  | 'enumTypeHandle'
+>;
 
 /** A field of a model read from a view, typed by a value object. A view is not written, so the field has no default. */
-export type ViewValueObjectFieldNode = Omit<ValueObjectFieldNode, 'default' | 'executionDefaults'>;
+export type ViewValueObjectFieldNode = Pick<
+  ValueObjectFieldNode,
+  | 'fieldName'
+  | 'columnName'
+  | 'descriptor'
+  | 'nullable'
+  | 'many'
+  | 'elementNullable'
+  | 'valueObjectName'
+>;
 
 /**
  * A model read from a view that someone else creates, plain or materialized. It states nothing Prisma would create, enforce or write.
  */
-export interface ViewNode {
+export interface ViewModelNode {
   readonly modelName: string;
   readonly viewName: string;
   /** Namespace coordinate of the view. Omitted or empty means the target's default namespace. */
@@ -383,7 +401,7 @@ export interface ContractDefinition {
   readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
   readonly models: readonly ModelNode[];
   /** Models read from a view. */
-  readonly views?: readonly ViewNode[];
+  readonly viewModels?: readonly ViewModelNode[];
   /** Storage no model maps: columns added to a model's table, and tables with no model. */
   readonly tables?: readonly TableNode[];
   readonly valueObjects?: readonly ValueObjectNode[];

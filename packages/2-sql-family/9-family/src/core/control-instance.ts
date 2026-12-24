@@ -126,9 +126,10 @@ function extractCodecTypeIdsFromContract(contract: unknown): readonly string[] {
       'runtime checks above proved storage.namespaces is a non-null object; this function only reads nested fields defensively'
     >(contract.storage.namespaces);
     for (const ns of Object.values(namespaces)) {
-      const tbls = ns.entries['table'];
-      if (typeof tbls !== 'object' || tbls === null) continue;
-      for (const table of Object.values(tbls)) {
+      const tablesAndViews = [ns.entries['table'], ns.entries['view']].flatMap((slot) =>
+        typeof slot === 'object' && slot !== null ? Object.values(slot) : [],
+      );
+      for (const table of tablesAndViews) {
         if (
           typeof table === 'object' &&
           table !== null &&

@@ -5,7 +5,7 @@ import type {
   ContractDefinition,
   ModelNode,
   RelationNode,
-  ViewNode,
+  ViewModelNode,
 } from '../src/contract-definition';
 import { enumType, member } from '../src/enum-type';
 import { build, definitionOf, field } from './table-node-helpers';
@@ -49,7 +49,7 @@ const toStock = (nullable: boolean): RelationNode => ({
   },
 });
 
-const metadata: ViewNode = {
+const metadata: ViewModelNode = {
   modelName: 'Metadata',
   viewName: 'stock_metadata',
   fields: [
@@ -66,12 +66,16 @@ const metadata: ViewNode = {
 };
 
 const withView = (
-  overrides: Partial<ViewNode> = {},
+  overrides: Partial<ViewModelNode> = {},
   rest: Partial<Omit<ContractDefinition, 'models'>> = {},
   models: readonly ModelNode[] = [stock],
 ): Contract<SqlStorage> =>
   build(
-    definitionOf(models, { enums: { Status }, views: [{ ...metadata, ...overrides }], ...rest }),
+    definitionOf(models, {
+      enums: { Status },
+      viewModels: [{ ...metadata, ...overrides }],
+      ...rest,
+    }),
   );
 
 const viewOf = (contract: Contract<SqlStorage>) =>
@@ -181,7 +185,7 @@ describe('a view node', () => {
 
   it('leaves the storage hash of a contract without views as it was', () => {
     const { relations: _, ...stockAlone } = stock;
-    expect(build(definitionOf([stockAlone], { views: [] })).storage.storageHash).toBe(
+    expect(build(definitionOf([stockAlone], { viewModels: [] })).storage.storageHash).toBe(
       build(definitionOf([stockAlone])).storage.storageHash,
     );
   });
@@ -221,14 +225,61 @@ describe('what a view node may not state', () => {
     );
   });
 
+  it.each([
+    [
+      'a property other than its columns',
+      { columns: ['stock_id'], name: 'metadata_key' },
+      'A unique key of model "Metadata" states "name"',
+    ],
+    ['no columns', { columns: [] }, 'A unique key of model "Metadata" has no columns'],
+    [
+      'a column no field maps',
+      { columns: ['stock_id', 'stockId'] },
+      'names column "stockId" of view "stock_metadata", which no field of the model maps',
+    ],
+  ])('refuses a unique key with %s', (_, key, message) => {
+    const { relations: _relations, ...stockAlone } = stock;
+    expect(() => withView({ uniqueKeys: [key], relations: [] }, {}, [stockAlone])).toThrow(
+      invalid('CONTRACT.ARGUMENT_INVALID', message),
+    );
+  });
+
+  it('refuses a row policy that a pack attaches to the view', () => {
+    const attachedEntities = {
+      public: { policy: { read_own: { kind: 'policy', tableName: 'stock_metadata' } } },
+    };
+    expect(() => withView({}, { attachedEntities })).toThrow(
+      invalid(
+        'CONTRACT.VALIDATION_FAILED',
+        'policy "read_own" is declared on "stock_metadata", which is a view; only a table can have it',
+      ),
+    );
+  });
+
   it('refuses the name of a table of its namespace, and of another view', () => {
     const { relations: _, ...stockAlone } = stock;
     expect(() => withView({ viewName: 'stock', relations: [] }, {}, [stockAlone])).toThrow(
       invalid('CONTRACT.NAME_DUPLICATE', 'but a table already has that name'),
     );
-    const twice = { views: [metadata, { ...metadata, modelName: 'Copy' }], enums: { Status } };
+    const twice = { viewModels: [metadata, { ...metadata, modelName: 'Copy' }], enums: { Status } };
     expect(() => build(definitionOf([stock], twice))).toThrow(
       invalid('CONTRACT.NAME_DUPLICATE', 'but another view already has that name'),
+    );
+  });
+});
+
+describe('names that collide with a view node', () => {
+  it('refuses the name of another model of its namespace', () => {
+    const { relations: _, ...stockAlone } = stock;
+    expect(() => withView({ modelName: 'Stock', relations: [] }, {}, [stockAlone])).toThrow(
+      invalid('CONTRACT.NAME_DUPLICATE', 'another model of the contract has the same name'),
+    );
+  });
+
+  it('refuses two fields on one column', () => {
+    const fields = [field('id'), { ...field('copy'), columnName: 'id' }];
+    expect(() => withView({ fields, relations: [], uniqueKeys: [] }, {}, [])).toThrow(
+      invalid('CONTRACT.NAME_DUPLICATE', 'maps column "id" of view "stock_metadata"'),
     );
   });
 });
@@ -261,6 +312,26 @@ describe('what a table may not do with a view', () => {
     expect(table?.indexes.map((index) => index.columns)).toEqual([['stock_id']]);
   });
 
+  it('treats a foreign key that names the view by its table name, without a model, the same', () => {
+    const byTable = (constraint: boolean) =>
+      movement({
+        foreignKeys: [
+          {
+            columns: ['stock_id'],
+            references: { table: 'stock_metadata', columns: ['stock_id'] },
+            constraint,
+          },
+        ],
+      });
+    const contract = withView({}, {}, [stock, byTable(false)]);
+    const table = contract.storage.namespaces['public']?.entries.table?.['movement'];
+    expect(table?.foreignKeys).toEqual([]);
+    expect(table?.indexes.map((index) => index.columns)).toEqual([['stock_id']]);
+    expect(() => withView({}, {}, [stock, byTable(true)])).toThrow(
+      invalid('CONTRACT.FOREIGN_KEY_INVALID', 'which is read from view "stock_metadata"'),
+    );
+  });
+
   it('refuses a many-to-many relation through the view', () => {
     const through = movement({
       relations: [
@@ -286,6 +357,54 @@ describe('what a table may not do with a view', () => {
     expect(() => withView({}, {}, [stock, through])).toThrow(
       invalid('CONTRACT.RELATION_INVALID', 'The junction of a many-to-many relation is a table'),
     );
+  });
+
+  describe('a many-to-many relation to the view', () => {
+    const link: ModelNode = {
+      modelName: 'Link',
+      tableName: 'link',
+      fields: [field('from_id'), field('to_id')],
+      id: { columns: ['from_id', 'to_id'] },
+    };
+    const linked = movement({
+      id: { columns: ['stock_id'] },
+      relations: [
+        {
+          fieldName: 'metadata',
+          toModel: 'Metadata',
+          toTable: 'stock_metadata',
+          cardinality: 'N:M',
+          on: {
+            parentTable: 'movement',
+            parentColumns: ['stock_id'],
+            childTable: 'link',
+            childColumns: ['from_id'],
+          },
+          through: { table: 'link', parentColumns: ['from_id'], childColumns: ['to_id'] },
+        },
+      ],
+    });
+    const linkedToView = (...uniqueKeys: { readonly columns: readonly string[] }[]) =>
+      withView({ uniqueKeys, relations: [] }, {}, [{ ...stock, relations: [] }, link, linked]);
+
+    it('joins the one column of its only unique key', () => {
+      const contract = linkedToView({ columns: ['stock_id'] });
+      expect(contract.domain.namespaces['public']?.models['Movement']?.relations).toMatchObject({
+        metadata: { through: { childColumns: ['to_id'], targetColumns: ['stock_id'] } },
+      });
+    });
+
+    it.each([
+      ['a key on several columns', [{ columns: ['stock_id', 'total'] }]],
+      ['several keys', [{ columns: ['stock_id'] }, { columns: ['total'] }]],
+    ])('is refused for a view with %s, whose order means nothing', (_, keys) => {
+      expect(() => linkedToView(...keys)).toThrow(
+        invalid(
+          'CONTRACT.RELATION_INVALID',
+          'Many-to-many relation "Movement.metadata" goes to model "Metadata", which is read from view "stock_metadata"',
+        ),
+      );
+    });
   });
 
   it('refuses a one-to-one relation to view columns that no unique key names', () => {

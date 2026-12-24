@@ -410,6 +410,14 @@ describe('db verify of the views a contract declares', { concurrent: false }, ()
     ).toMatchObject({ issues: [{ outcome: 'not-equal' }] });
   });
 
+  it('takes a column without a precision for one of precision 6, as on a table', async () => {
+    await driver.query("create view totals as select date_trunc('month', now()) as value");
+    const precision = (digits: number) =>
+      totalsOf({ value: { ...timestamptz, typeParams: { precision: digits } } });
+    expect(await verify(precision(6))).toEqual(clean);
+    expect(await verify(precision(3))).toMatchObject({ issues: [{ outcome: 'not-equal' }] });
+  });
+
   it('sees a view the connection has no privilege on', async () => {
     await driver.query(`create view totals as ${TOTALS_SQL}`);
     await driver.query('drop role if exists verifier');

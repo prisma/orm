@@ -1042,6 +1042,55 @@ describe('to-one relation nullability', () => {
     },
   );
 
+  it.each([
+    ['is refused when a key joins the same columns in another order', ['b', 'a'], true],
+    ['is accepted when a key joins only one of its columns', ['a'], false],
+  ] as const)('an optional belongsTo over two required fields %s', (_, keyFields, refused) => {
+    const Target = model('Target', {
+      fields: { a: field.column(int4Column), b: field.column(int4Column) },
+    }).attributes(({ fields, constraints }) => ({ id: constraints.id([fields.a, fields.b]) }));
+    const Source = model('Source', {
+      fields: {
+        id: field.column(int4Column).id(),
+        a: field.column(int4Column),
+        b: field.column(int4Column),
+      },
+      relations: {
+        target: rel.belongsTo(Target, { from: ['a', 'b'], to: ['a', 'b'], optional: true }),
+      },
+    }).sql(({ cols, constraints }) => ({
+      foreignKeys: [
+        constraints.foreignKey(
+          keyFields.map((name) => cols[name]),
+          keyFields.map((name) => Target.refs[name]),
+        ),
+      ],
+    }));
+    const build = () => defineTestContract({ models: { Target, Source } });
+    if (refused) {
+      expect(build).toThrow('Relation "Source.target" is optional but every local field');
+    } else {
+      expect(relationsOf(build(), 'Source')).toMatchObject({ target: { nullable: true } });
+    }
+  });
+
+  it.each([
+    ['is accepted without a foreign key', undefined, false],
+    ['is refused with one', {}, true],
+  ] as const)('an optional belongsTo to its own model %s', (_, fk, refused) => {
+    const Base = model('Category', {
+      fields: { id: field.column(int4Column).id(), parentId: field.column(int4Column) },
+    });
+    const parent = rel.belongsTo(() => Base, { from: 'parentId', to: 'id', optional: true });
+    const Category = Base.relations({ parent: fk === undefined ? parent : parent.sql({ fk }) });
+    const build = () => defineTestContract({ models: { Category } });
+    if (refused) {
+      expect(build).toThrow('Relation "Category.parent" is optional but every local field');
+    } else {
+      expect(relationsOf(build(), 'Category')).toMatchObject({ parent: { nullable: true } });
+    }
+  });
+
   it('rejects a required relation over an optional field', () => {
     expect(() =>
       userAndPost({ authorId: field.column(int4Column).optional() }, { optional: false }),

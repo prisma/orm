@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PostgresContractSerializer } from '../src/core/postgres-contract-serializer';
 import { PostgresContractView } from '../src/core/postgres-contract-view';
+import { contractWithViewJson } from './fixtures/contract-with-view';
 import type { Contract } from './fixtures/namespaced-contract.d';
 import contractJson from './fixtures/namespaced-contract.json' with { type: 'json' };
 
@@ -113,16 +113,7 @@ describe('PostgresContractView', () => {
   });
 
   it('view.namespace.<id>.entries exposes the database views, which are not promoted', () => {
-    const saved = JSON.parse(
-      readFileSync(
-        new URL(
-          '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/postgres-view.json',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
-    );
-    const withView = new PostgresContractSerializer().deserializeContract(saved);
+    const withView = new PostgresContractSerializer().deserializeContract(contractWithViewJson());
     const { public: schema } = PostgresContractView.from(withView).namespace;
     const views = withView.storage.namespaces['public']?.entries.view;
     expect(views?.['customer_totals']).toBeDefined();

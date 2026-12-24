@@ -1,4 +1,4 @@
-import type { ContractDefinition, ModelNode, ViewNode } from './contract-definition';
+import type { ContractDefinition, ModelNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   type ReferenceOwner,
@@ -8,15 +8,15 @@ import {
 import { namespaceIdOrDefault } from './namespace-id';
 
 /** A model as a relation sees it: stored in a table, or read from a view. */
-export type TableOrViewModelNode = ModelNode | ViewNode;
+export type TableOrViewModelNode = ModelNode | ViewModelNode;
 
-export function isViewNode(model: TableOrViewModelNode): model is ViewNode {
+export function isViewModelNode(model: TableOrViewModelNode): model is ViewModelNode {
   return 'viewName' in model;
 }
 
 /** The table or view a model names. */
 export function sourceNameOf(model: TableOrViewModelNode): string {
-  return isViewNode(model) ? model.viewName : model.tableName;
+  return isViewModelNode(model) ? model.viewName : model.tableName;
 }
 
 export function assertKnownTargetModel(
@@ -85,7 +85,7 @@ export function modelNamespaceId(
 
 export function modelLookupsOf(definition: ContractDefinition): ModelLookups {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
-  const models = [...definition.models, ...(definition.views ?? [])];
+  const models = [...definition.models, ...(definition.viewModels ?? [])];
   return {
     defaultNamespaceId,
     modelsByName: new Map(models.map((m) => [m.modelName, m])),

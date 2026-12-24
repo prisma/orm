@@ -71,7 +71,11 @@ describe('what a contract with a view may not hold', () => {
     ],
     [
       'two unique keys on the same columns in another order',
-      { view: { uniqueKeys: [{ columns: ['stock_id', 'total'] }, { columns: ['total', 'stock_id'] }] } },
+      {
+        view: {
+          uniqueKeys: [{ columns: ['stock_id', 'total'] }, { columns: ['total', 'stock_id'] }],
+        },
+      },
       'view "stock_metadata": duplicate unique key on columns [total, stock_id]',
     ],
     [

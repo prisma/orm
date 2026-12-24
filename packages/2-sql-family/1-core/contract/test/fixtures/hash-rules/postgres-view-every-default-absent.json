@@ -1,0 +1,79 @@
+{
+  "formatVersion": 2,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "storage": {
+    "namespaces": {
+      "public": {
+        "id": "public",
+        "entries": {
+          "table": {},
+          "view": {
+            "customer_totals": {
+              "columns": {
+                "customer_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "orders": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "nullable": false
+                },
+                "products": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "many": {
+                    "elementNullable": false
+                  }
+                },
+                "region": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "spent": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "uniqueKeys": [
+                {
+                  "columns": ["customer_id", "region"]
+                },
+                {
+                  "columns": ["customer_id"]
+                }
+              ],
+              "control": "external"
+            },
+            "recent_orders": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "control": "observed"
+            }
+          }
+        }
+      },
+      "reporting": {
+        "id": "reporting",
+        "entries": {
+          "table": {}
+        }
+      }
+    }
+  },
+  "requiredCapabilities": []
+}
