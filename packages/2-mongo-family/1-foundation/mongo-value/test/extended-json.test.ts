@@ -244,6 +244,21 @@ describe('toExtendedJson', () => {
     }
   });
 
+  it('refuses a toJSON method inside a value that is stored already', () => {
+    const withToJson = (value: object) =>
+      Object.defineProperty(value, 'toJSON', { value: () => 'x' });
+    for (const value of [
+      { $binary: withToJson({ base64: 'AQ==', subType: '00' }) },
+      { $date: withToJson({ $numberLong: '-1' }) },
+      { $code: 'f()', $scope: withToJson({ a: 1 }) },
+      { $code: 'f()', $scope: { a: withToJson({ b: 1 }) } },
+      { $code: 'f()', $scope: { a: withToJson([1]) } },
+    ]) {
+      expect(toExtendedJson(value, { mayBeStored: true }).ok).toBe(false);
+      expect(checkExtendedJson(value).ok).toBe(false);
+    }
+  });
+
   it('refuses undefined as a kind of its own', () => {
     expect(refusalOf({ a: undefined })).toEqual({
       path: 'a',
