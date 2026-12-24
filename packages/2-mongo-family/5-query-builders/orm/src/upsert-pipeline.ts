@@ -61,9 +61,39 @@ function isAbsentOrNull(expr: MongoAggExpr): MongoAggExpr {
   );
 }
 
-/** `expr` read as `fallback` while it is absent or `null`. */
-function orWhenAbsent(expr: MongoAggExpr, fallback: unknown): MongoAggExpr {
-  return MongoAggOperator.of('$ifNull', [expr, MongoAggLiteral.of(fallback)]);
+/** Makes the server refuse the update with `text` and `detail` in its message. A pipeline cannot raise an error, but converting a text that is not a number fails. `detail` has to depend on the stored document, or MongoDB may evaluate it, and fail, while it optimises the pipeline. */
+function refuseUpdate(text: string, detail: MongoAggExpr): MongoAggExpr {
+  return MongoAggOperator.of(
+    '$toLong',
+    MongoAggOperator.concat(MongoAggLiteral.of(text), MongoAggOperator.of('$toString', detail)),
+  );
+}
+
+/** `whenPresent` for a field that holds a value, and `whenAbsent` for one that is absent. A stored `null` fails, as it does in the update operator. */
+function onStoredValue(
+  operator: string,
+  field: string,
+  whenAbsent: MongoAggExpr,
+  whenPresent: MongoAggExpr,
+): MongoAggExpr {
+  const current = MongoAggFieldRef.of(field);
+  return MongoAggCond.of(
+    hasType(current, 'missing'),
+    whenAbsent,
+    MongoAggCond.of(
+      isAbsentOrNull(current),
+      refuseUpdate(
+        `upsert: ${operator} cannot change "${field}", because the stored value is `,
+        MongoAggOperator.of('$type', current),
+      ),
+      whenPresent,
+    ),
+  );
+}
+
+/** The stored value of `field`, or `fallback` while the field is absent. */
+function storedValueOr(operator: string, field: string, fallback: unknown): MongoAggExpr {
+  return onStoredValue(operator, field, MongoAggLiteral.of(fallback), MongoAggFieldRef.of(field));
 }
 
 /** Binds `value` once, so it is sent and encoded once however often `use` refers to it. */
@@ -72,7 +102,7 @@ function withValue(value: MongoValue, use: (bound: MongoAggExpr) => MongoAggExpr
 }
 
 /**
- * `$inc` and `$mul`. Where those fail, `$add` and `$multiply` answer with another type: a double, rounded, for an integer past the 64-bit range, and a date for a stored date. Converting a text that is not a number makes the server refuse the update instead.
+ * `$inc` and `$mul`. Where those fail, `$add` and `$multiply` answer with another type: a double, rounded, for an integer past the 64-bit range, and a date for a stored date. The update is refused instead.
  */
 function arithmetic(
   operator: '$inc' | '$mul',
@@ -84,7 +114,7 @@ function arithmetic(
   const result = MongoAggFieldRef.of('$result');
   return withValue(operand, (value) =>
     MongoAggLet.of(
-      { result: compute(orWhenAbsent(current, 0), value) },
+      { result: compute(storedValueOr(operator, field, 0), value) },
       MongoAggCond.of(
         either(
           hasType(result, 'date'),
@@ -94,29 +124,20 @@ function arithmetic(
             not(hasType(value, 'double')),
           ),
         ),
-        MongoAggOperator.of(
-          '$toLong',
-          MongoAggOperator.concat(
-            MongoAggLiteral.of(`upsert: the result of ${operator} on "${field}" is out of range: `),
-            MongoAggOperator.of('$toString', result),
-          ),
-        ),
+        refuseUpdate(`upsert: the result of ${operator} on "${field}" is out of range: `, result),
         result,
       ),
     ),
   );
 }
 
-function unlessAbsent(field: string, expr: MongoAggExpr): MongoAggExpr {
-  const current = MongoAggFieldRef.of(field);
-  return MongoAggCond.of(isAbsentOrNull(current), current, expr);
-}
-
 function popped(field: string, end: unknown): MongoAggExpr {
   const list = MongoAggFieldRef.of(field);
   const size = MongoAggOperator.size(list);
-  return unlessAbsent(
+  return onStoredValue(
+    '$pop',
     field,
+    list,
     MongoAggCond.of(
       MongoAggOperator.of('$lte', [size, MongoAggLiteral.of(1)]),
       MongoAggLiteral.of([]),
@@ -131,14 +152,15 @@ function popped(field: string, end: unknown): MongoAggExpr {
 
 function pushed(field: string, value: MongoValue): MongoAggExpr {
   return MongoAggOperator.of('$concatArrays', [
-    orWhenAbsent(MongoAggFieldRef.of(field), []),
+    storedValueOr('$push', field, []),
     MongoAggLiteral.of([value]),
   ]);
 }
 
 function addedToSet(field: string, value: MongoValue): MongoAggExpr {
-  const list = orWhenAbsent(MongoAggFieldRef.of(field), []);
-  return withValue([value], (added) =>
+  const [added, list] = [MongoAggFieldRef.of('$added'), MongoAggFieldRef.of('$list')];
+  return MongoAggLet.of(
+    { added: MongoAggLiteral.of([value]), list: storedValueOr('$addToSet', field, []) },
     MongoAggCond.of(
       MongoAggOperator.of('$setIsSubset', [added, list]),
       list,
@@ -213,8 +235,10 @@ function pullMatch(field: string, item: MongoAggExpr, value: MongoValue): MongoA
 }
 
 function pulled(field: string, value: MongoValue): MongoAggExpr {
-  return unlessAbsent(
+  return onStoredValue(
+    '$pull',
     field,
+    MongoAggFieldRef.of(field),
     MongoAggArrayFilter.of(
       MongoAggFieldRef.of(field),
       not(pullMatch(field, MongoAggFieldRef.of('$item'), value)),
@@ -223,7 +247,7 @@ function pulled(field: string, value: MongoValue): MongoAggExpr {
   );
 }
 
-/** What the update operator leaves in the field of a matched document. A stored `null` reads as absent, where the operator itself fails. */
+/** What the update operator leaves in the field of a matched document. The update fails where the operator does, such as on a stored `null`. */
 function updatedValue(operator: string, field: string, value: MongoValue): MongoAggExpr {
   switch (operator) {
     case '$set':
