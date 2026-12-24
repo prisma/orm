@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "44d9327687f85f83",
+    "fingerprint": "eed92f077fc1bff8",
     "reason": "It holds `BuildRefusal`, an open set, which gains fifteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and one for two members stored under one name; code that switches over it already needs a default branch."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f748a568563a5ac6",
+    "fingerprint": "54b83d0fbd8a44a3",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection` and `storedNameSharedWithEmbed`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, and of a field and an embed relation stored under one name. Code that switches over it already needs a default branch."
   },
   {
@@ -32,7 +32,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "33a32d4cf5e8db04",
+    "fingerprint": "6dfce0864c9f6fea",
     "reason": "It returns `BuildRefusal`, an open set, which gains fifteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and one for two members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "44d9327687f85f83",
+    "fingerprint": "eed92f077fc1bff8",
     "reason": "It holds `BuildRefusal`, an open set, which gains fifteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and one for two members stored under one name; code that switches over it already needs a default branch."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f748a568563a5ac6",
+    "fingerprint": "54b83d0fbd8a44a3",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection` and `storedNameSharedWithEmbed`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, and of a field and an embed relation stored under one name. Code that switches over it already needs a default branch."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "33a32d4cf5e8db04",
+    "fingerprint": "6dfce0864c9f6fea",
     "reason": "It returns `BuildRefusal`, an open set, which gains fifteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and one for two members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`."
   },
   {
@@ -95,7 +95,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "c4afdbfeaa1d8207",
+    "fingerprint": "023cfd024666f73f",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   }
 ]
