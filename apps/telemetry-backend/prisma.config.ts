@@ -3,7 +3,7 @@ import { defineConfig as orm } from '@prisma/orm-postgres/config';
 import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
-  deploy: config('prisma-next-telemetry', {
+  deploy: config('cli-telemetry', {
     database: prismaPostgres({
       migrate: 'pnpm run migrate',
     }),

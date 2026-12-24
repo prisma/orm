@@ -49,17 +49,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # `prisma deploy` creates a project when the token's workspace has none of that name.
-      - name: The token reaches the telemetry project
+      # `prisma deploy` creates the project `cli-telemetry` in whichever workspace the token belongs to.
+      - name: The token belongs to the telemetry workspace
         working-directory: apps/telemetry-backend
         env:
           PRISMA_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
           PROJECT_ID: ${{ secrets.TELEMETRY_DEPLOY_PROJECT_ID }}
         run: |
           answer="$(pnpm exec prisma project show "proj_${PROJECT_ID#proj_}" --json || true)"
-          if [ "$(jq -r '.result.project.name' <<< "$answer")" != prisma-next-telemetry ]; then
+          if ! jq -e '.result.project.id' <<< "$answer" > /dev/null; then
             jq '.error' <<< "$answer"
-            echo "::error::TELEMETRY_DEPLOY_SERVICE_TOKEN does not reach the project prisma-next-telemetry."
+            echo "::error::TELEMETRY_DEPLOY_SERVICE_TOKEN does not reach the project of the service that released CLIs use."
             exit 1
           fi
 
