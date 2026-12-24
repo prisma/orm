@@ -35,11 +35,11 @@ Each deploy starts when the one before has replaced every instance of the old ve
 
 Change the contract, run `prisma contract emit`, plan with `prisma migration plan --from <ref> --name <name>`, and point the deploy's ref at it in the same commit as the code: `prisma migration ref set <ref> <migration dir>`. Without that, the new version starts without its column.
 
-**One of the two fields decides, and the app computes the other from it.** Until deploy 2 that is the old field: nobody can enter or correct the new one yet. On every create, and whenever the old field changes, the app computes the new one by the same rules as the conversion in deploy 2, and never as NULL if deploy 2 makes it required.
+**One of the two fields decides, and the app computes the other from it.** Until deploy 2 that is the old field. Don't let people edit the new one yet, although it is what the owner asked for: the conversion would overwrite what they enter. If they can edit it, deploy 2 may fill only the empty rows (*Deploy 2*, below the code). On every create, and whenever the old field changes, the app computes the new one by the same rules as the conversion in deploy 2, and never as NULL if deploy 2 makes it required.
 
 ## Deploy 2: convert the existing records (backfill, data transform, data migration)
 
-First list the old values that don't convert, and ask the owner what to do with them. They become empty without a warning if the new field is optional, and stop the migration if it is required.
+First list the old values that don't convert, and ask the owner what to do with them. They become empty without a warning if the new field is optional, and stop the migration if it is required. When a conversion can only guess, fill in the best guess and don't wait: the old field still holds the original, and people can correct the new one.
 
 **No field changes,** because the old field is optional already and the new one stays optional. `migration plan` finds nothing, so:
 
@@ -67,6 +67,7 @@ const { sql: db } = postgres({
 type Args = Parameters<Parameters<ReturnType<typeof db.public.Event.update>['where']>[0]>;
 const newValue = (...[f, fns]: Args) =>
   fns.raw`substring(${f.duration} from '^\\s*(\\d+)\\s*min\\s*$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
+// if people can already edit the new field, use the other condition below
 const differs = (...[f, fns]: Args) =>
   fns.raw`${f.durationMinutes} IS DISTINCT FROM ${newValue(f, fns)}`.returns({ codecId: 'pg/bool@1', nullable: false });
 
@@ -106,10 +107,10 @@ Keep the lines the command wrote, and add the client, the three definitions and 
 
 If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`. In both cases run the file with `node` and check it with `migration show`, as above: until then, its `ops.json` doesn't have your conversion.
 
-- **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone. If people could already edit the new field, convert only the empty rows, and tell the owner that rows the old version changed need checking.
+- **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone. If people can already edit the new field, fill only the empty rows, with ``fns.raw`${f.durationMinutes} IS NULL AND ${newValue(f, fns)} IS NOT NULL` `` as the condition, and tell the owner that rows the old version changed need checking.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: a pattern that matches only the start turns `1.5 h` into 1, and no check notices.
 - **Several new fields:** compare each of them, and join the conditions with `fns.or`.
-- **Try it on a local database** with awkward rows (empty, NULL, in an unexpected form, already changed), and read them afterwards. Nothing checks the SQL before a database runs it.
+- **Try it on an empty Postgres database,** in a container, on a local server, or, if the owner agrees, a temporary hosted one (`references/database-connection.md`), because nothing checks the SQL before a database runs it. `prisma db migrate --to <migration dir>^ --db <url>` brings it to the point before the conversion. Insert made-up awkward rows (empty, NULL, in an unexpected form, already changed), run `prisma db migrate --to <ref> --db <url>`, and read them.
 - **Deploy it when few people write to the table.** A request that updates a row being converted can deadlock with the migration, and Postgres then stops one of the two. A stopped migration changes nothing: deploy again.
 
 From this deploy on, the new field decides, and people can edit it. The app still writes the old one for deploy 1's version: the closest value it can hold, and never NULL if it was required.
