@@ -22,7 +22,7 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | 3 | The test of published paths covers the MongoDB packages. `shells.test.ts` names its four packages by hand | 1.7 | A new export fails the test |
 | 4 | Every closed set of values that may need to grow is open, such as pipeline stages and migration commands | 1.7 | Reviewed in `packages/9-public/value-sets.json` |
 | 5 | Every name that was replaced on the way is removed | Each project | No deprecated name in the generated API lists |
-| 6 | CI runs the oldest supported server | 1.8 | The job is required |
+| 6 | CI runs the oldest supported server and driver, and the newest | 1.8 | The jobs are required |
 | 7 | The type-checking measurements include MongoDB | 5.1 | Cases in `test/type-perf` |
 | 8 | One runtime benchmark against the plain driver | 5.1 | Published numbers |
 | 9 | A real Prisma 6 application has been upgraded by the published guide, on the last version published before GA | 2.3 | No workaround needed |
