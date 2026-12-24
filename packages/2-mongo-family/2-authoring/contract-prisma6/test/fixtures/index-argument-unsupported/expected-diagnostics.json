@@ -3,18 +3,36 @@
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Field \"Post.title\": @unique argument \"length\" is not supported: a MongoDB index has no prefix length. Remove it; Prisma 6 ignores it on MongoDB."
+    "message": "Field \"Post.title\": @unique argument \"length\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 11,
-    "message": "Model \"Post\": @@index argument \"length\" is not supported: a MongoDB index has no prefix length. Remove it; Prisma 6 ignores it on MongoDB."
+    "message": "Model \"Post\": @@index argument \"length\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 12,
-    "message": "Model \"Post\": @@index argument \"type\" is not supported."
+    "message": "Model \"Post\": @@index argument \"type\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 13,
+    "message": "Model \"Post\": @@unique argument \"ops\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 14,
+    "message": "Model \"Post\": @@index argument \"ops\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 15,
+    "message": "Model \"Post\": @@unique argument \"type\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   }
 ]

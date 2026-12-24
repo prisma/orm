@@ -15,6 +15,6 @@
     "code": "PSL.PRISMA6_MONGO_INDEX_NAME_DUPLICATE",
     "file": "schema.prisma",
     "line": 20,
-    "message": "@@index([phone]) on model \"Contact\" and @@index([email]) on model \"User\" are both named \"by_contact\" in collection \"User\". MongoDB cannot hold two indexes with one name in a collection. Give one of them another name with `map`."
+    "message": "@@index([phone]) on model \"Contact\" and @@index([email]) on model \"User\" are both named \"by_contact\" in collection \"User\". MongoDB cannot hold two indexes with one name in a collection. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map."
   }
 ]

@@ -1,0 +1,30 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Country {
+  code String @map("_id")
+
+  @@id([code])
+}
+
+model Region {
+  code String @map("_id")
+
+  @@id(code)
+}
+
+model Post {
+  id    String @default(auto()) @map("_id") @db.ObjectId
+  title String
+
+  @@id([id], name: "key")
+}
+
+model Session {
+  id    String @default(auto()) @map("_id") @ignore @db.ObjectId
+  token String @unique
+
+  @@id([id])
+}

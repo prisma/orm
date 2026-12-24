@@ -10,14 +10,21 @@
  * `db init` against an empty database creates each index under its Prisma 6
  * name. An index the contract does not declare is a warning in lenient mode
  * and an issue in strict mode.
+ *
+ * A second schema has an id of each type, optional generated fields and
+ * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
+ * through the Prisma 8 client.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { BSON, type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import idsContractJson from '../mongo/prisma6-source/ids/_fixture/generated/contract.json' with {
+  type: 'json',
+};
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
   engineDiagnosticCodes,
@@ -32,6 +39,8 @@ const JOURNEY_FIXTURES = join(
   __dirname,
   '../fixtures/cli/cli-e2e-test-app/fixtures/mongo-cli-journeys',
 );
+
+const IDS_FIXTURE = join(__dirname, '../mongo/prisma6-source/ids/_fixture');
 
 /** Splices the database name into the replica set URI, keeping its query. */
 function buildMongoUri(baseUri: string, dbName: string): string {
@@ -52,11 +61,12 @@ async function pushLikePrisma6(db: Db): Promise<void> {
 function setupPrisma6Project(
   createTempDir: () => string,
   connectionString: string,
+  schemaPath = join(JOURNEY_FIXTURES, 'prisma6-schema.prisma'),
 ): JourneyContext {
   const testDir = createTempDir();
   writeProjectManifest(testDir);
   mkdirSync(join(testDir, 'migrations'), { recursive: true });
-  copyFileSync(join(JOURNEY_FIXTURES, 'prisma6-schema.prisma'), join(testDir, 'schema.prisma'));
+  copyFileSync(schemaPath, join(testDir, 'schema.prisma'));
   const config = readFileSync(join(JOURNEY_FIXTURES, 'prisma.config.prisma6.ts'), 'utf-8').replace(
     /\{\{DB_URL\}\}/g,
     () => connectionString,
@@ -128,8 +138,12 @@ withTempDir(({ createTempDir }) => {
       await replSet?.stop().catch(() => {});
     }, timeouts.spinUpMongoMemoryServer);
 
-    async function emitAndSign(): Promise<JourneyContext> {
-      const ctx = setupPrisma6Project(createTempDir, buildMongoUri(replSet.getUri(), dbName));
+    async function emitAndSign(schemaPath?: string): Promise<JourneyContext> {
+      const ctx = setupPrisma6Project(
+        createTempDir,
+        buildMongoUri(replSet.getUri(), dbName),
+        schemaPath,
+      );
       const emit = await runContractEmit(ctx, ['--json']);
       expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
       const sign = await runDbSign(ctx, ['--json']);
@@ -270,6 +284,40 @@ withTempDir(({ createTempDir }) => {
 
       const verify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+    });
+
+    describe('with ids of every type, optional generated fields and Unsupported fields', () => {
+      const db = () => client.db(dbName);
+
+      beforeEach(async () => {
+        await db().dropDatabase();
+        const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
+          readFileSync(join(IDS_FIXTURE, 'documents.json'), 'utf-8'),
+          { relaxed: false },
+        );
+        for (const [collection, stored] of Object.entries(documents)) {
+          await db().collection(collection).insertMany(stored);
+        }
+        await db()
+          .collection('Session')
+          .createIndex({ token: 1 }, { name: 'Session_token_key', unique: true });
+      });
+
+      it('contract emit, db sign, and db verify --strict succeed with no findings', async () => {
+        const ctx = await emitAndSign(join(IDS_FIXTURE, 'schema.prisma'));
+        expect(JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))).toEqual(
+          idsContractJson,
+        );
+
+        const verify = await runDbVerify(ctx, ['--json', '--strict']);
+        expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+        expect(verify.presented?.data).toMatchObject({
+          outcome: 'match',
+          strict: true,
+          spaces: [{ spaceId: 'app', warnings: [] }],
+          unclaimed: [],
+        });
+      });
     });
   });
 });

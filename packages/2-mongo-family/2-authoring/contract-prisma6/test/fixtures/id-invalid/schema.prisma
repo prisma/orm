@@ -1,0 +1,95 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model NotMapped {
+  id String @id @default(auto()) @db.ObjectId
+}
+
+model Optional {
+  id Int? @id @map("_id")
+}
+
+model List {
+  id String[] @id @map("_id")
+}
+
+model AutoText {
+  id String @id @default(auto()) @map("_id")
+}
+
+model Updated {
+  id DateTime @id @updatedAt @map("_id")
+}
+
+model UnsupportedKey {
+  id Unsupported("object") @id @map("_id")
+}
+
+model IgnoredKey {
+  id    Int    @id @map("_id") @ignore
+  token String @unique
+}
+
+model AutoInt {
+  id Int @id @default(auto()) @map("_id")
+}
+
+model IgnoredAutoText {
+  id    String @id @default(auto()) @map("_id") @ignore
+  token String @unique
+}
+
+model TimestampKey {
+  id DateTime @id @map("_id") @db.Timestamp
+}
+
+model JsonKey {
+  id Json @id @map("_id")
+}
+
+model JsonDefaultKey {
+  id Json @id @default("{}") @map("_id")
+}
+
+model NowUpdated {
+  id DateTime @id @default(now()) @updatedAt @map("_id")
+}
+
+model IgnoredJson {
+  id    Json   @id @map("_id") @ignore
+  token String @unique
+}
+
+model IgnoredUpdated {
+  id    DateTime @id @updatedAt @map("_id") @ignore
+  token String   @unique
+}
+
+model IgnoredComposite {
+  id    Key    @id @map("_id") @ignore
+  token String @unique
+}
+
+type Key {
+  tenant String
+}
+
+model BlockNotMapped {
+  id String
+
+  @@id([id])
+}
+
+model BlockOptional {
+  id String? @map("_id")
+
+  @@id([id])
+}
+
+model BlockAutoText {
+  id String @default(auto()) @map("_id")
+
+  @@id([id])
+}

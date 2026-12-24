@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_NOT_OBJECTID",
+    "lastRelease": "8.0.1",
+    "replacedBy": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "reason": "The Prisma 6 MongoDB source reads an id of any type MongoDB allows as _id, so what remains refused is not about ObjectIds; MongoDB is at Early Access."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_OPTIONAL_GENERATED_FIELD_UNSUPPORTED",
+    "lastRelease": "8.0.1",
+    "replacedBy": null,
+    "reason": "The Prisma 6 MongoDB source reads now() and @updatedAt on optional fields, so nothing reports it; MongoDB is at Early Access."
+  }
+]

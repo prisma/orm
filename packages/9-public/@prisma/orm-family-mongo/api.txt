@@ -363,10 +363,10 @@
 ./contract-prisma6/provider: interface Prisma6ContractOptions, readonly required property binding: Prisma6TargetBinding
 ./contract-prisma6/provider: interface Prisma6TargetBinding
 ./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property nativeTypeCodecIds: Readonly<Record<string, Readonly<Record<string, string>>>>
-./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property objectIdCodecId: string
 ./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property providers: readonly [string, ...string[]]
 ./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property scalarCodecIds: Readonly<Record<string, string>> & { readonly String: string; readonly Int: string; readonly DateTime: string; }
 ./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property target: TargetPackRef<'mongo', string>
+./contract-prisma6/provider: interface Prisma6TargetBinding, readonly required property unsupportedTypeCodecId: string
 ./contract-psl/provider: function mongoContract(schemaPath: string, options: MongoContractOptions): ContractConfig
 ./contract-psl/provider: interface MongoContractOptions
 ./contract-psl/provider: interface MongoContractOptions, readonly optional property enumInferenceCodecs?: { readonly text: string; readonly int: string; }

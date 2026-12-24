@@ -1,0 +1,160 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Post": {
+      "namespace": "unbound",
+      "model": "Post"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "title": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              },
+              "body": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              },
+              "tags": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "title": {
+                  "field": "title"
+                },
+                "body": {
+                  "field": "body"
+                },
+                "tags": {
+                  "field": "tags"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "8c111b3a03e404b817f036d9ffc9140ed35d282c70e79e87639ccd12c88a2a79",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Post": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_title_idx",
+                  "keys": [
+                    {
+                      "field": "title",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_body_idx",
+                  "keys": [
+                    {
+                      "field": "body",
+                      "direction": -1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_tags_idx",
+                  "keys": [
+                    {
+                      "field": "tags",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_title_body_idx",
+                  "keys": [
+                    {
+                      "field": "title",
+                      "direction": 1
+                    },
+                    {
+                      "field": "body",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "without_brackets",
+                  "keys": [
+                    {
+                      "field": "body",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_body_tags_key",
+                  "keys": [
+                    {
+                      "field": "body",
+                      "direction": 1
+                    },
+                    {
+                      "field": "tags",
+                      "direction": -1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

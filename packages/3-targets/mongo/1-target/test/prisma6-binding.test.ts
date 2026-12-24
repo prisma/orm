@@ -120,7 +120,7 @@ describe('prisma6MongoBinding', () => {
     }).toEqual({ dateTime: stored, date: stored });
   });
 
-  it('gives an @id the codec for the ObjectId Prisma 6 stores in _id', () => {
-    expect(bsonTypesOf(prisma6MongoBinding.objectIdCodecId)).toContain('objectId');
+  it('gives an Unsupported field a codec for any BSON type', () => {
+    expect(bsonTypesOfCodec(prisma6MongoBinding.unsupportedTypeCodecId, lookups)).toEqual([]);
   });
 });

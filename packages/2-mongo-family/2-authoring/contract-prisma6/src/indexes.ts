@@ -98,6 +98,14 @@ function unsupported(
   return undefined;
 }
 
+function unsupportedArgument(name: string | undefined): string {
+  return `argument "${name ?? ''}" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it.`;
+}
+
+function isBTree(expression: ExpressionAst | undefined): boolean {
+  return expression !== undefined && IdentifierAst.cast(expression.syntax)?.name() === 'BTree';
+}
+
 function sortDirection(expression: ExpressionAst | undefined): IndexDirection | undefined {
   if (expression === undefined) return undefined;
   const token = IdentifierAst.cast(expression.syntax)?.name();
@@ -105,7 +113,7 @@ function sortDirection(expression: ExpressionAst | undefined): IndexDirection | 
 }
 
 /**
- * Reads `sort:` from one index element's or `@unique`'s arguments. `length:` and every other argument are refused: a MongoDB index has no prefix length, and Prisma 6 accepts no other argument there on MongoDB.
+ * Reads `sort:` from one element of an index's list. Prisma 6.19.3 refuses `length:` there, and `ops:` outside `@@index`. It ignores every other argument on MongoDB, so the reader does too.
  */
 function readSort(
   attribute: ResolvedAttribute,
@@ -116,16 +124,10 @@ function readSort(
   for (const arg of args) {
     const key = arg.name()?.name();
     const span = nodePslSpan(arg.syntax, ctx.sources);
-    if (key !== 'sort') {
-      return unsupported(
-        attribute,
-        key === 'length'
-          ? 'argument "length" is not supported: a MongoDB index has no prefix length. Remove it; Prisma 6 ignores it on MongoDB.'
-          : `argument "${key ?? ''}" is not supported.`,
-        span,
-        ctx,
-      );
+    if (key === 'length' || (key === 'ops' && attribute.name !== 'index')) {
+      return unsupported(attribute, unsupportedArgument(key), span, ctx);
     }
+    if (key !== 'sort') continue;
     direction = sortDirection(arg.value());
     if (direction === undefined) {
       return unsupported(attribute, 'sort must be Asc or Desc.', span, ctx);
@@ -134,17 +136,23 @@ function readSort(
   return { direction };
 }
 
+/** The elements of a list. Prisma 6 also reads one element without brackets as a list of one. */
+export function listElements(expression: ExpressionAst): readonly ExpressionAst[] {
+  const array = ArrayLiteralAst.cast(expression.syntax);
+  return array === undefined ? [expression] : [...array.elements()];
+}
+
 function readFields(
   attribute: ResolvedAttribute,
   expression: ExpressionAst | undefined,
   span: PslSpan,
   ctx: ParseContext,
 ): readonly IndexField[] | undefined {
-  const array = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
-  if (array === undefined)
+  if (expression === undefined) {
     return unsupported(attribute, 'expects a list of field names.', span, ctx);
+  }
   const fields: IndexField[] = [];
-  for (const element of array.elements()) {
+  for (const element of listElements(expression)) {
     const name = IdentifierAst.cast(element.syntax)?.name();
     if (name !== undefined) {
       fields.push({ name, direction: undefined });
@@ -201,7 +209,7 @@ function readName(
 }
 
 /**
- * Reads `@@index`, `@@unique` or `@@fulltext`. `map:` names the index; on `@@index`, `name:` does too, as Prisma 6 reads it, and the two together are refused. `name:` on `@@unique` names the Prisma 6 client field, not the index, and is dropped.
+ * Reads `@@index`, `@@unique` or `@@fulltext`. `map:` names the index; on `@@index`, `name:` does too, as Prisma 6 reads it, and the two together are refused. `name:` on `@@unique` names the Prisma 6 client field, not the index, and is dropped. So is `type: BTree` on `@@index`, the only type MongoDB has in Prisma 6.
  */
 export function parseIndexAttribute(
   attribute: ResolvedAttribute & { readonly name: IndexAttribute['kind'] },
@@ -213,6 +221,7 @@ export function parseIndexAttribute(
   for (const arg of attribute.args) {
     const key = arg.kind === 'positional' ? 'fields' : arg.name;
     if (key === 'name' && attribute.name !== 'index') continue;
+    if (key === 'type' && attribute.name === 'index' && isBTree(arg.expression)) continue;
     if (key === 'map' || key === 'name') {
       const read = readName(attribute, arg.expression, arg.span, ctx);
       if (read === undefined) return undefined;
@@ -221,7 +230,7 @@ export function parseIndexAttribute(
       continue;
     }
     if (key !== 'fields') {
-      return unsupported(attribute, `argument "${key ?? ''}" is not supported.`, arg.span, ctx);
+      return unsupported(attribute, unsupportedArgument(key), arg.span, ctx);
     }
     fields = readFields(attribute, arg.expression, arg.span, ctx);
     if (fields === undefined) return undefined;
@@ -264,14 +273,7 @@ export function parseFieldUnique(
       }
       continue;
     }
-    return unsupported(
-      attribute,
-      key === 'length'
-        ? 'argument "length" is not supported: a MongoDB index has no prefix length. Remove it; Prisma 6 ignores it on MongoDB.'
-        : `argument "${key ?? ''}" is not supported.`,
-      arg.span,
-      ctx,
-    );
+    return unsupported(attribute, unsupportedArgument(key), arg.span, ctx);
   }
   return { kind: 'unique', fields: [{ name: fieldName, direction }], map, span: attribute.span };
 }

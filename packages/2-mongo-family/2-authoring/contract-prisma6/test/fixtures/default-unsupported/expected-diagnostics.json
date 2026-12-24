@@ -3,13 +3,13 @@
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Field \"Post.title\": @default(\"untitled\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"title\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.title\": @default(\"untitled\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"title\". Without the default, that read fails, and every Prisma 6 create call must then pass \"title\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 9,
-    "message": "Field \"Post.count\": @default(0) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"count\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.count\": @default(0) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"count\". Without the default, that read fails, and every Prisma 6 create call must then pass \"count\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
@@ -27,31 +27,31 @@
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 12,
-    "message": "Field \"Post.stamp\": @default(now()) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"stamp\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.stamp\": @default(now()) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 13,
-    "message": "Field \"Post.other\": @default(auto()) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"other\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.other\": @default(auto()) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 14,
-    "message": "Field \"Post.legacy\": @default(dbgenerated(\"legacy()\")) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"legacy\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.legacy\": @default(dbgenerated(\"legacy()\")) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 15,
-    "message": "Field \"Post.published\": @default(false) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"published\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.published\": @default(false) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"published\". Without the default, that read fails, and every Prisma 6 create call must then pass \"published\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 16,
-    "message": "Field \"Post.role\": @default(USER) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"role\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.role\": @default(USER) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"role\". Without the default, that read fails, and every Prisma 6 create call must then pass \"role\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
@@ -62,7 +62,73 @@
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
+    "line": 18,
+    "message": "Field \"Post.nothing\": @default(null) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 19,
+    "message": "Field \"Post.labels\": @default([\"new\"]) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: a Prisma 6 create call that leaves \"labels\" out no longer gets the default value. Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 20,
+    "message": "Field \"Post.seen\": @default(now()) is not supported. Prisma 8 generates no value for a list. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: a Prisma 6 create call that leaves \"seen\" out no longer gets the default value. Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Field \"Post.shape\": @default(now()) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
     "line": 22,
-    "message": "Field \"Address.city\": @default(\"unknown\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every \"Address\" value the Prisma 6 app writes must then include \"city\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Post.tier\": @default(FREE) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today on create, so without it every Prisma 6 create call must then pass \"tier\". It fails to read a document that lacks \"tier\", with the default or without it. First write the stored value of the member, \"free\", into every document that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 24,
+    "message": "Field \"Post.other_address\": @default(\"{}\") is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 28,
+    "message": "Field \"Address.city\": @default(\"unknown\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, on create and also when it reads a stored \"Address\" value that lacks \"city\". Without the default, that read fails, and every \"Address\" value the Prisma 6 app writes must then include \"city\". So first write the value into every stored \"Address\" value that lacks it, then set it in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 29,
+    "message": "Field \"Address.country\": @default(\"nl\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: a value of type \"Address\" written without \"country\" no longer gets the default value. Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 30,
+    "message": "Field \"Address.since\": @default(now()) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every \"Address\" value the Prisma 6 app writes must then include \"since\". Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 31,
+    "message": "Field \"Address.code\": @default(auto()) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 32,
+    "message": "Field \"Address.tier\": @default(FREE) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today on create, so without it every \"Address\" value the Prisma 6 app writes must then include \"tier\". It fails to read a stored \"Address\" value that lacks \"tier\", with the default or without it. First write the stored value of the member, \"free\", into every stored \"Address\" value that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 33,
+    "message": "Field \"Address.point\": @default(\"{}\") is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   }
 ]
