@@ -23,7 +23,7 @@ In release 8.0 these were `db.orm.users`, `db.query.from('users')` and `(await d
 
 ## Context
 
-Somebody who knows the PostgreSQL client writes `db.orm.User` and `db.query(plan)`. On MongoDB the first was `undefined` and the second was not a function. We looked for a reason in how MongoDB works, and found none: Mongoose also queries through the model and derives the collection's name from it.
+Somebody who knows the PostgreSQL client writes `db.orm.public.User` and `db.query(plan)`, and expects `db.orm.User` on MongoDB, which has no schemas. There, `db.orm.User` was `undefined` and `db.query` was not a function. Nothing in how MongoDB works calls for the difference: Mongoose also queries through the model and derives the collection's name from it.
 
 `db.orm` took its names from the contract's `roots`, which had one entry per collection. So `@@map`, which is about storage, changed application code. And when two models shared a collection, only the last one was in `db.orm`, without an error.
 

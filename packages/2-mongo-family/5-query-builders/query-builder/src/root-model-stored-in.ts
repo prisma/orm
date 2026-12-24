@@ -4,9 +4,9 @@ import { ormError } from './orm-errors';
 
 const waysAroundASharedCollection = {
   'from()':
-    'Query each model through the ORM, or build the command with db.raw. Where there is only mongoQuery(...), as in a migration, use rawCommand(...).',
+    'Through the ORM, each of these models reaches the documents of all of them. Or build the command with db.raw. Where there is only mongoQuery(...), as in a migration, use rawCommand(...).',
   'lookup() from()':
-    'Add the $lookup stage with .pipe(stage), or query each model through the ORM.',
+    'Add the $lookup stage with .pipe(stage), or use the ORM, where each of these models reaches the documents of all of them.',
 } as const;
 
 const rootModelsByContract = new WeakMap<object, Record<string, readonly string[]>>();

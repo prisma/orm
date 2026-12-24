@@ -32,7 +32,7 @@ export interface QueryRoot<
   /**
    * Starts a query on a collection, by its name in the database, with the fields of the root model stored in it.
    *
-   * A collection that stores several root models is refused, because nothing in its documents tells them apart: query each model through the ORM, or build the command with `db.raw` or `rawCommand`.
+   * A collection that stores several root models is refused, because nothing in its documents tells them apart. Use the ORM, where each of the models reaches the documents of all of them, or build the command with `db.raw` or `rawCommand`.
    */
   from<K extends CollectionName<TContract>>(
     collection: K & StoresOneRootModel<TContract, K>,

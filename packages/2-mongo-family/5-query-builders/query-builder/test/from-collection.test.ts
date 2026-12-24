@@ -45,7 +45,7 @@ describe('from()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'from(): the collection "animals" stores several root models: Cat, Dog. Nothing in its documents tells them apart, so they have no one set of fields. Query each model through the ORM, or build the command with db.raw. Where there is only mongoQuery(...), as in a migration, use rawCommand(...).',
+          'from(): the collection "animals" stores several root models: Cat, Dog. Nothing in its documents tells them apart, so they have no one set of fields. Through the ORM, each of these models reaches the documents of all of them. Or build the command with db.raw. Where there is only mongoQuery(...), as in a migration, use rawCommand(...).',
         meta: { collection: 'animals', models: ['Cat', 'Dog'] },
       }),
     );
@@ -102,7 +102,7 @@ describe('from() inside lookup()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'lookup() from(): the collection "animals" stores several root models: Cat, Dog. Nothing in its documents tells them apart, so they have no one set of fields. Add the $lookup stage with .pipe(stage), or query each model through the ORM.',
+          'lookup() from(): the collection "animals" stores several root models: Cat, Dog. Nothing in its documents tells them apart, so they have no one set of fields. Add the $lookup stage with .pipe(stage), or use the ORM, where each of these models reaches the documents of all of them.',
       }),
     );
   });

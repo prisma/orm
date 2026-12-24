@@ -46,7 +46,7 @@ If you need a single document, it's a pipeline ending in `.limit(1)`. If you wan
 
 `mql` is the same builder as `db.mql` on a client. `db.query(plan)` runs a plan and returns its rows, and `db.execute(plan)` resolves to `{ affectedRows }`: the documents an update matched, plus one it inserted with `upsert: true`, or the documents a delete removed.
 
-`from` takes the collection's name in the database, not the model's, and gives the fields of the model stored in it. A collection that stores several root models is refused: use the ORM or `db.raw` for it. On a polymorphic collection, the fields are those of the base model.
+`from` takes the collection's name in the database, not the model's, and gives the fields of the model stored in it. A collection that stores several root models is refused, because nothing in its documents tells the models apart: use the ORM or `db.raw` for it. The ORM doesn't separate them either: a read through one model returns the documents of all of them. On a polymorphic collection, the fields are those of the base model.
 
 Every query starts at `mql.from(collectionName)` and walks through up to three states:
 

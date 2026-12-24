@@ -89,6 +89,15 @@ describe('the roots of a MongoDB contract', () => {
       );
     });
 
+    it('a variant with a collection its base lacks says to give it to the base', () => {
+      const Task = taskOf({});
+      const Bug = model('Bug', { collection: 'tasks', base: Task, fields: { severity: text() } });
+      expect(defineContract({ ...packs, models: { Task, Bug } }).roots).toEqual({});
+      expect(refusal({ Task, Bug }, { bugs: Bug })).toThrow(
+        'db.orm.Task.variant(\'bug\'), once its base "Task" has a collection. Its documents are in the collection "tasks": write collection: \'tasks\' on "Task" to keep them.',
+      );
+    });
+
     it('an embedded model, or a name that is no model, says so', () => {
       const Collar = model('Collar', { owner: Cat, fields: { color: text() } });
       expect(refusal({ Cat, Collar }, { collars: Collar, birds: 'Bird' })).toThrow(

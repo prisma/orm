@@ -27,9 +27,12 @@ function replacementFor(
   if (base !== undefined) {
     const value = base.__variants?.[modelName]?.value;
     const narrowed = `db.orm.${base.__name}.variant(${value === undefined ? '…' : `'${value}'`})`;
-    return model.__collection === undefined && base.__collection === undefined
-      ? `${narrowed}, once its base "${base.__name}" has a collection. ${whereItsDocumentsAre(root, modelName, `"${base.__name}"`)}`
-      : narrowed;
+    if (base.__collection !== undefined) return narrowed;
+    const where =
+      model.__collection === undefined
+        ? whereItsDocumentsAre(root, modelName, `"${base.__name}"`)
+        : `Its documents are in the collection "${model.__collection}": write collection: '${model.__collection}' on "${base.__name}" to keep them.`;
+    return `${narrowed}, once its base "${base.__name}" has a collection. ${where}`;
   }
   if (model.__owner !== undefined) {
     return `nothing, because "${modelName}" is embedded in "${model.__owner}"`;

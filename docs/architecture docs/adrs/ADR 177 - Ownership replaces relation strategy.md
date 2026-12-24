@@ -66,8 +66,8 @@ A User model with a referenced relation (Post) and an owned model (Address). Add
 ```json
 {
   "roots": {
-    "User": "User",
-    "Post": "Post"
+    "users": "User",
+    "posts": "Post"
   },
   "models": {
     "User": {

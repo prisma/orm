@@ -86,7 +86,7 @@ This applies to a contract written in TypeScript that sets `roots`, such as `roo
 **Then look at each name in `roots` twice,** because the calls that used it may still compile:
 
 - **Is it also the name of another model?** With `roots: { Customer: 'Admin' }` beside a model `Customer`, `db.orm.Customer` was `Admin`. It is now the customers.
-- **Is it also the name of another model's collection?** `db.raw.collection(...)`, `mongoQuery(...).from(...)`, `from(...)` inside `lookup(...)` and the query builder took the names in `roots`, and now take the names of collections. With `roots: { users: 'Admin' }`, where `Admin` is stored in `admins` and `Customer` in `users`, `db.raw.collection('users').deleteMany({})` deleted the admins. **It now deletes the customers.** Write `'admins'`.
+- **Is it also the name of another model's collection?** `db.raw.collection(...)`, `mongoQuery(...).from(...)`, `from(...)` inside `lookup(...)` and the query builder took the names in `roots`, and now take the names of collections. With `roots: { users: 'Admin' }`, where `Admin` is stored in `admins` and `Customer` in `users`, running `db.raw.collection('users').deleteMany({}).build()` deleted the admins. **It now deletes the customers.** Write `'admins'`.
 
 The answers are independent. Where the first is no, `db.orm.<name>` does not compile. Where the second is no, `from(...)` and `db.raw.collection(...)` do not compile, and throw `ORM.COLLECTION_UNKNOWN`. So with `roots: { users: 'Admin' }`, the compiler reports `db.orm.users` and not `db.raw.collection('users')`.
 
@@ -107,7 +107,7 @@ Before, they counted only the documents that changed. An update that inserts a d
 
 Look at what each call does with the number:
 
-- **The number decides who does something once.** This is the case that does harm. `if ((await db.orm.Job.where({ id }).updateAndCount({ claimed: true })) === 1) run()` let one caller through, because the second one changed nothing and got 0. Now both get 1, and the job runs twice. The same holds for a mail that is sent once, or a lock. Put the old value in the filter, `where({ id, claimed: false })`, so that the second caller's update matches nothing. Check the stored documents first: one where the field is missing, `null` or a third value was updated before and is not any more. Write the old value to those before you deploy, for example with `db.raw.collection('jobs').updateMany({ claimed: null }, { $set: { claimed: false } })`, whose filter also matches a missing field.
+- **The number decides who does something once.** This is the case that does harm. `if ((await db.orm.Job.where({ id }).updateAndCount({ claimed: true })) === 1) run()` let one caller through, because the second one changed nothing and got 0. Now both get 1, and the job runs twice. The same holds for a mail that is sent once, or a lock. Put the old value in the filter, `where({ id, claimed: false })`, so that the second caller's update matches nothing. Check the stored documents first: one where the field is missing, `null` or a third value was updated before and is not any more. Write the old value to those before you deploy, for example with `await db.execute(db.raw.collection('jobs').updateMany({ claimed: null }, { $set: { claimed: false } }).build())`, whose filter also matches a missing field. Without `db.execute(...)`, nothing is sent.
 - **A loop runs until the count is 0:** it now runs forever if its filter still matches the documents it updated. Change the filter so that an updated document no longer matches.
 - **The number is reported or compared as "how many changed":** add the old value to the filter, so that only documents that will change match. Or run the update as a plan with `db.query(plan)`, which gives one row with `matchedCount`, `modifiedCount` and `upsertedCount`, and use `modifiedCount`.
 - **`count === 0` means "not found":** nothing to change. The code reported a document that already had the new values as not found, and does not any more. Check that no caller relied on that error.
@@ -166,7 +166,7 @@ The hashes in `contract.json` do not change, also when you remove `roots` from t
 
 For a contract that never named its `roots`, these calls take the same names as before, with one exception: `from(...)`, also inside `lookup(...)`, refuses a collection that stores several root models, which are models that are neither variants nor embedded. Nothing in its documents tells the models apart, and before, it silently used one model's fields. The compiler reports `CollectionStoresSeveralModelsUseTheOrmOrARawCommand` with the models' names, and the call throws `ORM.OPERATION_UNSUPPORTED`. Instead:
 
-- query each model through `db.orm`;
+- use `db.orm`. It doesn't separate the models either: `db.orm.Cat` reads, updates and deletes the documents of `Dog` too, unless your filter tells them apart;
 - for a command, use `db.raw.collection(...)`, or `rawCommand(...)` of the builder;
 - for a join, add the stage yourself: `.pipe(new MongoLookupStage({ from, localField, foreignField, as }))`, from `@prisma/orm-mongo/query-ast/execution`.
 

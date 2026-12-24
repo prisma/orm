@@ -41,14 +41,14 @@ class UserCollection extends Collection<Contract, 'User'> {
 }
 
 // Identical chaining API — compiles to MongoQueryPlan instead of SqlQueryPlan
-const tasks = await db.orm.Task
+const tasks = await db.Task
   .where((task) => task.assigneeId.eq('u1'))
   .include('assignee')
   .orderBy([(task) => task.createdAt.desc()])
   .limit(10)
   .all();
 
-const user = await db.orm.User.byEmail('alice@example.com').first();
+const user = await db.User.byEmail('alice@example.com').first();
 ```
 
 The internal plumbing differs (SQL compiles to SQL AST; Mongo compiles to `FindCommand` / `AggregateCommand`), but the consumer sees the same interface.
