@@ -1,4 +1,3 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import { extractCodecLookup } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
