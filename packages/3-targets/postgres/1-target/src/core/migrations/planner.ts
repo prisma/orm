@@ -1188,17 +1188,15 @@ function policyCanBlock(call: PostgresOpFactoryCall): boolean {
  * table) is this space's own and is always kept. No oracle ⇒ keep everything.
  */
 /**
- * The namespace a live schema stands for: the destination's, or, for a schema only the origin
- * declares, such as one the destination removed, the origin's.
- */
-/**
- * Whether an issue is about a table that no contract declares and that has the name of a view this one declares. The plan leaves such a table alone: someone put it where the author expects a view, and dropping it would lose its rows. Verification reports it. A table the origin contract declares became a view, and is dropped as any table the contract no longer declares.
+ * Whether an issue is about a table, or a part of one, that no contract declares and that has the name of a view this one declares. The plan leaves such a table alone: someone put it where the author expects a view, and dropping it would lose its rows. Verification reports it. A table the origin contract declares became a view, and is dropped as any table the contract no longer declares.
  */
 function isUndeclaredTableUnderViewName(
   issue: SchemaDiffIssue<SqlSchemaDiffNode>,
   options: SqlMigrationPlannerPlanOptions,
 ): boolean {
   const [, schemaName, name] = issue.path;
+  const isWholeEntity = issue.path.length === 3;
+  if (isWholeEntity && issueNode(issue)?.nodeKind !== PostgresSchemaNodeKind.table) return false;
   if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
     return false;
   }
@@ -1215,6 +1213,10 @@ function isUndeclaredTableUnderViewName(
   );
 }
 
+/**
+ * The namespace a live schema stands for: the destination's, or, for a schema only the origin
+ * declares, such as one the destination removed, the origin's.
+ */
 function namespaceIdOfSchema(
   options: SqlMigrationPlannerPlanOptions,
   ddlSchemaName: string,

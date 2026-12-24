@@ -79,7 +79,10 @@ const DB_UPDATE_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'] as const,
 };
 
-function makeContract(options: { readonly withEnum: boolean }): Contract<SqlStorage> {
+function makeContract(options: {
+  readonly withEnum: boolean;
+  readonly viewName?: string;
+}): Contract<SqlStorage> {
   const schema = new PostgresSchema({
     id: 'sales',
     entries: {
@@ -104,6 +107,9 @@ function makeContract(options: { readonly withEnum: boolean }): Contract<SqlStor
           indexes: [],
         }),
       },
+      ...(options.viewName === undefined
+        ? {}
+        : { view: { [options.viewName]: { columns: {}, control: 'external' as const } } }),
       ...(options.withEnum
         ? {
             native_enum: {
@@ -460,10 +466,11 @@ describe('planner ownership + policy for enum extras', () => {
   function planLive(
     ownership?: SchemaOwnership,
     policy: MigrationOperationPolicy = DB_UPDATE_POLICY,
+    contract = makeContract({ withEnum: false }),
   ) {
     const planner = createPostgresMigrationPlanner(stubLowerer);
     return planner.plan({
-      contract: makeContract({ withEnum: false }),
+      contract,
       schema: liveTree({
         tables: { orders: ordersTableNode({ withStatusColumn: false }) },
         nativeEnums: [{ typeName: 'order_status', values: [...MEMBERS] }],
@@ -514,6 +521,23 @@ describe('planner ownership + policy for enum extras', () => {
     if (result.kind !== 'success') return;
     const ops = await Promise.all(result.plan.operations);
     expect(ops.some((op) => op.id.startsWith('dropNativeEnumType.'))).toBe(true);
+  });
+
+  it('drops an unclaimed live enum although a view has the name the schema tree gives the enum', async () => {
+    const viewName = new PostgresNativeEnumSchemaNode({
+      typeName: 'order_status',
+      namespaceId: 'sales',
+      members: [...MEMBERS],
+    }).id;
+    const result = planLive(
+      ownsOnly(),
+      DB_UPDATE_POLICY,
+      makeContract({ withEnum: false, viewName }),
+    );
+    expect(result.kind).toBe('success');
+    if (result.kind !== 'success') return;
+    const ops = await Promise.all(result.plan.operations);
+    expect(ops.map((op) => op.id)).toContain('dropNativeEnumType.order_status');
   });
 
   it('never drops an enum additive-only, regardless of ownership', async () => {
