@@ -29,6 +29,8 @@ ADR 275 decides the attribute: "the attribute names who writes the value: `@defa
 
 `@onUpdate` takes no literal: a value that every update resets is not a default, and nobody asked for it. Its message says that a literal belongs in `@onCreate`. A type alias may carry `@onCreate(false)`, as it may carry a generator.
 
+Only the ORM fills it: `db.mql.from(...).insertOne(...)` and `db.raw` do not, as with `now()` today. The skill says so where it teaches `@onCreate`.
+
 The attribute promises nothing about reads. In a Prisma 8 schema a document without the field makes a read fail and name the document, so the attribute's documentation says to backfill the field when you add it. Only for a contract read from a Prisma 6 schema does a read fill the literal, as Prisma 6 did; the project on document reads decides and builds that ("When a missing value is filled" in `projects/mongo-document-reads/spec.md`).
 
 ## How a literal is read

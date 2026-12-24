@@ -121,7 +121,7 @@ Prisma 6 also fills a literal default when it **reads** a document that lacks th
 | --- | --- |
 | `@default(null)`, `map` on a relation, two models with one `@@map` | Prisma 6 refuses them too (checked) |
 | `dbgenerated()` | It names an expression of the database, and MongoDB has none |
-| Any default on a field of a composite type | A generated value is recorded for a collection's field, not for one inside a value object |
+| Any default on a field of a composite type | A generated value is recorded for a collection's field, not for one inside a value object. The message says to write the values into old documents first: without the default, Prisma 6 fails on a document that lacks the field |
 | A generated default on a list field | A list cannot generate a value, on SQL or MongoDB |
 | `@map` on a composite type's field, `@db.Timestamp`, `@@id`, `view` | The contract has no form for them |
 | `@ignore` on an id that is not an ObjectId | Prisma 8 would create documents with an ObjectId `_id`. An ignored ObjectId id is read, as a model without an id field |
@@ -139,7 +139,7 @@ A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 all
 5. The same contract with generated ids, literal defaults, id lists and nested indexes can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
 6. Every refusal that remains has a fixture. Its message and error-reference entry are true, give an edit Prisma 6 accepts, and say what the edit does to the running Prisma 6 application. One `contract emit` reports them all. The warnings about referential actions and id lists each appear once and list every relation concerned.
 7. `packages/1-framework` is unchanged.
-8. The error reference, the package READMEs, "10. MongoDB Family", the decision records named above and the `prisma-8` skill describe the result. The guide in prisma/web gives, for each remaining refusal, what it did in Prisma 6, what to deploy first and what to change, and it says how to update both id lists together.
+8. The error reference, the package READMEs, "10. MongoDB Family", the decision records named above and the `prisma-8` skill describe the result. The guide in prisma/web follows [upgrade-order.md](upgrade-order.md), the one list of steps for the whole move, and gives, for each remaining refusal, what it did in Prisma 6, what to deploy first and what to change, and it says how to update both id lists together.
 9. The finished reader is run over the 180 public schemas, and what it still refuses is reported with the reason for each.
 
 ## Non-goals

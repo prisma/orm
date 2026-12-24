@@ -20,4 +20,6 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 | One-to-many self-relation | 1 |
 | Index inside a composite type, `Unsupported`, `@map` in a composite type, `@db.Timestamp` | 0 |
 
+A relation between a text key and an ObjectId id, counted by `count-key-types.py`: 11 schemas (6%), 22 relations of 436. In 6 of them it is the `userId` of an `Account` or `Session` model, copied from a sign-in library.
+
 Refused today: 128. Refused with the translations in the spec: 116. If literal defaults were read too: 69.
