@@ -901,14 +901,7 @@ function singleIdColumn(
 }
 
 /**
- * Prisma 7's implicit junction: table `_AToB` (or `_Name`), columns `A` and `B`
- * typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, and two
- * cascading foreign keys unless `relationMode` is `prisma`, with relation fields named as `contract infer` names
- * them. `A` is the model whose name is smaller in plain
- * string order; for a self-relation, the field whose name is smaller. This is
- * prisma-engines' rule (`psl/parser-database/src/relations.rs`,
- * `ingest_relation`: the side with the greater model name, or field name for a
- * self relation, is skipped so the smaller one owns `field_a`).
+ * Prisma 7's implicit junction: table `_AToB` (or `_Name`), columns `A` and `B` typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, and two cascading foreign keys unless `relationMode` is `prisma`, with relation fields named as `contract infer` names them. `A` is the model whose name is smaller in plain string order; for a self-relation, the field whose name is smaller. This is prisma-engines' rule (`psl/parser-database/src/relations.rs`, `ingest_relation`: the side with the greater model name, or field name for a self relation, is skipped so the smaller one owns `field_a`).
  */
 function synthesizeJunction(
   requester: JunctionSide,
