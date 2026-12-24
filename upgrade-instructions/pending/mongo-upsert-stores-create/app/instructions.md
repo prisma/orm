@@ -49,6 +49,10 @@ A test that checks a document right after the first `upsert` shows the differenc
 ### Other changes to `upsert`
 
 - When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed, and does no harm if it stays.
+- This applies only to an `upsert` whose `create` sets a field that the contract also fills with `@onUpdate`, such as `updatedAt`, and whose `update` is not empty and leaves that field out. When a document matches:
+  - `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` now fail on a stored `null`, as they always did in every other `upsert` and in `updateFirst`. Before, the first four started from 0 or an empty list, and `pull` and `pop` left the `null`. Before you upgrade, look for documents with `null` in such a field, and set it to 0 or an empty list, or remove it.
+  - `inc` and `mul` now fail on an integer past the 64-bit range. Before, a rounded number was stored.
+  - A stored document that holds only the fields of the `where` is now updated. Before, it was taken for a new one, and the values of `create` were written to it.
 - Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Combine them into one.
 - These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
 - A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. Use `updateFirst`, and `create` when it returns `null`.
