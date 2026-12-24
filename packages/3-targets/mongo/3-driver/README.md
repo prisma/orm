@@ -6,6 +6,7 @@ MongoDB driver for Prisma 8. Executes wire-protocol documents against a MongoDB 
 
 - **Command execution**: Sends lowered wire-protocol documents to MongoDB and returns raw results
 - **Connection management**: Creates and manages the MongoDB client connection
+- **Transactions**: `beginTransaction()` opens a session with a transaction, sends its requests one at a time, and ends the transaction at the first statement that fails after it was sent. The two errors it raises are `DRIVER.TRANSACTION_ROLLED_BACK` and `DRIVER.TRANSACTION_UNSUPPORTED`
 
 ## Entry points
 

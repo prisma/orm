@@ -1,0 +1,361 @@
+import {
+  AggregateWireCommand,
+  type AnyMongoDmlWireCommand,
+  DeleteManyWireCommand,
+  DeleteOneWireCommand,
+  FindOneAndDeleteWireCommand,
+  FindOneAndUpdateWireCommand,
+  InsertManyWireCommand,
+  InsertOneWireCommand,
+  UpdateManyWireCommand,
+  UpdateOneWireCommand,
+} from '@internal/mongo-wire';
+import { type Collection, type Document, MongoServerError } from 'mongodb';
+import type { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import mongoRuntimeDriver from '../src/exports/runtime';
+import {
+  collect,
+  dbName,
+  type ObservedDriver,
+  observedDriver,
+  run,
+  startReplicaSet,
+} from './transaction-fixtures';
+
+let replSet: MongoMemoryReplSet;
+let observed: ObservedDriver;
+let items: Collection<Document>;
+
+beforeAll(async () => {
+  replSet = await startReplicaSet();
+});
+
+afterAll(async () => {
+  await replSet?.stop();
+});
+
+beforeEach(async () => {
+  observed = await observedDriver(replSet.getUri());
+  items = observed.client.db(dbName).collection('items');
+  await items.deleteMany({});
+  await items.createIndex({ k: 1 }, { unique: true });
+  observed.sent.length = 0;
+});
+
+afterEach(async () => {
+  expect(observed.openSessions()).toEqual([]);
+  await observed.close();
+});
+
+const insert = (k: unknown) => new InsertOneWireCommand('items', { k });
+const increment = (k: unknown) => new UpdateOneWireCommand('items', { k }, { $inc: { n: 1 } });
+const readAll = () => new AggregateWireCommand('items', [{ $sort: { k: 1 } }]);
+const unknownStage = () => new AggregateWireCommand('items', [{ $nope: 1 }]);
+const seed = (count: number) =>
+  items.insertMany(Array.from({ length: count }, (_, k) => ({ k, n: 0 })));
+
+describe('requests in one transaction', () => {
+  it('sends ten first statements one after another, in the order they arrive', async () => {
+    const transaction = await observed.driver.beginTransaction();
+
+    await Promise.all(Array.from({ length: 10 }, (_, k) => run(transaction, insert(k))));
+    await transaction.commit();
+
+    expect(await items.find().sort({ $natural: 1 }).map(({ k }) => k).toArray()).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+  });
+
+  it('completes a write inside a loop over a stream of several batches', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+
+    let rows = 0;
+    for await (const { k } of transaction.execute<Document>(readAll())) {
+      rows++;
+      await run(transaction, increment(k));
+    }
+    await transaction.commit();
+
+    expect(rows).toBe(250);
+    expect(await items.countDocuments({ n: 1 })).toBe(250);
+    expect(observed.sent.filter((name) => name === 'getMore').length).toBeGreaterThan(0);
+  });
+
+  it('closes the cursor of a stream that is stopped early, and goes on', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+
+    for await (const _ of transaction.execute(readAll())) break;
+    await run(transaction, increment(1));
+    await transaction.commit();
+
+    expect(observed.sent).toEqual(['aggregate', 'killCursors', 'update', 'commitTransaction']);
+    expect(await items.countDocuments({ n: 1 })).toBe(1);
+  });
+
+  it('closes a cursor that is still open when it commits', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+    const rows = transaction.execute(readAll())[Symbol.asyncIterator]();
+    await rows.next();
+
+    await transaction.commit();
+    await rows.return?.();
+
+    expect(observed.sent).toEqual(['aggregate', 'killCursors', 'commitTransaction']);
+  });
+
+  it('sends statements that arrived before the commit, and commits them', async () => {
+    const transaction = await observed.driver.beginTransaction();
+    const writes = [run(transaction, insert(1)), run(transaction, insert(2))];
+
+    await transaction.commit();
+    await Promise.all(writes);
+
+    expect(await items.countDocuments()).toBe(2);
+  });
+
+  it('refuses the commit when a statement that arrived before it fails', async () => {
+    await seed(1);
+    const transaction = await observed.driver.beginTransaction();
+    const writes = Promise.allSettled([run(transaction, insert(5)), run(transaction, insert(0))]);
+
+    await expect(transaction.commit()).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause: { code: 11000 },
+    });
+    expect((await writes).map(({ status }) => status)).toEqual(['fulfilled', 'rejected']);
+    expect(await items.countDocuments()).toBe(1);
+  });
+});
+
+describe('every command', () => {
+  const commands: Record<string, () => AnyMongoDmlWireCommand> = {
+    insertOne: () => insert(100),
+    insertMany: () => new InsertManyWireCommand('items', [{ k: 100 }, { k: 101 }]),
+    updateOne: () => increment(1),
+    updateMany: () => new UpdateManyWireCommand('items', {}, { $inc: { n: 1 } }),
+    deleteOne: () => new DeleteOneWireCommand('items', { k: 1 }),
+    deleteMany: () => new DeleteManyWireCommand('items', {}),
+    findOneAndUpdate: () =>
+      new FindOneAndUpdateWireCommand('items', { k: 1 }, { $inc: { n: 1 } }, false),
+    findOneAndDelete: () => new FindOneAndDeleteWireCommand('items', { k: 1 }),
+  };
+
+  it.each(Object.entries(commands))('%s is undone by a rollback', async (_name, command) => {
+    await seed(3);
+    const before = await items.find().toArray();
+    const transaction = await observed.driver.beginTransaction();
+
+    await run(transaction, command());
+    const inside = await run(transaction, readAll());
+    const outside = await items.find().toArray();
+    await transaction.rollback();
+
+    expect(inside).not.toEqual(before);
+    expect(outside).toEqual(before);
+    expect(await items.find().toArray()).toEqual(before);
+  });
+});
+
+describe('a statement that fails after it was sent', () => {
+  it.each([
+    ['a duplicate key, which the server ends the transaction for', () => insert(0), 11000],
+    ['an unknown stage, which the server does not', unknownStage, 40324],
+  ])('ends the transaction: %s', async (_name, failing, code) => {
+    await seed(2);
+    const transaction = await observed.driver.beginTransaction();
+    await run(transaction, increment(1));
+
+    const failure = await run(transaction, failing()).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(MongoServerError);
+    expect(failure).toMatchObject({ code });
+    expect((await items.updateOne({ k: 1 }, { $inc: { n: 10 } })).modifiedCount).toBe(1);
+
+    observed.sent.length = 0;
+    const rolledBack = { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: failure };
+    await expect(run(transaction, insert(9))).rejects.toMatchObject(rolledBack);
+    await expect(transaction.commit()).rejects.toMatchObject(rolledBack);
+    expect(observed.sent).toEqual([]);
+    expect(await items.find({}, { projection: { _id: 0 } }).toArray()).toEqual([
+      { k: 0, n: 0 },
+      { k: 1, n: 10 },
+    ]);
+  });
+
+  it('refuses the next batch of an open stream', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+    const read = async () => {
+      for await (const { k } of transaction.execute<Document>(readAll())) {
+        if (k === 0) await run(transaction, insert(0)).catch(() => undefined);
+      }
+    };
+
+    await expect(read()).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause: { code: 11000 },
+    });
+    await transaction.rollback();
+  });
+
+  it('ends the transaction for an error it does not recognise', async () => {
+    const transaction = await observed.driver.beginTransaction();
+    await run(transaction, insert(1));
+    const [session] = observed.openSessions();
+    await session?.endSession();
+
+    const failure = await run(transaction, insert(2)).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ name: 'MongoExpiredSessionError' });
+    await expect(transaction.commit()).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause: failure,
+    });
+  });
+});
+
+describe('a statement that fails before anything is sent', () => {
+  const circular: Record<string, unknown> = {};
+  circular['self'] = circular;
+
+  it.each<[string, () => AnyMongoDmlWireCommand]>([
+    ['a document that is not BSON', () => insert(circular)],
+    ['one of several documents', () => new InsertManyWireCommand('items', [{ k: 7 }, circular])],
+    ['a filter', () => new DeleteOneWireCommand('items', circular)],
+    ['an update', () => new UpdateOneWireCommand('items', {}, { $set: circular })],
+    ['an update pipeline', () => new UpdateOneWireCommand('items', {}, [{ $set: circular }])],
+    ['a read pipeline', () => new AggregateWireCommand('items', [{ $match: circular }])],
+    ['an update without operators', () => new UpdateOneWireCommand('items', {}, { n: 1 })],
+    ['an insert of no documents', () => new InsertManyWireCommand('items', [])],
+  ])('leaves the transaction open: %s', async (_name, refused) => {
+    const transaction = await observed.driver.beginTransaction();
+
+    await expect(run(transaction, refused())).rejects.toThrow();
+    expect(observed.sent).toEqual([]);
+    await run(transaction, insert(1));
+    await expect(run(transaction, refused())).rejects.toThrow();
+    await transaction.commit();
+
+    expect(await items.countDocuments()).toBe(1);
+  });
+});
+
+describe('ending a transaction', () => {
+  it('sends nothing for a transaction without statements', async () => {
+    await (await observed.driver.beginTransaction()).commit();
+    await (await observed.driver.beginTransaction()).rollback();
+
+    expect(observed.sent).toEqual([]);
+  });
+
+  it('does nothing on rollback() after a commit or a rollback', async () => {
+    const committed = await observed.driver.beginTransaction();
+    await run(committed, insert(1));
+    await committed.commit();
+    await committed.rollback();
+    const aborted = await observed.driver.beginTransaction();
+    await run(aborted, insert(2));
+    await aborted.rollback();
+    await aborted.rollback();
+
+    expect(await items.countDocuments()).toBe(1);
+  });
+
+  it('never sends a statement that arrives after the commit', async () => {
+    const transaction = await observed.driver.beginTransaction();
+    await run(transaction, insert(1));
+    await transaction.commit();
+
+    await expect(run(transaction, insert(2))).rejects.toThrow();
+    expect(await items.countDocuments()).toBe(1);
+  });
+
+  it('says that nothing was stored when the server ended the transaction at its time limit', async () => {
+    await seed(1);
+    const limit = (seconds: number) =>
+      observed.client
+        .db('admin')
+        .command({ setParameter: 1, transactionLifetimeLimitSeconds: seconds });
+    await limit(1);
+    const transaction = await observed.driver.beginTransaction();
+    try {
+      await run(transaction, increment(0));
+      await items.updateOne({ k: 0 }, { $inc: { n: 10 } });
+    } finally {
+      await limit(60);
+    }
+
+    await expect(transaction.commit()).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause: { codeName: 'NoSuchTransaction' },
+    });
+    expect(await items.findOne({ k: 0 })).toMatchObject({ n: 10 });
+  });
+});
+
+describe('the client`s settings', () => {
+  const observedWith = (query: string) => observedDriver(`${replSet.getUri()}&${query}`);
+
+  it('reads from the primary when the URL prefers a secondary', async () => {
+    await seed(2);
+    const other = await observedWith('readPreference=secondaryPreferred');
+    try {
+      const transaction = await other.driver.beginTransaction();
+      expect(await run(transaction, readAll())).toHaveLength(2);
+      await run(transaction, insert(5));
+      await transaction.commit();
+      expect(await items.countDocuments()).toBe(3);
+      expect(other.openSessions()).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('passes MongoDB`s error on when a write concern refuses transactions', async () => {
+    const other = await observedWith('w=0');
+    try {
+      await expect(other.driver.beginTransaction()).rejects.toThrow(/unacknowledged write concern/);
+      expect(other.openSessions()).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('passes the error of a commit on unchanged when the transaction may be stored', async () => {
+    const other = await observedWith('w=2&wtimeoutMS=500');
+    try {
+      const transaction = await other.driver.beginTransaction();
+      await run(transaction, insert(1));
+
+      const failure = await transaction.commit().catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(MongoServerError);
+      expect((failure as MongoServerError).hasErrorLabel('TransientTransactionError')).toBe(false);
+      expect(await items.countDocuments()).toBe(1);
+      expect(other.openSessions()).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+});
+
+describe('a driver connected to a URL', () => {
+  it('commits a transaction', async () => {
+    const driver = mongoRuntimeDriver.create();
+    await expect(driver.beginTransaction()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+    await driver.connect({ kind: 'url', url: replSet.getUri(), dbName });
+    try {
+      const transaction = await driver.beginTransaction();
+      await collect(transaction.execute(insert(1)));
+      await transaction.commit();
+    } finally {
+      await driver.close();
+    }
+
+    expect(await items.countDocuments()).toBe(1);
+    await expect(driver.beginTransaction()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+  });
+});

@@ -1,5 +1,5 @@
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
-import type { MongoDriver } from '@internal/mongo-lowering';
+import type { MongoDriver, MongoTransaction } from '@internal/mongo-lowering';
 import type { AnyMongoDdlWireCommand, AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { structuredError } from '@internal/utils/structured-error';
 import type { MongoClient } from 'mongodb';
@@ -20,7 +20,7 @@ export type MongoRuntimeDriver = RuntimeDriverInstance<'mongo', 'mongo'> &
 type DisconnectedState = 'unbound' | 'closed';
 
 const notConnectedMessages: Record<DisconnectedState, string> = {
-  unbound: 'Mongo driver not connected. Call connect(binding) before execute or run.',
+  unbound: 'Mongo driver not connected. Call connect(binding) before execute, run or beginTransaction.',
   closed: 'Mongo driver is closed. Call connect(binding) to reconnect.',
 };
 
@@ -83,6 +83,10 @@ class MongoUnboundDriverImpl implements MongoRuntimeDriver {
 
   async run(wireCommand: AnyMongoDdlWireCommand): Promise<void> {
     return this.#requireDelegate().run(wireCommand);
+  }
+
+  async beginTransaction(): Promise<MongoTransaction> {
+    return this.#requireDelegate().beginTransaction();
   }
 
   async close(): Promise<void> {

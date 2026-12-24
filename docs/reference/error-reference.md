@@ -1903,11 +1903,16 @@ Committing a transaction, or releasing the savepoint of a nested one, failed; th
 
 On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
+On MongoDB, a statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. The code of the `cause` says what happened:
+
+- `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored.
+- Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
+
 In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
-Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
+This occurs on SQL databases only. Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
 
 ### RUNTIME.TRANSACTION_SUSPENDED
 
@@ -1952,6 +1957,47 @@ PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier
 This error's own `cause` is the normalized error of the first statement that failed, not of the later ones PostgreSQL refused because the transaction was already aborted (SQLSTATE `25P02`), nor of one that a rollback to a savepoint recovered from. It has no `cause` when the driver did not see the failure, for example because the statement was sent on the `pg` client directly.
 
 Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
+
+On MongoDB, nothing the transaction wrote was stored either, and the driver raises this code in three places:
+
+- **A later statement** of a transaction in which a statement has failed. It is not sent. The `cause` is the first failure. On PostgreSQL the server refuses such a statement itself, with SQLSTATE `25P02`.
+- **`commit()`** after a statement failed. The `cause` is the first failure.
+- **`commit()`** when MongoDB had already ended the transaction, for example at its time limit of 60 seconds. The `cause` is MongoDB's error, which has the label `TransientTransactionError`.
+
+An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
+
+### DRIVER.TRANSACTION_UNSUPPORTED
+
+The first statement of a transaction was sent to a standalone MongoDB server. Transactions need a replica set or a sharded cluster. Nothing was stored. MongoDB Atlas clusters are replica sets already.
+
+For development, turn the server into a replica set of one member. The data in it stays. The steps assume the server's port is 27017.
+
+**With Docker Compose:**
+
+1. Add a `command` to the MongoDB service in your compose file. Keep its volume, which holds the data:
+
+   ```yaml
+   services:
+     mongodb:
+       image: mongo:8
+       command: ["--replSet", "rs0"]
+   ```
+
+2. Start the service again: `docker compose up -d`. Add `-f <file>` when your compose file has another name, as `docker-compose.mongodb.yml` does.
+3. Create the replica set, once. `mongodb` is the name of the service: `docker compose exec mongodb mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+
+**With a `mongod` you run yourself:**
+
+1. Stop it, and start it again on the same data folder with `--replSet rs0`: `mongod --dbpath <folder> --replSet rs0`. When it runs as a service, add these lines to `mongod.conf` instead, and restart the service:
+
+   ```yaml
+   replication:
+     replSetName: rs0
+   ```
+
+2. Create the replica set, once: `mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+
+The server accepts writes a few seconds later. The connection string needs no change, with or without `directConnection=true`. Keep `directConnection=true` when your application reaches the server under another host or port than `localhost:27017`, because the replica set gives out that address.
 
 ## MIGRATION
 

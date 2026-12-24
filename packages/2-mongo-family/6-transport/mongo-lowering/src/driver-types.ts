@@ -7,8 +7,22 @@ export interface MongoQueryable {
   run(wireCommand: AnyMongoDdlWireCommand): Promise<void>;
 }
 
+/**
+ * An open transaction. Its requests are sent one at a time, in the order they reach it; a row stream holds its place for one batch, not until it is read to the end.
+ *
+ * The first statement that fails after it was sent ends the transaction. It rejects with MongoDB's error, and every later statement and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is that error. On a standalone server the error is `DRIVER.TRANSACTION_UNSUPPORTED`.
+ */
+export interface MongoTransaction extends Pick<MongoQueryable, 'execute'> {
+  /** Waits for the statements that reached the transaction before it, commits, and ends the session. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored. After any other error the transaction may have been stored. */
+  commit(): Promise<void>;
+  /** Aborts and ends the session. Never rejects, and does nothing after a commit attempt or an abort. */
+  rollback(): Promise<void>;
+}
+
 export interface MongoDriver<TBinding = void> extends MongoQueryable {
   connect(binding: TBinding): Promise<void>;
+  /** Opens a transaction without sending anything. The caller ends it with `commit()` or `rollback()`. */
+  beginTransaction(): Promise<MongoTransaction>;
   close(): Promise<void>;
 }
 

@@ -134,9 +134,9 @@ ORM writes run at once, so they cannot take a placeholder. `ormParam`, which eve
 
 ## The runtime is the only target, and the bridge is internal
 
-Handles type `target` as `MongoQueryExecutor { query(plan); execute(plan) }`, which `@internal/mongo-query-ast/execution` declares beside `MongoQueryPlan`. SQL types its target the same way, as `RuntimeScope`. `MongoRuntime` extends it. At run time the handle looks for an internal bridge symbol on the target; `MongoRuntimeImpl` installs it, and no public entry point exports it. A target without it throws an invariant error that names what to pass: "A prepared statement runs against a MongoRuntime, such as `await db.runtime()`. The target passed to query() is not one: it has no prepared statement query bridge." (`execute` for the other face).
+Handles type `target` as `MongoQueryExecutor { query(plan); execute(plan) }`, which `@internal/mongo-query-ast/execution` declares beside `MongoQueryPlan`. SQL types its target the same way, as `RuntimeScope`. `MongoRuntime` extends it. At run time the handle looks for an internal bridge symbol on the target; `MongoRuntimeImpl` and the transaction context install it, and no public entry point exports it. A target without it throws an invariant error that names what to pass: "A prepared statement runs against a MongoRuntime, such as `await db.runtime()`, or against the context of its transaction. The target passed to query() is not one: it has no prepared statement query bridge." (`execute` for the other face).
 
-The MongoDB runtime has no connections or transactions to run a handle on, so its only target is the runtime. The `mongo()` client is not a target: `db.query` is the query builder, so the client has no `query(plan)`.
+A handle runs on the runtime, or on the context a `MongoRuntime.transaction(fn)` callback receives; it then belongs to that transaction. The runtime has no held connections. The `mongo()` client is not a target: `db.query` is the query builder, so the client has no `query(plan)`.
 
 ## Declaration types
 
