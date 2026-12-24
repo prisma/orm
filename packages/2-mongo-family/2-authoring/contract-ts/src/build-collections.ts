@@ -126,17 +126,15 @@ function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
 }
 
-/** Whether MongoDB refuses the index for its collation: it creates a text or 2d index only with the `simple` one, which such an index must name when its collection's default is another. */
-function inheritsUnsupportedCollation(
+/** Whether the index has a key MongoDB indexes only with the `simple` collation, and has another: the one it names, or else its collection's default. */
+function hasUnsupportedCollation(
   index: IndexNode,
   collectionCollation: { readonly locale: string } | undefined,
 ): boolean {
-  if (collectionCollation === undefined || collectionCollation.locale === 'simple') return false;
+  const collation = index.options?.collation ?? collectionCollation;
+  if (collation === undefined || collation.locale === 'simple') return false;
   const directions = Object.values(index.fields);
-  return (
-    (directions.includes('text') || directions.includes('2d')) &&
-    index.options?.collation?.locale !== 'simple'
-  );
+  return directions.includes('text') || directions.includes('2d');
 }
 
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
@@ -298,11 +296,11 @@ export function buildCollections(input: {
       }
       const key: IndexKey = { kind: 'index', model: modelName, position };
       const signature = indexSignature(checked.written, model.fields);
-      if (inheritsUnsupportedCollation(checked.written, collationByCollection.get(collection))) {
+      if (hasUnsupportedCollation(checked.written, collationByCollection.get(collection))) {
         refusals.push({
           kind: 'indexShape',
           key,
-          rule: 'inherited-collation-unsupported',
+          rule: 'collation-unsupported',
           signature,
         });
         return;

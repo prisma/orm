@@ -209,7 +209,7 @@ describe('defineContract — index shapes', () => {
   });
 });
 
-describe('defineContract — text and 2d indexes in a collection with a default collation', () => {
+describe('defineContract — the collation of text and 2d indexes', () => {
   const en = { locale: 'en' } as const;
   const simple = { locale: 'simple' } as const;
   const fields = {
@@ -218,7 +218,7 @@ describe('defineContract — text and 2d indexes in a collection with a default 
   };
 
   function docs(
-    collation: { readonly locale: string },
+    collation: { readonly locale: string } | undefined,
     indexes: Parameters<typeof model>[1]['indexes'],
   ) {
     return {
@@ -227,20 +227,26 @@ describe('defineContract — text and 2d indexes in a collection with a default 
           collection: 'docs',
           fields,
           indexes,
-          collectionOptions: { collation },
+          ...(collation && { collectionOptions: { collation } }),
         }),
       },
     };
   }
 
   it.each([
-    ['a text index', index({ a: 'text' })],
-    ['a 2d index', index({ a: '2d' })],
-    ['a text index with another collation', index({ a: 'text' }, { collation: en })],
-  ])('refuses %s', (_, refused) => {
-    expect(refusalOf(build(docs(en, [refused])))).toMatchObject({
+    ["a text index with its collection's collation", en, index({ a: 'text' })],
+    ["a 2d index with its collection's collation", en, index({ a: '2d' })],
+    ['a text index that names one', undefined, index({ a: 'text' }, { collation: en })],
+    ['a 2d index that names one', undefined, index({ a: '2d' }, { collation: en })],
+    [
+      'a text index that names one in a simple collection',
+      simple,
+      index({ a: 'text' }, { collation: en }),
+    ],
+  ])('refuses %s', (_, collation, refused) => {
+    expect(refusalOf(build(docs(collation, [refused])))).toMatchObject({
       code: 'CONTRACT.INDEX_INVALID',
-      meta: { modelName: 'Doc', reason: 'inherited-collation-unsupported' },
+      meta: { modelName: 'Doc', reason: 'collation-unsupported' },
     });
   });
 
@@ -251,7 +257,7 @@ describe('defineContract — text and 2d indexes in a collection with a default 
     };
 
     expect(refusalOf(build({ models }))).toMatchObject({
-      meta: { modelName: 'Note', reason: 'inherited-collation-unsupported' },
+      meta: { modelName: 'Note', reason: 'collation-unsupported' },
     });
   });
 
