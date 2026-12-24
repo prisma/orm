@@ -12,7 +12,7 @@ import type {
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
-import { embedRelationError } from './embed-relation-errors';
+import { modelOwnershipError } from './model-ownership-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -46,11 +46,12 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
     case 'embeddedModelHasVariants':
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason} Store "${refusal.embeddedModel}" in a collection and refer to it with { from, to }, or embed a model without variants.`,
+        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason} Use a value object instead.`,
         {
           meta: {
             modelName: refusal.modelName,
             relationName: refusal.relationName,
+            embeddedModel: refusal.embeddedModel,
             reason: 'embedded-model-has-variants',
           },
         },
@@ -354,11 +355,15 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
+    case 'ownedModelWithCollection':
+    case 'ownerOnVariant':
+    case 'referenceToOwnedModel':
     case 'embeddedModelNotOwned':
+    case 'embeddedModelHasCollection':
     case 'embeddedModelContainsItself':
     case 'embeddedModelIsVariant':
     case 'embedRelationOnVariant':
-      return embedRelationError(refusal);
+      return modelOwnershipError(refusal);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';
