@@ -12,7 +12,7 @@ import {
   valueObject,
 } from '@internal/mongo/contract-builder';
 import type { MongoContract } from '@internal/mongo-contract';
-import { mongoTargetDescriptor } from '@internal/target-mongo/control';
+import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { describe, expect, it } from 'vitest';
 
 const family = mongoFamilyDescriptor.create(
@@ -26,7 +26,10 @@ const family = mongoFamilyDescriptor.create(
 );
 
 function emitted(contract: unknown): MongoContract {
-  return family.deserializeContract(JSON.parse(JSON.stringify(contract))) as MongoContract;
+  const written = mongoTargetDescriptor.contractSerializer.serializeContract(
+    contract as MongoTargetContract,
+  );
+  return family.deserializeContract(JSON.parse(JSON.stringify(written))) as MongoContract;
 }
 
 const _id = field.scalar(type.ObjectId());
