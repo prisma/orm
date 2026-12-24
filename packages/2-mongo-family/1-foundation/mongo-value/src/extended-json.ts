@@ -1,6 +1,6 @@
 import type { Result } from '@internal/utils/result';
 import { bitsOf, isInt32, signed64Of } from './bits';
-import { bsonClassTag, child, constructorName, isPlainObject } from './bson-walk';
+import { bsonClassTag, child, constructorName, hasToJson, isPlainObject } from './bson-walk';
 import { base64Of, bytesOfBinary } from './bytes';
 import { hasUsualDecimal128Bytes } from './decimal128-form';
 import {
@@ -216,7 +216,7 @@ function writeObject(value: object, path: string, writing: Writing): unknown {
 
 /** Refuses a document or an array whose own `toJSON` would make `JSON.stringify` write something else than its members. */
 function refuseToJson(value: object, path: string): void {
-  if (typeof Reflect.get(value, 'toJSON') === 'function') {
+  if (hasToJson(value)) {
     refuse(path, 'a document or an array with a toJSON method', 'write it without that method');
   }
 }

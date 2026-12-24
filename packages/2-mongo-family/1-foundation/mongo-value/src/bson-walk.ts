@@ -4,6 +4,11 @@ export function child(path: string, key: string | number): string {
   return path === '' ? String(key) : `${path}.${key}`;
 }
 
+/** Whether `JSON.stringify` writes what a `toJSON` method returns, and not the members. */
+export function hasToJson(value: object): boolean {
+  return typeof Reflect.get(value, 'toJSON') === 'function';
+}
+
 export function isPlainObject(value: object): boolean {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
