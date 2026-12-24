@@ -43,5 +43,221 @@
     "lastRelease": "8.0.1",
     "fingerprint": "b25ef092d73a1d41",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoIndexAuthoringInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e60723c7e6ad5f29",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoIndexOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "fd262bc24f727b13",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoIndexOptions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "fd262bc24f727b13",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoIndexOptionsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "a216783489f23d11",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8e2b96e1b8c8078c",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7284229a7f16f22c",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "d9ba0a25cd8234ac",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "IndexNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0c6369c001c23fae",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "86202ff073aa48b2",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0de414410c347101",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8cd28a9a17ca7ea3",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "471cacbe3114b569",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b26c2ba764ff52f4",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "5fc0b3453315662b",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8e2b96e1b8c8078c",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7284229a7f16f22c",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "d9ba0a25cd8234ac",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "IndexNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0c6369c001c23fae",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "86202ff073aa48b2",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0de414410c347101",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8cd28a9a17ca7ea3",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "471cacbe3114b569",
+    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b26c2ba764ff52f4",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "5fc0b3453315662b",
+    "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   }
 ]
