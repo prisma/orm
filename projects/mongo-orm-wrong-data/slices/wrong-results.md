@@ -31,7 +31,7 @@ One pull request with three fixes to the MongoDB ORM. The repository asks for fe
 - An update callback that returns more than one operation for the same stored field throws `ORM.ARGUMENT_INVALID` before any command is sent, reads included, in `updateFirst`, `updateAll`, `updateAndCount` and `upsert`. This covers the same operator twice and two different operators.
 - `updateAll` reads the matching ids before it compiles the update today, so compile first.
 - Payload: `problem: 'repeated-field-operation'`, `model`, `method`, `field` (as the caller wrote it), `operators` (in order). Check the name of `problem` against its neighbours in `error-reference.md`.
-- The message says how to get the result: one operation with the combined value (`inc(3)`), or `set` with the whole list; a second update last, since two updates are two writes. If the query builder can push several values in one command (try `$push` with `$each`), the docs name it.
+- The message says how to get the result: one operation with the combined value (`inc(3)`), or `set` with the whole list; a second update last, since two updates are two writes. Pushing several values at once is an everyday port from Prisma 6, which took `push: ['a', 'b']`, and both ways above are weaker: `set` can lose another client's change. So the message for a repeated `push` or `addToSet` names a way that does it in one atomic command and that you have run: the query builder with `$each` if it can, otherwise `db.raw`. Pushing several values from the ORM is on the list for after GA.
 - Considered: combining. `push` twice could become `$each` and `inc` twice a sum, but `set` twice, `push` with `pull`, or `pop` twice have no such form, so users would have to know which pairs combine. It can be added later without breaking anyone; a refusal could not.
 - Two different operators already fail on the server (error 40), except in the pipeline form of `upsert`, where the last silently wins. Checking both cases in one place gives one error and closes that gap.
 
@@ -69,4 +69,4 @@ Integration tests run against a real server.
 
 ## Not in this slice
 
-What `upsert` stores on insert; binary subtypes (TML-4381, waiting for a decision); how a missing list reads (another project makes it `[]`, so assume nothing about `undefined`); filters inside an include; decoding variant fields; an include of a required relation whose document is missing; a uniqueness rule for one-to-one relations.
+What `upsert` stores on insert; binary subtypes (TML-4381, the next slice); how a missing list reads (another project makes it `[]`, so assume nothing about `undefined`); filters inside an include; decoding variant fields; an include of a required relation whose document is missing; a uniqueness rule for one-to-one relations.
