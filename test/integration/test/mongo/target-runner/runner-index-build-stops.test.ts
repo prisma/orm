@@ -6,7 +6,7 @@ import { createIndex } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
 import { contract } from './runner-statements-fixtures';
 
@@ -90,9 +90,13 @@ describe('a run killed while MongoDB builds an index', {
     const first = run(killed).catch(() => undefined);
     let second: ReturnType<typeof run> | undefined;
     try {
-      await expect
-        .poll(async () => (await db.collection('users').listIndexes().toArray()).length)
-        .toBe(2);
+      await vi.waitFor(
+        async () => {
+          const indexes = await db.collection('users').listIndexes().toArray();
+          if (indexes.length !== 2) throw new Error('MongoDB does not list the index yet');
+        },
+        { timeout: timeouts.databaseOperation },
+      );
       await killed.close(true);
       await first;
       second = run(client);
