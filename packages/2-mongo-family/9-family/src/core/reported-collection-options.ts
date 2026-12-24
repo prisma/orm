@@ -1,7 +1,7 @@
 /**
  * What `listCollections` reports for the options a collection is created with, where it differs
- * from what was given. The schema verifier and the `createCollection` postcheck both read the
- * reported options, so both compare the given ones through these.
+ * from what was given. The schema verifier, the planner and the `createCollection` postcheck
+ * read the reported options, so they compare the given ones through these.
  */
 
 /** MongoDB's limit on the number of documents of a capped collection given a `max` of zero or less. */

@@ -2031,6 +2031,223 @@ describe('MongoMigrationPlanner', () => {
       });
     });
 
+    describe('options in the form MongoDB reports them', () => {
+      type Options = ConstructorParameters<typeof MongoSchemaCollectionOptions>[0];
+      const planFrom = (origin: Options, written: Options, fromDatabase: boolean) => {
+        const result = planner.plan({
+          spaceId: 'app',
+          contract: makeContract({ items: { options: written } }),
+          schema: new MongoSchemaIR(
+            [
+              new MongoSchemaCollection({
+                name: 'items',
+                options: new MongoSchemaCollectionOptions(origin),
+              }),
+            ],
+            { fromDatabase },
+          ),
+          policy: ALL_CLASSES_POLICY,
+          fromContract: null,
+          origin: null,
+          statements: [],
+          frameworkComponents: [],
+          snapshotsImportPath: '../../snapshots',
+        });
+        return result.kind === 'success'
+          ? result.plan.operations.map(({ label }) => label)
+          : result.conflicts.map(({ summary }) => summary);
+      };
+      const refused = (option: string) => [
+        `Cannot change immutable collection option '${option}' on items`,
+      ];
+
+      it.each<[string, Options, Options]>([
+        [
+          'a capped collection with no limit on its documents',
+          { capped: { size: 4096, max: 2147483647 } },
+          { capped: { size: 4096, max: 0 } },
+        ],
+        [
+          'a capped collection with a fractional size',
+          { capped: { size: 4096 } },
+          { capped: { size: 4096.5 } },
+        ],
+        [
+          'change stream images turned off',
+          {},
+          { changeStreamPreAndPostImages: { enabled: false } },
+        ],
+      ])('plans nothing for %s', (_name, live, written) => {
+        expect(planFrom(live, written, true)).toEqual([]);
+        expect(planFrom(written, written, false)).toEqual([]);
+      });
+
+      it.each<[string, Options, Options]>([
+        ['the size of a capped collection', { capped: { size: 4096 } }, { capped: { size: 8192 } }],
+        [
+          'the document limit of a capped collection',
+          { capped: { size: 4096, max: 10 } },
+          { capped: { size: 4096, max: 0 } },
+        ],
+      ])('refuses a change to %s', (_name, live, written) => {
+        expect(planFrom(live, written, true)).toEqual(refused('capped'));
+        expect(planFrom(live, written, false)).toEqual(refused('capped'));
+      });
+
+      it('turns change stream images off when the contract does', () => {
+        const on = { changeStreamPreAndPostImages: { enabled: true } };
+        const off = { changeStreamPreAndPostImages: { enabled: false } };
+        expect(planFrom(on, off, true)).toEqual(['Update mutable options on items']);
+      });
+
+      it.each<[string, Options, Options]>([
+        [
+          'the granularity seconds',
+          { timeseries: { timeField: 'at', granularity: 'seconds' } },
+          { timeseries: { timeField: 'at' } },
+        ],
+        [
+          'the clustered index name _id_',
+          { clusteredIndex: { name: '_id_' } },
+          { clusteredIndex: {} },
+        ],
+        [
+          'a collation field with the default every locale has',
+          {
+            collation: {
+              locale: 'en',
+              strength: 3,
+              caseLevel: false,
+              numericOrdering: false,
+              maxVariable: 'punct',
+            },
+          },
+          { collation: { locale: 'en' } },
+        ],
+        ['the collation simple', { collation: { locale: 'simple' } }, {}],
+      ])(
+        'plans nothing between two contracts when only one states %s',
+        (_name, stated, omitted) => {
+          expect(planFrom(stated, omitted, false)).toEqual([]);
+          expect(planFrom(omitted, stated, false)).toEqual([]);
+        },
+      );
+
+      it.each<[string, Options, Options]>([
+        [
+          'caseFirst',
+          { collation: { locale: 'en', caseFirst: 'upper' } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'alternate',
+          { collation: { locale: 'en', alternate: 'shifted' } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'backwards',
+          { collation: { locale: 'en', backwards: true } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'normalization',
+          { collation: { locale: 'en', normalization: true } },
+          { collation: { locale: 'en' } },
+        ],
+      ])(
+        'refuses to add or remove %s between two contracts, since its default depends on the locale',
+        (_name, stated, omitted) => {
+          expect(planFrom(stated, omitted, false)).toEqual(refused('collation'));
+          expect(planFrom(omitted, stated, false)).toEqual(refused('collation'));
+        },
+      );
+
+      it.each<[string, Options, Options]>([
+        ['timeField', { timeseries: { timeField: 'at' } }, { timeseries: { timeField: 'seen' } }],
+        [
+          'granularity',
+          { timeseries: { timeField: 'at', granularity: 'minutes' } },
+          { timeseries: { timeField: 'at', granularity: 'hours' } },
+        ],
+      ])('refuses a changed %s', (_name, before, after) => {
+        expect(planFrom(before, after, true)).toEqual(refused('timeseries'));
+        expect(planFrom(before, after, false)).toEqual(refused('timeseries'));
+      });
+
+      it.each<[string, Options, Options]>([
+        ['locale', { collation: { locale: 'en' } }, { collation: { locale: 'fr' } }],
+        [
+          'caseLevel',
+          { collation: { locale: 'en', caseLevel: false } },
+          { collation: { locale: 'en', caseLevel: true } },
+        ],
+        [
+          'numericOrdering',
+          { collation: { locale: 'en', numericOrdering: false } },
+          { collation: { locale: 'en', numericOrdering: true } },
+        ],
+        [
+          'maxVariable',
+          { collation: { locale: 'en', maxVariable: 'punct' } },
+          { collation: { locale: 'en', maxVariable: 'space' } },
+        ],
+      ])('refuses a changed %s of a collation', (_name, before, after) => {
+        expect(planFrom(before, after, true)).toEqual(refused('collation'));
+        expect(planFrom(before, after, false)).toEqual(refused('collation'));
+      });
+    });
+
+    it.each<
+      [
+        string,
+        ConstructorParameters<typeof MongoSchemaCollectionOptions>[0],
+        ConstructorParameters<typeof MongoSchemaCollectionOptions>[0],
+        string,
+      ]
+    >([
+      [
+        'a changed value',
+        { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'minutes' } },
+        { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'hours' } },
+        '\'timeseries\' option of a collection that exists: granularity from "minutes" to "hours".',
+      ],
+      [
+        'two changes, one of them a key left out',
+        { collation: { locale: 'en', strength: 2 } },
+        { collation: { locale: 'fr' } },
+        '\'collation\' option of a collection that exists: locale from "en" to "fr", strength from 2 to unset.',
+      ],
+      [
+        'an added option',
+        {},
+        { capped: { size: 4096 } },
+        '\'capped\' option of a collection that exists: from unset to {"size":4096}.',
+      ],
+    ])('says which values differ in the refusal of %s', (_name, before, after, differs) => {
+      const result = planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ items: { options: after } }),
+        schema: new MongoSchemaIR(
+          [
+            new MongoSchemaCollection({
+              name: 'items',
+              options: new MongoSchemaCollectionOptions(before),
+            }),
+          ],
+          { fromDatabase: true },
+        ),
+        policy: ALL_CLASSES_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: [],
+        snapshotsImportPath: '../../snapshots',
+      });
+      expect(result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : []).toEqual([
+        `Prisma does not plan a change to the ${differs} Give the option its old value in the contract again, or create a new collection and copy the documents into it.`,
+      ]);
+    });
+
     it('classifies enabling changeStreamPreAndPostImages as widening', () => {
       const contract = makeContract({
         events: {

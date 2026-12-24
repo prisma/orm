@@ -21,6 +21,10 @@ const execute = (
   executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
 describe('MongoMigrationRunner, a copy in a data transform that the target collection rejects', () => {
+  const FIND =
+    'To find the documents that do not fit, in mongosh run the copy\'s pipeline on collection users without its last stage, followed by { $set: { _id: { $ifNull: ["$_id", new ObjectId()] } } } and { $match: { $nor: [db.getCollectionInfos({ name: "members" })[0].options.validator] } }.';
+  const AFTER_MERGE =
+    'This does not show a document that fails only once the $merge has changed the one it matched.';
   const rejected = () =>
     new MongoServerError({
       ok: 0,
@@ -44,7 +48,9 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation data_transform.move User to members failed: the validator of collection members rejected a document the copy wrote',
-      why: "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
+      why:
+        "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. " +
+        `${FIND} ${AFTER_MERGE} The operations that ran before the failure stay applied.`,
       meta: {
         operationId: 'data_transform.move User to members',
         mongoCode: 121,
@@ -77,7 +83,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
     const advice = (collection: string) =>
-      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
+      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. ${FIND} ${AFTER_MERGE} The operations that ran before the failure stay applied.`;
 
     it.each([
       [
@@ -315,6 +321,105 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         );
       },
     );
+
+    it.each([
+      ['an $out', { $out: 'members' }, 'members', FIND],
+      [
+        'an $out into another database',
+        { $out: { db: 'archive', coll: 'members' } },
+        'archive.members',
+        FIND.replace('db.getCollectionInfos', 'db.getSiblingDB("archive").getCollectionInfos'),
+      ],
+      ['a $merge that merges', { $merge: 'members' }, 'members', `${FIND} ${AFTER_MERGE}`],
+      [
+        'a $merge that updates with a pipeline',
+        { $merge: { into: 'members', whenMatched: [{ $set: { seen: true } }] } },
+        'members',
+        `${FIND} ${AFTER_MERGE}`,
+      ],
+      [
+        'a $merge that replaces',
+        { $merge: { into: 'members', whenMatched: 'replace' } },
+        'members',
+        FIND,
+      ],
+      [
+        'a $merge that only inserts',
+        { $merge: { into: 'members', whenMatched: 'fail' } },
+        'members',
+        FIND,
+      ],
+    ])(
+      'says how to find the documents that do not fit when it can name none, for %s',
+      async (_name, write, name, find) => {
+        const harness = makeHarness();
+        failWithId(harness);
+
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () => rawAggregate('users', [{ $unset: '_id' }, write]),
+          }),
+        ]);
+
+        const { why } = failureFields(result.assertNotOk());
+        expect(why).toContain(`validator of collection ${name}, so change the pipeline`);
+        expect(why).toContain(
+          `then run the command again. ${find} The operations that ran before the failure stay applied.`,
+        );
+      },
+    );
+
+    it.each([
+      ['lists _id in $project', { $project: { _id: 1, email: 1 } }],
+      ['lists _id in $project as true', { $project: { _id: true, email: true } }],
+      ['joins documents', { $lookup: { from: 'teams', pipeline: [], as: 'teams' } }],
+      ['unwinds a list', { $unwind: '$tags' }],
+      ['unwinds a list with its index', { $unwind: { path: '$tags', includeArrayIndex: 'n' } }],
+      [
+        'sorts by distance',
+        { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: 'away' } },
+      ],
+    ])('keeps the lookup for a pipeline that %s', async (_name, stage) => {
+      const harness = makeHarness();
+      failWithId(harness);
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [stage, { $merge: 'members' }]),
+        }),
+      ]);
+
+      const { why } = failureFields(result.assertNotOk());
+      expect(why).toContain(
+        'find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh.',
+      );
+      expect(why).not.toContain('To find the documents that do not fit');
+    });
+
+    it.each([
+      ['joins into _id', { $lookup: { from: 'teams', pipeline: [], as: '_id' } }],
+      ['unwinds inside _id', { $unwind: '$_id.tags' }],
+      [
+        'writes the index of a list into _id',
+        { $unwind: { path: '$tags', includeArrayIndex: '_id' } },
+      ],
+      [
+        'writes the distance into _id',
+        { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: '_id' } },
+      ],
+      ['computes _id in $project', { $project: { _id: '$legacyId' } }],
+    ])('names no document for a pipeline that %s', async (_name, stage) => {
+      const harness = makeHarness();
+      failWithId(harness);
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [stage, { $out: 'members' }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(FIND);
+    });
 
     it.each([
       ['leaves out on', { into: 'members' }],

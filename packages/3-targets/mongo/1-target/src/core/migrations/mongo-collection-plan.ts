@@ -3,7 +3,12 @@ import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
 } from '@internal/family-mongo/control';
-import { isSimpleCollation } from '@internal/family-mongo/schema-verify';
+import {
+  isDisabledChangeStream,
+  isSimpleCollation,
+  reportedCappedMax,
+  reportedCappedSize,
+} from '@internal/family-mongo/schema-verify';
 import {
   canonicalize,
   indexLookupKey,
@@ -131,15 +136,21 @@ function validatorUpdateLabel(
     : `Update validator on ${collName} (${parts.join('; ')})`;
 }
 
-const never = () => false;
-const always = () => true;
-const is = (filledIn: unknown) => (value: unknown) => value === filledIn;
+type FilledIn = (value: unknown, fromDatabase: boolean) => boolean;
+
+const never: FilledIn = () => false;
+const byLocale: FilledIn = (_value, fromDatabase) => fromDatabase;
+const is =
+  (filledIn: unknown): FilledIn =>
+  (value) =>
+    value === filledIn;
 
 /**
- * The keys of an option that a contract states and the planner receives, each with a test for the
- * value MongoDB fills in when the contract leaves the key out. MongoDB reports more keys than these,
- * and newer versions add to them; none of those is a change the user made. What it fills in for
- * four fields of a collation depends on the locale:
+ * The keys of an option that a contract states and the planner receives, each with a test for a
+ * value that means the same as leaving the key out. MongoDB reports more keys than these, and newer
+ * versions add to them; none of those is a change the user made. MongoDB's default for four fields
+ * of a collation depends on the locale, so a value the database reports for them may be that
+ * default, and one a contract states may not:
  * https://www.mongodb.com/docs/manual/reference/collation-locales-defaults/
  */
 const COMPARED_KEYS = {
@@ -151,54 +162,85 @@ const COMPARED_KEYS = {
     caseLevel: is(false),
     numericOrdering: is(false),
     maxVariable: is('punct'),
-    caseFirst: always,
-    alternate: always,
-    backwards: always,
-    normalization: always,
+    caseFirst: byLocale,
+    alternate: byLocale,
+    backwards: byLocale,
+    normalization: byLocale,
   },
 } as const;
 
 type ComparedOption = keyof typeof COMPARED_KEYS;
 
-/** An option's value as MongoDB reports it: the collation `simple` is reported as none. */
-function reportedOption(
-  option: ComparedOption,
-  options: MongoSchemaCollectionOptions | undefined,
-): unknown {
-  return option === 'collation' && isSimpleCollation(options?.collation)
-    ? undefined
-    : options?.[option];
+const COMPARED_OPTIONS: readonly ComparedOption[] = ['timeseries', 'collation', 'clusteredIndex'];
+
+/** `options` as MongoDB reports them for a collection created with them. */
+function reportedOptions(options: MongoSchemaCollectionOptions | undefined) {
+  const capped = options?.capped;
+  const collation = options?.collation;
+  const images = options?.changeStreamPreAndPostImages;
+  return {
+    capped: capped && {
+      size: reportedCappedSize(capped.size),
+      ...(capped.max === undefined ? {} : { max: reportedCappedMax(capped.max) }),
+    },
+    timeseries: options?.timeseries,
+    collation: isSimpleCollation(collation) ? undefined : collation,
+    clusteredIndex: options?.clusteredIndex,
+    changeStreamPreAndPostImages: isDisabledChangeStream(images) ? undefined : images,
+  };
 }
 
-/** The compared keys of an option's value, without those the server filled in and the destination leaves out. */
-function comparableOption(option: ComparedOption, value: unknown, dest: unknown): unknown {
+/** The compared keys of an option's value, without those that `other` leaves out and that mean the same left out. */
+function comparableOption(
+  option: ComparedOption,
+  value: unknown,
+  other: unknown,
+  fromDatabase: boolean,
+): unknown {
   if (!isPlainObject(value)) return value;
-  const filledIn: Readonly<Record<string, (value: unknown) => boolean>> = COMPARED_KEYS[option];
+  const keys: Readonly<Record<string, FilledIn>> = COMPARED_KEYS[option];
   return Object.fromEntries(
     Object.entries(value).filter(
       ([key, given]) =>
-        Object.hasOwn(filledIn, key) &&
-        ((isPlainObject(dest) && Object.hasOwn(dest, key)) || !filledIn[key]?.(given)),
+        Object.hasOwn(keys, key) &&
+        ((isPlainObject(other) && Object.hasOwn(other, key)) || !keys[key]?.(given, fromDatabase)),
     ),
   );
 }
 
-function hasImmutableOptionChange(
-  origin: MongoSchemaCollectionOptions | undefined,
-  dest: MongoSchemaCollectionOptions | undefined,
-): string | undefined {
-  const changed = (option: ComparedOption) => {
-    const wanted = reportedOption(option, dest);
-    return (
-      canonicalize(comparableOption(option, reportedOption(option, origin), wanted)) !==
-      canonicalize(comparableOption(option, wanted, wanted))
-    );
-  };
-  if (canonicalize(origin?.capped) !== canonicalize(dest?.capped)) return 'capped';
-  if (changed('timeseries')) return 'timeseries';
-  if (changed('collation')) return 'collation';
-  if (changed('clusteredIndex')) return 'clusteredIndex';
-  return undefined;
+interface ImmutableOptionChange {
+  readonly option: 'capped' | ComparedOption;
+  readonly from: unknown;
+  readonly to: unknown;
+}
+
+function immutableOptionChange(
+  originOptions: MongoSchemaCollectionOptions | undefined,
+  destOptions: MongoSchemaCollectionOptions | undefined,
+  fromDatabase: boolean,
+): ImmutableOptionChange | undefined {
+  const origin = reportedOptions(originOptions);
+  const dest = reportedOptions(destOptions);
+  const changes: readonly ImmutableOptionChange[] = [
+    { option: 'capped', from: origin.capped, to: dest.capped },
+    ...COMPARED_OPTIONS.map((option) => ({
+      option,
+      from: comparableOption(option, origin[option], dest[option], fromDatabase),
+      to: fromDatabase
+        ? comparableOption(option, dest[option], dest[option], false)
+        : comparableOption(option, dest[option], origin[option], false),
+    })),
+  ];
+  return changes.find(({ from, to }) => canonicalize(from) !== canonicalize(to));
+}
+
+function changedValuesText({ from, to }: ImmutableOptionChange): string {
+  const shown = (value: unknown) => (value === undefined ? 'unset' : JSON.stringify(value));
+  if (!isPlainObject(from) || !isPlainObject(to)) return `from ${shown(from)} to ${shown(to)}`;
+  return [...new Set([...Object.keys(from), ...Object.keys(to)])]
+    .filter((key) => canonicalize(from[key]) !== canonicalize(to[key]))
+    .map((key) => `${key} from ${shown(from[key])} to ${shown(to[key])}`)
+    .join(', ');
 }
 
 export interface CollectionDiff {
@@ -230,6 +272,7 @@ function planCollectionDiff(
   originColl: MongoSchemaCollection | undefined,
   destColl: MongoSchemaCollection | undefined,
   writtenDestColl: MongoSchemaCollection | undefined,
+  fromDatabase: boolean,
 ): CollectionDiff {
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -262,12 +305,16 @@ function planCollectionDiff(
   } else if (!destColl) {
     collDrops.push(new DropCollectionCall(collName));
   } else {
-    const immutableChange = hasImmutableOptionChange(originColl.options, destColl.options);
+    const immutableChange = immutableOptionChange(
+      originColl.options,
+      destColl.options,
+      fromDatabase,
+    );
     if (immutableChange) {
       conflicts.push({
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
-        why: `MongoDB does not support modifying the '${immutableChange}' option after collection creation`,
+        summary: `Cannot change immutable collection option '${immutableChange.option}' on ${collName}`,
+        why: `Prisma does not plan a change to the '${immutableChange.option}' option of a collection that exists: ${changedValuesText(immutableChange)}. Give the option its old value in the contract again, or create a new collection and copy the documents into it.`,
       });
     }
 
@@ -367,8 +414,8 @@ function planMutableOptionsDiffCall(
   origin: MongoSchemaCollectionOptions | undefined,
   dest: MongoSchemaCollectionOptions | undefined,
 ): OpFactoryCall | undefined {
-  const originCSPPI = origin?.changeStreamPreAndPostImages;
-  const destCSPPI = dest?.changeStreamPreAndPostImages;
+  const originCSPPI = reportedOptions(origin).changeStreamPreAndPostImages;
+  const destCSPPI = reportedOptions(dest).changeStreamPreAndPostImages;
   if (deepEqual(originCSPPI, destCSPPI)) return undefined;
 
   const desiredCSPPI = destCSPPI ?? { enabled: false };
@@ -458,6 +505,7 @@ export function collectionPlanOf(
     origin,
     schemas.destination.collection(collection),
     schemas.writtenDestination.collection(collection),
+    schemas.origin.fromDatabase,
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);
   return plansChangesTo(control.policy, origin !== undefined)

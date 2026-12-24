@@ -461,22 +461,15 @@ jobs:
           echo "MongoDB server $(node scripts/download-mongod-binary.mjs --print-version)"
           pnpm --filter integration-tests list mongodb --depth 0
       - name: Run package tests
-        run: pnpm --no-bail --filter @internal/adapter-mongo --filter @internal/driver-mongo --filter @internal/mongo --filter @internal/mongo-orm test
-      # An argument selects every test file whose path contains it.
+        run: pnpm test:mongodb packages
       - name: Run integration tests and command-line journeys
         if: ${{ !cancelled() }}
         env:
           PRISMA_SKIP_PRETEST_BUILD: '1'
-        run: >-
-          pnpm --filter integration-tests test
-          test/mongo mongo.e2e cli.mongo cli-journeys/mongo prisma6-source.e2e
-          enum-members.mongo enum-round-trip.mongo psl-list-mongo default-selection.mongo
-          functional/composites- functional/enums functional/legacy-aggregate-raw functional/legacy-malformed-id
-          functional/issues-13089 queries/data_types/enum_type value-objects.
-          mongo-without-temporal ledger-operation-count stored-by-release
+        run: pnpm test:mongodb integration
       - name: Run example tests
         if: ${{ !cancelled() }}
-        run: pnpm --no-bail --filter mongo-demo --filter retail-store --filter mongo-blog-leaderboard --filter bundle-size test
+        run: pnpm test:mongodb examples
       - name: Check working tree is clean
         run: pnpm check:clean-tree
 
