@@ -26,7 +26,8 @@ describe('dbInitPlanningFailedError', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Apply the change with db update',
+          label:
+            "Apply the change with db update. It drops what this contract does not have, which may be another branch's work",
           command: '{bin} db update',
         },
       ],
@@ -39,10 +40,11 @@ describe('dbInitPlanningFailedError', () => {
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
     expect({ fix: error.fix, command: error.nextActions?.[0] }).toEqual({
-      fix: '`db init` applies only additive changes. Run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.',
+      fix: "`db init` applies only additive changes. Run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`. It drops what this contract does not have, which may be another branch's work.",
       command: {
         kind: 'run-command',
-        label: 'Apply the change with db update',
+        label:
+          "Apply the change with db update. It drops what this contract does not have, which may be another branch's work",
         command: '{bin} db update --db <url>',
       },
     });

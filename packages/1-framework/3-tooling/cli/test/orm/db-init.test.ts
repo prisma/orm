@@ -562,7 +562,11 @@ describe('db init', () => {
     expect(run.envelope).toMatchObject({
       error: {
         nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
+          {
+            label:
+              "Apply the change with db update. It drops what this contract does not have, which may be another branch's work",
+            command: 'prisma-test db update',
+          },
         ],
       },
     });

@@ -28,7 +28,7 @@ import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
 function dbInitAdditiveOnlyFix(dbUpdate: string): string {
-  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`. It drops what this contract does not have, which may be another branch's work.`;
 }
 
 const DB_INIT_NEEDS_MIGRATION =
@@ -77,7 +77,7 @@ function adviceForRefusedClasses(
     nextAction: runCommandAction(
       refused.has('destructive')
         ? "Apply the change with db update, which asks what each operation that would lose data means. It drops what this contract does not have, which may be another branch's work"
-        : 'Apply the change with db update',
+        : "Apply the change with db update. It drops what this contract does not have, which may be another branch's work",
       dbUpdate,
     ),
   };
