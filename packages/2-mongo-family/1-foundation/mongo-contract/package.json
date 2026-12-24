@@ -48,6 +48,7 @@
     ".": "./dist/index.mjs",
     "./data-type": "./dist/data-type.mjs",
     "./entity-kinds": "./dist/entity-kinds.mjs",
+    "./index-filter": "./dist/index-filter.mjs",
     "./normal-form": "./dist/normal-form.mjs",
     "./test": "./dist/test.mjs",
     "./package.json": "./package.json"

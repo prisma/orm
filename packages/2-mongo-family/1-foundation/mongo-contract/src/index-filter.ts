@@ -1,11 +1,13 @@
 import {
   checkExtendedJson,
   type ExtendedJsonRefusal,
+  toExtendedJson,
+} from '@internal/mongo-value/extended-json';
+import {
   exampleExtendedJson,
   rightExtendedJson,
-  toExtendedJson,
   typescriptText,
-} from '@internal/mongo-value/extended-json';
+} from '@internal/mongo-value/stored-values';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { MongoContract } from './contract-types';

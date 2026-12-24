@@ -1,5 +1,7 @@
 import { bsonClassTag, documentEntries } from '@internal/mongo-value';
-import { extendedJsonKeyOf, toExtendedJson } from '@internal/mongo-value/extended-json';
+import { toExtendedJson } from '@internal/mongo-value/extended-json';
+import type { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import { extendedJsonKeyOf } from '@internal/mongo-value/stored-values';
 
 const LITERAL = '$literal';
 
@@ -12,8 +14,8 @@ function hasOnlyLiteralKey(document: object): boolean {
   return Object.keys(document).join() === LITERAL;
 }
 
-/** The object that `{ $literal: … }` stands for in a schema IR's filter, or `undefined` for any other value. */
-export function literalObjectIn(value: object): object | undefined {
+/** The object that `{ $literal: … }` stands for, or `undefined` for any other value. */
+function literalObjectIn(value: object): object | undefined {
   if (!isDocument(value) || !hasOnlyLiteralKey(value)) return undefined;
   const literal: unknown = Reflect.get(value, LITERAL);
   return typeof literal === 'object' && literal !== null ? literal : undefined;
@@ -46,4 +48,25 @@ export function schemaIndexFilter(
       schemaValue(value, options.objects === 'literal'),
     ]),
   );
+}
+
+/**
+ * The filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. `read` builds the value of one Extended JSON object: the caller passes `fromExtendedJson`, so that this package loads no BSON library.
+ */
+export function indexFilterValues(
+  filter: Readonly<Record<string, unknown>>,
+  read: typeof fromExtendedJson,
+): Record<string, unknown> {
+  const membersOf = (document: object) =>
+    Object.fromEntries(Object.entries(document).map(([key, value]) => [key, valueIn(value)]));
+  const valueIn = (stored: unknown): unknown => {
+    if (Array.isArray(stored)) return stored.map(valueIn);
+    if (typeof stored !== 'object' || stored === null || !isDocument(stored)) return stored;
+    const literal = literalObjectIn(stored);
+    if (literal !== undefined) return membersOf(literal);
+    if (extendedJsonKeyOf(stored) === undefined) return membersOf(stored);
+    const value = read(stored);
+    return value.ok ? value.value : stored;
+  };
+  return membersOf(filter);
 }

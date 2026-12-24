@@ -50,12 +50,11 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoValue } from '@internal/mongo-value';
-import { extendedJsonKeyOf, mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText, toExtendedJson } from '@internal/mongo-value/extended-json';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
-import { isPlainObject } from '../value-walk';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
 import {
@@ -1393,12 +1392,9 @@ export function createIndex(
 }
 
 /** Whether a filter compares with an ordinary object that looks like Extended JSON, such as `{ $oid: '…' }`. */
-export function holdsExtendedJsonObject(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(holdsExtendedJsonObject);
-  if (typeof value !== 'object' || value === null || !isPlainObject(value)) return false;
-  return (
-    extendedJsonKeyOf(value) !== undefined || Object.values(value).some(holdsExtendedJsonObject)
-  );
+export function holdsExtendedJsonObject(filter: Document | undefined): boolean {
+  const written = toExtendedJson(filter ?? {});
+  return !written.ok && written.failure.kind === 'extendedJsonKey';
 }
 
 /**

@@ -45,6 +45,7 @@
     "./extended-json": "./dist/extended-json.mjs",
     "./extended-json-reader": "./dist/extended-json-reader.mjs",
     "./mongodb-types": "./dist/mongodb-types.mjs",
+    "./stored-values": "./dist/stored-values.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

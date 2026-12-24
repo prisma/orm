@@ -6,5 +6,6 @@ export default defineConfig({
     'extended-json-reader': 'src/exports/extended-json-reader.ts',
     index: 'src/exports/index.ts',
     'mongodb-types': 'src/exports/mongodb-types.ts',
+    'stored-values': 'src/exports/stored-values.ts',
   },
 });

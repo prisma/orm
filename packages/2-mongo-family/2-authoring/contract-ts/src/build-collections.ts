@@ -11,8 +11,8 @@ import {
   type MongoIndexFilter,
   type MongoIndexInput,
   type PolymorphicIndexScope,
-  storedIndexFilter,
 } from '@internal/mongo-contract';
+import { storedIndexFilter } from '@internal/mongo-contract/index-filter';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

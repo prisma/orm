@@ -39,8 +39,10 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
+import { indexFilterValues } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/extended-json';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -50,7 +52,6 @@ import {
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import { bsonImports, bsonTsSource } from './bson-ts-source';
-import { indexFilterValues } from './index-filter-values';
 import {
   type CastFieldOptions,
   castField,
@@ -114,7 +115,7 @@ function withFilterValues(options: IndexCallOptions): IndexCallOptions {
   const { partialFilterExpression: filter } = options;
   return filter === undefined
     ? options
-    : { ...options, partialFilterExpression: indexFilterValues(filter) };
+    : { ...options, partialFilterExpression: indexFilterValues(filter, fromExtendedJson) };
 }
 
 export class CreateIndexCall extends OpFactoryCallNode {

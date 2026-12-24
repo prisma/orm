@@ -1,5 +1,5 @@
-import { storedScalarKey } from '@internal/mongo-value/extended-json';
-import { canonicalize } from './canonicalize';
+import { storedScalarKey } from '@internal/mongo-value/stored-values';
+import { canonicalizeWith } from './canonicalize';
 import type { MongoIndexKey } from './contract-types';
 import type { MongoIndexInput } from './ir/mongo-index';
 
@@ -46,8 +46,8 @@ export function indexLookupKey(index: MongoIndexLookupInput): string {
       return value === undefined || value === null || value === false ? [] : [[option, value]];
     }),
   );
-  return canonicalize(
-    { keys: index.keys.map((k) => [k.field, k.direction]), options },
-    storedScalarKey,
-  );
+  return canonicalizeWith(storedScalarKey, {
+    keys: index.keys.map((k) => [k.field, k.direction]),
+    options,
+  });
 }

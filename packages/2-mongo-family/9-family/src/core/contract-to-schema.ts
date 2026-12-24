@@ -1,11 +1,11 @@
-import {
-  filtersHoldBsonValues,
-  type MongoCollection,
-  type MongoCollectionOptions,
-  type MongoContract,
-  type MongoIndex,
-  type MongoValidator,
+import type {
+  MongoCollection,
+  MongoCollectionOptions,
+  MongoContract,
+  MongoIndex,
+  MongoValidator,
 } from '@internal/mongo-contract';
+import { filtersHoldBsonValues } from '@internal/mongo-contract/index-filter';
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,

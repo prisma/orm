@@ -1,7 +1,8 @@
 import { indexLookupKey } from '@internal/mongo-contract';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import { BSONRegExp, DBRef, Long, ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { literalObjectIn, schemaIndexFilter } from '../src/index-filter';
+import { indexFilterValues, schemaIndexFilter } from '../src/index-filter';
 
 const oid = '64b000000000000000000001';
 const fromServer = (filter: Record<string, unknown>) =>
@@ -61,12 +62,15 @@ describe('schemaIndexFilter', () => {
   });
 });
 
-describe('literalObjectIn', () => {
-  it('gives the marked object, and nothing for any other value', () => {
-    expect(
-      [{ $literal: { $oid: oid } }, { $oid: oid }, { a: 1 }, new ObjectId(oid)].map(
-        literalObjectIn,
-      ),
-    ).toEqual([{ $oid: oid }, undefined, undefined, undefined]);
+describe('indexFilterValues', () => {
+  it('gives back the filter MongoDB holds', () => {
+    const live = {
+      a: { $gte: new ObjectId(oid) },
+      b: { $in: [new Date('2020-01-01T00:00:00Z'), 'x'] },
+      c: { $gte: { $oid: oid } },
+      d: { $eq: { $literal: { e: new ObjectId(oid) } } },
+      f: { $gte: Number.NEGATIVE_INFINITY },
+    };
+    expect(indexFilterValues(fromServer(live), fromExtendedJson)).toEqual(live);
   });
 });

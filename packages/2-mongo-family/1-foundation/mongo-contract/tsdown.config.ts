@@ -5,6 +5,7 @@ export default defineConfig({
     index: 'src/exports/index.ts',
     'normal-form': 'src/exports/normal-form.ts',
     'data-type': 'src/exports/data-type.ts',
+    'index-filter': 'src/exports/index-filter.ts',
     'entity-kinds': 'src/exports/entity-kinds.ts',
     test: 'src/exports/test.ts',
   },
