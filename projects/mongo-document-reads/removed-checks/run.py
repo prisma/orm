@@ -61,7 +61,7 @@ CASES=[
  (SC,'script: findings of the batch that stopped',None,rep('      } finally {\n        options.onProgress?.(result());','        options.onProgress?.(result());\n      } finally {')),
  (CT,'every namespace of the collection',M,rep('entriesOfCollection.every(','entriesOfCollection.some(')),
  (QA,'enum members copied to any depth',Q,rep('shape.members.map(frozenJson)','[...shape.members]')),
- (TG,'a document with a _bsontype key','src/core/bson-scalar-helpers.ts',rep('bsonClassTag(value) === tag',"Reflect.get(value, '_bsontype') === tag")),
+ (TG,'a document with a _bsontype key','src/core/bson-scalar-helpers.ts',rep('bsonClassTag(wire) === tag','bsonTypeTag(wire) === tag')),
  (RT,'details of a runtime error',D,rep('...(isRuntimeError(error) ? error.details : undefined),','')),
  (OR,'an error the caller throws into updateAll','src/collection.ts',rep('for await (const row of changed()) yield row;','yield* changed();')),
  (SC,'script: relation types',None,rep('if (here.some((type) => there.includes(type))) return [];','return [];')),

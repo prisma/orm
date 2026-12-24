@@ -20,19 +20,19 @@ import {
 } from '@internal/type-implementations/decimal';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
-import { BSON_TYPE_BY_TAG, bsonClassTag } from './bson-walk';
+import { BSON_TYPE_BY_TAG, bsonClassTag, bsonTypeTag } from './bson-walk';
 import { mongoTargetError } from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
- * Checks the BSON type tag rather than `instanceof`: the driver deserialises with its own load of `bson` (CommonJS, where this module may be loaded as ESM), so a value read from the database need not be an instance of the class imported here. A stored document with a `_bsontype` key is not one.
+ * Whether the driver read `wire` as an instance of the `bson` class `tag`. Checks the BSON type tag rather than `instanceof`: the driver deserialises with its own load of `bson` (CommonJS, where this module may be loaded as ESM), so a value read from the database need not be an instance of the class imported here. A stored document with a `_bsontype` key is not one.
  */
 function hasBsonTypeTag(
-  value: unknown,
+  wire: unknown,
   tag: 'Long' | 'Decimal128' | 'Binary' | 'ObjectId' | 'Int32' | 'Double' | 'BSONSymbol',
 ): boolean {
-  return typeof value === 'object' && value !== null && bsonClassTag(value) === tag;
+  return typeof wire === 'object' && wire !== null && bsonClassTag(wire) === tag;
 }
 
 function isLong(value: unknown): value is Long {
@@ -178,7 +178,7 @@ export function objectIdEncode(codecId: string, value: string): ObjectId {
       return refuseType(codecId, expected, value);
     }
   }
-  if (typeof value !== 'object' || value === null || !hasBsonTypeTag(value, 'ObjectId')) {
+  if (typeof value !== 'object' || value === null || bsonTypeTag(value) !== 'ObjectId') {
     return refuseType(codecId, expected, value);
   }
   const hex = hexStringOf(value);
