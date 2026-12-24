@@ -10,6 +10,7 @@ import { PostgresContractSerializer } from '../../src/core/postgres-contract-ser
 import { contractWithViewJson } from '../fixtures/contract-with-view';
 import namespacedContractJson from '../fixtures/namespaced-contract.json' with { type: 'json' };
 
+/** The refusal goes when PostgreSQL compares views with the database. Until then it holds for `execute` and for `executeOnConnection`. */
 const serializer = new PostgresContractSerializer();
 const withView: Contract<SqlStorage> = serializer.deserializeContract(contractWithViewJson());
 const withoutView: Contract<SqlStorage> = serializer.deserializeContract(namespacedContractJson);
@@ -86,4 +87,13 @@ describe('a contract with a view on PostgreSQL', () => {
       expect(sent).toEqual([]);
     },
   );
+
+  it('is refused for one space of a transaction the caller opened', async () => {
+    const { driver, sent } = recordingDriver();
+    const runner = createPostgresMigrationRunner({} as SqlControlFamilyInstance);
+    await expect(
+      runner.executeOnConnection(signatureOnlyRun('ext', withView, driver)),
+    ).rejects.toEqual(refusal);
+    expect(sent).toEqual([]);
+  });
 });

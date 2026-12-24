@@ -2574,7 +2574,7 @@ function belongsTo<
   Token extends AnyNamedModelToken,
   const FromField extends string | readonly string[],
   const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
-  const Optional extends boolean | undefined = undefined,
+  const Optional extends boolean = false,
 >(
   toModel: Token | LazyNamedModelToken<Token>,
   options: { readonly from: FromField; readonly to: ToField; readonly optional?: Optional },
@@ -2589,16 +2589,41 @@ function belongsTo<
   >
 >;
 function belongsTo<
+  Token extends AnyNamedModelToken,
+  const FromField extends string | readonly string[],
+  const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
+>(
+  toModel: Token | LazyNamedModelToken<Token>,
+  options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
+): RelationBuilder<
+  BelongsToRelation<
+    RelationModelName<Token>,
+    FromField,
+    ToField,
+    undefined,
+    RelationSpaceId<Token>,
+    boolean
+  >
+>;
+function belongsTo<
   ToModel extends string,
   const FromField extends string | readonly string[],
   const ToField extends string | readonly string[],
-  const Optional extends boolean | undefined = undefined,
+  const Optional extends boolean = false,
 >(
   toModel: ToModel,
   options: { readonly from: FromField; readonly to: ToField; readonly optional?: Optional },
 ): RelationBuilder<
   BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>', NoInfer<Optional>>
 >;
+function belongsTo<
+  ToModel extends string,
+  const FromField extends string | readonly string[],
+  const ToField extends string | readonly string[],
+>(
+  toModel: ToModel,
+  options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
+): RelationBuilder<BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>', boolean>>;
 function belongsTo(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
   options: {

@@ -14,7 +14,7 @@ type ColumnTypeParams<Column> = Column extends { readonly typeParams: infer Type
 type SourcesOf<Namespace> =
   Lookup<Namespace, 'entries'> extends infer Entries
     ? Entries extends { readonly view: infer Views }
-      ? Lookup<Entries, 'table'> & Views
+      ? (Entries extends { readonly table: infer Tables } ? Tables : unknown) & Views
       : Lookup<Entries, 'table'>
     : never;
 
