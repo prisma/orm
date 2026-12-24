@@ -65,6 +65,22 @@ function contractWithTextDefault() {
   );
 }
 
+function contractWithFourByteDefault() {
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => ({
+      models: {
+        Foo: model('Foo', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            x: field.column(type.String({ length: 1 })).default('🌱'),
+          },
+        }),
+      },
+    }),
+  );
+}
+
 function contractWithIndexNamedLikeItsForeignKey() {
   return defineContract(
     { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
@@ -316,6 +332,24 @@ describe('introspecting a MySQL database made by hand', {
           uniqueIndexName,
           issues: mysql.diffSchema({ contract, schema: actual, frameworkComponents }).issues,
         }).toEqual({ uniqueIndexName: expect.stringMatching(/^Account_handle_/), issues: [] });
+      }),
+    );
+  });
+
+  it('reads a 4-byte UTF-8 character in a varchar default that information_schema reports as ?', async () => {
+    const contract = contractWithFourByteDefault();
+    const fooDdl = `CREATE TABLE \`Foo\` (
+      \`id\` int NOT NULL,
+      \`x\` varchar(1) NOT NULL DEFAULT '🌱',
+      PRIMARY KEY (\`id\`)
+    )`;
+    await withMysqlDatabase(({ url }) =>
+      withExampleTables(url, [fooDdl], async (driver) => {
+        const actual = await introspect(driver, contract);
+        expect({
+          resolvedDefault: actual.tables['Foo']?.columns['x']?.resolvedDefault,
+          issues: mysql.diffSchema({ contract, schema: actual, frameworkComponents }).issues,
+        }).toEqual({ resolvedDefault: { kind: 'literal', value: '🌱' }, issues: [] });
       }),
     );
   });
