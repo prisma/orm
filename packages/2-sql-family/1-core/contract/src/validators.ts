@@ -447,6 +447,7 @@ function validateViewNames(storage: SqlStorage, errors: string[]): void {
   }
 }
 
+/** The order of a key's columns means nothing on a view, so two keys on the same columns are one statement written twice, which is refused as for a table's unique constraints. */
 function validateViewUniqueKeys(storage: SqlStorage, errors: string[]): void {
   for (const { namespaceId, viewName, view } of eachStorageView(storage)) {
     const seen = new Set<string>();
@@ -456,7 +457,7 @@ function validateViewUniqueKeys(storage: SqlStorage, errors: string[]): void {
       if (duplicateColumn !== undefined) {
         errors.push(`${coordinate}: unique key contains duplicate column "${duplicateColumn}"`);
       }
-      const signature = JSON.stringify(columns);
+      const signature = JSON.stringify(columns.toSorted());
       if (seen.has(signature)) {
         errors.push(`${coordinate}: duplicate unique key on columns [${columns.join(', ')}]`);
       }

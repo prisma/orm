@@ -127,15 +127,21 @@ describe('the normal form of a view', () => {
     expect(hashOf({ view: { v: stored } })).toBe(hashOf({ view: { v: normal } }));
   });
 
-  it('orders unique keys by content and keeps the columns of each in the order given', () => {
+  it('orders the columns of each unique key, and then the keys by content', () => {
     const stored = {
       ...view,
       uniqueKeys: [{ columns: ['total', 'stockId'] }, { columns: ['stockId'] }],
     };
     expect(normalView(stored)).toEqual({
       ...view,
-      uniqueKeys: [{ columns: ['stockId'] }, { columns: ['total', 'stockId'] }],
+      uniqueKeys: [{ columns: ['stockId'] }, { columns: ['stockId', 'total'] }],
     });
+  });
+
+  it('gives one hash whatever the order of the columns in a unique key', () => {
+    const keyOn = (columns: readonly string[]) =>
+      hashOf({ view: { v: { ...view, uniqueKeys: [{ columns }] } } });
+    expect(keyOn(['total', 'stockId'])).toBe(keyOn(['stockId', 'total']));
   });
 
   it('keeps the control policy and stated type parameters', () => {

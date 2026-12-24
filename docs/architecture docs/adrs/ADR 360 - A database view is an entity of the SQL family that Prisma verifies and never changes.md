@@ -61,7 +61,7 @@ A database supports views once its target can verify them. Until then the target
 
 1. **A model is marked as read from a view: `@@view` in a Prisma schema, and `view` where `table` stands in TypeScript (`.sql({ view: 'customer_totals' })`).** A model is what the application sees, and `@@map` and `@@control` already say how it is stored.
 2. **The SQL family owns the entity kind `view`.** It is built in beside `table`, not contributed by a target or an extension.
-3. **A view states nothing Prisma would create, enforce or write.** What it may state is one list, and a property not on the list is refused until someone adds it. Its columns hold a type, nullability and a value set. A primary key, an index, a check, a foreign key, a default and a row policy are refused, and so is a discriminator or a base model. A foreign key can't reference a view, and a view can't be the junction of a many-to-many relation. A table and a view of one namespace can't share a name.
+3. **A view states nothing Prisma would create, enforce or write.** What it may state is one list, and a property not on the list is refused until someone adds it. It states its columns, each with a type, nullability and a value set; its unique keys; its relations; and its control policy. A field may be an enum, a native enum, a list, a value object or of a type Prisma doesn't know. Each means what it means on a table, but gets no check constraint. A value object is allowed because a view can return a JSON column as a table can. A primary key, an index, a check, a foreign key, a default and a row policy are refused, and so is a discriminator or a base model. A foreign key can't reference a view, and a view can't be the junction of a many-to-many relation. A table and a view of one namespace can't share a name.
 4. **A view's nullability, unique keys and relations are the author's word.** No database records them for a view, so `db verify` doesn't compare them. The unique keys are stored as `uniqueKeys`, not as `uniques`, which on a table are constraints the database has.
 5. **`control` is always stored, as `external` or `observed`.** It is `external` unless the author writes `observed`. The contract's default policy doesn't apply, not even when it is `observed`.
 6. **A type parameter the author didn't state is left out, never filled in with a default.** An enum column's members are not a default: a MySQL enum column lists them on a view as on a table.
@@ -91,7 +91,7 @@ The storage hash covers a view's entry in this form, which can't change within a
 
 - `control` is kept, also when it is `external`.
 - An empty `uniqueKeys` is left out, and so is an empty `view` slot of a namespace.
-- `uniqueKeys` are ordered by their content. The columns within one key stay in the order the author wrote, as in a table's unique constraint. Two keys on the same columns in another order are therefore two keys, and swapping the columns of a key changes the hash.
+- `uniqueKeys` are ordered by their content. The columns within a key are ordered too. On a table their order means something, because the database builds an index in that order. On a view the key only says that rows are unique, so swapping its columns changes nothing in the database, and must not change the hash or ask for a migration. Two keys on the same columns, in whatever order, are one statement written twice, and the second is refused, as a repeated unique constraint is on a table.
 - In a column, `many: false` and an empty `typeParams` are left out, as on a table.
 
 ## Consequences

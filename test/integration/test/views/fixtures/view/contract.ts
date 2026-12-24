@@ -24,6 +24,9 @@ export const contract = buildSqlContractFromDefinition(
     requiredCapabilities: [...postgres18, ...postgresDriver],
     createNamespace: postgresCreateNamespace,
     enums: { Region },
+    valueObjects: [
+      { name: 'Address', fields: [{ fieldName: 'city', descriptor: text, nullable: false }] },
+    ],
     models: [
       {
         modelName: 'Customer',
@@ -91,6 +94,13 @@ export const contract = buildSqlContractFromDefinition(
             fieldName: 'lastState',
             columnName: 'last_state',
             descriptor: pg.enum(OrderState),
+            nullable: true,
+          },
+          {
+            fieldName: 'address',
+            columnName: 'address',
+            valueObjectName: 'Address',
+            descriptor: { codecId: 'pg/jsonb@1' },
             nullable: true,
           },
           {
