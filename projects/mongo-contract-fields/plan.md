@@ -16,18 +16,18 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
 | A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
+| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
 | B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A2 | In review, #31647 |
-| B2 | Prisma's own collections move to the new format | TML-2961 | B1 | Not started |
+| B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
 | B3 | The validator in its final form | TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
 | B5 | `@ignore` fields are recorded | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: A1, A2, B1, B2, A3, A4, B3, A5, B4, B5, A6, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it.
+One implementer works at a time, because the machine is shared. Order: A1, A2, B1, A3, A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -139,3 +139,5 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: the order of a plan changed once more: a unique index that only gains a filter is replaced before the rewrites, because a run showed that the old one can refuse a fill.
 - 2026-12-24: A5 covers a change between `Bytes` and `Uuid`, where the server cannot rewrite the values, and a changed `_id` type.
 - 2026-12-24: the key in `contract.json` is `documentShapes`, not `documents`, after the system design review of A2.
+- 2026-12-24: B2 moved behind B3 and B5. The CI of B1 did not need it, and B3 can change the validators of Prisma's own collections again.
+- 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 must not be released without B5.
