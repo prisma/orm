@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import mongoAdapter from '@internal/adapter-mongo/control';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import {
   type MigrationOperationPolicy,
@@ -16,6 +17,8 @@ import {
   mongoSourceContext,
   serializeMongoContract,
 } from './support';
+
+const CODECS = [mongoTargetDescriptor, mongoAdapter] as const;
 
 const EVERY_CLASS: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
@@ -91,7 +94,12 @@ function shapesOf(contract: MongoContract) {
 
 const hashOf = ({ storage }: MongoContract) => storage.storageHash;
 
-async function plan(fromContract: MongoContract, contract: MongoContract) {
+/** Type changes are found only with `CODECS`. */
+async function plan(
+  fromContract: MongoContract,
+  contract: MongoContract,
+  frameworkComponents: typeof CODECS | readonly [] = [],
+) {
   const result = new MongoMigrationPlanner().plan({
     spaceId: 'app',
     contract,
@@ -100,7 +108,7 @@ async function plan(fromContract: MongoContract, contract: MongoContract) {
     fromContract,
     origin: planOriginOf(fromContract),
     statements: [],
-    frameworkComponents: [],
+    frameworkComponents,
     snapshotsImportPath: '../../snapshots',
   });
   return result.kind === 'success'
@@ -274,11 +282,14 @@ describe('a plan after @ignore was added', () => {
           NOTHING,
         );
       });
+    });
 
-      it.each([
-        ['renames the field', 'views Int @map("v")'],
-        ['changes its type', 'views String'],
-      ])('is refused when a third model %s', async (_case, views) => {
+    it.each([
+      ['renames the field', 'views Int @map("v")'],
+      ['changes its type', 'views String'],
+    ])(
+      'is refused when a third model of a collection with two alike models %s',
+      async (_case, views) => {
         const models = (field: string): Models => ({
           Post: ['title String', 'views Int @ignore'],
           Note: ['title String'],
@@ -288,10 +299,11 @@ describe('a plan after @ignore was added', () => {
           await plan(
             asOrigin(await contractOf(models('views Int'))),
             await contractOf(models(views)),
+            CODECS,
           ),
         ).toEqual({ refused: [expect.stringContaining('"Post"')] });
-      });
-    });
+      },
+    );
 
     it('is refused when one model loses a field that another ignores in the same collection', async () => {
       const origin = asOrigin(

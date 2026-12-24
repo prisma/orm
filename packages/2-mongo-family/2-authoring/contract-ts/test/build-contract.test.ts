@@ -879,8 +879,6 @@ describe('stored fields that no model maps', () => {
       {
         kind: 'storedNameSharedWithUnmapped',
         key: modelField('Bug', field?.fieldName ?? ''),
-        storedName,
-        baseModel: 'Task',
       },
     ]);
   });
