@@ -100,7 +100,7 @@ Coming from Prisma 7, with each optional filter in `.with(...)` as described abo
 
 | Prisma 7 | Prisma 8 (MongoDB) |
 | --- | --- |
-| `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()` |
+| `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()`; if other documents refer to these, see [*What replaces `onDelete`*](#what-replaces-ondelete) |
 | `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every document](#workflow--orm-writes)) |
 | `where: { authorId: null }` | `.where({ authorId: null })` |
 | `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
@@ -223,29 +223,27 @@ await db.transaction(async (tx) => {
 });
 ```
 
-**Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6's `update` and `delete` threw. Without the check, the example takes stock from one product and gives it to none.
+**Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6 threw. Without the check, the example takes stock from one product and gives it to none.
 
-**One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents and all its field operations. Writes to several documents (`createAll`, `updateAll`, `deleteAll` and their `AndCount` forms) are atomic for each document only: use a transaction when all must be stored or none.
+**One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents. Writes to several documents (`createAll`, `updateAll`, `deleteAll` and their `AndCount` forms) are atomic for each document only.
 
-**The server must be a replica set or a sharded cluster.** Atlas clusters are. A standalone server refuses the first statement with `DRIVER.TRANSACTION_UNSUPPORTED`; a replica set of one member is enough for development, and the [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has the steps.
+**The server must be a replica set or a sharded cluster,** as Atlas clusters are. A standalone server refuses the first statement with `DRIVER.TRANSACTION_UNSUPPORTED`. A replica set of one member is enough for development; the [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has the steps.
 
 **Mistakes to avoid,** the likeliest first:
 
-1. **`db` instead of `tx` in the callback, or in a function it calls.** Nothing refuses it. The write is not part of the transaction and stays when the transaction is rolled back. If it is to a document the transaction changed, it waits until the server ends the transaction, after 60 seconds by default; the transaction is then lost and the stray write is stored, once more on each attempt of a retry loop. When a transaction hangs or a change is stored several times, look for the `db` call before you add retries.
-2. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Do them after `db.transaction(...)` has resolved. If one then fails, the transaction stays stored, so record work that must not be lost as a document in the transaction.
-3. **Catching a failed statement and going on.** Any statement that MongoDB refuses ends the transaction. If the callback returns anyway, the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` and nothing is stored. Let the error through. Where a duplicate is expected, use `upsert`, or read first.
-4. **Calling `db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. `tx` has no `transaction`. A function that takes part in its caller's transaction takes `tx`, and the outermost caller opens the transaction:
+1. **`db` instead of `tx` in the callback, or in a function it calls.** Nothing refuses it. The write is not part of the transaction and stays after a rollback. On a document the transaction changed, it waits until the server ends the transaction, after 60 seconds by default; the transaction is then lost and the stray write is stored, once more on each attempt of a retry loop. When a transaction hangs or a change is stored several times, look for the `db` call before you add retries.
+2. **A call on `tx` without `await`.** The transaction can commit without it, and the other writes are stored. `createAll`, `updateAll`, `deleteAll` and `all` send nothing until they are awaited, and give no error. Other calls reject with `RUNTIME.TRANSACTION_CLOSED` when they come too late.
+3. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Do them after `db.transaction(...)` has resolved. If one then fails, the transaction stays stored, so record work that must not be lost as a document in the transaction.
+4. **Catching a failed statement and going on.** Any statement that MongoDB refuses ends the transaction. If the callback returns anyway, the call rejects and nothing is stored. Where a duplicate is expected, use `upsert`, or read first.
+5. **`db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. A function that takes part in its caller's transaction takes `tx`:
 
    ```typescript
    import type { MongoTransactionContext } from '@prisma/orm-mongo/runtime';
 
-   type Tx = MongoTransactionContext<Contract>;
-   async function createUser(tx: Tx, input: NewUser) { /* writes through tx */ }
+   async function createUser(tx: MongoTransactionContext<Contract>, input: NewUser) { /* writes through tx */ }
 
    await db.transaction((tx) => createUser(tx, input));
    ```
-
-5. **Not awaiting a call on `tx`.** After the callback has returned, `tx` refuses work with `RUNTIME.TRANSACTION_CLOSED`. Read results inside the callback.
 
 **Running a transaction again.** When two transactions change the same document, MongoDB refuses one of them with `WriteConflict` (code 112), which Prisma 6 reported as `P2034`. Prisma runs the callback once and leaves a second run to you. Use this loop as it is. It repeats only when MongoDB says that a second run can help, so not after a duplicate key, and not when the first run may have been stored:
 
@@ -281,13 +279,13 @@ When the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, `error.cause.cod
 | --- | --- |
 | `prisma.$transaction(async (tx) => …)` | `db.transaction(async (tx) => …)` |
 | `tx.x.update(…)` or `tx.x.delete(…)`, which throws `P2025` when nothing matches | `updateFirst(…)` or `deleteFirst()`, and throw if it returns `null` |
-| `prisma.x.delete(…)` of a document that others refer to, also when their relation names no `onDelete` | The steps in [*What replaces `onDelete`*](#what-replaces-ondelete) |
+| `prisma.x.delete(…)` or `deleteMany(…)` of documents that others refer to, also when their relation names no `onDelete` | The steps in [*What replaces `onDelete`*](#what-replaces-ondelete) |
 | `prisma.$transaction([a, b])` | The callback form, with each call awaited on `tx` |
 | `timeout`, `maxWait` | None. Prisma 6 stopped a callback after 5 seconds by default; now only the server's limit applies, 60 seconds by default |
 | `isolationLevel` | None, and Prisma 6 had none on MongoDB either |
 | `Prisma.TransactionClient` | `MongoTransactionContext<Contract>` |
 | `P2034` | `WriteConflict` (112), and the loop above |
-| `prisma.$transaction` inside a callback | The same as `db.transaction` inside a callback: mistake 4 |
+| `prisma.$transaction` inside a callback | The same as `db.transaction` inside a callback: mistake 5 |
 
 ### What replaces `onDelete`
 
@@ -306,23 +304,33 @@ await withRetries(() =>
 );
 ```
 
-If other models refer to the posts, repeat the steps for them: delete the posts with `deleteAll()`, which returns them, then handle the documents that refer to their ids. A post then needs a counter too.
+For `deleteMany`, and when other models refer to the posts, go on level by level with the ids that `deleteAll()` returns. Finding none is not an error:
 
-Prisma 8 carries out no `onUpdate` either, where Prisma 6 cascaded by default. When code changes a field that other documents refer to, update those documents in the same transaction. A relation that refers to `_id` needs nothing, because MongoDB does not let you change `_id`.
+```typescript
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
 
-This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. The migration that adds it sets it to 0 in existing users. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
+const users = await tx.orm.User.where({ status: 'closed' }).deleteAll();
+const posts = await tx.orm.Post.where(MongoFieldFilter.in('authorId', users.map((user) => user.id))).deleteAll();
+await tx.orm.Comment.where(MongoFieldFilter.in('postId', posts.map((post) => post.id))).deleteAndCount();
+```
+
+This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So give the user a field for that, `postsVersion Int`, and increment it wherever the code gives a user a post, whether it creates the post or moves it from another user:
 
 ```typescript
 await withRetries(() =>
   db.transaction(async (tx) => {
-    const author = await tx.orm.User.where({ id: authorId }).updateFirst((u) => [u.postCount.inc(1)]);
+    const author = await tx.orm.User.where({ id: authorId }).updateFirst((u) => [u.postsVersion.inc(1)]);
     if (author === null) throw new Error('No such user');
     await tx.orm.Post.create({ title, authorId });
   }),
 );
 ```
 
-One of the two then gets a write conflict, runs again and sees what the other stored (tried on a replica set, not on a sharded cluster). Setting a field to the value it already has does not conflict.
+One of the two then gets a write conflict, runs again and sees what the other stored (tried on a replica set, not on a sharded cluster). A post needs such a field too when comments refer to it. The cost: posts added to one user at the same time now conflict as well, and when the loop runs out of attempts, the call rejects with `WriteConflict`.
+
+MongoDB contracts have no `@default`, so pass `postsVersion: 0` when you create a user. The migration that adds the field sets it to 0 in existing users.
+
+Prisma 8 carries out no `onUpdate` either, where Prisma 6 cascaded by default. When code changes a field that other documents refer to, update those documents in the same transaction. A relation that refers to `_id` needs nothing, because MongoDB does not let you change `_id`.
 
 ## Workflow — Aggregates
 
@@ -475,6 +483,6 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 - [ ] Ran query-builder plans with `db.query(plan)`; used `db.execute(plan)` only for the count of an update or delete.
 - [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`, or against `tx` in a transaction.
 - [ ] For aggregations, used `db.mql.from(...).group(...)` rather than a non-existent ORM `.aggregate(...)`.
-- [ ] In a transaction: every call goes through `tx`, each document that must exist is checked for `null`, and nothing in the callback reaches outside the database.
+- [ ] In a transaction: every call goes through `tx` and is awaited, each document that must exist is checked for `null`, and nothing in the callback reaches outside the database.
 - [ ] Did NOT confabulate `db.sql` or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.
 - [ ] Did NOT use the lower-level builder for something the ORM cleanly expresses.

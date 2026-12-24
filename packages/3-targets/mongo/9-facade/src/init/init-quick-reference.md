@@ -105,7 +105,7 @@ Send every query in the callback through `tx`. One made through `db` is not part
 
 Transactions and change streams need MongoDB to run as a **replica set**, also for development. A standalone `mongod` refuses the first query of a transaction with `DRIVER.TRANSACTION_UNSUPPORTED`. For local development you have a few options:
 
-- **Docker Compose:** start `mongo` with `--replSet rs0` and run `rs.initiate()` once.
+- **Docker Compose:** start `mongo` with `--replSet rs0`, and once run `rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })` in its `mongosh`. Name the host, or your application is sent to the container's own name, which it cannot reach.
 - **`mongodb-memory-server`:** use `MongoMemoryReplSet` instead of `MongoMemoryServer` in tests.
 - **MongoDB Atlas:** every Atlas cluster is already a replica set.
 

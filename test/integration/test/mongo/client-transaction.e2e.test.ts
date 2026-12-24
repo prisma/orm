@@ -1,5 +1,6 @@
 import { defineContract, field, index, model, type } from '@internal/mongo/contract-builder';
 import mongo, { type MongoTransactionContext } from '@internal/mongo/runtime';
+import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import type { MongoMiddleware } from '@internal/mongo-runtime';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
@@ -20,11 +21,15 @@ const contract = defineContract({
     }),
     User: model('User', {
       collection: 'users',
-      fields: { id: id(), name: text(), postCount: count() },
+      fields: { id: id(), name: text(), postsVersion: count() },
     }),
     Post: model('Post', {
       collection: 'posts',
       fields: { id: id(), title: text(), authorId: field.scalar(type.ObjectId()).optional() },
+    }),
+    Comment: model('Comment', {
+      collection: 'comments',
+      fields: { id: id(), text: text(), postId: field.scalar(type.ObjectId()) },
     }),
   },
 });
@@ -89,7 +94,7 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
 
   it('shows its writes to its own reads, and to others only after the commit', async () => {
     const seen = await db.transaction(async (tx) => {
-      await tx.orm.User.create({ name: 'Ada', postCount: 0 });
+      await tx.orm.User.create({ name: 'Ada', postsVersion: 0 });
       return {
         inside: await tx.orm.User.select('name').all(),
         outside: await db.orm.User.select('name').all(),
@@ -157,7 +162,7 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
   it('stores nothing after the callback caught a duplicate key', async () => {
     await expect(
       db.transaction(async (tx) => {
-        await tx.orm.User.create({ name: 'Ada', postCount: 0 });
+        await tx.orm.User.create({ name: 'Ada', postsVersion: 0 });
         await tx.orm.Product.create({ sku: 'a', stock: 1 }).catch(() => undefined);
       }),
     ).rejects.toMatchObject({
@@ -198,7 +203,7 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
     await db.transaction((tx) =>
       Promise.all(
         Array.from({ length: 10 }, (_, i) =>
-          tx.orm.User.create({ name: `user ${i}`, postCount: 0 }),
+          tx.orm.User.create({ name: `user ${i}`, postsVersion: 0 }),
         ),
       ),
     );
@@ -219,7 +224,9 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
     }));
 
     await expect(unread.toArray()).rejects.toMatchObject(closed);
-    await expect(tx.orm.User.create({ name: 'late', postCount: 0 })).rejects.toMatchObject(closed);
+    await expect(tx.orm.User.create({ name: 'late', postsVersion: 0 })).rejects.toMatchObject(
+      closed,
+    );
     expect(await documents('users')).toEqual([]);
   });
 
@@ -230,13 +237,13 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
 
     await closing.transaction(async (tx) => {
       closed = closing.close().then(() => events.push('closed'));
-      await tx.orm.User.create({ name: 'Ada', postCount: 0 });
+      await tx.orm.User.create({ name: 'Ada', postsVersion: 0 });
       events.push('callback done');
     });
     await closed;
 
     expect(events).toEqual(['callback done', 'closed']);
-    expect(await documents('users')).toEqual([{ name: 'Ada', postCount: 0 }]);
+    expect(await documents('users')).toEqual([{ name: 'Ada', postsVersion: 0 }]);
     await expect(closing.transaction(async () => 1)).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
     });
@@ -263,7 +270,7 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
         unsupported,
       );
       await expect(
-        standalone.transaction((tx) => tx.orm.User.create({ name: 'Ada', postCount: 0 })),
+        standalone.transaction((tx) => tx.orm.User.create({ name: 'Ada', postsVersion: 0 })),
       ).rejects.toMatchObject(unsupported);
       expect(await standalone.orm.User.all()).toEqual([]);
     } finally {
@@ -271,17 +278,42 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
     }
   });
 
+  it('deletes several users with two levels of documents that refer to them', async () => {
+    for (const name of ['closed', 'closed', 'open']) {
+      const user = await db.orm.User.create({ name, postsVersion: 0 });
+      const post = await db.orm.Post.create({ title: `by ${name}`, authorId: user.id });
+      await db.orm.Comment.create({ text: `on ${name}`, postId: post.id });
+    }
+    const deleteUsers = (name: string) =>
+      db.transaction(async (tx) => {
+        const users = await tx.orm.User.where({ name }).deleteAll();
+        const authorIds = users.map((user) => user.id);
+        const posts = await tx.orm.Post.where(
+          MongoFieldFilter.in('authorId', authorIds),
+        ).deleteAll();
+        const postIds = posts.map((post) => post.id);
+        return tx.orm.Comment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
+      });
+
+    expect(await deleteUsers('closed')).toBe(2);
+    expect(await deleteUsers('nobody')).toBe(0);
+
+    expect(await documents('users')).toEqual([{ name: 'open', postsVersion: 0 }]);
+    expect(await documents('posts')).toMatchObject([{ title: 'by open' }]);
+    expect(await documents('comments')).toMatchObject([{ text: 'on open' }]);
+  });
+
   describe('deleting a user while another client adds a post', () => {
     let authorId: string;
 
     beforeEach(async () => {
-      authorId = (await db.orm.User.create({ name: 'Ada', postCount: 0 })).id;
+      authorId = (await db.orm.User.create({ name: 'Ada', postsVersion: 0 })).id;
     });
 
     const addPost = (title: string, beforeCommit = async () => {}) =>
       db.transaction(async (tx) => {
         const author = await tx.orm.User.where({ id: authorId }).updateFirst((u) => [
-          u.postCount.inc(1),
+          u.postsVersion.inc(1),
         ]);
         if (author === null) throw new Error('No such user');
         await tx.orm.Post.create({ title, authorId });
@@ -346,7 +378,7 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
 
       await expect(deleteUser(restrict)).rejects.toThrow('The user has posts');
       expect(await stored()).toEqual({
-        users: [{ name: 'Ada', postCount: 1 }],
+        users: [{ name: 'Ada', postsVersion: 1 }],
         posts: [{ title: 'late', hasAuthor: true }],
       });
     });

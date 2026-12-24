@@ -51,6 +51,8 @@ export interface MongoClient<
    * Runs `fn` in a transaction. Stores everything sent through `tx` when `fn` returns, and resolves with its result. When `fn` throws, nothing is stored and the call rejects with that error. Statements sent through the client itself are not part of the transaction.
    *
    * `fn` runs once. A statement that fails after it was sent ends the transaction, also when `fn` catches the error. Needs a replica set or a sharded cluster.
+   *
+   * When the commit fails, the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`. Nothing was stored if its `cause` has the code `DRIVER.TRANSACTION_ROLLED_BACK`; with any other `cause` the transaction may have been stored, so read the data before running it again.
    */
   transaction<R>(fn: (tx: MongoTransactionContext<TContract>) => PromiseLike<R>): Promise<R>;
   connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>;

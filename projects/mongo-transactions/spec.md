@@ -55,7 +55,7 @@ A transaction alone does not protect any of the three. Another client can add a 
 
 ```ts
 await db.transaction(async (tx) => {
-  const author = await tx.orm.User.where({ id }).updateFirst((u) => [u.postCount.inc(1)]);
+  const author = await tx.orm.User.where({ id }).updateFirst((u) => [u.postsVersion.inc(1)]);
   if (author === null) throw new Error('No such user');
   await tx.orm.Post.create({ title, authorId: id });
 });
