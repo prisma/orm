@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+
+model Level {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  name  String
+  games Game[]
+}
+model Game {
+  id      Int     @id @map("_id")
+  levelId String?
+  level   Level?  @relation(fields: [levelId], references: [id])
+}
+model N {
+  id  Int    @id @map("_id")
+  big BigInt
+  o   O?
+  a   O[]    @relation("n")
+}
+model O {
+  id  Int  @id @map("_id")
+  nId Int? @unique @db.Int
+  n   N?   @relation(fields: [nId], references: [id])
+  mId Int?
+  m   N?   @relation("n", fields: [mId], references: [id])
+}

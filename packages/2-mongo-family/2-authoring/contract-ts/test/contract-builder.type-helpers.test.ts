@@ -52,6 +52,28 @@ const { field, type } = createContractAuthoringHelpers({
 });
 
 describe('the MongoDB type helpers', () => {
+  it('refuse a document id of a type that generates a value on update', () => {
+    expect(() =>
+      defineContract(
+        { family: mongoFamilyPack, target: generatingTargetPack },
+        ({ field: f, model: m, type: t }) => ({
+          models: {
+            Reading: m('Reading', {
+              collection: 'readings',
+              fields: { id: f.scalar(t.temporal.UpdatedAt()).mongo({ field: '_id' }) },
+            }),
+          },
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.DEFAULT_INVALID',
+        message: expect.stringContaining('or use a type that does not set it'),
+        meta: { modelName: 'Reading', fieldName: 'id', reason: 'document-id-on-update' },
+      }),
+    );
+  });
+
   it.each([
     ['ObjectId', 'mongo/objectId@1'],
     ['BsonString', 'mongo/string@1'],

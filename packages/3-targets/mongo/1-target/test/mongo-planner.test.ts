@@ -30,7 +30,6 @@ import {
   type MongoSchemaCollectionOptionsInput,
   MongoSchemaIndex,
   MongoSchemaIR,
-  type MongoSchemaSource,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
@@ -38,7 +37,7 @@ import { describe, expect, it } from 'vitest';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
 import type { PlannerProducedMongoMigration } from '../src/exports/control';
-import { settledOperations } from './mongo-statement-fixtures';
+import { schemaSource, settledOperations } from './mongo-statement-fixtures';
 
 const ALL_CLASSES_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
@@ -86,10 +85,6 @@ function makeContract(
       },
     },
   } as unknown as MongoContract;
-}
-
-function schemaSource(fromDatabase: boolean): MongoSchemaSource {
-  return fromDatabase ? { fromDatabase, databaseVersionText: '8.0.4' } : { fromDatabase };
 }
 
 function emptyIR(): MongoSchemaIR {

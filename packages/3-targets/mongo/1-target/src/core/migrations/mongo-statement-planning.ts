@@ -193,6 +193,8 @@ function storedField(
  */
 export interface StatementCalls {
   readonly schema: MongoSchemaIR;
+  /** See {@link StatementPlan.renamedCollections}. */
+  readonly renamedCollections: ReadonlyMap<string, string>;
   /** Run first. */
   readonly collectionRenames: readonly RenameCollectionCall[];
   /** Run after index drops and before index creates. */
@@ -891,7 +893,7 @@ function sharedRouteOf(input: {
     const planned = collectionPlanOf(
       collectionAfter(source, plan),
       collectionPlanSchemasOf(plan.schema, contract),
-      { contract, fromContract },
+      { contract, fromContract, renamedCollections: plan.renamedCollections },
     );
     return planned.kind === 'planned' && planned.diff.collDrops.length > 0;
   };
