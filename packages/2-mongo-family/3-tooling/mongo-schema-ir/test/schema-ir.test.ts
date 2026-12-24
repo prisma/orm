@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MongoSchemaCollection } from '../src/schema-collection';
 import { MongoSchemaCollectionOptions } from '../src/schema-collection-options';
 import { MongoSchemaIndex } from '../src/schema-index';
-import { MongoSchemaIR } from '../src/schema-ir';
+import { MongoSchemaIR, type MongoSchemaSource } from '../src/schema-ir';
 import { MongoSchemaValidator } from '../src/schema-validator';
 import type { MongoSchemaVisitor } from '../src/visitor';
 
@@ -96,11 +96,33 @@ describe('MongoSchemaIndex', () => {
 });
 
 describe('MongoSchemaIR origin', () => {
-  it('records whether it was read from a database', () => {
-    expect([
-      new MongoSchemaIR([], { fromDatabase: false }).fromDatabase,
-      new MongoSchemaIR([], { fromDatabase: true }).fromDatabase,
-    ]).toEqual([false, true]);
+  const sources: readonly MongoSchemaSource[] = [
+    { fromDatabase: false },
+    { fromDatabase: true, databaseVersionText: '8.0.4' },
+    { fromDatabase: true, databaseVersionText: undefined },
+  ];
+  const sourceOf = ({ fromDatabase, databaseVersionText }: MongoSchemaIR) => ({
+    fromDatabase,
+    databaseVersionText,
+  });
+
+  it('records whether it was read from a database, and the version that database gave', () => {
+    expect(sources.map((source) => sourceOf(new MongoSchemaIR([], source)))).toEqual([
+      { fromDatabase: false, databaseVersionText: undefined },
+      { fromDatabase: true, databaseVersionText: '8.0.4' },
+      { fromDatabase: true, databaseVersionText: undefined },
+    ]);
+  });
+
+  it('keeps its source when its collections are replaced', () => {
+    const users = new MongoSchemaCollection({ name: 'users' });
+    const replaced = sources.map((source) =>
+      new MongoSchemaIR([], source).withCollections([users]),
+    );
+
+    expect(replaced.map((schema) => [schema.collectionNames, sourceOf(schema)])).toEqual(
+      sources.map((source) => [['users'], sourceOf(new MongoSchemaIR([], source))]),
+    );
   });
 });
 

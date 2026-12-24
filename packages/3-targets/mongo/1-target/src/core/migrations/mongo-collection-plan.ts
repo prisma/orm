@@ -440,7 +440,7 @@ export interface CollectionPlanSchemas {
 }
 
 function withIndexesOf(schema: MongoSchemaIR, indexesFrom: MongoSchemaIR): MongoSchemaIR {
-  return new MongoSchemaIR(
+  return schema.withCollections(
     schema.collections.map(
       (collection) =>
         new MongoSchemaCollection({
@@ -450,7 +450,6 @@ function withIndexesOf(schema: MongoSchemaIR, indexesFrom: MongoSchemaIR): Mongo
           ...ifDefined('options', collection.options),
         }),
     ),
-    { fromDatabase: schema.fromDatabase },
   );
 }
 
@@ -515,7 +514,7 @@ export function collectionPlanOf(
 
 /** The schema with collection `from` under the name `to`. */
 export function renameInSchema(schema: MongoSchemaIR, from: string, to: string): MongoSchemaIR {
-  return new MongoSchemaIR(
+  return schema.withCollections(
     schema.collections.map((collection) =>
       collection.name === from
         ? new MongoSchemaCollection({
@@ -526,6 +525,5 @@ export function renameInSchema(schema: MongoSchemaIR, from: string, to: string):
           })
         : collection,
     ),
-    { fromDatabase: schema.fromDatabase },
   );
 }

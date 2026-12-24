@@ -617,7 +617,7 @@ describe('MongoMigrationPlanner', () => {
     });
 
     it('creates each index as the contract writes it, not in the form it compares', () => {
-      const empty = new MongoSchemaIR([], { fromDatabase: true });
+      const empty = new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '8.0.4' });
       const created = planSuccess(planner, contract, empty).operations.flatMap((op) =>
         (op as MongoMigrationPlanOperation).execute.map((step) => step.command),
       );
@@ -1993,7 +1993,7 @@ describe('MongoMigrationPlanner', () => {
                   : { options: new MongoSchemaCollectionOptions({ collation: live }) }),
               }),
             ],
-            { fromDatabase: true },
+            { fromDatabase: true, databaseVersionText: '8.0.4' },
           ),
           policy: ALL_CLASSES_POLICY,
           fromContract: null,
@@ -2245,7 +2245,7 @@ describe('MongoMigrationPlanner', () => {
               options: new MongoSchemaCollectionOptions(before),
             }),
           ],
-          { fromDatabase: true },
+          { fromDatabase: true, databaseVersionText: '8.0.4' },
         ),
         policy: ALL_CLASSES_POLICY,
         fromContract: null,

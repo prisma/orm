@@ -6,13 +6,23 @@ description: >
   fail on its lock file. The setup action turns off the install script's own
   download, so this is the only step that downloads it.
 
+inputs:
+  version:
+    description: The MongoDB version, when it is not the one the job's tests run.
+    required: false
+    default: ''
+
 runs:
   using: composite
   steps:
     - name: Resolve MongoDB version
       id: version
       shell: bash
-      run: echo "version=$(node scripts/download-mongod-binary.mjs --print-version)" >> "$GITHUB_OUTPUT"
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$INPUT_VERSION" ]; then export MONGOMS_VERSION="$INPUT_VERSION"; fi
+        echo "version=$(node scripts/download-mongod-binary.mjs --print-version)" >> "$GITHUB_OUTPUT"
 
     - name: Cache mongod binary
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
@@ -22,4 +32,6 @@ runs:
 
     - name: Download mongod binary
       shell: bash
+      env:
+        MONGOMS_VERSION: ${{ steps.version.outputs.version }}
       run: node scripts/download-mongod-binary.mjs

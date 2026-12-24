@@ -44,7 +44,7 @@ function plan(collection: string, spaceId: string, fromContract: MongoContract |
   return new MongoMigrationPlanner().plan({
     spaceId,
     contract: contractWith(collection),
-    schema: new MongoSchemaIR([], { fromDatabase: true }),
+    schema: new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '8.0.4' }),
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     fromContract,
     origin: null,
@@ -104,6 +104,7 @@ describe("collections of Prisma's names in a contract", () => {
         executeDdl: async (command: unknown) => {
           commands.push(command);
         },
+        readDatabaseVersionText: async () => '8.0.4',
       }),
     } as unknown as MongoControlFamilyInstance;
     const migrationPlan: MigrationPlan = {

@@ -3,7 +3,11 @@ import {
   effectiveControlPolicy,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { issueOutcome } from '@internal/framework-components/control';
+import {
+  type DatabaseCapabilitiesNotProvided,
+  databaseCapabilitiesNotProvidedText,
+  issueOutcome,
+} from '@internal/framework-components/control';
 import {
   defaultMongoIndexName,
   MongoCollection,
@@ -237,5 +241,64 @@ describe('verifyMongoSchema control policy', () => {
     const diff = diffFromContractAndLive(contract, liveSchema, true);
     expect(diff.failures.length).toBe(0);
     expect(diff.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe('verifyMongoSchema on a database the target refuses', () => {
+  const REFUSED: DatabaseCapabilitiesNotProvided = {
+    database: 'MongoDB',
+    findings: [
+      { kind: 'older-than-supported', databaseVersion: '6.0.27', oldestSupported: '7.0' },
+    ],
+  };
+  const text = databaseCapabilitiesNotProvidedText(REFUSED);
+
+  it.each(['managed', 'tolerated', 'external', 'observed'] as const)(
+    'fails under the %s control policy, strict or not, when nothing else differs',
+    (control) => {
+      const results = [true, false].map((strict) =>
+        verifyMongoSchema({
+          contract: buildContract({ items: { control } }, control),
+          schema: new MongoSchemaIR([new MongoSchemaCollection({ name: 'items' })], {
+            fromDatabase: true,
+            databaseVersionText: '6.0.27',
+          }),
+          strict,
+          frameworkComponents: [],
+          databaseCapabilitiesNotProvided: ({ schema }) =>
+            schema.databaseVersionText === '6.0.27' ? REFUSED : undefined,
+        }),
+      );
+
+      expect(results.map(({ ok, code, summary }) => ({ ok, code, summary }))).toEqual(
+        [true, false].map(() => ({
+          ok: false,
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          summary: text,
+        })),
+      );
+      expect(results.map((result) => result.schema.issues.map(issueOutcome))).toEqual([
+        ['not-found'],
+        ['not-found'],
+      ]);
+    },
+  );
+
+  it('lists what else differs after the refusal', () => {
+    const { schema } = verifyMongoSchema({
+      contract: buildContract({ items: {} }),
+      schema: new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '6.0.27' }),
+      strict: false,
+      frameworkComponents: [],
+      databaseCapabilitiesNotProvided: () => REFUSED,
+    });
+
+    expect(schema.issues.map(({ path, explanation }) => ({ path, explanation }))).toEqual([
+      {
+        path: ['requiredCapabilities'],
+        explanation: { text, cause: 'database-capabilities-not-provided', notProvided: REFUSED },
+      },
+      { path: ['items'], explanation: undefined },
+    ]);
   });
 });

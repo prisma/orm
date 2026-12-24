@@ -300,6 +300,7 @@ describe('MongoMigrationRunner schema verification', () => {
       executeDdl: async () => {},
       prismaCollectionOps: ops,
       introspectSchema: async () => driftIR,
+      readDatabaseVersionText: async () => '8.0.4',
     };
     return { runner: new MongoMigrationRunner(deps), calls };
   }
@@ -358,6 +359,7 @@ describe('MongoMigrationRunner schema verification', () => {
         introspectCalls++;
         return driftIR;
       },
+      readDatabaseVersionText: async () => '8.0.4',
     };
 
     const runner = new MongoMigrationRunner(deps);
@@ -439,6 +441,7 @@ function makeLedgerHarness(): {
     executeDdl: async () => {},
     prismaCollectionOps,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    readDatabaseVersionText: async () => '8.0.4',
   };
   return { runner: new MongoMigrationRunner(deps), ledgerEntries };
 }
@@ -1116,6 +1119,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       },
       prismaCollectionOps: NOOP_SIGNATURE_OPS,
       introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+      readDatabaseVersionText: async () => '8.0.4',
     });
     const plan = makePlan([createCollection('orders')]);
 

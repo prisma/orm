@@ -47,6 +47,12 @@ describe('introspectSchema', () => {
     expect(ir.collections).toEqual([]);
   });
 
+  it("carries the server's version, as the server gives it", async () => {
+    const { version } = await db.command({ buildInfo: 1 });
+
+    expect((await introspectSchema(db)).databaseVersionText).toBe(version);
+  });
+
   it('introspects a collection with no user indexes', async () => {
     await db.createCollection('users');
 
@@ -288,6 +294,7 @@ describe('introspectSchema', () => {
       }>,
     ): Db {
       const fake = {
+        command: async () => ({ version: '8.0.4' }),
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),

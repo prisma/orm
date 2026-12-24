@@ -33,7 +33,7 @@ function contractWith(options: Record<string, unknown>): MongoContract {
 function verifies(options: Record<string, unknown>, live?: MongoSchemaCollectionOptions) {
   const schema = new MongoSchemaIR(
     [new MongoSchemaCollection({ name: 'posts', indexes: [], ...(live ? { options: live } : {}) })],
-    { fromDatabase: true },
+    { fromDatabase: true, databaseVersionText: '8.0.4' },
   );
   return verifyMongoSchema({
     contract: contractWith(options),
