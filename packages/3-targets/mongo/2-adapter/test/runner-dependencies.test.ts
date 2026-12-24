@@ -57,7 +57,7 @@ describe('extractDb', () => {
 describe('MongoControlAdapterImpl', () => {
   it('names the missing db when a driver with execute() has none', async () => {
     await expect(
-      new MongoControlAdapterImpl().deleteSignature(fakeControlDriver(null), 'app'),
+      new MongoControlAdapterImpl().deleteSignature(fakeControlDriver(null), 'app', 'sha256:x'),
     ).rejects.toMatchObject({
       code: 'CONFIG.VALIDATION_FAILED',
       message:
