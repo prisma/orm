@@ -278,4 +278,48 @@ describe('data contract JSON schema', () => {
       errors: null,
     });
   });
+
+  describe('a model read from a view', () => {
+    const validate = compileGeneratedSchema();
+    const withView = (storage: Record<string, unknown>, view: Record<string, unknown> = {}) =>
+      validSqlContractJson({
+        domain: {
+          namespaces: {
+            unbound: { models: { Totals: { storage: { namespaceId: 'unbound', ...storage } } } },
+          },
+        },
+        storage: {
+          storageHash: 'test',
+          namespaces: {
+            unbound: {
+              id: 'unbound',
+              entries: {
+                table: {},
+                view: {
+                  totals: {
+                    columns: { id: userTable.columns.id },
+                    uniqueKeys: [{ columns: ['id'] }],
+                    control: 'external',
+                    ...view,
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+    it('is accepted with its view', () => {
+      validate(withView({ view: 'totals', fields: {} }));
+      expect(validate.errors).toBeNull();
+    });
+
+    it.each([
+      ['both a table and a view', { table: 'totals', view: 'totals', fields: {} }, {}],
+      ['a view Prisma manages', { view: 'totals', fields: {} }, { control: 'managed' }],
+      ['a view with indexes', { view: 'totals', fields: {} }, { indexes: [] }],
+    ])('is refused with %s', (_, storage, view) => {
+      expect(validate(withView(storage, view))).toBe(false);
+    });
+  });
 });

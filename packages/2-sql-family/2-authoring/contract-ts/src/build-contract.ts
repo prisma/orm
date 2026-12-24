@@ -545,14 +545,14 @@ function viewsByNamespaceOf(
       entityName: undefined,
     });
     const taken = Object.hasOwn(inThisNamespace, viewName)
-      ? 'view'
+      ? 'another view'
       : Object.hasOwn(readNamedEntry(tablesByNamespace, namespaceId) ?? {}, viewName)
-        ? 'table'
+        ? 'a table'
         : undefined;
     if (taken !== undefined) {
       throw contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Model "${domain.modelName}" is read from view "${viewName}"${inNamespace(namespaceId)}, which another ${taken} already has as its name. The tables and views of a namespace have different names.`,
+        `Model "${domain.modelName}" is read from view "${viewName}"${inNamespace(namespaceId)}, but ${taken} already has that name. The tables and views of a namespace have different names.`,
         { meta: { kind: 'view', name: viewName, namespaceId } },
       );
     }

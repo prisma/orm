@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { assertContractHashes } from '@internal/contract/hashing';
+import { assertContractHashes, type SavedContractHashes } from '@internal/contract/hashing';
 import { contractFromJson } from '@internal/postgres/static';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -33,14 +33,15 @@ describe('a contract with a view on PostgreSQL', () => {
     const printed = serializer.serializeContract(contract);
     expect(printed['formatVersion']).toBe(2);
     expect(contractJson.storage.storageHash).toBe(built.storage.storageHash);
+    const file: SavedContractHashes['contract'] = JSON.parse(JSON.stringify(printed));
+    const { storageHash } = built.storage;
+    const { profileHash } = built;
     expect(() =>
       assertContractHashes({
-        contracts: [contractJson, printed].map((file, index) => ({
-          name: index === 0 ? 'emitted' : 'printed',
-          contract: file,
-          storageHash: built.storage.storageHash,
-          profileHash: built.profileHash,
-        })),
+        contracts: [
+          { name: 'emitted', contract: contractJson, storageHash, profileHash },
+          { name: 'printed', contract: file, storageHash, profileHash },
+        ],
         normalizeStorage: normalizeSqlStorage,
       }),
     ).not.toThrow();

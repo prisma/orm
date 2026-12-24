@@ -224,11 +224,11 @@ describe('what a view node may not state', () => {
   it('refuses the name of a table of its namespace, and of another view', () => {
     const { relations: _, ...stockAlone } = stock;
     expect(() => withView({ viewName: 'stock', relations: [] }, {}, [stockAlone])).toThrow(
-      invalid('CONTRACT.NAME_DUPLICATE', 'which another table already has as its name'),
+      invalid('CONTRACT.NAME_DUPLICATE', 'but a table already has that name'),
     );
     const twice = { views: [metadata, { ...metadata, modelName: 'Copy' }], enums: { Status } };
     expect(() => build(definitionOf([stock], twice))).toThrow(
-      invalid('CONTRACT.NAME_DUPLICATE', 'which another view already has as its name'),
+      invalid('CONTRACT.NAME_DUPLICATE', 'but another view already has that name'),
     );
   });
 });

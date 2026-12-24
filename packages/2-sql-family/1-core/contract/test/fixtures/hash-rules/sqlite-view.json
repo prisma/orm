@@ -132,9 +132,7 @@
               "control": "external",
               "uniqueKeys": [
                 {
-                  "columns": [
-                    "customer_id"
-                  ]
+                  "columns": ["customer_id"]
                 }
               ]
             }
@@ -142,10 +140,7 @@
           "valueSet": {
             "Region": {
               "kind": "valueSet",
-              "values": [
-                "north",
-                "south"
-              ]
+              "values": ["north", "south"]
             }
           }
         }

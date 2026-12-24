@@ -571,11 +571,7 @@ type AnyFieldNullable<Definition, ModelName extends ModelNames<Definition>, Fiel
   : false;
 
 // `optional: true` is optional whatever the `from` fields are. Otherwise the fields decide, since `optional: false` over a nullable field fails the build. A plain `boolean` over required fields could be either.
-type BelongsToNullable<
-  Definition,
-  ModelName extends ModelNames<Definition>,
-  State,
-> =
+type BelongsToNullable<Definition, ModelName extends ModelNames<Definition>, State> =
   AnyFieldNullable<
     Definition,
     ModelName,

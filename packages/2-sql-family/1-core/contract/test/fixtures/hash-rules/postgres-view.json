@@ -60,12 +60,8 @@
                 "cardinality": "1:1",
                 "nullable": true,
                 "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "customerId"
-                  ]
+                  "localFields": ["id"],
+                  "targetFields": ["customerId"]
                 },
                 "to": {
                   "model": "Totals",
@@ -159,12 +155,8 @@
                 "cardinality": "N:1",
                 "nullable": true,
                 "on": {
-                  "localFields": [
-                    "customerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["customerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Customer",
@@ -211,10 +203,7 @@
           "native_enum": {
             "order_state": {
               "kind": "postgres-enum",
-              "members": [
-                "open",
-                "paid"
-              ],
+              "members": ["open", "paid"],
               "typeName": "order_state"
             }
           },
@@ -248,9 +237,7 @@
               "foreignKeys": [],
               "indexes": [],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": []
             }
@@ -258,17 +245,11 @@
           "valueSet": {
             "OrderState": {
               "kind": "valueSet",
-              "values": [
-                "open",
-                "paid"
-              ]
+              "values": ["open", "paid"]
             },
             "Region": {
               "kind": "valueSet",
-              "values": [
-                "north",
-                "south"
-              ]
+              "values": ["north", "south"]
             }
           },
           "view": {
@@ -335,15 +316,10 @@
               "control": "external",
               "uniqueKeys": [
                 {
-                  "columns": [
-                    "customer_id"
-                  ]
+                  "columns": ["customer_id"]
                 },
                 {
-                  "columns": [
-                    "region",
-                    "customer_id"
-                  ]
+                  "columns": ["region", "customer_id"]
                 }
               ]
             }

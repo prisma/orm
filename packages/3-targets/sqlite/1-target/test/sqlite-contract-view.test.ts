@@ -50,10 +50,7 @@ describe('SqliteContractView', () => {
     expect(view.storage.storageHash).toBe(contract.storage.storageHash);
   });
 
-  it.each([
-    'policy',
-    'view',
-  ])('view.entries exposes the kind %s, which is not promoted', (kind) => {
+  it.each(['policy', 'view'])('view.entries exposes the kind %s, which is not promoted', (kind) => {
     // SQLite emits only the built-in `table` kind and refuses a database view,
     // so this hand-builds a contract with an extra kind to prove that kinds
     // which are not promoted land under `.entries`.
