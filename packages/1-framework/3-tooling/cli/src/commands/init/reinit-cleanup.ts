@@ -12,16 +12,14 @@ import { join } from 'pathe';
  * lingering after a re-init.
  *
  * If a future emit pipeline produces an additional schema-dir artifact,
- * add it here **and** to `ARTIFACT_FILENAMES` in `hygiene-gitattributes.ts`
- * — the two stay in lockstep so the file `init` advertises as
- * `linguist-generated` is exactly the file `init` is willing to delete on
- * re-init.
+ * add it here **and** to `ARTIFACT_FILENAMES` in `hygiene-gitattributes.ts`,
+ * so that `init` deletes on re-init every schema-dir file it advertises as
+ * `linguist-generated`.
  */
 const ARTIFACT_FILENAMES: readonly string[] = [
   'contract.json',
   'contract.d.ts',
   'ops.json',
-  'ops.source.json',
   'migration.json',
 ];
 

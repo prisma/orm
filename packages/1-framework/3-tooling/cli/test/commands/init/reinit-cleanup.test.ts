@@ -30,12 +30,10 @@ describe('findStaleArtifacts (FR9.1)', () => {
     writeFileSync(join(tmpDir, 'prisma', 'contract.json'), '{}');
     writeFileSync(join(tmpDir, 'prisma', 'contract.d.ts'), 'export {}');
     writeFileSync(join(tmpDir, 'prisma', 'ops.json'), '{}');
-    writeFileSync(join(tmpDir, 'prisma', 'ops.source.json'), '{}');
     expect(findStaleArtifacts(tmpDir, 'prisma')).toEqual([
       'prisma/contract.json',
       'prisma/contract.d.ts',
       'prisma/ops.json',
-      'prisma/ops.source.json',
     ]);
   });
 

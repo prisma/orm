@@ -7,11 +7,10 @@
  *   `prisma contract emit`. Marking them `linguist-generated`
  *   keeps GitHub's diff stats honest and collapses the file in code
  *   review by default.
- * - **Forward-looking**: `ops.json`, `ops.source.json`, `migration.json` are not yet emitted
- *   by `init` flows but will be produced by adjacent commands (lower /
- *   migration tooling). Adding them now matches Decision 5
- *   (forward-looking subset) so the file does not need to be amended
- *   every time a new artifact lands.
+ * - **Forward-looking**: `ops.json`, `ops.source.json`, `migration.json` are not
+ *   emitted by `init` but by `migration plan`, `migration new` and running a
+ *   `migration.ts`. Adding them now means the file does not need to be
+ *   amended when the first migration lands.
  *
  * `ARTIFACT_FILENAMES` entries are written relative to the schema
  * directory so a user who runs `init --schema-path db/contract.prisma`
@@ -21,29 +20,26 @@
  * `DEFAULT_CONTRACT_SOURCE_DIR/contract.json` (which would silently
  * break for a non-default schema path).
  *
- * The migration contract snapshot store (`migrations/snapshots/<hex>/`)
- * is anchored to the migrations root instead, not the schema directory:
- * migration package depth under `migrations/` varies (`app/<pkg>`,
- * `<space>/<pkg>`, or a bare `<pkg>` in extension source repos), so no
- * single schema-dir-relative pattern can reach every snapshot. See
- * `STORE_GITATTRIBUTES_LINES` below.
+ * The files of the migration packages and the migration contract snapshot
+ * store (`migrations/snapshots/<hex>/`) are anchored to the migrations root
+ * instead, which `init` leaves at its default, `migrations/`, whatever the
+ * schema directory is. Migration package depth under it varies (`app/<pkg>`,
+ * `<space>/<pkg>`, or a bare `<pkg>` in extension source repos), hence the
+ * `**`. See `MIGRATIONS_GITATTRIBUTES_LINES` below.
  */
-const ARTIFACT_FILENAMES: readonly string[] = [
-  'contract.json',
-  'contract.d.ts',
-  'ops.json',
-  'ops.source.json',
-  'migration.json',
-];
+const ARTIFACT_FILENAMES: readonly string[] = ['contract.json', 'contract.d.ts'];
 
 const ATTRIBUTE = 'linguist-generated';
 
 /**
- * Full `.gitattributes` lines for the migration contract snapshot store,
+ * Full `.gitattributes` lines for the generated files under `migrations/`,
  * already anchored to the migrations root — unlike `ARTIFACT_FILENAMES`,
  * these are not combined with the schema-relative prefix.
  */
-const STORE_GITATTRIBUTES_LINES: readonly string[] = [
+const MIGRATIONS_GITATTRIBUTES_LINES: readonly string[] = [
+  `migrations/**/ops.json ${ATTRIBUTE}`,
+  `migrations/**/ops.source.json ${ATTRIBUTE}`,
+  `migrations/**/migration.json ${ATTRIBUTE}`,
   `migrations/snapshots/**/contract.json ${ATTRIBUTE}`,
   `migrations/snapshots/**/contract.d.ts ${ATTRIBUTE}`,
 ];
@@ -57,7 +53,7 @@ export function requiredGitattributesLines(schemaDir: string): readonly string[]
   const prefix = dir === '' ? '' : `${dir}/`;
   return [
     ...ARTIFACT_FILENAMES.map((file) => `${prefix}${file} ${ATTRIBUTE}`),
-    ...STORE_GITATTRIBUTES_LINES,
+    ...MIGRATIONS_GITATTRIBUTES_LINES,
   ];
 }
 
