@@ -64,6 +64,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 14, except on a `tolerated` collection.
 - **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
 - **Notes:** confirmed by a run. First the mechanism, with `Date` as the type that uses it: a data type declares the condition for values it does not hold. `Uuid` and `Bytes` (project 1.10) declare theirs once the type exists and `ops.json` holds BSON values (project 1.2). A5 and `Uuid` ship in the same release. An operation that only checks has an empty `run`; if the reader of `ops.json` in 8.0.1-ea.0 refuses that, this part moves to group B. If the work is larger than one slice, tell the coordinator.
+- **Also test:** a team that changed `Bytes` to `Uuid` before this slice and converted the values by hand (#31632 will probably merge first). Its last saved contract may still say `Bytes`, so the plan would find the change now and ask for `--convert`, which only checks. The upgrade instruction says what such a team does.
 
 ### A6. A validator too large for MongoDB is refused at emit
 
