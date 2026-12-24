@@ -67,6 +67,7 @@ import {
 import { postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
+import { declaresViewIn } from './declared-view';
 import {
   DEPENDENT_OBJECTS_STILL_EXIST,
   declaredViewsAmong,
@@ -81,6 +82,7 @@ import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
+import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
   SCHEMA_OBJECTS_SQL,
@@ -144,6 +146,8 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database had a contract signature for the space before the run. */
   readonly signed: boolean;
+  /** The schemas the session looks in, in order; read only when the contract declares a view. */
+  readonly searchPath: readonly string[];
 }
 
 /** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -434,6 +438,18 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
+    const searchPath = Object.keys(options.destinationContract.storage.namespaces).some((id) =>
+      declaresViewIn(
+        options.destinationContract,
+        resolveDdlSchemaForNamespaceStorage(options.destinationContract.storage, id),
+      ),
+    )
+      ? (
+          await driver.query<{ schema: string }>(
+            'SELECT unnest(current_schemas(false))::text AS schema',
+          )
+        ).rows.map(({ schema }) => schema)
+      : [];
     for (const operation of ops) {
       options.callbacks?.onOperationStart?.(operation);
       try {
@@ -455,6 +471,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operations: ops,
           edges: options.migrationEdges,
           signed,
+          searchPath,
         };
 
         // Prechecks: only run if enabled
@@ -798,7 +815,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           const details = operation.target.details;
           const readers =
             error.sqlState === FEATURE_NOT_SUPPORTED ? dependentsOf(error.detail) : dependents;
-          const { views, others } = declaredViewsAmong(readers, plan.contract);
+          const { views, others } = declaredViewsAmong(readers, plan.contract, plan.searchPath);
           if (views.length > 0 && details !== undefined) {
             return runnerFailure(
               'MIGRATION.EXECUTION_FAILED',

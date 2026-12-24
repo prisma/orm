@@ -17,7 +17,7 @@ function withoutViewsFirst(views: readonly DeclaredView[], dropThem: boolean): s
   const [it, them] = views.length === 1 ? ['the view', 'it'] : ['the views', 'them'];
   const drop = dropThem
     ? `, drop ${them} from the database with ${listed(views.map(({ sqlName }) => dropViewText(sqlName)))}`
-    : '';
+    : `, drop ${them} from the database if ${views.length === 1 ? 'it exists and reads' : 'they exist and read'} what this run changes`;
   return `take ${it} out of the contract source, run \`prisma contract emit\`${drop}, and run this command; then create or replace ${it} in the database with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again.`;
 }
 

@@ -20,7 +20,7 @@ const totals = contractOf({
   Totals: { table: null, view: 'totals', fields: { orders: 'orders' } },
 });
 const readFromView =
-  'A rename keeps the data of a table, and a view holds none of its own. Leave out this statement. If the view or one of its columns gets another name in the database, `migration plan` writes a step for its SQL.';
+  'A rename keeps the data of a table, and a view holds none of its own. Leave out this statement. For a view with control policy "external" that gets another name, or a column of one, `migration plan` writes a step for the SQL. An "observed" view is its owner\'s to change.';
 
 describe('statement refusals say what to do next', () => {
   it.each([

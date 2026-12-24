@@ -5,7 +5,6 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { type } from 'arktype';
 import { type DeclaredView, declaredViewAt } from './declared-view';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
-import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 import { listed } from './schema-contents';
 
 /** Postgres's error code for a statement that would remove an object others depend on. */
@@ -35,18 +34,16 @@ function nameParts(printed: string): readonly string[] {
 
 const VIEW_KINDS: ReadonlySet<string> = new Set(['view', 'materialized view']);
 
-/** Which of the objects are views a contract declares. Postgres prints a name without its schema when the search path finds it. */
+/** Which of the objects are views a contract declares. Postgres prints a name without its schema when `searchPath`, the session's schemas in order, finds it. */
 export function declaredViewsAmong(
   objects: readonly BlockingObject[],
   contract: Contract<SqlStorage>,
+  searchPath: readonly string[],
 ): { readonly views: readonly DeclaredView[]; readonly others: readonly BlockingObject[] } {
-  const schemas = Object.keys(contract.storage.namespaces).map((namespaceId) =>
-    resolveDdlSchemaForNamespaceStorage(contract.storage, namespaceId),
-  );
   const found = objects.map((object) => {
     const parts = nameParts(object.name);
     const name = parts.at(-1);
-    const candidates = parts.length > 1 ? parts.slice(0, 1) : schemas;
+    const candidates = parts.length > 1 ? parts.slice(0, 1) : searchPath;
     const view =
       name === undefined || !VIEW_KINDS.has(object.kind)
         ? undefined
