@@ -1,3 +1,11 @@
+---
+type: Research
+title: "Open MongoDB tickets, checked against main"
+description: "Every open ticket checked against the code, and which can be closed."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T06:50:00Z" }
+stale_after: "2027-01-07"
+---
+
 # Open MongoDB tickets, checked against main
 
 Checked on 24 December 2026 against main at a992a9c81c. Sources: Linear (title contains "mongo", all pages; then description contains "mongo", created since 1 March 2026) and open GitHub issues in prisma/orm. Nothing was closed or changed.

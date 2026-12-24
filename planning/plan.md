@@ -1,3 +1,10 @@
+---
+type: Plan
+title: "Plan: MongoDB GA"
+description: "The goal, the bar, every project in five streams, how they depend on each other, and the order of work."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # Plan: MongoDB GA
 
 **Goal:** move `@prisma/orm-mongo`, `@prisma/orm-family-mongo` and `@prisma/orm-target-mongo` from Early Access to GA, together. PostgreSQL went GA with release `8.0.1` on 2026-12-22; MongoDB shipped in it as `8.0.1-ea.0`.

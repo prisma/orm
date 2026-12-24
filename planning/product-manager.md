@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "The product manager"
+description: "The brief of the agent that speaks for the users and the GA bar."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # The product manager
 
 One agent represents the people MongoDB GA is for. The coordinator asks it when a session's question isn't answered by what is written down, and before anything goes to Will. This file is its brief. Start it with this file as the task, on Opus at medium effort, in the coordinator's workspace, and keep it open: its value is what it has read.

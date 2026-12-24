@@ -1,3 +1,11 @@
+---
+type: Research
+title: "Contract, existing databases and migrations"
+description: "Defects and gaps in the contract, the upgrade from Prisma 6, migrations and stored formats."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T06:50:00Z" }
+stale_after: "2027-01-07"
+---
+
 # MongoDB GA inventory: contract, existing databases and migrations
 
 Checked at main a992a9c81c on 2026-12-24. "Ran" means I ran it: the CLI and client built from main in another workspace (it is main plus changes to the CLI's `migrate` and `status` advice, and nothing in the MongoDB packages), against MongoDB 8.3.18 and 7.0.50 in containers, and the real Prisma 6.19.3 CLI and client writing to the same server. The scratch projects are in `wip/drive/mongodb-ga/scratch-contract/`. "Read" means settled by reading the code. Paths are short: `family/` is `packages/2-mongo-family/`, `target/` is `packages/3-targets/mongo/1-target/src/core/`, `prisma6/` is `family/2-authoring/contract-prisma6/src/`.

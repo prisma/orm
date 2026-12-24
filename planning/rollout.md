@@ -1,3 +1,10 @@
+---
+type: Plan
+title: "Rollout checklist"
+description: "What has to happen for the release that makes MongoDB GA."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # Rollout of MongoDB GA: the checklist
 
 Everything that has to happen to publish the MongoDB packages as GA. It is one list so that nothing scattered across the projects is missed.

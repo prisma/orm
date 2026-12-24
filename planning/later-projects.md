@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Notes for the projects that have not started"
+description: "What a brief needs for each project that has not started: evidence, design records and limits."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # Notes for the projects that have not started
 
 What a brief for each needs beyond its Linear project: where the evidence is, which records to read, and where it stops. Check the evidence against the code first; the running projects will have changed it. "Findings" sections are in [research/inventory/](research/inventory/).

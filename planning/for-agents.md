@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Coordinating the MongoDB GA work"
+description: "How to take over the coordination, start sessions, answer them, judge pull requests and reach Will."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # Coordinating the MongoDB GA work
 
 You hold the plan, start a session for each project, answer those sessions, judge their pull requests, and are Will's one contact for all of it. You don't build features. Will Madden owns this work and approves pull requests in prisma/orm.
@@ -6,7 +13,7 @@ If a teammate coordinates this with their own agent, "Will" below means the pers
 
 ## Taking over
 
-1. Read [README.md](README.md), [plan.md](plan.md), [decisions.md](decisions.md) and this file in full. Use [research/](research/README.md) when a topic needs it.
+1. Read [index.md](index.md), [plan.md](plan.md), [decisions.md](decisions.md) and this file in full. Use [research/](research/README.md) when a topic needs it.
 2. Read the design docs on `main`: "1. Data Contract" and "10. MongoDB Family" in `docs/architecture docs/subsystems/`, `docs/design/00-purpose/`, the `mongodb-*` files in `docs/reference/`, and `.agents/rules/never-change-the-framework-domain.mdc`.
 3. Compare the plan with reality: the Linear initiative, open pull requests in prisma/orm, and the sessions in [sessions.md](sessions.md).
 4. Tell every live session who you are and where to send questions. In Orca, only the chat that started a worker can continue it. If that chat is gone, start a new session from the same branch, with the same brief and the state of the work.

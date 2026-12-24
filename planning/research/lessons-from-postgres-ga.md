@@ -1,3 +1,10 @@
+---
+type: Research
+title: "Lessons from the PostgreSQL GA"
+description: "What the coordinator of the PostgreSQL GA would keep and change."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T06:50:00Z" }
+---
+
 # What the PostgreSQL GA coordinator told us (2026-12-24)
 
 Source: its answer to our questions. "Inference" marks the coordinator's own reading, not something we agreed with Will.

@@ -1,3 +1,11 @@
+---
+type: Research
+title: "What PostgreSQL had to pass to be GA, and where MongoDB stands"
+description: "29 requirements checked for MongoDB, and an audit of its public API."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T06:50:00Z" }
+stale_after: "2027-01-07"
+---
+
 # What PostgreSQL had to pass to be GA, and where MongoDB stands
 
 Part of the inventory for MongoDB general availability. Written 2026-12-24 against main `a992a9c81c`. It states facts and does not decide scope. Stored formats and query behaviour belong to `contract-and-upgrade.md` and `queries.md`; this file only notes what it happened to find there.

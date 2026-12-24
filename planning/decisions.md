@@ -1,3 +1,10 @@
+---
+type: Decision
+title: "Decisions behind the MongoDB GA plan"
+description: "What we decided and why, who decided it, and what is still open."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+---
+
 # Decisions behind the MongoDB GA plan
 
 Each entry is our best judgment when we made it, with its reason. All of them can be reopened with evidence. Unless it says otherwise, a decision was made with Will on 2026-12-24.
@@ -25,7 +32,7 @@ Each entry is our best judgment when we made it, with its reason. All of them ca
 | Transactions | In GA | Prisma 6 had them |
 | Typed filters and refinable includes | In GA | Everyday queries need them |
 | `contract print` | In GA | Without it users port their schema by hand |
-| Referential actions (`onDelete`, `onUpdate`) | Never carried out by Prisma 8. The reader accepts a schema that has them, `NoAction` included, stores nothing in the contract, and warns once with the relations affected | Prisma 8 doesn't imitate foreign keys in the client (ADR 301). A reader describes the database the old version built, and that database holds no action. Refusing would make users change the old application while it still runs. The Prisma 7 reader follows the same rule for `relationMode = "prisma"` (TML-4404). The warning is the coordinator's and that session's addition |
+| Referential actions (`onDelete`, `onUpdate`) | Never carried out by Prisma 8. The Prisma 6 reader accepts a schema that has them, stores nothing and warns | [Referential actions](decisions/referential-actions.md), which replaced an earlier decision |
 
 Decided by the coordinator from the principles above, and told to Will, who has not discussed each one:
 
@@ -48,7 +55,6 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 
 ## Considered and rejected
 
-- **Record `onDelete` in the contract without acting on it.** It puts a promise in the contract that nothing keeps. **Refuse such a schema.** We first decided this, and changed it the same day. It protects nobody: every relation has an action that the old client carries out, written or not, so removing the written one only swaps it for another.
 - **Extend the framework's many-to-many relation type to id lists.** That type requires a join table, so this would change what it means.
 - **A new definition of GA for MongoDB.** We already have one that worked.
 

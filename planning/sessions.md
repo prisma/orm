@@ -1,3 +1,11 @@
+---
+type: Guide
+title: "Sessions"
+description: "Which session has which project, and its branch."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+stale_after: "2026-12-26"
+---
+
 # Sessions
 
 Who has what, last updated 2026-12-24. This file goes stale by itself: check it against Linear, GitHub and Orca. The sessions run in Orca on Will's agent server; a workspace has the name of its branch without the prefix.

@@ -1,3 +1,11 @@
+---
+type: Research
+title: "Querying, against Prisma 6 and the PostgreSQL client"
+description: "What the MongoDB client offers and gets wrong, polymorphism and transactions."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T06:50:00Z" }
+stale_after: "2027-01-07"
+---
+
 # MongoDB querying: what the client offers, against Prisma 6 and the PostgreSQL client
 
 Part of the inventory for MongoDB general availability. Written 2026-12-24 against main `a992a9c81c`. It states facts and does not decide scope.
