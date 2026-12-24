@@ -1,4 +1,4 @@
-import { Long, ObjectId } from '@internal/mongo/bson';
+import { Long, ObjectId, Timestamp } from '@internal/mongo/bson';
 import { defineContract, field, index, model, type } from '@internal/mongo/contract-builder';
 
 export const contract = defineContract({
@@ -33,6 +33,15 @@ export const contract = defineContract({
         index(
           { total: 1 },
           { partialFilterExpression: { total: { $gt: Long.fromString('9007199254740993') } } },
+        ),
+        index(
+          { status: 1 },
+          {
+            partialFilterExpression: {
+              changedAt: { $gte: new Timestamp({ t: 1, i: 2 }) },
+              status: { $eq: /^o/i },
+            },
+          },
         ),
       ],
     }),

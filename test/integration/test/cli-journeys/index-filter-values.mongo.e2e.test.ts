@@ -77,7 +77,18 @@ function filteredIndex(field: string, stored: unknown, attribute = '@@index'): s
   return `${attribute}([${field}], filter: ${filter})`;
 }
 
-const EVERY_INDEX = VALUES.map(([field, , stored]) => filteredIndex(field, stored));
+/** Values whose keys `contract.json` holds in another order than they are written in. */
+const SORTED_VALUES = JSON.stringify(
+  JSON.stringify({
+    changedAt: { $gte: { $timestamp: { t: 1, i: 2 } } },
+    name: { $eq: { $regularExpression: { pattern: '^a', options: 'i' } } },
+  }),
+);
+
+const EVERY_INDEX = [
+  ...VALUES.map(([field, , stored]) => filteredIndex(field, stored)),
+  `@@index([by], map: "sorted_values", filter: ${SORTED_VALUES})`,
+];
 
 describe('Journeys (MongoDB): BSON values in the filter of an index', {
   timeout: timeouts.spinUpMongoMemoryServer,

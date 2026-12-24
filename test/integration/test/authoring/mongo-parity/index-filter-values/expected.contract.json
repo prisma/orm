@@ -164,6 +164,34 @@
                   "keys": [
                     {
                       "direction": 1,
+                      "field": "status"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "status_1",
+                  "partialFilterExpression": {
+                    "changedAt": {
+                      "$gte": {
+                        "$timestamp": {
+                          "i": 2,
+                          "t": 1
+                        }
+                      }
+                    },
+                    "status": {
+                      "$eq": {
+                        "$regularExpression": {
+                          "options": "i",
+                          "pattern": "^o"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
                       "field": "total"
                     }
                   ],
@@ -213,7 +241,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "5c9f870a428dec8c7c256adb5116bba6c6b7add8a5bfdf129f7015578a8884d3"
+    "storageHash": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "requiredCapabilities": [],
   "extensions": {},
