@@ -56,7 +56,7 @@ query: { $and: [{ _id: id }, { _prisma_upsert_inserting: null }] }
 // inserting: { $ne: [{ $type: '$_prisma_upsert_inserting' }, 'missing'] }
 ```
 
-A condition of `null` also matches a document without the field, so every stored document still matches. When none does, MongoDB copies the `null` into the document it inserts, so the field is present only on an insert. The pipeline removes it, and it is never stored. The condition has a cost: it switches off MongoDB's own retry of a refused insert, which is one reason for the second attempt below. A contract that stores a field under that name is refused when it is emitted, built in TypeScript or loaded.
+A condition of `null` also matches a document without the field, so every stored document still matches. When none does, MongoDB copies the `null` into the document it inserts, so the field is present only on an insert. The pipeline removes it, and it is never stored. The condition has a cost: it switches off MongoDB's own retry of a refused insert, which is one reason for the second attempt below. A contract that stores a field under that name is refused when it is emitted, built in TypeScript or loaded. That covers what Prisma writes: a document in which another tool stored a field of that name would be taken for an insert or not be matched, which is why the name carries our prefix and says what it is for.
 
 **One second attempt.**
 

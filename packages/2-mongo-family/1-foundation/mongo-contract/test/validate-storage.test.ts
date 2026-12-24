@@ -781,6 +781,37 @@ describe('validateMongoStorage()', () => {
       );
     });
 
+    it.each<[string, string, Pick<MongoModelStorage, 'relations'>]>([
+      ['its own name', '_prisma_upsert_inserting', {}],
+      [
+        'a mapped name',
+        'comments',
+        { relations: { comments: { field: '_prisma_upsert_inserting' } } },
+      ],
+    ])(
+      'rejects an embed relation stored by %s under the name upsert reserves',
+      (_, name, storage) => {
+        const contract = makeMinimalContract({
+          models: {
+            Item: {
+              fields: { id: objectId },
+              storage: { collection: 'items', fields: { id: { field: '_id' } }, ...storage },
+              relations: { [name]: { to: crossRef('Comment'), cardinality: '1:N' } },
+            },
+            Comment: {
+              fields: { body: text },
+              storage: { fields: { body: { field: 'body' } } },
+              relations: {},
+              owner: 'Item',
+            },
+          },
+        });
+        expect(() => validateMongoStorage(contract)).toThrow(
+          `Model "unbound:Item" embed relation "${name}" is stored as "_prisma_upsert_inserting", a name Prisma reserves`,
+        );
+      },
+    );
+
     it('treats a field stored as _id as the document id of the back side of a 1:1', () => {
       const contract = makeMinimalContract({
         roots: { users: crossRef('User') },

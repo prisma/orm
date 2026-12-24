@@ -122,9 +122,20 @@ function buildStorageFields(
   return storageFields;
 }
 
+/** The stored name of each embed relation: the one `storageRelations` gives, or the relation's own. A relation name that cannot be a key is refused as a name. */
+function embedStoredNamesOf(model: ModelNode): ReadonlyMap<string, string> {
+  const unmapped = (model.relations ?? [])
+    .filter(({ on, relationName }) => on === undefined && !isUnusableAsKey(relationName))
+    .map(({ relationName }) => [relationName, relationName] as const);
+  const mapped = Object.entries(model.storageRelations ?? {}).map(
+    ([relationName, { field }]) => [relationName, field] as const,
+  );
+  return new Map([...unmapped, ...mapped]);
+}
+
 function refuseUnsupportedStorageRelations(model: ModelNode, refusals: BuildRefusal[]): void {
-  for (const [relation, { field }] of Object.entries(model.storageRelations ?? {})) {
-    const reason = unsupportedStoredNameReason(field);
+  for (const [relation, storedName] of embedStoredNamesOf(model)) {
+    const reason = unsupportedStoredNameReason(storedName);
     if (reason !== undefined) {
       refusals.push({
         kind: 'storedNameUnsupported',

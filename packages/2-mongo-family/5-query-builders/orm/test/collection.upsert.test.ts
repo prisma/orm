@@ -150,6 +150,14 @@ describe('the command of an upsert', () => {
 });
 
 describe('an operation an upsert refuses', () => {
+  class BSONRegExp {
+    readonly _bsontype = 'BSONRegExp';
+    constructor(
+      readonly pattern: string,
+      readonly options = '',
+    ) {}
+  }
+
   type Update = Parameters<ReturnType<typeof usersOver>['upsert']>[0]['update'];
 
   it.each<[string, Update]>([
@@ -158,6 +166,7 @@ describe('an operation an upsert refuses', () => {
     ['cannot apply pull to "tags"', (u) => [u.tags.pull({ $in: ['a'] } as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull({ label: 'a' } as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull(/a/ as never)]],
+    ['cannot apply pull to "tags"', (u) => [u.tags.pull(new BSONRegExp('^a') as never)]],
   ])('%s', async (message, update) => {
     const { executor, plans } = failingExecutor();
     await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
