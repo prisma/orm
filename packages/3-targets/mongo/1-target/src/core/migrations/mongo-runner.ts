@@ -945,29 +945,38 @@ function misfitSentences(fit: DocumentFit, kindNames: () => KindNames): readonly
   ];
 }
 
-/** The top-level fields the document shown holds that no kind of document of the new validator has. */
-function fieldsOfNoKind(fit: DocumentFit, validator: ParsedValidator): readonly string[] {
-  if (fit.kind !== 'misfits') return [];
-  const undeclared = fit.misfits.flatMap(({ problems }) =>
-    problems.flatMap(({ kind, path }) => {
-      const [field, ...below] = path;
-      return kind === 'undeclared' && field !== undefined && below.length === 0 ? [field] : [];
-    }),
-  );
-  return [...new Set(undeclared)].filter(
-    (field) => !validator.documentShapes.some(({ properties }) => Object.hasOwn(properties, field)),
-  );
+/** The fields that alone keep the document shown from fitting, by whether other documents of the collection may need them. */
+interface UnknownFields {
+  readonly ofNoKind: readonly string[];
+  readonly neededElsewhere: readonly (readonly string[])[];
 }
 
-/** The two ways on from fields the new validator has nowhere: remove their values, or, when they were renamed, plan the rename. */
-function fieldsOfNoKindAdvice(
+/** `undefined` when the document has another problem too, so that removing fields would lose their values and still not make it fit. */
+function onlyUnknownFields(
+  fit: DocumentFit | undefined,
+  validator: ParsedValidator,
+): UnknownFields | undefined {
+  if (fit?.kind !== 'misfits') return undefined;
+  const problems = fit.misfits.flatMap((misfit) => misfit.problems);
+  if (!problems.every(({ kind }) => kind === 'undeclared')) return undefined;
+  const paths = [...new Map(problems.map(({ path }) => [path.join('.'), path])).values()];
+  const isOfNoKind = ([field, ...below]: readonly string[]) =>
+    field !== undefined &&
+    below.length === 0 &&
+    !validator.documentShapes.some(({ properties }) => Object.hasOwn(properties, field));
+  return {
+    ofNoKind: paths.filter(isOfNoKind).flat(),
+    neededElsewhere: paths.filter((path) => !isOfNoKind(path)),
+  };
+}
+
+/** The ways on from fields that alone keep a document from fitting: remove their values, or, when they were renamed, plan the rename. */
+function unknownFieldsAdvice(
   collection: string,
-  fields: readonly string[],
+  { ofNoKind, neededElsewhere }: UnknownFields,
   source: OperationSource,
 ): readonly string[] {
-  if (fields.length === 0) return [];
-  const one = fields.length === 1;
-  const updates = fields
+  const updates = ofNoKind
     .map(
       (field) =>
         `{ q: { ${JSON.stringify(field)}: { $exists: true } }, u: { $unset: { ${JSON.stringify(field)}: "" } }, multi: true }`,
@@ -978,12 +987,26 @@ function fieldsOfNoKindAdvice(
     appMigration: 'migration plan',
     extensionMigration: undefined,
   }[source];
+  const owner =
+    ofNoKind.length === 0 && neededElsewhere.every((path) => path.length > 1)
+      ? '<ValueObject>'
+      : '<Model>';
+  const one = ofNoKind.length + neededElsewhere.length === 1;
   return [
-    `No kind of document in the new validator has ${quotedList(fields)}. If ${one ? 'its' : 'their'} values can go, this removes them from every document of the collection: db.runCommand({ update: ${JSON.stringify(collection)}, updates: [${updates}], bypassDocumentValidation: true }).`,
+    ...(ofNoKind.length === 0
+      ? []
+      : [
+          `No kind of document in the new validator has ${quotedList(ofNoKind)}. If ${ofNoKind.length === 1 ? 'its' : 'their'} values can go, remove them from every document of the collection, ${byHandWays(source)}: db.runCommand({ update: ${JSON.stringify(collection)}, updates: [${updates}], bypassDocumentValidation: true }).`,
+        ]),
+    ...(neededElsewhere.length === 0
+      ? []
+      : [
+          `If the values of ${quotedList(neededElsewhere.map((path) => path.join('.')))} can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs.`,
+        ]),
     ...(command === undefined
       ? []
       : [
-          `If ${one ? 'it was renamed' : 'one was renamed'}, keep the values: plan the change with ${command} --rename <Model>.<old field>:<Model>.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it.`,
+          `If ${one ? 'it was renamed' : 'one was renamed'}, keep the values: plan the change with ${command} --rename ${owner}.<old field>:${owner}.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it.`,
         ]),
   ];
 }
@@ -1006,7 +1029,9 @@ function wasOfUnpairedKind(
 }
 
 function joinedList(items: readonly string[]): string {
-  if (items.length <= 2) return items.join(' and ');
+  const [first, ...rest] = items;
+  if (rest.length === 0 || (rest.length === 1 && !first?.includes(', ')))
+    return items.join(' and ');
   return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
 }
 
@@ -1209,13 +1234,15 @@ function backfillStatements(
   });
 }
 
+function byHandWays(source: OperationSource): string {
+  return source === 'appMigration'
+    ? "with a dataTransform in the migration's migration.ts, or in mongosh"
+    : 'in mongosh';
+}
+
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
 function byHandAdvice(collection: string, source: OperationSource): string {
-  const ways =
-    source === 'appMigration'
-      ? "with a dataTransform in the migration's migration.ts, or in mongosh"
-      : 'in mongosh';
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${byHandWays(source)} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
 }
 
 function bsonTypeOf(value: object): unknown {
@@ -2820,6 +2847,8 @@ export class MongoMigrationRunner {
         ? ''
         : touchedSentence(fieldsTouched(before, after, pairing, misfit.shape), fields);
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
+    const unknownFields = onlyUnknownFields(fit, after);
+    const removesValues = unknownFields !== undefined && unknownFields.ofNoKind.length > 0;
     const found = [
       `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(fit === undefined
@@ -2830,6 +2859,9 @@ export class MongoMigrationRunner {
             'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.',
           ]
         : []),
+      ...(unknownFields === undefined
+        ? []
+        : unknownFieldsAdvice(collection, unknownFields, source)),
       `Find them all with ${query} in mongosh.`,
     ];
     const uncheckable =
@@ -2848,20 +2880,19 @@ export class MongoMigrationRunner {
             inPlace.rewrite,
             { operationIndex, renamed: renamedInto(plan, collection) },
           );
-    const ofNoKind =
-      fit === undefined ? [] : fieldsOfNoKindAdvice(collection, fieldsOfNoKind(fit, after), source);
     const advice = uncheckable
       ? [
           'A document that holds such a field can never fit the validator, so changing the documents does not help: store the field under a name without "." that does not start with "$".',
         ]
       : hadValidator
-        ? [...backfills.sentences, ...ofNoKind, byHandAdvice(collection, source)]
-        : [
-            ...ofNoKind,
-            source === 'appMigration'
-              ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
-              : 'Change them with an update in mongosh.',
-          ];
+        ? [...backfills.sentences, ...(removesValues ? [] : [byHandAdvice(collection, source)])]
+        : removesValues
+          ? []
+          : [
+              source === 'appMigration'
+                ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
+                : 'Change them with an update in mongosh.',
+            ];
     const why = [
       ...found,
       ...advice,
