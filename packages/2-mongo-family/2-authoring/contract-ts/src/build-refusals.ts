@@ -60,7 +60,7 @@ export type IndexShapeRule = NonExhaustive<
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
-  | 'collation-unsupported'
+  | 'text-or-2d-with-collation'
   | 'second-text-index'
 >;
 

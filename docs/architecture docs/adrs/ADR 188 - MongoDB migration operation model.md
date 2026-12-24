@@ -132,7 +132,7 @@ One condition is not read literally. MongoDB gives an index created without a co
 | Any | None | Yes | Yes |
 | Any | Another | Yes | No |
 
-A condition on any other field of the collation compares with what MongoDB reports. The rule is in the runner and not in the stored check, so it also holds for migrations written before it existed and for hand-written ones. The alternative was to write the collection's collation into each `createIndex`, which would have helped neither.
+A comparison with any other field of the collation uses what MongoDB reports. `exists` on a field of the collation, such as `collation.locale`, also finds `simple` on an index reported without a collation, unless the collection has no default collation either. The rule is in the runner and not in the stored check, so it also holds for migrations written before it existed and for hand-written ones. The alternative was to write the collection's collation into each `createIndex`, which would have helped neither.
 
 ### A validator change can check the documents
 

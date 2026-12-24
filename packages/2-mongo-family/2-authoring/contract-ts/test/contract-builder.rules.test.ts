@@ -246,7 +246,7 @@ describe('defineContract — the collation of text and 2d indexes', () => {
   ])('refuses %s', (_, collation, refused) => {
     expect(refusalOf(build(docs(collation, [refused])))).toMatchObject({
       code: 'CONTRACT.INDEX_INVALID',
-      meta: { modelName: 'Doc', reason: 'collation-unsupported' },
+      meta: { modelName: 'Doc', reason: 'text-or-2d-with-collation' },
     });
   });
 
@@ -257,7 +257,7 @@ describe('defineContract — the collation of text and 2d indexes', () => {
     };
 
     expect(refusalOf(build({ models }))).toMatchObject({
-      meta: { modelName: 'Note', reason: 'collation-unsupported' },
+      meta: { modelName: 'Note', reason: 'text-or-2d-with-collation' },
     });
   });
 

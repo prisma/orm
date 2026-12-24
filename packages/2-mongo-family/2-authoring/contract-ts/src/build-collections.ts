@@ -141,8 +141,8 @@ export function collationsByCollection(
   );
 }
 
-/** Identifies an index as MongoDB does: by its keys, its options and the collation it ends up with, which is its collection's default when it names none. `simple` is the same as no collation. */
-export function indexIdentity(
+/** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: an index without a collation has its collection's default one, and `simple` is the same as no collation. */
+export function effectiveIndexLookupKey(
   index: MongoIndexLookupInput,
   collectionCollation: CollationOptions | undefined,
 ): string {
@@ -321,7 +321,7 @@ export function buildCollections(input: {
         refusals.push({
           kind: 'indexShape',
           key,
-          rule: 'collation-unsupported',
+          rule: 'text-or-2d-with-collation',
           signature,
         });
         return;
@@ -333,7 +333,10 @@ export function buildCollections(input: {
         }
         textIndexCollections.add(collection);
       }
-      const lookupKey = indexIdentity(checked.index, collationByCollection.get(collection));
+      const lookupKey = effectiveIndexLookupKey(
+        checked.index,
+        collationByCollection.get(collection),
+      );
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({
