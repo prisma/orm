@@ -7,9 +7,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readRef } from '@internal/migration-tools/refs';
-import { createPostgresControlClient } from '@internal/postgres/control';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
+import { createPostgresControlClient } from '@prisma/orm-postgres/control';
+import { readRef } from '@prisma/orm-toolchain/migration-tools/refs';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
