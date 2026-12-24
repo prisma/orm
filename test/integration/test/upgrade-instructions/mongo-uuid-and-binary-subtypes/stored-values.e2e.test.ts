@@ -143,13 +143,13 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       } as never) as unknown as UntypedClient;
     }
 
-    function run(mode: 'count' | 'rewrite', collection: string, path: string): string {
+    function run(mode: 'count' | 'rewrite', collection: string, path: string, status = 0): string {
       const result = spawnSync(process.execPath, [script, mode, collection, path], {
         cwd: integrationPackage,
         env: { ...process.env, DATABASE_URL: url },
         encoding: 'utf-8',
       });
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, `${result.stdout}${result.stderr}`).toBe(status);
       return result.stdout;
     }
 
@@ -223,6 +223,31 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       { id: bob, email: 'bob@example.com', sessions: [{ id: expect.any(String), userId: bob }] },
     ]);
   });
+
+  it.each(['_id', 'deviceId'])(
+    'the script leaves a document whose %s another document already has as a UUID',
+    async (path) => {
+      const { run, mongoDb } = project(`duplicate${path}`);
+      const twins = mongoDb.collection<{ _id: unknown }>('twins');
+      await twins.createIndex({ deviceId: 1 }, { unique: true, sparse: true });
+      const twin = (value: Binary, n: number) => ({ _id: n, [path]: value });
+      await twins.insertMany([twin(new UUID(ada), 1), twin(plain(ada), 2), twin(plain(bob), 3)]);
+
+      expect(run('rewrite', 'twins', path, 1)).toBe(
+        [
+          `twins.${path} holds:`,
+          '  1 × binary data of subtype 4 (UUID)',
+          '  2 × binary data of subtype 0, 16 bytes',
+          'Rewrote 1 documents.',
+          '1 documents were left as they are, because another document already has the UUID and the field is unique:',
+          `  ${ada}`,
+          '',
+        ].join('\n'),
+      );
+      expect(await twins.countDocuments({ [path]: plain(ada) })).toBe(1);
+      expect(await twins.countDocuments()).toBe(3);
+    },
+  );
 
   it('text: the rewrite, then Uuid', async () => {
     const { moveTo, connect, run, mongoDb } = project('text');

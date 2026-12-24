@@ -48,7 +48,7 @@ db.users.find({
 })
 ```
 
-Then follow the case that fits the field. Ask the user before you run `rewrite`: it changes stored data, and other programs that use the field must be able to read a UUID of subtype 4.
+Then follow the case that fits the field. Ask the user before you run `rewrite`: it changes stored data, and other programs that use the field must be able to read a UUID of subtype 4. `rewrite` changes one document at a time. If it stops halfway, no document is half changed; run it again and it does the rest. When a field is unique and another document already has the UUID, it leaves the document as it is, lists the UUID and exits with 1: the two documents mean the same UUID, so the user has to say which one to keep.
 
 ### Every value is a UUID of subtype 4
 

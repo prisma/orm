@@ -53,21 +53,33 @@ const client = new MongoClient(url, { promoteValues: false, bsonRegExp: true });
 const collection = client.db().collection(collectionName);
 
 /** An `_id` cannot be changed, so the document is replaced by a copy, in a transaction: a unique index refuses the copy while the original exists. */
-async function replaceId(session, _id, id) {
-  await session.withTransaction(async () => {
+function replaceId(session, _id, id) {
+  return session.withTransaction(async () => {
     const document = await collection.findOneAndDelete({ _id }, { session });
-    if (document === null) return;
+    if (document === null) return false;
     await collection.insertOne(
       { ...document, _id: id },
       { session, bypassDocumentValidation: true },
     );
+    return true;
   });
+}
+
+async function setValues(_id, changes) {
+  const { matchedCount } = await collection.updateOne(
+    { ...Object.fromEntries(changes.map(({ at, value }) => [at, value])), _id },
+    { $set: Object.fromEntries(changes.map(({ at, uuid }) => [at, uuid])) },
+    { bypassDocumentValidation: true },
+  );
+  // With promoteValues: false the count is an Int32, not a number.
+  return Number(matchedCount) === 1;
 }
 
 try {
   const counts = {};
   let rewritten = 0;
   let skipped = 0;
+  const duplicates = [];
   const projection = path === '_id' ? { _id: 1 } : { [path]: 1 };
   const cursor = collection.find({}, { projection });
   // A replaced document has a new place in the collection, where the cursor would find it again.
@@ -81,19 +93,17 @@ try {
       .map(({ path: at, value }) => ({ at, value, uuid: asUuid(value) }))
       .filter(({ uuid }) => uuid !== undefined);
     if (changes.length === 0) continue;
-    if (path === '_id') {
-      await replaceId(session, document._id, changes[0].uuid);
-      rewritten += 1;
-      continue;
+    try {
+      const done =
+        path === '_id'
+          ? await replaceId(session, document._id, changes[0].uuid)
+          : await setValues(document._id, changes);
+      if (done) rewritten += 1;
+      else skipped += 1;
+    } catch (error) {
+      if (Number(error?.code) !== 11000) throw error;
+      duplicates.push(changes.map(({ uuid }) => uuid.toString()).join(', '));
     }
-    const unchanged = Object.fromEntries(changes.map(({ at, value }) => [at, value]));
-    const { matchedCount } = await collection.updateOne(
-      { ...unchanged, _id: document._id },
-      { $set: Object.fromEntries(changes.map(({ at, uuid }) => [at, uuid])) },
-      { bypassDocumentValidation: true },
-    );
-    if (matchedCount === 1) rewritten += 1;
-    else skipped += 1;
   }
   await session.endSession();
   console.log(`${collectionName}.${path} holds:`);
@@ -103,6 +113,13 @@ try {
     console.log(
       `${skipped} documents changed while this ran and were left as they are. Run it again.`,
     );
+    process.exitCode = 1;
+  }
+  if (duplicates.length > 0) {
+    console.log(
+      `${duplicates.length} documents were left as they are, because another document already has the UUID and the field is unique:`,
+    );
+    for (const uuids of duplicates) console.log(`  ${uuids}`);
     process.exitCode = 1;
   }
 } finally {
