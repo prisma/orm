@@ -291,15 +291,9 @@ describe('introspectSchema', () => {
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),
-        collection: (name: string) => ({
-          listIndexes: () => ({
-            toArray: async () => {
-              const found = collections.find(
-                (c) => (c.info['name'] as string | undefined) === name,
-              );
-              return found ? [...found.indexes] : [];
-            },
-          }),
+        runCursorCommand: ({ listIndexes }: { readonly listIndexes: string }) => ({
+          toArray: async () =>
+            collections.find((c) => c.info['name'] === listIndexes)?.indexes ?? [],
         }),
       };
       return fake as unknown as Db;
