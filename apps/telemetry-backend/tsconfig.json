@@ -2,6 +2,8 @@
   "extends": ["@repo/tsconfig/base"],
   "compilerOptions": {
     "outDir": "dist",
+    "declaration": false,
+    "declarationMap": false,
     "lib": ["ES2022"],
     "types": ["bun", "node"]
   },

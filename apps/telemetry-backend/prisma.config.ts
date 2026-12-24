@@ -1,21 +1,18 @@
-import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-function readRequiredEnv(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value.length === 0) {
-    throw new Error(`${name} must be set`);
-  }
-  return value;
-}
-
-const databaseUrl = readRequiredEnv('DATABASE_URL');
+import { config, prismaPostgres, service } from '@prisma/composer-prisma-cloud/control';
+import { defineConfig as orm } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    db: {
-      connection: databaseUrl,
-    },
+  deploy: config('cli-telemetry', {
+    database: prismaPostgres({
+      migrate: 'pnpm run migrate',
+    }),
+    events: service({
+      dir: '.',
+      install: 'pnpm install --frozen-lockfile',
+      build: 'pnpm run bundle',
+      start: 'TRUST_FORWARDED_FOR=1 bun dist/server.js',
+    }),
   }),
+  orm: orm({ contract: './src/prisma/contract.prisma' }),
 });

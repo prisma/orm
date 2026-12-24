@@ -22,7 +22,10 @@ describe('production migrate script', () => {
     const env = { ...process.env, DATABASE_URL: database.connectionString };
     await run('pnpm', ['run', 'migrate'], { cwd: appDir, env });
     await expect(
-      run('pnpm', ['exec', 'prisma', 'db', 'verify'], { cwd: appDir, env }),
+      run('pnpm', ['exec', 'prisma', 'db', 'verify', '--db', database.connectionString], {
+        cwd: appDir,
+        env,
+      }),
     ).resolves.toBeDefined();
   }, 120_000);
 });

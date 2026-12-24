@@ -18,16 +18,24 @@ if (!appId) {
   throw new Error('TELEMETRY_DEPLOY_SERVICE_ID not set');
 }
 
+const databaseUrl = process.env['TELEMETRY_DATABASE_URL'];
+if (!databaseUrl) {
+  throw new Error(
+    "TELEMETRY_DATABASE_URL not set: it is the connection string of the Composer app's database",
+  );
+}
+
 const api = createManagementApiClient({ token });
 const compute = new ComputeClient(api);
 
 const result = await compute.deploy({
   strategy: new BunBuild({
     appPath: fileURLToPath(new URL('..', import.meta.url)),
-    entrypoint: 'src/server.ts',
+    entrypoint: 'src/server-for-released-clis.ts',
   }),
   projectId,
   appId,
+  envVars: { TELEMETRY_DATABASE_URL: databaseUrl },
   progress: {
     onBuildStart() {
       console.log('Building application...');
