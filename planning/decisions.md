@@ -31,7 +31,7 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 
 | Topic | Decision | Reason |
 | --- | --- | --- |
-| Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation | The current contract seems able to hold it, and `include` compiles to a `$lookup` that matches each id. From reading the code; project 2.1 proves it by running. Prisma 8 won't keep the two lists in step, as Prisma 6 did |
+| Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation | The current contract holds it, and `include` over a list of ids works on `main` unchanged, in both directions (run by project 2.1 on 2026-12-24). Prisma 8 won't keep the two lists in step, as Prisma 6 did |
 | `uuid()`, `cuid()` defaults | Translated to `@onCreate(...)` once MongoDB registers those generators | It is the current form on SQL, and new users with text ids need it |
 | `@map` inside a composite type | Refused | The contract has no place for it |
 | Fields of every collection are part of `storage` | Yes, with the field shape value objects use. Any change to a stored field changes the storage hash, also where Prisma can change nothing in the database | A change the migration system can't see is worse than a migration with no operations (ADR 309). It amends a sentence in ADR 267. The spec still has to say what verify reports on a collection without a validator |
@@ -58,6 +58,6 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | Nested writes (TML-4186) | Not discussed. They need transactions to be atomic. PostgreSQL has them. They only add to the API |
 | `whereUnique` (TML-4100), relation filters, cursors, query fragments, cache support (TML-4213, TML-4216) | Not discussed. All only add something. PostgreSQL has them |
 | `contract infer`, for a database with no Prisma schema | Not discussed. It would have to sample documents |
-| Indexes on a field inside an embedded document | Not discussed. Common in MongoDB, though none of the 180 schemas had one. Prisma 8 cannot describe one from any source, so a user who has one can't pass a strict verify. Not part of 2.1 |
+| Indexes on a field inside an embedded document (TML-4397) | Not discussed. No contract source can describe one, so `db update` drops an index a user made by hand, without asking, and the user has no way to keep it on a managed collection (run on MongoDB 8). The coordinator's view: choose the feature for GA, because embedding is MongoDB's main pattern. None of the 180 schemas in the scan had one, so it doesn't matter for upgrades. To be asked after literal defaults |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |

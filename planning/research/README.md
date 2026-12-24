@@ -18,7 +18,7 @@ Two suggestions in `inventory/contract-and-upgrade.md` don't stand:
 - It suggests accepting `NoAction`, "which Prisma 8 already does". Prisma 6 treats `NoAction` like `Restrict` on MongoDB, so accepting it drops a protection.
 - It treats every refusal of the Prisma 6 reader as a gap to close. The reader translates what the contract can already say and refuses the rest. See [decisions.md](../decisions.md).
 
-- It says the contract cannot hold a many-to-many relation by id lists (U6), as does `queries.md`, 3.2. It has no many-to-many cardinality, but an ordinary to-many relation from the list field to the id may do. Project 2.1 checks.
+- It says the contract cannot hold a many-to-many relation by id lists (U6), as does `queries.md`, 3.2. It can: an ordinary to-many relation from the list field to the id works with `include` on `main`, run by project 2.1.
 
 ## Not verified by anyone
 
