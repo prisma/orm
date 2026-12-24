@@ -357,7 +357,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'embeddedModelNotOwned':
     case 'embeddedModelContainsItself':
     case 'embeddedModelIsVariant':
-    case 'embedRelationSharedWithBase':
+    case 'embedRelationOnVariant':
       return embedRelationError(refusal);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;

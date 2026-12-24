@@ -67,13 +67,19 @@ const cases = [
     root: 'tasks',
     row: { _id, kind: 'bug', severity: 'high', notes: [{ text: 'a' }] },
   },
+  {
+    name: 'variant-embed',
+    root: 'tasks',
+    row: { _id, kind: 'bug', severity: 'high' },
+    storedOnly: { bug_reports: [{ trace: 'a' }] },
+  },
 ];
 
 interface AnyRoot {
   all(): { toArray(): Promise<unknown[]> };
 }
 
-describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row }) => {
+describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, storedOnly }) => {
   const read = (file: string) => family.deserializeContract(stored(name, file)) as MongoContract;
 
   it('is planned from an empty database as 8.0.1 planned it', async () => {
@@ -109,7 +115,9 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row }) => 
       withMongoPort<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
         { contractJson: stored(name, 'contract.json') },
         async ({ db, mongoDb }) => {
-          await mongoDb.collection(root).insertOne({ ...row, _id: new ObjectId(_id) });
+          await mongoDb
+            .collection(root)
+            .insertOne({ ...row, ...storedOnly, _id: new ObjectId(_id) });
           const roots = db as unknown as Record<string, AnyRoot>;
           expect(await roots[root]?.all().toArray()).toEqual([row]);
         },

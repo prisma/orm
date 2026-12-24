@@ -63,7 +63,7 @@ describe('an embed relation to a model that does not belong to the embedding mod
     expect(errorOf(Post, User, model('Comment', { owner: User, fields: { text } }))).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "Post.comments" embeds model "Comment", but "Comment" belongs to model "User", and a model is stored in one place only. Declare a separate model with owner: \'Post\', or use a value object, which several models can hold.',
+        'Relation "Post.comments" embeds model "Comment", but "Comment" belongs to model "User", and a model is stored in one place only. If only "Post" embeds it, set owner: \'Post\'. Otherwise declare a separate model with owner: \'Post\', or use a value object, which several models can hold.',
       meta,
     });
   });
@@ -99,15 +99,6 @@ describe('an embed relation to a model that does not belong to the embedding mod
     const Tax = model('Tax', { owner: Line, fields: { rate: text } });
     expect(errorOf(Order, Line, Tax)).toBeUndefined();
   });
-
-  it('is accepted from a variant to a target the variant owns', () => {
-    const BugWithReports = model('Bug', {
-      base: Task,
-      fields: { severity: text },
-      relations: { reports: rel.hasMany(Report) },
-    });
-    expect(errorOf(Task, Note, BugWithReports, Report)).toBeUndefined();
-  });
 });
 
 describe('an embed relation that would store a model inside itself', () => {
@@ -120,7 +111,7 @@ describe('an embed relation that would store a model inside itself', () => {
     expect(errorOf(Node)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "Node.children" embeds model "Node" in itself. A model cannot be stored inside its own documents. To refer to other documents, store "Node" in a collection and give the relation { from, to }. To nest data inside one document, use a value object, which may contain itself.',
+        'Relation "Node.children" embeds model "Node" in itself. A model cannot be stored inside its own documents. To refer to other documents, give the relation { from, to }. To nest data inside one document, use a value object, which may contain itself.',
       meta: {
         modelName: 'Node',
         relationName: 'children',
@@ -136,7 +127,12 @@ describe('an embed relation that would store a model inside itself', () => {
       fields: { label: text },
       relations: { children: rel.hasMany('Node') },
     });
-    expect(errorOf(Node)?.meta).toMatchObject({ reason: 'embedded-model-contains-itself' });
+    expect(errorOf(Node)).toMatchObject({
+      message: expect.stringContaining(
+        'To refer to other documents, store "Node" in a collection and give the relation { from, to }.',
+      ),
+      meta: { reason: 'embedded-model-contains-itself' },
+    });
   });
 
   it('is refused when two models each own and embed the other', () => {
@@ -160,6 +156,21 @@ describe('an embed relation that would store a model inside itself', () => {
         embeddedModel: 'File',
         reason: 'embedded-model-contains-itself',
       },
+    });
+  });
+
+  it('is refused when three models own and embed each other in a ring', () => {
+    const ring = (name: string, owner: string, embedded: string) =>
+      model(name, {
+        owner,
+        fields: { label: text },
+        relations: { next: rel.hasOne(embedded) },
+      });
+    expect(errorOf(ring('A', 'C', 'B'), ring('B', 'A', 'C'), ring('C', 'B', 'A'))).toMatchObject({
+      message: expect.stringContaining(
+        'Relation "A.next" embeds model "B", but "A" is itself stored inside "B".',
+      ),
+      meta: { reason: 'embedded-model-contains-itself' },
     });
   });
 
@@ -217,7 +228,7 @@ it('refuses an embed relation to a variant', () => {
   });
 });
 
-describe('an embed relation of a variant that clashes with its base', () => {
+describe('an embed relation of a variant', () => {
   function bugEmbedding(relation: string, storedName?: string) {
     return model('Bug', {
       base: Task,
@@ -230,43 +241,49 @@ describe('an embed relation of a variant that clashes with its base', () => {
   }
 
   it.each([
-    ['stored under its own name', undefined],
-    ['stored under the name the base stores its relation under', 'task_notes'],
-    ['stored under a name the base does not use', 'bug_notes'],
-  ])('is refused when it has the name of a base relation, %s', (_label, storedName) => {
-    expect(errorOf(Task, Note, bugEmbedding('notes', storedName), Report)).toEqual({
-      code: 'CONTRACT.NAME_DUPLICATE',
-      message:
-        'Variant model "Bug" embeds a model through relation "notes", but its base "Task" already has a relation "notes". A variant has its base\'s relations too, so give this relation another name.',
+    ['nothing else uses', 'reports', undefined],
+    ['nothing else uses, stored under another name', 'reports', 'bug_reports'],
+    ['a relation of its base has', 'notes', 'bug_notes'],
+    ['a field of its base has', 'title', undefined],
+  ])('is refused under a name %s', (_label, relation, storedName) => {
+    expect(errorOf(Task, Note, bugEmbedding(relation, storedName), Report)).toEqual({
+      code: 'CONTRACT.RELATION_INVALID',
+      message: `Relation "Bug.${relation}" embeds model "Report", but "Bug" is a variant of "Task", and Prisma reads and writes only the embedded models of the base. If every document of "Task" may hold the data, declare the relation on "Task" and set owner: 'Task' on model "Report". Otherwise replace the relation with a value object field on "Bug". If documents already hold the data, keep its stored name with .mongo({ field: '${storedName ?? relation}' }).`,
       meta: {
-        kind: 'relation',
-        name: 'notes',
-        first: 'Task.notes',
-        second: 'Bug.notes',
-        reason: 'relation-name-shared-with-base',
+        modelName: 'Bug',
+        relationName: relation,
+        embeddedModel: 'Report',
+        reason: 'embed-relation-on-variant',
       },
     });
   });
 
-  it.each([
-    ['embed relation', 'task_notes', 'relation "notes"', 'Task.notes'],
-    ['field', 't', 'field "title"', 'Task.title'],
-  ])(
-    'is refused when it is stored under the stored name of a base %s',
-    (_member, storedName, label, first) => {
-      expect(errorOf(Task, Note, bugEmbedding('reports', storedName), Report)).toEqual({
-        code: 'CONTRACT.NAME_DUPLICATE',
-        message: `Variant model "Bug" relation "reports" is stored as "${storedName}", which its base "Task" stores ${label} under. A variant's documents hold its base's fields and embedded models too, so give the relation another stored name in storageRelations.`,
-        meta: {
-          kind: 'relation',
-          name: storedName,
-          first,
-          second: 'Bug.reports',
-          reason: 'stored-name-shared-with-base',
-        },
-      });
-    },
-  );
+  it('is replaced by a relation of the base, or by a value object field of the variant', () => {
+    const TaskWithReports = model('Task', {
+      collection: 'tasks',
+      fields: { _id, kind: text },
+      relations: { reports: rel.hasMany('Report') },
+      discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+    });
+    const ReportOfTask = model('Report', { owner: 'Task', fields: { trace: text } });
+    expect(errorOf(TaskWithReports, Bug, ReportOfTask)).toBeUndefined();
+
+    const BugReport = valueObject('BugReport', { fields: { trace: text } });
+    const BugWithField = model('Bug', {
+      base: Task,
+      fields: {
+        severity: text,
+        reports: field.valueObject(BugReport).many().optional().mongo({ field: 'bug_reports' }),
+      },
+    });
+    expect(() =>
+      defineContract({
+        ...scaffold,
+        models: { Task, Note, Bug: BugWithField },
+        valueObjects: { BugReport },
+      }),
+    ).not.toThrow();
+  });
 });
 
 it('refuses every embed relation at fault, for a source that writes no validators too', () => {
@@ -298,6 +315,7 @@ it('refuses every embed relation at fault, for a source that writes no validator
       kind: 'embeddedModelContainsItself',
       key: { kind: 'relation', model: 'Tag', relation: 'tags' },
       embeddedModel: 'Tag',
+      collection: undefined,
     },
     {
       kind: 'embeddedModelNotOwned',

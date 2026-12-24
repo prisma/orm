@@ -1,0 +1,197 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "tasks": {
+      "model": "Task",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Bug": {
+            "base": {
+              "model": "Task",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "severity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "reports": {
+                "cardinality": "1:N",
+                "to": {
+                  "model": "Report",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "tasks",
+              "fields": {
+                "severity": {
+                  "field": "severity"
+                }
+              },
+              "relations": {
+                "reports": {
+                  "field": "bug_reports"
+                }
+              }
+            }
+          },
+          "Report": {
+            "fields": {
+              "trace": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "owner": "Bug",
+            "relations": {},
+            "storage": {
+              "fields": {
+                "trace": {
+                  "field": "trace"
+                }
+              }
+            }
+          },
+          "Task": {
+            "discriminator": {
+              "field": "kind"
+            },
+            "fields": {
+              "_id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "tasks",
+              "fields": {
+                "_id": {
+                  "field": "_id"
+                },
+                "kind": {
+                  "field": "kind"
+                }
+              }
+            },
+            "variants": {
+              "bug": {
+                "model": "Bug",
+                "namespace": "unbound"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "tasks": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "bsonType": "object",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "_id": {
+                          "bsonType": "objectId"
+                        },
+                        "bug_reports": {
+                          "bsonType": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "bsonType": "object",
+                            "properties": {
+                              "trace": {
+                                "bsonType": "string"
+                              }
+                            },
+                            "required": [
+                              "trace"
+                            ]
+                          }
+                        },
+                        "kind": {
+                          "enum": [
+                            "bug"
+                          ]
+                        },
+                        "severity": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "severity"
+                      ]
+                    }
+                  ],
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "kind": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "kind"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "bd4cb57b485e9ffc5087c1f5647e14d3dd21e564a6f47d4ea7bc2e7e65a27cbc"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}
