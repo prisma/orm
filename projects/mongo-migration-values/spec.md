@@ -1,6 +1,6 @@
 # MongoDB migration files hold every BSON value, and every transform applies
 
-Linear: [MongoDB GA: migration files hold every BSON value](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b). Tickets: TML-4140, TML-2506, TML-3612, TML-4138.
+Linear: [MongoDB GA: migration files hold every BSON value](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b). Tickets: TML-4140, TML-2506, TML-4138.
 
 ## Problem
 
@@ -17,8 +17,7 @@ A person who changes data in a MongoDB migration writes it in `migration.ts`, ru
 
    The first row was run on 2026-12-24 for the MongoDB GA inventory. The others were read from the code, and the first slice runs them.
 2. **A transform written with the typed query builder cannot be applied.** `q.from('A').match(…).updateMany(…)` compiles and writes `ops.json`. `db migrate` answers "Unknown DML command kind: updateMany". The architecture docs show this builder in migrations. A typed read, as a check uses, works with seven of the pipeline stages and no others.
-3. **A collection with a default collation and an index cannot be migrated.** MongoDB gives an index the collation of its collection and reports it. The operation's after-check says an index written without a collation has none, so `db init` creates the index and then stops with `MIGRATION.POSTCHECK_FAILED`, and does so on every run.
-4. **A validator with an extra condition passes for ours.** The database holds our `$jsonSchema` and an `$expr` someone added. Writes the contract allows are refused, `db verify --strict` reports a match, and a migration that sets the validator is skipped as done. When the validator has no `$jsonSchema` at all, `db verify` does not show it, and `db update` replaces it without saying so.
+3. **A validator with an extra condition passes for ours.** The database holds our `$jsonSchema` and an `$expr` someone added. Writes the contract allows are refused, `db verify --strict` reports a match, and a migration that sets the validator is skipped as done. When the validator has no `$jsonSchema` at all, `db verify` does not show it, and `db update` replaces it without saying so.
 
 These come before MongoDB is Generally Available because they change what `ops.json` holds, and from then on every 8.x release has to read what an earlier one wrote.
 
@@ -26,9 +25,8 @@ These come before MongoDB is Generally Available because they change what `ops.j
 
 - Any BSON value written in a migration reaches the database with its type, and a reviewer can read it in `ops.json`.
 - Every query the typed builder can make can be the `run` or the check of a data transform.
-- A collection with a default collation can have indexes, also when its migration was written by 8.0.1.
 - Verify, `db update` and the after-check see the whole validator.
-- A migration file 8.0.1 wrote still reads, hashes and applies as it did, apart from the collation case, which now succeeds.
+- A migration file 8.0.1 wrote still reads, hashes and applies as it did.
 
 ## Design
 
@@ -82,25 +80,7 @@ A value JSON holds exactly is written as JSON, as today. Any other BSON value is
 - The reader keeps the typed `aggregate` command, because 8.0.1 wrote it. Nothing writes it any more.
 - A value that still waits for its field's codec (`MongoParamRef`) is refused when the file runs. The builder makes none today. Project 1.3, which makes it encode values by field, adds that step between lowering and converting. Encoding is asynchronous (ADR 204), so `dataTransform` returns a promise from this project on, as PostgreSQL's does, and users see one change. The framework already awaits operations, so a normal `migration.ts` keeps compiling; one that changes the result by hand writes `dataTransform(…).then((op) => …)`. A refusal or an unfilled placeholder now rejects, and must still print as one error.
 
-### 3. Default collations
-
-An index without a collation means "the collection's". MongoDB reports the collation an index ended up with, and none for `simple`. With C the collection's default and D another collation:
-
-| Collection's default | Index has | MongoDB reports | We compare as | A check for "no collation" | A check for `simple` |
-| --- | --- | --- | --- | --- | --- |
-| none or `simple` | none or `simple` | none | none | matches | matches |
-| none or `simple` | D | D | D | no | no |
-| C | none given, or C | C | none | matches | no |
-| C | `simple` | none | `simple` | no | matches |
-| C | D | D | D | no | no |
-
-A check that names a collation matches when what MongoDB reports has the fields it names.
-
-- **The runner** answers a condition on `collation` by this table, for checks whose source is `listIndexes`. It does so at the condition itself, so `not` and both expectations work without a rule of their own. The checks stored in `ops.json` stay as they are, so a migration 8.0.1 wrote now applies.
-- **The verifier and the planner** compare each pair of indexes by the same meaning, because a contract can write part of a collation and MongoDB reports all of it. When the contract's index names a collation X and the live one has X's fields, they are equal. So an index `{ locale: 'en', strength: 3 }` on a collection with `{ locale: 'en' }`, which MongoDB reports as the same collation, does not look like drift. When it names none, they are equal if the live index has the live collection's collation. A live index without a counterpart is described by the fourth column, also in the drop that is written for it. Indexes with the same keys are paired by name first, then by collation.
-- **Text and `2d` indexes** support only `simple`: MongoDB refuses to create one that would inherit another collation (run on 8.3.18). The contract builder refuses such an index unless it says `collation: { locale: 'simple' }`, and says to add that. It never worked, so no one loses anything.
-
-### 4. The whole validator
+### 3. The whole validator
 
 - Introspection keeps everything in a validator: the `$jsonSchema`, now optional, and the remaining conditions in a second field, so that the compiler lists every reader.
 - A condition the contract does not have is something only the database has, like an extra index. `db verify --strict` fails on it and `db verify` warns, as for those. That holds beside our `$jsonSchema`, and for a validator with no `$jsonSchema` on a collection whose contract has none.
@@ -122,12 +102,12 @@ Files that are not written again keep their content and their hash. Running an u
 - **Our own tags, or codec ids beside each value.** Extended JSON is MongoDB's standard, its users know it, and `mongo/bson@1` stores it in `contract.json` already.
 - **A reader for each typed command, stage and expression.** It would freeze some 45 classes of our syntax tree in a stored format, and every stage added later would be a format change.
 - **Have the framework convert to JSON before it hashes.** It would turn the refusal into a transform that matches nothing.
-- **Write the collection's collation into each `createIndex`.** A hand-written `createIndex` and the migrations 8.0.1 wrote would still fail.
 
 ## Non-goals
 
 - BSON values in `contract.json` (a partial filter with a date, enum members of type long or ObjectId, TML-3470). Project 1.1 owns that format.
 - Encoding builder operands by field (project 1.3). Here a value is stored as the builder was given it, so a hex string still matches no ObjectId.
+- Indexes on a collection with a default collation (TML-3612). The implied indexes project fixes them, because its own indexes would make the defect hit every schema with a relation there.
 - A collation setting removed from the contract (TML-3795). The project "no setting is accepted and then ignored" takes it, before GA, because `db verify` will then reject databases it accepts today.
 - Transactions for data transforms (TML-2282).
 - Statements in `migration show`, which prints none for MongoDB today, and previews of hand-written transforms.
@@ -140,8 +120,8 @@ Files that are not written again keep their content and their hash. Running an u
 4. Two `deleteDocuments` that differ only in a regular expression have different ids.
 5. A transform whose check and filter select the documents still to change, stopped half way, finishes on the next `db migrate`.
 6. Each of the eight typed write commands, and a pipeline with a stage the old reader did not know, applies from `ops.json` with the effect it has when run through the client.
-7. A test covers each row of the collation table, for `exists`, `notExists` and `not`. A collection with a default collation and an index passes `db init`, `db migrate`, `db verify --strict` and a second run; so does one with a `simple` index and one with an index that names another collation. So do an index that writes out what the collection's collation has by default, and two indexes on the same keys of which one inherits and one is `simple`. A live index whose collation differs from the contract's meaning is reported, and `db update` replaces it.
-8. The migration 8.0.1 writes for criterion 7 applies unchanged, also on a database where 8.0.1 stopped at it.
+7. Moved to the implied indexes project with TML-3612, and so is 8.
+8. See 7.
 9. `db verify` warns and `db verify --strict` fails on a validator with an extra condition, with or without a `$jsonSchema`; `db update` restores the contract's validator, or removes it when the contract has none, and prints the whole of what it removes, so that pasting it into `mongosh` puts back a condition with an ObjectId and a date in it; a new `collMod` is not skipped over such a validator.
 10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
 11. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB) refuse a file with the marker, and one with `upsert`, before they run any operation of the application. Tested on a database already set up and on a new one, where 8.0.1 creates Prisma's own collections first.
