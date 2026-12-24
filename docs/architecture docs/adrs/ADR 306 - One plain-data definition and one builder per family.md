@@ -49,7 +49,7 @@ The builder takes the definition, the codec lookup and the stack's data types. I
 
 Most refusals carry names and values, and each source words them. Some carry a sentence the builder wrote (`reason`, `message`, `signature`), which the sources pass through as written; where a source needs its own wording, the refusal carries a closed set of reasons instead, as the index shape rules do.
 
-The builder checks the assembled contract last. Those refusals (kind `validator`) come back only when nothing else was refused, so a user sees them in a second round, after fixing the others.
+The builder checks the assembled contract last. Of those refusals (kind `validator`), the one of an id whose type cannot be an `_id` in MongoDB comes back beside any other. The rest come back only when nothing else was refused, so a user sees them in a second round, after fixing the others.
 
 ### The sources
 

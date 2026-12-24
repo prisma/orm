@@ -81,7 +81,7 @@
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 53,
-    "message": "Field \"JsonDefaultKey.id\": @default(\"{}\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, on create and also when it reads a document that lacks \"id\". Without the default, that read fails, and every Prisma 6 create call must then pass \"id\". So first write the value into every document that lacks it, then set it in the application code that creates documents, and only then remove the default."
+    "message": "Field \"JsonDefaultKey.id\": @default(\"{}\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"id\". Set the value in the application code that creates documents, then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_ID_INVALID",

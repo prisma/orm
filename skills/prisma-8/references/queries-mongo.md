@@ -211,6 +211,10 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
+**`Bson` fields.** Such a field holds any stored value; an `Unsupported("...")` field of a Prisma 6 schema is one. A stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer. So don't write back what you read. Leave the field out of updates; when it is inside an embedded document, which is written as a whole, so that a value written without the field deletes it, update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x'), u('reading.count').inc(1)])`. Use a path only where the embedded document exists: MongoDB refuses the update where it is null, and where it is missing it stores a document with those keys alone. There, write the whole value. To write a value yourself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one. For an `Unsupported` field, the Prisma 6 client hid the value, so use `select` where a row leaves the application.
+
+**Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+
 **Deleting a document that others refer to.** Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and leaves every document that refers to the deleted one as it is. A Prisma 6 `schema.prisma` used as the contract source may have these attributes, and Prisma 6 also acts where they are not written. `contract emit` lists the relations by action in the warning `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`. Before you write or port a delete, look up in that list every relation that refers to the model, and do its action first:
 
 ```typescript
@@ -239,10 +243,6 @@ await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.pull(tagId
 ```
 
 When the other model keeps a list too, as every many-to-many relation of a Prisma 6 schema does (`contract emit` lists them in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`), make the same change there: `db.orm.tags.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)])`. Otherwise the include from the tag, and Prisma 6 code that is still running, does not see the link, without an error. These are two writes, so a failure in between leaves the lists different; both are safe to repeat. Deleting a document does not remove its id from any list. An include ignores such an id; to clean up, `db.orm.posts.where({ tagIDs: tagId }).updateAndCount((p) => [p.tagIDs.pull(tagId)])`.
-
-**`Bson` fields.** Such a field holds any stored value; an `Unsupported("...")` field of a Prisma 6 schema is one. A stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer. So don't write back what you read. Leave the field out of updates; when it is inside an embedded document, which is written as a whole, update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x')])`. To write a value yourself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one. For an `Unsupported` field, the Prisma 6 client hid the value, so use `select` where a row leaves the application.
-
-**Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
 ## Workflow — Aggregates
 
