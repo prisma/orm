@@ -79,29 +79,28 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
 
 ## Workflow — `ops.json` is out of date
 
-`MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was last written from it, so `db migrate` would not run the edit. A database that `db migrate` refused with it has not passed the migration; the question is about the others (*Key Concepts*, "Whether a database has passed a migration").
+`MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was written from it, so `db migrate` would not run the edit. What to do depends on whether a deployed database has passed the migration (*Key Concepts*, "Whether a database has passed a migration"). The one that `db migrate` just refused has not; ask about the others. If you gave the CLI `--config`, give it to `migration.ts` and to each `prisma` command below too.
 
-`MIGRATION.CHECK_OPS_SOURCE_UNREADABLE` means that `ops.source.json` is damaged, so Prisma can't tell. Restore it from Git. If no commit has a good one, go on as for an edited `migration.ts`.
+**None has.** Run `node <package dir>/migration.ts` and commit the folder. If your own development database has passed it, bring it along as in step 3.
 
-If no deployed database has passed it, run `node <package dir>/migration.ts` and commit the folder. If your own development database has already passed it, by running it or through `db update`, bring it along as in step 3. If you gave the CLI `--config`, give the same `--config <path>` to `migration.ts` and to each `prisma` command below.
+**One may have.** If `migration.ts` was already run since the edit, first restore `migration.json`, `ops.json` and `ops.source.json` from the last commit before that run, or step 1 compares the edit with itself. If that commit has no `ops.source.json`, delete the one in the folder. If no commit has an earlier `ops.json`, take the edit out of `migration.ts`, run the file, which writes the three again, and put the edit back. Then stop at the first that fits:
 
-If a deployed database may have passed the migration, go through these in order and stop at the first that fits:
-
-1. **The operations are the same.** Run `node <package dir>/migration.ts --dry-run`, which writes nothing. If it prints the `migrationHash` that is in `migration.json`, run the file without `--dry-run` and commit, whichever databases have passed the migration. A generated id or a timestamp gives another hash on every run, so when the hash differs, compare the printed operations with `ops.json`: if only such values differ, the edit is a repair (step 2).
+1. **The operations are the same.** `node <package dir>/migration.ts --dry-run` writes nothing. If it prints the `migrationHash` that is in `migration.json`, run the file without `--dry-run` and commit. If the hash differs, compare the printed operations with `ops.json`: a generated id or a timestamp is new on every run, and if nothing else differs, do the same.
 2. **The edit is a repair** (*Key Concepts*, "Two kinds of edit"). Run the file and commit.
 3. **Only databases whose policy includes `reconcile` have passed it.** Run the file and commit. Bring them along with `prisma db update`, which brings only what the contract declares. Make any other change there by hand: rows, or an object that a `rawSql` step creates.
-4. **The earlier `migration.ts` can't go back,** for example because an upgrade removed something it imports, and `ops.json` holds the right operations. Delete `ops.source.json` and commit that: Prisma then has nothing to compare and runs `ops.json`. In any other case the edit would silently not run.
+4. **The earlier `migration.ts` can't go back,** for example because an upgrade removed something it imports, and `ops.json` holds the right operations. Delete `ops.source.json` and commit that: Prisma then runs `ops.json` without comparing. In any other case the edit would silently not run.
 5. **Anything else.** The databases that passed the migration would never get the edit, so it moves to a new migration:
    1. Save the edited file as `<package dir>/migration.edited.ts`.
-   2. Was the file already run after the edit? Then first restore `migration.json`, `ops.json` and `ops.source.json` from the commit before that run, or from the current commit if the run isn't committed. If that commit has no `ops.source.json`, delete the one in the folder, take the edit out of `migration.ts` by hand, and skip the next command. If no commit holds an earlier `ops.json`, not even on a branch that was squashed, no deploy from Git ran one: the databases have the edit, and there is nothing to undo.
-   3. Put the earlier text back into `migration.ts`:
+   2. Put the earlier text back into `migration.ts`:
 
       ```bash
       node -e 'const d=process.argv[1];fs.writeFileSync(d+"/migration.ts",JSON.parse(fs.readFileSync(d+"/ops.source.json","utf8")).migrationTs)' <package dir>
       ```
 
-      If `ops.source.json` is damaged and in no commit, restore `migration.ts` from the commit before the edit instead, and delete `ops.source.json`.
-   4. Make the change in a new migration (*Workflow — Change what a deployed migration did*), taking the steps from the saved file, which you then delete.
+      Without a good `ops.source.json`, delete it and take the edit out of `migration.ts` with Git or by hand.
+   3. Make the change in a new migration (*Workflow — Change what a deployed migration did*), taking the steps from the saved file, which you then delete.
+
+**`MIGRATION.CHECK_OPS_SOURCE_UNREADABLE`** means that `ops.source.json` is damaged. Restore it from Git. If no commit has a good one, go through the cases above.
 
 ## Workflow — Change what a deployed migration did
 
