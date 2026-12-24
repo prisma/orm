@@ -25,10 +25,7 @@ const family = mongoFamilyDescriptor.create(
   }),
 );
 
-type Input = Parameters<typeof defineContract>[0];
-
-function emitted(input: Input): MongoContract {
-  const contract = defineContract(input);
+function emitted(contract: unknown): MongoContract {
   return family.deserializeContract(JSON.parse(JSON.stringify(contract))) as MongoContract;
 }
 
@@ -115,113 +112,124 @@ const BugOfOwnedTask = model('Bug', { base: 'Task', fields: { severity: text } }
 
 const cases: readonly {
   readonly reason: string;
-  readonly refused: Input;
-  readonly waysOut: Readonly<Record<string, Input>>;
+  readonly refused: () => unknown;
+  readonly waysOut: Readonly<Record<string, () => unknown>>;
 }[] = [
   {
     reason: 'embedded-model-not-owned',
-    refused: { models: { Post, Comment: CommentUnowned } },
+    refused: () => defineContract({ models: { Post, Comment: CommentUnowned } }),
     waysOut: {
-      'set the owner': { models: { Post, Comment: CommentOwned } },
-      'use a value object': {
-        models: { Post: PostHoldingValue },
-        valueObjects: { CommentValue },
-      },
+      'set the owner': () => defineContract({ models: { Post, Comment: CommentOwned } }),
+      'use a value object': () =>
+        defineContract({
+          models: { Post: PostHoldingValue },
+          valueObjects: { CommentValue },
+        }),
     },
   },
   {
     reason: 'embedded-model-has-collection',
-    refused: { models: { Post, Comment: CommentStored } },
+    refused: () => defineContract({ models: { Post, Comment: CommentStored } }),
     waysOut: {
-      'give the relation { from, to }': {
-        models: { Post: PostReferring, Comment: CommentStored },
-      },
-      'use a value object': {
-        models: { Post: PostHoldingValue, Comment: CommentStored },
-        valueObjects: { CommentValue },
-      },
+      'give the relation { from, to }': () =>
+        defineContract({
+          models: { Post: PostReferring, Comment: CommentStored },
+        }),
+      'use a value object': () =>
+        defineContract({
+          models: { Post: PostHoldingValue, Comment: CommentStored },
+          valueObjects: { CommentValue },
+        }),
     },
   },
   {
     reason: 'owned-model-has-collection',
-    refused: { models: { Post, Comment: CommentBoth } },
+    refused: () => defineContract({ models: { Post, Comment: CommentBoth } }),
     waysOut: {
-      'remove the collection, when the owner embeds it': {
-        models: { Post, Comment: CommentOwned },
-      },
-      'remove the owner, when it does not': {
-        models: { Post: PostAlone, Comment: CommentStored },
-      },
-      'remove the owner, when it refers to it': {
-        models: { Post: PostReferring, Comment: CommentStored },
-      },
+      'remove the collection, when the owner embeds it': () =>
+        defineContract({
+          models: { Post, Comment: CommentOwned },
+        }),
+      'remove the owner, when it does not': () =>
+        defineContract({
+          models: { Post: PostAlone, Comment: CommentStored },
+        }),
+      'remove the owner, when it refers to it': () =>
+        defineContract({
+          models: { Post: PostReferring, Comment: CommentStored },
+        }),
     },
   },
   {
     reason: 'reference-to-owned-model',
-    refused: { models: { Post: PostReferring, Comment: CommentOwned } },
+    refused: () => defineContract({ models: { Post: PostReferring, Comment: CommentOwned } }),
     waysOut: {
-      'remove the relation': { models: { Post: PostAlone, Comment: CommentOwned } },
-      'store the model in a collection': {
-        models: { Post: PostReferring, Comment: CommentStored },
-      },
+      'remove the relation': () =>
+        defineContract({ models: { Post: PostAlone, Comment: CommentOwned } }),
+      'store the model in a collection': () =>
+        defineContract({
+          models: { Post: PostReferring, Comment: CommentStored },
+        }),
     },
   },
   {
     reason: 'embedded-model-contains-itself',
-    refused: { models: { Node: NodeEmbedding } },
+    refused: () => defineContract({ models: { Node: NodeEmbedding } }),
     waysOut: {
-      'use a value object': { models: { Node: NodeHoldingValue }, valueObjects: { Child } },
+      'use a value object': () =>
+        defineContract({ models: { Node: NodeHoldingValue }, valueObjects: { Child } }),
     },
   },
   {
     reason: 'embedded-model-is-variant',
-    refused: { models: { Task, Bug, Release: releaseEmbedding('Bug') } },
+    refused: () => defineContract({ models: { Task, Bug, Release: releaseEmbedding('Bug') } }),
     waysOut: {
-      'use a value object': {
-        models: { Task, Bug, Release: ReleaseHoldingValue },
-        valueObjects: { BugValue },
-      },
+      'use a value object': () =>
+        defineContract({
+          models: { Task, Bug, Release: ReleaseHoldingValue },
+          valueObjects: { BugValue },
+        }),
     },
   },
   {
     reason: 'embedded-model-has-variants',
-    refused: {
-      models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: releaseEmbedding('Task') },
-    },
+    refused: () =>
+      defineContract({
+        models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: releaseEmbedding('Task') },
+      }),
     waysOut: {
-      'use a value object': {
-        models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: ReleaseHoldingValue },
-        valueObjects: { BugValue },
-      },
+      'use a value object': () =>
+        defineContract({
+          models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: ReleaseHoldingValue },
+          valueObjects: { BugValue },
+        }),
     },
   },
   {
     reason: 'embed-relation-on-variant',
-    refused: { models: { Task, Bug: BugEmbedding, Report } },
+    refused: () => defineContract({ models: { Task, Bug: BugEmbedding, Report } }),
     waysOut: {
-      'use a value object field on the variant': {
-        models: { Task, Bug: BugHoldingValue },
-        valueObjects: { ReportValue },
-      },
+      'use a value object field on the variant': () =>
+        defineContract({
+          models: { Task, Bug: BugHoldingValue },
+          valueObjects: { ReportValue },
+        }),
     },
   },
   {
     reason: 'owner-on-variant',
-    refused: { models: { Task, Bug: BugOwned, Release } },
-    waysOut: { 'remove the owner': { models: { Task, Bug, Release } } },
+    refused: () => defineContract({ models: { Task, Bug: BugOwned, Release } }),
+    waysOut: { 'remove the owner': () => defineContract({ models: { Task, Bug, Release } }) },
   },
 ];
 
 describe.each(cases)('the refusal $reason', ({ reason, refused, waysOut }) => {
   it('is raised', () => {
-    expect(() => defineContract(refused)).toThrow(
-      expect.objectContaining({ meta: expect.objectContaining({ reason }) }),
-    );
+    expect(refused).toThrow(expect.objectContaining({ meta: expect.objectContaining({ reason }) }));
   });
 
-  it.each(Object.entries(waysOut))('has a way out that emit accepts: %s', (_label, input) => {
-    expect(() => emitted(input)).not.toThrow();
+  it.each(Object.entries(waysOut))('has a way out that emit accepts: %s', (_label, build) => {
+    expect(() => emitted(build())).not.toThrow();
   });
 });
 
@@ -236,7 +244,7 @@ it('keeps the storage hash 8.0.1 wrote when only the missing owner is added', ()
     ),
   );
   const Comment = model('Comment', { owner: 'Post', fields: { text } });
-  expect(emitted({ models: { Post, Comment } }).storage.storageHash).toBe(
+  expect(emitted(defineContract({ models: { Post, Comment } })).storage.storageHash).toBe(
     stored.storage.storageHash,
   );
 });
