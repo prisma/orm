@@ -40,7 +40,7 @@ Search for `.upsert(`, also where the arguments come from a variable or a helper
 - **Both give it, with different values:** the new document now gets the value in `create`. If the code relied on the old result, put that value in `create`. In the example, write `count: 1` to count the first visit.
 - **`create` gives `null`, and `update` uses `inc`, `mul`, `push`, `addToSet`, `pull` or `pop`:** before, the new document never got that `null`. Now it does, and the next `upsert` that matches it fails, because these operations fail on a stored `null`. Give 0 or an empty list in `create`, or leave the field out.
 - **Only `update` gives it:** the new document no longer has the field, unless the `where` gives it. Add it to `create` if it should: `lastVisit: now`.
-- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. If the `where` gives the field a value, the operation started from that value instead: `where({ count: 3 })` with `mul(2)` stored 6. Now the new document has the value in `create`, which is most likely what the code meant. To keep the old result, give it in `create`: 0 for `mul`, or what the operation makes of the value in the `where`. Where the old result was no field, leave the field out of `create`, which works for an optional field only.
+- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. If the `where` gives the field a value, the operation started from that value instead: `where({ count: 3 })` with `mul(2)` stored 6. Now the new document has the value in `create`, which is most likely what the code meant. To keep the old result, give it in `create`: 0 for `mul`, or what the operation makes of the value in the `where`. Where the old result was no field, leave the field out of `create`. This works only for an optional field that the `where` does not name, because MongoDB copies the value in the `where` into the new document.
 
 A test that checks a document right after the first `upsert` shows the difference. Change what it expects only where you chose the new result; otherwise fix `create`.
 
@@ -60,7 +60,7 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Replacing an `upsert`
 
-1. Send the change with `updateFirst`. For two operations on one field, which `updateFirst` refuses too, use `findOneAndUpdate` of the query builder (`db.query`) instead.
+1. Send the change with `updateFirst`. For two operations on one field, which `updateFirst` refuses too, use `findOneAndUpdate` of the query builder (`db.query`) instead. Two that cannot share one update, such as `inc` and `mul`, need a second update: filter it on the `id`, and send it only when the first one found a document.
 2. Only if it returned no document, call `create`. Give it the values of the `where` too, because only an `upsert` adds them by itself.
 
 For the query builder, the entry `mongo-one-operation-per-field` has an example and says how it differs from the ORM: among other things, it takes names and values as they are stored, fills no generated fields and knows no variants.
