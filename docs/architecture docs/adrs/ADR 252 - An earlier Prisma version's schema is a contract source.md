@@ -58,7 +58,7 @@ The Prisma 7 schema is the one description of the database that Prisma 7's own m
 
 ## Every construct is described exactly, or it is an error
 
-There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
+There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. The [amendment of December 24, 2026](#amendment-december-24-2026--what-a-reader-may-leave-out-with-a-warning) says what it may leave out with a warning. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
@@ -175,3 +175,30 @@ The earlier version records its applied migrations in `_prisma_migrations`, a ta
 - **SQLite, MySQL and MariaDB:** a contract has one namespace, the database being read, with unqualified table names, so a contract that declares a table named `_prisma_migrations` shows it, and one that does not leaves it out.
 
 `db schema` reads the database without a contract, so it always leaves the table out.
+
+## Amendment (December 24, 2026) — what a reader may leave out with a warning
+
+A Prisma 6 schema for MongoDB can say this:
+
+```prisma
+model Post {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+```
+
+MongoDB has no foreign keys. When the application deletes a user, the Prisma 6 client itself deletes the user's posts. The database holds nothing that says so, and Prisma 8 does not do it ([ADR 301](<./ADR 301 - Prisma 8 has no relationMode prisma.md>)).
+
+The reader accepts this schema. The contract has the relation and says nothing about `onDelete`, and `contract emit` gives one warning that lists every relation whose action Prisma 8 does not perform.
+
+A reader may leave something out in this way only when both of these hold:
+
+1. **The database does not hold it.** The contract describes the database, so it is still exact without it, and `db sign` and `db verify` find nothing.
+2. **The user is told.** What Prisma 8 does differently must not first show as wrong data in production. So the reader gives a warning on every emit. It names each place concerned, what the earlier version did there, what can go wrong, and what to do instead. Defaults the earlier version applied without being asked are included, since no line in the schema shows them.
+
+When either fails, the construct is refused, as before. An `onDelete` on a PostgreSQL foreign key fails the first: the database holds it, so the contract must state it. A default the earlier version's client fills, such as `@default(cuid())` on an id, fails the second when the reader cannot translate it: the contract would be exact, but creating a document through Prisma 8 would need a value the schema says is optional, so the schema and the client would disagree.
+
+**Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. Prisma 6 would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
+
+**Why not put the actions in the contract.** The contract holds what Prisma 8 honours. An action that is recorded and never performed is a promise the client breaks.

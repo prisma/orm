@@ -1099,9 +1099,31 @@ A `@db.*` attribute the source does not read. The source reads every native type
 
 The Prisma 6 schema has no `datasource` block, or its `provider` is not `mongodb`. Use the source only with a MongoDB schema. The source stops at this finding and reports nothing about the models, so the only other findings are parse errors. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
-### PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED
+### PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED
 
-`onDelete`, `onUpdate`, or `map` on `@relation`. Prisma 8 enforces no referential actions on MongoDB, and MongoDB has no foreign key constraint for `map` to name. The Prisma 6 client emulates referential actions, so removing `onDelete` or `onUpdate` can change the Prisma 6 app: its client then applies its default, `Restrict` for `onDelete` on a required relation (deleting a parent that still has children fails with P2014), `SetNull` for `onDelete` on an optional one (the children's key is set to null), and `Cascade` for `onUpdate`. The message names the default and its effect, or says nothing changes when the argument already names the default. Handle related documents in application code, then remove the argument. Removing `map` changes nothing in the Prisma 6 app. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+A warning, not an error: `contract emit` still writes the contract. MongoDB has no foreign keys, so the Prisma 6 client itself carries out `onDelete` and `onUpdate`, and Prisma 8 does not. Deleting a user through Prisma 8 leaves the posts that refer to that user as they are, whatever the schema says.
+
+The message lists the relation fields by action. The actions the schema writes come first. The others follow, marked "the Prisma 6 default", because Prisma 6 also acts where nothing is written: `onDelete` is then `Restrict` when every field in `fields:` is required and `SetNull` when one is optional, and `onUpdate` is `Cascade`. Where code moves to Prisma 8, do the listed action in that code:
+
+| Action | What Prisma 6 does | What to do in your code |
+| --- | --- | --- |
+| `onDelete: Cascade` | Deletes the documents that refer to the deleted one | Delete them first, then the document. If they are referred to as well, start with the documents furthest away |
+| `onDelete: SetNull` | Sets the key to `null` in the documents that refer to it | Set it to `null` first, then delete the document |
+| `onDelete: Restrict` | Refuses the delete while a document refers to it | Look for such a document first, and don't delete if there is one |
+| `onUpdate: Cascade` | Writes the new value into the keys that hold the old one | Update those keys together with the document |
+| `onUpdate: SetNull` | Sets the keys that hold the old value to `null` | Set them to `null` together with the update |
+| `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document first, and don't change the value if there is one |
+| `NoAction` | Nothing | Nothing. It is not listed |
+
+These are separate writes, so a document that another client adds between them can still be left pointing at a document that is gone.
+
+A relation that refers to the field stored as `_id` is never listed with an `onUpdate`, because MongoDB never changes an `_id`. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema with nothing to list gives no warning.
+
+Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each action, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+
+### PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED
+
+`map` on `@relation`. It names a foreign key constraint, and MongoDB has none, so Prisma 6 refuses it on MongoDB too. Remove it. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_SCHEMA_READ_FAILED
 

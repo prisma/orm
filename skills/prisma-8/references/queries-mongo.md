@@ -207,6 +207,26 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
+**Deleting a document that others refer to.** Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and leaves every document that refers to the deleted one as it is. A Prisma 6 `schema.prisma` used as the contract source may have these attributes, and Prisma 6 also acts where they are not written. `contract emit` lists the relations by action in the warning `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`. Before you write or port a delete, look up in that list every relation that refers to the model, and do its action first:
+
+```typescript
+// onDelete: Cascade — delete the related documents, then the document.
+await db.orm.posts.where({ authorId: id }).deleteAndCount();
+await db.orm.users.where({ id }).deleteFirst();
+
+// onDelete: SetNull — clear the key, then delete.
+await db.orm.comments.where({ authorId: id }).updateAndCount({ authorId: null });
+await db.orm.users.where({ id }).deleteFirst();
+
+// onDelete: Restrict — stop when a related document exists.
+if ((await db.orm.invoices.where({ userId: id }).first()) !== null) {
+  throw new Error('This user still has invoices');
+}
+await db.orm.users.where({ id }).deleteFirst();
+```
+
+If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. These are separate writes: a post that another client adds between them is left pointing at a user that is gone.
+
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
 ## Workflow — Aggregates
