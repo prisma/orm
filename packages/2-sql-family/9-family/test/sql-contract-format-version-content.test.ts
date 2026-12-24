@@ -82,13 +82,18 @@ describe('content that version 2 added to a SQL contract', () => {
     expect(namespacesSeen.map(isPlainRecord)).toEqual([true, true]);
   });
 
-  it('is looked for in the storage the file will have, without the empty index options it leaves out', () => {
+  it('is looked for in the normal form of storage, on writing and on reading, so empty index options are not found', () => {
     content.splice(0, content.length, {
       version: 2,
       nameIn: ({ storage }) =>
         JSON.stringify(storage.namespaces).includes('"options"') ? 'index options' : undefined,
     });
 
+    const readAsVersion1 = (options: Record<string, string>) =>
+      serializer.deserializeContract({
+        ...version2FileWithIndexOptions(options),
+        formatVersion: 1,
+      });
     const versionWritten = (options: Record<string, string>) =>
       serializer.serializeContract(
         serializer.deserializeContract(version2FileWithIndexOptions(options)),
@@ -96,5 +101,7 @@ describe('content that version 2 added to a SQL contract', () => {
 
     expect(versionWritten({ fillfactor: '70' })).toBe(2);
     expect(versionWritten({})).toBe(1);
+    expect(() => readAsVersion1({ fillfactor: '70' })).toThrow('needs format version 2');
+    expect(() => readAsVersion1({})).not.toThrow();
   });
 });

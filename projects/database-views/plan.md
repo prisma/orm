@@ -42,7 +42,7 @@ Looking up a model's columns in a table or a view changes conditional types that
 
 **Work**
 
-- The `view` kind, its schema and normal form; the model storage type beside `SqlModelStorage`; `view` in `SQL_BUILTIN_KINDS`; the published JSON schema; the emitted types.
+- The `view` kind, its schema and normal form; the model storage type beside `SqlModelStorage`; `SQL_BUILTIN_KINDS` stays as it is, because a new built-in kind is a major change (`packages/9-public/value-sets.json`), so a contract view gives a database view at `entries.view.<name>`; the published JSON schema; the emitted types.
 - The condition for version 2, with a test on each reading path that a version 1 file with a view is refused.
 - The stored columns for all four targets, with fixed-answer hash tests for each: an aggregate, an enum, a MySQL `varchar` with a stated length. One without is refused. The refusal of views in a target's factory also blocks reading a contract, so on SQLite, MySQL and MariaDB these tests call the normal form and the filling directly; don't weaken the refusal for them. MySQL's factory fills parameters for tables; for a view it fills enum members and no defaults.
 - A view and a table with one name in one namespace are refused. So are views on targets that don't support them yet.
@@ -105,7 +105,7 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 
 **Outcome.** The schema in prisma/orm#31367 emits, signs and reads. TML-3269 is done.
 
-**Work.** Lower a `view` block as a view; extend TML-4404's condition for relations without a foreign key; keep an optional relation without one optional, for `relationMode = "prisma"` as well, where TML-4404 refuses it until then (`PSL.PRISMA7_RELATION_UNRESOLVED`) and has a fixture to turn round; leave out default type parameters; raise `PSL.PRISMA7_VIEW_UNSUPPORTED` only for a target that doesn't support views yet, and update the error reference and both READMEs; `orm init` stops refusing such schemas; ADR 252; the upgrade guide.
+**Work.** Lower a `view` block as a view; extend TML-4404's condition for relations without a foreign key; keep an optional relation without one optional, for `relationMode = "prisma"` as well, where TML-4404 (#31640) refuses it until then with `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` and has a fixture to turn round, `relation-mode-optional-over-required`; leave out default type parameters; raise `PSL.PRISMA7_VIEW_UNSUPPORTED` only for a target that doesn't support views yet, and update the error reference and both READMEs; `orm init` stops refusing such schemas; ADR 252; the upgrade guide.
 
 **Criteria.** 1, 2, 5, 8 and 12.
 
@@ -113,7 +113,7 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 
 **Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6b builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
 
-**The error code.** The last of 5, 6a and 6b to merge checks whether every input that raised `PSL.PRISMA7_VIEW_UNSUPPORTED` in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, that slice removes the code and records it in `packages/9-public/removed-error-codes.json`, adds this case to "Public API Compatibility" and ADR 239, marks the entry in the error reference "Retired.", and adds a line for the release notes to TML-4382.
+**The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
 
 **Criteria.** 13, 6 and 7 on each database.
 
