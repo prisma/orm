@@ -81,6 +81,23 @@ interface PrismaVitePluginOptions {
 8. **Initial emit**: The contract is emitted immediately on server start
 9. **Queued hot updates**: When any watched file changes, a debounced re-emit is requested; if another emit is already running, the plugin runs one follow-up emit after the current one settles
 
+### What a re-emit of a TypeScript contract runs again
+
+A re-emit reads and runs the contract file and the project files it imports again: TypeScript, that of workspace packages included, ES modules in JavaScript, and JSON. Their top-level code therefore repeats on every save, so keep connections and timers out of them.
+
+These edits still need a restart of the dev server. The plugin may log nothing after them, or log "Emitted contract" with the old content:
+
+- An edit to an installed package, or to the built JavaScript of a workspace package.
+- An edit to a CommonJS file (`.cts`, `.cjs`).
+- An edit to a file, also a TypeScript one, that the contract reaches only through one of these.
+- When Vite itself runs on Bun, an edit to any file that the contract imports.
+
+If the contract emits when the dev server starts but fails after a save, look for a project file that both the contract and a CommonJS file or a package import: after the first emit, each of them has its own copy. Turn the CommonJS file into an ES module, or import the shared file in only one of the two places. A restart helps only until the next save.
+
+If the dev server stops with an error from a package that the contract imports, fix the package and start the server again.
+
+Each re-emit keeps the previous copy of these files in memory: about 140 KB for a contract of 40 models, and 660 KB for 200. Restart the dev server if a very long session with a large contract uses too much memory.
+
 ## Architecture
 
 ```mermaid
@@ -122,7 +139,7 @@ graph TD
 
 ## Examples
 
-- `examples/prisma-8-demo` — plain Vite + React SPA, covers TS-first and PSL-first contracts. Run `pnpm dev`, edit `prisma/contract.ts`, watch the artifacts regenerate.
+- `examples/prisma-8-demo` — plain Vite + React SPA with a Prisma schema. Run `pnpm dev`, edit `src/prisma/contract.prisma`, watch the artifacts regenerate.
 - `examples/react-router-demo` — React Router v7 Framework Mode (SSR). The plugin runs alongside `@react-router/dev/vite`; a `loader` and an `action` exercise the Prisma 8 runtime on the server, and a smoke test proves a PSL edit re-emits the contract without a manual command. See `examples/react-router-demo/test/react-router.smoke.e2e.test.ts` for the validation flow.
 
 ## Related

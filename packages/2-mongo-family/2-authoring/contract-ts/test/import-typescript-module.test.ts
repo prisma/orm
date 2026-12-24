@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { timeouts } from '@repo/test-utils';
 import { join, resolve } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importTypeScriptModule, type ModuleHooksHost } from '../src/import-typescript-module';
@@ -44,7 +45,7 @@ async function commonjsPackage(path: string, files: Record<string, string>): Pro
 
 const p = (path: string) => JSON.stringify(path);
 
-describe('importTypeScriptModule', () => {
+describe('importTypeScriptModule', { timeout: timeouts.typeScriptCompilation }, () => {
   it('loads a module with import syntax from a package whose type is commonjs', async () => {
     await commonjsPackage(dir, {
       'storage.ts': 'export const tables: number = 1;\n',
