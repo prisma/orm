@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { timeouts } from '@repo/test-utils';
 import { join, resolve } from 'pathe';
-import { format, type Options } from 'prettier';
+import { format, type Options, version as prettierVersion } from 'prettier';
 import { describe, expect, it, vi } from 'vitest';
 import { isSameProgram } from '../src/same-program';
 
@@ -28,6 +28,14 @@ describe('two versions of a migration.ts with the same program', () => {
   ])('differ in %s', async (_, stored, current) => {
     expect(await same(stored, current)).toBe(true);
   });
+});
+
+it('is judged for users by the exact prettier version that these tests ran with, because another one could report formatting as a change', () => {
+  const published = readFileSync(
+    join(import.meta.dirname, '../../../../9-public/@prisma/orm-toolchain/package.json'),
+    'utf-8',
+  );
+  expect(JSON.parse(published).dependencies.prettier).toBe(prettierVersion);
 });
 
 describe('two versions of a migration.ts with different programs', () => {
