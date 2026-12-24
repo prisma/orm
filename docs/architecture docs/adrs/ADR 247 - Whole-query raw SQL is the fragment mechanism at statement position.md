@@ -4,7 +4,7 @@ Status: **Accepted**
 
 Amended: 2026-11-10 — a builder query, or a builder INSERT, UPDATE or DELETE after `.returning()`, embeds in a raw template as one statement part (see "Amendment 2026-11-10").
 
-Amended: 2026-12-24 — a raw template no longer loses a backslash that JavaScript would drop (see "Amendment 2026-12-24").
+Amended: 2026-12-24 — a raw template sends a backslash that JavaScript would drop, except in `\$` (see "Amendment 2026-12-24").
 
 Related: [ADR 012 — Raw SQL escape hatch with required annotations](<./ADR 012 - Raw SQL Escape Hatch.md>) introduced raw plans as AST-less envelopes carrying `meta.annotations`. This ADR supersedes that plan-construction model: a whole-query raw statement is an AST node like any other. ADR 012's minimal annotation schema is unaffected.
 
@@ -195,7 +195,7 @@ The builder query's parameters take their place in template order. The two `fns.
 
 **Out of scope: reusing the builder query's row in the outer spec.** A raw row query publishes its declared columns as `.returns`; a builder query has no equivalent. Its row fields carry codec ids but not the output types an outer spec entry needs. The outer `returnsRow` names its columns with contract column references (`post.columns.title`) or codec ids.
 
-## Amendment 2026-12-24: no backslash disappears
+## Amendment 2026-12-24: how a raw template reads backslashes
 
 This removes the spaces from `a` on PostgreSQL:
 
@@ -219,10 +219,13 @@ db.raw.sql`update r set a = regexp_replace(a, '\s+', '', 'g')`.affectedCount()
 
 **Why `\b` and `\x41` are refused.** In SQL, `\b` is almost always part of a regular expression, and `\x` with digits is bytea's hexadecimal form. 8.0.1 sent a backspace for the first, and for `'\x6869'::bytea` the text `h69`, with no error. Sending them as written instead would be right for most of these statements, but would silently change one that did want the character. The error says to double the backslash, and that `\u0008` or `\u0041` writes the character.
 
-**What this costs.** Two kinds of statement that gave the wanted result in 8.0.1 change:
+**Why they are refused at once.** The [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says that, where we can, one release warns before a later one refuses an input that was accepted by mistake. Here a release that only warned would go on sending the wrong bytes, so an application that upgraded and missed the warning would go on storing wrong data. The refusal stores nothing, and the rewrite is one step.
+
+**What this costs.** Two kinds of statement that gave the wanted result in 8.0.1 change, and one kind stays wrong:
 
 - `replace(body, '\xA0', ' ')` replaced non-breaking spaces, and now throws. We accept it because the tag cannot tell this from `'\x6869'::bytea`, which stored the wrong bytes with no error. The throw comes before anything is sent, and the rewrite is one step: `'\u00A0'`.
 - `'a\/b'` in an ordinary string sent `a/b`, and now sends `a\/b` with no error. We accept it because the tag cannot tell this from `'\s+'` without parsing SQL, and refusing both would refuse the statements this change repairs. The upgrade instructions say to look at each such backslash.
+- `'^\$\d+'`, a regular expression for a price, is sent as `'^$\d+'` and matches nothing, with no error. JavaScript has no escape `\$`, so this is a backslash it drops, as in `\s`. We keep dropping it because `\${` is the usual way to write `${` in a template, and `\$` alone has to agree with it, as it did in 8.0.1 and does in the contract's `sql` tag. A literal dollar sign in a regular expression is written `\\$`, and the skill and the upgrade instructions say so.
 
 **Why `'\'` is an exception.** ``LIKE 'a\_b' ESCAPE '\'`` looks for the text `a_b`. With rows `a_b` and `axb` on PostgreSQL:
 

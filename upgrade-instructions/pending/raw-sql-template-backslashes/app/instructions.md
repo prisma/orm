@@ -24,7 +24,7 @@ On MySQL and MariaDB, the database itself drops an unknown backslash inside a st
 **Check what such a statement has written.** In a raw SQL template, `'\s+'` matched the letter "s", and a part of the template with `\1`, or with `\x` or `\u` without its digits, was not sent at all. If such a statement has run, find out which happened, because the repair differs:
 
 - **It did nothing**, because the part that did the work was not sent. The corrected statement does the missing work.
-- **It changed rows.** The corrected statement doesn't bring back what was lost: `'\s+'` deleted every "s", and running the corrected one over those rows only deletes the spaces too. Find the original values first, in a backup or another table. If there are none, ask the user.
+- **It changed rows.** The corrected statement doesn't bring back what was lost: `'\s+'` deleted every "s", and running the corrected one over those rows only deletes the spaces too. Find the original values first, in a backup or another table, and work out the right value from them. Write it only to rows that still hold what the wrong statement left: a row that has changed since then keeps its newer value. If there are no original values, ask the user.
 
 **Migrations.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a `migration.ts` has such a template, compare the SQL in its `ops.json` with the template. When they differ, what to do depends on the databases that have run it. `prisma migration status --db <url>` shows a database's change policy.
 
