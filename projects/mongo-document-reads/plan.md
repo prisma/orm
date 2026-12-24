@@ -53,7 +53,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## Tickets
 
-Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, Done when it has merged.
+Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, also while its pull request is a draft in review, Done when it has merged. In Review means that the pull request waits for the operator's approval, and only the MongoDB GA coordinator sets it. When a pull request goes back to draft, set its tickets back to In Progress at once and tell that coordinator.
 
 ## Validation for every slice
 
