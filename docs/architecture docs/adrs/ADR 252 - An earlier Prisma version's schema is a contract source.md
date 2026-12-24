@@ -198,6 +198,6 @@ is read as
 A schema that states no class is compared without one, so `db verify` does not report a class that only the database has. Two cases follow:
 
 - `prisma db pull` of Prisma 7 leaves out the class of a B-tree index, so a pulled schema can lack a class the database has. Nothing reports it.
-- Removing `ops` from a schema plans nothing and reports nothing. The database keeps its index, and a new database gets the default class.
+- Removing `ops` from a schema plans no operation, and `db verify` reports no difference in the index. The contract's hash changes, so a signed database still needs the migration without operations that `migration plan` writes. The database keeps its index, and a new database gets the default class.
 
 Comparing the class strictly would report the first case as a difference in a database nobody changed, and would refuse contracts `contract infer` has already written, which state no class.

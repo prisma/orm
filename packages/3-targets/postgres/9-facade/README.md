@@ -187,7 +187,7 @@ First look at which classes the indexes need. PostgreSQL prints an operator clas
 SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY indexname;
 ```
 
-**A class that `indexdef` leaves out is the default,** as in `USING gin (tags)` for `tags(ops: JsonbOps)`. Delete only that `ops` from the Prisma 7 schema and run `prisma contract emit`. The index stays the same, neither Prisma 7 nor Prisma 8 plans anything, and `contract print` accepts the index once none of its columns has `ops`.
+**A class that `indexdef` leaves out is the default,** as in `USING gin (tags)` for `tags(ops: JsonbOps)`. Delete only that `ops` from the Prisma 7 schema and run `prisma contract emit`. The index stays the same, neither Prisma 7 nor Prisma 8 plans anything for it, and `contract print` accepts the index once none of its columns has `ops`. The contract still changes, so a database you have already signed needs the new signature: run `prisma migration plan --name default-classes`, which writes a migration with no operations, and `prisma db migrate`. Before you have a baseline, run `prisma db sign` again instead.
 
 **For a class that `indexdef` shows,** as in `USING gin (tags jsonb_path_ops)`, declare the index as an expression index, whose expression is the quoted database column and the operator class. Prisma names such an index itself, so rename the existing index to that name; otherwise the migration builds a new one, which blocks writes to the table while it builds.
 

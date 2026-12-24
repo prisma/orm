@@ -107,7 +107,7 @@ Operator classes:
 - Prisma 7 writes the text of `raw("...")` into its SQL unquoted, so the Postgres binding reads it as PostgreSQL does: letters outside double quotes become lower case.
 - A contract with an operator class is written in format version 2, which a release that reads only version 1 refuses, saying that a newer release wrote it. A contract without one is still written in version 1.
 - The index name ignores `ops`, and an index with a class on a foreign key's own columns backs the foreign key.
-- `db verify` compares a class the schema states with the one the database has. It does not report a class the schema leaves out. So removing `ops` reports nothing and plans nothing, and neither does a schema `prisma db pull` wrote, which leaves out the class of a B-tree index.
+- `db verify` compares a class the schema states with the one the database has. It does not report a class the schema leaves out. So after you remove `ops`, `db verify` reports no difference in the index, and `migration plan` writes a migration with no operations, which brings a signed database to the changed contract. A schema that `prisma db pull` wrote leaves out the class of a B-tree index, and nothing reports that either.
 - A class with its schema in front (`raw("ext.gin_trgm_ops")`) or with parameters (`raw("gist_trgm_ops(siglen=32)")`) is `PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED`, because the contract holds only a name.
 - Prisma 8 PSL cannot declare an operator class yet, so `contract print` refuses the contract and names each such index. The project keeps its Prisma 7 schema as the source until then, or [declares those indexes as expression indexes](../../../3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index).
 
