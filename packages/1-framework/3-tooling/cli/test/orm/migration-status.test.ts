@@ -189,6 +189,31 @@ describe('migration status', () => {
     },
   );
 
+  it('does not say to point the db ref, which records where the database is, at the new migration', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    const own = 'c'.repeat(64);
+    const waitingList = 'd'.repeat(64);
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+      { dirName: '20260202T0000_own', from: HASH_BASE, to: own },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'db', { hash: own, invariants: [] });
+    const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'db'],
+      { cwd: project.dir },
+    );
+
+    expect(statusHeadline(run)).toEqual(
+      expect.stringContaining('The database and the target each have migrations the other lacks.'),
+    );
+    expect(statusHeadline(run)).not.toEqual(expect.stringContaining('ref set'));
+  });
+
   it('says to repair a migration the database applied that could not be read, not that this checkout lacks it', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     for (const migration of [
