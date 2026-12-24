@@ -10,6 +10,7 @@ model User {
   comments Comment[]
   invoices Invoice[]
   audits   Audit[]   @ignore
+  holds    Hold[]    @ignore
 }
 
 model Post {
@@ -54,19 +55,27 @@ model Audit {
 
 model Team {
   id      String   @id @default(auto()) @map("_id") @db.ObjectId
-  slug    String   @unique
+  slug    String?  @unique
   members Member[]
   domains Domain[]
 }
 
 model Member {
   id       String @id @default(auto()) @map("_id") @db.ObjectId
-  teamSlug String
-  team     Team   @relation(fields: [teamSlug], references: [slug])
+  teamSlug String?
+  team     Team?  @relation(fields: [teamSlug], references: [slug], onUpdate: Cascade)
 }
 
 model Domain {
   id       String @id @default(auto()) @map("_id") @db.ObjectId
-  teamSlug String
-  team     Team   @relation(fields: [teamSlug], references: [slug], onUpdate: Restrict)
+  teamSlug String?
+  team     Team?  @relation(fields: [teamSlug], references: [slug], onUpdate: Restrict)
+}
+
+model Hold {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@ignore
 }
