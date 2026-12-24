@@ -302,15 +302,19 @@ function repeatedFieldOpsFix(
 ): string {
   const guide =
     '"One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the';
-  if (method === 'upsert') {
-    return `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. ${guide} differences from the ORM.`;
-  }
+  const combine = `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2)`;
   const addsItems = (['$push', '$addToSet'] as const).some((adder) =>
     operators.every((operator) => operator === adder),
   );
+  if (method === 'upsert') {
+    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. ${guide} differences from the ORM.`;
+    return addsItems
+      ? updateThenCreate
+      : `${combine}. If the operations cannot be combined, replace the upsert. ${updateThenCreate}`;
+  }
   return addsItems
     ? `To add several items in one atomic command, use the query builder (db.query), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. ${guide} other differences. Otherwise send a second update, which is a separate write.`
-    : `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list. Otherwise send a second update, which is a separate write.`;
+    : `${combine}, or set with the whole list. Otherwise send a second update, which is a separate write.`;
 }
 
 /** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
