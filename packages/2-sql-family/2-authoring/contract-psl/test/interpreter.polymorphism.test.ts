@@ -1278,5 +1278,43 @@ model Epic {
         validateSqlContractFully(JSON.parse(JSON.stringify(result.value))),
       ).not.toThrow();
     });
+
+    it('emitted STI variant with a required relation passes full SQL contract validation', () => {
+      const result = interpretPostgresSchema(
+        `model Contact {
+  id          String       @id
+  name        String
+  humanActors HumanActor[] @relation("Human")
+
+  @@map("contact")
+}
+
+model Actor {
+  id   String @id
+  kind String
+
+  @@discriminator(kind)
+  @@map("actor")
+}
+
+model HumanActor {
+  contact   Contact @relation("Human", fields: [contactId], references: [id])
+  contactId String
+
+  @@index([contactId])
+  @@base(Actor, "human")
+}`,
+        { controlMutationDefaults: builtinControlMutationDefaults },
+      );
+
+      if (!result.ok) throw new Error(JSON.stringify(result.failure));
+      expect(modelsOf(result.value)['HumanActor']?.relations['contact']).toMatchObject({
+        cardinality: 'N:1',
+        nullable: false,
+      });
+      expect(() =>
+        validateSqlContractFully(JSON.parse(JSON.stringify(result.value))),
+      ).not.toThrow();
+    });
   });
 });

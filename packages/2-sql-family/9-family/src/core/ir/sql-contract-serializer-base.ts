@@ -64,7 +64,12 @@ function withSqlToOneRelationNullability(contract: Contract<SqlStorage>): Contra
       SqlModelStorage,
       'validateSqlContractFully checked every model storage against the SQL model storage schema'
     >(model.storage);
-    const { ownsForeignKey, columns } = resolveSqlToOneRelationStorage(contract, storage, relation);
+    const { ownsForeignKey, columns } = resolveSqlToOneRelationStorage(
+      contract,
+      storage,
+      relation,
+      model,
+    );
     return {
       ownsReference: ownsForeignKey,
       localFieldNullability: columns.map((column) => column.nullable),

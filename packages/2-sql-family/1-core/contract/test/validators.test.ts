@@ -874,6 +874,158 @@ describe('SQL contract validators', () => {
           }),
         );
       });
+
+      const stiVariantRelationContract = (input: {
+        relationNullable: boolean;
+        fieldNullable: boolean;
+        inheritedFromBase?: boolean;
+        ownTable?: boolean;
+      }) => {
+        const contactField = {
+          type: { kind: 'scalar' as const, codecId: 'pg/int4@1' },
+          nullable: input.fieldNullable,
+        };
+        const variantTable = input.ownTable ? 'human_actor' : 'actor';
+        const actorColumns = {
+          id: col('pg/int4', 'pg/int4@1'),
+          kind: col('pg/text', 'pg/text@1'),
+          ...(input.ownTable ? {} : { contact_id: col('pg/int4', 'pg/int4@1', true) }),
+        };
+        return createContract<SqlStorage>({
+          storage: unboundTables({
+            contact: table({ id: col('pg/int4', 'pg/int4@1') }, { pk: pk('id') }),
+            actor: table(actorColumns, {
+              pk: pk('id'),
+              ...(input.ownTable ? {} : { fks: [fk('actor', ['contact_id'], 'contact', ['id'])] }),
+            }),
+            ...(input.ownTable
+              ? {
+                  human_actor: table(
+                    {
+                      id: col('pg/int4', 'pg/int4@1'),
+                      contact_id: col('pg/int4', 'pg/int4@1', true),
+                    },
+                    {
+                      pk: pk('id'),
+                      fks: [fk('human_actor', ['contact_id'], 'contact', ['id'])],
+                    },
+                  ),
+                }
+              : {}),
+          }),
+          models: {
+            Contact: contractModel('contact', { id: { column: 'id' } }),
+            Actor: {
+              ...contractModel('actor', {
+                id: { column: 'id' },
+                kind: { column: 'kind' },
+                ...(input.inheritedFromBase ? { contactId: { column: 'contact_id' } } : {}),
+              }),
+              fields: {
+                id: { type: { kind: 'scalar', codecId: 'pg/int4@1' }, nullable: false },
+                kind: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false },
+                ...(input.inheritedFromBase ? { contactId: contactField } : {}),
+              },
+              discriminator: { field: 'kind' },
+              variants: { human: crossRef('HumanActor', UNBOUND_NAMESPACE_ID) },
+            },
+            HumanActor: {
+              ...contractModel(
+                variantTable,
+                {
+                  contactId: { column: 'contact_id' },
+                },
+                {
+                  contact: blindCast<ContractRelation, 'test relation literal'>({
+                    to: crossRef('Contact', UNBOUND_NAMESPACE_ID),
+                    cardinality: 'N:1',
+                    nullable: input.relationNullable,
+                    on: { localFields: ['contactId'], targetFields: ['id'] },
+                  }),
+                },
+              ),
+              fields: input.inheritedFromBase ? {} : { contactId: contactField },
+              base: crossRef('Actor', UNBOUND_NAMESPACE_ID),
+            },
+          },
+        });
+      };
+
+      it('accepts a required to-one relation on an STI variant when its own FK field is required in domain', () => {
+        expect(() =>
+          validateSqlContractFully(
+            stiVariantRelationContract({ relationNullable: false, fieldNullable: false }),
+          ),
+        ).not.toThrow();
+      });
+
+      it('rejects a required to-one relation on an STI variant when its own FK field is nullable in domain', () => {
+        expect(() =>
+          validateSqlContractFully(
+            stiVariantRelationContract({ relationNullable: false, fieldNullable: true }),
+          ),
+        ).toThrow(
+          expect.objectContaining({
+            phase: 'storage',
+            message: expect.stringMatching(
+              /Relation "contact" on model "unbound:HumanActor" is required but a local FK column is nullable.*"contact_id"/,
+            ),
+          }),
+        );
+      });
+
+      it('rejects a nullable to-one relation on an STI variant when its own FK field is required in domain', () => {
+        expect(() =>
+          validateSqlContractFully(
+            stiVariantRelationContract({ relationNullable: true, fieldNullable: false }),
+          ),
+        ).toThrow(
+          expect.objectContaining({
+            phase: 'storage',
+            message: expect.stringMatching(
+              /Relation "contact" on model "unbound:HumanActor" is nullable but every local FK column is NOT NULL.*"contact_id"/,
+            ),
+          }),
+        );
+      });
+
+      it('rejects a required to-one relation on an STI variant over a nullable inherited base FK column', () => {
+        expect(() =>
+          validateSqlContractFully(
+            stiVariantRelationContract({
+              relationNullable: false,
+              fieldNullable: true,
+              inheritedFromBase: true,
+            }),
+          ),
+        ).toThrow(
+          expect.objectContaining({
+            phase: 'storage',
+            message: expect.stringMatching(
+              /Relation "contact" on model "unbound:HumanActor" is required but a local FK column is nullable.*"contact_id"/,
+            ),
+          }),
+        );
+      });
+
+      it('still rejects a required to-one relation on an MTI variant over a nullable FK column', () => {
+        expect(() =>
+          validateSqlContractFully(
+            stiVariantRelationContract({
+              relationNullable: false,
+              fieldNullable: false,
+              ownTable: true,
+            }),
+          ),
+        ).toThrow(
+          expect.objectContaining({
+            phase: 'storage',
+            message: expect.stringMatching(
+              /Relation "contact" on model "unbound:HumanActor" is required but a local FK column is nullable.*"contact_id"/,
+            ),
+          }),
+        );
+      });
     });
 
     const manyToManyContract = (relationOverrides: {

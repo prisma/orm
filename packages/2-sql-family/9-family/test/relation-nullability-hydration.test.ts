@@ -194,4 +194,75 @@ describe('to-one relation nullability on deserialization', () => {
     });
     expect(hydratedAuthor(json)).toMatchObject({ nullable: false });
   });
+
+  it('derives nullable: false on an STI variant whose own FK field is required in domain', () => {
+    const contract = createSqlContract({
+      roots: { actors: crossRef('Actor', UNBOUND_NAMESPACE_ID) },
+      models: {
+        Contact: {
+          fields: { id: int },
+          relations: {},
+          storage: {
+            namespaceId: UNBOUND_NAMESPACE_ID,
+            table: 'contact',
+            fields: { id: { column: 'id' } },
+          },
+        },
+        Actor: {
+          fields: { id: int, kind: int },
+          relations: {},
+          discriminator: { field: 'kind' },
+          variants: { human: crossRef('HumanActor', UNBOUND_NAMESPACE_ID) },
+          storage: {
+            namespaceId: UNBOUND_NAMESPACE_ID,
+            table: 'actor',
+            fields: { id: { column: 'id' }, kind: { column: 'kind' } },
+          },
+        },
+        HumanActor: {
+          base: crossRef('Actor', UNBOUND_NAMESPACE_ID),
+          fields: { contactId: int },
+          relations: {
+            contact: toOne({
+              to: crossRef('Contact', UNBOUND_NAMESPACE_ID),
+              on: { localFields: ['contactId'], targetFields: ['id'] },
+            }),
+          },
+          storage: {
+            namespaceId: UNBOUND_NAMESPACE_ID,
+            table: 'actor',
+            fields: { contactId: { column: 'contact_id' } },
+          },
+        },
+      },
+      storage: {
+        namespaces: {
+          [UNBOUND_NAMESPACE_ID]: {
+            id: UNBOUND_NAMESPACE_ID,
+            entries: {
+              table: {
+                contact: {
+                  columns: { id: column(false) },
+                  uniques: [],
+                  indexes: [],
+                  foreignKeys: [],
+                },
+                actor: {
+                  columns: { id: column(false), kind: column(false), contact_id: column(true) },
+                  uniques: [],
+                  indexes: [],
+                  foreignKeys: [],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const json = JSON.parse(JSON.stringify({ formatVersion: 1, ...contract }));
+    const hydrated = new TestSqlContractSerializer().deserializeContract(json);
+    expect(
+      domainModelsAtDefaultNamespace(hydrated.domain)['HumanActor']?.relations['contact'],
+    ).toMatchObject({ cardinality: 'N:1', nullable: false });
+  });
 });
