@@ -597,7 +597,7 @@ export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
   throw unsupported(
     `${indexes.length === 1 ? 'an index gives a column' : `${indexes.length} indexes give a column`} an operator class, which cannot be written in Prisma 8 PSL yet: ${names.join(', ')}.`,
     'An `@@index` field list has no place for an operator class, and printing the index without it would describe a different index.',
-    `Keep the Prisma 7 schema as the contract source for now. To leave Prisma 7 today, declare each of these indexes as an expression index, as ${OPERATOR_CLASS_STEPS} describes.`,
+    `Keep the Prisma 7 schema as the contract source for now. To leave Prisma 7 today, delete \`ops\` where the class is the default and declare the other indexes as expression indexes, as ${OPERATOR_CLASS_STEPS} describes.`,
     { indexes },
   );
 }

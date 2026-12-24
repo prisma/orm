@@ -109,7 +109,7 @@ Operator classes:
 - The index name ignores `ops`, and an index with a class on a foreign key's own columns backs the foreign key.
 - `db verify` compares a class the schema states with the one the database has. It does not report a class the schema leaves out. So after you remove `ops`, `db verify` reports no difference in the index, and `migration plan` writes a migration with no operations, which brings a signed database to the changed contract. A schema that `prisma db pull` wrote leaves out the class of a B-tree index, and nothing reports that either.
 - A class with its schema in front (`raw("ext.gin_trgm_ops")`) or with parameters (`raw("gist_trgm_ops(siglen=32)")`) is `PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED`, because the contract holds only a name.
-- Prisma 8 PSL cannot declare an operator class yet, so `contract print` refuses the contract and names each such index. The project keeps its Prisma 7 schema as the source until then, or [declares those indexes as expression indexes](../../../3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index).
+- Prisma 8 PSL cannot declare an operator class yet, so `contract print` refuses the contract and names each such index. The project keeps its Prisma 7 schema as the source until then, or [deletes `ops` where the class is the default and declares the other indexes as expression indexes](../../../3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index).
 
 ### The predicate of a partial index
 
