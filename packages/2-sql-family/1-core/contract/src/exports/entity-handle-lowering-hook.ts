@@ -5,6 +5,7 @@ export type {
   ResolvedEntityHandleRef,
   ResolvedPackEntityHandle,
   ResolvedPslModelRefs,
+  SqlModelTableEntityOutput,
   SqlNameUniqueAcrossNamespacesOutput,
   SqlPslEntityPlacementOutput,
 } from '../entity-handle-lowering-hook';

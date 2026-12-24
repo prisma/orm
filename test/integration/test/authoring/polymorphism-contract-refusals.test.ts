@@ -79,6 +79,20 @@ describe('contract emit of polymorphic shapes the contract cannot honour', () =>
     expect(await codesOf(`${task()}\n\n${bug}`)).toEqual(['PSL_VARIANT_SHARED_AUTOINCREMENT']);
   });
 
+  it('refuses a generated value on a shared-table variant', async () => {
+    const bug = variant('Bug', 'bug', '  seenAt temporal.CreatedAt');
+    expect(await codesOf(`${task()}\n\n${bug}`)).toEqual(['PSL_GENERATOR_ON_VARIANT_FIELD']);
+  });
+
+  it('refuses a relation to a shared-table variant', async () => {
+    const bug = variant('Bug', 'bug', '  externalRef String');
+    const note =
+      'model Note {\n  id     Int    @id\n  bugRef String\n  bug    Bug    @relation(fields: [bugRef], references: [externalRef])\n}';
+    expect(await codesOf(`${task()}\n\n${bug}\n\n${note}`)).toEqual([
+      'PSL_RELATION_TO_STI_VARIANT',
+    ]);
+  });
+
   it('accepts a field restated exactly, and lists it once, on the base', async () => {
     const bug = variant('Bug', 'bug', '  title    String\n  severity String');
     const result = await authorSqlContractFromPsl(`${task()}\n\n${bug}`);

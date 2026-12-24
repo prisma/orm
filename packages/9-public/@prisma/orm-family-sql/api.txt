@@ -1578,6 +1578,8 @@
 ./contract/entity-handle-lowering-hook: interface ResolvedPackEntityHandle
 ./contract/entity-handle-lowering-hook: interface ResolvedPackEntityHandle, readonly required property handle: PackEntityHandle
 ./contract/entity-handle-lowering-hook: interface ResolvedPackEntityHandle, readonly required property refs: Readonly<Record<string, ResolvedEntityHandleRef>>
+./contract/entity-handle-lowering-hook: interface SqlModelTableEntityOutput
+./contract/entity-handle-lowering-hook: interface SqlModelTableEntityOutput, readonly required property onModelTable: true
 ./contract/entity-handle-lowering-hook: interface SqlNameUniqueAcrossNamespacesOutput
 ./contract/entity-handle-lowering-hook: interface SqlNameUniqueAcrossNamespacesOutput, readonly required property nameUniqueAcrossNamespaces: true
 ./contract/entity-handle-lowering-hook: interface SqlPslEntityPlacementOutput
@@ -2102,6 +2104,8 @@
 ./contract: interface SqlDataTypeFacts, readonly required property storedAs: DataTypeId | undefined
 ./contract: interface SqlDataTypeFacts, readonly required property texts: readonly SqlTypeText[]
 ./contract: interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams>
+./contract: interface SqlModelTableEntityOutput
+./contract: interface SqlModelTableEntityOutput, readonly required property onModelTable: true
 ./contract: interface SqlNameUniqueAcrossNamespacesOutput
 ./contract: interface SqlNameUniqueAcrossNamespacesOutput, readonly required property nameUniqueAcrossNamespaces: true
 ./contract: interface SqlNamespace

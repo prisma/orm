@@ -5,6 +5,7 @@ export type { CheckExpressionRenderer } from '../check-expressions';
 export { reachesAny, referenceKey } from '../check-expressions';
 export { declaredJsonType } from '../codec-json-type';
 export {
+  belongsToModelTable,
   providesEntityHandleLowering,
   providesPslEntityPlacement,
   requiresNameUniqueAcrossNamespaces,
