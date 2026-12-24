@@ -877,9 +877,14 @@ describe('executeMigrate with no path to the target', () => {
       );
       expect(envelope.nextActions).toEqual([
         {
+          kind: 'user-choice',
+          label:
+            "If `production` does not deploy to this database, change nothing: another environment's database may be ahead of it. Check `--db`",
+        },
+        {
           kind: 'run-command',
           label:
-            "Put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract",
+            "If it does: put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract. If the plan finds no changes, go on to the ref. Plan again",
           command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         },
         {
@@ -900,10 +905,22 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'run-command',
           label:
-            'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target',
+            'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target, then apply it as above',
           command: `{bin} migration plan --from ${WAITING_LIST} --to production`,
         },
       ]);
+    });
+
+    it('does not ask whether the db ref, which records where the database is, deploys to it', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: { name: 'db', hash: BASE, invariants: [] } },
+        { to: BASE },
+      );
+
+      expect(envelope.nextActions?.[0]).toMatchObject({
+        label:
+          "Put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract",
+      });
     });
 
     it('keeps the plan to a contract the user named, which is going back on purpose', () => {

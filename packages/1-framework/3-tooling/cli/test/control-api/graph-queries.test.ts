@@ -2,6 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { describe, expect, it } from 'vitest';
 import {
   hasMigrationPath,
+  hasPassed,
   migrationsToTarget,
 } from '../../src/control-api/operations/graph-queries';
 import { buildGraph, entry } from '../utils/graph-helpers';
@@ -18,6 +19,37 @@ describe('hasMigrationPath', () => {
 
   it('reports false when no path exists', () => {
     expect(hasMigrationPath(graph, HASH_B, HASH_A)).toBe(false);
+  });
+});
+
+describe('hasPassed', () => {
+  const HASH_C = 'c'.repeat(64);
+  const initial = entry(EMPTY_CONTRACT_HASH, HASH_A, 'm1');
+  const aToB = entry(HASH_A, HASH_B, 'm2');
+  const aToC = entry(HASH_A, HASH_C, 'm3');
+  const rollback = entry(HASH_B, HASH_A, 'm4');
+
+  it.each([
+    {
+      when: 'migrations lead only from the target to it',
+      at: HASH_B,
+      target: HASH_A,
+      passed: true,
+    },
+    { when: 'the target is ahead', at: HASH_A, target: HASH_B, passed: false },
+    { when: 'it is at the target', at: HASH_A, target: HASH_A, passed: false },
+    { when: 'two branches split them', at: HASH_B, target: HASH_C, passed: false },
+    {
+      when: 'the target is the empty contract',
+      at: HASH_B,
+      target: EMPTY_CONTRACT_HASH,
+      passed: false,
+    },
+    { when: 'a rollback leads back', at: HASH_B, target: HASH_A, back: rollback, passed: false },
+  ])('is $passed for a database when $when', ({ at, target, back, passed }) => {
+    const history = buildGraph([initial, aToB, aToC, ...(back === undefined ? [] : [back])]);
+
+    expect(hasPassed(history, at, target)).toBe(passed);
   });
 });
 

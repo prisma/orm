@@ -233,7 +233,9 @@ withTempDir(({ createTempDir }) => {
         expect((await runRef(ctx, ['set', 'production', initial])).exitCode).toBe(0);
 
         const summary = await statusSummary(ctx, ['--to', 'production']);
-        expect(summary).toContain('or at a later migration that is already on disk,');
+        expect(summary).toContain(
+          'If `production` does not deploy to this database, change nothing',
+        );
         await emit(ctx, 'contract-v3');
         await planAsAdvised(ctx, summary);
         const [refSet] = /migration ref set production <new migration>/.exec(summary) ?? [];

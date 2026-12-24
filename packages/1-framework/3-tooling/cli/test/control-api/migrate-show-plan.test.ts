@@ -282,6 +282,7 @@ describe('executeMigrateShowPlan', () => {
     const result = await previewOf({ appAt: HASH_B, to: 'staging' });
 
     expect(planThenApplyCommands(result)).toEqual([
+      undefined,
       `{bin} migration plan --from ${HASH_B} --name <name>`,
       'node <migration directory>/migration.ts',
       '{bin} migration ref set staging <new migration>',

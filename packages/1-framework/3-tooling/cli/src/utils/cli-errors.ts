@@ -1559,9 +1559,23 @@ export function planAgainThenApply(
   const ref = plans.refName === DATABASE_REF ? undefined : plans.refName;
   const toTarget =
     plans.toTarget === undefined ? undefined : printedPlan(invocation, plans.toTarget, []);
+  const passedRef = plans.reason === 'passed' ? ref : undefined;
+  const noChanges =
+    passedRef !== undefined
+      ? '. If the plan finds no changes, go on to the ref. Plan again'
+      : plans.toEmitted.startsAfterUnapplied === true
+        ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again'
+        : '';
   const nextActions = [
+    ...(passedRef === undefined
+      ? []
+      : [
+          chooseAction(
+            `If \`${passedRef}\` does not deploy to this database, change nothing: another environment's database may be ahead of it. Check \`--db\``,
+          ),
+        ]),
     planAction(
-      `Put ${plans.reason === 'separate' ? "both sides' changes" : 'what you want to deploy'} in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${plans.toEmitted.startsAfterUnapplied === true ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again' : ''}`,
+      `${plans.reason === 'separate' ? "Put both sides' changes" : `${passedRef === undefined ? 'Put' : 'If it does: put'} what you want to deploy`} in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${noChanges}`,
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
     runCommandAction(
@@ -1592,7 +1606,7 @@ export function planAgainThenApply(
           planAction(
             plans.reason === 'separate'
               ? 'Only if the database may lose what the target does not have: plan straight to the target'
-              : 'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target',
+              : 'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target, then apply it as above',
             toTarget,
           ),
         ]),

@@ -8,7 +8,7 @@
 
 Look at the error's title and `why` first (`--json` has the same in `meta`). If all you have is an older Composer message, run `prisma db migrate --to <ref> --dry-run --db <url>`: it changes nothing and prints the full error. `<url>` is the database that refused.
 
-- **The code is `MIGRATION.PATH_UNREACHABLE`:** this page is not for it. The database's contract is known here, so follow the actions it prints, in order.
+- **The code is `MIGRATION.PATH_UNREACHABLE`:** this page is not for it. The database's contract is known here, so follow the actions it prints, in order. An action that starts with "Only" is not the next step.
 - **"The database has a migration that this checkout does not have":** follow *Bring the missing migration back*.
 - **It names an extension space** (`meta.spaceId` is not `app`): install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers.
 - **`why` says that a migration could not be read, or that an earlier release gave the contracts other hashes:** do what the error prints, and nothing from this page.
@@ -27,12 +27,13 @@ Look at the error's title and `why` first (`--json` has the same in `meta`). If 
    - Pass the statements your old plan had, such as `--backfill`. Use another name than your old migration's, or the plan can fail with `MIGRATION.DIR_EXISTS`.
    - Copy the data changes from your old `migration.ts` into the new one, then run `node <migration dir>/migration.ts`. A deploy reads what that writes, not the file.
    - If the deploy goes to a ref other than `db`, point it at the new migration: `prisma migration ref set <ref> <migration dir>`. The merge can leave the ref at your old migration, at the other branch's contract or at the one before both. Without this step, a deploy to the ref is refused, or succeeds without your change.
+   - If the deploy names no ref, `db` or a contract hash, deploy without `--to`, and leave it out of the check below.
    - Check the route: `prisma db migrate --to <ref> --dry-run --db <url>` lists only the migrations the merge brought and yours.
    - Conflicts in the ref files, and your old migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*.
 4. **Commit, then deploy.** If it is refused again, follow that error. A database whose policy permits only `db update` gets `prisma db update --to <ref> --dry-run --db <url>` in place of the route check and the deploy: run it without `--dry-run` only if it drops nothing anybody needs, and make your data changes by hand, because it runs none.
 5. **Push the branch** if you may, otherwise ask the user to. Tell them to get both branches into `main` soon: until then every other checkout meets the same refusal.
 
-**The exception: the migration's directory is still absent after the merge.** Then it was planned again under another name, or deleted on purpose, on the branch that had it or on yours. Do step 3 all the same, so that the target has both sides' changes, then use one of the recoveries below.
+**The exception: the migration's directory is still absent after the merge.** Then it was planned again under another name, or deleted on purpose, on the branch that had it or on yours. Do step 3 all the same, but plan from the newest migration on disk that the merge brought, because the missing one is not there, so that the target has both sides' changes. Then use one of the recoveries below.
 
 ## When no migration is missing
 
