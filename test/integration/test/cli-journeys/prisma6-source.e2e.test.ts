@@ -14,18 +14,16 @@
  *
  * A second schema has an id of each type, optional generated fields and
  * `Unsupported` fields. Its documents are the ones the Prisma 6.19.3 client
- * stored (`projects/mongo-prisma6-reader/prisma6-probe/refusals`), and the
- * Prisma 8 client reads them and creates more.
+ * stored. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
+ * through the Prisma 8 client.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import mongo from '@internal/mongo/runtime';
 import { timeouts } from '@repo/test-utils';
-import { BSON, type Db, Decimal128, MongoClient } from 'mongodb';
+import { BSON, type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Contract as IdsContract } from '../mongo/prisma6-source/ids/_fixture/generated/contract';
 import idsContractJson from '../mongo/prisma6-source/ids/_fixture/generated/contract.json' with {
   type: 'json',
 };
@@ -348,8 +346,6 @@ withTempDir(({ createTempDir }) => {
 
     describe('with ids of every type, optional generated fields and Unsupported fields', () => {
       const db = () => client.db(dbName);
-      const orm = () =>
-        mongo<IdsContract>({ contractJson: idsContractJson, mongoClient: client, dbName }).orm;
 
       beforeEach(async () => {
         await db().dropDatabase();
@@ -376,122 +372,6 @@ withTempDir(({ createTempDir }) => {
           spaces: [{ spaceId: 'app', warnings: [] }],
           unclaimed: [],
         });
-      });
-
-      it('the client reads each id the Prisma 6 client stored, and finds a document by it', async () => {
-        const o = orm();
-        expect({
-          StringId: await o.StringId.where({ id: 'a' }).all().toArray(),
-          IntId: await o.IntId.where({ id: 1 }).all().toArray(),
-          SmallId: await o.SmallId.where({ id: 1 }).all().toArray(),
-          BigIntId: await o.BigIntId.where({ id: 9007199254740993n }).all().toArray(),
-          DateId: await o.DateId.where({ id: new Date('2020-01-02T03:04:05.678Z') })
-            .all()
-            .toArray(),
-          NowId: await o.NowId.all().toArray(),
-          BytesId: await o.BytesId.where({ id: new Uint8Array([97, 98]) })
-            .all()
-            .toArray(),
-          FloatId: await o.FloatId.where({ id: 2 }).all().toArray(),
-          BooleanId: await o.BooleanId.where({ id: true }).all().toArray(),
-          EnumId: await o.EnumId.where({ id: 'eu' }).all().toArray(),
-          CompositeId: await o.CompositeId.all().toArray(),
-        }).toEqual({
-          StringId: [{ id: 'a', label: 'x' }],
-          IntId: [{ id: 1, label: 'x' }],
-          SmallId: [{ id: 1, label: 'x' }],
-          BigIntId: [{ id: 9007199254740993n, label: 'x' }],
-          DateId: [{ id: new Date('2020-01-02T03:04:05.678Z'), label: 'x' }],
-          NowId: [{ id: expect.any(Date), label: 'x' }],
-          BytesId: [{ id: new Uint8Array([97, 98]), label: 'x' }],
-          FloatId: [{ id: 2, label: 'whole' }],
-          BooleanId: [{ id: true, label: 'x' }],
-          EnumId: [{ id: 'eu', label: 'x' }],
-          CompositeId: [{ id: { tenant: 't', number: 1 }, label: 'x' }],
-        });
-      });
-
-      it('the client creates each id with the BSON type the Prisma 6 client stores', async () => {
-        const o = orm();
-        await o.StringId.create({ id: 'b', label: 'new' });
-        await o.IntId.create({ id: 2, label: 'new' });
-        await o.SmallId.create({ id: 2, label: 'new' });
-        await o.BigIntId.create({ id: 2n, label: 'new' });
-        await o.DateId.create({ id: new Date('2021-01-01T00:00:00.000Z'), label: 'new' });
-        await o.NowId.create({ label: 'new' });
-        await o.BytesId.create({ id: new Uint8Array([99]), label: 'new' });
-        await o.FloatId.create({ id: 3, label: 'new' });
-        await o.BooleanId.create({ id: false, label: 'new' });
-        await o.EnumId.create({ id: 'US', label: 'new' });
-        await o.CompositeId.create({ id: { tenant: 't', number: 2 }, label: 'new' });
-
-        const bsonTypes = async (label: string, collection: string) =>
-          (
-            await db()
-              .collection(collection)
-              .aggregate([
-                { $match: { label } },
-                { $project: { _id: 0, id: { $type: '$_id' }, number: { $type: '$_id.number' } } },
-              ])
-              .toArray()
-          )[0];
-        for (const collection of [
-          'StringId',
-          'IntId',
-          'SmallId',
-          'BigIntId',
-          'DateId',
-          'NowId',
-          'BytesId',
-          'FloatId',
-          'BooleanId',
-          'EnumId',
-          'CompositeId',
-        ]) {
-          const byPrisma6 = await bsonTypes('x', collection);
-          expect(byPrisma6, collection).toBeDefined();
-          expect(await bsonTypes('new', collection), collection).toEqual(byPrisma6);
-        }
-      });
-
-      it('the client reads Unsupported values, and fills optional generated fields', async () => {
-        const o = orm();
-        const seenAt = new Date(1798109731593);
-        expect(await o.Event.where({ name: 'written' }).all().toArray()).toEqual([
-          {
-            id: expect.any(String),
-            name: 'written',
-            seenAt,
-            changedAt: seenAt,
-            legacy: Decimal128.fromString('1.5'),
-            parts: [Decimal128.fromString('2.5'), 'text'],
-            reading: { label: 'r', raw: Decimal128.fromString('3.5') },
-          },
-        ]);
-
-        await o.Event.create({
-          name: 'new',
-          legacy: Decimal128.fromString('4.5'),
-          parts: [],
-          reading: { label: 'n', raw: null },
-        });
-        await o.Event.create({ name: 'null', seenAt: null, parts: [] });
-        const [created, withNull] = await db()
-          .collection('Event')
-          .find({ parts: [] })
-          .sort({ _id: 1 })
-          .toArray();
-        expect(created).toMatchObject({
-          seenAt: expect.any(Date),
-          changedAt: expect.any(Date),
-          legacy: Decimal128.fromString('4.5'),
-        });
-        expect(withNull).toMatchObject({ seenAt: null, changedAt: expect.any(Date) });
-
-        await o.Event.where({ name: 'written' }).updateFirst({ name: 'renamed' });
-        const [updated] = await db().collection('Event').find({ name: 'renamed' }).toArray();
-        expect(updated).toMatchObject({ seenAt, legacy: Decimal128.fromString('1.5') });
-        expect(updated?.['changedAt'].getTime()).toBeGreaterThan(seenAt.getTime());
       });
     });
   });
