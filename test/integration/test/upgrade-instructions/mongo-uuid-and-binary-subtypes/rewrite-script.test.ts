@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { connect } from 'node:net';
 import { timeouts } from '@repo/test-utils';
 import { Binary, BSON, type Document, Long, UUID } from 'mongodb';
+import { parse } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
   ada,
@@ -295,6 +296,20 @@ describe('the script mongo-uuids.mjs', {
       expect(run(`count users ${path}`).slice(0, 1)[0]).toContain('Read 1000 documents');
     },
   );
+
+  it('the script says where to run it when the folder has no mongodb', () => {
+    const result = spawnSync(process.execPath, [script, 'count', 'users', 'deviceId'], {
+      cwd: parse(script).root,
+      env: { ...process.env, DATABASE_URL: 'mongodb://127.0.0.1:1/app' },
+      encoding: 'utf-8',
+    });
+
+    expect({ status: result.status, stderr: result.stderr }).toEqual({
+      status: 2,
+      stderr:
+        'The package mongodb is not installed in /. Run this script in the folder of the package that has it.\n',
+    });
+  });
 
   it('the script refuses names that match nothing, a URL without a database and a path inside _id', async () => {
     const { run, mongoDb } = project();

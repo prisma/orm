@@ -12,14 +12,23 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-const { Binary, BSON, MongoClient, UUID } = createRequire(join(process.cwd(), 'package.json'))(
-  'mongodb',
-);
-
 function stop(message) {
   console.error(message);
   process.exit(2);
 }
+
+function loadDriver() {
+  try {
+    return createRequire(join(process.cwd(), 'package.json'))('mongodb');
+  } catch (error) {
+    if (error?.code !== 'MODULE_NOT_FOUND') throw error;
+    return stop(
+      `The package mongodb is not installed in ${process.cwd()}. Run this script in the folder of the package that has it.`,
+    );
+  }
+}
+
+const { Binary, BSON, MongoClient, UUID } = loadDriver();
 
 /** Puts the 16 bytes of a UUID, as each older driver wrote them, in the usual order. Each also does the reverse. */
 const BYTE_ORDERS = {

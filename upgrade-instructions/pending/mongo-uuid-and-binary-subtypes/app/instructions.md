@@ -52,7 +52,7 @@ What the field and all its related fields hold decides what to do:
 
 ### Only UUIDs of subtype 4
 
-Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. There is nothing to migrate. For a field inside an embedded document the plan warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and asks for a `dataTransform`; you don't need one.
+Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. A field of a model needs no migration: `prisma migration plan` finds no changes. A field inside an embedded document changes the contract's hash, so plan and apply a migration as usual. It has no operations. Ignore its warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, which asks for a `dataTransform`.
 
 If your application writes one of these fields, its old version writes plain bytes. Stop it before you deploy the new one, and run `count` once more in between.
 
@@ -64,14 +64,14 @@ The script's `rewrite` turns the old forms of a UUID into subtype 4: plain bytes
 
 1. **Change every other program that uses these fields**, so that it writes a UUID of subtype 4 and asks for one in its filters. A Prisma 6 application can't: it writes plain bytes.
 2. **Make a backup**, for example with `mongodump`, and **stop every program** that uses the fields. The script reads a field twice, so a value written in between may be converted wrongly.
-3. **Rewrite each field**, then check that `count` shows only UUIDs in all of them:
+3. **Compare the UUIDs that `count` prints with ones the user knows**, for example from a log. Any 16 bytes make a UUID, and a wrong one can look valid, so the script can't tell. Then **rewrite each field**, and check that `count` shows only UUIDs in all of them:
 
    ```bash
    node "$SCRIPT" rewrite users deviceId && node "$SCRIPT" rewrite sessions deviceId
    ```
 
-   The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't. An `_id` is replaced in a transaction, which needs a replica set. If `rewrite` stops halfway, run the same command again.
-4. **Declare all of them `Uuid`**, change the code as described above, emit and deploy. A field that was `Bytes` needs no migration. One that was `String` or `Bson` does; [Rewrite stored values as UUIDs](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#rewrite-stored-values-as-uuids) says how to plan it.
+   The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't. An `_id` is replaced in a transaction, which needs a replica set. If `rewrite` stops halfway, run the same command again. After a hard kill it can wait a minute or two, until MongoDB ends the old transaction.
+4. **Declare all of them `Uuid`**, and change the code, migrate and deploy as described above. A field that was `String` or `Bson` always needs a migration; [Rewrite stored values as UUIDs](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#rewrite-stored-values-as-uuids) says how to plan it.
 5. **Start the programs again.**
 
 Do steps 2 to 4 for each database. No migration notices values that nobody rewrote.
@@ -87,7 +87,7 @@ It exits with 1 and says why. Values that are no UUID, such as other text or byt
   ```
 
   Rewrite with the same option only when one driver wrote every value, the UUIDs printed for each subtype match ones the user knows, and all of them are valid. Use it for every related field too, also one that holds only plain bytes. If the user isn't sure, leave the field as it is: a wrong order gives wrong UUIDs, without an error. If the values are UUIDs in the usual order without a standard version, the option is `--byte-order python`. If they are no UUIDs, such as a hash, don't rewrite them.
-- **A UUID is stored in two documents,** in different forms, in an `_id` or another unique field. `count` lists these too. The user has to decide which one to keep, and which one the references belong to, before you rewrite any of the fields.
+- **A UUID is stored in two documents,** in different forms, in an `_id` or another unique field. `count` lists these beforehand, and then `rewrite` writes nothing. With a unique index over several fields, or one with a `partialFilterExpression`, only `rewrite` finds them, after it has changed other documents. The user has to decide which one to keep, and which one the references belong to, before you rewrite the next field.
 - **A document can't be copied** to get its new `_id`, because it holds a value that JavaScript can't copy unchanged, such as a date after the year 275760. It needs another tool.
 
 ### Leave the field as it is
