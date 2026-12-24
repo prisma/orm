@@ -15,9 +15,13 @@
     "lint:fix:unsafe": "biome check --write --unsafe .",
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
+  "dependencies": {
+    "@internal/utils": "workspace:8.0.1"
+  },
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
+    "bson": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -37,6 +41,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./extended-json": "./dist/extended-json.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

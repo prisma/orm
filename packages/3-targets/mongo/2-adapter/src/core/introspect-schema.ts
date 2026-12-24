@@ -6,7 +6,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import type { MongoCollation } from '@internal/mongo-value';
+import { bsonClassTag, documentEntries, type MongoCollation } from '@internal/mongo-value';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
@@ -31,6 +31,18 @@ export function isDefaultIdIndex(doc: Document): boolean {
   return entries.length === 1 && entries[0]?.[0] === '_id' && entries[0]?.[1] === 1;
 }
 
+/** A value of an index or a validator, with each `DBRef` in it as the document MongoDB holds: the driver reads any `{ $ref, $id }` as a `DBRef`. */
+function withoutDbRefs(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutDbRefs);
+  if (typeof value !== 'object' || value === null) return value;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  const isDocument =
+    prototype === Object.prototype || prototype === null || bsonClassTag(value) === 'DBRef';
+  return isDocument
+    ? Object.fromEntries(documentEntries(value).map(([key, entry]) => [key, withoutDbRefs(entry)]))
+    : value;
+}
+
 function parseIndex(doc: Document): MongoSchemaIndex {
   const keySpec = doc['key'] as Record<string, unknown>;
   return new MongoSchemaIndex({
@@ -39,7 +51,10 @@ function parseIndex(doc: Document): MongoSchemaIndex {
     unique: doc['unique'] as boolean | undefined,
     sparse: doc['sparse'] as boolean | undefined,
     expireAfterSeconds: doc['expireAfterSeconds'] as number | undefined,
-    partialFilterExpression: doc['partialFilterExpression'] as Record<string, unknown> | undefined,
+    partialFilterExpression: blindCast<
+      Record<string, unknown> | undefined,
+      'listIndexes reports a document, or none'
+    >(withoutDbRefs(doc['partialFilterExpression'])),
     wildcardProjection: doc['wildcardProjection'] as Record<string, 0 | 1> | undefined,
     collation: doc['collation']
       ? blindCast<MongoCollation, 'collation from mongodb listIndexes result has locale'>(
@@ -56,7 +71,10 @@ function parseValidator(options: Document): MongoSchemaValidator | undefined {
   const validator = options['validator'] as Record<string, unknown> | undefined;
   if (!validator) return undefined;
 
-  const jsonSchema = validator['$jsonSchema'] as Record<string, unknown> | undefined;
+  const jsonSchema = blindCast<
+    Record<string, unknown> | undefined,
+    'MongoDB accepts only a document as a $jsonSchema'
+  >(withoutDbRefs(validator['$jsonSchema']));
   if (!jsonSchema) return undefined;
 
   return new MongoSchemaValidator({

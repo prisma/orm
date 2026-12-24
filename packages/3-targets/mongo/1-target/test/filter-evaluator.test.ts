@@ -7,6 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
+import { BSON, DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -17,7 +18,45 @@ function evaluate(
   return new FilterEvaluator().evaluate(filter, doc);
 }
 
+function comparing(field: string, op: string, value: unknown): MongoFieldFilter {
+  return MongoFieldFilter.of(field, op, value as never);
+}
+
 describe('FilterEvaluator', () => {
+  describe('BSON values', () => {
+    it('are equal by value, and numbers by their numeric value', () => {
+      const at = { $gt: new Date(1) };
+      expect(evaluate(MongoFieldFilter.eq('at', at), { at: { $gt: new Date(1) } })).toBe(true);
+      expect(evaluate(MongoFieldFilter.eq('at', at), { at: { $gt: new Date(2) } })).toBe(false);
+      expect(evaluate(comparing('n', '$eq', new Long(5)), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$in', [new Decimal128('5.0')]), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$ne', new Long(5)), { n: 6 })).toBe(true);
+    });
+
+    it('are ordered, and numbers by their numeric value', () => {
+      expect(evaluate(comparing('n', '$gt', new Long(5)), { n: 6 })).toBe(true);
+      expect(evaluate(comparing('n', '$gt', new Long(5)), { n: 5 })).toBe(false);
+      expect(evaluate(comparing('n', '$gte', new Long(5)), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$lt', 5), { n: new Decimal128('4.9') })).toBe(true);
+      expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(1) })).toBe(true);
+      expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(2) })).toBe(false);
+      const later = new Timestamp({ t: 10, i: 0 });
+      expect(evaluate(comparing('t', '$lt', later), { t: new Timestamp({ t: 2, i: 0 }) })).toBe(
+        true,
+      );
+    });
+
+    it.each(['$lt', '$lte', '$gt', '$gte'])(
+      'match no value of another type with %s, as in MongoDB',
+      (op) => {
+        const filter = comparing('at', op, new Date(0));
+        for (const doc of [{ at: null }, { at: [] }, {}, { at: 0 }, { at: 'a' }]) {
+          expect(evaluate(filter, doc)).toBe(false);
+        }
+      },
+    );
+  });
+
   describe('$eq', () => {
     it('matches equal primitive string', () => {
       expect(evaluate(MongoFieldFilter.eq('name', 'alice'), { name: 'alice' })).toBe(true);
@@ -76,8 +115,8 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.eq('missing', 'value'), { other: 'x' })).toBe(false);
     });
 
-    it('rejects missing field against null', () => {
-      expect(evaluate(MongoFieldFilter.eq('missing', null), { other: 'x' })).toBe(false);
+    it('matches a missing field against null', () => {
+      expect(evaluate(MongoFieldFilter.eq('missing', null), { other: 'x' })).toBe(true);
     });
   });
 
@@ -274,8 +313,33 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.eq('data', {}), { data: {} })).toBe(true);
     });
 
-    it('distinguishes undefined from null', () => {
-      expect(evaluate(MongoFieldFilter.eq('value', null), { value: undefined })).toBe(false);
+    describe('a stored BSON Undefined, which the driver reads as undefined', () => {
+      const docs = [{ value: undefined }, { value: [{ part: undefined }] }];
+      const paths = ['value', 'value.part'];
+
+      it.each<readonly [op: string, value: unknown]>([
+        ['$eq', null],
+        ['$ne', null],
+        ['$in', ['a', null]],
+        ['$gte', null],
+        ['$lte', null],
+      ])('is not compared with null by %s', (op, value) => {
+        for (const [index, doc] of docs.entries()) {
+          expect(() => evaluate(comparing(paths[index] ?? '', op, value), doc)).toThrow(
+            /holds the deprecated BSON type Undefined/,
+          );
+        }
+      });
+
+      it('exists, and equals no other value', () => {
+        for (const [index, doc] of docs.entries()) {
+          const path = paths[index] ?? '';
+          expect(evaluate(MongoExistsExpr.exists(path), doc)).toBe(true);
+          expect(evaluate(comparing(path, '$eq', 'a'), doc)).toBe(false);
+          expect(evaluate(comparing(path, '$ne', 'a'), doc)).toBe(true);
+          expect(evaluate(comparing(path, '$lt', 5), doc)).toBe(false);
+        }
+      });
     });
   });
 
@@ -319,7 +383,133 @@ describe('FilterEvaluator', () => {
     });
   });
 
+  it('finds the members of a reference, which the driver reads as a DBRef', () => {
+    const owner = new DBRef('users', new ObjectId('64b000000000000000000001'));
+    for (const doc of [{ owner }, { owner: [owner] }]) {
+      expect(evaluate(MongoFieldFilter.eq('owner.$ref', 'users'), doc)).toBe(true);
+      expect(evaluate(MongoFieldFilter.neq('owner.$ref', null), doc)).toBe(true);
+      expect(evaluate(MongoFieldFilter.eq('owner.$db', null), doc)).toBe(true);
+    }
+  });
+
+  describe('a stored date that JavaScript cannot represent, which the driver reads as an invalid date', () => {
+    const doc = BSON.deserialize(
+      BSON.serialize({ at: Timestamp.fromBits(0, 0x7fffffff) }).map((byte, index) =>
+        // The type of the only element: 0x11 is a timestamp, 0x09 a date of the same 64 bits.
+        index === 4 ? 0x09 : byte,
+      ),
+    );
+
+    it.each(['$gt', '$gte', '$lt', '$lte'])('refuses to order it with %s', (op) => {
+      expect(() => evaluate(comparing('at', op, new Date(0)), doc)).toThrow(
+        `a document holds a date outside the range JavaScript can represent, so ${op} cannot compare it`,
+      );
+    });
+
+    it('compares it with what is not a date, and by equality', () => {
+      expect(doc['at']).toBeInstanceOf(Date);
+      expect(evaluate(comparing('at', '$gt', 5), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$gte', null), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$eq', new Date(0)), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$ne', null), doc)).toBe(true);
+    });
+  });
+
+  describe('a reference to a collection with a dot in its name, which the driver splits', () => {
+    const id = new ObjectId('64b000000000000000000001');
+    const refused = /to the collection "fs\.files" and one to "files" in the database "fs" alike/;
+
+    it.each<readonly [name: string, owner: DBRef]>([
+      ['stored as fs.files', new DBRef('fs.files', id)],
+      ['stored as files with the database fs', new DBRef('files', id, 'fs')],
+    ])('refuses its collection, its database and the whole, %s', (_name, owner) => {
+      const whole = { $ref: 'fs.files', $id: id };
+      for (const [filter, doc] of [
+        [comparing('owner.$ref', '$eq', 'fs.files'), { owner }],
+        [comparing('owner.$db', '$eq', null), { owner: [owner] }],
+        [MongoExistsExpr.exists('owner.$db'), { owner }],
+        [comparing('owner', '$ne', whole), { owner }],
+        [comparing('owner', '$in', [whole]), { owner }],
+        [comparing('a', '$eq', { owner: whole }), { a: { owner } }],
+      ] as const) {
+        expect(() => evaluate(filter, doc)).toThrow(refused);
+      }
+    });
+
+    it('compares what is not in doubt', () => {
+      const doc = { owner: new DBRef('fs.files', id, undefined, { note: 'a' }) };
+      expect(evaluate(comparing('owner.$id', '$eq', id), doc)).toBe(true);
+      expect(evaluate(comparing('owner.note', '$eq', 'a'), doc)).toBe(true);
+      expect(evaluate(comparing('owner', '$ne', null), doc)).toBe(true);
+      const dotted = { owner: new DBRef('a.b.c', id, 'x') };
+      expect(evaluate(comparing('owner.$ref', '$eq', 'a.b.c'), dotted)).toBe(true);
+      expect(evaluate(comparing('owner.$db', '$eq', 'x'), dotted)).toBe(true);
+    });
+  });
+
+  describe('null at the path a.b, as MongoDB 8 answers it', () => {
+    const equal = [
+      {},
+      { a: null },
+      { a: 4 },
+      { a: {} },
+      { a: { b: null } },
+      { a: [{ b: 1 }, {}] },
+      { a: [{ b: null }] },
+      { a: [{ c: 1 }] },
+    ];
+    const other = [
+      { a: { b: 1 } },
+      { a: [] },
+      { a: [4] },
+      { a: [null] },
+      { a: [{ b: 1 }] },
+      { a: [[{ b: null }]] },
+      { a: [new Date(0)] },
+    ];
+    const matching = (op: string, value: unknown) =>
+      [...equal, ...other].filter((doc) => evaluate(comparing('a.b', op, value), doc));
+
+    it.each([
+      ['$eq', null],
+      ['$in', [null]],
+      ['$gte', null],
+      ['$lte', null],
+    ])('%s holds for a null and for a missing field', (op, value) => {
+      expect(matching(op, value)).toEqual(equal);
+    });
+
+    it('$ne holds for the others', () => {
+      expect(matching('$ne', null)).toEqual(other);
+    });
+
+    it.each(['$gt', '$lt'])('%s holds for none', (op) => {
+      expect(matching(op, null)).toEqual([]);
+    });
+
+    it('holds for a field missing two levels down', () => {
+      expect(evaluate(MongoFieldFilter.eq('a.b.c', null), { a: [{}] })).toBe(true);
+    });
+  });
+
   describe('unsupported operations', () => {
+    it.each<readonly [name: string, value: unknown]>([
+      ['MinKey', new MinKey()],
+      ['MaxKey', new MaxKey()],
+      ['a document', { a: 1 }],
+      ['an array', [1]],
+      ['a regular expression', /a/],
+      ['NaN', Number.NaN],
+      ['a Double NaN', new Double(Number.NaN)],
+    ])('throws for an ordering comparison with %s', (_name, value) => {
+      for (const op of ['$gt', '$gte', '$lt', '$lte']) {
+        expect(() => evaluate(comparing('a', op, value), {})).toThrow(
+          `Unsupported filter operator in migration check: ${op} with a value other than`,
+        );
+      }
+      expect(() => evaluate(comparing('a', '$eq', value), {})).not.toThrow();
+    });
+
     it('throws for MongoExprFilter', () => {
       const expr = MongoExprFilter.of(new MongoAggLiteral(1));
       expect(() => evaluate(expr, {})).toThrow(/not supported/i);
@@ -328,6 +518,13 @@ describe('FilterEvaluator', () => {
     it('throws for unsupported operator', () => {
       const filter = MongoFieldFilter.of('name', '$regex', 'alice');
       expect(() => evaluate(filter, { name: 'alice' })).toThrow(/Unsupported.*\$regex/);
+    });
+
+    it('throws for $in with a regular expression, which MongoDB matches text with', () => {
+      const filter = MongoFieldFilter.of('name', '$in', ['a', /^b/] as never);
+      expect(() => evaluate(filter, { name: 'a' })).toThrow(
+        /Unsupported.*\$in with a regular expression/,
+      );
     });
 
     it('throws for an unsupported operator even when its path reaches no value through an array', () => {
@@ -346,6 +543,7 @@ describe('FilterEvaluator', () => {
       expect(isStructuredError(caught)).toBe(true);
       expect(caught).toMatchObject({
         code: 'MIGRATION.OPERATION_UNSUPPORTED',
+        fix: expect.stringContaining("put the condition in the $match of the check's query"),
         meta: { operator: '$regex' },
       });
     });
