@@ -1,4 +1,5 @@
 import type { CrossReference, ProfileHashBase, StorageHashBase } from '@internal/contract/types';
+import { Long, ObjectId } from 'mongodb';
 import { expectTypeOf, test } from 'vitest';
 import type {
   ExtractMongoFieldInputTypes,
@@ -428,6 +429,11 @@ test('Mongo index and collection option input types stay specific', () => {
     unique: true,
     collation: { locale: 'en', strength: 2 },
     wildcardProjection: { internal: 0, title: 1 },
+    partialFilterExpression: {
+      at: { $gt: new Date(0) },
+      by: { $gte: new ObjectId() },
+      total: { $in: [new Long(5), { $numberLong: '6' }] },
+    },
   };
   const typedCollectionOptions: MongoCollectionOptionsAuthoringInput = {
     capped: true,

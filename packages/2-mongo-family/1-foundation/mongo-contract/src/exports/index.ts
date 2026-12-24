@@ -33,6 +33,7 @@ export type {
   MongoIndexAuthoringInput,
   MongoIndexFields,
   MongoIndexFieldValue,
+  MongoIndexFilter,
   MongoIndexKey,
   MongoIndexKeyDirection,
   MongoJsonObject,
@@ -64,6 +65,8 @@ export type { FieldValueSets } from '../derive-json-schema';
 export { documentIdRefusalReason } from '../document-id-refusal';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
+export type { IndexFilterRefusal } from '../index-filter';
+export { filtersHoldBsonValues, storedIndexFilter } from '../index-filter';
 export type { MongoIndexLookupInput, MongoIndexOptionKey } from '../index-lookup-key';
 export { indexLookupKey, MONGO_INDEX_OPTION_KEYS } from '../index-lookup-key';
 export { buildMongoNamespace } from '../ir/build-mongo-namespace';

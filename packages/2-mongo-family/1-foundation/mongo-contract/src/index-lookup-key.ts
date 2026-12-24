@@ -1,3 +1,4 @@
+import { storedScalarKey } from '@internal/mongo-value/extended-json';
 import { canonicalize } from './canonicalize';
 import type { MongoIndexKey } from './contract-types';
 import type { MongoIndexInput } from './ir/mongo-index';
@@ -37,7 +38,7 @@ export type MongoIndexLookupInput = { readonly keys: ReadonlyArray<MongoIndexKey
   readonly [Option in MongoIndexOptionKey]?: MongoIndexInput[Option] | undefined;
 };
 
-/** Identifies an index by its keys and the options it sets, not by its name; an option set to `false` counts as unset. No field name or option value can make two different indexes share a key. */
+/** Identifies an index by its keys and the options it sets, not by its name; an option set to `false` counts as unset. No field name or option value can make two different indexes share a key. Numbers in a filter are compared by their numeric value, whichever type they have, since MongoDB takes such filters for one. */
 export function indexLookupKey(index: MongoIndexLookupInput): string {
   const options = Object.fromEntries(
     MONGO_INDEX_OPTION_KEYS.flatMap((option) => {
@@ -45,5 +46,8 @@ export function indexLookupKey(index: MongoIndexLookupInput): string {
       return value === undefined || value === null || value === false ? [] : [[option, value]];
     }),
   );
-  return canonicalize({ keys: index.keys.map((k) => [k.field, k.direction]), options });
+  return canonicalize(
+    { keys: index.keys.map((k) => [k.field, k.direction]), options },
+    storedScalarKey,
+  );
 }
