@@ -69,7 +69,7 @@ Who needs these writes `@@index([email])` or `@@index([orgId])` beside it. A rel
 
 **Its name** ends in `_not_null` when the user gives none. It would otherwise be `email_1`, and three things would go wrong. `@unique` beside `@@index([email])` would be refused for one name. A relation on the field that needs its own index would be refused too. And the old index would have to be dropped before the new one is built. ADR 317 rejects invented names because they "would depend on the order the indexes are written in, or change when another index appears". This one depends only on the index's own fields.
 
-**Replacing one unique index by another.** MongoDB can't change an index in place, but it holds both at once when their names differ (run). So when a plan replaces a unique index with another unique one on the same keys, it creates the new one first and drops the old one after. Uniqueness never lapses. If two documents have the same value, the create fails and the old index is still there. This happens at the upgrade, and later whenever an optional field becomes required or the other way round. When the names are the same, because the user wrote `map:`, the drop has to come first, and the plan warns that nothing enforces the uniqueness in between. ADR 317 says drops always run first, because MongoDB refuses an index with the content of one it already holds. Here the contents differ, so the reason doesn't apply, and the ADR gets this exception.
+**Replacing one unique index by another.** MongoDB can't change an index in place, but it holds both at once when their names differ (run). So when a plan replaces a unique index with another unique one on the same keys, it creates the new one first and drops the old one after. Uniqueness doesn't lapse. If two documents have the same value, the create fails and the old index is still there. This happens at the upgrade, and later whenever an optional field becomes required or the other way round. When both have one name, the drop has to come first, and the plan warns that nothing enforces the uniqueness in between. That happens when the user wrote `map:`, when an optional unique field changes its type, and when another field of a compound index becomes the optional one. A plain index that takes the old one's name, as `@@index([email])` beside `email String? @unique` does with `email_1`, is created last: the filtered index first, then the drop, then the plain index. ADR 317 says drops always run first, because MongoDB refuses an index with the content of one it already holds. Here the contents differ, so the reason doesn't apply, and the ADR gets this exception.
 
 **Rules:**
 
@@ -104,7 +104,9 @@ Section 3 is a family rule and goes in the builder, once for every source. Prism
 
 ## What an existing project sees
 
-**Signing with a Prisma 6 schema** changes nothing. A team that replaced Prisma's index by hand sees the difference `db sign` reports today; the guide tells it to write the index in a Prisma 8 schema.
+**Signing with a Prisma 6 schema** changes nothing. A team that replaced Prisma's index by hand sees the difference `db sign` reports today; the guide tells it to write the index in a Prisma 8 schema. `contract print` can't write it, because it reads the Prisma 6 schema and not the database.
+
+**Prisma 6's `db push` after the move** changes the indexes back to what the Prisma 6 schema says (prisma/orm#12751 reports that it deletes indexes it doesn't know). The guide says to stop using it once Prisma 8 migrates the database. Manual QA runs it to say exactly what happens.
 
 **Moving from a Prisma 6 schema to a Prisma 8 one** goes one of two ways:
 
@@ -115,7 +117,7 @@ Section 3 is a family rule and goes in the builder, once for every source. Prism
 
 **For everybody,** in the upgrade instructions and the skill's migration page:
 
-- which queries lose their index, and the `@@index` line to write first;
+- which queries lose their index, and the line that keeps them fast. To have it in place before the upgrade, it needs a name, `@@index([email], map: "email_sort")`, because 8.0.1 merges an unnamed one into `email_1`;
 - queries that find repeated values, and two documents behind a one-to-one, before the plan does;
 - how long a build may take on a large collection, that reads and writes go on meanwhile, how to build a relation's index beforehand under the same name, and that `db migrate` can be run again after a timeout. Manual QA runs the last three on a large collection before we write them;
 - a collection that is `external` or `tolerated`: Prisma creates nothing there, and `db verify` reports an implied index the database lacks. As on SQL, the schema says `index: false` or `nullsDistinct: false`.
@@ -140,7 +142,7 @@ Section 3 is a family rule and goes in the builder, once for every source. Prism
 4. For each supported type, an optional unique field accepts several documents with `null` and several without the field, refuses a repeated value, and `where` by equality, `in` and `upsert` use the index. Tested on the oldest and newest server CI runs, and on a collection with a default collation.
 5. The same for a compound unique index with one optional field, and for a variant's.
 6. For every type in criterion 4: `db init`, `db verify --strict` and a second plan report no difference; a live index with another bound is reported; the generated `migration.ts` gives the planner's `ops.json`; and the lowest value is pinned by a test that writes it out.
-7. Replacing a plain unique index creates the new one before it drops the old. With a repeated value in the collection the migration fails and the old index is still there. With one name for both, the plan warns.
+7. Replacing a plain unique index creates the new one before it drops the old. With a repeated value in the collection the migration fails and the old index is still there. With one name for both, the plan warns; tested with `map:` and with a changed type. With a new plain index that takes the old name, the three steps run in the order given.
 8. Every refusal in sections 1 and 2 names what to write, in both languages, at the right place in PSL.
 9. `nullsDistinct: false` gives exactly the index 8.0.1 gave, name included.
 10. A one-to-one relation without a unique key is refused in PSL and TypeScript, and accepted for each form in section 3.
