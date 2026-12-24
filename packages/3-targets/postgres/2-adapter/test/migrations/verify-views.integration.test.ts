@@ -1,7 +1,12 @@
 /**
  * `db verify` compares the views a contract declares with the database's: that each exists, is a view, and has the declared columns with the declared types. The catalogue decides here, so every test reads a real one.
  */
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { VerifyDatabaseSchemaResult } from '@internal/framework-components/control';
 import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/control';
 import {
@@ -696,6 +701,35 @@ describe('db verify of the views a contract declares', {
         ]);
       },
     );
+
+    it('drops an undeclared table with the name of a view when it is in a schema the contract no longer declares', async () => {
+      await driver.query('create schema reports');
+      await driver.query('create table reports.totals (id int4 primary key)');
+      await driver.query('create table reports.declared (id int4 primary key)');
+      await driver.query(`create view totals as ${TOTALS_SQL}`);
+      const views: Views = { totals: { columns: { orders: int8 }, control: 'external' } };
+      const unbound = { tables: { order: orderTable }, views };
+      const to = contractOf({ [UNBOUND_NAMESPACE_ID]: unbound });
+      const from = contractOf({
+        [UNBOUND_NAMESPACE_ID]: unbound,
+        reports: {
+          tables: {
+            declared: {
+              columns: { id: int4 },
+              primaryKey: { columns: ['id'] },
+              uniques: [],
+              indexes: [],
+              foreignKeys: [],
+            },
+          },
+          views: {},
+        },
+      });
+      const live = await familyInstance.introspect({ driver, contract: from });
+      expect(await plan({ from, to, schema: live })).toEqual(
+        expect.arrayContaining(['dropTable.declared', 'dropTable.totals']),
+      );
+    });
 
     it('plans nothing for a declared view that is missing', async () => {
       const live = await familyInstance.introspect({ driver, contract: withView });

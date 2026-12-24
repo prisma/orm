@@ -1,3 +1,4 @@
+import { coreHash } from '@internal/contract/types';
 import type { AnyCodecDescriptor, DataType } from '@internal/framework-components/codec';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
 import { diffSchemas, issueLabel } from '@internal/framework-components/control';
@@ -8,11 +9,15 @@ import {
   type StorageViewInput,
 } from '@internal/sql-contract/types';
 import { SqlSchemaIR, SqlViewColumnIR } from '@internal/sql-schema-ir/types';
+import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
 import { withoutUnreportedViewIssues } from '../src/core/diff/view-issues';
-import { contractNamespaceToSchemaIR } from '../src/core/migrations/contract-to-schema-ir';
+import {
+  contractNamespaceToSchemaIR,
+  contractToSchemaIR,
+} from '../src/core/migrations/contract-to-schema-ir';
 
 const timestamptz: DataType = sqlDataType('test/timestamptz', {
   read: (json) => json,
@@ -42,13 +47,21 @@ const column = (typeParams?: Record<string, unknown>): StorageViewColumnInput =>
   ...(typeParams === undefined ? {} : { typeParams }),
 });
 
-function schemaOf(views: Readonly<Record<string, StorageViewInput>>): SqlSchemaIR {
-  const storage = new SqlStorage({
-    storageHash: 'test' as never,
-    namespaces: { app: createTestSqlNamespace({ id: 'app', entries: { table: {}, view: views } }) },
+type Views = Readonly<Record<string, StorageViewInput>>;
+
+const storageOf = (namespaces: Readonly<Record<string, Views>>) =>
+  new SqlStorage({
+    storageHash: coreHash('test'),
+    namespaces: Object.fromEntries(
+      Object.entries(namespaces).map(([id, view]) => [
+        id,
+        createTestSqlNamespace({ id, entries: { table: {}, view } }),
+      ]),
+    ),
   });
-  return contractNamespaceToSchemaIR(storage, 'app', lookups);
-}
+
+const schemaOf = (views: Views): SqlSchemaIR =>
+  contractNamespaceToSchemaIR(storageOf({ app: views }), 'app', lookups);
 
 describe('the views of a contract in its schema tree', () => {
   it('have the parameters of the database type that the author states, and none for a parameter of the codec alone', () => {
@@ -74,6 +87,24 @@ describe('the views of a contract in its schema tree', () => {
       ['stated', 'timestamptz(3)', { precision: 3 }],
       ['codecOnly', 'timestamptz', undefined],
     ]);
+  });
+});
+
+describe('the views of several namespaces in one flat schema tree', () => {
+  const view = { columns: { at: column() }, control: 'external' } as const;
+  const flat = (namespaces: Readonly<Record<string, Views>>) =>
+    contractToSchemaIR(createContract<SqlStorage>({ storage: storageOf(namespaces) }), lookups);
+
+  it('are all in it', () => {
+    expect(
+      Object.keys(flat({ app: { visits: view }, audit: { events: view } }).views ?? {}),
+    ).toEqual(['visits', 'events']);
+  });
+
+  it('are refused when two have one name', () => {
+    expect(() => flat({ app: { visits: view }, audit: { visits: view } })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.TABLE_AMBIGUOUS', meta: { view: 'visits' } }),
+    );
   });
 });
 

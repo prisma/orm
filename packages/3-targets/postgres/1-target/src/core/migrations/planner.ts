@@ -1202,10 +1202,13 @@ function isUndeclaredTableUnderViewName(
   if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
     return false;
   }
-  const entriesOf = (contract: Contract<SqlStorage> | null) =>
-    contract === null
+  const entriesOf = (contract: Contract<SqlStorage> | null) => {
+    if (contract === null) return undefined;
+    const namespaceId = resolveNamespaceIdForDdlSchema(contract, schemaName);
+    return namespaceId === UNBOUND_NAMESPACE_ID && schemaName !== DEFAULT_NAMESPACE_ID
       ? undefined
-      : contract.storage.namespaces[resolveNamespaceIdForDdlSchema(contract, schemaName)]?.entries;
+      : contract.storage.namespaces[namespaceId]?.entries;
+  };
   return (
     ownEntry(entriesOf(options.contract)?.view ?? {}, name) !== undefined &&
     ownEntry(entriesOf(options.fromContract)?.table ?? {}, name) === undefined

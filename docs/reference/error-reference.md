@@ -913,7 +913,7 @@ A TypeScript `sql` value cannot be made because its text cannot be canonicalized
 
 ### CONTRACT.TABLE_AMBIGUOUS
 
-A storage table name resolves in more than one namespace of the contract and needs namespace qualification to disambiguate. Raised whenever a bare table name is resolved against contract storage (authoring and runtime paths). Payload: `tableName`, `candidates`.
+A storage table name resolves in more than one namespace of the contract and needs namespace qualification to disambiguate. Raised whenever a bare table name is resolved against contract storage (authoring and runtime paths). Payload: `tableName`, `candidates`. Also raised for two tables or two views of one name when a contract's namespaces are put into one schema tree, for a database without schemas (payload: `table` or `view`).
 
 ### CONTRACT.TABLE_MISMATCH
 

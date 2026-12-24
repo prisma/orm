@@ -559,10 +559,23 @@ export function contractToSchemaIR(
     }
   }
 
-  const views = Object.fromEntries(
-    Object.values(storage.namespaces).flatMap((ns) =>
-      Object.entries(convertViews(ns.entries.view, options)),
-    ),
+  const views = Object.values(storage.namespaces).flatMap((ns) =>
+    Object.entries(convertViews(ns.entries.view, options)),
   );
-  return new SqlSchemaIR({ tables, views });
+  const viewNames = new Set<string>();
+  for (const [view] of views) {
+    if (viewNames.has(view)) {
+      throw sqlFamilyError(
+        'CONTRACT.TABLE_AMBIGUOUS',
+        `contractToSchemaIR: duplicate SQL view name "${view}" across namespaces (ambiguous for flat SqlSchemaIR.views).`,
+        {
+          why: 'Two namespaces declare a view with the same name, which is ambiguous for the flat schema-IR view map.',
+          fix: 'Rename one of the views so every view name is unique across namespaces.',
+          meta: { view },
+        },
+      );
+    }
+    viewNames.add(view);
+  }
+  return new SqlSchemaIR({ tables, views: Object.fromEntries(views) });
 }
