@@ -1,1 +1,13 @@
-{}
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tag\" can never find a document: \"Post.tagId\" is stored as BSON string and \"Tag.id\" as BSON objectId, and MongoDB never matches the two. Give both fields the same type, or remove the relation."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tag\" can never find a document: \"Post.tagId\" is stored as BSON string and \"Tag.id\" as BSON objectId, and MongoDB never matches the two. Give both fields the same type, or remove the relation.",
+      "spanText": "tag Tag @relation(fields: [tagId], references: [id])"
+    }
+  ]
+}

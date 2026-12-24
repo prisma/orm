@@ -1,1 +1,13 @@
-{}
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tags\" joins the list \"Post.tagIDs\" to \"Tag.code\", which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make \"Tag.code\" required, or join on a required field."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tags\" joins the list \"Post.tagIDs\" to \"Tag.code\", which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make \"Tag.code\" required, or join on a required field.",
+      "spanText": "tags Tag[] @relation(fields: [tagIDs], references: [code])"
+    }
+  ]
+}

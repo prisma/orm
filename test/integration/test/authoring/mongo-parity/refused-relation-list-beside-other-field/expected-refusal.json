@@ -1,1 +1,13 @@
-{}
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tags\" joins on the list \"Post.tagIDs\" together with another field. Join on the list alone."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tags\" joins on the list \"Post.tagIDs\" together with another field. Join on the list alone.",
+      "spanText": "tags Tag[] @relation(fields: [org, tagIDs], references: [org, id])"
+    }
+  ]
+}

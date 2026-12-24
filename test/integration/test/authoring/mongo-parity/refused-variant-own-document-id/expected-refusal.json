@@ -1,1 +1,13 @@
-{}
+{
+  "ts": {
+    "code": "CONTRACT.NAME_DUPLICATE",
+    "message": "Variant model \"Bug\" field \"key\" is stored as \"_id\", which its base \"Task\" stores field \"id\" under. A variant's documents hold its base's fields too, so the variant already has the id: remove the field from it."
+  },
+  "psl": [
+    {
+      "code": "PSL_DUPLICATE_STORED_NAME",
+      "message": "Fields \"Task.id\" and \"Bug.key\" are both stored as \"_id\", and a variant's documents hold its base's fields too. \"Bug\" already has the id: remove \"key\" from it.",
+      "spanText": "key String @map(\"_id\")"
+    }
+  ]
+}
