@@ -22,7 +22,7 @@ async function setUp() {
     beginTransaction: async () => ({
       execute: async function* <Row>(command: { readonly kind: string }) {
         sent.push(command.kind);
-        if (command.kind === 'updateMany') yield { modifiedCount: 1 } as Row;
+        if (command.kind === 'updateMany') yield { matchedCount: 1, modifiedCount: 1 } as Row;
         else yield* [{ _id: 1 }, { _id: 2 }] as Row[];
       },
       commit: async () => undefined,
@@ -74,7 +74,7 @@ describe('the context of a MongoDB transaction', () => {
 
     expect(results).toEqual([
       [{ _id: 1 }, { _id: 2 }],
-      [{ modifiedCount: 1 }],
+      [{ matchedCount: 1, modifiedCount: 1 }],
       { affectedRows: 1 },
     ]);
     expect(sent).toEqual(['aggregate', 'updateMany', 'updateMany']);
