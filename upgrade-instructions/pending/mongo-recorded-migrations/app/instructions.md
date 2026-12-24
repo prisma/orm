@@ -19,7 +19,13 @@ If no database is waiting for a `prisma db migrate` that stopped part way, there
 
 8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. The new release reads the same signature, so it starts at the first of them again too. That can fail on every run, for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`, and a data transform without a `check` changes the data a second time. So do this before `prisma db migrate` runs there again.
 
-1. **Find the migration in which the first failed run stopped.** Its output, for example in the deploy log, names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations `prisma migration status` lists as pending. A later run may have stopped earlier than the first, so use the first one's output. If the first run stopped with `MIGRATION.SCHEMA_VERIFY_FAILED`, no operation is named: 8.0.1 checked the schema only after the last migration, so the last one of that run is the one that stopped. If you don't have it, or the `id` is in several pending migrations, stop and ask the user: naming a migration too late means that an earlier one is never applied.
+`prisma migration status` or an error may advise `prisma db sign` for such a database. Don't follow that: `db sign` refuses a database that already holds part of the next migration.
+
+1. **Find the migration in which the first failed run stopped.** Its output, for example in the deploy log, names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations `prisma migration status` lists as pending. A later run may have stopped earlier than the first, so use the first one's output. If the first run stopped with `MIGRATION.SCHEMA_VERIFY_FAILED`, no operation is named: 8.0.1 checked the schema only after the last migration, so the last pending one is the one that stopped (with `--to`, the one that ends there).
+
+   Several pending migrations can have an operation with the same `id`, such as `validator.users.update`. Then compare the validator the collection has now, `db.getCollectionInfos({ name: 'users' })[0].options.validator` in `mongosh`, with the one each of these operations sets in its `ops.json`. If the collection has the validator of one of them, that operation ran, so the run stopped in the next migration that has this `id`. If it has none of theirs, it stopped in the first.
+
+   If you don't have the output, or this doesn't settle it, stop and ask the user: naming a migration too late means that an earlier one is never applied.
 2. **If it is the first pending migration, this database needs no correction.** Fix what stopped it and run `prisma db migrate`.
 3. **Otherwise collect three values:**
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
@@ -59,7 +65,7 @@ If no database is waiting for a `prisma db migrate` that stopped part way, there
    });
    ```
 
-5. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. If it doesn't, compare the values again before you go on.
+5. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 3. If something differs, correct it before you go on.
 6. **Finish.** Fix what stopped that migration, then run `prisma db migrate --db <url>`. Operations whose check shows they already ran are skipped. In this one migration, a data transform without a `check` that had finished runs again: if that would change the data twice, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`.
 
-`prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied". `prisma db sign` can't replace step 4: it refuses a database that already holds part of the next migration.
+`prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied".

@@ -231,7 +231,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toContain(
-      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} Migration "20261127T0000_m0" finished and is recorded, so the next run starts at migration "20261127T0001_m1".`,
+      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} Migration "20261127T0000_m0" is recorded, so the next run starts at migration "20261127T0001_m1".`,
     );
     expect(why).not.toMatch(/users|tags|notes|items|logs|archive/);
   });

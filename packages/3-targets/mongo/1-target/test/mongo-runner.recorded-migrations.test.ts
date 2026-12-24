@@ -119,7 +119,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       message: 'Operation data_transform.second failed: connection dropped',
     });
     expect(failure.why).toContain(
-      'Migration "001" finished and is recorded, so the next run starts at migration "002". The database had no contract signature before this run and has one now, so do not run db sign.',
+      'Migration "001" is recorded, so the next run starts at migration "002". The database has a contract signature now, so do not run db sign.',
     );
   });
 
@@ -173,7 +173,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
     expect(written).toEqual(['c1', 'dest']);
     expect(failure.why).toContain(
-      'The error came while this run recorded migration "002", so it cannot tell whether it is recorded. See which migrations are applied with migration status before you change one or run the command again.',
+      'This run stopped while it recorded migration "002". Before you change a migration or run the command again, see with migration status whether it is applied.',
     );
     expect(failure.why).not.toMatch(/the next run starts|edit its migration\.ts/);
   });
@@ -206,9 +206,9 @@ describe('the advice after a stop', () => {
     });
   });
 
-  it('names a collection with a new validator by its name at the end, and not one whose validator was removed, only warns or went with the collection', () => {
+  it('names a collection with a new validator, also from the migration that stopped, by its name at the end, and not one whose validator was removed, only warns or went with the collection', () => {
     const first = step('001', 0, 7);
-    const second = step('002', 7, 7);
+    const second = step('002', 7, 9);
     const text = recordedMigrationsText(
       {
         ...newApplyProgress(),
@@ -220,8 +220,11 @@ describe('the advice after a stop', () => {
           setValidation('gone', { bsonType: 'object' }),
           renameCollection('users', 'members'),
           dropCollection('gone'),
+          setValidation('orders', { bsonType: 'object' }),
+          setValidation('notReached', { bsonType: 'object' }),
         ],
-        finished: 7,
+        finished: 8,
+        startedAt: 'c0',
         migrations: [first, second],
         current: 1,
         recorded: [first],
@@ -231,7 +234,7 @@ describe('the advice after a stop', () => {
     );
 
     expect(text).toBe(
-      'Migration "001" finished and is recorded, so the next run starts at migration "002". MongoDB now refuses writes that do not fit the validator it gave collection members, also from a version of the application that still runs.',
+      'Migration "001" is recorded, so the next run starts at migration "002". MongoDB now refuses writes to collections members and orders that do not fit the new validator, also from a version of the application that still runs.',
     );
   });
 });

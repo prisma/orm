@@ -135,7 +135,7 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { recordedMigrationsText } from './mongo-recorded-migrations';
+import { adoptText, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -1948,6 +1948,21 @@ function keepRemovedValueEdit(options: RemoveStoredValueOptions): KeepDataEdit {
   };
 }
 
+/** The same failure, with `lead` before its why. */
+function withLead(
+  failure: MongoMigrationRunnerFailure,
+  lead: string | undefined,
+): MongoMigrationRunnerFailure {
+  if (lead === undefined) return failure;
+  const led = migrationRunnerFailure(failure.code, failure.message, {
+    why: failure.why === undefined ? lead : `${lead} ${failure.why}`,
+    meta: failure.meta,
+    ...ifDefined('cause', failure.cause),
+  });
+  if (failure.stack !== undefined) led.stack = failure.stack;
+  return led;
+}
+
 function joinedSentences(texts: readonly (string | undefined)[]): string | undefined {
   const present = texts.filter((text) => text !== undefined);
   return present.length === 0 ? undefined : present.join(' ');
@@ -2068,7 +2083,7 @@ export class MongoMigrationRunner {
     return notOk(
       withDatabaseUnchanged(
         withAdvice(
-          failure,
+          withLead(failure, adoptText(failure, progress, space, options.policiesInForce)),
           joinedSentences([
             outCopyRerunText(progress),
             recordedMigrationsText(progress, space, concurrentChangeOf(failure)),
@@ -2111,9 +2126,9 @@ export class MongoMigrationRunner {
       }
     }
 
-    progress.unsignedAtStart = signature === null;
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+    progress.startedAt = signature?.storageHash ?? null;
 
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
     let operationsExecuted = 0;

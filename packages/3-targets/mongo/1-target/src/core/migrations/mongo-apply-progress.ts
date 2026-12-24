@@ -33,8 +33,8 @@ export interface ApplyProgress {
   changedDatabase: boolean;
   /** Whether a command of an operation changed the database. */
   operationsChangedDatabase: boolean;
-  /** Whether the space had no signature when the run began. */
-  unsignedAtStart: boolean;
+  /** The contract the space's signature recorded when the run began, `null` for no signature, and `undefined` until the run has compared it with its plan. */
+  startedAt: string | null | undefined;
   migrations: readonly PlannedMigration[];
   /** The position in `migrations` of the one being applied; their number once all are done. */
   current: number;
@@ -56,7 +56,7 @@ export function newApplyProgress(): ApplyProgress {
     copyCounts: undefined,
     changedDatabase: false,
     operationsChangedDatabase: false,
-    unsignedAtStart: false,
+    startedAt: undefined,
     migrations: [],
     current: 0,
     skipped: 0,

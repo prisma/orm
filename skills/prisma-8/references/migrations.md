@@ -747,21 +747,21 @@ Every `prisma` command here addresses the database `prisma.config.ts` names, so 
 
 If the failure was an out-of-band side-effect that left external systems half-changed, repair those by hand before re-applying.
 
-**On MongoDB**, the error names the migrations that are recorded and the one the next run starts at. `migration status` shows the recorded ones as applied. Finish the migration that stopped:
+**On MongoDB**, the error names the migrations this run recorded, or the contract the database is recorded at, and the migration the next run starts at. `migration status` shows the recorded ones as applied. Finish the migration that stopped:
 
 1. Fix what the error names. If that is in the data, fix it there and run `db migrate` again: operations whose check shows they ran are skipped.
 2. If the migration itself is wrong, edit its `migration.ts`, run it with `node`, and run `db migrate` again. Keep the contract it ends at, because another database, such as staging, may already have applied it.
-3. Only if that can't work, delete its directory and plan another one with `migration plan --from <last recorded migration>`. Give `--from`: the default is the `db` ref, which moves only when a command succeeds, so it still names the contract from before the run.
+3. Only if that can't work, delete its directory and plan another one with the `migration plan --from …` the error gives. Give `--from`: the default is the `db` ref, which moves only when a command succeeds, so it still names the contract from before the run.
 
 Do not change a recorded migration: no run applies it again to this database.
 
-On a database that had no contract signature before the run, the error may offer `db sign`. If it also says that the database has a signature now, don't sign: go on as above.
+On a database that had no contract signature before the run, the error may offer `db sign`. If it also says that the database has a signature now, don't sign: go on as above. If the error starts by naming `db sign`, nothing was changed yet: when the database already has the contract's schema, for example because it was set up another way, sign it, and otherwise go on with the rest of the message.
 
 If the error says that it can't tell whether a migration is recorded, the connection failed while its record was written. Look with `migration status` first.
 
-Deploying the old version of the application again undoes nothing, so go forward. While the migration is half done, the version that still runs keeps writing the old shape. MongoDB refuses such a write when a recorded migration has given the collection a new validator; the error names those collections. Where a write gets through, a recorded data transform doesn't run again to convert it. So once the old version has stopped, run the query of each transform's `check` again, and convert what it finds with a new migration.
+Deploying the old version of the application again undoes nothing, so go forward. While the migration is half done, the version that still runs keeps writing the old shape. MongoDB refuses such a write when a migration has given the collection a new validator, also the one that stopped; the error names those collections. Where a write gets through, a recorded data transform doesn't run again to convert it. So once the old version has stopped, look for documents in the old shape: run the query of each transform's `check` again, and for a transform without one, write a query that finds what it should have changed. Convert what you find with a new migration. It starts and ends at the same contract, so `db migrate` runs it only with an `invariantId` and a ref that requires it: follow *Workflow — Author a migration by hand*.
 
-If the error says that another command moved the contract signature, two runs worked on the database at the same time. Wait until the other has ended and run `db verify` before anything else: this run may have undone part of what the other did.
+If the error says that another command moved the contract signature, two runs worked on the database at the same time. Wait until the other has ended and run `db verify` before anything else: this run may have undone part of what the other did. Then look at the data that each data transform without a `check` changes, in the migrations both runs applied: it may have run twice, for example added an amount two times, and neither `db verify` nor `migration status` shows that. So let only one deploy run `db migrate` at a time.
 
 ## Workflow — Recover from `MIGRATION.HASH_MISMATCH`
 

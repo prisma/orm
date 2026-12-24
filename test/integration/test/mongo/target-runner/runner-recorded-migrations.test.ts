@@ -337,10 +337,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     const again = await run([second]);
 
     expect(whyOf(stopped)).toContain(
-      'Migration "001_first" finished and is recorded, so the next run starts at migration "002_second". MongoDB now refuses writes that do not fit the validator it gave collection users, also from a version of the application that still runs. If migration "002_second" itself has to change, edit its migration.ts and run it with node, and keep the contract it ends at, because another database may already have applied it. Only if that cannot work, delete its directory and plan another with migration plan --from 001_first: without --from, the plan starts at the db ref, which this run did not move. Do not change a recorded migration.',
+      'Migration "001_first" is recorded, so the next run starts at migration "002_second". If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from 001_first. Do not change a recorded migration. MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
     );
     expect(whyOf(again)).toContain(
-      'This run skipped 2 of the 4 operations of migration "002_second", because the database already held their result, as it does after an earlier run stopped part way.',
+      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from first.',
     );
   });
 
@@ -522,7 +522,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: {},
       });
       expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations, so this run stopped. Both ran operations at the same time, so this run may have undone part of the other's work. When the other command has ended, check the database with db verify and migration status before you run anything else. The operations that ran before the failure stay applied.`,
+        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations, so this run stopped. When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice. The operations that ran before the failure stay applied.`,
       );
     });
 
@@ -589,7 +589,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: { first: 1 },
       });
       expect(whyOf(loser)).toContain(
-        'Migration "001_first" finished and is recorded, so the next run starts at migration "002_second".',
+        'Migration "001_first" is recorded, so the next run starts at migration "002_second".',
       );
     });
   });
@@ -696,7 +696,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           ledger: ['001_users'],
         });
         expect(whyOf(stopped)).toContain(
-          'The database had no contract signature before this run and has one now, so do not run db sign.',
+          'The database has a contract signature now, so do not run db sign.',
         );
 
         if (!stopsInSchemaCheck) await fixNames();

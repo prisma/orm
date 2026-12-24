@@ -174,7 +174,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
 
     expect(stopped.exitCode).not.toBe(0);
     expect(engineError(stopped)?.why).toContain(
-      `Migration "${first}" finished and is recorded, so the next run starts at migration "${second}".`,
+      `Migration "${first}" is recorded, so the next run starts at migration "${second}".`,
     );
     expect(await records()).toEqual({
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'pending' },
@@ -211,7 +211,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         code: stopped?.code,
         signature: await signatures.findOne({ _id: 'app' }),
       }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
-      expect(JSON.stringify(stopped?.nextActions)).toContain('db sign');
+      expect(stopped?.why).toMatch(/^The database has no contract signature\. If it already matches the contract, run prisma db sign/);
     }
 
     const signed = await runDbSign(ctx);

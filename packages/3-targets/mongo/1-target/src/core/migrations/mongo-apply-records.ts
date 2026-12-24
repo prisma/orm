@@ -58,7 +58,7 @@ function signatureMovedWhy(
       : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
   const moved = `Another command ${change} while this run was applying migrations, so this run stopped.`;
   return operationsChangedDatabase
-    ? `${moved} Both ran operations at the same time, so this run may have undone part of the other's work. When the other command has ended, check the database with db verify and migration status before you run anything else.`
+    ? `${moved} When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.`
     : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
 }
 
