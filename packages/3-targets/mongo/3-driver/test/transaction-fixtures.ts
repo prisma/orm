@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import type { MongoTransaction } from '@internal/mongo-lowering';
 import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { type ClientSession, type CommandStartedEvent, MongoClient } from 'mongodb';
@@ -37,8 +39,11 @@ export interface ObservedDriver {
   readonly close: () => Promise<void>;
 }
 
-export async function observedDriver(url: string): Promise<ObservedDriver> {
-  const client = new MongoClient(url, { monitorCommands: true });
+export async function observedDriver(
+  url: string,
+  ClientClass: typeof MongoClient = MongoClient,
+): Promise<ObservedDriver> {
+  const client = new ClientClass(url, { monitorCommands: true });
   await client.connect();
   const sent: string[] = [];
   client.on('commandStarted', (event: CommandStartedEvent) => sent.push(event.commandName));
@@ -56,4 +61,18 @@ export async function observedDriver(url: string): Promise<ObservedDriver> {
       await client.close();
     },
   };
+}
+
+/** A second copy of the `mongodb` package, as an application that also uses Mongoose can have. Its classes are not those of the first. */
+export function secondCopyOfMongodb(): typeof import('mongodb') {
+  const require = createRequire(import.meta.url);
+  const folder = dirname(require.resolve('mongodb'));
+  const loaded = Object.keys(require.cache).filter((path) => path.startsWith(folder));
+  const first = loaded.map((path) => [path, require.cache[path]] as const);
+  for (const path of loaded) delete require.cache[path];
+  try {
+    return require('mongodb');
+  } finally {
+    for (const [path, module] of first) require.cache[path] = module;
+  }
 }

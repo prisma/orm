@@ -5,13 +5,13 @@ import {
   type ClientSession,
   type Db,
   type Document,
-  MongoError,
-  MongoInvalidArgumentError,
 } from 'mongodb';
 import { MongoDmlQueryable, type SessionOption } from './mongo-dml-queryable';
 import {
   endedByServerError,
+  isRefusedArgument,
   isStandaloneRefusal,
+  isTransactionGone,
   statementFailedError,
   transactionUnsupportedError,
 } from './transaction-errors';
@@ -45,7 +45,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
         await this.#closeCursors();
         await this.#session.commitTransaction();
       } catch (error) {
-        throw isGone(error) ? endedByServerError(error) : error;
+        throw isTransactionGone(error) ? endedByServerError(error) : error;
       } finally {
         await this.#end();
       }
@@ -98,7 +98,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       try {
         return await request();
       } catch (cause) {
-        if (cause instanceof MongoInvalidArgumentError) throw cause;
+        if (isRefusedArgument(cause)) throw cause;
         const error = isStandaloneRefusal(cause) ? transactionUnsupportedError(cause) : cause;
         this.#firstFailure = { error };
         await this.#end();
@@ -122,8 +122,4 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     await this.#closeCursors();
     await this.#session.endSession().catch(() => undefined);
   }
-}
-
-function isGone(error: unknown): boolean {
-  return error instanceof MongoError && error.hasErrorLabel('TransientTransactionError');
 }

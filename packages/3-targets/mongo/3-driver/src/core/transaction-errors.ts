@@ -1,16 +1,31 @@
 import { docsUrlFor, type StructuredError, structuredError } from '@internal/utils/structured-error';
-import { MongoServerError } from 'mongodb';
 
 const STANDALONE_REFUSAL_CODE = 20;
 const STANDALONE_REFUSAL_MESSAGE = 'Transaction numbers are only allowed on a replica set';
 
+// The application's MongoClient can come from another copy of `mongodb`, whose error classes are not ours, so these functions never use instanceof.
+
+/** The `mongodb` package refused an argument. It does so before it sends the first command of a request. */
+export function isRefusedArgument(error: unknown): boolean {
+  return error instanceof Error && error.name === 'MongoInvalidArgumentError';
+}
+
 /** A write hides the server's refusal in `originalError`, behind a message about retryable writes. */
 export function isStandaloneRefusal(error: unknown): boolean {
-  if (!(error instanceof MongoServerError)) return false;
+  if (!(error instanceof Error)) return false;
+  if ('code' in error && error.code === STANDALONE_REFUSAL_CODE) {
+    if (error.message.startsWith(STANDALONE_REFUSAL_MESSAGE)) return true;
+  }
+  return 'originalError' in error && isStandaloneRefusal(error.originalError);
+}
+
+/** MongoDB says with this label that the transaction is gone and nothing in it was stored. */
+export function isTransactionGone(error: unknown): boolean {
   return (
-    (error.code === STANDALONE_REFUSAL_CODE &&
-      error.message.startsWith(STANDALONE_REFUSAL_MESSAGE)) ||
-    isStandaloneRefusal(error['originalError'])
+    error instanceof Error &&
+    'hasErrorLabel' in error &&
+    typeof error.hasErrorLabel === 'function' &&
+    error.hasErrorLabel('TransientTransactionError') === true
   );
 }
 

@@ -61,7 +61,7 @@ The driver applies one rule to every error, so that nobody has to know which err
 
 An error that was certainly raised before anything was sent does not end the transaction. There are three kinds: a codec refuses a value, a value is not BSON, or the `mongodb` package refuses an argument. To be certain about the second, the driver converts each statement's values to BSON once before it sends the statement. The same error raised later could come from a server's reply, or from the second batch of a large insert. Every error the driver does not recognise ends the transaction. A wrong guess in that direction costs a transaction that could have gone on; a wrong guess in the other would store half of one.
 
-The rule covers what the driver sees. When the server has answered and a codec then fails to decode a row, or a middleware's `onRow` throws, the statement rejects but the transaction stays open, as on PostgreSQL.
+**Reading a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement has then succeeded, although `tx.query` rejects, so the transaction stays open and a callback that catches the error can commit. The same holds for an error that middleware throws after the statement.
 
 ### 3. The callback runs once
 
@@ -74,11 +74,12 @@ MongoDB's documentation recommends the `mongodb` package's `withTransaction`, wh
 The application decides instead, and MongoDB says when a second run can help: its error has the label `TransientTransactionError`. We pass MongoDB's errors through, or keep them as `cause`, so an application can write the loop itself:
 
 ```ts
-import { MongoError } from 'mongodb';
-
 function canRunAgain(error: unknown): boolean {
-  if (error instanceof MongoError && error.hasErrorLabel('TransientTransactionError')) return true;
-  return error instanceof Error && canRunAgain(error.cause);
+  if (!(error instanceof Error)) return false;
+  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('TransientTransactionError')) return true;
+  }
+  return canRunAgain(error.cause);
 }
 
 async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
@@ -95,7 +96,7 @@ async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
 await withRetries(() => runtime.transaction(async (tx) => { /* … */ }));
 ```
 
-`MongoError` must come from the copy of `mongodb` that the driver uses. That the labelled error can be reached through `cause` is part of this decision. The rule of section 2 makes the loop correct: a duplicate key that `fn` caught is not reported as an error to run again.
+The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An application that passes the connection of another library, such as Mongoose, can have two copies of `mongodb`, and the class of one does not match the errors of the other. For the same reason the driver recognises errors by name, code and label. That the labelled error can be reached through `cause` is part of this decision. The rule of section 2 makes the loop correct: a duplicate key that `fn` caught is not reported as an error to run again.
 
 **When the commit fails,** the application must know whether anything was stored. The code of the `cause` tells:
 

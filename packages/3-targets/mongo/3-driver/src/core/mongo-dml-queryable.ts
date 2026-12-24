@@ -95,10 +95,10 @@ export abstract class MongoDmlQueryable {
     cmd: InsertOneWireCommand,
   ): AsyncIterable<InsertOneResult> {
     const collection = this.db.collection(cmd.collection);
-    yield await this.send([cmd.document], async (session) => {
-      const { insertedId } = await collection.insertOne(cmd.document, session);
-      return { insertedId, document: this.asRead({ _id: insertedId, ...cmd.document }) };
-    });
+    const { insertedId } = await this.send([cmd.document], (session) =>
+      collection.insertOne(cmd.document, session),
+    );
+    yield { insertedId, document: this.asRead({ _id: insertedId, ...cmd.document }) };
   }
 
   /**
@@ -128,20 +128,17 @@ export abstract class MongoDmlQueryable {
     cmd: InsertManyWireCommand,
   ): AsyncIterable<InsertManyResult> {
     const collection = this.db.collection(cmd.collection);
-    yield await this.send(cmd.documents, async (session) => {
-      const result = await collection.insertMany(
-        cmd.documents as Record<string, unknown>[],
-        session,
-      );
-      const insertedIds = Object.values(result.insertedIds);
-      return {
-        insertedIds,
-        insertedCount: result.insertedCount,
-        documents: cmd.documents.map((document, index) =>
-          this.asRead({ _id: insertedIds[index], ...document }),
-        ),
-      };
-    });
+    const result = await this.send(cmd.documents, (session) =>
+      collection.insertMany(cmd.documents as Record<string, unknown>[], session),
+    );
+    const insertedIds = Object.values(result.insertedIds);
+    yield {
+      insertedIds,
+      insertedCount: result.insertedCount,
+      documents: cmd.documents.map((document, index) =>
+        this.asRead({ _id: insertedIds[index], ...document }),
+      ),
+    };
   }
 
   protected async *executeUpdateManyCommand(

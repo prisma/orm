@@ -9,6 +9,7 @@ import {
   contract,
   dbName,
   type Observed,
+  secondCopyOfMongodb,
   startReplicaSet,
 } from './transaction-fixtures';
 
@@ -198,6 +199,49 @@ describe('a caught failure', { timeout: timeouts.spinUpMongoMemoryServer }, () =
   });
 });
 
+describe('a result that cannot be read', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
+  it('leaves the transaction open when a returned document does not decode', async () => {
+    const { db, runtime } = observed;
+    const bySku = db.query
+      .from('products')
+      .match((f) => f.sku.eq(1))
+      .build();
+
+    await runtime.transaction(async (tx) => {
+      await tx.query(
+        rawProducts()
+          .updateOne({ sku: 1 }, { $set: { stock: 'not a number' } })
+          .build(),
+      );
+      await expect(tx.query(bySku).toArray()).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+      });
+      await tx.execute(addStock(2));
+    });
+
+    expect([await stock(1), await stock(2)]).toEqual(['not a number', 1]);
+  });
+
+  it('leaves the transaction open when a middleware hook throws after the statement', async () => {
+    const other = await connectObserved(replSet.getUri(), [
+      {
+        name: 'thrower',
+        activityEnded: async (activity) => {
+          if (activity.kind === 'statement') throw new Error('hook');
+        },
+      },
+    ]);
+    try {
+      await other.runtime.transaction(async (tx) => {
+        await expect(tx.execute(addStock(1))).rejects.toThrow('hook');
+      });
+      expect(await stock(1)).toBe(1);
+    } finally {
+      await other.close();
+    }
+  });
+});
+
 describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('commits ten first statements sent at once', async () => {
     await observed.runtime.transaction((tx) =>
@@ -253,8 +297,11 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
 
 /** The loop the documentation gives. */
 function canRunAgain(error: unknown): boolean {
-  if (error instanceof MongoError && error.hasErrorLabel('TransientTransactionError')) return true;
-  return error instanceof Error && canRunAgain(error.cause);
+  if (!(error instanceof Error)) return false;
+  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('TransientTransactionError')) return true;
+  }
+  return canRunAgain(error.cause);
 }
 
 async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
@@ -314,6 +361,21 @@ describe('running a transaction again', { timeout: timeouts.spinUpMongoMemorySer
     expect([one.failure, other.failure]).toEqual([undefined, undefined]);
     expect(one.calls + other.calls).toBeGreaterThan(2);
     expect(await stock(1)).toBe(2);
+  });
+
+  it('works on a client from another copy of the mongodb package', async () => {
+    const other = await connectObserved(replSet.getUri(), [], secondCopyOfMongodb().MongoClient);
+    try {
+      const { calls, failure } = await runInLoop(other.runtime, async (tx, call) => {
+        await tx.query(allProducts());
+        if (call === 1) await products().updateOne({ sku: 1 }, { $inc: { stock: 10 } });
+        await tx.execute(addStock(1));
+      });
+      expect([calls, failure]).toEqual([2, undefined]);
+      expect(await stock(1)).toBe(11);
+    } finally {
+      await other.close();
+    }
   });
 
   it('does not run again after a caught duplicate key', async () => {

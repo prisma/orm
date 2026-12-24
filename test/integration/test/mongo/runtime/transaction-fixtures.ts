@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { defineContract, field, index, model, type } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
 import type { MongoMiddleware } from '@internal/mongo-runtime';
@@ -40,8 +42,12 @@ export function startReplicaSet(): Promise<MongoMemoryReplSet> {
 }
 
 /** A client on a `MongoClient` of its own, with what that sent and the sessions it opened. */
-export async function connectObserved(url: string, middleware: readonly MongoMiddleware[] = []) {
-  const mongoClient = new MongoClient(url, { monitorCommands: true });
+export async function connectObserved(
+  url: string,
+  middleware: readonly MongoMiddleware[] = [],
+  ClientClass: typeof MongoClient = MongoClient,
+) {
+  const mongoClient = new ClientClass(url, { monitorCommands: true });
   await mongoClient.connect();
   const sent: string[] = [];
   mongoClient.on('commandStarted', ({ commandName }: CommandStartedEvent) => {
@@ -64,3 +70,17 @@ export async function connectObserved(url: string, middleware: readonly MongoMid
 }
 
 export type Observed = Awaited<ReturnType<typeof connectObserved>>;
+
+/** A second copy of the `mongodb` package, as an application that also uses Mongoose can have. Its classes are not those of the first. */
+export function secondCopyOfMongodb(): typeof import('mongodb') {
+  const require = createRequire(import.meta.url);
+  const folder = dirname(require.resolve('mongodb'));
+  const loaded = Object.keys(require.cache).filter((path) => path.startsWith(folder));
+  const first = loaded.map((path) => [path, require.cache[path]] as const);
+  for (const path of loaded) delete require.cache[path];
+  try {
+    return require('mongodb');
+  } finally {
+    for (const [path, module] of first) require.cache[path] = module;
+  }
+}

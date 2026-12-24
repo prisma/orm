@@ -1964,7 +1964,7 @@ On MongoDB, nothing the transaction wrote was stored either, and the driver rais
 - **`commit()`** after a statement failed. The `cause` is the first failure.
 - **`commit()`** when MongoDB had already ended the transaction, for example at its time limit of 60 seconds. The `cause` is MongoDB's error, which has the label `TransientTransactionError`.
 
-An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
+An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
 
 ### DRIVER.TRANSACTION_UNSUPPORTED
 

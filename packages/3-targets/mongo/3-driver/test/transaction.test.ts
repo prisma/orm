@@ -10,7 +10,7 @@ import {
   UpdateManyWireCommand,
   UpdateOneWireCommand,
 } from '@internal/mongo-wire';
-import { type Collection, type Document, MongoServerError } from 'mongodb';
+import { type Collection, type Document, MongoError, MongoServerError } from 'mongodb';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import mongoRuntimeDriver from '../src/exports/runtime';
@@ -20,6 +20,7 @@ import {
   type ObservedDriver,
   observedDriver,
   run,
+  secondCopyOfMongodb,
   startReplicaSet,
 } from './transaction-fixtures';
 
@@ -343,6 +344,44 @@ describe('the client`s settings', () => {
     } finally {
       await other.close();
     }
+  });
+});
+
+describe('a client from another copy of the mongodb package', () => {
+  let other: ObservedDriver;
+
+  beforeEach(async () => {
+    const copy = secondCopyOfMongodb();
+    expect(copy.MongoError).not.toBe(MongoError);
+    other = await observedDriver(replSet.getUri(), copy.MongoClient);
+  });
+
+  afterEach(async () => {
+    expect(other.openSessions()).toEqual([]);
+    await other.close();
+  });
+
+  it('keeps the transaction open after a refused argument', async () => {
+    const transaction = await other.driver.beginTransaction();
+    await expect(
+      run(transaction, new UpdateOneWireCommand('items', {}, { n: 1 })),
+    ).rejects.toMatchObject({ name: 'MongoInvalidArgumentError' });
+    await run(transaction, insert(1));
+    await transaction.commit();
+    expect(await items.countDocuments()).toBe(1);
+  });
+
+  it('says that nothing was stored when MongoDB ended the transaction', async () => {
+    await seed(1);
+    const transaction = await other.driver.beginTransaction();
+    await run(transaction, increment(0));
+    const { id } = other.openSessions()[0] ?? {};
+    await observed.client.db('admin').command({ killSessions: [{ id: id?.id }] });
+
+    await expect(transaction.commit()).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause: { codeName: 'NoSuchTransaction' },
+    });
   });
 });
 

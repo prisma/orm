@@ -12,7 +12,13 @@ import {
 } from '@internal/mongo-wire';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dbName, type ObservedDriver, observedDriver, run } from './transaction-fixtures';
+import {
+  dbName,
+  type ObservedDriver,
+  observedDriver,
+  run,
+  secondCopyOfMongodb,
+} from './transaction-fixtures';
 
 let server: MongoMemoryServer;
 let observed: ObservedDriver;
@@ -57,6 +63,22 @@ describe('a transaction on a standalone server', () => {
     });
     expect(await observed.client.db(dbName).collection('items').countDocuments()).toBe(0);
     expect(observed.openSessions()).toEqual([]);
+  });
+
+  it.each<[string, AnyMongoDmlWireCommand]>([
+    ['read', new AggregateWireCommand('items', [])],
+    ['write', new InsertOneWireCommand('items', { n: 1 })],
+  ])('is recognised for a %s on a client from another copy of mongodb', async (_name, command) => {
+    const other = await observedDriver(server.getUri(), secondCopyOfMongodb().MongoClient);
+    try {
+      const transaction = await other.driver.beginTransaction();
+      await expect(run(transaction, command)).rejects.toMatchObject({
+        code: 'DRIVER.TRANSACTION_UNSUPPORTED',
+      });
+      await transaction.rollback();
+    } finally {
+      await other.close();
+    }
   });
 
   it('commits when no statement was sent', async () => {
