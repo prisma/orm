@@ -10,7 +10,7 @@ This reference covers what to do once a migration has reached a deployed databas
 - Someone changed a deployed database by hand, or another tool did, and the next deploy refuses.
 - A column, table or stored value that a migration on `main` created has to be different.
 - Someone proposes editing a migration that is already on `main`.
-- `db migrate` refuses with `MIGRATION.OPS_OUT_OF_DATE`, or `migration check` reports `MIGRATION.CHECK_OPS_OUT_OF_DATE`.
+- `db migrate` refuses with `MIGRATION.OPS_OUT_OF_DATE`, or `migration check` reports `MIGRATION.CHECK_OPS_OUT_OF_DATE` or `MIGRATION.CHECK_OPS_SOURCE_UNREADABLE`.
 
 ## When Not to Use
 
@@ -81,6 +81,8 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
 
 `MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was last written from it, so `db migrate` would not run the edit. A database that `db migrate` refused with it has not passed the migration; the question is about the others (*Key Concepts*, "Whether a database has passed a migration").
 
+`MIGRATION.CHECK_OPS_SOURCE_UNREADABLE` means that `ops.source.json` is damaged, so Prisma can't tell. Restore it from Git. If no commit has a good one, go on as for an edited `migration.ts`.
+
 If no deployed database has passed it, run `node <package dir>/migration.ts` and commit the folder. If your own development database has already passed it, by running it or through `db update`, bring it along as in step 3. If you gave the CLI `--config`, give the same `--config <path>` to `migration.ts` and to each `prisma` command below.
 
 If a deployed database may have passed the migration, go through these in order and stop at the first that fits:
@@ -97,6 +99,8 @@ If a deployed database may have passed the migration, go through these in order 
       ```bash
       node -e 'const d=process.argv[1];fs.writeFileSync(d+"/migration.ts",JSON.parse(fs.readFileSync(d+"/ops.source.json","utf8")).migrationTs)' <package dir>
       ```
+
+      If `ops.source.json` is damaged and in no commit, restore `migration.ts` from the commit before the edit instead, and delete `ops.source.json`.
    4. Make the change in a new migration (*Workflow — Change what a deployed migration did*), taking the steps from the saved file, which you then delete.
 
 ## Workflow — Change what a deployed migration did
