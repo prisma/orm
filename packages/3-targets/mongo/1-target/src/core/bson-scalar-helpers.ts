@@ -19,7 +19,7 @@ import {
   printedDecimalText,
 } from '@internal/type-implementations/decimal';
 import { counted } from '@internal/utils/text';
-import { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
+import { Binary, Decimal128, Double, Long, ObjectId, UUID } from 'bson';
 import { mongoTargetError } from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -46,6 +46,13 @@ function isDecimal128(value: unknown): value is Decimal128 {
 
 function isBinary(value: unknown): value is Binary {
   return hasBsonTypeTag(value, 'Binary');
+}
+
+/** `RUNTIME.DECODE_FAILED` for binary data of a subtype the codec does not read. */
+function binaryDecodeFailed(codecId: string, message: string, subtype: number): never {
+  throw mongoTargetError('RUNTIME.DECODE_FAILED', `${codecId} ${message}`, {
+    meta: { codecId, received: 'binData', subtype },
+  });
 }
 
 function decodeFailed(codecId: string, message: string, received: unknown): never {
@@ -426,15 +433,99 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
   return new Binary(value);
 }
 
+const LEAVE_OUT_ON_PRISMA_6 =
+  'A Prisma 6 schema has no such type: there, leave the field out with select until the project moves to a Prisma 8 schema.';
+
+function refuseBinarySubtype(codecId: string, wire: Binary): never {
+  const subtype = wire.sub_type;
+  if (isUuidBinary(wire)) {
+    return binaryDecodeFailed(
+      codecId,
+      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid. ${LEAVE_OUT_ON_PRISMA_6}`,
+      subtype,
+    );
+  }
+  return binaryDecodeFailed(
+    codecId,
+    `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${LEAVE_OUT_ON_PRISMA_6}`,
+    subtype,
+  );
+}
+
 /**
- * The driver reads binData as a `Binary`, or as a `Buffer` with `promoteBuffers: true`; either becomes a plain `Uint8Array` copy of the bytes.
+ * Copies the bytes of a `Binary` of subtype 0 into a plain `Uint8Array`, which cannot hold a subtype, so any other subtype is refused. A `Uint8Array` has no subtype to check.
  */
 export function binaryDecode(codecId: string, wire: Binary | Uint8Array): Uint8Array {
   if (wire instanceof Uint8Array) return new Uint8Array(wire);
   if (!isBinary(wire)) {
     return decodeFailed(codecId, 'wire value must be a Binary or a Uint8Array', wire);
   }
+  if (wire.sub_type !== Binary.SUBTYPE_DEFAULT) return refuseBinarySubtype(codecId, wire);
   return new Uint8Array(wire.value());
+}
+
+const UUID_BYTES = 16;
+const UUID_TEXT = /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+const UUID_FORMS = 'a UUID as 32 hexadecimal digits, with or without hyphens as 8-4-4-4-12';
+
+function isUuidBinary(value: Binary): boolean {
+  return value.sub_type === Binary.SUBTYPE_UUID && value.length() === UUID_BYTES;
+}
+
+/** Whether `text` is a UUID with or without its hyphens, in either case: the texts the driver's `UUID` accepts. */
+export function isUuidText(text: string): boolean {
+  return UUID_TEXT.test(text);
+}
+
+function canonicalUuidText(text: string): string {
+  return new UUID(text).toString();
+}
+
+/**
+ * A `UUID` is rebuilt from its bytes, so one from any major version of `bson` works.
+ */
+export function uuidEncode(codecId: string, value: string): UUID {
+  if (typeof value === 'string' && isUuidText(value)) return new UUID(value);
+  const wire: unknown = value;
+  if (isBinary(wire) && isUuidBinary(wire)) {
+    return new UUID(new Uint8Array(wire.buffer.subarray(0, UUID_BYTES)));
+  }
+  return refuseType(codecId, `${UUID_FORMS}, or a UUID from the driver`, value);
+}
+
+export function uuidDecode(codecId: string, wire: Binary): string {
+  if (!isBinary(wire)) {
+    return decodeFailed(
+      codecId,
+      `wire value must be a UUID, binary data of subtype 4; received ${describeReceived(wire)}`,
+      wire,
+    );
+  }
+  if (isUuidBinary(wire)) return new UUID(new Uint8Array(wire.value())).toString();
+  return binaryDecodeFailed(codecId, `wire value ${notAUuid(wire)}`, wire.sub_type);
+}
+
+function notAUuid(wire: Binary): string {
+  switch (wire.sub_type) {
+    case Binary.SUBTYPE_DEFAULT:
+      return 'was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes.';
+    case Binary.SUBTYPE_UUID_OLD:
+      return 'is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them.';
+    case Binary.SUBTYPE_UUID:
+      return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16.`;
+    default:
+      return `is binary data of subtype ${wire.sub_type}, and a UUID is subtype 4. Declare the field Bson, which keeps the subtype. An _id cannot be Bson: read such an _id with db.raw.`;
+  }
+}
+
+/** Reads a UUID in any form {@link isUuidText} takes; {@link spellUuidJson} writes the one the type stores. */
+export function readUuidJson(owner: string, json: JsonValue): string {
+  return readJsonMatching(owner, json, UUID_TEXT, UUID_FORMS);
+}
+
+/** The UUID in lower case with hyphens, as the driver's `UUID` writes it. */
+export function spellUuidJson(json: JsonValue): JsonValue {
+  return typeof json === 'string' ? canonicalUuidText(json) : json;
 }
 
 export function binaryToBase64(value: Uint8Array): string {

@@ -28,6 +28,7 @@ const fixtureRoots = [
   'test/mongo/list-filters',
   'test/mongo/optional-filters',
   'test/mongo/temporal-generators',
+  'test/mongo/uuid',
   'test/mongo/convenience-date-time-types',
   'test/mongo/prisma6-source',
   'test/mongo/recursive-value-objects',

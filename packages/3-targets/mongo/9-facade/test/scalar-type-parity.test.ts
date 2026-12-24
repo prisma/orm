@@ -75,6 +75,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Decimal128: { codecId: 'mongo/decimal128@1' },
       Decimal128BigNumber: { codecId: 'mongo/decimal128-bignumber@1' },
       Binary: { codecId: 'mongo/binary@1' },
+      Uuid: { codecId: 'mongo/uuid@1' },
       PlainJson: { codecId: 'mongo/json@1' },
       Bson: { codecId: 'mongo/bson@1' },
       Vector: { codecId: 'mongo/vector@1' },
@@ -135,6 +136,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       'Time',
       'TimeString',
       'TimeTemporal',
+      'Uuid',
       'Vector',
     ]);
   });

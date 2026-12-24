@@ -23,6 +23,7 @@ import {
   MONGO_STRING_CODEC_ID,
   MONGO_TIME_STRING_CODEC_ID,
   MONGO_TIME_TEMPORAL_CODEC_ID,
+  MONGO_UUID_CODEC_ID,
   MONGO_VECTOR_CODEC_ID,
 } from './codec-ids';
 
@@ -80,8 +81,14 @@ const mongoExplicitScalarTypes = {
   },
   Binary: {
     kind: 'typeConstructor',
-    documentation: 'Bytes read as a Uint8Array, stored as BSON binData.',
+    documentation: 'Bytes read as a Uint8Array, stored as BSON binData of subtype 0.',
     output: { codecId: MONGO_BINARY_CODEC_ID },
+  },
+  Uuid: {
+    kind: 'typeConstructor',
+    documentation:
+      'A UUID read as text, a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11, stored as BSON binData of subtype 4.',
+    output: { codecId: MONGO_UUID_CODEC_ID },
   },
   PlainJson: {
     kind: 'typeConstructor',
@@ -179,7 +186,7 @@ const mongoConvenienceScalarTypes = {
   },
   Bytes: {
     kind: 'typeChoice',
-    documentation: 'Binary data, read as a Uint8Array, stored as BSON binData.',
+    documentation: 'Binary data, read as a Uint8Array, stored as BSON binData of subtype 0.',
     args: [storageOption('binData')],
     choices: [{ when: { storage: 'binData' }, type: 'Binary' }],
   },

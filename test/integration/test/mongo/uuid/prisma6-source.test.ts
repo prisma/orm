@@ -1,0 +1,69 @@
+import mongo from '@internal/mongo/runtime';
+import { contractFromJson } from '@internal/mongo/static';
+import { Binary, ObjectId, UUID } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import { timeouts, withMongoPort } from '../../_harness/mongo';
+import type { Contract } from './_prisma6/generated/contract';
+import contractJson from './_prisma6/generated/contract.json' with { type: 'json' };
+
+const device = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+const userId = new ObjectId('65f0000000000000000000a1');
+const sessionId = new ObjectId('65f0000000000000000000b1');
+const id = userId.toHexString();
+const refused = { code: 'RUNTIME.DECODE_FAILED', meta: { path: 'deviceId', subtype: 4 } };
+
+describe('a Bytes field of a Prisma 6 schema that holds a UUID', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  it('is left out with select in reads and writes, and reached through db.raw', () =>
+    withMongoPort<Contract>({ contractJson }, async ({ client, mongoDb }) => {
+      const db = mongo({
+        contract: contractFromJson<Contract>(contractJson),
+        mongoClient: client,
+        dbName: mongoDb.databaseName,
+      });
+      const users = mongoDb.collection('User');
+      await users.insertOne({ _id: userId, name: 'Ada', deviceId: device });
+      await mongoDb.collection('Session').insertOne({ _id: sessionId, label: 'web', userId });
+      const one = db.orm.User.where({ id });
+      const withoutDevice = one.select('id', 'name');
+
+      await expect(one.first()).rejects.toMatchObject(refused);
+      expect(await withoutDevice.first()).toEqual({ id, name: 'Ada' });
+
+      await expect(one.updateFirst({ name: 'applied' })).rejects.toMatchObject(refused);
+      expect((await users.findOne({ _id: userId }))?.['name']).toBe('applied');
+      expect(await withoutDevice.updateFirst({ name: 'first' })).toEqual({ id, name: 'first' });
+      expect(await withoutDevice.updateAll({ name: 'all' }).toArray()).toEqual([
+        { id, name: 'all' },
+      ]);
+      expect(
+        await withoutDevice.upsert({
+          create: { name: 'new', deviceId: new Uint8Array(16) },
+          update: { name: 'upserted' },
+        }),
+      ).toEqual({ id, name: 'upserted' });
+      expect(await one.updateAndCount({ name: 'counted' })).toBe(1);
+
+      await expect(db.orm.Session.include('user').all()).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+      });
+      const [session] = await db.orm.Session.all();
+      expect(
+        await db.orm.User.where({ id: session?.userId ?? '' })
+          .select('id', 'name')
+          .first(),
+      ).toEqual({ id, name: 'counted' });
+
+      const plan = db.raw
+        .collection('User')
+        .aggregate([{ $match: { deviceId: device } }])
+        .build();
+      const [found] = await (await db.runtime()).query(plan).toArray();
+      const value = found?.['deviceId'];
+      expect(value).toBeInstanceOf(Binary);
+      expect(String(value instanceof Binary ? value.toUUID() : value)).toBe(device.toString());
+
+      expect(await withoutDevice.deleteFirst()).toEqual({ id, name: 'counted' });
+    }));
+});

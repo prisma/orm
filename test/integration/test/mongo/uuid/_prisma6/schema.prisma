@@ -1,0 +1,18 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  name     String
+  deviceId Bytes
+  sessions Session[]
+}
+
+model Session {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  label  String
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+}

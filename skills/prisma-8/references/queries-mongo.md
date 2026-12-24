@@ -223,7 +223,7 @@ await runtime.execute(
 
 The query builder differs from the ORM in ways that give no error:
 
-- **It sends values as they are stored.** The ORM turns the text of an id into an `ObjectId`; the query builder stores text in the list, and a `match` on text finds no document. Give an `ObjectId[]` field `ObjectId`s, each inside a `MongoParamRef` as above, because the type of `$each` accepts no bare `ObjectId`. A list of strings or numbers needs neither: `f.tags.push({ $each: ['a', 'b'] })`. It does not check enum values either.
+- **It sends values as they are stored.** The ORM turns the text of an id into an `ObjectId`; the query builder stores text in the list, and a `match` on text finds no document. Give an `ObjectId[]` field `ObjectId`s, each inside a `MongoParamRef` as above, because the type of `$each` accepts no bare `ObjectId`. The same holds for a `Uuid` field: compare it with `new UUID(text)` from `@prisma/orm-mongo/bson`. A list of strings or numbers needs neither: `f.tags.push({ $each: ['a', 'b'] })`. It does not check enum values either.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add that condition to `match`: `.match((f) => f.type.eq('bug'))`.

@@ -44,6 +44,8 @@ import {
   objectIdEncode,
   objectIdToJson,
   stringEncode,
+  uuidDecode,
+  uuidEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
 import {
@@ -60,6 +62,7 @@ import {
   MONGO_JSON_CODEC_ID,
   MONGO_OBJECTID_CODEC_ID,
   MONGO_STRING_CODEC_ID,
+  MONGO_UUID_CODEC_ID,
   MONGO_VECTOR_CODEC_ID,
 } from './codec-ids';
 import {
@@ -74,6 +77,7 @@ import {
   mongoJson,
   mongoObjectId,
   mongoString,
+  mongoUuid,
   mongoVector,
 } from './data-types';
 import {
@@ -217,7 +221,7 @@ export const mongoDecimal128BigNumberCodec = mongoCodec({
 });
 
 /**
- * BSON `binData`. The application value is a `Uint8Array`; its stored form is unwrapped base64.
+ * BSON `binData` of subtype 0. The application value is a `Uint8Array`; its stored form is unwrapped base64.
  */
 export const mongoBinaryCodec = mongoCodec({
   typeId: MONGO_BINARY_CODEC_ID,
@@ -226,6 +230,19 @@ export const mongoBinaryCodec = mongoCodec({
   toWire: (value: Uint8Array) => binaryEncode(MONGO_BINARY_CODEC_ID, value),
   toDataTypeValue: (value: Uint8Array) => mongoBinary.valueFrom(binaryToBase64(value), {}),
   fromDataTypeValue: (value: DataTypeValue<string>) => binaryFromBase64(value.value),
+});
+
+/**
+ * A UUID, stored as BSON `binData` of subtype 4. The application value and its stored form are the same text, in lower case with hyphens.
+ */
+export const mongoUuidCodec = mongoCodec({
+  typeId: MONGO_UUID_CODEC_ID,
+  dataType: mongoUuid,
+  fromWire: (wire: Binary) => uuidDecode(MONGO_UUID_CODEC_ID, wire),
+  toWire: (value: string): Binary => uuidEncode(MONGO_UUID_CODEC_ID, value),
+  toDataTypeValue: (value: string) =>
+    mongoUuid.valueFrom(uuidEncode(MONGO_UUID_CODEC_ID, value).toString(), {}),
+  fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 
 /**
@@ -303,6 +320,9 @@ export const mongoCodecDescriptors: ReadonlyArray<CodecDescriptor> = [
   }),
   mongoCodecDescriptor(mongoBinaryCodec, {
     traits: ['equality'],
+  }),
+  mongoCodecDescriptor(mongoUuidCodec, {
+    traits: ['equality', 'order'],
   }),
   mongoCodecDescriptor(mongoJsonCodec, {
     traits: [],

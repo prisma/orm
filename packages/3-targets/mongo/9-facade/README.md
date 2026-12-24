@@ -193,11 +193,13 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`.
+Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
+
+The query builder (`db.query`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
 
 ### `@internal/mongo/runtime`
 
-The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides one, `forceServerObjectId`, for its own commands: the driver always makes the `_id` of a document Prisma inserts without one, so that the insert can return it. The caller's own use of the client is unchanged.
+The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides two for its own commands. `forceServerObjectId`: the driver always makes the `_id` of a document Prisma inserts without one, so that the insert can return it. `promoteBuffers`: binary data always arrives as the driver's `Binary`, never as a `Buffer`, which has lost the subtype that tells a UUID from plain bytes; results of `db.raw` and the query builder hold `Binary` too. The caller's own use of the client is unchanged.
 
 Options besides the binding:
 
