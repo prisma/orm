@@ -2,7 +2,7 @@
 
 The one list that the guide in prisma/web, the skill and the trial upgrade follow. Each MongoDB GA project checks the steps that rest on its work and corrects them here, or tells neville-65. A step nobody has run says so.
 
-**The idea.** Prisma 8 reads the Prisma 6 schema until Prisma 6 has stopped writing. Until step 7 the database gets no validator, so everything up to there can be undone by deploying the old code. Rehearse steps 6 to 8 on a copy of the database.
+**The idea.** Prisma 8 reads the Prisma 6 schema until Prisma 6 has stopped writing. Until step 7 the database gets no validator, so up to there you can go back by deploying the old code. The values that steps 2 and 6 write stay, which is harmless, because Prisma 6 reads those documents the same. Two things in step 6 are final: deleting the values of an `@ignore` field, and removing fields the schema does not name. Rehearse steps 6 to 8 on a copy of the database.
 
 **Projects:** 1.1 contract fields, 1.2 migration values, 1.4 client API, 1.6 document reads, 1.10 ORM wrong data, 1.11 implied indexes, 2.1 this one, 2.2 `contract print`.
 
@@ -24,6 +24,8 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 1. `contract emit`, then `db sign` on every database.
 2. Repeat both after every change to the Prisma 6 schema, after Prisma 6's `db push`. Never `db update` in this phase: Prisma 6 owns the database. *(1.1)*
 
+3. A team that signed with `8.0.1-ea.0` emits and signs again with the new release before step 7. The saved copy of its contract can be out of date, and step 7 plans from that copy: in a run it offered to rename a field dropped long before. *(1.1)*
+
 ## 4. Move the code, one call at a time
 
 1. **Reads first.** Compare results with Prisma 6 for a while. One document that does not fit fails the whole read, and the error names the first one. A `Json` field that holds a date, an ObjectId or a UUID can't be repaired before step 7: leave it out with `select`, and declare it `Bson` in the Prisma 8 schema. *(1.6)*
@@ -36,19 +38,19 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 1. Deploy the application without the Prisma 6 client everywhere, and check that no old instance, job or script still writes with it.
 2. Stop using Prisma 6's `db push`: after step 7 it would change the indexes back. *(1.11)*
-3. For each other program that writes to a collection, either describe every field it writes, or make the collection `tolerated`, so that it gets no validator. The migration then writes nothing there, so write its lists and defaults by hand in step 6. If the other program goes on leaving them out, declare those fields optional in the Prisma 8 schema, or reads fail after step 7. *(1.1, 1.6, 2.2)*
+3. For each other program that writes to a collection, choose. Either the schema describes every field it writes, and the program writes values each type accepts and leaves out no required field and no list, because after step 7 MongoDB refuses such a write. Or the collection becomes `tolerated` in the Prisma 8 schema of step 7.1, so that it gets no validator. The migration then writes nothing there, so write its lists and defaults by hand in step 6. If the other program goes on leaving them out, declare those fields optional in the Prisma 8 schema, or reads fail after step 7. *(1.1, 1.6, 2.2)*
 
 ## 6. Clear what would stop the validators
 
-1. Write missing lists again, where the key is missing or `null`. The migration does it too, but only on collections Prisma manages. *(1.1)*
+1. Write missing lists and literal defaults again, where the key is missing or `null`. On collections Prisma manages, the migration does it too. On a collection that becomes `tolerated` it does not, and reads stop filling them, so there this step is required. *(1.1, 1.6)*
 2. Decide about each `@ignore` field: delete its values, declare it, or make the collection `tolerated` because another program uses it. *(1.1)*
 3. Run the script last, and close to step 7.3 if another program still writes. Now also act on the fields the schema does not name, such as Mongoose's `__v` and fields dropped years ago: remove or declare them. *(1.6, 1.1)*
 
 ## 7. Hand the schema to Prisma 8
 
 1. `contract print` writes the Prisma 8 schema from the Prisma 6 one. *(2.2; until it exists, port by hand, with `map:` on every index, `index: false` on every relation that no index serves, and `nullsDistinct: false` on every unique index with an optional field)*
-2. Point the config at it, then `contract emit` and `migration plan`. The plan has no index changes. It writes missing lists and defaults, and adds a validator to each managed collection. Anything else means the new schema does not describe the database, so correct the schema and plan again. *(1.1, 1.11)*
-3. `db migrate` on each database, **then** deploy the application with the new contract. In this order no read fails, because the old contract still reads the migrated documents. In the other order, reads of documents without a list or a default fail. *(1.6)*
+2. Point the config at it, then `contract emit` and `migration plan`. A correct plan has no index changes. It writes missing lists and defaults, adds a validator to each managed collection, and warns that MongoDB will then refuse writes that do not fit, from any program. It asks about each `@ignore` field the new schema leaves out, and the answer to delete adds an operation. A project with no migrations also gets a baseline migration that describes the database as it was, which `db migrate` skips. Anything else means the new schema does not describe the database, so correct the schema and plan again. *(1.1, 1.11)*
+3. `db migrate` on each database, **then** deploy the application with the new contract. In this order no read fails, because the old contract still reads the migrated documents. In the other order, reads of documents without a list or a default fail. If `db migrate` stops partway, what it did stays, some validators included; run it again to finish. *(1.6, 1.1)*
 4. `db verify`, and remove Prisma 6.
 
 ## 8. Take the new indexes, one at a time
@@ -74,5 +76,5 @@ Between the migration and the deploy, the running application fails to read a co
 | --- | --- |
 | What Prisma 6's `db push` does after step 7, run | 1.11, in the manual QA of its second slice |
 | Whether converting ids in step 2.1 leaves Prisma 6's results the same, run | 1.6 |
-| Whether the migration in step 7 also fills a stored `null` | 1.1; agreed, to be put in its spec |
+| `db migrate` skips the baseline on a signed database. The published guide shows it; to be run again with the new release | the trial upgrade |
 | The whole list, run once from start to end | the trial upgrade, 2.3 |
