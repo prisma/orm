@@ -5,7 +5,7 @@
 ## How it reaches `main`
 
 - **Group A changes no storage hash and no stored file format.** These slices start from `main` and merge as soon as they are approved.
-- **Group B changes hashes.** It ships in one release with the slices of the migration-values project that change stored files, and with the implied-indexes project's (1.11) new filter for an optional `@unique`, which an older release would misread. Neither waits for that third one. The coordinator lines them up, and is told when B1's pull request is close to ready. It does not wait for other projects. The client API's change to `roots` moves no hash and merges on its own; whoever merges second regenerates the fixtures. B1 starts from `main`, or from A2's branch while that is not merged; the others are stacked on it.
+- **Group B changes hashes.** Each slice merges when it is approved and the one below it has merged. B1 also waits for #31624 (migration values), with which it ships. Later changes of a hash, here and in the implied-indexes project (1.11), are an ordinary emit, plan and migrate. The client API's change to `roots` moves no hash; whoever merges second regenerates the fixtures.
 
 The coordinator of the MongoDB GA work and the product manager approved the design as a whole on 2026-12-24. Will approves each pull request, and it stays a draft until the coordinator has judged it. Work that is left for the release goes to the coordinator for the release checklist, with its owner and the check that shows it is done.
 
@@ -123,7 +123,6 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 1. Merge `main` into the bottom of the stack weekly and after each merged MongoDB pull request, then regenerate the fixtures. Never resolve a generated file by hand.
 2. Run `gh workflow run integration.yml --ref <top branch>` after each such merge, because those tests otherwise run only in the merge queue.
 3. A merge that needed a hand-resolved conflict in code goes back to its reviewer.
-4. When the coordinator says so, combine the stack into one branch, have the combined difference reviewed, and merge it once. No release is cut between it and the migration-values slices.
 
 ## Validation in every slice
 
