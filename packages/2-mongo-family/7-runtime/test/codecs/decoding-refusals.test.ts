@@ -227,6 +227,21 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(await decode({ amount: '1.5' }, { amount })).toEqual({ amount: '1.5' });
   });
 
+  it('shows a stored value that is not text without quotes', async () => {
+    const amount: MongoFieldShape = {
+      kind: 'leaf',
+      codecId: 'test/amount@1',
+      nullable: false,
+      members: ['1.50'],
+    };
+    expect(await failureOf(decode({ _id: 1, amount: 2 }, { amount }))).toMatchObject({
+      message: expect.stringContaining(
+        ': 2 is not a value of the enum that types the field; the values are "1.50".',
+      ),
+      details: { reason: 'not-an-enum-member', wirePreview: '2', allowed: ['1.50'] },
+    });
+  });
+
   it('names the other models of a shared collection, and the ways to tell them apart', async () => {
     const shape: MongoResultShape = {
       kind: 'document',
