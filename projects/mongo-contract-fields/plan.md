@@ -14,8 +14,8 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
-| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review |
+| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
 | A3 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
@@ -31,7 +31,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### A1. An embedded model belongs to the model that embeds it
 
-- **Outcome:** the builder refuses an embed relation whose target is not owned by the embedding model, one whose target is a base or a variant, and a variant that embeds under a name its base uses. Each message says the way out.
+- **Outcome:** the builder refuses an embed relation whose target is not owned by the embedding model, one whose target is a base or a variant, and every embed relation on a variant, which the ORM neither reads nor writes. Each message says the way out.
 - **Criteria:** 13, with a stored contract for each case that still loads and plans as before.
 - **Where:** `contract-ts` (`build-models.ts`, `build-refusals.ts`), `mongo-contract` (`contract-refusals.ts`), "10. MongoDB Family". PSL has no embedded models. Tests with recursive embedded models change to value objects or go.
 - **Notes:** the new refusals must stay out of `validateMongoStorage`, which shares `lookupFreeRefusalsOf` and runs whenever an application starts. Needs an upgrade instruction.
@@ -41,7 +41,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Outcome:** a function in `mongo-contract` works out the entries of a collection from its models, and today's validator is derived from them, byte for byte as now. Nothing new is written to a contract.
 - **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too. Project 1.6's script calls it.
 - **Proof:** no fixture and no hash changes.
-- **Notes:** if keeping today's bytes needs more than a few special cases, merge the derivation with its tests and leave the validator to B3. The reader does not learn the `documents` key here: a release in between would accept a new file and ignore its fields.
+- **Notes:** if keeping today's bytes needs more than a few special cases, merge the derivation with its tests and leave the validator to B3. The reader does not learn the `documentShapes` key here: a release in between would accept a new file and ignore its fields.
 
 ### A3. Two validators are compared by shape, not by position
 
@@ -73,10 +73,10 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B1. `storage` lists each collection's documents
 
-- **Outcome:** every source writes `documents`; the hash covers it; `contract.d.ts` prints it; a reader checks it; a file without it still loads.
+- **Outcome:** every source writes `documentShapes`; the hash covers it; `contract.d.ts` prints it; a reader checks it; a file without it still loads.
 - **Criteria:** 3 (renames), 4, 5, 8 (stored files), 12 (the two `_id` cases).
 - **Where:** `mongo-contract` (schema, normal form, reader checks, `MongoCollection`), `contract-ts` (`build-contract.ts`), the emitter, every MongoDB fixture and example, "10. MongoDB Family", the new decision record, ADRs 010, 172 and 309.
-- **Notes:** the derivation is `collectionDocumentsOf`, from A2. The builder also refuses the two `_id` cases the format cannot hold. The validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. First measure type-checking on `main`, on the largest MongoDB fixture and on a generated 500-model contract, since `test/type-perf` has no MongoDB case; over 10% slower means `documents` stays out of `contract.d.ts`. Regenerated files go in a commit of their own.
+- **Notes:** the derivation is `collectionDocumentShapesOf`, from A2. The builder also refuses the two `_id` cases the format cannot hold. The validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. First measure type-checking on `main`, on the largest MongoDB fixture and on a generated 500-model contract, since `test/type-perf` has no MongoDB case; over 10% slower means `documentShapes` stays out of `contract.d.ts`. Regenerated files go in a commit of their own.
 
 ### B2. Prisma's own collections move to the new format
 
@@ -86,7 +86,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B3. The validator in its final form
 
-- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. The keys Prisma writes as `kind` are required beside `documents`.
+- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. The keys Prisma writes as `kind` are required beside `documentShapes`.
 - **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
@@ -95,7 +95,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 - **Outcome:** the case that opens the spec: a new hash, a migration without operations, and a warning that says what the application will read. Fields of value objects and embedded models too.
 - **Criteria:** 1, 2, 10 where contracts are known, and 14 on a `tolerated` collection.
-- **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documents` entries; ADRs 224 and 324; the reference text of `db sign`.
+- **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documentShapes` entries; ADRs 224 and 324; the reference text of `db sign`.
 
 ### B5. `@ignore` fields are recorded
 
@@ -138,3 +138,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: the design was approved with six changes: `null` is filled too, one script finds what stops the move, `tolerated` as the third answer for an `@ignore` field, a read refuses `09:30`, one upgrade text and one order of operations with the implied-indexes project.
 - 2026-12-24: the order of a plan changed once more: a unique index that only gains a filter is replaced before the rewrites, because a run showed that the old one can refuse a fill.
 - 2026-12-24: A5 covers a change between `Bytes` and `Uuid`, where the server cannot rewrite the values, and a changed `_id` type.
+- 2026-12-24: the key in `contract.json` is `documentShapes`, not `documents`, after the system design review of A2.
