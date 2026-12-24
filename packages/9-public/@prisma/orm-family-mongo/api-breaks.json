@@ -7,5 +7,41 @@
     "lastRelease": "8.0.1",
     "fingerprint": "1b1e0229a2464c61",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+  },
+  {
+    "path": "./orm",
+    "export": "mongoRaw",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "757f8c6b908e6f3d",
+    "reason": "`collection` takes the name of a collection of the contract, where it took a name from the contract's `roots`; for a contract that names its own `roots`, pass the collection's name. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7291b4c4ec696012",
+    "reason": "`from` in a lookup takes a collection name, so the internal `_root` of the lookup it builds is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilderWithKey",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8e75658cdbf6dc95",
+    "reason": "`from` in a lookup takes a collection name, so the internal `_root` of the lookup it builds is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f8ba37aca832499e",
+    "reason": "`from` in a lookup takes a collection name, so its internal `_root` is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
   }
 ]

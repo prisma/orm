@@ -1,1 +1,652 @@
-[]
+[
+  {
+    "app": "bundle-size",
+    "file": "src/mongo/main-emit.ts",
+    "line": 11,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "bundle-size",
+    "file": "src/mongo/main.ts",
+    "line": 14,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "scripts/seed.ts",
+    "line": 32,
+    "code": "TS18046",
+    "message": "'row' is of type 'unknown'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 15,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 16,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 22,
+    "code": "TS7006",
+    "message": "Parameter 'from' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 24,
+    "code": "TS7006",
+    "message": "Parameter 'local' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 24,
+    "code": "TS7006",
+    "message": "Parameter 'foreign' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 45,
+    "code": "TS18046",
+    "message": "'row' is of type 'unknown'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 46,
+    "code": "TS18046",
+    "message": "'row' is of type 'unknown'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 51,
+    "code": "TS2339",
+    "message": "Property 'author' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 53,
+    "code": "TS2339",
+    "message": "Property 'latestPost' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 57,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 58,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 64,
+    "code": "TS7006",
+    "message": "Parameter 'from' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 66,
+    "code": "TS7006",
+    "message": "Parameter 'local' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 66,
+    "code": "TS7006",
+    "message": "Parameter 'foreign' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 79,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 82,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 93,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 94,
+    "code": "TS7006",
+    "message": "Parameter 'from' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 96,
+    "code": "TS7006",
+    "message": "Parameter 'local' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 96,
+    "code": "TS7006",
+    "message": "Parameter 'foreign' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 110,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 50,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 70,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 71,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 72,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 83,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 84,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 98,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 98,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 106,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 125,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 126,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 127,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 136,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 137,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 138,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 150,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 151,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 162,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 163,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 164,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 178,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 179,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 180,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 203,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 204,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 205,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 219,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 220,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 221,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 230,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/query-builder-writes.test.ts",
+    "line": 240,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/events.ts",
+    "line": 63,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/events.ts",
+    "line": 65,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 23,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 24,
+    "code": "TS2345",
+    "message": "Argument of type '({ _id, ...product }: StoredProduct) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }' is not assignable to parameter of type '(value: unknown, index: number, array: unknown[]) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }'. Types of parameters '__0' and 'value' are incompatible. Type 'unknown' is not assignable to type 'StoredProduct'. Type 'unknown' is not assignable to type 'Omit<{ readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; readonly id: string; readonly image: { readonly url: string; }; ... 4 more ...; readonly subCategory: string; }, \"id\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 42,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 43,
+    "code": "TS2345",
+    "message": "Argument of type '({ _id, ...product }: StoredProduct) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }' is not assignable to parameter of type '(value: unknown, index: number, array: unknown[]) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }'. Types of parameters '__0' and 'value' are incompatible. Type 'unknown' is not assignable to type 'StoredProduct'. Type 'unknown' is not assignable to type 'Omit<{ readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; readonly id: string; readonly image: { readonly url: string; }; ... 4 more ...; readonly subCategory: string; }, \"id\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 47,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 48,
+    "code": "TS2345",
+    "message": "Argument of type '({ _id, ...product }: StoredProduct) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }' is not assignable to parameter of type '(value: unknown, index: number, array: unknown[]) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }'. Types of parameters '__0' and 'value' are incompatible. Type 'unknown' is not assignable to type 'StoredProduct'. Type 'unknown' is not assignable to type 'Omit<{ readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; readonly id: string; readonly image: { readonly url: string; }; ... 4 more ...; readonly subCategory: string; }, \"id\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 62,
+    "code": "TS2339",
+    "message": "Property 'from' does not exist on type '<Row>(plan: MongoQueryPlan<Row, AnyMongoCommand>, options?: RuntimeExecuteOptions | undefined) => AsyncIterableResult<Row>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/products.ts",
+    "line": 71,
+    "code": "TS2345",
+    "message": "Argument of type '({ _id, ...product }: StoredProduct) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }' is not assignable to parameter of type '(value: unknown, index: number, array: unknown[]) => { readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; ... 6 more ...; readonly subCategory: string; }'. Types of parameters '__0' and 'value' are incompatible. Type 'unknown' is not assignable to type 'StoredProduct'. Type 'unknown' is not assignable to type 'Omit<{ readonly articleType: string; readonly brand: string; readonly code: string; readonly description: string; readonly embedding: readonly number[] | null; readonly id: string; readonly image: { readonly url: string; }; ... 4 more ...; readonly subCategory: string; }, \"id\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  }
+]
