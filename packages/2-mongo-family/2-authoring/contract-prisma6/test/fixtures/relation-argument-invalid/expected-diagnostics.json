@@ -21,6 +21,6 @@
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 29,
-    "message": "Relation field \"Like.user\": @relation argument \"relationMode\" is not supported."
+    "message": "Relation field \"Like.user\": @relation argument \"relationMode\" is not supported, and Prisma 6 refuses it too. Remove it."
   }
 ]
