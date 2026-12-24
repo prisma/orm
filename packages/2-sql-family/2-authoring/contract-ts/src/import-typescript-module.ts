@@ -71,8 +71,7 @@ async function importWithQuery(
     resolve(specifier, context, nextResolve) {
       const resolved = nextResolve(specifier, context);
       const { parentURL } = context;
-      const importedByFreshModule =
-        query !== undefined && parentURL !== undefined && parentURL.endsWith(query);
+      const importedByFreshModule = query !== undefined && parentURL?.endsWith(query) === true;
       const partOfContract =
         specifier === entry ||
         importedByFreshModule ||
