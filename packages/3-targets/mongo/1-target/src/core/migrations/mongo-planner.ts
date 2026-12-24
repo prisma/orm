@@ -37,6 +37,7 @@ import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
+import { originContractCollections, replacedValidatorWarning } from './mongo-replaced-validators';
 import {
   type DiscriminatorFilter,
   type OrderedRewrite,
@@ -73,7 +74,7 @@ import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
-import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
+import { DropCollectionCall, RenameCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
   reservedCollectionMappedBy,
@@ -86,7 +87,7 @@ export type PlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: FrameworkOpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator the plan replaces that holds a condition no contract has. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -95,7 +96,7 @@ type MongoPlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: OpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator the plan replaces that holds a condition no contract has. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -221,6 +222,15 @@ function planMongoCalls(
     ...schemas.destination.collectionNames,
   ]);
 
+  const originCollections = originContractCollections(
+    options.fromContract,
+    new Map(
+      (options.statementCalls?.collectionRenames ?? []).flatMap((call) =>
+        call instanceof RenameCollectionCall ? [[call.from, call.to] as const] : [],
+      ),
+    ),
+  );
+
   for (const collName of [...allCollectionNames].sort()) {
     const plan = collectionPlanOf(collName, schemas, {
       contract,
@@ -237,6 +247,13 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
+    if (schema.fromDatabase && planned.validatorOps.length > 0) {
+      const replaced = replacedValidatorWarning(collName, schemas.origin.collection(collName), [
+        originCollections.get(collName)?.validator,
+        schemas.destination.collection(collName)?.validator,
+      ]);
+      if (replaced !== undefined) warnings.push(replaced);
+    }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);

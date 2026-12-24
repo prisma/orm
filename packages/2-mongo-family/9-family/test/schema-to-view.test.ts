@@ -70,6 +70,35 @@ describe('mongoSchemaToView', () => {
   });
 });
 
+describe('mongoSchemaToView validator conditions', () => {
+  it('shows each condition beside the $jsonSchema as mongosh takes it', () => {
+    const view = mongoSchemaToView(
+      new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            validator: new MongoSchemaValidator({
+              otherConditions: { at: { $gt: new Date('2020-01-01T00:00:00Z') } },
+              validationLevel: 'strict',
+              validationAction: 'error',
+            }),
+          }),
+        ],
+        { fromDatabase: true },
+      ),
+    );
+    const [validator] = view.root.children?.[0]?.children ?? [];
+    expect(validator?.children?.map((child) => child.label)).toEqual([
+      'condition {"at":{"$gt":ISODate("2020-01-01T00:00:00.000Z")}}',
+    ]);
+    expect(validator?.meta).toEqual({
+      validationLevel: 'strict',
+      validationAction: 'error',
+      otherConditions: '{"at":{"$gt":ISODate("2020-01-01T00:00:00.000Z")}}',
+    });
+  });
+});
+
 describe('mongoSchemaToView indexes', () => {
   it('identifies each index by its name, so two indexes on the same keys stay apart', () => {
     const keys = [{ field: 'email', direction: 1 as const }];

@@ -8,6 +8,6 @@ export { MongoSchemaIndex } from '../schema-index';
 export { MongoSchemaIR } from '../schema-ir';
 export { MongoSchemaIRNode } from '../schema-node';
 export type { MongoSchemaValidatorOptions } from '../schema-validator';
-export { MongoSchemaValidator } from '../schema-validator';
+export { MongoSchemaValidator, validatorDocumentOf } from '../schema-validator';
 export type { AnyMongoSchemaNode } from '../types';
 export type { MongoSchemaVisitor } from '../visitor';

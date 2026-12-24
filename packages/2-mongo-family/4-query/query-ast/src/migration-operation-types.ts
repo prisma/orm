@@ -97,6 +97,8 @@ export type MongoFieldRewriteMeta =
  */
 export interface MongoOperationMeta {
   readonly rewrite?: MongoFieldRewriteMeta;
+  /** The operation sets a whole validator, and its author accepted that this removes conditions somebody added to the validator beside the `$jsonSchema`. Without it, `db migrate` stops at such a condition. */
+  readonly removeOtherConditions?: true;
 }
 
 /**

@@ -2,6 +2,7 @@ import type { CoreSchemaView } from '@internal/framework-components/control';
 import { SchemaTreeNode } from '@internal/framework-components/control';
 import { validatorRootShapesOf } from '@internal/mongo-contract';
 import type { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { mongoshText } from '@internal/mongo-value/extended-json';
 import { ifDefined } from '@internal/utils/defined';
 
 export function mongoSchemaToView(schema: MongoSchemaIR): CoreSchemaView {
@@ -62,6 +63,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
   }
 
   if (collection.validator) {
+    const { otherConditions } = collection.validator;
     const validatorChildren: SchemaTreeNode[] = [];
     const roots = validatorRootShapesOf(collection.validator.jsonSchema);
     const fields = new Map<string, Set<string>>();
@@ -92,6 +94,20 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
       );
     }
 
+    for (const [condition, value] of Object.entries(otherConditions ?? {})) {
+      validatorChildren.push(
+        new SchemaTreeNode({
+          kind: 'field',
+          id: `condition-${name}-${condition}`,
+          labelParts: [
+            { text: 'condition', role: 'keyword' },
+            { text: ' ' },
+            { text: mongoshText({ [condition]: value }), role: 'detail' },
+          ],
+        }),
+      );
+    }
+
     children.push(
       new SchemaTreeNode({
         kind: 'field',
@@ -107,7 +123,11 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
         meta: {
           validationLevel: collection.validator.validationLevel,
           validationAction: collection.validator.validationAction,
-          jsonSchema: collection.validator.jsonSchema,
+          ...ifDefined('jsonSchema', collection.validator.jsonSchema),
+          ...ifDefined(
+            'otherConditions',
+            otherConditions === undefined ? undefined : mongoshText(otherConditions),
+          ),
         },
         ...ifDefined('children', validatorChildren.length > 0 ? validatorChildren : undefined),
       }),

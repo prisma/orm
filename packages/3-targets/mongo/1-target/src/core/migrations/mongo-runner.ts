@@ -119,6 +119,14 @@ import {
   unionCopyOf,
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
+import {
+  conditionsRemovedBy,
+  conditionsRemovedByRun,
+  liveValidatorOf,
+  type MigrationOperation,
+  removedConditionsFailure,
+  validatorCommandsOf,
+} from './mongo-removed-conditions';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
@@ -2046,6 +2054,19 @@ function spaceOfPlan(plan: MigrationPlan): string {
   return plan.spaceId ?? APP_SPACE_ID;
 }
 
+/** The operations of a space's plan that belong to migrations on disk. */
+function migrationOperationsOf(
+  options: Pick<MigrationRunnerPerSpaceOptions, 'plan' | 'migrationEdges'>,
+): readonly MigrationOperation[] {
+  const space = spaceOfPlan(options.plan);
+  return readPlanOperations(options).flatMap((operation, index) => {
+    const migration = migrationDirNameAt(options.migrationEdges, index);
+    return migration === undefined
+      ? []
+      : [{ operation, migration, ofExtension: space !== APP_SPACE_ID }];
+  });
+}
+
 /** Reads every operation of a space's plan, and throws a refusal that names the operation and its migration. */
 export function readPlanOperations({
   plan,
@@ -2065,6 +2086,65 @@ export function readPlanOperations({
 
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
+
+  /**
+   * The failure of a run that would remove conditions somebody put in a validator by hand, found before the run's first operation so that nothing is half done. Each operation looks again before it runs.
+   */
+  async handWrittenConditionsFailure(
+    spaces: readonly Pick<
+      MigrationRunnerPerSpaceOptions,
+      'plan' | 'migrationEdges' | 'executionChecks'
+    >[],
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    const checked = spaces.filter(({ executionChecks }) => executionChecks?.prechecks !== false);
+    const entries = checked.flatMap(migrationOperationsOf);
+    if (!entries.some(({ operation }) => validatorCommandsOf(operation).length > 0)) {
+      return undefined;
+    }
+    const { inspectionExecutor } = this.deps;
+    const skips = checked.every(({ executionChecks }) => runSkips(executionChecks));
+    const filterEvaluator = new FilterEvaluator();
+    const [first, ...others] = await conditionsRemovedByRun(
+      entries,
+      await inspectionExecutor.listCollections(new ListCollectionsCommand()),
+      async (operation) =>
+        skips &&
+        (await this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator)),
+    );
+    return first === undefined
+      ? undefined
+      : removedConditionsFailure([first, ...others], {
+          rerun: 'Then run the command again.',
+          started: false,
+        });
+  }
+
+  /** The failure of a validator change that would remove a condition somebody added after the run started. */
+  private async removedConditionsRefusal(
+    operation: MongoMigrationPlanOperation,
+    migration: MigrationOfOperation,
+    before: Ran,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    const [command] = validatorCommandsOf(operation);
+    if (command === undefined || migration.dirName === undefined) return undefined;
+    const listed = await this.deps.inspectionExecutor.listCollections(new ListCollectionsCommand());
+    const removed = conditionsRemovedBy(
+      {
+        operation,
+        migration: migration.dirName,
+        ofExtension: migration.space !== APP_SPACE_ID,
+      },
+      liveValidatorOf(listed.find(({ name }) => name === command.collection)),
+    );
+    return removed === undefined
+      ? undefined
+      : notOk(
+          removedConditionsFailure([removed], {
+            rerun: rerunText('Then run the command again', before),
+            started: true,
+          }),
+        );
+  }
 
   async execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult> {
     let changedDatabase = false;
@@ -2221,6 +2301,12 @@ export class MongoMigrationRunner {
         }
 
         if (runPrechecks) {
+          const removed = await this.removedConditionsRefusal(
+            operation,
+            { space, dirName: migrationDirNameAt(options.migrationEdges, operationIndex) },
+            ran(operationIndex),
+          );
+          if (removed !== undefined) return removed;
           const failing = await this.firstFailingCheck(
             operation.precheck,
             inspectionExecutor,

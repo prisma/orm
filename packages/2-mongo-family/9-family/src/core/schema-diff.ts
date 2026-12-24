@@ -17,7 +17,8 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'options']` for an auxiliary — and `expected`/`actual` carry the real
+ * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names the
+ * conditions a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -225,6 +226,19 @@ function diffValidator(
         actual: liveVal,
       },
       'fail',
+      failures,
+      warnings,
+    );
+  }
+
+  if (liveVal.otherConditions !== undefined) {
+    emitMongoIssueUnderControlPolicy(
+      collectionControlPolicy,
+      {
+        path: [collName, `validator:${Object.keys(liveVal.otherConditions).join(',')}`],
+        actual: liveVal,
+      },
+      strict ? 'fail' : 'warn',
       failures,
       warnings,
     );

@@ -106,7 +106,7 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
   );
 }
 
-/** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator. */
+/** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator's `$jsonSchema`; without one, nothing says it did not. */
 function inOrigin(
   input: FillInput,
   field: FieldCoordinate,
@@ -114,8 +114,8 @@ function inOrigin(
   storedName: string,
 ) {
   if (input.match === undefined) {
-    const validator = input.schema.collection(collection)?.validator;
-    return validator === undefined || validatorFieldNamesOf(validator.jsonSchema).has(storedName);
+    const jsonSchema = input.schema.collection(collection)?.validator?.jsonSchema;
+    return jsonSchema === undefined || validatorFieldNamesOf(jsonSchema).has(storedName);
   }
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);

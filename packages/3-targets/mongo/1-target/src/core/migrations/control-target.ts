@@ -256,6 +256,11 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             );
             if (!checked.ok) return notOk(checked.failure);
           }
+          cachedDeps ??= family.createRunnerDependencies({ driver });
+          const handWritten = await new MongoMigrationRunner(
+            cachedDeps,
+          ).handWrittenConditionsFailure(perSpaceOptions);
+          if (handWritten !== undefined) return notOk(withDatabaseUnchanged(handWritten, true));
           const contracts = perSpaceOptions.map((opts) =>
             blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
               opts.destinationContract,

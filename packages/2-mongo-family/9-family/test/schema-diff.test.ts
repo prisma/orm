@@ -201,6 +201,42 @@ describe('diffMongoSchemas', () => {
       expect(result.failures).toEqual([expect.objectContaining({ path: ['users', 'validator'] })]);
     });
 
+    it.each([
+      ['fails on', true],
+      ['warns about', false],
+    ])('%s a condition beside the $jsonSchema (strict: %s)', (_verb, strict) => {
+      const withCondition = new MongoSchemaValidator({
+        jsonSchema: schema1,
+        otherConditions: { $expr: { $ne: ['$name', ''] } },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      });
+      const live = ir({ users: coll('users', { validator: withCondition }) });
+      const expected = ir({ users: coll('users', { validator: validator(schema1) }) });
+
+      expect(diffMongoSchemasManaged(live, expected, strict)).toEqual({
+        failures: [],
+        warnings: [],
+        [strict ? 'failures' : 'warnings']: [
+          { path: ['users', 'validator:$expr'], actual: withCondition },
+        ],
+      });
+    });
+
+    it('fails on a validator without a $jsonSchema when the contract has one', () => {
+      const withoutSchema = new MongoSchemaValidator({
+        otherConditions: { $expr: { $ne: ['$name', ''] } },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      });
+      const live = ir({ users: coll('users', { validator: withoutSchema }) });
+      const expected = ir({ users: coll('users', { validator: validator(schema1) }) });
+      const result = diffMongoSchemasManaged(live, expected, false);
+
+      expect(result.failures.map(({ path }) => path)).toEqual([['users', 'validator']]);
+      expect(result.warnings.map(({ path }) => path)).toEqual([['users', 'validator:$expr']]);
+    });
+
     it('fails when validationLevel differs', () => {
       const live = ir({ users: coll('users', { validator: validator(schema1, 'moderate') }) });
       const expected = ir({ users: coll('users', { validator: validator(schema1, 'strict') }) });

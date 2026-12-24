@@ -33,11 +33,12 @@ import type {
   MongoIndexKey,
   MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
-import type {
-  MongoSchemaCollection,
-  MongoSchemaCollectionOptions,
-  MongoSchemaIndex,
-  MongoSchemaValidator,
+import {
+  type MongoSchemaCollection,
+  type MongoSchemaCollectionOptions,
+  type MongoSchemaIndex,
+  type MongoSchemaValidator,
+  validatorDocumentOf,
 } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/extended-json';
@@ -82,6 +83,8 @@ export interface CollModMeta {
   readonly operationClass?: MigrationOperationClass;
   /** Whether the operation first checks that every document fits the new validator, and stops if one does not. */
   readonly checkDocuments?: boolean;
+  /** Whether the operation may remove conditions that somebody added to the validator beside its `$jsonSchema`, such as an `$expr`. Without it, `db migrate` stops when the validator has one that the operation does not set. */
+  readonly removeOtherConditions?: boolean;
 }
 
 export const MIGRATION_MODULE = '<migrations.module>';
@@ -723,7 +726,7 @@ export function schemaCollectionToCreateCollectionOptions(
           },
         }
       : {}),
-    ...(validator ? { validator: { $jsonSchema: validator.jsonSchema } } : {}),
+    ...(validator ? { validator: validatorDocumentOf(validator) } : {}),
     ...ifDefined('validationLevel', validator?.validationLevel),
     ...ifDefined('validationAction', validator?.validationAction),
     ...ifDefined('changeStreamPreAndPostImages', opts?.changeStreamPreAndPostImages),
