@@ -1,6 +1,6 @@
 + prisma 6.19.3 (8.0.1 is available)
 
-Done in 8.4s using pnpm v10.27.0
+Done in 8.1s using pnpm v10.27.0
 === push main
 Prisma schema loaded from main.prisma
 Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
@@ -15,18 +15,18 @@ Applying the following changes:
 [+] Collection `Part`
 [+] Collection `Post`
 [+] Collection `Tag`
-🚀  Your database indexes are now in sync with your Prisma schema. Done in 116ms
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 89ms
 Running generate... (Use --skip-generate to skip the generators)
 [2K[1A[2K[GRunning generate... - Prisma Client
 [2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
-.3_prisma@6.19.3/node_modules/@prisma/client in 58ms
+.3_prisma@6.19.3/node_modules/@prisma/client in 60ms
 === push unmapped
 Prisma schema loaded from unmapped.prisma
 Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
 The database is already in sync with the Prisma schema.
 Running generate... (Use --skip-generate to skip the generators)
 [2K[1A[2K[GRunning generate... - Prisma Client
-[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./unmapped-client in 58ms
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./unmapped-client in 59ms
 ┌─────────────────────────────────────────────────────────┐
 │  Update available 6.19.3 -> 8.0.1                       │
 │                                                         │
@@ -39,36 +39,36 @@ Running generate... (Use --skip-generate to skip the generators)
 └─────────────────────────────────────────────────────────┘
 === run
 === delete a user that a Cascade document refers to with a text key
-  Cascade [{"_id":1,"userId":"6b2d3a8064f4b426e3658512"}]
-  delete {"id":"6b2d3a8064f4b426e3658512"}
+  Cascade [{"_id":1,"userId":"6b2d5618cf27aa0f3aa0331c"}]
+  delete {"id":"6b2d5618cf27aa0f3aa0331c"}
   Cascade []
   user left: 0
 === delete a user that a SetNull document refers to with a text key
-  SetNull [{"_id":1,"userId":"6b2d3a8064f4b426e3658513"}]
-  delete {"id":"6b2d3a8064f4b426e3658513"}
+  SetNull [{"_id":1,"userId":"6b2d5618cf27aa0f3aa0331d"}]
+  delete {"id":"6b2d5618cf27aa0f3aa0331d"}
   SetNull [{"_id":1,"userId":null}]
   user left: 0
 === delete a user that a Default document refers to with a text key
-  Default [{"_id":1,"userId":"6b2d3a8064f4b426e3658514"}]
+  Default [{"_id":1,"userId":"6b2d5618cf27aa0f3aa0331e"}]
   delete FAILS P2014 The change you are trying to make would violate the required relation 'DefaultToUser' between the `Default` and `User` models.
-  Default [{"_id":1,"userId":"6b2d3a8064f4b426e3658514"}]
+  Default [{"_id":1,"userId":"6b2d5618cf27aa0f3aa0331e"}]
   user left: 1
 === delete a user that a Optional document refers to with a text key
-  Optional [{"_id":1,"userId":"6b2d3a8064f4b426e3658515"}]
-  delete {"id":"6b2d3a8064f4b426e3658515"}
+  Optional [{"_id":1,"userId":"6b2d5618cf27aa0f3aa0331f"}]
+  delete {"id":"6b2d5618cf27aa0f3aa0331f"}
   Optional [{"_id":1,"userId":null}]
   user left: 0
 === delete a user that a NoAct document refers to with a text key
-  NoAct [{"_id":1,"userId":"6b2d3a8064f4b426e3658516"}]
+  NoAct [{"_id":1,"userId":"6b2d5618cf27aa0f3aa03320"}]
   delete FAILS P2014 The change you are trying to make would violate the required relation 'NoActToUser' between the `NoAct` and `User` models.
-  NoAct [{"_id":1,"userId":"6b2d3a8064f4b426e3658516"}]
+  NoAct [{"_id":1,"userId":"6b2d5618cf27aa0f3aa03320"}]
   user left: 1
 === a Bytes key to a Bytes @db.ObjectId id
-  connect {"id":1,"blobId":{"0":107,"1":45,"2":58,"3":128,"4":100,"5":244,"6":180,"7":38,"8":227,"9":101,"10":133,"11":23}}
-  Blob [{"_id":{"$oid":"6b2d3a8064f4b426e3658517"}}]
-  Part [{"_id":1,"blobId":{"$binary":{"base64":"ay06gGT0tCbjZYUX","subType":"00"}}}]
-  part include blob [{"id":1,"blobId":{"0":107,"1":45,"2":58,"3":128,"4":100,"5":244,"6":180,"7":38,"8":227,"9":101,"10":133,"11":23},"blob":{"id":{"0":107,"1":45,"2":58,"3":128,"4":100,"5":244,"6":180,"7":38,"8":227,"9":101,"10":133,"11":23}}}]
-  blob include parts [{"id":{"0":107,"1":45,"2":58,"3":128,"4":100,"5":244,"6":180,"7":38,"8":227,"9":101,"10":133,"11":23},"parts":[{"id":1,"blobId":{"0":107,"1":45,"2":58,"3":128,"4":100,"5":244,"6":180,"7":38,"8":227,"9":101,"10":133,"11":23}}]}]
+  connect {"id":1,"blobId":{"0":107,"1":45,"2":86,"3":24,"4":207,"5":39,"6":170,"7":15,"8":58,"9":160,"10":51,"11":33}}
+  Blob [{"_id":{"$oid":"6b2d5618cf27aa0f3aa03321"}}]
+  Part [{"_id":1,"blobId":{"$binary":{"base64":"ay1WGM8nqg86oDMh","subType":"00"}}}]
+  part include blob [{"id":1,"blobId":{"0":107,"1":45,"2":86,"3":24,"4":207,"5":39,"6":170,"7":15,"8":58,"9":160,"10":51,"11":33},"blob":{"id":{"0":107,"1":45,"2":86,"3":24,"4":207,"5":39,"6":170,"7":15,"8":58,"9":160,"10":51,"11":33}}}]
+  blob include parts [{"id":{"0":107,"1":45,"2":86,"3":24,"4":207,"5":39,"6":170,"7":15,"8":58,"9":160,"10":51,"11":33},"parts":[{"id":1,"blobId":{"0":107,"1":45,"2":86,"3":24,"4":207,"5":39,"6":170,"7":15,"8":58,"9":160,"10":51,"11":33}}]}]
   delete blob FAILS P2014 The change you are trying to make would violate the required relation 'BlobToPart' between the `Part` and `Blob` models.
 === a mapped id list, repaired in two passes
   Post [{"_id":1,"tag_ids":[3,1],"tagIDs":[2]}]
@@ -77,8 +77,8 @@ Running generate... (Use --skip-generate to skip the generators)
 after the first pass
   Post [{"_id":1,"tag_ids":[3,1],"tagIDs":[4,3,1],"tag_ids_copied":[3,1]}]
   old client includes [{"id":1,"tagIDs":[3,1],"tags":[{"id":1,"postIDs":[]},{"id":3,"postIDs":[]},{"id":4,"postIDs":[1]}]}]
-after the old client pushed 5 and created a post, and the new client disconnected 3
-  Post [{"_id":1,"tag_ids":[3,1,5],"tagIDs":[4,1],"tag_ids_copied":[3,1]},{"_id":2,"tag_ids":[6]}]
+after the old client replaced 1 with 5 in the field and created a post, and the new client disconnected 3
+  Post [{"_id":1,"tag_ids":[3,5],"tagIDs":[4,1],"tag_ids_copied":[3,1]},{"_id":2,"tag_ids":[6]}]
 after the second pass
-  Post [{"_id":1,"tagIDs":[4,1,5]},{"_id":2,"tagIDs":[6]}]
-  new client includes [{"id":1,"tagIDs":[4,1,5],"tags":[{"id":1,"postIDs":[]},{"id":4,"postIDs":[1]},{"id":5,"postIDs":[]}]},{"id":2,"tagIDs":[6],"tags":[{"id":6,"postIDs":[]}]}]
+  Post [{"_id":1,"tagIDs":[4,5]},{"_id":2,"tagIDs":[6]}]
+  new client includes [{"id":1,"tagIDs":[4,5],"tags":[{"id":4,"postIDs":[1]},{"id":5,"postIDs":[]}]},{"id":2,"tagIDs":[6],"tags":[{"id":6,"postIDs":[]}]}]
