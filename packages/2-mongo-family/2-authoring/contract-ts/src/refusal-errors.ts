@@ -536,7 +536,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       return defaultError(
         refusal.key,
         'document-id-on-update',
-        'is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove .onUpdate(), or the type that sets it; .onCreate() can generate an _id.',
+        'is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove .onUpdate(), or use a type that does not set it; .onCreate() can generate an _id.',
       );
     case 'generatedWithoutCollection':
       return defaultError(

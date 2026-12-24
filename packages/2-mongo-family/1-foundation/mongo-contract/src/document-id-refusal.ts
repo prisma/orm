@@ -3,7 +3,7 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import { bsonTypesOfCodec } from './mongo-data-type';
 
 /** The codec of an ObjectId, the only type of `_id` MongoDB generates. */
-export const MONGO_OBJECTID_CODEC_ID = 'mongo/objectId@1';
+export const MONGO_OBJECTID_CODEC_ID = 'mongo/objectId@1' as const;
 
 /**
  * Whether MongoDB gives a document inserted without an `_id` one its contract describes. `idField` is the field stored as `_id`, or undefined when the model has none.
