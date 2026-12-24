@@ -13,8 +13,8 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '\b[cC]ollation\??\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
-        - '\bCollationOptions\b[^;]*;[\s\S]*\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
+        - '[cC]ollation!?\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
+        - '\bCollationOptions\b[\s\S]*\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
   - id: mongo-control-driver-instance-without-db
     summary: |
       `MongoControlDriverInstance` from `@prisma/orm-family-mongo/lowering` no longer has `db`. Read the database with `extractDb(driver)` from `@prisma/orm-target-mongo/adapter/control`, and type a control driver you write as `MongoControlDriverWithDb` from the same path. `isMongoControlDriver` from the same path now returns `false` for a driver that has no `db`.

@@ -1,4 +1,4 @@
-/** A collation as MongoDB takes and reports it. Later servers may report other values. MongoDB also reports a `version`, which this type leaves out because it can't be set. */
+/** A collation as MongoDB takes and reports it. Later servers may report other values. MongoDB also reports a `version`, which this type leaves out because a migration can't set it. */
 export interface MongoCollation {
   readonly locale: string;
   readonly caseLevel?: boolean;
