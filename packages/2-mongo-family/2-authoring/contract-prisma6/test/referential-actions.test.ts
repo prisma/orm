@@ -40,6 +40,7 @@ model Post {
   userId  String @db.ObjectId
   email   String
   region  String?
+  altEmail String?
   user    ${userField} @relation(${relation})
 }
 `,
@@ -78,7 +79,7 @@ describe('referential actions of a Prisma 6 schema', () => {
     ]);
   });
 
-  it('include a relation field and a model that are ignored', async () => {
+  it('include an ignored to-one relation field and an ignored model, and no many-to-many relation', async () => {
     expect(relationsListed(await warningsOfFixture('ignored-relations'))).toEqual([
       '  onDelete: Cascade: Audit.post',
       '  onDelete: SetNull (the Prisma 6 default): Note.post',
@@ -98,14 +99,17 @@ describe('referential actions of a Prisma 6 schema', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('default to SetNull when any field of the key is optional', async () => {
+  it.each([
+    { key: 'altEmail, region', onDelete: 'SetNull', when: 'every field of the key is optional' },
+    { key: 'email, region', onDelete: 'Restrict', when: 'one field of the key is required' },
+  ])('default to onDelete: $onDelete when $when', async ({ key, onDelete }) => {
     const { result, warnings } = await readRelation(
       'User?',
-      'fields: [email, region], references: [email, region]',
+      `fields: [${key}], references: [email, region]`,
     );
     expect(result.ok).toBe(true);
     expect(relationsListed(warnings)).toEqual([
-      '  onDelete: SetNull (the Prisma 6 default): Post.user',
+      `  onDelete: ${onDelete} (the Prisma 6 default): Post.user`,
       '  onUpdate: Cascade (the Prisma 6 default): Post.user',
     ]);
   });

@@ -211,25 +211,45 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
-**Deleting a document that others refer to.** Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and leaves every document that refers to the deleted one as it is. A Prisma 6 `schema.prisma` used as the contract source may have these attributes, and Prisma 6 also acts where they are not written. `contract emit` lists the relations by action in the warning `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`. Before you write or port a delete, look up in that list every relation that refers to the model, and do its action first:
+**Deleting a document that others refer to.** Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and leaves every document that refers to the deleted one as it is. When the contract source is a Prisma 6 `schema.prisma`, the Prisma 6 client did more, also where the schema writes no action. So before you write or port a delete:
+
+1. In the Prisma 6 schema, find every relation field with `fields:` whose type is the model you delete from, `@ignore` ones and those of `@@ignore` models included. A list field has no action. Do the same for each model whose documents a `Cascade` will delete.
+2. Find each of these fields in the warning `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED` of `contract emit`, which gives its action. It names the field, such as `Post.author`, but not the model the field refers to.
+3. Check every `Restrict` and `NoAction` before you change anything, also for the documents a `Cascade` will delete. Prisma 6 refuses the delete for both. No transaction undoes what you changed before a check failed.
+4. Then change the related documents, those furthest from the deleted one first: delete them for `Cascade`, set their key to `null` for `SetNull`. Delete the document itself last.
+
+For example, `Post.author`, `Attachment.post` and `Audit.user` are `Cascade`, `Comment.author` is `SetNull`, `Invoice.user` is `Restrict` and `Report.post` is `NoAction`. `Audit` is marked `@@ignore`, so it is not in `db.orm`: change its documents with a raw command, which takes the names and values as MongoDB stores them.
 
 ```typescript
-// onDelete: Cascade — delete the related documents, then the document.
-await db.orm.posts.where({ authorId: id }).deleteAndCount();
-await db.orm.users.where({ id }).deleteFirst();
+import { ObjectId } from '@prisma/orm-mongo/bson';
+import { MongoFieldFilter, RawDeleteManyCommand } from '@prisma/orm-mongo/query-ast/execution';
 
-// onDelete: SetNull — clear the key, then delete.
-await db.orm.comments.where({ authorId: id }).updateAndCount({ authorId: null });
-await db.orm.users.where({ id }).deleteFirst();
+async function deleteUser(id: string): Promise<void> {
+  const posts = await db.orm.Post.where({ authorId: id }).select('id').all();
+  const postIds = posts.map((post) => post.id);
 
-// onDelete: Restrict or NoAction (Prisma 6 treats them alike on MongoDB) — stop when a related document exists.
-if ((await db.orm.invoices.where({ userId: id }).first()) !== null) {
-  throw new Error('This user still has invoices');
+  // Every check comes before the first change.
+  if (await db.orm.Invoice.where({ userId: id }).first()) {
+    throw new Error(`User ${id} has invoices`);
+  }
+  if (await db.orm.Report.where(MongoFieldFilter.in('postId', postIds)).first()) {
+    throw new Error(`A post of user ${id} has reports`);
+  }
+
+  await db.orm.Attachment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
+  await db.orm.Post.where({ authorId: id }).deleteAndCount();
+  const audits = new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) });
+  await (await db.runtime()).execute(db.query.rawCommand(audits));
+  await db.orm.Comment.where({ authorId: id }).updateAndCount({ authorId: null });
+  await db.orm.User.where({ id }).deleteAndCount();
 }
-await db.orm.users.where({ id }).deleteFirst();
 ```
 
-If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. Each step is a write of its own, so a failure between two of them leaves the work half done; a MongoDB transaction would keep them together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
+`db.orm` names a collection of a Prisma 6 schema as the database does: by its `@@map` name, or else by the model name, as here.
+
+For a relation listed under `onUpdate`, take the same steps when you change the field it refers to: write the new value into the related keys for `Cascade`.
+
+Each step is a write of its own, so a failure between two of them leaves the work half done; a MongoDB transaction would keep them together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
 
 ## Workflow — Aggregates
 

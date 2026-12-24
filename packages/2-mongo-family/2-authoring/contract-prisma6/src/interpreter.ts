@@ -1718,7 +1718,7 @@ function readRelationActions(
     for (const field of Object.values(symbol.fields)) {
       const target = builds.get(field.typeName);
       const relation = field.attributes.find((attribute) => attribute.name === 'relation');
-      if (target === undefined || relation === undefined) continue;
+      if (target === undefined || relation === undefined || field.list) continue;
       const relationField = `${symbol.name}.${field.name}`;
       const args = readRelationArguments(relation, relationField, sourceId, []);
       if (args?.fields === undefined || args.references === undefined) continue;
@@ -1727,9 +1727,9 @@ function readRelationActions(
         actions: actionsInEffect({
           onDelete: args.onDelete,
           onUpdate: args.onUpdate,
-          keyIsOptional: args.fields.some((name) => symbol.fields[name]?.optional === true),
-          refersToDocumentId: args.references.every(
-            (name) => (target.storedNames.get(name) ?? '_id') === '_id',
+          keyIsOptional: args.fields.every((name) => symbol.fields[name]?.optional === true),
+          referencedValueCanChange: args.references.some(
+            (name) => !target.ignoredFields.has(name) && target.storedNames.get(name) !== '_id',
           ),
         }),
         sourceId,

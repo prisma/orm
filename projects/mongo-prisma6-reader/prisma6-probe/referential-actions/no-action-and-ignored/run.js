@@ -57,6 +57,39 @@ const { MongoClient, ObjectId } = require('mongodb');
       p[model].delete({ where: { id: parent.id } }),
     );
   }
+  for (const child of ['MixedKey', 'AllOptKey']) {
+    const pair = await p.pair.create({ data: { a: child, b: 'b' } });
+    await db.collection(child).insertOne({ a: child, b: 'b' });
+    await attempt(`delete Pair with ${child}`, child, () =>
+      p.pair.delete({ where: { id: pair.id } }),
+    );
+  }
+  const children = ['TopCascade', 'TopSetNull', 'TopRestrict', 'DeepRestrict'];
+  for (const blocker of ['TopRestrict', 'DeepRestrict', 'nothing']) {
+    const top = await p.top.create({ data: {} });
+    const k = new ObjectId(top.id);
+    const { insertedId } = await db.collection('TopCascade').insertOne({ k });
+    await db.collection('TopSetNull').insertOne({ k });
+    if (blocker === 'TopRestrict') await db.collection(blocker).insertOne({ k });
+    if (blocker === 'DeepRestrict') await db.collection(blocker).insertOne({ k: insertedId });
+    let result = 'succeeds';
+    try {
+      await p.top.delete({ where: { id: top.id } });
+    } catch (e) {
+      result = `FAILS ${e.code ?? e.name}`;
+    }
+    const left = [];
+    for (const name of ['Top', ...children]) {
+      const documents = await db.collection(name).find().toArray();
+      left.push(
+        `${name} ${documents.length}${documents.some((d) => d.k === null) ? ' (key null)' : ''}`,
+      );
+      await db.collection(name).deleteMany({});
+    }
+    console.log(
+      `delete Top with a Cascade, a SetNull and blocked by ${blocker}: ${result}; left: ${left.join(', ')}`,
+    );
+  }
   await p.$disconnect();
   await c.close();
 })().catch((e) => {

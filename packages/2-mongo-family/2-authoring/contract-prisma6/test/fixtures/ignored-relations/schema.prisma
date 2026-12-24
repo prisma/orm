@@ -7,6 +7,14 @@ model Post {
   id     String  @id @default(auto()) @map("_id") @db.ObjectId
   audits Audit[] @ignore
   notes  Note[]  @ignore
+  tagIDs String[] @db.ObjectId
+  tags   Tag[]   @relation(fields: [tagIDs], references: [id]) @ignore
+}
+
+model Tag {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  postIDs String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIDs], references: [id]) @ignore
 }
 
 model Note {

@@ -1127,21 +1127,25 @@ The Prisma 6 schema has no `datasource` block, or its `provider` is not `mongodb
 
 A warning, not an error: `contract emit` still writes the contract. MongoDB has no foreign keys, so the Prisma 6 client itself carries out `onDelete` and `onUpdate`, and Prisma 8 does not. Deleting a user through Prisma 8 leaves the posts that refer to that user as they are, whatever the schema says.
 
-The message lists the relation fields by action. The actions the schema writes come first. The others follow, marked "the Prisma 6 default", because Prisma 6 also acts where nothing is written: `onDelete` is then `Restrict` when every field in `fields:` is required and `SetNull` when one is optional, and `onUpdate` is `Cascade`. Where code moves to Prisma 8, do the listed action in that code:
+The message lists the relation fields by action. The actions the schema writes come first. The others follow, marked "the Prisma 6 default", because Prisma 6 also acts where nothing is written: `onDelete` is then `Restrict` when any field in `fields:` is required and `SetNull` when all are optional, and `onUpdate` is `Cascade`. A name such as `Post.author` is the relation field; the Prisma 6 schema says which model it refers to.
+
+Where code moves to Prisma 8, carry out the actions in that code. First check every `Restrict` and `NoAction`, also for the documents a `Cascade` will delete, and only then change anything: nothing undoes a change made before a check failed. Change the documents furthest from the deleted one first, and delete that one last.
 
 | Action | What Prisma 6 does | What to do in your code |
 | --- | --- | --- |
-| `onDelete: Cascade` | Deletes the documents that refer to the deleted one | Delete them first, then the document. If they are referred to as well, start with the documents furthest away |
-| `onDelete: SetNull` | Sets the key to `null` in the documents that refer to it | Set it to `null` first, then delete the document |
-| `onDelete: Restrict` | Refuses the delete while a document refers to it | Look for such a document first, and don't delete if there is one |
+| `onDelete: Cascade` | Deletes the documents that refer to the deleted one | After the checks, delete them, then the document. They may be referred to as well: carry out those actions too |
+| `onDelete: SetNull` | Sets the key to `null` in the documents that refer to it | After the checks, set it to `null`, then delete the document |
+| `onDelete: Restrict` | Refuses the delete while a document refers to it | Look for such a document before you change anything, and don't delete if there is one |
 | `onUpdate: Cascade` | Writes the new value into the keys that hold the old one | Update those keys together with the document |
 | `onUpdate: SetNull` | Sets the keys that hold the old value to `null` | Set them to `null` together with the update |
-| `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document first, and don't change the value if there is one |
+| `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document before you change anything, and don't change the value if there is one |
 | `onDelete: NoAction`, `onUpdate: NoAction` | On MongoDB, the same as `Restrict`: refuses while a document refers to it | The same as for `Restrict` |
 
 Each step is a write of its own, so a failure between two of them leaves the work half done. A MongoDB transaction keeps them together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone.
 
-If you wrote an `onUpdate` on a relation that refers to the field stored as `_id`, it is not listed, because it never does anything: MongoDB cannot change an `_id`, and the Prisma 6 client has no way to ask for it. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A relation field or model marked `@ignore` is listed, because Prisma 6 acts for it too; the contract leaves it out, so change its documents with a raw command. A schema without relations gives no warning.
+If you wrote an `onUpdate` on a relation that refers to the field stored as `_id`, it is not listed, because it never does anything: MongoDB cannot change an `_id`, and the Prisma 6 client has no way to ask for it. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema without relations gives no warning.
+
+Prisma 6 also acts for relations marked `@ignore`, so they are listed too. When only the relation field is ignored, the contract still has its model and key, so change its documents like any others. A model marked `@@ignore` is not in the contract: change its documents with `db.query.rawCommand(new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) }))`, or `RawUpdateManyCommand`, which take the names and values as MongoDB stores them. A relation that refers to an `@@ignore` model is not listed, because the contract has no such model to delete from.
 
 Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each action, `where` carries `path` and `line`, and `meta` carries the source's `span`.
 

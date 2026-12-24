@@ -26,21 +26,21 @@ export interface RelationActions {
 }
 
 /**
- * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and every key field is required, `SetNull` when one is optional, and `onUpdate: Cascade`. On MongoDB it refuses under `NoAction` as it does under `Restrict`. MongoDB never changes an `_id`, so a relation that refers to one has no `onUpdate`.
+ * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and any key field is required, `SetNull` when all are optional, and `onUpdate: Cascade`. On MongoDB it refuses under `NoAction` as it does under `Restrict`. A relation has no `onUpdate` when none of the values it refers to can change: MongoDB never changes an `_id`, and the Prisma 6 client cannot write an ignored field.
  */
 export function actionsInEffect(relation: {
   readonly onDelete: ReferentialAction | undefined;
   readonly onUpdate: ReferentialAction | undefined;
   readonly keyIsOptional: boolean;
-  readonly refersToDocumentId: boolean;
+  readonly referencedValueCanChange: boolean;
 }): readonly ActionInEffect[] {
-  const { onDelete, onUpdate, keyIsOptional, refersToDocumentId } = relation;
+  const { onDelete, onUpdate, keyIsOptional, referencedValueCanChange } = relation;
   const deletion: ActionInEffect = {
     event: 'onDelete',
     action: onDelete ?? (keyIsOptional ? 'SetNull' : 'Restrict'),
     written: onDelete !== undefined,
   };
-  if (refersToDocumentId) return [deletion];
+  if (!referencedValueCanChange) return [deletion];
   return [
     deletion,
     { event: 'onUpdate', action: onUpdate ?? 'Cascade', written: onUpdate !== undefined },
