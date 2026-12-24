@@ -18,6 +18,14 @@
     "Post": {
       "namespace": "unbound",
       "model": "Post"
+    },
+    "Blob": {
+      "namespace": "unbound",
+      "model": "Blob"
+    },
+    "Part": {
+      "namespace": "unbound",
+      "model": "Part"
     }
   },
   "domain": {
@@ -168,6 +176,56 @@
                 }
               }
             }
+          },
+          "Blob": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Blob",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Part": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/int64Number@1"
+                },
+                "nullable": false
+              },
+              "blobId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/binary@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Part",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "blobId": {
+                  "field": "blobId"
+                }
+              }
+            }
           }
         }
       }
@@ -178,7 +236,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "265019b6fdcfc5deae7d18953103bbb832e541f52dce1195e3a7c7c0706d6c6e",
+    "storageHash": "f3b6cdd50206f8d08b1033be26c14256ad5d87989514c56567ee1068fb3298f3",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -208,6 +266,12 @@
               ]
             },
             "Post": {
+              "kind": "mongo-collection"
+            },
+            "Blob": {
+              "kind": "mongo-collection"
+            },
+            "Part": {
               "kind": "mongo-collection"
             }
           }

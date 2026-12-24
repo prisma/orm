@@ -4,12 +4,20 @@
   "target": "mongo",
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
+    "Blob": {
+      "model": "Blob",
+      "namespace": "unbound"
+    },
     "Game": {
       "model": "Game",
       "namespace": "unbound"
     },
     "Level": {
       "model": "Level",
+      "namespace": "unbound"
+    },
+    "Part": {
+      "model": "Part",
       "namespace": "unbound"
     },
     "Person": {
@@ -29,6 +37,26 @@
     "namespaces": {
       "unbound": {
         "models": {
+          "Blob": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Blob",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
           "Game": {
             "fields": {
               "id": {
@@ -85,6 +113,36 @@
                 },
                 "name": {
                   "field": "name"
+                }
+              }
+            }
+          },
+          "Part": {
+            "fields": {
+              "blobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64Number@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Part",
+              "fields": {
+                "blobId": {
+                  "field": "blobId"
+                },
+                "id": {
+                  "field": "_id"
                 }
               }
             }
@@ -293,10 +351,16 @@
       "unbound": {
         "entries": {
           "collection": {
+            "Blob": {
+              "kind": "mongo-collection"
+            },
             "Game": {
               "kind": "mongo-collection"
             },
             "Level": {
+              "kind": "mongo-collection"
+            },
+            "Part": {
               "kind": "mongo-collection"
             },
             "Person": {
@@ -314,7 +378,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "7b7903482be82a826622a9ef20b574a51cb3444b99ddfe21fbfb81fbea3e822d"
+    "storageHash": "1f6a976570d8b3ac22ad50b96b63e5b68023c84c293d9cea09b1d1d6811df561"
   },
   "requiredCapabilities": [],
   "extensions": {},

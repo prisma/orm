@@ -130,7 +130,8 @@ function joinedFieldText({ model, field }: JoinedFieldName): string {
   return `"${model}.${field}"`;
 }
 
-function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
+/** Why a relation field's join is refused; the subject is the relation field. */
+export function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
   switch (problem.kind) {
     case 'toOneOverList':
       return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. ${

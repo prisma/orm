@@ -241,6 +241,35 @@ model Tag {
     ]);
   });
 
+  it('refuses a reference to a field the other model only inherits', () => {
+    const schema = `model Doc {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+}
+
+model Post {
+  title String
+  @@base(Doc, "post")
+}
+
+model Note {
+  id     ObjectId @id @map("_id")
+  postId ObjectId
+  post   Post @relation(fields: [postId], references: [id])
+}
+`;
+    expect(refusalsOf(schema)).toEqual([
+      expect.objectContaining({ code: 'PSL_UNRESOLVED_REFERENCE', at: 'id' }),
+      {
+        code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+        message:
+          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.',
+        at: 'post   Post @relation(fields: [postId], references: [id])',
+      },
+    ]);
+  });
+
   it('accepts a list the variant repeats from its base', () => {
     expect(relationsOf(variantSchema('tagIDs ObjectId[]'))['Post']).toEqual({
       tags: toMany('Tag', 'tagIDs', 'id'),

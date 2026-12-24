@@ -139,6 +139,17 @@ function refuseUnsupportedStorageRelations(model: ModelNode, refusals: BuildRefu
   }
 }
 
+/** Whether the relation is already refused because it has to be a list, which has no nullability to correct. */
+function isRefusedOverList(key: RelationKey, refusals: readonly BuildRefusal[]): boolean {
+  return refusals.some(
+    (refusal) =>
+      refusal.kind === 'relationJoin' &&
+      refusal.problem.kind === 'toOneOverList' &&
+      refusal.key.model === key.model &&
+      refusal.key.relation === key.relation,
+  );
+}
+
 function toOneRelationNullable(
   key: RelationKey,
   relation: ReferenceRelationNode,
@@ -160,13 +171,12 @@ function toOneRelationNullable(
       localFields.push(localField);
     }
   }
-  if (localFields.some((localField) => localField.many)) return relation.nullable ?? false;
   const { nullable, contradiction } = resolveToOneRelationNullable({
     declaredNullable: relation.nullable,
     localFieldNullability: localFields.map((localField) => localField.nullable === true),
     ownsReference: ownsForeignKey,
   });
-  if (contradiction !== undefined) {
+  if (contradiction !== undefined && !isRefusedOverList(key, refusals)) {
     refusals.push({ kind: 'relationNullability', key, ownsForeignKey, contradiction });
   }
   return nullable;

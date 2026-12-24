@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7b7903482be82a826622a9ef20b574a51cb3444b99ddfe21fbfb81fbea3e822d'>;
+  StorageHashBase<'1f6a976570d8b3ac22ad50b96b63e5b68023c84c293d9cea09b1d1d6811df561'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -45,6 +45,10 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 
 export namespace Models {
+  export type unbound_Blob = {
+    id: FieldOutputTypes['unbound']['Blob']['id'];
+    readonly [RelationKeys]?: never;
+  };
   export type unbound_Game = {
     id: FieldOutputTypes['unbound']['Game']['id'];
     levelId: FieldOutputTypes['unbound']['Game']['levelId'];
@@ -53,6 +57,11 @@ export namespace Models {
   export type unbound_Level = {
     id: FieldOutputTypes['unbound']['Level']['id'];
     name: FieldOutputTypes['unbound']['Level']['name'];
+    readonly [RelationKeys]?: never;
+  };
+  export type unbound_Part = {
+    blobId: FieldOutputTypes['unbound']['Part']['blobId'];
+    id: FieldOutputTypes['unbound']['Part']['id'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Person = {
@@ -81,8 +90,10 @@ export namespace Models {
 
 export declare const models: {
   unbound: {
+    Blob: Models.unbound_Blob;
     Game: Models.unbound_Game;
     Level: Models.unbound_Level;
+    Part: Models.unbound_Part;
     Person: Models.unbound_Person;
     Post: Models.unbound_Post;
     Tag: Models.unbound_Tag;
@@ -99,8 +110,10 @@ type ContractBase = Omit<
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
+            readonly Blob: MongoCollection;
             readonly Game: MongoCollection;
             readonly Level: MongoCollection;
+            readonly Part: MongoCollection;
             readonly Person: MongoCollection;
             readonly Post: MongoCollection;
             readonly Tag: MongoCollection;
@@ -115,8 +128,10 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
+    readonly Blob: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Blob' };
     readonly Game: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Game' };
     readonly Level: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Level' };
+    readonly Part: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Part' };
     readonly Person: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Person' };
     readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
     readonly Tag: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tag' };
@@ -125,6 +140,19 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly unbound: {
         readonly models: {
+          readonly Blob: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly collection: 'Blob';
+              readonly fields: { readonly id: { readonly field: '_id' } };
+            };
+          };
           readonly Game: {
             readonly fields: {
               readonly id: {
@@ -162,6 +190,26 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly id: { readonly field: '_id' };
                 readonly name: { readonly field: 'name' };
+              };
+            };
+          };
+          readonly Part: {
+            readonly fields: {
+              readonly blobId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/binary@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/int64Number@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly collection: 'Part';
+              readonly fields: {
+                readonly blobId: { readonly field: 'blobId' };
+                readonly id: { readonly field: '_id' };
               };
             };
           };

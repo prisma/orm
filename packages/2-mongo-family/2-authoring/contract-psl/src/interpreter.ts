@@ -43,6 +43,7 @@ import {
   type ModelNode,
   mergeRedundantIndexes,
   nameIndexes,
+  type RelationJoinProblem,
   type RelationNode,
   type RemovedIndex,
   type ValueObjectNode,
@@ -89,6 +90,7 @@ import {
   ArrayLiteralAst,
   type DocumentAst,
   FunctionCallAst,
+  IdentifierAst,
   type ModelAttributeAst,
   PathExprAst,
   type PslSources,
@@ -119,6 +121,7 @@ import {
   type IndexSite,
   type ModelSites,
   refusalDiagnostic,
+  relationJoinWording,
   type SchemaSites,
   type Site,
 } from './refusal-diagnostics';
@@ -1036,6 +1039,37 @@ function withoutMergedIndexSites(
   );
 }
 
+/** The first field `@relation` names that a model only inherits from its base, which the name does not resolve to. */
+function inheritedJoinedField(
+  model: ModelSymbol,
+  target: ModelSymbol,
+  relation: FieldSymbol,
+  bases: PolymorphismDeclarations['bases'],
+): RelationJoinProblem | undefined {
+  const args = relation.attributes.find(({ name }) => name === 'relation')?.args ?? [];
+  for (const [argument, owner] of [
+    ['fields', model],
+    ['references', target],
+  ] as const) {
+    const expression = args.find(({ name }) => name === argument)?.expression;
+    const list = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
+    const base = bases.get(owner)?.base;
+    if (list === undefined || base === undefined) continue;
+    for (const element of list.elements()) {
+      const field = IdentifierAst.cast(element.syntax)?.name();
+      if (field === undefined || Object.hasOwn(owner.fields, field)) continue;
+      if (Object.hasOwn(base.fields, field)) {
+        return {
+          kind: 'inheritedField',
+          field: { model: owner.name, field },
+          baseModel: base.name,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 /** Why a list relation field cannot state its keys as it does, or undefined when it states none or names a list of ids. */
 function listRelationProblem(
   model: ModelSymbol,
@@ -1047,9 +1081,7 @@ function listRelationProblem(
   if (relation.fields === undefined || relation.references === undefined) {
     return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
   }
-  const isListOrUnresolved = (name: string) =>
-    !Object.hasOwn(model.fields, name) || model.fields[name]?.list;
-  return relation.fields.some(isListOrUnresolved)
+  return relation.fields.some((name) => model.fields[name]?.list)
     ? undefined
     : `${label} names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.`;
 }
@@ -1292,6 +1324,19 @@ export function interpretPslDocumentToMongoContract(
               diagnostics,
             })
           : undefined;
+
+        if (relationNode !== undefined && relation === undefined) {
+          const inherited = inheritedJoinedField(pslModel, target, field, polymorphism.bases);
+          if (inherited !== undefined) {
+            diagnostics.push({
+              code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+              message: `Relation field "${pslModel.name}.${field.name}" ${relationJoinWording(inherited, field)}`,
+              ...source.at(field.span),
+            });
+          }
+          invalidFkPairings.push({ pairKey: fkRelationPairKey(pslModel.name, target.name) });
+          continue;
+        }
 
         const listProblem = field.list
           ? listRelationProblem(pslModel, field.name, relation)
