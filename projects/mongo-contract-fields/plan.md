@@ -39,6 +39,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 ### A2. A collection's documents are derived in one place
 
 - **Outcome:** a function in `mongo-contract` works out the entries of a collection from its models, and today's validator is derived from them, byte for byte as now. Nothing new is written to a contract.
+- **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too. Project 1.6's script calls it.
 - **Proof:** no fixture and no hash changes.
 - **Notes:** if keeping today's bytes needs more than a few special cases, merge the derivation with its tests and leave the validator to B3. The reader does not learn the `documents` key here: a release in between would accept a new file and ignore its fields.
 
@@ -47,6 +48,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Outcome:** the spec's rules for comparing two validators without contracts hold in the planner, the runner's advice and `db verify`, and the order of branches never counts as a difference. `validateMongoStorage` names a model only when its shape says which it is.
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
+- **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
 - **Notes:** starts with a failing test for the wrong cast.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
