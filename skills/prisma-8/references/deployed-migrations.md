@@ -6,7 +6,7 @@ This reference covers databases that are already deployed: a schema change in an
 
 ## When to Use
 
-- Renaming, removing, replacing or retyping a field or model, or making a field required, in an app people are using.
+- Renaming, removing, replacing or retyping a field or model, changing what its values mean, or making a field required, in an app people are using.
 - `db migrate` on a deployed database fails with `MIGRATION.PRECHECK_FAILED` because a column or index the migration creates is already there in another form, or with `MIGRATION.SCHEMA_VERIFY_FAILED` because a table it creates was already there.
 - Someone changed a deployed database by hand, or another tool did, and the next deploy refuses.
 - A column, table or stored value that a migration on `main` created has to be different.
@@ -110,33 +110,42 @@ A deploy runs its migrations while the previous version of the app still serves 
 
 - **Safe in one deploy:** a new table, a new optional field, a new field with `@default`. A required field with only `@onCreate` is not: the client fills it, and the running version's client doesn't know it.
 - **A new name for a model or field:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. The database doesn't change, so there is nothing to migrate.
-- **Removing a field, changing its type or making it required:** several deploys. An app names every field of its contract in its SQL, so it fails once a column is gone even if its code never mentions the field.
+- **Removing a field, changing its type or what its values mean, or making it required:** several deploys. An app names every field of its contract in its SQL, so it fails once a column is gone even if its code never mentions the field. And no version can read values that are partly in the old form and partly in the new, such as an amount going from whole units to cents, or a renamed enum value.
 
-To replace a field, or change its type, add a new field beside it. Each deploy starts when the one before has replaced every instance of the old version. For `Order.address` becoming `Order.shippingAddress`:
+To replace a field, or change its type or meaning, add a new field beside it. **One of the two is the source of truth, and the app computes the other from it.** Until deploy 2 that is the old field: nobody can enter or correct the new one yet, and the app writes it only when the old one changes. From deploy 2 on it is the new field. For `Order.address` becoming `Order.shippingAddress`:
 
 | Deploy | Migration | App code |
 | --- | --- | --- |
-| 1 | Adds `shippingAddress` as optional | Writes both, reads `address` |
-| 2 | Fills `shippingAddress`, makes it required if it should be, and makes `address` optional | Writes both, reads `shippingAddress` |
+| 1 | Adds `shippingAddress` as optional | Reads `address`. When it changes, computes `shippingAddress` from it, never as NULL if deploy 2 makes it required |
+| 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
 | 3 | None. Take `address` out of the contract, plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
-| 4 | Point the ref at the migration from deploy 3 | No change |
+| 4 | **First count the values the drop would lose** (below). Then point the ref at the migration from deploy 3 | No change |
 
-- **To keep the old field's name**, as after a type change, rename the new field after deploy 4 as above, with `@map`. Before the drop, `migration plan` refuses it.
-- **Deploy 2 fills every row where the two differ, not only the empty ones.** While deploy 1 rolled out, the old version could still change `address` in a row whose `shippingAddress` was already written. `address` is right in all of them, because every version so far wrote it.
+**Before deploy 4**, run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. Each row it counts is either one the fill missed or one whose new value was cleared since. Find out which before you drop: the old values can't be brought back.
 
-  On Postgres, that is the query below. When the builder can't express the conversion, as after a type change, see `references/migrations.md` § *Which tool to write a step with*. When both fields may be empty, `check` must not find the rows where both are, or the migration fails.
+Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once.
+
+- **Deploy 2 fills every row where the two differ, not only the empty ones**, because while deploy 1 rolled out the old version still changed `address` alone. If people could already edit the new field, this would overwrite their edits: fill only the empty rows, and tell the user that rows the old version changed need checking.
+- **When the new field becomes required**, plan deploy 2 with `migration plan --from <ref> --name <name> --backfill Order.shippingAddress`, and replace only the two placeholders. On Postgres (`references/migrations.md` § *What each target checks* has the other databases, and § *Which tool to write a step with* a conversion the builder can't express):
 
   ```ts
-  this.dataTransform(this.endContract, 'fill-order-shipping-address', {
-    check: () => db.public.Order.select('id').where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))).limit(1),
-    run: () => db.public.Order.update((f) => ({ shippingAddress: f.address })).where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))),
-  }),
+  check: () => db.public.Order.select('id').where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))).limit(1),
+  run: () => db.public.Order.update((f) => ({ shippingAddress: f.address })).where((f, fns) => fns.or(fns.eq(f.shippingAddress, null), fns.ne(f.shippingAddress, f.address))),
   ```
 
+- **When the new field stays optional**, `--backfill` doesn't apply: add the data transform to the migration yourself. Both fields may be empty, so use this condition in `check` and `run`. It also clears a new value whose old value was cleared:
+
+  ```ts
+  fns.or(fns.ne(f.shippingAddress, f.address), fns.and(fns.eq(f.shippingAddress, null), fns.ne(f.address, null)), fns.and(fns.ne(f.shippingAddress, null), fns.eq(f.address, null)))
+  ```
+
+  **If the old field was optional too, deploy 2 changes no field** and `migration plan` finds nothing. Follow `references/migrations.md` § *Workflow — Author a migration by hand*: `migration new`, and an `invariantId` that the ref requires. Without the id the deploy succeeds, the fill never runs, and deploy 4 deletes the values. SQLite and MySQL have no such id: the user runs the fill on each database by hand after deploy 1, before deploy 2's version starts.
+- **Rolling back one version is safe at every step**, because each migration works for the version before it. Going back two is not. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data. A deploy that goes to the emitted contract has to skip its migrate step for this.
+- **To keep the old field's name**, as after a type change, rename the new field after deploy 4 as above, with `@map`. Before the drop, `migration plan` refuses it.
 - **Between deploys 3 and 4** the app logs `CONTRACT.SIGNATURE_MISMATCH` once per client, because its contract is ahead of the database. That is expected: don't `db sign`. The unused column does no harm, so deploy 4 can wait for the next change. Plan that change with `--from` the migration that drops the column, not from the ref, which would plan the drop again.
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
 - **A deploy that goes to the emitted contract instead of a ref** would run the drop in deploy 3. There, keep `address` in the contract until deploy 4, and in deploy 3 give every query that reads or returns an `Order` a `.select(...)` without it. Two calls read every column anyway, so leave them out: `.distinct(...)` on `Order`, and connecting or creating an `Order` through another model's relation callback (set the foreign key instead).
-- **Nobody uses the app yet:** one deploy is enough. Copying values still takes two migrations, one that fills and a later one that drops.
+- **Nobody uses the app yet:** one deploy is enough. If you can't tell, assume people do. Copying values still takes two migrations, one that fills and a later one that drops.
 
 ## Common Pitfalls
 
@@ -144,7 +153,6 @@ To replace a field, or change its type, add a new field beside it. Each deploy s
 2. **Deciding from `migration log` alone.** A database that `db sign` or `db update` moved has passed migrations its ledger does not name. Go by the contract `migration status` shows.
 3. **Getting a refused deploy through with `db sign`.** It records the migration as run, and its data transforms never run.
 4. **Treating staging like production.** A database whose change policy includes `reconcile` does not keep its history; `db update` brings it to the new graph.
-
 5. **Changing a live schema in one deploy.** A plan that renames, drops or requires a column applies cleanly and still breaks the version that is running. Nothing in the plan's output warns about that.
 
 ## What Prisma 8 doesn't do yet
@@ -157,6 +165,7 @@ To replace a field, or change its type, add a new field beside it. Each deploy s
 ## Checklist
 
 - [ ] For a schema change in an app people are using: each migration works for the version that is running, and each deploy waits for the one before.
+- [ ] Before a migration drops a replaced field: the fill ran, and the count of old values without a new one is explained.
 - [ ] Read the change policy and the contract of each database the deploy reaches, or treated every migration on `main` as passed and said so.
 - [ ] For a refused deploy: kept the migration's end contract, made no change by hand on the refused database, did not `db sign` it, rehearsed on a scratch database, and branched from `main`.
 - [ ] For a change to a deployed migration: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.
