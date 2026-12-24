@@ -2725,7 +2725,6 @@ This is how to use it, for a copy into `items`:
 
 1. Stop the application's writes.
 2. In `mongosh`, connected to the database the copy runs on, on the primary of its replica set, run the query. If the copy writes into another database, add that database's name after `db.getName()`, as in `[db.getName(), "archive"]`.
-
 3. When it lists nothing, run it again after a few seconds. Go on only if it still lists nothing.
 4. Compare `items` with the collections the copy reads. An empty answer shows that the copy has ended, not that it is complete: it may have failed. **Never empty or drop a collection the copy reads because the query lists nothing.** Do that only when the comparison shows that `items` holds every document it should.
 
