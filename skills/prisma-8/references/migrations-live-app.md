@@ -29,15 +29,17 @@ This is a one-safe-path case: another order breaks the app or loses values.
 
 ## From one deploy to the next
 
-**Until the owner asks for the change to go online, prepare only deploy 1.** Tell them that a second deploy right after it converts the existing records. List the values that don't convert and ask now what to do with them. If no answer comes, go on: keep the new field optional until they answer, since the old field still holds those values, and list them in your report.
+**Before deploy 1, whether or not the owner has asked for the change to go online,** list the values that don't convert and ask the owner what to do with them. If no answer comes, go on: keep the new field optional until they answer, since the old field still holds those values, and list them in your report.
 
-**Once they have asked, do deploy 1 and then deploy 2: two separate deploys, without stopping in between.** Until deploy 2 no record is converted, so don't report the change as done. Choose a time when few people write to the table, for both. **After deploy 2, stop:** tell the owner what is live, and ask before anything is deleted.
+**Until the owner asks for the change to go online, prepare only deploy 1.** Tell them that a second deploy right after it converts the existing records.
+
+**Once they have asked, do deploy 1 and then deploy 2: two separate deploys, without stopping in between.** Until deploy 2 no record is converted, so don't report the change as done. If many people write to the table all the time, choose a quieter moment for both. Otherwise don't wait for one. **After deploy 2, stop:** tell the owner what is live, and ask before anything is deleted.
 
 **With staging, bring each deploy to production before the next one reaches staging:** deploy 1 to staging, deploy 1 to production, deploy 2 to staging, deploy 2 to production. If staging already has both, `migration ref set production staging` runs both on production at once, while the version from before deploy 1 still writes only the old field.
 
 **Before each next deploy to an environment, check two things there.** The new version works: use the app, because a host can report a crashed one as running. And every older version is gone, because a row it writes after the conversion stays wrong:
 
-- **Prisma Compute:** go on only when `prisma service version list <service>` (with `--branch` outside production) shows no version but the live one as `running` or `stopping`. If another stays `running`, ask the owner whether you may stop it (`prisma service version stop <version id>`).
+- **Prisma Compute:** go on only when `prisma service version list <service>` (with `--branch` outside production) shows no version but the live one as `running` or `stopping`. If another stays `running`, ask the owner whether you may stop it (`prisma service version stop <version id>`). In the list's last column, the live version has `true` (`yes` in a terminal). If none has it, stop nothing and ask the owner: the command takes a live version offline without a question.
 - **Another host:** see in its dashboard that the last old instance has stopped, or ask the owner to look. If nobody can, wait until the public address answers only with the new version, and from then on longer than the app's longest request or job.
 
 Where you pause, note in the project what is live and what comes next.
@@ -106,7 +108,7 @@ Keep the lines the command wrote, and add the client, the three definitions and 
 
 **A field changes too,** as it always does when the old one is required: make the old one optional in the contract and emit; `prisma migration plan --from <ref> --name <name>` writes the file, no `invariantId` is needed, and the ref moves as in deploy 1. Add the same client, definitions and transform (its `invariantId` can go), and put the transform before the planned `this.dropNotNull(...)`, which locks the table until the migration ends.
 
-If the new field becomes required, plan with `--backfill Event.durationMinutes`, and add the client and the definitions, and replace only the two placeholders, with the `check` and `run` above. In both cases run the file with `node` and check it with `migration show`, as above.
+If the new field becomes required, plan with `--backfill Event.durationMinutes`. In the file it writes, add the client and the definitions, and put the `check` and `run` above in place of the two placeholders; change nothing else. In both cases run the file with `node` and check it with `migration show`, as above.
 
 - **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: matching only the start turns `1.5 h` into 1, and no check notices.
@@ -127,7 +129,7 @@ SELECT "id", "duration", "durationMinutes" FROM "Event"
 WHERE "durationMinutes" IS DISTINCT FROM substring("duration" from '^\s*(\d+)\s*min\s*$')::int4;
 ```
 
-Some have a reason: somebody entered a value that the old field can't hold exactly. Show the owner those you can't explain, and correct only the ones they confirm, in the app or in a new migration with its own `invariantId` that names those rows. Don't run the whole conversion again: it would undo people's corrections.
+Some have a reason: somebody entered a value that the old field can't hold exactly. Show the owner those you can't explain, and correct only the ones they confirm, in the app or in a new migration with its own `invariantId`. Its `check` and `run` name each row by its id and by both values you saw, old and new: the migration also runs on the other databases, where the same id is another record, and a row that somebody has corrected since must stay as it is. Don't run the whole conversion again: it would undo people's corrections.
 
 Then tell the owner that it is done, which records need a value from them, and which were guessed.
 
