@@ -260,7 +260,7 @@
                   "field": "_id"
                 },
                 "shopIDs": {
-                  "field": "shopIDs"
+                  "field": "shop_ids"
                 }
               }
             }
