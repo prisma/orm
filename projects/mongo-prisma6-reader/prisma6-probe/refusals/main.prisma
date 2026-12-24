@@ -90,6 +90,13 @@ model BlockId {
   @@id([code])
 }
 
+model BlockObjectId {
+  id    String  @default(auto()) @map("_id") @db.ObjectId
+  label String?
+
+  @@id([id])
+}
+
 model Indexed {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   a  String

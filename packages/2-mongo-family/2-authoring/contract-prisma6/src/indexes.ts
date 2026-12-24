@@ -98,22 +98,12 @@ function unsupported(
   return undefined;
 }
 
-/** Prisma 6.19.3 accepts two arguments the reader does not read, both on `@@index` alone, and builds the same index as without them: `type: BTree`, and `ops` on a field in the list. */
-function unsupportedArgument(
-  attribute: ResolvedAttribute,
-  on: 'attribute' | 'field',
-  name: string | undefined,
-  value: ExpressionAst | undefined,
-): string {
-  const isAccepted =
-    attribute.name === 'index' &&
-    value !== undefined &&
-    (on === 'attribute'
-      ? name === 'type' && IdentifierAst.cast(value.syntax)?.name() === 'BTree'
-      : name === 'ops');
-  return isAccepted
-    ? `argument "${name}" is not supported. Remove it; it has no effect on MongoDB, so Prisma 6 builds the same index without it.`
-    : `argument "${name ?? ''}" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it.`;
+function unsupportedArgument(name: string | undefined): string {
+  return `argument "${name ?? ''}" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it.`;
+}
+
+function isBTree(expression: ExpressionAst | undefined): boolean {
+  return expression !== undefined && IdentifierAst.cast(expression.syntax)?.name() === 'BTree';
 }
 
 function sortDirection(expression: ExpressionAst | undefined): IndexDirection | undefined {
@@ -123,7 +113,7 @@ function sortDirection(expression: ExpressionAst | undefined): IndexDirection | 
 }
 
 /**
- * Reads `sort:` from one index element's or `@unique`'s arguments. Every other argument is refused.
+ * Reads `sort:` from one element of an index's list. `ops:` on `@@index` is dropped, because it changes nothing on MongoDB. Every other argument is refused.
  */
 function readSort(
   attribute: ResolvedAttribute,
@@ -134,13 +124,9 @@ function readSort(
   for (const arg of args) {
     const key = arg.name()?.name();
     const span = nodePslSpan(arg.syntax, ctx.sources);
+    if (key === 'ops' && attribute.name === 'index') continue;
     if (key !== 'sort') {
-      return unsupported(
-        attribute,
-        unsupportedArgument(attribute, 'field', key, arg.value()),
-        span,
-        ctx,
-      );
+      return unsupported(attribute, unsupportedArgument(key), span, ctx);
     }
     direction = sortDirection(arg.value());
     if (direction === undefined) {
@@ -217,7 +203,7 @@ function readName(
 }
 
 /**
- * Reads `@@index`, `@@unique` or `@@fulltext`. `map:` names the index; on `@@index`, `name:` does too, as Prisma 6 reads it, and the two together are refused. `name:` on `@@unique` names the Prisma 6 client field, not the index, and is dropped.
+ * Reads `@@index`, `@@unique` or `@@fulltext`. `map:` names the index; on `@@index`, `name:` does too, as Prisma 6 reads it, and the two together are refused. `name:` on `@@unique` names the Prisma 6 client field, not the index, and is dropped. So is `type: BTree` on `@@index`, the only type MongoDB has in Prisma 6.
  */
 export function parseIndexAttribute(
   attribute: ResolvedAttribute & { readonly name: IndexAttribute['kind'] },
@@ -229,6 +215,7 @@ export function parseIndexAttribute(
   for (const arg of attribute.args) {
     const key = arg.kind === 'positional' ? 'fields' : arg.name;
     if (key === 'name' && attribute.name !== 'index') continue;
+    if (key === 'type' && attribute.name === 'index' && isBTree(arg.expression)) continue;
     if (key === 'map' || key === 'name') {
       const read = readName(attribute, arg.expression, arg.span, ctx);
       if (read === undefined) return undefined;
@@ -237,12 +224,7 @@ export function parseIndexAttribute(
       continue;
     }
     if (key !== 'fields') {
-      return unsupported(
-        attribute,
-        unsupportedArgument(attribute, 'attribute', key, arg.expression),
-        arg.span,
-        ctx,
-      );
+      return unsupported(attribute, unsupportedArgument(key), arg.span, ctx);
     }
     fields = readFields(attribute, arg.expression, arg.span, ctx);
     if (fields === undefined) return undefined;
@@ -285,12 +267,7 @@ export function parseFieldUnique(
       }
       continue;
     }
-    return unsupported(
-      attribute,
-      unsupportedArgument(attribute, 'attribute', key, arg.expression),
-      arg.span,
-      ctx,
-    );
+    return unsupported(attribute, unsupportedArgument(key), arg.span, ctx);
   }
   return { kind: 'unique', fields: [{ name: fieldName, direction }], map, span: attribute.span };
 }

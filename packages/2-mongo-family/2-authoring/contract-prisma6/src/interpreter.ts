@@ -53,6 +53,7 @@ import {
 import { fkRelationPairKey, type InvalidFkPairing } from '@internal/psl-parser/interpret';
 import type {
   DocumentAst,
+  ExpressionAst,
   KeyValuePairAst,
   MixinInclusionAst,
   PslSources,
@@ -142,6 +143,8 @@ interface ModelBuild {
     readonly relation: ResolvedAttribute | undefined;
   }[];
   hasId: boolean;
+  /** The one field a model's `@@id` names, which Prisma 6 reads as `@id` on that field. */
+  blockId: { readonly fieldName: string; readonly span: PslSpan } | undefined;
 }
 
 function stringArgument(attribute: ResolvedAttribute): string | undefined {
@@ -179,9 +182,22 @@ function attributeText(attribute: ResolvedAttribute): string {
   return args.length === 0 ? `@${attribute.name}` : `@${attribute.name}(${args.join(', ')})`;
 }
 
+function defaultExpression(attribute: ResolvedAttribute): ExpressionAst | undefined {
+  return attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'value')
+    ?.expression;
+}
+
+/** The function a `@default` calls, or `undefined` for a literal. */
+function defaultFunction(attribute: ResolvedAttribute): string | undefined {
+  const expression = defaultExpression(attribute);
+  return expression === undefined
+    ? undefined
+    : FunctionCallAst.cast(expression.syntax)?.path().join('.');
+}
+
 /** `auto()` and `now()` with no arguments; any other `@default` value is `other`. */
 function defaultKind(attribute: ResolvedAttribute): 'auto' | 'now' | 'other' {
-  const expression = attribute.args.find((arg) => arg.kind === 'positional')?.expression;
+  const expression = defaultExpression(attribute);
   const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
   if (call === undefined || [...call.args()].length > 0) return 'other';
   const path = call.path().join('.');
@@ -250,7 +266,7 @@ export function interpretPrisma6Documents(
     const unsupported = (keyword: string, span: PslSpan): void => {
       diagnostics.push({
         code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
-        message: `Unsupported top-level block "${keyword}"`,
+        message: `Unsupported top-level block "${keyword}". Prisma 6 refuses it too. Remove it.`,
         sourceId,
         span,
       });
@@ -448,7 +464,7 @@ export function interpretPrisma6Documents(
     if (!build.hasId) {
       diagnostics.push({
         code: 'PSL_MISSING_ID_FIELD',
-        message: `Model "${modelName}" has no field with @id attribute. Every model must have exactly one @id field.`,
+        message: `Model "${modelName}" has no field with @id attribute. Every model must have exactly one @id field, and Prisma 6 refuses this on MongoDB too. Mark the field stored as "_id" with @id.`,
         sourceId,
         span: build.located.symbol.span,
       });
@@ -771,14 +787,22 @@ function acceptedByPrisma6(nativeType: string, typeName: string): boolean {
 }
 
 /** Why the reader refuses a native type, and what removing it does to the Prisma 6 app. */
-function nativeTypeRefusal(label: string, nativeType: string, typeName: string): string {
+function nativeTypeRefusal(
+  label: string,
+  nativeType: string,
+  typeName: string,
+  isId: boolean,
+): string {
   const refused = `${label}: native type "@${nativeType}" is not supported`;
   if (!acceptedByPrisma6(nativeType, typeName)) {
     return `${refused}, and Prisma 6 does not accept it on ${withArticle(typeName)} field either. Remove it.`;
   }
   const declared = PRISMA6_NATIVE_TYPE_BSON[nativeType];
   const plain = PRISMA6_SCALAR_BSON[typeName];
-  return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no codec for that BSON type. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, which the Prisma 6 client still reads. Rewrite them as ${plain}s before Prisma 8 reads them.`;
+  const rewrite = isId
+    ? `Before Prisma 8 reads them, replace each document: MongoDB never changes an "_id", so insert a copy with the ${plain} as its "_id", delete the old document, and update every field that refers to it.`
+    : `Rewrite them as ${plain}s before Prisma 8 reads them.`;
+  return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no type that reads a BSON ${declared} as a ${typeName}. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, which the Prisma 6 client still reads. ${rewrite}`;
 }
 
 function nativeTypeCodecId(
@@ -799,6 +823,7 @@ function resolveFieldType(
   field: FieldSymbol,
   owner: FieldOwner,
   nativeType: ResolvedAttribute | undefined,
+  isId: boolean,
   sourceId: string,
   ctx: TypeContext,
 ): ContractField | undefined {
@@ -808,7 +833,7 @@ function resolveFieldType(
     diagnostics.push(
       prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_NATIVE_TYPE_UNSUPPORTED',
-        nativeTypeRefusal(label, attribute.name, field.typeName),
+        nativeTypeRefusal(label, attribute.name, field.typeName, isId),
         sourceId,
         attribute.span,
       ),
@@ -913,7 +938,7 @@ function readCompositeFields(
         ctx.diagnostics.push(
           prisma6Diagnostic(
             'PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED',
-            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. ${compositeMapEdit(field.name, stringArgument(attribute) ?? field.name)}`,
+            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. ${compositeMapEdit(field, stringArgument(attribute) ?? field.name)}`,
             sourceId,
             attribute.span,
           ),
@@ -940,6 +965,7 @@ function readCompositeFields(
       field,
       { kind: 'type', name: symbol.name },
       nativeType,
+      false,
       sourceId,
       ctx,
     );
@@ -951,11 +977,17 @@ function readCompositeFields(
 /** The field names Prisma 6 and Prisma 8 both accept. Prisma 6 also accepts one that starts with a digit. */
 const SHARED_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
-function compositeMapEdit(fieldName: string, storedName: string): string {
+function compositeMapEdit(field: FieldSymbol, storedName: string): string {
+  const fieldName = field.name;
+  const missingKey = field.optional
+    ? 'reads null'
+    : field.list
+      ? 'reads an empty list'
+      : 'fails to read the document';
   const refusedBy = /^[0-9]/.test(storedName) ? 'Prisma 8' : 'Prisma 6';
   return SHARED_FIELD_NAME.test(storedName)
     ? `Rename the field to "${storedName}", the name it is stored under, and remove @map. The Prisma 6 client then names the field "${storedName}" too, so change the Prisma 6 code that uses "${fieldName}". Stored documents stay as they are.`
-    : `${refusedBy} accepts no field named "${storedName}", so remove @map and rename "${storedName}" to "${fieldName}" in every stored document. The Prisma 6 client reads and writes "${fieldName}" from then on, so rename the stored keys when you deploy that change.`;
+    : `${refusedBy} accepts no field named "${storedName}", so remove @map and rename "${storedName}" to "${fieldName}" in every stored document. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client ${missingKey}, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change.`;
 }
 
 /** What the Prisma 6 app loses when the Prisma 6 client stops filling a default. */
@@ -970,6 +1002,51 @@ function defaultRemovalConsequence(owner: FieldOwner, field: FieldSymbol): strin
     : `every "${owner.name}" value the Prisma 6 app writes must then include "${field.name}"`;
 }
 
+/** Whether Prisma 6 refuses a default on MongoDB for its function or `null`, checked with Prisma 6.19.3. */
+function isDefaultRefusedByPrisma6(attribute: ResolvedAttribute, field: FieldSymbol): boolean {
+  if (field.typeConstructor !== undefined) return true;
+  const expression = defaultExpression(attribute);
+  if (expression !== undefined && IdentifierAst.cast(expression.syntax)?.name() === 'null') {
+    return true;
+  }
+  switch (defaultFunction(attribute)) {
+    case undefined:
+      return false;
+    case 'now':
+      return field.typeName !== 'DateTime';
+    case 'uuid':
+    case 'cuid':
+    case 'ulid':
+    case 'nanoid':
+      return field.typeName !== 'String';
+    default:
+      return true;
+  }
+}
+
+function defaultProblem(
+  attribute: ResolvedAttribute,
+  owner: FieldOwner,
+  field: FieldSymbol,
+): string {
+  if (isDefaultRefusedByPrisma6(attribute, field)) {
+    return ', and Prisma 6 refuses it on this field on MongoDB too. Remove it.';
+  }
+  const isGenerated = defaultFunction(attribute) !== undefined;
+  const reason =
+    owner.kind === 'type'
+      ? 'Prisma 8 fills no value inside a composite type'
+      : isGenerated && field.list
+        ? 'Prisma 8 generates no value for a list'
+        : 'MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields';
+  const consequence = defaultRemovalConsequence(owner, field);
+  if (isGenerated || field.optional || field.list) {
+    return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
+  }
+  const holder = owner.kind === 'model' ? 'document' : `stored "${owner.name}" value`;
+  return `. ${reason}. The Prisma 6 client fills this default today, on create and also when it reads a ${holder} that lacks "${field.name}". Without the default, that read fails, and ${consequence}. So first write the value into every ${holder} that lacks it, then set it in the application code that creates documents, and only then remove the default.`;
+}
+
 function defaultUnsupported(
   label: string,
   attribute: ResolvedAttribute,
@@ -979,7 +1056,7 @@ function defaultUnsupported(
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED',
-    `${label}: ${attributeText(attribute)} is not supported. MongoDB has no stored defaults, and Prisma 8 fills only \`now()\` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${defaultRemovalConsequence(owner, field)}. Set the value in the application code that creates documents, then remove the default.`,
+    `${label}: ${attributeText(attribute)} is not supported${defaultProblem(attribute, owner, field)}`,
     sourceId,
     attribute.span,
   );
@@ -1008,6 +1085,7 @@ function readModel(
     modelIndexes: [],
     relationFields: [],
     hasId: false,
+    blockId: undefined,
   };
   const compositeFields = new Set(
     Object.values(symbol.fields)
@@ -1036,14 +1114,17 @@ function readModel(
       }
       case 'id':
         build.hasId = true;
-        diagnostics.push(
-          prisma6Diagnostic(
-            'PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED',
-            `${modelLabel}: ${blockIdProblem(attribute)}`,
-            sourceId,
-            attribute.span,
-          ),
-        );
+        build.blockId = readBlockId(attribute, symbol, modelNames);
+        if (build.blockId === undefined) {
+          diagnostics.push(
+            prisma6Diagnostic(
+              'PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED',
+              `${modelLabel}: this @@id is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field alone. Mark the field stored as "_id" with @id, and remove @@id. If it lists several fields that are unique together, give them an @@unique.`,
+              sourceId,
+              attribute.span,
+            ),
+          );
+        }
         break;
       case 'schema':
         diagnostics.push(schemaUnsupported(modelLabel, attribute, sourceId));
@@ -1063,25 +1144,24 @@ function readModel(
   return { ...build, collection };
 }
 
-/** Prisma 6 accepts `@@id` on MongoDB for one field, where it means the same as `@id`, and refuses it for several. */
-function blockIdProblem(attribute: ResolvedAttribute): string {
-  const argument = attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'fields');
-  const array =
-    argument?.expression === undefined
-      ? undefined
-      : ArrayLiteralAst.cast(argument.expression.syntax);
-  const elements = array === undefined ? [] : Array.from(array.elements());
-  const [first] = elements;
-  if (first === undefined) {
-    return '@@id is not supported. Mark the field stored as "_id" with @id, and remove @@id.';
+/** Prisma 6 accepts `@@id` on MongoDB for one field with no argument, where it means the same as `@id`. Any other `@@id` gives `undefined`. */
+function readBlockId(
+  attribute: ResolvedAttribute,
+  model: ModelSymbol,
+  modelNames: ReadonlySet<string>,
+): ModelBuild['blockId'] {
+  let names: readonly string[] | undefined;
+  for (const arg of attribute.args) {
+    const key = arg.kind === 'positional' ? 'fields' : arg.name;
+    if (key === 'name') continue;
+    if (key !== 'fields') return undefined;
+    names = identifierList(arg);
   }
-  if (elements.length === 1) {
-    const name = IdentifierAst.cast(first.syntax)?.name();
-    return name === undefined
-      ? '@@id is not supported, and Prisma 6 refuses an argument on its field on MongoDB too. Write @id on the field, and remove @@id.'
-      : `@@id is not supported. Write @id on the field "${name}" and remove @@id; Prisma 6 reads both the same way, so nothing changes there.`;
-  }
-  return '@@id on several fields is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field. Mark the field stored as "_id" with @id, and give the other fields an @@unique if they are unique together.';
+  const [fieldName, ...others] = names ?? [];
+  if (fieldName === undefined || others.length > 0) return undefined;
+  const field = Object.hasOwn(model.fields, fieldName) ? model.fields[fieldName] : undefined;
+  if (field === undefined || modelNames.has(field.typeName)) return undefined;
+  return { fieldName, span: attribute.span };
 }
 
 function readModelField(
@@ -1095,7 +1175,12 @@ function readModelField(
   const { diagnostics, binding } = ctx;
   const label = `Field "${symbol.name}.${field.name}"`;
   const isRelationField = modelNames.has(field.typeName) && field.typeConstructor === undefined;
-  if (field.attributes.some((attribute) => attribute.name === 'ignore')) {
+  const idSpan =
+    field.attributes.find((attribute) => attribute.name === 'id')?.span ??
+    (build.blockId?.fieldName === field.name ? build.blockId.span : undefined);
+  if (idSpan !== undefined) build.hasId = true;
+  const isIgnored = field.attributes.some((attribute) => attribute.name === 'ignore');
+  if (isIgnored) {
     build.ignoredFields.add(field.name);
     const unique = field.attributes.find((attribute) => attribute.name === 'unique');
     if (unique !== undefined) {
@@ -1109,15 +1194,15 @@ function readModelField(
         ),
       );
     }
-    const id = field.attributes.find((attribute) => attribute.name === 'id');
-    if (id !== undefined) {
-      build.hasId = true;
-      const problem = ignoredIdProblem(field);
-      if (problem !== undefined) {
-        diagnostics.push(idInvalid(label, problem, sourceId, id.span));
-      }
-    }
-    return;
+    if (idSpan === undefined || isStoredAsObjectId(field)) return;
+    diagnostics.push(
+      idInvalid(
+        label,
+        ignoredIdProblem(field, ctx.compositeTypeNames.has(field.typeName)),
+        sourceId,
+        idSpan,
+      ),
+    );
   }
   if (isRelationField) {
     if (ignoredModels.has(field.typeName)) return;
@@ -1135,7 +1220,6 @@ function readModelField(
 
   let storedName = field.name;
   let nativeType: ResolvedAttribute | undefined;
-  let idAttribute: ResolvedAttribute | undefined;
   let defaultAttribute: ResolvedAttribute | undefined;
   let updatedAt: ResolvedAttribute | undefined;
   for (const attribute of field.attributes) {
@@ -1144,8 +1228,7 @@ function readModelField(
         storedName = requireString(attribute, label, sourceId, diagnostics) ?? storedName;
         break;
       case 'id':
-        idAttribute = attribute;
-        build.hasId = true;
+      case 'ignore':
         break;
       case 'default':
         defaultAttribute = attribute;
@@ -1154,6 +1237,7 @@ function readModelField(
         updatedAt = attribute;
         break;
       case 'unique': {
+        if (isIgnored) break;
         const parsed = parseFieldUnique(attribute, field.name, {
           owner: label,
           prefix: '@',
@@ -1177,21 +1261,22 @@ function readModelField(
   if (field.malformedType) return;
 
   const owner: FieldOwner = { kind: 'model', name: symbol.name };
-  const resolved = resolveFieldType(field, owner, nativeType, sourceId, ctx);
+  const resolved = resolveFieldType(field, owner, nativeType, idSpan !== undefined, sourceId, ctx);
   if (resolved === undefined) return;
   const codecId = resolved.type.kind === 'scalar' ? resolved.type.codecId : undefined;
 
   const isAutoId =
-    idAttribute !== undefined &&
+    idSpan !== undefined &&
     defaultAttribute !== undefined &&
     defaultKind(defaultAttribute) === 'auto';
-  if (idAttribute !== undefined) {
+  if (idSpan !== undefined) {
     const problem = prisma6IdProblem(field, storedName);
     if (problem !== undefined) {
-      diagnostics.push(idInvalid(label, problem, sourceId, idAttribute.span));
+      diagnostics.push(idInvalid(label, problem, sourceId, idSpan));
       return;
     }
   }
+  build.fields.set(field.name, resolved);
   const generatedDefault = isAutoId ? undefined : defaultAttribute;
 
   const isDateTime = codecId === binding.scalarCodecIds.DateTime && !field.list;
@@ -1223,7 +1308,6 @@ function readModelField(
         : defaultIsNow
           ? { onCreate: generator }
           : undefined;
-  build.fields.set(field.name, resolved);
   if (phases !== undefined) build.generatedValues.set(field.name, phases);
 }
 
@@ -1258,16 +1342,13 @@ function isStoredAsObjectId(field: FieldSymbol): boolean {
   return field.attributes.some((attribute) => attribute.name === 'db.ObjectId');
 }
 
-/** An ignored ObjectId id leaves the contract's model without an id field, and MongoDB fills its `_id`. */
-function ignoredIdProblem(field: FieldSymbol): string | undefined {
-  const map = field.attributes.find((attribute) => attribute.name === 'map');
-  const problem = prisma6IdProblem(
-    field,
-    (map === undefined ? undefined : stringArgument(map)) ?? field.name,
-  );
-  if (problem !== undefined) return problem;
-  if (isStoredAsObjectId(field)) return undefined;
-  return `it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId "_id". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default.`;
+/** Why an ignored id that is not an ObjectId is refused. An ignored ObjectId id is read: the contract's model has no id field, and MongoDB fills the `_id`. */
+function ignoredIdProblem(field: FieldSymbol, isCompositeType: boolean): string {
+  const reason =
+    'it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId "_id".';
+  return isCompositeType
+    ? `${reason} Removing @ignore does not help: the Prisma 6 client fails on an id with a composite type. This model cannot use this contract source until the stored ids are rewritten with another type, along with every field that refers to them.`
+    : `${reason} Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too.`;
 }
 
 function idInvalid(
@@ -1393,7 +1474,10 @@ function readRelationArguments(
         );
         break;
       default:
-        invalid(`argument "${key ?? ''}" is not supported`, arg.span);
+        invalid(
+          `argument "${key ?? ''}" is not supported, and Prisma 6 refuses it too. Remove it`,
+          arg.span,
+        );
     }
   }
   return rejected

@@ -44,3 +44,52 @@ model IgnoredAutoText {
 model TimestampKey {
   id DateTime @id @map("_id") @db.Timestamp
 }
+
+model JsonKey {
+  id Json @id @map("_id")
+}
+
+model JsonDefaultKey {
+  id Json @id @default("{}") @map("_id")
+}
+
+model NowUpdated {
+  id DateTime @id @default(now()) @updatedAt @map("_id")
+}
+
+model IgnoredJson {
+  id    Json   @id @map("_id") @ignore
+  token String @unique
+}
+
+model IgnoredUpdated {
+  id    DateTime @id @updatedAt @map("_id") @ignore
+  token String   @unique
+}
+
+model IgnoredComposite {
+  id    Key    @id @map("_id") @ignore
+  token String @unique
+}
+
+type Key {
+  tenant String
+}
+
+model BlockNotMapped {
+  id String
+
+  @@id([id])
+}
+
+model BlockOptional {
+  id String? @map("_id")
+
+  @@id([id])
+}
+
+model BlockAutoText {
+  id String @default(auto()) @map("_id")
+
+  @@id([id])
+}

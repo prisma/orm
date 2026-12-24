@@ -37,11 +37,11 @@ In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/
 
 | Prisma 6 | Contract |
 | --- | --- |
-| `@id @map("_id")` of any type the MongoDB builder accepts for `_id`: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum, a composite type | The field with its ordinary codec, stored as `_id` |
+| `@id @map("_id")` of any type the MongoDB builder accepts for `_id`: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum | The field with its ordinary codec, stored as `_id` |
 | `@id DateTime @default(now())`, and `@default(now())` or `@updatedAt` on an optional field | The `now` generator, as on a required field. MongoDB PSL and TypeScript already accept it |
 | An `Unsupported("...")` field, on a model or in a composite type | A field of type `Bson` |
 
-**Ids.** The reader has a rule of its own that an id must be an ObjectId. The contract builder has the real rule (`documentIdRefusalOf`: MongoDB refuses an array, a regular expression or `undefined` as `_id`, and every document has one). The reader drops the ObjectId condition and `objectIdCodecId` from the target binding, keeps its check that `@id` is stored as `_id`, and words the builder's refusal, which it reports today as a bug in the reader. `Json @id` is valid in Prisma 6 and stays refused, by the builder's rule. A `Bytes` id is accepted too: Prisma 6 writes one as plain binary, subtype 0 (checked). An id that another program wrote as a UUID, subtype 4, will be refused on read, loudly, once the ORM wrong-data project lands its `Uuid` type, as in any `Bytes` field. `PSL.PRISMA6_MONGO_ID_NOT_OBJECTID` is no longer true for what remains, so the code becomes `PSL.PRISMA6_MONGO_ID_INVALID`. MongoDB is at Early Access, so a code can still change.
+**Ids.** The reader has a rule of its own that an id must be an ObjectId. The contract builder has the real rule (`documentIdRefusalOf`: MongoDB refuses an array, a regular expression or `undefined` as `_id`, and every document has one). The reader drops the ObjectId condition and `objectIdCodecId` from the target binding, keeps its check that `@id` is stored as `_id`, and words the builder's refusal, which it reports today as a bug in the reader. `Json @id` is valid in Prisma 6 and stays refused, by the builder's rule. A composite type as `@id` passes `prisma validate`, but the Prisma 6 engine crashes on every create and read (run), so no database has one and the docs don't offer it. A `Bytes` id is accepted too: Prisma 6 writes one as plain binary, subtype 0 (checked). An id that another program wrote as a UUID, subtype 4, will be refused on read, loudly, once the ORM wrong-data project lands its `Uuid` type, as in any `Bytes` field. `PSL.PRISMA6_MONGO_ID_NOT_OBJECTID` is no longer true for what remains, so the code becomes `PSL.PRISMA6_MONGO_ID_INVALID`. MongoDB is at Early Access, so a code can still change.
 
 **A client defect this would expose.** `create()` types the field stored as `_id` as optional whatever its type, because MongoDB fills a missing `_id`. It fills it with an ObjectId. So `db.orm.IntId.create({ v: 'x' })` compiles for an `Int` id and stores a document the contract does not describe. Prisma 8 schemas have this defect today. It narrows a type, so it must land before GA.
 
@@ -53,6 +53,8 @@ In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/
 - `createAll` with an `@onCreate(now())` id gives every document one time and so fails on a duplicate id. Prisma 6's `createMany` fails in the same way (P2002, checked).
 
 **`Unsupported`.** Prisma 6 accepts the type on MongoDB for a value it has no type for, keeps the field out of its client, and refuses `@ignore` on it. MongoDB in Prisma 8 has a type for any BSON value, `Bson`, so the contract can say exactly what is stored. Leaving the field out, as `@ignore` does, was the first idea and is worse: a required field would be missing from new documents without a word, a composite value written back would lose the key, and the closed validators added at cutover would refuse every document that holds it. The reader matches the name `Unsupported` itself; any other type written with arguments stays an error. `Bson` reads a BSON long or a whole double as a plain number, which is written back as an int, so the guide says to leave such a field out of updates.
+
+**What has no effect is read.** `@@id([code])` on one field means the same as `@id` on it, and `type: BTree` and `ops` change nothing about an index on MongoDB (run). The contract can describe all three, so the reader reads them. A refusal whose message says "removing it changes nothing" is a refusal without a reason.
 
 ### Many-to-many by id lists
 
@@ -127,7 +129,7 @@ Prisma 6 also fills a literal default when it **reads** a document that lacks th
 | `dbgenerated()` | It names an expression of the database, and MongoDB has none |
 | Any default on a field of a composite type | A generated value is recorded for a collection's field, not for one inside a value object. The message says to write the values into old documents first: without the default, Prisma 6 fails on a document that lacks the field |
 | A generated default on a list field | A list cannot generate a value, on SQL or MongoDB |
-| `@map` on a composite type's field, `@db.Timestamp`, `@@id`, `view` | The contract has no form for them |
+| `@map` on a composite type's field, `@db.Timestamp`, `@@id` on several fields, `view` | The contract has no form for them |
 | `@ignore` on an id that is not an ObjectId | Prisma 8 would create documents with an ObjectId `_id`. An ignored ObjectId id is read, as a model without an id field |
 | `Json @id` | MongoDB refuses an array as `_id`, and `Json` can hold one |
 | `@map` on an id list | Prisma 6 stores the ids under two keys |

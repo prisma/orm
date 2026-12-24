@@ -227,6 +227,8 @@ await db.orm.users.where({ id }).deleteFirst();
 
 If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. Each step is a write of its own, so a failure between two of them leaves the work half done; a MongoDB transaction would keep them together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
 
+**`Bson` fields.** Such a field holds any stored value; an `Unsupported("...")` field of a Prisma 6 schema is one. A stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer. So don't write back what you read. Leave the field out of updates; when it is inside an embedded document, which is written as a whole, update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x')])`. To write a value yourself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one. For an `Unsupported` field, the Prisma 6 client hid the value, so use `select` where a row leaves the application.
+
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
 ## Workflow — Aggregates

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
-import { BSON, Decimal128 } from 'mongodb';
+import { BSON, Decimal128, Long } from 'mongodb';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { type MongoPortContext, withMongoPort } from '../../../_harness/mongo';
@@ -165,6 +165,62 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           { token: 'new', id: 'objectId' },
           { token: 's', id: 'objectId' },
         ]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'an update by path keeps the BSON type of the Unsupported key beside it',
+    () =>
+      withPrisma6Documents(async ({ db, mongoDb }) => {
+        await mongoDb
+          .collection('Event')
+          .updateOne({ name: 'written' }, { $set: { 'reading.raw': Long.fromNumber(5) } });
+
+        await db.Event.where({ name: 'written' }).updateFirst((e) => [
+          e('reading.label').set('changed'),
+        ]);
+
+        const [stored] = await mongoDb
+          .collection('Event')
+          .aggregate([
+            { $match: { name: 'written' } },
+            { $project: { _id: 0, label: '$reading.label', raw: { $type: '$reading.raw' } } },
+          ])
+          .toArray();
+        expect(stored).toEqual({ label: 'changed', raw: 'long' });
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'a Long written back with a composite value keeps its BSON type, and the number read does not',
+    () =>
+      withPrisma6Documents(async ({ db, mongoDb }) => {
+        const events = mongoDb.collection('Event');
+        await events.updateOne(
+          { name: 'written' },
+          { $set: { 'reading.raw': Long.fromNumber(5) } },
+        );
+        const storedType = async () =>
+          (
+            await events
+              .aggregate([
+                { $match: { name: 'written' } },
+                { $project: { _id: 0, raw: { $type: '$reading.raw' } } },
+              ])
+              .toArray()
+          )[0];
+
+        await db.Event.where({ name: 'written' }).updateFirst({
+          reading: { label: 'r', raw: Long.fromNumber(5) },
+        });
+        expect(await storedType()).toEqual({ raw: 'long' });
+
+        const read = await db.Event.where({ name: 'written' }).first();
+        expect(read?.reading).toEqual({ label: 'r', raw: 5 });
+        await db.Event.where({ name: 'written' }).updateFirst({ reading: read?.reading ?? null });
+        expect(await storedType()).toEqual({ raw: 'int' });
       }),
     timeouts.spinUpMongoMemoryServer,
   );

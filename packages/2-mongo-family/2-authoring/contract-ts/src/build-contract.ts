@@ -92,8 +92,6 @@ export function buildMongoContractFromDefinition(
     namespaceId,
     refusals,
   });
-  if (refusals.length > 0) return notOk({ refusals, warnings });
-
   const controlPolicies = {
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, collection]) => [name, collection.control]),
@@ -106,17 +104,15 @@ export function buildMongoContractFromDefinition(
     enums: builtEnums,
     lookups,
     controlPolicies,
-  }).filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal));
-  if (validatorRefusals.length > 0) {
-    return notOk({
-      refusals: validatorRefusals.map((refusal) => ({
-        kind: 'validator' as const,
-        key: validatorRefusalKey(refusal),
-        refusal,
-      })),
-      warnings,
-    });
+  }).filter((refusal) =>
+    refusals.length > 0
+      ? refusal.kind === 'documentId'
+      : definition.writesCollectionValidators || !isAboutEnumListing(refusal),
+  );
+  for (const refusal of validatorRefusals) {
+    refusals.push({ kind: 'validator', key: validatorRefusalKey(refusal), refusal });
   }
+  if (refusals.length > 0) return notOk({ refusals, warnings });
 
   const storageValueSets = mongoValueSetsOf(builtEnums);
   const validators = definition.writesCollectionValidators

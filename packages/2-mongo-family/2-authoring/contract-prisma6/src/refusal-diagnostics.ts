@@ -196,7 +196,7 @@ export function refusalDiagnostic(
       if (site === undefined) break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_ID_INVALID',
-        `Field "${refusal.key.owner.name}.${refusal.key.field}" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the "_id" of a document. Write @default(now()) in place of @updatedAt: the Prisma 6 client then still fills the id on create, and no longer sets it on update.`,
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" is the model's @id, but it has @updatedAt, and MongoDB refuses to change the "_id" of a document. Remove @updatedAt, and give the id @default(now()) if it has no default: the Prisma 6 client then still fills the id on create, and no longer sets it on update.`,
         site.sourceId,
         site.span,
       );

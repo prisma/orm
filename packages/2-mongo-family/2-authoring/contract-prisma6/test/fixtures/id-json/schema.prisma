@@ -1,8 +1,0 @@
-datasource db {
-  provider = "mongodb"
-  url      = env("DATABASE_URL")
-}
-
-model JsonKey {
-  id Json @id @map("_id")
-}

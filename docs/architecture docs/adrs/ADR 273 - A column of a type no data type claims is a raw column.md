@@ -102,7 +102,7 @@ Prisma 7 never compares an `Unsupported` type with the database: its migrations 
 
 **A column with no data type or codec.** Every consumer reads a column through its data type and codec: the planner, verify, the runtime and the emitter. A column without them needs a special case in each.
 
-**Read `Unsupported` as a field.** Prisma 7's client never had the field, so reading a Prisma 7 schema would change the model's shape in the Prisma 8 ORM.
+**Read `Unsupported` as a field.** Prisma 7's client never had the field, so reading a Prisma 7 schema would change the model's shape in the Prisma 8 ORM. This holds for SQL, where the database refuses an insert that lacks a required raw column. The Prisma 6 MongoDB reader does read it as a field, for the reasons in [ADR 252](ADR%20252%20-%20An%20earlier%20Prisma%20version's%20schema%20is%20a%20contract%20source.md#alternatives-considered).
 
 **Substitute a data type the stack provides.** `Unsupported("vector(1536)")` could become pgvector's vector type when pgvector is installed. The author wrote that Prisma should not interpret the column; the real type is theirs to choose when they convert.
 

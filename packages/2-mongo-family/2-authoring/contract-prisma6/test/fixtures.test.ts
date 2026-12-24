@@ -5,6 +5,7 @@ import { fixturesDir, loadPrisma6Schema, serializeMongoContract } from './suppor
 
 const CASES: readonly string[] = [
   'block-dotted-value',
+  'block-id',
   'composite-id',
   'composite-index-path',
   'composite-map-unsupported',
@@ -15,7 +16,6 @@ const CASES: readonly string[] = [
   'fulltext',
   'generator-ignored',
   'id-invalid',
-  'id-json',
   'ids',
   'ignore',
   'ignored-field-referenced',
@@ -23,6 +23,7 @@ const CASES: readonly string[] = [
   'ignored-relations',
   'index-already-exists',
   'index-argument-unsupported',
+  'index-arguments-without-effect',
   'index-name-duplicate',
   'index-name-invalid',
   'indexes',
