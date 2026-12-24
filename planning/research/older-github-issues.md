@@ -14,7 +14,7 @@ Product manager, 2026-12-24. 161 open issues in prisma/orm: every one with the l
 
 ## Three things to decide before GA
 
-None had a ticket when I read them. They have since been filed: TML-4459 (1), TML-4460 (2) and TML-4458 (3). [../rollout.md](../rollout.md), part 4, lists the issues to close when MongoDB is GA.
+None had a ticket when I read them. They have since been filed: TML-4459 and TML-4465 (1), TML-4460 (2) and TML-4458 (3). [../rollout.md](../rollout.md), part 4, lists the issues to close when MongoDB is GA.
 
 ### 1. A relation doesn't get an index on MongoDB, and does on PostgreSQL
 

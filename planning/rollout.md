@@ -36,7 +36,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 11 | The supported databases page claims only what was tested. Today it says any `mongodb://` address works | 5.1, 4.1 | Page and trials agree |
 | 19 | A Prisma schema can state a control policy for a MongoDB collection. Without it, a team whose collection another program writes to has no way out of the closed validator except a TypeScript contract | 2.2 | A `tolerated` collection in a Prisma schema gets no validator |
 | 20 | A relation gets an index, `@unique` on an optional field allows any number of documents without a value, and a relation between a `String` and an `ObjectId` is refused in a Prisma 8 schema. All three break users if they come after GA, and close GitHub issues in part 4 | 1.11 (TML-4459, TML-4460), 2.1 (TML-4458) | Released, with upgrade instructions |
-| 21 | Every read by id, by `in`, by a unique field and through `include` uses an index, shown with `explain` on the oldest and newest server. This is what the speed issues in part 4 wait for | 5.1 | The tests are in CI |
+| 21 | Every read by id, by `in`, by a unique field and through `include` uses an index, shown with `explain` on the oldest and newest server. This is what the speed issues in part 4 wait for | 5.1 (TML-4465) | The tests are in CI |
 | 25 | No release contains the additions of 1.6 to a query plan's `resultShape` without the pull request of 1.2 that stops storing `resultShape` in `ops.json` (TML-4140). Otherwise running an unchanged `migration.ts` again gives a new hash. This holds for every release from now on, not only for GA | 1.2 lands it; whoever cuts a release checks the order | The pull request for TML-4140 is merged before the first one of 1.6 |
 | 26 | The guide for moving from Prisma 6 (prisma/web) says what the reader accepts and still refuses, the differences in reading, the script that finds documents a read would refuse, and the advice to write defaults early. It names the version to install, so it can't merge before that version is published | 2.1 (TML-4388) keeps a draft pull request, with text from 1.1 and 1.6 | The live guide names that version, and its table of refused features matches the error reference |
 | 27 | Refusing servers older than 7.0, the driver range, and the types that no longer come from the driver are released. Each would break users after GA | 1.8 | Slices 2, 3 and 4 of its plan are merged and released |
@@ -66,18 +66,20 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | --- | --- | --- |
 | 16 | Tell Early Access users to change `~` to `^` for every Prisma line in `package.json`, by hand. pnpm wrote exact versions for these packages, which never move | In the upgrade notes |
 | 17 | Announce it | Agreed with Will |
-| 23 | Close the GitHub issues in part 4, through Asks | Each is closed, and its reporters are told which release has the fix |
+| 23 | Close TML-4464, then the GitHub issues in part 4, through Asks | Each is closed, and its reporters are told which release has the fix |
 | 24 | Go through the other issues in [research/older-github-issues.md](research/older-github-issues.md) whose verdict is "Planned" or "Already better" (90 on 2026-12-24). Most were judged by reading, so try each on the release before closing it | Each is closed with what to use in Prisma 8, or stays open with a reason |
 
 ## 4. GitHub issues to close at GA
 
-These report three problems that Prisma 8 still had on 2026-12-24. Asks (https://asks.prisma.cool) holds one ask for each problem. An issue is closed when MongoDB is GA, not when the fix merges, because until then we ask nobody to rely on it. All were open on 2026-12-24.
+Most of these report three problems that Prisma 8 still had on 2026-12-24. Asks (https://asks.prisma.cool) tracks who reported them. An issue is closed when MongoDB is GA, not when the fix merges, because until then we ask nobody to rely on it. Every ask therefore also waits for TML-4464, which is closed only when the GA version is on `latest`. After that, a person approves the announcement in Asks, and satisfying the ask closes its issues. All were open on 2026-12-24.
 
-| Problem | Ticket | Ask | Issues |
+| Problem | Tickets | Ask | Issues |
 | --- | --- | --- | --- |
-| A relation has no index, so an include reads the whole collection. The issues report slow queries that Prisma 6 caused in another way, with `$expr`. Prisma 8 doesn't send it (read in the code) | TML-4459, and item 21 | to be linked | #16916, #14871, #22878, #29000 |
-| `@unique` on an optional field allows only one document without a value | TML-4460 | to be linked | #3419, #13444, #17689, #20217 |
-| A relation between text and an `ObjectId` finds nothing, with no error | TML-4458 | to be linked | #15702, #18489, #19172, #12608 |
+| Queries are slow. Prisma 6 caused it with `$expr`, which Prisma 8 doesn't send (read in the code). In Prisma 8 a relation has no index, so an include reads the whole collection | TML-4459, TML-4465 | [Slower than Mongoose](https://asks.prisma.cool/asks/01a144ff-527e-73b0-b8e7-883669cdc9de) | #16916, #14871 |
+| | TML-4465 | [`$expr` bypasses indexes](https://asks.prisma.cool/asks/01a144e2-2253-7668-84aa-85a28ade3067) | #22878, #29000 |
+| `@unique` on an optional field allows only one document without a value | TML-4460 | [Sparse unique indexes](https://asks.prisma.cool/asks/01a144d3-79a6-77e9-9a8a-11dcc4ddc6d1), and [its documentation](https://asks.prisma.cool/asks/01a144d3-79a7-7737-9a56-9865822a1712) | #3419, #13444, #17689, #20217 |
+| A relation between text and an `ObjectId` finds nothing, with no error | TML-4458, TML-3384 | [Relations are empty](https://asks.prisma.cool/asks/01a14512-8fb6-73cd-8199-1a50d150bbb9) | #15702, #18489, #12608 |
+| A filter on an `ObjectId` field that isn't the id finds nothing. Not reproduced | None yet | [Filter returns null](https://asks.prisma.cool/asks/01a145b6-1879-74af-873d-cca15cd85a4b) | #19172 |
 
 A relation between text and an `ObjectId` works in both directions in Prisma 6.19.3 (run by 2.1), so some of the third group may be fixed in Prisma 6 already. The defect in Prisma 8 is real either way.
 
@@ -85,5 +87,5 @@ Before closing, check these on the release, because the ticket alone may not set
 
 - **#12608** has a correct schema and ids stored as text. Refusing the schema doesn't help there. The read has to fail and name the document (1.6).
 - **#18489** has two shapes in its comments: a missing `@db.ObjectId`, and a relation over a list of ids that is right in the schema.
-- **#19172** reports a filter on an `ObjectId` field that finds nothing. In its schema both sides of the relation look right, so its cause may be another one.
+- **#19172** reports a filter on an `ObjectId` field that finds nothing. In its schema both sides of the relation are right, so its cause may be another one. Try it on Prisma 8 before GA.
 - **#14928** is not in the table. It filters on related documents, which comes after GA. Its schema also lacks `@db.ObjectId`.
