@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "5bde79cf70f5ca3c",
+    "fingerprint": "af2617b33ef53c88",
     "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e6ec7f7a67d09712",
+    "fingerprint": "6d966464b2c42924",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ce13fab220c20e42",
+    "fingerprint": "f01b6297885dc4ce",
     "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "5bde79cf70f5ca3c",
+    "fingerprint": "af2617b33ef53c88",
     "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e6ec7f7a67d09712",
+    "fingerprint": "6d966464b2c42924",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ce13fab220c20e42",
+    "fingerprint": "f01b6297885dc4ce",
     "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
