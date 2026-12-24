@@ -45,19 +45,13 @@ import {
   type SqlNamespaceInput,
   SqlStorage,
   type SqlStorageInput,
-  type SqlTableOrViewModelStorage,
   type StorageTableInput,
   type StorageTypeInstance,
   type StorageValueSetInput,
   type StorageView,
   toStorageTypeInstance,
 } from '@internal/sql-contract/types';
-import {
-  isOptionalOverRequiredColumns,
-  missingBaseKeyLink,
-  relationHasForeignKey,
-  validateStorageSemantics,
-} from '@internal/sql-contract/validators';
+import { missingBaseKeyLink, validateStorageSemantics } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { ContractDefinition, ModelNode } from './contract-definition';
@@ -530,6 +524,28 @@ function assertVariantTablesJoinTheirBase(
   }
 }
 
+/** Refuses a model read from a view that has the name of another model of its namespace. */
+function assertViewModelNamesAreFree(
+  components: readonly ModelDescription[],
+  views: readonly ViewDescription[],
+): void {
+  const modelKey = ({ domain }: Pick<ModelDescription, 'domain'>) =>
+    JSON.stringify([domain.namespaceId, domain.modelName]);
+  const taken = new Set(components.map(modelKey));
+  for (const view of views) {
+    const key = modelKey(view);
+    const { modelName, namespaceId } = view.domain;
+    if (taken.has(key)) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Model "${modelName}"${inNamespace(namespaceId)} is read from view "${view.viewName}", and another model of the contract has the same name. Give one of them another name.`,
+        { meta: { kind: 'model', name: modelName, namespaceId } },
+      );
+    }
+    taken.add(key);
+  }
+}
+
 /** The views of each namespace. Refuses two models read from one view, and a view with the name of a table of its namespace. */
 function viewsByNamespaceOf(
   views: readonly ViewDescription[],
@@ -559,31 +575,6 @@ function viewsByNamespaceOf(
     writeNamedEntry(inThisNamespace, viewName, view, { kind: 'view', namespaceId });
   }
   return viewsByNamespace;
-}
-
-/** Refuses an optional relation over required fields that has a foreign key, since the key guarantees the related row. */
-function assertOptionalRelationsHaveNoForeignKey(contract: Contract<SqlStorage>): void {
-  for (const namespace of Object.values(contract.domain.namespaces)) {
-    for (const [modelName, model] of Object.entries(namespace.models)) {
-      const storage = blindCast<
-        SqlTableOrViewModelStorage,
-        'the build writes the storage of a table or a view into every model'
-      >(model.storage);
-      for (const [relationName, relation] of Object.entries(model.relations)) {
-        if (
-          !isOptionalOverRequiredColumns(contract, storage, relation) ||
-          !relationHasForeignKey(contract, storage, relation)
-        ) {
-          continue;
-        }
-        throw contractError(
-          'CONTRACT.RELATION_INVALID',
-          `Relation "${modelName}.${relationName}" is optional but every local field it joins on is required, and its foreign key guarantees the related row. Make the relation required, make a field it joins on optional, or remove the foreign key.`,
-          { meta: { modelName, relationName, reason: 'to-one-nullability-mismatch' } },
-        );
-      }
-    }
-  }
 }
 
 export function buildSqlContractFromDefinition(
@@ -706,6 +697,7 @@ export function buildSqlContractFromDefinition(
   const views = (definition.views ?? []).map((view) =>
     describeView(view, modelDescriptionContext, tableLoweringContext),
   );
+  assertViewModelNamesAreFree(components, views);
   const viewsByNamespace = viewsByNamespaceOf(views, tablesByNamespace);
   const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
@@ -881,7 +873,6 @@ export function buildSqlContractFromDefinition(
     meta: {},
   };
 
-  assertOptionalRelationsHaveNoForeignKey(contract);
   assertStorageSemantics(contract, indexTypeRegistry, codecLookup);
   flushAuthoringWarnings(authoringWarnings);
 

@@ -55,7 +55,7 @@ and the model says that it is read from a view, where a model stored in a table 
 
 Queries read the model like any other. Prisma checks that the view exists and has these columns, and never creates, changes or drops it.
 
-A database supports views once its target can verify them. Until then the target refuses a contract that has one, both when the contract is built and when it is read, because `db sign` would otherwise sign a database without having looked at the view.
+`db verify` and `db sign` have to compare a declared view with the database, because a signature says that the database matches the contract. A target that can't hold views refuses a contract that has one, both when the contract is built and when it is read.
 
 ## Decision
 

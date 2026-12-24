@@ -127,7 +127,14 @@ export function describeView(
       { namespaceId, tableName: viewName, derivesChecks: false },
       columnContext,
     );
-    writeNamedEntry(columns, field.columnName, column, { kind: 'column', tableName: viewName });
+    if (Object.hasOwn(columns, field.columnName)) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Field "${modelName}.${field.fieldName}" maps column "${field.columnName}" of view "${viewName}", which another field of the model already maps.`,
+        { meta: { kind: 'column', name: field.columnName, view: viewName, namespaceId } },
+      );
+    }
+    writeNamedEntry(columns, field.columnName, column, { kind: 'viewColumn', viewName });
   }
 
   return {
@@ -144,7 +151,7 @@ export function describeView(
       model: {
         storage: { view: viewName, namespaceId, fields: storageFields },
         fields: domainFields,
-        relations: lowerRelations(view, columnToField, context),
+        relations: lowerRelations(view, columnToField, [], context),
       },
       executionDefaults: [],
     },

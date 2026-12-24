@@ -4,6 +4,8 @@ import {
   crossRef,
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { joinsSameColumns } from '@internal/sql-contract/family-wiring';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { RelationNode } from './contract-definition';
@@ -20,10 +22,29 @@ import {
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { requiredOverNullableMessage } from './to-one-nullability-message';
 
-/** The nullability a to-one relation states. An optional relation over required fields passes here: whether it has a foreign key, which rules it out, is known when the tables are built (`assertOptionalRelationsHaveNoForeignKey`). */
+/** Whether the model declares a foreign key for the relation: one on the columns it joins on, to its target. A key with `constraint: false` is none. */
+function hasForeignKey(
+  relation: RelationNode,
+  targetNamespaceId: string,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
+): boolean {
+  const joined = { local: relation.on.parentColumns, target: relation.on.childColumns };
+  return foreignKeys.some(
+    ({ constraint, source, target }) =>
+      constraint &&
+      target.spaceId === relation.spaceId &&
+      target.namespaceId === targetNamespaceId &&
+      (relation.toTable === undefined || target.tableName === relation.toTable) &&
+      joinsSameColumns(joined, { local: source.columns, target: target.columns }),
+  );
+}
+
+/** The nullability a to-one relation states, refused when its fields contradict it. A relation without a foreign key may be optional over required fields, since nothing guarantees the related row. */
 function toOneRelationNullable(
   semanticModel: TableOrViewModelNode,
   relation: RelationNode,
+  targetNamespaceId: string,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
 ): boolean {
   const location = `Relation "${semanticModel.modelName}.${relation.fieldName}"`;
   if (relation.nullable === undefined) {
@@ -47,7 +68,21 @@ function toOneRelationNullable(
       .map((field) => field.nullable),
     ownsReference: relation.cardinality === 'N:1',
   });
-  if (contradiction !== undefined && contradiction !== 'declared-optional') {
+  if (contradiction === 'declared-optional') {
+    if (!hasForeignKey(relation, targetNamespaceId, foreignKeys)) return true;
+    throw contractError(
+      'CONTRACT.RELATION_INVALID',
+      `${location} is optional but every local field it joins on is required, and its foreign key guarantees the related row. Make the relation required, make a field it joins on optional, or remove the foreign key.`,
+      {
+        meta: {
+          modelName: semanticModel.modelName,
+          relationName: relation.fieldName,
+          reason: 'to-one-nullability-mismatch',
+        },
+      },
+    );
+  }
+  if (contradiction !== undefined) {
     throw contractError(
       'CONTRACT.RELATION_INVALID',
       relation.cardinality === 'N:1'
@@ -189,10 +224,11 @@ function joinFieldOf(
   );
 }
 
-/** Lowers a model's relations. `columnToField` maps the model's columns to the fields that hold them. */
+/** Lowers a model's relations. `columnToField` maps the model's columns to the fields that hold them, and `foreignKeys` are those the model declares. */
 export function lowerRelations(
   semanticModel: TableOrViewModelNode,
   columnToField: ReadonlyMap<string, string>,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
   lookups: ModelLookups,
 ): Record<string, ContractRelation> {
   const { defaultNamespaceId } = lookups;
@@ -213,7 +249,7 @@ export function lowerRelations(
           to: crossRef(relation.toModel, targetNamespaceId, relation.spaceId),
           // Cross-space belongsTo relations are always N:1 (the FK-owning side).
           cardinality: 'N:1',
-          nullable: toOneRelationNullable(semanticModel, relation),
+          nullable: toOneRelationNullable(semanticModel, relation, targetNamespaceId, foreignKeys),
           on: {
             localFields,
             // For cross-space targets the lowering carries field names directly
@@ -313,7 +349,7 @@ export function lowerRelations(
         {
           to,
           cardinality: relation.cardinality,
-          nullable: toOneRelationNullable(semanticModel, relation),
+          nullable: toOneRelationNullable(semanticModel, relation, to.namespace, foreignKeys),
           on,
         },
         relationSite,

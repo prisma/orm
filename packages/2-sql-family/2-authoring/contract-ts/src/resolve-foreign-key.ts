@@ -3,7 +3,7 @@ import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { applyFkDefaults } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import type { ForeignKeyNode } from './contract-definition';
+import type { ForeignKeyNode, ViewNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   type ReferenceOwner,
@@ -31,6 +31,21 @@ export interface ForeignKeyResolutionContext extends ModelLookups {
   readonly foreignKeyDefaults: ForeignKeyDefaultsState | undefined;
   /** Every table a model or a table node declares, by {@link tableKey}. */
   readonly declaredTables: ReadonlySet<string>;
+}
+
+function refuseReferenceToView(owner: ReferenceOwner, target: ViewNode): never {
+  throw contractError(
+    'CONTRACT.FOREIGN_KEY_INVALID',
+    `Foreign key on ${referenceOwnerSubject(owner)} references model "${target.modelName}", which is read from view "${target.viewName}". A foreign key can only reference a table; remove it and keep the relation.`,
+    {
+      meta: {
+        ...referenceOwnerMeta(owner),
+        targetModel: target.modelName,
+        view: target.viewName,
+        reason: 'references-view',
+      },
+    },
+  );
 }
 
 /** Resolves a foreign key's target. A cross-space key keeps its foreign space; a local key names either a model of this definition and that model's table, or a table a model or table node declares. */
@@ -73,6 +88,14 @@ export function resolveForeignKey(
   if (references.model === undefined) {
     const namespaceId = namespaceIdOrDefault(references.namespaceId, context.defaultNamespaceId);
     if (!context.declaredTables.has(tableKey(namespaceId, references.table))) {
+      const view = [...context.modelsByCoordinate.values()]
+        .filter(isViewNode)
+        .find(
+          (candidate) =>
+            candidate.viewName === references.table &&
+            modelNamespaceId(candidate, context.defaultNamespaceId) === namespaceId,
+        );
+      if (view !== undefined) refuseReferenceToView(sourceTable.owner, view);
       throw contractError(
         'CONTRACT.TABLE_UNKNOWN',
         `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references table "${references.table}"${inNamespace(namespaceId)}, which no model or table node declares. Declare the table with a model or a table node, or correct the name.`,
@@ -106,18 +129,7 @@ export function resolveForeignKey(
   );
   assertTargetTableMatches(sourceTable.owner, targetModel, fk.references.table, 'Foreign key');
   if (options.constraint && isViewNode(targetModel)) {
-    throw contractError(
-      'CONTRACT.FOREIGN_KEY_INVALID',
-      `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references model "${targetModel.modelName}", which is read from view "${targetModel.viewName}". A foreign key can only reference a table; remove it and keep the relation.`,
-      {
-        meta: {
-          ...referenceOwnerMeta(sourceTable.owner),
-          targetModel: targetModel.modelName,
-          view: targetModel.viewName,
-          reason: 'references-view',
-        },
-      },
-    );
+    refuseReferenceToView(sourceTable.owner, targetModel);
   }
   return {
     source,

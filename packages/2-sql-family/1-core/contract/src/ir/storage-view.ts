@@ -12,7 +12,10 @@ export interface ViewUniqueKey {
 }
 
 /** A column of a view: its type, nullability and value set. A view is not written, so a column has no default. */
-export type StorageViewColumnInput = Omit<StorageColumnInput, 'default' | 'control'>;
+export type StorageViewColumnInput = Pick<
+  StorageColumnInput,
+  'dataType' | 'codecId' | 'nullable' | 'many' | 'typeParams' | 'valueSet'
+>;
 
 export interface StorageViewInput {
   readonly columns: Readonly<Record<string, StorageColumn | StorageViewColumnInput>>;

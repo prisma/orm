@@ -37,6 +37,7 @@ export { indexTypeRegistryOf } from '../index-types';
 export type { ModelSource } from '../model-source';
 export { isSqlViewModelStorage, modelSourceName, modelSourceOf } from '../model-source';
 export { normalizeSqlDomain } from '../normal-form';
+export { joinsSameColumns } from '../relation-storage';
 export {
   findSqlDataTypeCollision,
   sameSqlColumnType,

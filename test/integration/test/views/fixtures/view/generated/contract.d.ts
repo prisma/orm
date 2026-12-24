@@ -12,6 +12,7 @@ import type {
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
+  ValueObjectTypesFromStorage,
 } from '@internal/postgres/contract-types';
 import type {
   CodecTypes as PgTypes,
@@ -20,7 +21,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'aace8357da1fcb4f9e44d4a4b6e5d3ecf10a85bed4d8b7ea4b6c4462fa843645'>;
+  StorageHashBase<'4c53478f53f53a9e1e06376ee4c4d637ffe25f40f2121e6f55aee3b1ecdf71e7'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -290,7 +291,22 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
     : CodecTypes[CodecId]['json']
   : Encoded;
 type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
-
+type ValueObjectOutputTypes = ValueObjectTypesFromStorage<
+  ContractBase['storage']['namespaces'],
+  CodecTypes,
+  ParameterizedOutputTypeFunctions,
+  FieldTypeOverrides,
+  'output'
+>;
+type ValueObjectInputTypes = ValueObjectTypesFromStorage<
+  ContractBase['storage']['namespaces'],
+  CodecTypes,
+  ParameterizedOutputTypeFunctions,
+  FieldTypeOverrides,
+  'input'
+>;
+export type AddressOutput = ValueObjectOutputTypes['public']['Address'];
+export type AddressInput = ValueObjectInputTypes['public']['Address'];
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
@@ -354,6 +370,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'totals';
   };
   export type public_Totals = {
+    address: FieldOutputTypes['public']['Totals']['address'];
     average: FieldOutputTypes['public']['Totals']['average'];
     customerId: FieldOutputTypes['public']['Totals']['customerId'];
     lastState: FieldOutputTypes['public']['Totals']['lastState'];
@@ -415,6 +432,12 @@ type ContractBase = Omit<
           readonly view: {
             readonly customer_totals: {
               readonly columns: {
+                readonly address: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly average: {
                   readonly dataType: 'pg/numeric';
                   readonly codecId: 'pg/numeric@1';
@@ -461,8 +484,8 @@ type ContractBase = Omit<
                 };
               };
               readonly uniqueKeys: readonly [
+                { readonly columns: readonly ['customer_id', 'region'] },
                 { readonly columns: readonly ['customer_id'] },
-                { readonly columns: readonly ['region', 'customer_id'] },
               ];
               readonly control: 'external';
             };
@@ -475,6 +498,16 @@ type ContractBase = Omit<
             readonly Region: {
               readonly kind: 'valueSet';
               readonly values: readonly ['north', 'south'];
+            };
+          };
+          readonly valueObject: {
+            readonly Address: {
+              readonly fields: {
+                readonly city: {
+                  readonly nullable: false;
+                  readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                };
+              };
             };
           };
         };
@@ -533,6 +566,16 @@ type ContractBase = Omit<
           };
           readonly Totals: {
             readonly fields: {
+              readonly address: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'valueObject';
+                  readonly plane: 'storage';
+                  readonly namespaceId: 'public';
+                  readonly entityKind: 'valueObject';
+                  readonly entityName: 'Address';
+                };
+              };
               readonly average: {
                 readonly nullable: true;
                 readonly type: {
@@ -589,6 +632,7 @@ type ContractBase = Omit<
               readonly view: 'customer_totals';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly address: { readonly column: 'address' };
                 readonly average: { readonly column: 'average' };
                 readonly customerId: { readonly column: 'customer_id' };
                 readonly lastState: { readonly column: 'last_state' };

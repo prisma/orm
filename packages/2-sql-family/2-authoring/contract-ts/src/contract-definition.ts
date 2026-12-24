@@ -318,10 +318,28 @@ export interface ModelNode extends TableProperties {
 }
 
 /** A scalar field of a model read from a view. A view is not written, so the field has no default. */
-export type ViewFieldNode = Omit<FieldNode, 'default' | 'executionDefaults'>;
+export type ViewFieldNode = Pick<
+  FieldNode,
+  | 'fieldName'
+  | 'columnName'
+  | 'descriptor'
+  | 'nullable'
+  | 'many'
+  | 'elementNullable'
+  | 'enumTypeHandle'
+>;
 
 /** A field of a model read from a view, typed by a value object. A view is not written, so the field has no default. */
-export type ViewValueObjectFieldNode = Omit<ValueObjectFieldNode, 'default' | 'executionDefaults'>;
+export type ViewValueObjectFieldNode = Pick<
+  ValueObjectFieldNode,
+  | 'fieldName'
+  | 'columnName'
+  | 'descriptor'
+  | 'nullable'
+  | 'many'
+  | 'elementNullable'
+  | 'valueObjectName'
+>;
 
 /**
  * A model read from a view that someone else creates, plain or materialized. It states nothing Prisma would create, enforce or write.

@@ -457,7 +457,7 @@ function validateViewUniqueKeys(storage: SqlStorage, errors: string[]): void {
       if (duplicateColumn !== undefined) {
         errors.push(`${coordinate}: unique key contains duplicate column "${duplicateColumn}"`);
       }
-      const signature = JSON.stringify(columns.toSorted());
+      const signature = JSON.stringify([...columns].sort());
       if (seen.has(signature)) {
         errors.push(`${coordinate}: duplicate unique key on columns [${columns.join(', ')}]`);
       }

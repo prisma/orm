@@ -1483,8 +1483,8 @@
 ./contract-ts/contract-builder: type SortedIndexField<FieldName extends string = string> = { readonly field: FieldName; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
 ./contract-ts/contract-builder: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts/contract-builder: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
-./contract-ts/contract-builder: type ViewFieldNode = Omit<FieldNode, 'default' | 'executionDefaults'>
-./contract-ts/contract-builder: type ViewValueObjectFieldNode = Omit<ValueObjectFieldNode, 'default' | 'executionDefaults'>
+./contract-ts/contract-builder: type ViewFieldNode = Pick<FieldNode, 'columnName' | 'descriptor' | 'elementNullable' | 'enumTypeHandle' | 'fieldName' | 'many' | 'nullable'>
+./contract-ts/contract-builder: type ViewValueObjectFieldNode = Pick<ValueObjectFieldNode, 'columnName' | 'descriptor' | 'elementNullable' | 'fieldName' | 'many' | 'nullable' | 'valueObjectName'>
 ./contract/capability-messages: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
 ./contract/capability-providers: const CONNECTION = "conn"
 ./contract/capability-providers: const DATABASE = "db"
@@ -1869,7 +1869,7 @@
 ./contract/types: type StorageColumnTypeAcrossNamespaces<SCT, TableName extends string, ColumnName extends string> = { [Ns in keyof SCT]: TableName extends keyof SCT[Ns] ? ColumnName extends keyof SCT[Ns][TableName] ? SCT[Ns][TableName][ColumnName] : never : never; }[keyof SCT]
 ./contract/types: type StorageColumnTypesOf<T> = [T] extends [never] ? Record<string, never> : T extends { readonly storageColumnTypes: infer F; } ? F extends Record<string, unknown> ? F : Record<string, never> : Record<string, never>
 ./contract/types: type StorageTypeInstanceInput = Omit<StorageTypeInstance, 'kind' | 'typeParams'> & { readonly typeParams?: Record<string, unknown>; }
-./contract/types: type StorageViewColumnInput = Omit<StorageColumnInput, 'control' | 'default'>
+./contract/types: type StorageViewColumnInput = Pick<StorageColumnInput, 'codecId' | 'dataType' | 'many' | 'nullable' | 'typeParams' | 'valueSet'>
 ./contract/types: type TypeMaps<TCodecTypes extends Record<string, { output: unknown; }> = Record<string, never>, TQueryOperationTypes extends Record<string, unknown> = Record<string, never>, TFieldOutputTypes extends NamespacedFieldTypeMap = Record<string, never>, TFieldInputTypes extends NamespacedFieldTypeMap = Record<string, never>, TStorageColumnTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TStorageColumnInputTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TAggregateTypes extends AggregateTypesBase = Record<string, never>> = { readonly codecTypes: TCodecTypes; readonly queryOperationTypes: TQueryOperationTypes; readonly fieldOutputTypes: TFieldOutputTypes; readonly fieldInputTypes: TFieldInputTypes; readonly storageColumnTypes: TStorageColumnTypes; readonly storageColumnInputTypes: TStorageColumnInputTypes; readonly aggregateTypes: TAggregateTypes; }
 ./contract/types: type TypeMapsPhantomKey = '__prismaSqlTypeMaps__'
 ./contract/types: type ViewControlPolicy = NonExhaustive<'external' | 'observed'>
@@ -2261,7 +2261,7 @@
 ./contract: type StorageColumnTypeAcrossNamespaces<SCT, TableName extends string, ColumnName extends string> = { [Ns in keyof SCT]: TableName extends keyof SCT[Ns] ? ColumnName extends keyof SCT[Ns][TableName] ? SCT[Ns][TableName][ColumnName] : never : never; }[keyof SCT]
 ./contract: type StorageColumnTypesOf<T> = [T] extends [never] ? Record<string, never> : T extends { readonly storageColumnTypes: infer F; } ? F extends Record<string, unknown> ? F : Record<string, never> : Record<string, never>
 ./contract: type StorageTypeInstanceInput = Omit<StorageTypeInstance, 'kind' | 'typeParams'> & { readonly typeParams?: Record<string, unknown>; }
-./contract: type StorageViewColumnInput = Omit<StorageColumnInput, 'control' | 'default'>
+./contract: type StorageViewColumnInput = Pick<StorageColumnInput, 'codecId' | 'dataType' | 'many' | 'nullable' | 'typeParams' | 'valueSet'>
 ./contract: type TypeMaps<TCodecTypes extends Record<string, { output: unknown; }> = Record<string, never>, TQueryOperationTypes extends Record<string, unknown> = Record<string, never>, TFieldOutputTypes extends NamespacedFieldTypeMap = Record<string, never>, TFieldInputTypes extends NamespacedFieldTypeMap = Record<string, never>, TStorageColumnTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TStorageColumnInputTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TAggregateTypes extends AggregateTypesBase = Record<string, never>> = { readonly codecTypes: TCodecTypes; readonly queryOperationTypes: TQueryOperationTypes; readonly fieldOutputTypes: TFieldOutputTypes; readonly fieldInputTypes: TFieldInputTypes; readonly storageColumnTypes: TStorageColumnTypes; readonly storageColumnInputTypes: TStorageColumnInputTypes; readonly aggregateTypes: TAggregateTypes; }
 ./contract: type TypeMapsPhantomKey = '__prismaSqlTypeMaps__'
 ./contract: type ViewControlPolicy = NonExhaustive<'external' | 'observed'>

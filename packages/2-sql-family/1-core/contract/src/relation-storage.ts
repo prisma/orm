@@ -97,14 +97,11 @@ export function resolveSqlToOneRelationStorage(
   return { ownsForeignKey, columns };
 }
 
-/** What a foreign key of `relation` points at: a column for each target field, and the tables that may hold them. A model that inherits a field has it in the table of the base model that declares it. */
-function foreignKeyTargetOf(
+/** The columns of the target model that hold the relation's target fields. A field the model inherits is held in the column its base model gives it. */
+function targetColumnsOf(
   contract: Contract<SqlStorage>,
   relation: ContractToOneRelation,
-): {
-  readonly tables: readonly { readonly namespaceId: string; readonly table: string }[];
-  readonly columns: readonly string[];
-} {
+): readonly string[] {
   const chain: SqlTableOrViewModelStorage[] = [];
   const seen = new Set<string>();
   let next: { readonly namespace: string; readonly model: string } | undefined = relation.to;
@@ -123,59 +120,51 @@ function foreignKeyTargetOf(
     );
     next = model.base;
   }
-  return {
-    tables: chain.flatMap((storage) =>
-      isSqlViewModelStorage(storage)
-        ? []
-        : [{ namespaceId: storage.namespaceId, table: storage.table }],
-    ),
-    columns: relation.on.targetFields.map(
-      (name) =>
-        chain.map(({ fields }) => fields[name]?.column).find((column) => column !== undefined) ??
-        name,
-    ),
-  };
+  return relation.on.targetFields.map(
+    (name) =>
+      chain.map(({ fields }) => fields[name]?.column).find((column) => column !== undefined) ??
+      name,
+  );
 }
 
-/** Whether both sides pair the same columns, in whatever order they list the pairs. */
-function samePairs(
-  left: readonly (readonly [string, string | undefined])[],
-  right: readonly (readonly [string, string | undefined])[],
-): boolean {
-  const keys = new Set(right.map((pair) => JSON.stringify(pair)));
-  return left.length === right.length && left.every((pair) => keys.has(JSON.stringify(pair)));
+/** Local columns and the columns they join on, paired by position. */
+export interface JoinedColumns {
+  readonly local: readonly string[];
+  readonly target: readonly string[];
 }
 
-const pairsOf = (local: readonly string[], target: readonly string[]) =>
-  local.map((column, index) => [column, target[index]] as const);
+/** Whether both pair the same columns, in whatever order they list the pairs. */
+export function joinsSameColumns(left: JoinedColumns, right: JoinedColumns): boolean {
+  const pairs = ({ local, target }: JoinedColumns) =>
+    local.map((column, index) => JSON.stringify([column, target[index]]));
+  const inRight = new Set(pairs(right));
+  return left.local.length === right.local.length && pairs(left).every((pair) => inRight.has(pair));
+}
 
 /**
- * Whether the contract declares a foreign key for a to-one relation: one on the relation's local columns to the columns it joins on. Without one, the related row can be missing even when every local column is required.
- *
- * The target of a cross-space relation is in another contract, so its key is matched by its space, namespace and columns; the relation names the columns there, as it has no fields to go by.
+ * Whether the contract declares a foreign key for a to-one relation to a model of the same contract: one on the relation's local columns to the columns it joins on, in the target model's table. Without one, the related row can be missing even when every local column is required. A key to the table of the target's base model is not one, since it doesn't say that the base row has a row of the target.
  */
 export function relationHasForeignKey(
   contract: Contract<SqlStorage>,
   modelStorage: SqlTableOrViewModelStorage,
   relation: ContractToOneRelation,
 ): boolean {
-  const localColumns = localColumnsOf(contract, modelStorage, relation).map(({ name }) => name);
-  const { space, namespace } = relation.to;
-  const target = space === undefined ? foreignKeyTargetOf(contract, relation) : undefined;
-  const joined = pairsOf(localColumns, target?.columns ?? relation.on.targetFields);
-  return foreignKeysOf(contract, modelStorage).some((foreignKey) => {
-    if (!samePairs(joined, pairsOf(foreignKey.source.columns, foreignKey.target.columns))) {
-      return false;
-    }
-    return target === undefined
-      ? foreignKey.target.spaceId === space && foreignKey.target.namespaceId === namespace
-      : foreignKey.target.spaceId === undefined &&
-          target.tables.some(
-            ({ namespaceId, table }) =>
-              foreignKey.target.namespaceId === namespaceId &&
-              foreignKey.target.tableName === table,
-          );
-  });
+  const target = targetStorageOf(contract, relation);
+  if (target === undefined || isSqlViewModelStorage(target)) return false;
+  const joined = {
+    local: localColumnsOf(contract, modelStorage, relation).map(({ name }) => name),
+    target: targetColumnsOf(contract, relation),
+  };
+  return foreignKeysOf(contract, modelStorage).some(
+    (foreignKey) =>
+      foreignKey.target.spaceId === undefined &&
+      foreignKey.target.namespaceId === target.namespaceId &&
+      foreignKey.target.tableName === target.table &&
+      joinsSameColumns(joined, {
+        local: foreignKey.source.columns,
+        target: foreignKey.target.columns,
+      }),
+  );
 }
 
 /** Whether a relation that may have no related row joins only on required columns. A foreign key would guarantee the row, so this is allowed only without one. */

@@ -84,6 +84,16 @@
           },
           "Totals": {
             "fields": {
+              "address": {
+                "nullable": true,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Address",
+                  "kind": "valueObject",
+                  "namespaceId": "public",
+                  "plane": "storage"
+                }
+              },
               "average": {
                 "nullable": true,
                 "type": {
@@ -166,6 +176,9 @@
             },
             "storage": {
               "fields": {
+                "address": {
+                  "column": "address"
+                },
                 "average": {
                   "column": "average"
                 },
@@ -242,6 +255,19 @@
               "uniques": []
             }
           },
+          "valueObject": {
+            "Address": {
+              "fields": {
+                "city": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "pg/text@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            }
+          },
           "valueSet": {
             "OrderState": {
               "kind": "valueSet",
@@ -255,6 +281,11 @@
           "view": {
             "customer_totals": {
               "columns": {
+                "address": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "average": {
                   "codecId": "pg/numeric@1",
                   "dataType": "pg/numeric",
@@ -316,10 +347,10 @@
               "control": "external",
               "uniqueKeys": [
                 {
-                  "columns": ["customer_id"]
+                  "columns": ["customer_id", "region"]
                 },
                 {
-                  "columns": ["region", "customer_id"]
+                  "columns": ["customer_id"]
                 }
               ]
             }
@@ -329,7 +360,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "aace8357da1fcb4f9e44d4a4b6e5d3ecf10a85bed4d8b7ea4b6c4462fa843645"
+    "storageHash": "4c53478f53f53a9e1e06376ee4c4d637ffe25f40f2121e6f55aee3b1ecdf71e7"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

@@ -233,6 +233,22 @@ describe('what a view node may not state', () => {
   });
 });
 
+describe('names that collide with a view node', () => {
+  it('refuses the name of another model of its namespace', () => {
+    const { relations: _, ...stockAlone } = stock;
+    expect(() => withView({ modelName: 'Stock', relations: [] }, {}, [stockAlone])).toThrow(
+      invalid('CONTRACT.NAME_DUPLICATE', 'another model of the contract has the same name'),
+    );
+  });
+
+  it('refuses two fields on one column', () => {
+    const fields = [field('id'), { ...field('copy'), columnName: 'id' }];
+    expect(() => withView({ fields, relations: [], uniqueKeys: [] }, {}, [])).toThrow(
+      invalid('CONTRACT.NAME_DUPLICATE', 'maps column "id" of view "stock_metadata"'),
+    );
+  });
+});
+
 describe('what a table may not do with a view', () => {
   const movement = (rest: Partial<ModelNode>): ModelNode => ({
     modelName: 'Movement',
@@ -259,6 +275,17 @@ describe('what a table may not do with a view', () => {
     const table = contract.storage.namespaces['public']?.entries.table?.['movement'];
     expect(table?.foreignKeys).toEqual([]);
     expect(table?.indexes.map((index) => index.columns)).toEqual([['stock_id']]);
+  });
+
+  it('refuses a foreign key that names the view by its table name, without a model', () => {
+    const byTable = movement({
+      foreignKeys: [
+        { columns: ['stock_id'], references: { table: 'stock_metadata', columns: ['stock_id'] } },
+      ],
+    });
+    expect(() => withView({}, {}, [stock, byTable])).toThrow(
+      invalid('CONTRACT.FOREIGN_KEY_INVALID', 'which is read from view "stock_metadata"'),
+    );
   });
 
   it('refuses a many-to-many relation through the view', () => {

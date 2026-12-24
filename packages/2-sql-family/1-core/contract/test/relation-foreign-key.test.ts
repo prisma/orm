@@ -13,14 +13,9 @@ function hasForeignKey(stored: Stored): boolean {
   return relationHasForeignKey(contract, Post.storage, relation);
 }
 
-const foreignKey = (
-  source: readonly string[],
-  tableName: string,
-  target: readonly string[],
-  spaceId?: string,
-) => ({
+const foreignKey = (source: readonly string[], tableName: string, target: readonly string[]) => ({
   source: { namespaceId: 'public', tableName: 'post', columns: source },
-  target: { namespaceId: 'public', tableName, columns: target, spaceId },
+  target: { namespaceId: 'public', tableName, columns: target },
 });
 
 const withKey = (key: unknown): Stored => contractWithAuthor({ nullable: false, foreignKey: key });
@@ -74,13 +69,16 @@ describe('relationHasForeignKey', () => {
     expect(hasForeignKey(contract)).toBe(true);
   });
 
-  it('matches the foreign key of a relation to another contract space by its space', () => {
-    const toAccounts = (spaceId?: string) => {
-      const contract = withKey(foreignKey(['author_id'], 'user', ['id'], spaceId));
-      contract.domain.namespaces.public.models.Post.relations.author.to.space = 'accounts';
-      return hasForeignKey(contract);
+  it('is false for a foreign key to the table of the base model of a variant with a table of its own', () => {
+    const contract = withKey(foreignKey(['author_id'], 'user', ['id']));
+    const { models } = contract.domain.namespaces.public;
+    models.Admin = {
+      fields: {},
+      relations: {},
+      base: { namespace: 'public', model: 'User' },
+      storage: { table: 'admin', namespaceId: 'public', fields: {} },
     };
-    expect(toAccounts('accounts')).toBe(true);
-    expect(toAccounts()).toBe(false);
+    models.Post.relations.author.to.model = 'Admin';
+    expect(hasForeignKey(contract)).toBe(false);
   });
 });

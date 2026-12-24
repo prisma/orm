@@ -137,7 +137,7 @@ export function describeModel(
       model: {
         storage: { table: tableName, namespaceId, fields: storageFields },
         fields: domainFields,
-        relations: lowerRelations(model, columnToField, context),
+        relations: lowerRelations(model, columnToField, foreignKeys, context),
         ...ifDefined('discriminator', model.discriminator),
         ...ifDefined('variants', model.variants),
         ...ifDefined('base', model.base),

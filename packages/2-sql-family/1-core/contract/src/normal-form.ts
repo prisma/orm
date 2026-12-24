@@ -118,7 +118,7 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 function normalViewUniqueKey(key: JsonRecord): JsonRecord {
   const columns = key['columns'];
   return Array.isArray(columns) && columns.every(isText)
-    ? { ...key, columns: columns.toSorted(compareCodeUnits) }
+    ? { ...key, columns: [...columns].sort(compareCodeUnits) }
     : key;
 }
 
