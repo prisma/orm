@@ -83,9 +83,19 @@ describe('a stored format with a version and no conversion into it', () => {
 });
 
 describe('convertContractDocument', () => {
-  it('returns a version 1 contract as it is', () => {
-    const document = { formatVersion: 1, targetFamily: 'sql', storage: {} };
-    expect(convertContractDocument(document)).toBe(document);
+  it.each([1, 2])(
+    'returns a version %i contract as it is, with its own version',
+    (formatVersion) => {
+      const document = { formatVersion, targetFamily: 'sql', storage: {} };
+      expect(convertContractDocument(document)).toBe(document);
+    },
+  );
+
+  it('refuses a version 3 contract as written by a newer release', () => {
+    expect(caught(() => convertContractDocument({ formatVersion: 3 }))).toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_NEWER',
+      why: 'It is in format version 3, and this release of Prisma reads format versions 1, 2 only.',
+    });
   });
 
   it('refuses a contract with neither version field, naming the file and the extension', () => {

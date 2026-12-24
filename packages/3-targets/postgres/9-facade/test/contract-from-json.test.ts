@@ -56,7 +56,7 @@ describe('contractFromJson', () => {
   });
 
   it('refuses a contract written by a newer release, before reading anything else', () => {
-    expect(() => contractFromJson({ formatVersion: 2, target: 'postgres' })).toThrow(
+    expect(() => contractFromJson({ formatVersion: 3, target: 'postgres' })).toThrow(
       expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }),
     );
   });
@@ -74,7 +74,7 @@ describe('contractFromJson', () => {
   it('refuses a newer contract passed straight to a client', () => {
     expect(() =>
       postgresStatic({
-        contract: { formatVersion: 2, target: 'postgres' } as unknown as Contract,
+        contract: { formatVersion: 3, target: 'postgres' } as unknown as Contract,
       }),
     ).toThrow(expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }));
   });

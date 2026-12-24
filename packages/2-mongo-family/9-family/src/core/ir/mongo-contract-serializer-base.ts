@@ -1,8 +1,4 @@
-import {
-  NEWEST_CONTRACT_FORMAT_VERSION,
-  type NewestContractFormatVersion,
-} from '@internal/contract/format-version';
-import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { ContractModel } from '@internal/contract/types';
 import {
   removedDomainKeyProblems,
@@ -29,12 +25,6 @@ import { blindCast } from '@internal/utils/casts';
 import type { JsonObject, JsonValue } from '@internal/utils/json';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import { type as arktypeType, type Type } from 'arktype';
-
-/** One version of the `contract.json` format: its parser and its printer. The in-memory contract is the same for every version. */
-interface MongoContractFormat<TContract> {
-  parse(document: unknown): TContract;
-  print(contract: TContract): JsonObject;
-}
 
 /**
  * A `contract.json` written before to-one relations recorded `nullable` (rc.9 and earlier)
@@ -93,9 +83,10 @@ function assertRequiredCapabilitiesReadable(json: unknown): void {
  * structural checks beyond the family default can override
  * `parseMongoContractStructure`.
  *
- * `deserializeContract` reads the file's format version first and hands the
- * file to the unit for that version; `serializeContract` prints the
- * version this release writes. The version 1 printer is identity over the
+ * `deserializeContract` reads the file's format version first;
+ * `serializeContract` always writes version 1. Version 2 adds nothing to a
+ * MongoDB contract, so a version 2 file is read by the same parser, which
+ * refuses a field it does not know. The printer is identity over the
  * contract — Mongo target classes carry JSON-clean fields by construction,
  * so the value can be `JSON.stringify`'d directly. Targets that need
  * on-the-way-out canonicalization override `printContractV1`.
@@ -117,40 +108,28 @@ export abstract class MongoContractSerializerBase<TContract>
         : undefined;
   }
 
-  private readonly contractFormats: Readonly<
-    Record<NewestContractFormatVersion, MongoContractFormat<TContract>>
-  > = {
-    1: {
-      parse: (document) => this.parseContractV1(document),
-      print: (contract) => {
-        const printed = this.printContractV1(contract);
-        return {
-          formatVersion: 1,
-          ...printed,
-          domain: blindCast<
-            JsonValue,
-            'the domain normal form only leaves fields out of the printed JSON domain'
-          >(normalizeMongoDomain(printed['domain'])),
-        };
-      },
-    },
-  };
-
   deserializeContract<T extends TContract = TContract>(json: unknown): T {
-    const { formatVersion, document } = readStoredDocument(json, CONTRACT_FORMAT);
     return blindCast<T, 'targets construct the contract subtype their callers request'>(
-      this.contractFormats[formatVersion].parse(document),
+      this.parseContractV1(convertContractDocument(json)),
     );
   }
 
   serializeContract(contract: TContract): JsonObject {
-    return this.contractFormats[NEWEST_CONTRACT_FORMAT_VERSION].print(contract);
+    const printed = this.printContractV1(contract);
+    return {
+      formatVersion: 1,
+      ...printed,
+      domain: blindCast<
+        JsonValue,
+        'the domain normal form only leaves fields out of the printed JSON domain'
+      >(normalizeMongoDomain(printed['domain'])),
+    };
   }
 
   protected parseContractV1(document: unknown): TContract {
     const { formatVersion: _, ...contract } = blindCast<
       Record<string, unknown>,
-      'readFormatVersion accepted the document, so it is a plain object'
+      'convertContractDocument accepted the document, so it is a plain object'
     >(document);
     return this.constructTargetContract(this.parseMongoContractStructure(contract));
   }

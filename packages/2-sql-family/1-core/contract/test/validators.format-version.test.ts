@@ -17,18 +17,21 @@ const contract = createContract<SqlStorage>({
 });
 
 describe('validateSqlContractFully and the format version', () => {
-  it('reads a contract file in a format version it knows, without the field', () => {
-    const validated = validateSqlContractFully({ formatVersion: 1, ...contract });
-    expect(validated).not.toHaveProperty('formatVersion');
-    expect(validated.storage.storageHash).toBe(contract.storage.storageHash);
-  });
+  it.each([1, 2])(
+    'reads a contract file in format version %i, without the field',
+    (formatVersion) => {
+      const validated = validateSqlContractFully({ formatVersion, ...contract });
+      expect(validated).not.toHaveProperty('formatVersion');
+      expect(validated.storage.storageHash).toBe(contract.storage.storageHash);
+    },
+  );
 
   it('reads an in-memory contract, which has no format version', () => {
     expect(() => validateSqlContractFully(contract)).not.toThrow();
   });
 
   it('refuses a contract file written by a newer release', () => {
-    expect(() => validateSqlContractFully({ formatVersion: 2, ...contract })).toThrowError(
+    expect(() => validateSqlContractFully({ formatVersion: 3, ...contract })).toThrowError(
       expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }) as unknown as Error,
     );
   });
