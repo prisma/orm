@@ -37,15 +37,16 @@ One pull request with three fixes to the MongoDB ORM. The repository asks for fe
 
 ## What settles it
 
-- Include: ADR 175 (the shared ORM collection interface, to-one coercion), ADR 255 ("A to-one join cannot multiply rows"), and 10. MongoDB Family, "Row type inference … and the `include` interface all work the same way across families". In SQL null equals nothing.
+- Include: ADR 175 (the shared ORM collection interface, to-one coercion) and 10. MongoDB Family, "Row type inference … and the `include` interface all work the same way across families". In SQL null equals nothing.
 - Create: `scalar-types.md`, "`create()` and `createAll()` return each document as stored … without a second query".
 - Update: `mongodb-user-promise.md`, "One update takes one operation per field, so a second change to `tags` is its own update." The query builder refuses the same operator twice with the same code (`foldUpdateOps`).
 
 ## Guidance for the build (open to challenge)
 
 - `compileIncludes` in `packages/2-mongo-family/5-query-builders/orm/src/compile.ts`. Emit the include stages after `$limit` and before `$project`: then they cannot affect which roots are selected, and documents that are dropped are not joined. The unit test "orders stages" changes on purpose.
-- `$lookup` takes `localField`/`foreignField` together with a `pipeline`. Put in it, only where needed: the variant condition; a condition that the foreign key is not null, unless either side is `_id`; `{ $limit: 1 }` for a to-one relation whose foreign field is not `_id`. Keep `$unwind`. A to-one include on `_id` of a plain model then keeps its two stages exactly as today, which the server can optimise. I ran this shape: right results, index used.
-- `{ field: { $ne: null } }` drops a document whose foreign key list holds a null beside real values. PSL can declare lists with nullable elements. For those, test the root's key instead: `let: { k: '$<local>' }` with `{ $expr: { $ne: [{ $ifNull: ['$$k', null] }, null] } }`. Not run: check results and index use. If it adds more than it is worth, say so.
+- `$lookup` takes `localField`/`foreignField` together with a `pipeline`. Put in it, only where needed: the variant condition; a condition that the foreign key is not null, unless either side is `_id`; `{ $limit: 1 }` for a to-one relation, unless the foreign field is `_id` and the local field is not a list (a list of ids matches several `_id`s). Keep `$unwind`. A to-one include from a single key to `_id` of a plain model then keeps its two stages exactly as today, which the server can optimise. I ran this shape: right results, index used.
+- `{ field: { $ne: null } }` drops a document whose foreign key list holds a null beside real values. PSL can declare lists with nullable elements. For those, test the root's key instead: `let: { k: '$<local>' }` with `{ $expr: { $ne: [{ $ifNull: ['$$k', null] }, null] } }`. Not run: check results and index use. Criterion 3 requires the result; if the `let` form fails or loses the index, ask. One gap stays: a local list that itself holds a null still matches a null element of a foreign list. Say so in your report, not in the docs.
+- The variant condition: take the discriminator field and its stored name from the base, through `targetModel.base` and the base's `variants`. The validator accepts only the target model's own fields as the target field, so reproduce with a back-reference over a key that the variant itself declares.
 - Lists of ids as keys must keep working on either side.
 - `client.db(dbName, { forceServerObjectId: false })` covers `insertOne` and `insertMany` by reading driver 7.5.0 (`insertMany` ignores the option on the call itself). Open the database in one function used by both `fromConnection` in `packages/3-targets/mongo/3-driver/src/mongo-driver.ts` and `src/core/runtime/mongo-runtime-driver.ts`.
 - Put the repeated-operation check beside `#rejectDocumentIdOps` in `orm/src/collection.ts`, which knows the model and method. Compare stored paths, so `u.tags` and `u('tags')` are one field. A path and its parent are refused by the server; leave that.
@@ -57,11 +58,11 @@ Integration tests run against a real server.
 
 1. A `1:1` include with two matching documents returns each root once; `limit` and `offset` select the same roots as without the include. Integration.
 2. Roots with a missing and with an explicit null key get `null` (to-one) and `[]` (to-many), although documents with missing and null foreign keys exist. Integration.
-3. A root with a real key gets all its related documents, and a local key that is a list of ids gets each of them. A foreign list `[null, 'd']` still matches `'d'` and not a null key. Integration.
-4. If a relation to a variant can be declared, its include returns only that variant's documents, to-one and to-many. Integration.
-5. A to-one include on `_id` of a model that is not a variant compiles to the same `$lookup` and `$unwind` as today. Unit.
+3. A root with a real key gets all its related documents, and a local key that is a list of ids gets each of them. A foreign list `[null, 'd']` still matches `'d'` and not a null key. A root whose list of ids is empty gets `[]`, also when documents with null and missing foreign keys exist. Integration.
+4. If a relation to a variant can be declared, its include returns only that variant's documents, to-one and to-many. Assert which documents come back, not whole rows, because variant fields still decode wrongly (another project). Integration.
+5. A to-one include from a single key to `_id` of a model that is not a variant compiles to the same `$lookup` and `$unwind` as today; one whose local key is a list has the limit. Unit.
 6. With a passed-in client that sets `forceServerObjectId: true`, `create()`, `createAll()` and one query builder insert return the stored `_id`, and the user's own insert through that client still leaves the id to the server. Integration.
-7. Same operator twice, two operators, and `u.tags` with `u('tags')` throw with the payload above in all four methods, with no command sent. Different fields, and two paths inside one embedded document, still work. Unit.
+7. Same operator twice, two operators, and `u.tags` with `u('tags')` throw with the payload above in all four methods, with no command sent. Different fields, and two paths inside one embedded document, still work (`upsert` refuses every dot path already, so the second does not apply there). Unit.
 8. Each new test fails when its fix is taken out.
 9. Docs say what the code does: 10. MongoDB Family (include, mutation operators), the skill (`queries-mongo.md` on `.include` and field operations; `contract.md`, which states the refusal of a non-unique one-to-one without limiting it to SQL), `mongodb-user-promise.md`, `error-reference.md`, and the facade README on `mongoClient`.
 10. Upgrade instructions cover the refused update, through the `record-upgrade-instructions` skill.
