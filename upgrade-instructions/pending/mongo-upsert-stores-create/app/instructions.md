@@ -60,9 +60,9 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Replacing an `upsert`
 
-1. Send the change with `findOneAndUpdate` of the query builder (`db.query`).
-2. Only if it returned no document, call `create` of the ORM. Give it the values of the `where` too, because only an `upsert` adds them by itself.
+1. Send the change with `updateFirst`. For two operations on one field, which `updateFirst` refuses too, use `findOneAndUpdate` of the query builder (`db.query`) instead.
+2. Only if it returned no document, call `create`. Give it the values of the `where` too, because only an `upsert` adds them by itself.
 
-The entry `mongo-one-operation-per-field` has an example, and says how the query builder differs from the ORM: among other things, it takes names and values as they are stored, and fills no generated fields.
+For the query builder, the entry `mongo-one-operation-per-field` has an example and says how it differs from the ORM: among other things, it takes names and values as they are stored, fills no generated fields and knows no variants.
 
 These are separate writes, not one atomic command. When two callers do this at once, both can call `create`. Without a unique index, both insert. With one, the second fails with code 11000: run both steps again. If the update finds no document again, the conflict is with a document that your `where` does not match, and the caller has to handle it.

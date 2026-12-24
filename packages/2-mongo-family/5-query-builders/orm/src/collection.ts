@@ -280,7 +280,7 @@ export interface MongoCollection<
   deleteAndCount(): Promise<number>;
   /**
    * Finds one document by the `.where()` and updates it, or inserts one, in a single atomic command.
-   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
+   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out, unless the contract generates it or it is a document id that must be given: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
    * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`.
    * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.

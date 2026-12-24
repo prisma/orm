@@ -332,6 +332,24 @@ describe('the document id of a MongoDB create', {
       }
     });
 
+    it.each([
+      ['another field', MongoFieldFilter.eq('label', 'a')],
+      ['two ids', MongoFieldFilter.in('id', [y2k, y3k])],
+      ['a range of ids', MongoFieldFilter.lte('id', y2k)],
+    ])('stays the stored one when an upsert by %s matches', async (_form, filter) => {
+      const document = { _id: y2k, label: 'a', updated_at: y2k };
+      await client.db(dbName).collection<{ _id: Date }>('dated').insertOne(document);
+
+      const updated = await orm()
+        .dated.where(filter)
+        .upsert({ create: { label: 'new' }, update: { label: 'b' } });
+
+      expect(updated).toEqual({ id: y2k, label: 'b', updatedAt: expect.any(Date) });
+      expect(await stored('dated')).toEqual([
+        { _id: y2k, label: 'b', updated_at: updated.updatedAt },
+      ]);
+    });
+
     it('is the only field an upsert stores when create and update are empty', async () => {
       const upsert = () => orm().moments.where({ id: y2k }).upsert({ create: {}, update: {} });
 

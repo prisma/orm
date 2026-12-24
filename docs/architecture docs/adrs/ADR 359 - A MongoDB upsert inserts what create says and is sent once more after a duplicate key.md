@@ -25,7 +25,7 @@ The first call stores `visits: 0`. The second makes it `1`. Four simultaneous fi
 | No document matches | The `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
 | A document matches | The document with `update` and the generated update values applied. Nothing from `create` |
 
-When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert.
+When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert. When the filter fixes `_id`, no generated id is sent, and the document gets the filter's.
 
 On a match, each operation in `update` gives what `updateFirst` gives, and fails where `updateFirst` fails, such as `inc` or `push` on a stored `null`. Reading that `null` as 0 or as an empty list could not be taken back once applications rely on it, while a failure can be loosened later, for both methods together.
 

@@ -28,7 +28,7 @@ With the same operator twice, the old code did only the last operation, with no 
 
 - **Numbers.** Return one operation with the combined value: `[u.count.inc(1), u.count.inc(2)]` becomes `[u.count.inc(3)]`.
 - **`set` twice.** Keep the last one, which is what was stored.
-- **Two different changes, such as `push` and `pull`.** Send two updates, one after the other, but not after an `upsert`: see below. They are separate writes, so another client can read or change the document between them. If you know the whole new list, one `set` does it in one write, but it overwrites what another client added since you read the list.
+- **Two different changes, such as `push` and `pull`.** Send two updates, one after the other, but not after an `upsert`, because the second one would also change a document that the `upsert` has just inserted: see below. They are separate writes, so another client can read or change the document between them. If you know the whole new list, one `set` does it in one write, but it overwrites what another client added since you read the list.
 - **Several items added to a list.** Use the query builder, whose `push` and `addToSet` take `{ $each: [...] }` and add them in one write, as below. Keep `addToSet` where the old code used it.
 
 ```ts
