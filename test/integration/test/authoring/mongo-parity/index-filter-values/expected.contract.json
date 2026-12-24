@@ -159,13 +159,7 @@
                       "bsonType": "long"
                     }
                   },
-                  "required": [
-                    "_id",
-                    "createdAt",
-                    "createdBy",
-                    "status",
-                    "total"
-                  ]
+                  "required": ["_id", "createdAt", "createdBy", "status", "total"]
                 },
                 "kind": "mongo-validator",
                 "validationAction": "error",
