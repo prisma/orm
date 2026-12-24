@@ -60,7 +60,6 @@ import type {
   SourceFile,
 } from '@internal/psl-parser/syntax';
 import {
-  ArrayLiteralAst,
   dottedPathsIn,
   FunctionCallAst,
   IdentifierAst,
@@ -76,6 +75,7 @@ import { prisma6Diagnostic } from './diagnostics';
 import {
   type IndexAttribute,
   type IndexDirection,
+  listElements,
   parseFieldUnique,
   parseIndexAttribute,
   prisma6IndexName,
@@ -800,8 +800,8 @@ function nativeTypeRefusal(
   const declared = PRISMA6_NATIVE_TYPE_BSON[nativeType];
   const plain = PRISMA6_SCALAR_BSON[typeName];
   const rewrite = isId
-    ? `Before Prisma 8 reads them, replace each document: MongoDB never changes an "_id", so insert a copy with the ${plain} as its "_id", delete the old document, and update every field that refers to it.`
-    : `Rewrite them as ${plain}s before Prisma 8 reads them.`;
+    ? `Before Prisma 8 reads them, replace each document, because MongoDB never changes an "_id": in one transaction, delete the document, insert a copy with the ${plain} as its "_id", and update every field that refers to it.`
+    : `Deploy this to every instance of the app, then rewrite the stored values as ${plain}s, and only then let Prisma 8 read them.`;
   return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no type that reads a BSON ${declared} as a ${typeName}. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, which the Prisma 6 client still reads. ${rewrite}`;
 }
 
@@ -953,6 +953,7 @@ function readCompositeFields(
             field,
             false,
             sourceId,
+            ctx,
           ),
         );
         rejected = true;
@@ -1004,8 +1005,14 @@ function defaultRemovalConsequence(owner: FieldOwner, field: FieldSymbol): strin
 }
 
 /** Whether Prisma 6 refuses a default on MongoDB for its function or `null`, checked with Prisma 6.19.3. */
-function isDefaultRefusedByPrisma6(attribute: ResolvedAttribute, field: FieldSymbol): boolean {
-  if (field.typeConstructor !== undefined) return true;
+function isDefaultRefusedByPrisma6(
+  attribute: ResolvedAttribute,
+  field: FieldSymbol,
+  ctx: TypeContext,
+): boolean {
+  if (field.typeConstructor !== undefined || ctx.compositeTypeNames.has(field.typeName)) {
+    return true;
+  }
   const expression = defaultExpression(attribute);
   if (expression !== undefined && IdentifierAst.cast(expression.syntax)?.name() === 'null') {
     return true;
@@ -1025,13 +1032,28 @@ function isDefaultRefusedByPrisma6(attribute: ResolvedAttribute, field: FieldSym
   }
 }
 
+/** The stored value of the enum member a `@default` names, when `@map` makes it differ from the member's name. */
+function mappedEnumDefault(
+  attribute: ResolvedAttribute,
+  field: FieldSymbol,
+  ctx: TypeContext,
+): string | undefined {
+  const expression = defaultExpression(attribute);
+  const name = expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
+  const member = ctx.enums
+    .get(field.typeName)
+    ?.enumMembers.find((candidate) => candidate.name === name);
+  return member === undefined || member.value === member.name ? undefined : String(member.value);
+}
+
 function defaultProblem(
   attribute: ResolvedAttribute,
   owner: FieldOwner,
   field: FieldSymbol,
   isId: boolean,
+  ctx: TypeContext,
 ): string {
-  if (isDefaultRefusedByPrisma6(attribute, field)) {
+  if (isDefaultRefusedByPrisma6(attribute, field, ctx)) {
     return ', and Prisma 6 refuses it on this field on MongoDB too. Remove it.';
   }
   const isGenerated = defaultFunction(attribute) !== undefined;
@@ -1046,6 +1068,10 @@ function defaultProblem(
     return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
   }
   const holder = owner.kind === 'model' ? 'document' : `stored "${owner.name}" value`;
+  const mapped = mappedEnumDefault(attribute, field, ctx);
+  if (mapped !== undefined) {
+    return `. ${reason}. The Prisma 6 client fills this default today on create, so without it ${consequence}. It fails to read a ${holder} that lacks "${field.name}", with the default or without it. First write the stored value of the member, "${mapped}", into every ${holder} that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default.`;
+  }
   return `. ${reason}. The Prisma 6 client fills this default today, on create and also when it reads a ${holder} that lacks "${field.name}". Without the default, that read fails, and ${consequence}. So first write the value into every ${holder} that lacks it, then set it in the application code that creates documents, and only then remove the default.`;
 }
 
@@ -1056,10 +1082,11 @@ function defaultUnsupported(
   field: FieldSymbol,
   isId: boolean,
   sourceId: string,
+  ctx: TypeContext,
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED',
-    `${label}: ${attributeText(attribute)} is not supported${defaultProblem(attribute, owner, field, isId)}`,
+    `${label}: ${attributeText(attribute)} is not supported${defaultProblem(attribute, owner, field, isId, ctx)}`,
     sourceId,
     attribute.span,
   );
@@ -1297,7 +1324,15 @@ function readModelField(
   const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
   if (generatedDefault !== undefined && (!defaultIsNow || !isDateTime)) {
     diagnostics.push(
-      defaultUnsupported(label, generatedDefault, owner, field, idSpan !== undefined, sourceId),
+      defaultUnsupported(
+        label,
+        generatedDefault,
+        owner,
+        field,
+        idSpan !== undefined,
+        sourceId,
+        ctx,
+      ),
     );
     return;
   }
@@ -1399,10 +1434,9 @@ function identifierList(
   attributeArg: ResolvedAttribute['args'][number],
 ): readonly string[] | undefined {
   const expression = attributeArg.expression;
-  const array = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
-  if (array === undefined) return undefined;
+  if (expression === undefined) return undefined;
   const names: string[] = [];
-  for (const element of array.elements()) {
+  for (const element of listElements(expression)) {
     const name = IdentifierAst.cast(element.syntax)?.name();
     if (name === undefined) return undefined;
     names.push(name);

@@ -466,7 +466,7 @@ export type VariantCreateInput<
   | VariantNullableFields<TContract, ModelName, VariantValue>
   | DiscriminatorField<TContract, ModelName>
 > &
-  DocumentIdInput<TContract, ModelName> &
+  Omit<DocumentIdInput<TContract, ModelName>, DiscriminatorField<TContract, ModelName>> &
   Partial<
     Pick<
       VariantModelRow<TContract, ModelName, VariantValue>,

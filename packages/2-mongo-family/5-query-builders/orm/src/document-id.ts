@@ -1,22 +1,24 @@
 import { DOCUMENT_ID } from '@internal/mongo-contract';
 import type { MongoFilterExpr } from '@internal/mongo-query-ast/execution';
+import type { MongoValue } from '@internal/mongo-value';
 
 /**
- * Whether `filter`, which names stored names, gives the `_id` of the document an upsert inserts, so that no generated id may be sent: MongoDB copies the one `_id` every match must have, and refuses an upsert that sets another. It reads `$in` with one value and `$or` with one branch as the equality they are. False does not mean that the filter leaves `_id` out.
+ * The `_id` that `filter`, which names stored names, gives the document an upsert inserts, so that no generated id may be sent: MongoDB copies the one `_id` every match must have, and refuses an upsert that sets another. It reads `$in` with one value and `$or` with one branch as the equality they are. Undefined does not mean that the filter leaves `_id` out.
  */
-export function fixesDocumentId(filter: MongoFilterExpr): boolean {
+export function documentIdFixedBy(filter: MongoFilterExpr): MongoValue | undefined {
   switch (filter.kind) {
     case 'field':
-      return filter.field === DOCUMENT_ID && isOneValue(filter.op, filter.value);
+      return filter.field === DOCUMENT_ID ? onlyValue(filter.op, filter.value) : undefined;
     case 'and':
-      return filter.exprs.some(fixesDocumentId);
+      return filter.exprs.map(documentIdFixedBy).find((id) => id !== undefined);
     case 'or':
-      return filter.exprs.length === 1 && filter.exprs.every(fixesDocumentId);
+      return filter.exprs.length === 1 ? filter.exprs.map(documentIdFixedBy)[0] : undefined;
     default:
-      return false;
+      return undefined;
   }
 }
 
-function isOneValue(op: string, value: unknown): boolean {
-  return op === '$eq' || (op === '$in' && Array.isArray(value) && value.length === 1);
+function onlyValue(op: string, value: MongoValue): MongoValue | undefined {
+  if (op === '$eq') return value;
+  return op === '$in' && Array.isArray(value) && value.length === 1 ? value[0] : undefined;
 }

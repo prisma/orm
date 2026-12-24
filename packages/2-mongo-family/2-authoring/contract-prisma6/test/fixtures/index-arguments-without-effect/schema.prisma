@@ -13,5 +13,6 @@ model Post {
   @@index([body(ops: raw("x"), sort: Desc)])
   @@index([tags(ops: JsonbOps)])
   @@index([title(type: BTree), body])
+  @@index(body(sort: Asc), map: "without_brackets")
   @@unique([body(type: Hash), tags(sort: Desc)])
 }

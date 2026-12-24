@@ -77,7 +77,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
-import { fixesDocumentId } from './document-id';
+import { documentIdFixedBy } from './document-id';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -132,7 +132,7 @@ import {
   undefinedInside,
   undefinedItem,
 } from './undefined-values';
-import { upsertPipeline } from './upsert-pipeline';
+import { fieldNamesIn, upsertPipeline } from './upsert-pipeline';
 import { whereEquality } from './where-equality';
 
 type UpdateFieldAccessor<
@@ -918,10 +918,11 @@ export class MongoCollectionImpl<
       this.#toDocument(this.#withCreateDefaults(explicitCreate, defaultValueCache)),
     );
     const { [DOCUMENT_ID]: _generatedId, ...createdWithoutId } = created;
-    const allCreateFields =
-      fixesDocumentId(filter) && !explicitCreateFields.has(DOCUMENT_ID)
-        ? createdWithoutId
-        : created;
+    const idFromFilter = explicitCreateFields.has(DOCUMENT_ID)
+      ? undefined
+      : documentIdFixedBy(filter);
+    if (idFromFilter === null) this.#refuseNullDocumentId();
+    const allCreateFields = idFromFilter === undefined ? created : createdWithoutId;
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
@@ -968,6 +969,9 @@ export class MongoCollectionImpl<
     );
     if (generatedSetByCreate.length === 0) {
       return this.#upsertCommand(filter, withUpdateDefaults, allCreateFields);
+    }
+    if (created !== allCreateFields && Object.hasOwn(created, DOCUMENT_ID)) {
+      this.#refuseAmbiguousInsert(filter, generatedSetByCreate);
     }
 
     const results = await this.#drainPlan(
@@ -1211,6 +1215,42 @@ export class MongoCollectionImpl<
       this.#modelName
     ];
     return model === undefined ? undefined : ownDocumentIdFieldOf(model);
+  }
+
+  /** The pipeline takes a matched document that holds only fields the filter names for the one it inserts, and would write the `create` values over it. */
+  #refuseAmbiguousInsert(filter: MongoFilterExpr, setByCreate: readonly string[]): void {
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
+    const fixedByVariant =
+      this.#variantValue === undefined ? undefined : model?.discriminator?.field;
+    const allowed = new Set([
+      DOCUMENT_ID,
+      ...(fixedByVariant === undefined ? [] : [this.#storedPath(fixedByVariant)]),
+    ]);
+    const others = [...new Set(fieldNamesIn(filter))].filter((field) => !allowed.has(field));
+    if (others.length === 0) return;
+    const names = (fields: readonly string[]) => fields.map((field) => `"${field}"`).join(', ');
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `upsert() on model "${this.#modelName}" cannot filter on ${names(others)} besides its generated document id when create sets ${names(setByCreate)}, which has an update default`,
+      {
+        why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
+        fix: `Filter on the document id alone, or leave ${names(setByCreate)} out of create.`,
+        meta: {
+          method: 'upsert',
+          reason: 'ambiguous-insert',
+          model: this.#modelName,
+          filterFields: others,
+          createFields: setByCreate,
+        },
+      },
+    );
+  }
+
+  #refuseNullDocumentId(): void {
+    const id = this.#documentIdField();
+    if (id !== undefined) this.#nullParam(id.field, id.name, 'write');
   }
 
   /** Refuses a document to insert without an `_id` when MongoDB would fill it with a value the contract does not describe. */
