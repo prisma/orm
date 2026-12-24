@@ -1,0 +1,344 @@
+[
+  {
+    "id": "validator.tasks.update",
+    "label": "Update validator on tasks (added: note)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "collection tasks exists",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "tasks"
+        },
+        "expect": "exists",
+        "object": "collection \"tasks\""
+      },
+      {
+        "description": "every document in tasks fits the new validator",
+        "source": {
+          "collection": "tasks",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "tasks",
+            "pipeline": [
+              {
+                "$match": {
+                  "$nor": [
+                    {
+                      "$jsonSchema": {
+                        "bsonType": "object",
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "_id": {
+                                "bsonType": "objectId"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "bug"
+                                ]
+                              },
+                              "note": {
+                                "bsonType": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "notes": {
+                                "bsonType": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "bsonType": "object",
+                                  "properties": {
+                                    "text": {
+                                      "bsonType": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "text"
+                                  ]
+                                }
+                              },
+                              "severity": {
+                                "bsonType": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "severity"
+                            ]
+                          }
+                        ],
+                        "properties": {
+                          "_id": {
+                            "bsonType": "objectId"
+                          },
+                          "kind": {
+                            "bsonType": "string"
+                          },
+                          "note": {
+                            "bsonType": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "notes": {
+                            "bsonType": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "bsonType": "object",
+                              "properties": {
+                                "text": {
+                                  "bsonType": "string"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "_id",
+                          "kind"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [
+      {
+        "description": "modify tasks",
+        "command": {
+          "kind": "collMod",
+          "collection": "tasks",
+          "validator": {
+            "$jsonSchema": {
+              "bsonType": "object",
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "kind": {
+                      "enum": [
+                        "bug"
+                      ]
+                    },
+                    "note": {
+                      "bsonType": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "notes": {
+                      "bsonType": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "text": {
+                            "bsonType": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    },
+                    "severity": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "severity"
+                  ]
+                }
+              ],
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "kind": {
+                  "bsonType": "string"
+                },
+                "note": {
+                  "bsonType": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "notes": {
+                  "bsonType": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "bsonType": "object",
+                    "properties": {
+                      "text": {
+                        "bsonType": "string"
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "_id",
+                "kind"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "validator applied on tasks",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "tasks"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator.$jsonSchema",
+              "op": "$eq",
+              "value": {
+                "bsonType": "object",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "_id": {
+                        "bsonType": "objectId"
+                      },
+                      "kind": {
+                        "enum": [
+                          "bug"
+                        ]
+                      },
+                      "note": {
+                        "bsonType": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "notes": {
+                        "bsonType": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "text": {
+                              "bsonType": "string"
+                            }
+                          },
+                          "required": [
+                            "text"
+                          ]
+                        }
+                      },
+                      "severity": {
+                        "bsonType": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "severity"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "_id": {
+                    "bsonType": "objectId"
+                  },
+                  "kind": {
+                    "bsonType": "string"
+                  },
+                  "note": {
+                    "bsonType": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "notes": {
+                    "bsonType": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "text": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "_id",
+                  "kind"
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]

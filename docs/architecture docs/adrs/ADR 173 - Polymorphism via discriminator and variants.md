@@ -175,6 +175,8 @@ A model can be simultaneously:
 
 These are independent properties. This composability is why we rejected labeled strategies — they create a false choice between roles that are actually orthogonal.
 
+> **Note:** the contract can express all three, but MongoDB narrows this. Its contract builder refuses a variant with an owner, because a variant is stored in its base's collection and a model is stored in one place only. It also refuses a relation that embeds a base or a variant, and a variant that embeds a model, because the MongoDB ORM does not read and write them. See [Embedded documents](../subsystems/10.%20MongoDB%20Family.md#embedded-documents).
+
 ### Value objects use the same mechanism
 
 > **Note:** value objects are now storage entities, at `storage.namespaces.<ns>.entries.valueObject`, not a domain `valueObjects` section ([ADR 309](ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)). On SQL, a base model's discriminator column also refers to a value set of its variants' values.
