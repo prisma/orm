@@ -232,7 +232,7 @@ After you change `ops`, run `prisma contract emit`. An existing database then ne
 - **Without migrations of Prisma 8,** run `prisma db sign`, and `prisma db sign --db <url> --no-advance-ref` for each other database.
 - **With migrations of Prisma 8, after removing `ops`,** run `prisma migration plan --name <name>`, which writes a migration without operations, and `prisma db migrate`. The database keeps the class it has.
 - **With migrations of Prisma 8, after adding a whole `@@index` line,** run `prisma migration plan --name <name>` and `prisma db migrate`. A database that already has the index keeps it.
-- **With migrations of Prisma 8, after adding only `ops`,** `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. First ask the database about the class. Leave it out if its own `opcdefault` is true for the index's type. On a `citext` column, `text_ops` is not the default although the query says so: keep it, and treat the type as one with a default class.
+- **With migrations of Prisma 8, after adding only `ops`,** `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. First ask the database about the class, with its name in place of `jsonb_path_ops`. Leave it out if its own `opcdefault` is true for the index's type. On a `citext` column, `text_ops` is not the default although the query says so: keep it, and treat the type as one with a default class.
 
   ```sql
   SELECT am.amname, o.opcintype::regtype, o.opcname, o.opcdefault

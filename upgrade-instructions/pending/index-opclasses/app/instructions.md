@@ -13,7 +13,7 @@ changes:
 
 This applies only if you removed `ops:` from an index, or a whole `@@index` line, because an 8.0 release refused it. The schema then describes no index, or one with the default operator class, and no command reports the difference.
 
-1. **Ask the database about each class you removed.** Do not judge by the index itself, because Prisma 7 may have created it again without the class:
+1. **Ask the database about each class you removed.** Do not judge by the index itself, because Prisma 7 may have created it again without the class. Put the class's name in PostgreSQL, such as `gin_trgm_ops`, in place of `jsonb_path_ops`:
 
    ```sql
    SELECT am.amname, o.opcintype::regtype, o.opcname, o.opcdefault
@@ -35,7 +35,7 @@ This applies only if you removed `ops:` from an index, or a whole `@@index` line
 
 With migrations of Prisma 8, do not run `prisma db sign`: it would move the `db` ref to a contract that no migration reaches. Continue with the case that fits. Each ends with `prisma db migrate` on every database, and none rebuilds an index that already has the class.
 
-**One migration covers all your indexes.** If they fall into more than one case, `migration plan` fails, so write a single `prisma migration new --name operator-classes`. First correct `createIndex` in the old migration for each class whose type has no default. Then put into the new migration one `rawSql` step for each index whose type has a default class, and one `this.createIndex(...)` with `opclasses` for each line you put back.
+**One migration covers all your indexes.** If they fall into more than one case, `migration plan` fails, so write a single `prisma migration new --name operator-classes`. For each index where you put back only `ops:`, correct `createIndex` in the old migration if the type has no default class, or put one `rawSql` step into the new migration if it has one. For each line you put back, whatever its class, put one `this.createIndex(...)` with `opclasses` into the new migration.
 
 ### You put back a whole `@@index` line
 
