@@ -137,7 +137,7 @@ function rewriteOptions<Options extends { readonly filter?: Document }>(
   options: Options,
   ...encoded: readonly ('value' | 'to')[]
 ): Options {
-  const read = Object.fromEntries(
+  const read: Record<string, unknown> = Object.fromEntries(
     REWRITE_OPTIONS.filter((name) => name in options).map((name) => [
       name,
       Reflect.get(options, name),

@@ -15,7 +15,6 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
