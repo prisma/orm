@@ -7,6 +7,10 @@
       "namespace": "unbound",
       "model": "Country"
     },
+    "Region": {
+      "namespace": "unbound",
+      "model": "Region"
+    },
     "Post": {
       "namespace": "unbound",
       "model": "Post"
@@ -33,6 +37,26 @@
             "relations": {},
             "storage": {
               "collection": "Country",
+              "fields": {
+                "code": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Region": {
+            "fields": {
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Region",
               "fields": {
                 "code": {
                   "field": "_id"
@@ -99,7 +123,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "031e8a562d7e86185188895f9685b163569e91434671fc02d8cedc5da0f1d809",
+    "storageHash": "e6db1a0c88f4998fc271f78388ccebb5e714c9513ca43cd12f6ca39d2670a8d3",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -107,6 +131,9 @@
         "entries": {
           "collection": {
             "Country": {
+              "kind": "mongo-collection"
+            },
+            "Region": {
               "kind": "mongo-collection"
             },
             "Post": {
