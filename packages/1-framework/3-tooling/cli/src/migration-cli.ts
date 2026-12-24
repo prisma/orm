@@ -62,6 +62,7 @@ import {
 import type { Migration } from '@internal/migration-tools/migration';
 import {
   buildMigrationArtifacts,
+  deleteOpsSource,
   writeOpsSource,
 } from '@internal/migration-tools/migration-writing';
 import { blindCast } from '@internal/utils/casts';
@@ -519,7 +520,8 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
  * `ops.json` and `migration.json` are written next to `migration.ts`, then
  * `ops.source.json` with `migrationTs`, and a confirmation line is printed.
  * `migrationTs` is undefined when the file that runs has another name, such as
- * a compiled `migration.js`: its text cannot be compared with `migration.ts`.
+ * a compiled `migration.js`: its text cannot be compared with `migration.ts`,
+ * so an `ops.source.json` from an earlier run is deleted.
  *
  * File I/O lives in the CLI rather than `@internal/migration-tools`
  * so the migration-tools package stays focused on the pure
@@ -549,6 +551,7 @@ async function serializeMigrationToDisk(
   writeFileSync(metadataPath, metadataJson);
 
   if (migrationTs === undefined) {
+    await deleteOpsSource(migrationDir);
     stdout.write(`Wrote ops.json + migration.json to ${migrationDir}\n`);
     return;
   }

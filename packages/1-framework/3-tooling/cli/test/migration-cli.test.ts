@@ -8,7 +8,7 @@
  * `{ argv, stdout, stderr }` so tests can capture in-process.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -221,9 +221,10 @@ describe('MigrationCLI.run', () => {
     });
   });
 
-  it('writes no ops.source.json when the file that runs is not migration.ts', async () => {
+  it('leaves no ops.source.json when the file that runs is not migration.ts', async () => {
     const compiled = join(workDir, 'migration.js');
     writeFileSync(compiled, '');
+    writeFileSync(join(workDir, 'ops.source.json'), '{}');
     loadConfigMock.mockResolvedValue(ok(okConfig));
     createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
     const stdout = new BufferStream();
@@ -236,7 +237,7 @@ describe('MigrationCLI.run', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout.text).toBe(`Wrote ops.json + migration.json to ${workDir}\n`);
-    expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
+    expect(existsSync(join(workDir, 'ops.source.json'))).toBe(false);
   });
 
   it('prints artifacts to stdout in --dry-run mode without writing files', async () => {

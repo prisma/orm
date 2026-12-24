@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import type { OpsSource } from './formats/ops-source/v1';
 import { parseOpsSourceDocument, printOpsSourceDocument } from './formats/ops-source/versions';
@@ -11,6 +11,11 @@ const OPS_SOURCE_FILE = 'ops.source.json';
 export async function writeOpsSource(packageDir: string, source: OpsSource): Promise<void> {
   const document = JSON.stringify(printOpsSourceDocument(source), null, 2);
   await writeFile(join(packageDir, OPS_SOURCE_FILE), `${document}\n`);
+}
+
+/** Deletes `ops.source.json`, so that `ops.json` is not compared with `migration.ts`. */
+export async function deleteOpsSource(packageDir: string): Promise<void> {
+  await rm(join(packageDir, OPS_SOURCE_FILE), { force: true });
 }
 
 /**
