@@ -16,6 +16,9 @@ describe('joinTypeMismatchOf', () => {
     ['text and Json, which can hold text', 'mongo/string@1', 'mongo/json@1'],
     ['an ObjectId and Bson, which can hold any value', 'mongo/objectId@1', 'mongo/bson@1'],
     ['a codec stored as an array of unknown elements', 'mongo/vector@1', 'mongo/objectId@1'],
+    ['a codec that can store an array or text', 'test/text-or-list@1', 'mongo/objectId@1'],
+    ['Json, which can hold an array', 'mongo/json@1', 'mongo/objectId@1'],
+    ['a symbol and text', 'test/symbol@1', 'mongo/string@1'],
     ['a codec no pack provides', 'unknown/codec@1', 'mongo/objectId@1'],
   ])('finds none for %s, in either direction', (_case, local, target) => {
     expect(mismatch(local, target)).toBeUndefined();
@@ -25,13 +28,6 @@ describe('joinTypeMismatchOf', () => {
   it.each([
     ['text and an ObjectId', 'mongo/string@1', 'mongo/objectId@1', ['string'], ['objectId']],
     ['text and a number', 'mongo/string@1', 'mongo/int32@1', ['string'], ['int']],
-    [
-      'Json and an ObjectId, which no JSON value is',
-      'mongo/json@1',
-      'mongo/objectId@1',
-      ['object', 'array', 'string', 'double', 'int', 'long', 'bool'],
-      ['objectId'],
-    ],
     [
       'two codecs that share only null',
       'test/number-or-null@1',

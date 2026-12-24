@@ -166,6 +166,12 @@ describe('Mongo PSL relations over a list of ids', () => {
       'Relation field "Post.tag" loads one document, but it joins on "Post.tagIDs", which is a list, so several documents can match. Make it a list: "tag Tag[]".',
     ],
     [
+      'a single relation field that refers to the list of the other model',
+      [TAG_IDS],
+      ['post Post? @relation(fields: [id], references: [tagIDs])'],
+      'Relation field "Tag.post" loads one document, but it joins on "Post.tagIDs", which is a list, so several documents can match. Make it a list without fields and references, "post Post[]", and state the relation on "Post": a list relation field there with @relation(fields: [tagIDs], references: [...]).',
+    ],
+    [
       'a list on both sides',
       [TAG_IDS, 'tags Tag[] @relation(fields: [tagIDs], references: [postIDs])'],
       ['postIDs ObjectId[]', 'posts Post[]'],
@@ -200,8 +206,44 @@ describe('Mongo PSL relations over a list of ids', () => {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message,
-        at: post.find((line) => line.includes('@relation')),
+        at: [...post, ...tag].find((line) => line.includes('@relation')),
       },
     ]);
+  });
+
+  const variantSchema = (postFields: string) => `model Doc {
+  id     ObjectId   @id @map("_id")
+  kind   String
+  tagIDs ObjectId[]
+  @@discriminator(kind)
+}
+
+model Post {
+  ${postFields}
+  tags Tag[] @relation(fields: [tagIDs], references: [id])
+  @@base(Doc, "post")
+}
+
+model Tag {
+  id ObjectId @id @map("_id")
+}
+`;
+
+  it('refuses a list the model only inherits, and says to repeat it', () => {
+    expect(refusalsOf(variantSchema('title String'))).toEqual([
+      expect.objectContaining({ code: 'PSL_UNRESOLVED_REFERENCE', at: 'tagIDs' }),
+      {
+        code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+        message:
+          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.',
+        at: 'tags Tag[] @relation(fields: [tagIDs], references: [id])',
+      },
+    ]);
+  });
+
+  it('accepts a list the variant repeats from its base', () => {
+    expect(relationsOf(variantSchema('tagIDs ObjectId[]'))['Post']).toEqual({
+      tags: toMany('Tag', 'tagIDs', 'id'),
+    });
   });
 });

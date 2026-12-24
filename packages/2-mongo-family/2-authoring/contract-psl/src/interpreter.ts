@@ -1047,7 +1047,9 @@ function listRelationProblem(
   if (relation.fields === undefined || relation.references === undefined) {
     return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
   }
-  return relation.fields.some((name) => model.fields[name]?.list)
+  const isListOrUnresolved = (name: string) =>
+    !Object.hasOwn(model.fields, name) || model.fields[name]?.list;
+  return relation.fields.some(isListOrUnresolved)
     ? undefined
     : `${label} names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.`;
 }

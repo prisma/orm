@@ -71,11 +71,21 @@ export interface JoinedFieldName {
 /** Why a relation's join cannot load the documents the relation promises. */
 export type RelationJoinProblem = NonExhaustive<
   /** A relation to one document, joined on a list, which can match several. */
-  | { readonly kind: 'toOneOverList'; readonly list: JoinedFieldName }
+  | {
+      readonly kind: 'toOneOverList';
+      readonly list: JoinedFieldName;
+      readonly listSide: 'local' | 'target';
+    }
   | {
       readonly kind: 'twoLists';
       readonly local: JoinedFieldName;
       readonly target: JoinedFieldName;
+    }
+  /** A joined field the model inherits. A relation joins on fields its two models declare themselves. */
+  | {
+      readonly kind: 'inheritedField';
+      readonly field: JoinedFieldName;
+      readonly baseModel: string;
     }
   | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName }
   | ({

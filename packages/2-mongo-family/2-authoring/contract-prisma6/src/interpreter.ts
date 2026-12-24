@@ -1817,14 +1817,15 @@ function leaveOutRelationsThatNeverMatch(
             ];
       });
       if (keys.every(({ mismatch }) => mismatch === undefined)) continue;
-      const back = [...target.relations].find(
+      const backs = [...target.relations].filter(
         ([, candidate]) =>
           candidate.cardinality !== 'N:1' &&
           candidate.to.model === modelName &&
           isDeepStrictEqual(candidate.on, { localFields: targetFields, targetFields: localFields }),
       );
       build.relations.delete(fieldName);
-      if (back !== undefined) target.relations.delete(back[0]);
+      for (const [backField] of backs) target.relations.delete(backField);
+      const [back] = backs;
       leftOut.push({
         model: modelName,
         field: fieldName,

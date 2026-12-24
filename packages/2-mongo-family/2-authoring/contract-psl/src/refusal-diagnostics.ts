@@ -133,7 +133,13 @@ function joinedFieldText({ model, field }: JoinedFieldName): string {
 function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
   switch (problem.kind) {
     case 'toOneOverList':
-      return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. Make it a list: "${relation.name} ${relation.typeName}[]".`;
+      return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. ${
+        problem.listSide === 'local'
+          ? `Make it a list: "${relation.name} ${relation.typeName}[]".`
+          : `Make it a list without fields and references, "${relation.name} ${relation.typeName}[]", and state the relation on "${problem.list.model}": a list relation field there with @relation(fields: [${problem.list.field}], references: [...]).`
+      }`;
+    case 'inheritedField':
+      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". Repeat the field in "${problem.field.model}", exactly as the base declares it.`;
     case 'twoLists':
       return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
     case 'listBesideOtherField':

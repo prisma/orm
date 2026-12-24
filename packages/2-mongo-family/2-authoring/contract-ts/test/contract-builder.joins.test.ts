@@ -175,24 +175,41 @@ describe('defineContract — a relation over a list of ids', () => {
     ).toMatchObject({ meta: { relationName: 'tags', reason: 'types-never-equal' } });
   });
 
-  it('counts a list the model inherits from its base', () => {
+  const inheriting = (
+    postFields: Record<string, AnyFieldBuilder>,
+    relation: AnyRelationBuilder,
+  ) => {
     const Doc = model('Doc', {
       collection: 'docs',
       fields: { id: id(), kind: text(), tagIDs: objectId().many() },
       discriminator: { field: 'kind', variants: { Post: { value: 'post' } } },
     });
-    expect(
-      refusalOf(() =>
-        build({
-          Doc,
-          Post: model('Post', {
-            base: Doc,
-            fields: { postIDs: objectId().many() },
-            relations: { related: rel.hasMany('Post', { from: 'postIDs', to: 'tagIDs' }) },
-          }),
-        }),
+    return () =>
+      build({
+        Doc,
+        Post: model('Post', { base: Doc, fields: postFields, relations: { tags: relation } }),
+        Tag: model('Tag', { collection: 'tags', fields: { id: id(), docId: objectId() } }),
+      });
+  };
+
+  it.each([
+    ['hasMany over an inherited list', rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }), 'tagIDs'],
+    ['hasMany from an inherited id', rel.hasMany('Tag', { from: 'id', to: 'docId' }), 'id'],
+    ['belongsTo from an inherited field', rel.belongsTo('Tag', { from: 'id', to: 'docId' }), 'id'],
+  ])('refuses %s, which the stored contract cannot join on', (_case, relation, fieldName) => {
+    expect(refusalOf(inheriting({ title: text() }, relation))).toEqual(
+      refused(
+        'tags',
+        'joined-field-inherited',
+        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post", exactly as the base declares it.`,
       ),
-    ).toMatchObject({ meta: { relationName: 'related', reason: 'two-lists' } });
+    );
+  });
+
+  it('accepts a list the variant repeats from its base', () => {
+    expect(
+      inheriting({ tagIDs: objectId().many() }, rel.hasMany('Tag', { from: 'tagIDs', to: 'id' })),
+    ).not.toThrow();
   });
 });
 

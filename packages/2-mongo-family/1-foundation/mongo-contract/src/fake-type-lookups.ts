@@ -31,6 +31,8 @@ const bsonTypesByCodecId: Record<string, readonly string[]> = {
   'test/unconstrained@1': [],
   'test/int-or-long@1': ['int', 'long'],
   'test/number-or-null@1': ['null', 'int'],
+  'test/text-or-list@1': ['array', 'string'],
+  'test/symbol@1': ['symbol'],
   'custom/oid@2': ['objectId'],
   'custom/text@2': ['string'],
 };

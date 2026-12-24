@@ -202,6 +202,11 @@ function relationJoinWording(problem: RelationJoinProblem): {
         reason: 'to-one-over-list',
         message: `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. Use rel.hasMany.`,
       };
+    case 'inheritedField':
+      return {
+        reason: 'joined-field-inherited',
+        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". Repeat the field in "${problem.field.model}", exactly as the base declares it.`,
+      };
     case 'twoLists':
       return {
         reason: 'two-lists',

@@ -91,4 +91,26 @@ model Game {
       '    Game.level: db.orm.Level.where({ id: game.levelId }).first()',
     ]);
   });
+
+  it('are left out with every relation back, also in a schema Prisma 6 refuses as ambiguous', async () => {
+    const result = await loadPrisma6SchemaText(`datasource db {
+  provider = "mongodb"
+}
+
+model Level {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  games Game[]
+  more  Game[]
+}
+
+model Game {
+  id      Int    @id @map("_id")
+  levelId String
+  level   Level  @relation(fields: [levelId], references: [id])
+}
+`);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+    const models = result.value.domain.namespaces['unbound']?.models;
+    expect([models?.['Level']?.relations, models?.['Game']?.relations]).toEqual([{}, {}]);
+  });
 });

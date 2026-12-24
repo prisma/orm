@@ -8,18 +8,24 @@ interface JoinedField {
   readonly node: FieldNode;
 }
 
-/** The field a relation joins on, the model's own or its base's; undefined when neither declares it. */
-function joinedFieldOf(
+function modelNamed(models: readonly ModelNode[], name: string | undefined): ModelNode | undefined {
+  return models.find(({ modelName }) => modelName === name);
+}
+
+function fieldNamed(model: ModelNode | undefined, name: string): FieldNode | undefined {
+  return model?.fields.find(({ fieldName }) => fieldName === name);
+}
+
+/** The base that declares `fieldName` when the model does not declare it itself. */
+export function baseDeclaring(
   models: readonly ModelNode[],
   modelName: string,
   fieldName: string,
-): JoinedField | undefined {
-  const model = models.find((candidate) => candidate.modelName === modelName);
-  const base = models.find((candidate) => candidate.modelName === model?.base?.model);
-  const node = [...(model?.fields ?? []), ...(base?.fields ?? [])].find(
-    (field) => field.fieldName === fieldName,
-  );
-  return node && { name: { model: modelName, field: fieldName }, node };
+): string | undefined {
+  const model = modelNamed(models, modelName);
+  if (fieldNamed(model, fieldName) !== undefined) return undefined;
+  const base = modelNamed(models, model?.base?.model);
+  return fieldNamed(base, fieldName) === undefined ? undefined : base?.modelName;
 }
 
 function joinProblemOf(
@@ -29,11 +35,27 @@ function joinProblemOf(
   lookups: TypeLookups,
 ): RelationJoinProblem | undefined {
   const { localFields, targetFields } = relation.on;
-  const locals = localFields.map((name) => joinedFieldOf(models, model.modelName, name));
-  const targets = targetFields.map((name) => joinedFieldOf(models, relation.toModel, name));
-  const list = [...locals, ...targets].find((field) => field?.node.many);
+  const joined = [
+    ...localFields.map((field) => ({ model: model.modelName, field })),
+    ...targetFields.map((field) => ({ model: relation.toModel, field })),
+  ];
+  for (const field of joined) {
+    const baseModel = baseDeclaring(models, field.model, field.field);
+    if (baseModel !== undefined) return { kind: 'inheritedField', field, baseModel };
+  }
+  const fields = joined.map((name): JoinedField | undefined => {
+    const node = fieldNamed(modelNamed(models, name.model), name.field);
+    return node && { name, node };
+  });
+  const locals = fields.slice(0, localFields.length);
+  const targets = fields.slice(localFields.length);
+  const list = fields.find((field) => field?.node.many);
   if (list !== undefined && relation.cardinality !== '1:N') {
-    return { kind: 'toOneOverList', list: list.name };
+    return {
+      kind: 'toOneOverList',
+      list: list.name,
+      listSide: locals.includes(list) ? 'local' : 'target',
+    };
   }
   if (list !== undefined && Math.max(localFields.length, targetFields.length) > 1) {
     return { kind: 'listBesideOtherField', list: list.name };

@@ -21,24 +21,25 @@ export interface JoinTypeMismatch {
 type JoinedField = Pick<ContractField, 'type'>;
 
 /**
- * The BSON types a field's values can have, or undefined when they are not known: for a codec that stores any BSON value, one no pack provides, and one stored only as an array, which does not say what its elements are.
+ * The BSON types a field's values can have, or undefined when they are not known: for a codec that stores any BSON value, one no pack provides, and one that can store an array, since `$lookup` matches each element and the codec does not declare their types.
  */
 function knownBsonTypesOf(field: JoinedField, lookups: TypeLookups): readonly string[] | undefined {
   if (field.type.kind !== 'scalar') {
     return field.type.kind === 'valueObject' ? ['object'] : undefined;
   }
-  const types = bsonTypesOfCodec(field.type.codecId, lookups)?.filter(
-    (bsonType) => !NO_VALUE_BSON_TYPES.has(bsonType),
-  );
-  return types === undefined || types.every((bsonType) => bsonType === 'array') ? undefined : types;
+  const types = bsonTypesOfCodec(field.type.codecId, lookups);
+  if (types === undefined || types.includes('array')) return undefined;
+  const valueTypes = types.filter((bsonType) => !NO_VALUE_BSON_TYPES.has(bsonType));
+  return valueTypes.length === 0 ? undefined : valueTypes;
 }
 
 function comparisonTypeOf(bsonType: string): string {
+  if (bsonType === 'symbol') return 'string';
   return NUMBER_BSON_TYPES.has(bsonType) ? 'number' : bsonType;
 }
 
 /**
- * The BSON types of two joined fields when no value of one can equal a value of the other, or undefined when some can or it is not known. MongoDB compares int, long, double and decimal with each other, and never compares values of other types as equal. Null does not count as a value, since a join on it finds no related document.
+ * The BSON types of two joined fields when no value of one can equal a value of the other, or undefined when some can or it is not known. MongoDB compares int, long, double and decimal with each other, and a symbol with a string. Null does not count: `$lookup` matches it to every document that lacks the other field, which relates no two documents.
  */
 export function joinTypeMismatchOf(
   local: JoinedField,
