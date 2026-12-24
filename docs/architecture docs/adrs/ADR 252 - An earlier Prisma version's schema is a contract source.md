@@ -178,19 +178,29 @@ The earlier version records its applied migrations in `_prisma_migrations`, a ta
 
 ## Amendment (December 24, 2026) — what a reader may leave out with a warning
 
-A Prisma 6 schema for MongoDB can say this:
+A Prisma 7 schema for PostgreSQL can say this:
 
 ```prisma
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model User {
+  id    Int    @id
+  posts Post[]
+}
+
 model Post {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  authorId String @db.ObjectId
-  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  id       Int  @id
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 }
 ```
 
-MongoDB has no foreign keys. When the application deletes a user, the Prisma 6 client itself deletes the user's posts. The database holds nothing that says so, and Prisma 8 does not do it ([ADR 301](<./ADR 301 - Prisma 8 has no relationMode prisma.md>)). A PostgreSQL database that Prisma 7 built with `relationMode = "prisma"` is the same: it has no foreign keys, and the Prisma 7 client carries out the actions.
+With `relationMode = "prisma"`, Prisma 7 creates no foreign keys. When the application deletes a user, the Prisma 7 client itself deletes the user's posts. The database holds nothing that says so, and Prisma 8 does not do it ([ADR 301](<./ADR 301 - Prisma 8 has no relationMode prisma.md>)).
 
-A reader accepts such a schema. The contract has the relation and says nothing about `onDelete` or `onUpdate`, and `contract emit` gives one warning that lists every relation whose action Prisma 8 does not perform: `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED` or `PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED`.
+The reader accepts this schema. The contract has the relation and says nothing about `onDelete` or `onUpdate`, and `contract emit` gives one warning, `PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED`, that lists every relation whose action Prisma 8 does not perform.
 
 A reader may leave something out only when both of these hold:
 
@@ -199,10 +209,10 @@ A reader may leave something out only when both of these hold:
 
 When either fails, the construct is refused, as before. An `onDelete` on a foreign key that PostgreSQL holds fails the first, so the contract must state it.
 
-With `relationMode = "prisma"`, the `map` of a relation needs no warning: it names a constraint that does not exist, and Prisma 8 does nothing differently without it.
+In this mode the `map` of a relation needs no warning: it names a constraint that does not exist, and Prisma 8 does nothing differently without it.
 
-The `?` of `author User?` over a required `authorId` is refused in that mode, not warned about. A contract without it would say that the author is always there, the opposite of what the schema says, while a warning covers only something the contract says nothing about.
+The `?` of `author User?` over a required `authorId` is refused in this mode, not warned about. A contract without it would say that the author is always there, the opposite of what the schema says, while a warning covers only something the contract says nothing about.
 
-**Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. The earlier client would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
+**Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. The Prisma 7 client would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
 
 **Why not put the actions in the contract.** The contract holds what Prisma 8 honours. An action that is recorded and never performed is a promise the client breaks.
