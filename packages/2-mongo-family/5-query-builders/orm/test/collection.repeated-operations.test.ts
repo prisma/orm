@@ -128,14 +128,24 @@ describe('the fix a refused callback names', () => {
     },
   );
 
-  it('keeps the insert of an upsert(), whatever the operators', async () => {
-    const fixes = [
-      await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')]),
-      await fixOf('upsert', (u) => [u.loginCount.inc(1), u.loginCount.mul(2)]),
-    ];
-    const fix =
-      'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
-    expect(fixes).toEqual([fix, fix]);
+  describe('for an upsert()', () => {
+    const updateThenCreate =
+      'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
+
+    it('updates and then creates, to add several items', async () => {
+      expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
+        updateThenCreate,
+      );
+    });
+
+    it.each<{ readonly name: string; readonly update: UpdateCallback }>([
+      { name: 'inc twice', update: (u) => [u.loginCount.inc(1), u.loginCount.inc(2)] },
+      { name: 'inc and mul', update: (u) => [u.loginCount.inc(1), u.loginCount.mul(2)] },
+    ])('names the combined operation first for $name', async ({ update }) => {
+      expect(await fixOf('upsert', update)).toBe(
+        `Return one operation on loginCount with the combined result, such as inc(3) for inc(1) and inc(2). If the operations cannot be combined, replace the upsert. ${updateThenCreate}`,
+      );
+    });
   });
 
   it('combines other operations into one', async () => {
