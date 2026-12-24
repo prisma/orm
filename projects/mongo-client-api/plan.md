@@ -33,6 +33,8 @@ It also finishes two tickets whose defect is gone, as a type probe on 2026-12-24
 
 When Names (#31633) merges, tell the transactions session: its client slice, #31643, waits for #31621 and #31633. If its #31627 merges before #31633, the two conflict in ADR 318, `mongo-runtime.ts` and `api-breaks.json`; commit 795cccdf05 on `wmadden-electric/mongo-transactions-client` holds a reviewed resolution.
 
+**Collection type** also settles `createMongoCollection(ctx, 'Bug')`, which extensions can call: for a variant it gives a collection without the variant's filter, so a bulk write through it reaches the whole base. It has to be refused or narrowed before GA. (Read in the code by the review of slice 2, not run.)
+
 **Collection type** builds a subclass directly to prove at run time that it survives the chain, because registration comes a slice later.
 
 **Value types** also closes TML-3573, with type tests for a contract that is not emitted.
