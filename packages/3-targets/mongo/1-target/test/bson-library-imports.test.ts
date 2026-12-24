@@ -53,6 +53,15 @@ describe('the BSON library', () => {
       'the previews',
       join(src, '../../../../2-mongo-family/9-family/src/core/operation-preview.ts'),
     ],
+    ['the reader and writer of a contract', join(src, 'core/mongo-target-contract-serializer.ts')],
+    [
+      'defineContract',
+      join(src, '../../../../2-mongo-family/2-authoring/contract-ts/src/contract-builder.ts'),
+    ],
+    [
+      'the reader of a Prisma schema',
+      join(src, '../../../../2-mongo-family/2-authoring/contract-psl/src/interpreter.ts'),
+    ],
   ])('is not loaded by %s', (_name, entry) => {
     const file = sourceOf(entry, join(src, 'x.ts')) ?? entry;
     expect(routeToBson(file)).toBeUndefined();

@@ -29,8 +29,10 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
+  schemaIndexFilter,
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
+import { ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
@@ -269,6 +271,45 @@ describe('MongoMigrationPlanner', () => {
       ]);
       const plan = planSuccess(planner, contract, origin);
       expect(plan.operations).toHaveLength(2);
+    });
+
+    describe('a filter with a BSON value', () => {
+      const written = { by: { $gte: { $oid: '64b000000000000000000001' } } };
+      const contract = makeContract({
+        items: {
+          indexes: [
+            {
+              name: 'by_1',
+              keys: [{ field: 'by', direction: 1 }],
+              partialFilterExpression: written,
+            },
+          ],
+        },
+      });
+      const liveWith = (by: unknown) =>
+        irWithCollection('items', [
+          new MongoSchemaIndex({
+            name: 'by_1',
+            keys: [{ field: 'by', direction: 1 }],
+            partialFilterExpression: schemaIndexFilter(
+              { by: { $gte: by } },
+              { objects: 'literal' },
+            ),
+          }),
+        ]);
+
+      it('plans nothing when the database holds the value', () => {
+        const live = liveWith(new ObjectId('64b000000000000000000001'));
+        expect(planSuccess(planner, contract, live).operations).toEqual([]);
+      });
+
+      it('replaces an index that compares with the object 8.0.1 sent for it', () => {
+        const live = liveWith({ $oid: '64b000000000000000000001' });
+        expect(planSuccess(planner, contract, live).operations.map(({ id }) => id)).toEqual([
+          'index.items.drop(by_1)',
+          'index.items.create(by_1)',
+        ]);
+      });
     });
 
     it('handles multiple indexes on same collection', () => {

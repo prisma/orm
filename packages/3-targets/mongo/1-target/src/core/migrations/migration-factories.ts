@@ -50,11 +50,12 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoValue } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { extendedJsonKeyOf, mongoshText } from '@internal/mongo-value/extended-json';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
+import { isPlainObject } from '../value-walk';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
 import {
@@ -1317,15 +1318,21 @@ const INDEX_OPTION_FILTERS: IndexOptionFilters = {
   ]),
 };
 
+/** `anyFilter` asks only that the index has a filter, whatever it is. */
 function indexDefinitionFilter(
   keys: ReadonlyArray<MongoIndexKey>,
   options: CreateIndexOptions | undefined,
+  { anyFilter = false }: { readonly anyFilter?: boolean } = {},
 ): MongoFilterExpr {
   return MongoAndExpr.of([
     isTextIndex(keys)
       ? MongoFieldFilter.eq('key', documentValue(textIndexKeySpec(keys)))
       : keyFilter(keys),
-    ...MONGO_INDEX_OPTION_KEYS.flatMap((option) => INDEX_OPTION_FILTERS[option](options, keys)),
+    ...MONGO_INDEX_OPTION_KEYS.flatMap((option) =>
+      anyFilter && option === 'partialFilterExpression'
+        ? [MongoExistsExpr.exists(option)]
+        : INDEX_OPTION_FILTERS[option](options, keys),
+    ),
   ]);
 }
 
@@ -1385,8 +1392,19 @@ export function createIndex(
   });
 }
 
+/** Whether a filter compares with an ordinary object that looks like Extended JSON, such as `{ $oid: '…' }`. */
+export function holdsExtendedJsonObject(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(holdsExtendedJsonObject);
+  if (typeof value !== 'object' || value === null || !isPlainObject(value)) return false;
+  return (
+    extendedJsonKeyOf(value) !== undefined || Object.values(value).some(holdsExtendedJsonObject)
+  );
+}
+
 /**
  * Drops the index named `options.name`, or the name MongoDB would give the keys when the call gives none. `options` lists every option the index has, as `migration plan` writes them: the precheck requires an index with that name, those keys and exactly those options, so an option left out must be absent from the index. A call without options checks the keys only. The postcheck requires that no index with that name is left.
+ *
+ * Release 8.0.1 created an index whose filter compares with the object `{ $oid: '…' }` where its contract named an ObjectId. To drop that index, write the object in the filter as it is. No operation can hold such an object, so the precheck then requires only that the index has a filter.
  */
 export function dropIndex(
   collectionName: string,
@@ -1394,9 +1412,13 @@ export function dropIndex(
   options?: CreateIndexOptions,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('dropIndex', collectionName);
-  const stored = options && storedAt(documents, options, 'partialFilterExpression');
+  const anyFilter = holdsExtendedJsonObject(options?.partialFilterExpression);
+  const stored = anyFilter
+    ? options
+    : options && storedAt(documents, options, 'partialFilterExpression');
   const name = stored?.name ?? defaultMongoIndexName(keys);
-  const content = stored === undefined ? keyFilter(keys) : indexDefinitionFilter(keys, stored);
+  const content =
+    stored === undefined ? keyFilter(keys) : indexDefinitionFilter(keys, stored, { anyFilter });
 
   return documents.finish({
     id: buildIndexOpId('drop', collectionName, name),

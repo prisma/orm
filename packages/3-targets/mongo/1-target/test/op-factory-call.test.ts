@@ -13,7 +13,9 @@
  *   minimal.
  */
 
+import { Decimal128, Long, ObjectId, UUID } from 'bson';
 import { describe, expect, it } from 'vitest';
+import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 import {
   collMod,
   createCollection,
@@ -55,6 +57,74 @@ describe('Mongo call classes', () => {
           unique: true,
         }),
       );
+    });
+
+    it('CreateIndexCall prints the BSON values of its filter with their imports, and lowers to the same operation', () => {
+      const keys = [{ field: 'at', direction: 1 as const }];
+      const call = new CreateIndexCall('events', keys, {
+        name: 'at_1',
+        partialFilterExpression: {
+          at: { $gte: { $date: '2020-01-01T00:00:00Z' } },
+          by: { $gte: { $oid: '64b000000000000000000001' } },
+          total: { $in: [{ $numberLong: '5' }, { $numberDecimal: '1.50' }, 7] },
+          id: { $binary: { base64: 'ABEiM0RVZneImaq7zN3u/w==', subType: '04' } },
+          low: { $gte: { $numberDouble: '-Infinity' } },
+        },
+      });
+      const source = call.renderTypeScript();
+      for (const text of [
+        'new Date("2020-01-01T00:00:00.000Z")',
+        'new ObjectId("64b000000000000000000001")',
+        '[Long.fromString("5"), new Decimal128("1.50"), 7]',
+        'new UUID("00112233-4455-6677-8899-aabbccddeeff")',
+        '{ $gte: -Infinity }',
+      ]) {
+        expect(source).toContain(text);
+      }
+      expect(
+        call
+          .importRequirements()
+          .filter(({ moduleSpecifier }) => moduleSpecifier === '@prisma/orm-mongo/bson')
+          .map(({ symbol }) => symbol),
+      ).toEqual(['ObjectId', 'Long', 'Decimal128', 'UUID']);
+      expect(call.toOp()).toEqual(
+        createIndex('events', keys, {
+          name: 'at_1',
+          partialFilterExpression: {
+            at: { $gte: new Date('2020-01-01T00:00:00Z') },
+            by: { $gte: new ObjectId('64b000000000000000000001') },
+            total: { $in: [new Long(5), new Decimal128('1.50'), 7] },
+            id: new UUID('00112233-4455-6677-8899-aabbccddeeff'),
+            low: { $gte: Number.NEGATIVE_INFINITY },
+          },
+        }),
+      );
+    });
+
+    it('DropIndexCall of an index whose filter holds an ordinary object prints that object, and asks only that there is a filter', () => {
+      const call = new DropIndexCall('events', [{ field: 'by', direction: 1 }], {
+        name: 'by_1',
+        unique: true,
+        partialFilterExpression: { by: { $gte: { $literal: { $oid: '64b0' } } } },
+      });
+      expect(call.renderTypeScript()).toContain('{ by: { $gte: { $oid: "64b0" } } }');
+      const operation = call.toOp();
+      expect(operation).not.toHaveProperty('valueFormat');
+      const [check] = operation.precheck;
+      const live = {
+        name: 'by_1',
+        key: { by: 1 },
+        unique: true,
+        partialFilterExpression: { by: { $gte: { $oid: '64b0' } } },
+      };
+      const { partialFilterExpression: _, ...withoutFilter } = live;
+      const matches = (index: Record<string, unknown>) =>
+        check !== undefined && new FilterEvaluator().evaluate(check.filter, index);
+      expect([live, withoutFilter, { ...live, unique: false }].map(matches)).toEqual([
+        true,
+        false,
+        false,
+      ]);
     });
 
     it('DropIndexCall freezes, labels as widening, and lowers to dropIndex(...)', () => {
