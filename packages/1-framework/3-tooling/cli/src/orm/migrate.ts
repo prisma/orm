@@ -600,7 +600,7 @@ export function createMigrateCommand(
           {
             refName: plan.targetRefName,
             invocation: cliInvocation(ctx, args.flags.db),
-            deploy: { kind: 'planned' },
+            deploy: 'planned',
           },
         );
         return ok(
@@ -876,12 +876,7 @@ export function createMigrateCommand(
             {
               refName: target.refName,
               invocation,
-              deploy: {
-                kind: 'applied',
-                graph: appGraph,
-                targetHash,
-                emittedHash: appContract.storage.storageHash,
-              },
+              deploy: 'applied',
             },
           ),
         );

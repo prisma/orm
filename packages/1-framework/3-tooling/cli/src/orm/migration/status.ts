@@ -902,7 +902,7 @@ export const migrationStatusCommand = defineOrmCommand({
         ...skippedDataMigrationDiagnostics(skipped, {
           refName: activeRefName,
           invocation,
-          deploy: { kind: 'planned' },
+          deploy: 'planned',
         }),
       );
 

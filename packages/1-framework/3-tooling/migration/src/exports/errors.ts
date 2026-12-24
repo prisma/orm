@@ -2,6 +2,7 @@ export {
   errorContractDeserializationFailed,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
+  errorDataChangeWithoutInvariant,
   errorDescriptorHeadHashMismatch,
   errorInstalledSpaceUnreachable,
   errorInvalidJson,

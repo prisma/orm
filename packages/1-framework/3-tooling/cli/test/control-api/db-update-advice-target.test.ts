@@ -436,7 +436,9 @@ describe('db update --to <ref> when the migrations on disk that lead there lack 
     const advice = adviceOf(result);
     expect(advice).toContain('`{bin} migration plan --from');
     expect(advice).toContain('--to production');
-    expect(advice).toContain('add to it a `dataTransform` with `invariantId` "seeded"');
+    expect(advice).toContain(
+      'add to it an operation whose class is `data`, usually a `dataTransform`, with `invariantId` "seeded" (if its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: "seeded" }`)',
+    );
     expect(advice).toContain(APPLY);
   });
 });
@@ -455,7 +457,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
 
   it('names migration new from the ref contract when that contract is the emitted one', async () => {
     expect(await refused(DESTINATION_HASH)).toContain(
-      `Write a migration from \`production\` to itself that provides "seeded". Run \`{bin} migration new --from ${DESTINATION_HASH} --name seeded\`. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "seeded".`,
+      `Write a migration from \`production\` to itself that provides "seeded". Run \`{bin} migration new --from ${DESTINATION_HASH} --name seeded\`. In the new migration.ts, add an operation whose class is \`data\`, usually a \`dataTransform\`, with \`invariantId\` "seeded" (if its \`dataTransform\` takes no \`invariantId\`, add it to the operation it returns: \`{ ...dataTransform({ … }), invariantId: "seeded" }\`).`,
     );
   });
 

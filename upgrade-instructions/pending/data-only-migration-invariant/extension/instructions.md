@@ -2,7 +2,7 @@
 changes:
   - id: data-only-migration-needs-invariant-id
     summary: |
-      `node migration.ts` now refuses a migration that starts and ends at the same contract when its data step has no `invariantId` (`MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`). `db migrate` has never run such a migration. Give the step an `invariantId` and add it to your head ref, or delete the migration.
+      `node migration.ts` now refuses to write a new migration that starts and ends at the same contract when its data step has no `invariantId`, and warns when it reproduces one already on disk (`MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`). `db migrate` has never run such a migration. Give the step an `invariantId` and add it to your head ref, or delete the migration.
     detection:
       glob: "**/migrations/**/migration.json"
       matches:

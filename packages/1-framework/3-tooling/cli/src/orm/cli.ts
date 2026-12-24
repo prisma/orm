@@ -68,8 +68,8 @@ export const BIN_GROUPS = {
     brief: 'The invariants a ref requires',
     description:
       'Add and delete ids in the invariants field of\n' +
-      'migrations/app/refs/<ref>.json. Each id is the invariantId of a\n' +
-      'dataTransform in a migration. A deploy to the ref takes a route that runs\n' +
+      'migrations/app/refs/<ref>.json. Each id is the invariantId of an\n' +
+      'operation in a migration. A deploy to the ref takes a route that runs\n' +
       'each data change the database has not had.\n\n' +
       'These commands change only the ref file and never connect to a database.',
   },

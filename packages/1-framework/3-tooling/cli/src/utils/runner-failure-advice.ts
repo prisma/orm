@@ -2,6 +2,7 @@ import type {
   BlockingObject,
   MigrationRunnerFailure,
 } from '@internal/framework-components/control';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { basename, join } from 'pathe';
@@ -823,6 +824,9 @@ function codeAtSameContract(
   dataTransformTakesInvariant: boolean,
   invocation: CliInvocation,
 ): string {
+  if (!dataTransformTakesInvariant) {
+    return `${SAME_CONTRACT}. Write that migration with an \`invariantId\` on its operation, as ${docsUrlFor('MIGRATION.DATA_CHANGE_NOT_RUN')} shows`;
+  }
   const newMigration = printedNewMigration(
     invocation,
     failedMigration.replanFrom,
@@ -832,10 +836,11 @@ function codeAtSameContract(
     REF_PLACEHOLDER,
     CONTRACT_PLACEHOLDER,
   ]);
-  const operation = dataTransformTakesInvariant
-    ? 'in a `dataTransform` with a new `invariantId` that no other migration uses'
-    : 'in an operation whose class is `data` and that carries a new `invariantId` no other migration uses (`dataTransform` takes none on this database, so set it on the operation itself)';
-  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, ${operation}; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a new ref, one that declares no policies, at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
+  const requireId = cliCommand(invocation, 'migration ref invariant add', [
+    REF_PLACEHOLDER,
+    '<invariantId>',
+  ]);
+  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, in a \`dataTransform\` with a new \`invariantId\` that no other migration uses; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a new ref, one that declares no policies, at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash; then make that ref require the \`invariantId\` with ${quoted(requireId)}; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
 }
 
 const REF_PLACEHOLDER = '<ref>';

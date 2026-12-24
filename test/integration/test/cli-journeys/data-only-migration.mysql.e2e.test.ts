@@ -4,6 +4,7 @@ import { queryMysqlDatabase, withMysqlDatabase } from '@repo/test-utils/mysql-da
 import { describe, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  dataChangeIsWrittenAgain,
   dataChangeProject,
   dataChangeRunsThroughARef,
   FILLED_EMAIL,
@@ -12,13 +13,19 @@ import { mysqlPslConfigFixture, timeouts } from '../utils/journey-test-helpers';
 
 withTempDir(({ createTempDir }) => {
   describe('a data-only migration on MySQL', () => {
-    it(
-      'runs once a ref requires the invariantId its rawSql step carries',
-      () =>
+    it.each([
+      [
+        'runs once a ref requires the invariantId its rawSql step carries',
+        dataChangeRunsThroughARef,
+      ],
+      ['is written again once a deploy has left its contract', dataChangeIsWrittenAgain],
+    ] as const)(
+      '%s',
+      (_name, journey) =>
         withMysqlDatabase(async ({ url }) => {
           const query = (sql: string) => queryMysqlDatabase(url, sql);
 
-          await dataChangeRunsThroughARef(
+          await journey(
             dataChangeProject(createTempDir(), mysqlPslConfigFixture, '{{DB_URL}}', url),
             {
               imports: 'rawSql',

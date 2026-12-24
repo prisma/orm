@@ -545,9 +545,9 @@ export interface RowsWithoutValue {
   /** The position of the operation in the operations of the failing space's plan. */
   readonly operationIndex: number;
   /**
-   * Set when the target's `dataTransform` takes an `invariantId`, so code can run in a migration that
-   * starts and ends at the same contract: `db migrate` runs one only for an invariant the ref it goes
-   * to requires.
+   * Set when the target's `dataTransform` takes an `invariantId`, which code needs to run in a
+   * migration that starts and ends at the same contract. Where it is not set, the author adds the
+   * id to the operation `dataTransform` returns.
    */
   readonly dataTransformTakesInvariant?: true;
 }

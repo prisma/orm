@@ -148,7 +148,7 @@ describe('ref invariant add', () => {
         {
           kind: 'user-choice',
           label:
-            "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run prisma-test migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again. If an id is misspelt, name the id a migration provides.",
+            'If you just wrote the operation with this invariantId in a migration no database has applied, run its migration.ts with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again; if a database has applied that migration, provide the id in a new migration from the ref\'s contract to itself: while the emitted contract is the ref\'s contract, run prisma-test migration new --from production --name <name>, in the migration.ts it writes, add an operation whose class is `data`, usually a `dataTransform`, with `invariantId` "backfill-user-fone" (if its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: "backfill-user-fone" }`); then run that file with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again. If an id is misspelt, name the id a migration provides.',
         },
       ],
     });

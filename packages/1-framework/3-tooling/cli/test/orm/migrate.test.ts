@@ -358,24 +358,8 @@ describe('migrate', () => {
       expect(others).toEqual([]);
       expect(warning?.why).toContain('The database has now left that contract');
       expect(warning?.nextActions.map(({ kind }) => kind)).toEqual(['user-choice', 'user-choice']);
-      const label = warning?.nextActions[0]?.label;
-      expect(label).toContain(`migration new --from ${C2} --name values_filled\``);
-      expect(label).toMatch(
-        /Then run `[\w-]+ migration ref invariant add production values-filled` and `[\w-]+ db migrate --to production`$/,
-      );
-    });
-
-    it('says to point a ref at the contract first when the deploy named none', async () => {
-      const cwd = await projectWithFill(C1);
-      databaseAt(C1);
-      applies({ from: C1, to: C2, migrationHash: 'second' });
-
-      const [warning] = await skippedIn(cwd);
-
-      expect(warning?.nextActions[0]?.label).toMatch(
-        new RegExp(
-          `Then run \`[\\w-]+ migration ref set <ref> ${C2}\`, \`[\\w-]+ migration ref invariant add <ref> values-filled\` and \`[\\w-]+ db migrate --to <ref>\`$`,
-        ),
+      expect(warning?.nextActions[0]?.label).toBe(
+        'If the data change is still needed and the data it reads is still there, write it again in a new migration at the contract the database is at now',
       );
     });
   });

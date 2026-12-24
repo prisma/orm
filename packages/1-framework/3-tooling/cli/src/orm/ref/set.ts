@@ -96,7 +96,7 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
         {
           refName: ref,
           invocation: cliInvocation(ctx, undefined),
-          deploy: { kind: 'ref-set' },
+          deploy: 'ref-set',
         },
       );
       return ok(

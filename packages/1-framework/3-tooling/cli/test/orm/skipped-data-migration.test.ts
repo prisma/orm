@@ -27,10 +27,6 @@ afterEach(removeOfflineProjects);
 const FILL = '20260102T0000_fill_values';
 const HASH_MIDDLE = `cafe${'4'.repeat(60)}`;
 const CODE = 'MIGRATION.DATA_CHANGE_NOT_RUN';
-const DELETE_IF_INTENDED = {
-  kind: 'user-choice',
-  label: 'If this is intended and no database has applied the migration, delete its directory',
-};
 
 const { invariantId: _, ...DATA_OP_WITHOUT_ID } = {
   ...dataOp('values-filled'),
@@ -98,7 +94,7 @@ describe('migration ref set with a migration that changes only data', () => {
               'If the databases `production` deploys to need this data change, make the ref require it',
             command: 'prisma-test migration ref invariant add production values-filled',
           },
-          DELETE_IF_INTENDED,
+          { kind: 'user-choice', label: 'If this is intended, there is nothing to do' },
         ],
         meta: { dirName: FILL, invariants: ['values-filled'], ref: { name: 'production' } },
       },
@@ -173,6 +169,9 @@ describe.each([
     const [warning, ...others] = await run(project, [...argv, '--to', 'production']);
 
     expect(others).toEqual([]);
+    expect(warning?.nextActions.at(-1)?.label).toBe(
+      'If this is intended and no database has applied the migration, delete its directory',
+    );
     expect(warning).toMatchObject({
       code: CODE,
       severity: 'warn',

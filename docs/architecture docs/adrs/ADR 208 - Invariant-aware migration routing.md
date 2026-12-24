@@ -128,7 +128,11 @@ A database can be at the ref's structural target hash *and* missing invariants t
 
 The routing rule means a data-only migration (one that starts and ends at the same contract and has a `data` operation) runs only when the target ref requires an invariant it provides. Up to release 8.0.1 nothing said so: `migration ref set` pointed a ref at such a migration, `db migrate --to <ref>` answered "Already up to date", and the data change never ran. The rule stands, and the tools now say when it leaves a migration out.
 
-**`node migration.ts` refuses a data-only migration that provides no invariant**, with `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`. No ref can require it, so no route can ever contain it. The cost: a project or extension whose build runs every `migration.ts` again passed on 8.0.1 and now fails on such a file, although the file did no harm. A warning would avoid that, and was rejected: nobody can have relied on a migration that never ran, and this is the one moment its author has the file open and can fix it with one line. A migration already on disk still loads and is reported, never refused.
+**`node migration.ts` refuses to write a data-only migration that provides no invariant**, with `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT`. No ref can require it, so no route can ever contain it. A warning alone was rejected: nobody can have relied on a migration that never ran, and this is the one moment its author has the file open and can fix it with one line.
+
+It refuses only when it would write something new. When the run reproduces the migration already on disk, it prints the same message as a warning and exits 0. The versioning policy asks for a warning before a refusal where we can give one, the file on disk does no harm by itself, and our own 0.13 to 0.14 upgrade guide told people to write such files. So a build that runs every `migration.ts` again keeps passing. The same migration is told apart by its hash, which covers its contracts and its operations.
+
+**When it writes a data-only migration that does provide an invariant, it says that a deploy runs it only where its ref requires the id**, and prints the `migration ref invariant add` to run. This is the one message every author sees: a ref often names the contract already, so nobody runs `migration ref set`, and not every deploy shows the findings below. It names no ref, because the file does not say which deploys are meant to run it.
 
 **Every other report is a finding, `MIGRATION.DATA_CHANGE_NOT_RUN`, on a command that succeeds:**
 

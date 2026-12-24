@@ -1,7 +1,9 @@
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
+import { computeMigrationHash } from '../src/hash';
 import type { MigrationMetadata } from '../src/metadata';
 import { buildMigrationArtifacts, Migration } from '../src/migration-base';
+import type { MigrationOps } from '../src/package';
 
 describe('Migration', () => {
   describe('operations + describe() contract', () => {
@@ -372,6 +374,30 @@ describe('buildMigrationArtifacts', () => {
         fix: expect.stringContaining('an `invariantId`'),
         meta: { storageHash: 'same' },
       });
+    });
+
+    it('is written again without an invariantId when it is what is already on disk', async () => {
+      const ops = [dataChange()];
+      const base = {
+        from: 'same',
+        to: 'same',
+        providedInvariants: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      };
+      const onDisk = {
+        ...base,
+        migrationHash: computeMigrationHash(base, ops as unknown as MigrationOps),
+      };
+
+      const { metadata, dataOnly } = await buildMigrationArtifacts(
+        migrationOf(ops, 'same'),
+        onDisk,
+      );
+
+      expect({ metadata, dataOnly }).toEqual({ metadata: onDisk, dataOnly: true });
+      await expect(
+        buildMigrationArtifacts(migrationOf([...ops, structural], 'same'), onDisk),
+      ).rejects.toMatchObject({ code: 'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT' });
     });
 
     it.each([

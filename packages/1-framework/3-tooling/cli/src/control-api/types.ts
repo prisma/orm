@@ -693,7 +693,7 @@ export interface RowsWithoutValueReport {
   readonly rows: number;
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
   readonly discriminator: boolean;
-  /** Whether the target's `dataTransform` takes an `invariantId`, so code can run in a migration that starts and ends at the same contract. */
+  /** Whether the target's `dataTransform` takes an `invariantId`; where it does not, the id goes on the operation it returns. */
   readonly dataTransformTakesInvariant?: true;
 }
 

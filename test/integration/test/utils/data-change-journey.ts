@@ -41,20 +41,17 @@ export function dataChangeProject(
   return { testDir, configPath, outputDir: testDir };
 }
 
-/**
- * Changes rows with a migration from a contract to itself on a target whose `dataTransform`, if it has one, takes no `invariantId`: without an id on the operation, `node migration.ts` refuses it; with one, the commands `db migrate` prints run it.
- */
-export async function dataChangeRunsThroughARef(
-  ctx: JourneyContext,
-  target: {
-    /** Names `migration.ts` imports besides those the scaffold does. */
-    readonly imports: string;
-    readonly operation: (invariant: string) => string;
-    readonly seed: () => Promise<void>;
-    readonly emails: () => Promise<unknown>;
-    readonly recordedInvariants: () => Promise<unknown>;
-  },
-): Promise<void> {
+interface DataChangeTarget {
+  /** Names `migration.ts` imports besides those the scaffold does. */
+  readonly imports: string;
+  readonly operation: (invariant: string) => string;
+  readonly seed: () => Promise<void>;
+  readonly emails: () => Promise<unknown>;
+  readonly recordedInvariants: () => Promise<unknown>;
+}
+
+/** Deploys the first contract to `production`, and seeds a row a later migration changes. */
+async function deployAndSeed(ctx: JourneyContext, target: DataChangeTarget): Promise<void> {
   expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
   const init = await planMigrationAndSelfEmit(ctx, ['--name', 'init']);
   expect(init.exitCode, `plan: ${init.stderr}`).toBe(0);
@@ -63,13 +60,16 @@ export async function dataChangeRunsThroughARef(
   const first = await runMigrate(ctx, ['--to', 'production']);
   expect(first.exitCode, `first deploy: ${first.stderr}`).toBe(0);
   await target.seed();
+}
 
-  const created = await runMigrationNew(ctx, ['--from', 'production', '--name', 'fill_values']);
+/** Scaffolds a migration from `production`'s contract to itself; the result puts the target's operation in it, with `invariant`, and runs the file. */
+async function newDataMigration(ctx: JourneyContext, target: DataChangeTarget, name: string) {
+  const created = await runMigrationNew(ctx, ['--from', 'production', '--name', name]);
   expect(created.exitCode, `migration new: ${created.stderr}`).toBe(0);
   const dir = join(appMigrationsDir(ctx), latestMigrationDirName(ctx));
   const migrationTs = join(dir, 'migration.ts');
   const scaffold = readFileSync(migrationTs, 'utf-8');
-  const write = (invariant: string) => {
+  return (invariant: string) => {
     const filled = scaffold
       .replace(
         /import \{([^}]*)\} from ('[^']*\/migration')/,
@@ -78,16 +78,27 @@ export async function dataChangeRunsThroughARef(
       .replace(/return \[\s*\]/, `return [${target.operation(invariant)}]`);
     expect(filled, 'the scaffold takes the operation').toContain('fill-values');
     writeFileSync(migrationTs, filled);
+    return selfEmitMigration(ctx, ['--dir', dir]);
   };
+}
 
-  write('');
-  const refused = await selfEmitMigration(ctx, ['--dir', dir]);
+/**
+ * Changes rows with a migration from a contract to itself, on a target whose `dataTransform`, if it has one, takes no `invariantId`: without an id on the operation, `node migration.ts` refuses it; with one, the commands `db migrate` prints run it.
+ */
+export async function dataChangeRunsThroughARef(
+  ctx: JourneyContext,
+  target: DataChangeTarget,
+): Promise<void> {
+  await deployAndSeed(ctx, target);
+  const emit = await newDataMigration(ctx, target, 'fill_values');
+
+  const refused = await emit('');
   expect(refused.exitCode, 'without an invariantId').toBe(1);
   expect(refused.stderr).toContain('MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT');
 
-  write("invariantId: 'values-filled',");
-  const emitted = await selfEmitMigration(ctx, ['--dir', dir]);
+  const emitted = await emit("invariantId: 'values-filled',");
   expect(emitted.exitCode, `node migration.ts: ${emitted.stderr}`).toBe(0);
+  expect(emitted.stdout).toContain('migration ref invariant add <ref> values-filled');
 
   const skipped = await runMigrate(ctx, ['--to', 'production']);
   expect(await target.emails(), 'not run yet').toEqual(['old@example.com']);
@@ -97,6 +108,47 @@ export async function dataChangeRunsThroughARef(
     const run = await runOnEngine(ctx, command.split(' ').slice(1));
     expect(run.exitCode, `${command}: ${run.stderr}`).toBe(0);
   }
+
+  expect({
+    emails: await target.emails(),
+    invariants: await target.recordedInvariants(),
+  }).toEqual({ emails: [FILLED_EMAIL], invariants: ['values-filled'] });
+}
+
+/** Leaves the contract of a skipped data change behind, then writes the change again with the steps the error reference gives. */
+export async function dataChangeIsWrittenAgain(
+  ctx: JourneyContext,
+  target: DataChangeTarget,
+): Promise<void> {
+  const run = async (...argv: readonly string[]) => {
+    const result = await runOnEngine(ctx, argv);
+    expect(result.exitCode, `${argv.join(' ')}: ${result.stderr}`).toBe(0);
+    return result;
+  };
+  const writeDataChange = async (name: string) => {
+    const emitted = await (await newDataMigration(ctx, target, name))(
+      "invariantId: 'values-filled',",
+    );
+    expect(emitted.exitCode, `node migration.ts: ${emitted.stderr}`).toBe(0);
+  };
+  await deployAndSeed(ctx, target);
+  await writeDataChange('fill_values');
+
+  writeFileSync(
+    join(ctx.testDir, 'contract.prisma'),
+    PSL.replace('  email String\n', '  email String\n  name  String?\n'),
+  );
+  await run('contract', 'emit');
+  const next = await planMigrationAndSelfEmit(ctx, ['--from', 'production', '--name', 'next']);
+  expect(next.exitCode, `plan: ${next.stderr}`).toBe(0);
+  await run('migration', 'ref', 'set', 'production', latestMigrationDirName(ctx));
+  const deploy = await run('db', 'migrate', '--to', 'production');
+  expect(await target.emails(), 'the deploy left the change behind').toEqual(['old@example.com']);
+  expect(engineDiagnostics(deploy)[0]?.nextActions[0]?.label).toContain('write it again');
+
+  await writeDataChange('values_filled');
+  await run('migration', 'ref', 'invariant', 'add', 'production', 'values-filled');
+  await run('db', 'migrate', '--to', 'production');
 
   expect({
     emails: await target.emails(),

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { errorConfigFileNotFound } from '@internal/errors/control';
+import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { Migration } from '@internal/migration-tools/migration';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
@@ -107,6 +108,14 @@ class NeverSelectedMigration extends FakeMigration {
   }
   override describe() {
     return { from: 'same', to: 'same' };
+  }
+}
+
+class FillMigration extends NeverSelectedMigration {
+  override get operations(): never {
+    return [
+      { id: 'data.fill', label: 'Fill', operationClass: 'data', invariantId: 'values-filled' },
+    ] as never;
   }
 }
 
@@ -260,6 +269,55 @@ describe('MigrationCLI.run', () => {
     expect(stderr.text).toContain('MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT');
     expect(stderr.text).toContain('prisma migration ref invariant add <ref> <invariantId>');
     expect(stderr.text).not.toContain('{bin}');
+  });
+
+  it('warns and exits 0 when it writes again a data change no deploy could run that is already on disk', async () => {
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const base = {
+      from: 'same',
+      to: 'same',
+      providedInvariants: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const migrationHash = computeMigrationHash(base, new NeverSelectedMigration({}).operations);
+    writeFileSync(
+      join(workDir, 'migration.json'),
+      JSON.stringify({ formatVersion: 1, ...base, migrationHash }),
+    );
+    const stdout = new BufferStream();
+    const stderr = new BufferStream();
+
+    const exitCode = await MigrationCLI.run(
+      pathToFileURL(migrationFile).href,
+      NeverSelectedMigration,
+      { argv: entrypointArgv(), stdout, stderr },
+    );
+
+    expect(exitCode, stderr.text).toBe(0);
+    expect(stderr.text).toMatch(/^Warning: MIGRATION\.DATA_CHANGE_WITHOUT_INVARIANT: /);
+    expect(stdout.text).toMatch(/^Wrote ops\.json/);
+    expect(JSON.parse(readFileSync(join(workDir, 'migration.json'), 'utf-8'))).toMatchObject({
+      migrationHash,
+    });
+  });
+
+  it('says that a data change runs only where its ref requires it, with the command', async () => {
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const stdout = new BufferStream();
+
+    const exitCode = await MigrationCLI.run(pathToFileURL(migrationFile).href, FillMigration, {
+      argv: entrypointArgv('--config', './custom.config.ts'),
+      stdout,
+      stderr: new BufferStream(),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(stdout.text.split('\n').slice(1)).toEqual([
+      'This migration changes only data, so a deploy runs it only where its ref requires "values-filled". Make each ref whose databases need it require it: prisma migration ref invariant add <ref> values-filled --config ./custom.config.ts',
+      '',
+    ]);
   });
 
   it('exits non-zero with the loader diagnostic when config is missing', async () => {

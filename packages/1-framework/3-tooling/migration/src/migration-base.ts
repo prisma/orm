@@ -237,6 +237,8 @@ export interface MigrationArtifacts {
   readonly opsJson: string;
   readonly metadata: MigrationMetadata;
   readonly metadataJson: string;
+  /** Whether it is a data-only migration, which a deploy runs only for an invariant its ref requires. */
+  readonly dataOnly: boolean;
 }
 
 /**
@@ -279,6 +281,9 @@ function buildAttestedMetadata(
  * `migrationHash` computation, but performs no file I/O — callers handle
  * reads (to source `existing`) and writes (to persist `opsJson` /
  * `metadataJson`).
+ *
+ * Refuses a data-only migration that provides no invariant, which no deploy could ever run, unless
+ * `existing` is that same migration: running an unchanged `migration.ts` again keeps working.
  */
 export async function buildMigrationArtifacts(
   instance: Migration,
@@ -304,7 +309,9 @@ export async function buildMigrationArtifacts(
   }
 
   const metadata = buildAttestedMetadata(parsed, ops, existing);
-  if (isDataOnlyMigration(metadata, ops) && metadata.providedInvariants.length === 0) {
+  const dataOnly = isDataOnlyMigration(metadata, ops);
+  const neverRuns = dataOnly && metadata.providedInvariants.length === 0;
+  if (neverRuns && existing?.migrationHash !== metadata.migrationHash) {
     throw errorDataChangeWithoutInvariant(metadata.to);
   }
 
@@ -312,5 +319,6 @@ export async function buildMigrationArtifacts(
     opsJson: JSON.stringify(ops, null, 2),
     metadata,
     metadataJson: JSON.stringify(printMigrationMetadataDocument(metadata), null, 2),
+    dataOnly,
   };
 }

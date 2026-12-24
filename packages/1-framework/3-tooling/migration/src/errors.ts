@@ -15,6 +15,7 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, dirname, relative } from 'pathe';
 import type { InstalledSpacePosition } from './classify-installed-space-row';
+import { dataOperationsText, idOnReturnedOperation } from './data-operation-text';
 import type { MigrationGraph } from './graph';
 import type { UnsatisfiedInvariants } from './migration-graph';
 
@@ -188,8 +189,7 @@ export function errorInvalidOperationEntry(index: number, reason: string): Migra
 
 /** A data-only migration that provides no invariant, which no route `db migrate` takes contains (ADR 208). */
 export function errorDataChangeWithoutInvariant(hash: string): MigrationToolsError {
-  const giveId =
-    "Give the operation whose class is `data`, usually a `dataTransform`, an `invariantId`: a name for this data change that no other migration provides, such as `invariantId: 'fill-values'`. If its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: 'fill-values' }`";
+  const giveId = `Give the operation whose class is \`data\`, usually a \`dataTransform\`, an \`invariantId\`: a name for this data change that no other migration provides, such as "fill-values". If ${idOnReturnedOperation('fill-values')}`;
   const addCommand = '{bin} migration ref invariant add <ref> <invariantId>';
   const inExtension =
     'In an extension, add the id to the `invariants` of the head ref it ships instead';
@@ -465,8 +465,8 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'MIGRATION.DUPLICATE_INVARIANT_IN_EDGE',
     'Duplicate invariantId on a single migration',
     {
-      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
-      fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
+      why: `invariantId "${invariantId}" is declared by more than one operation on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
+      fix: 'Rename one of the conflicting invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
       meta: { invariantId },
     },
   );
@@ -672,8 +672,8 @@ interface UnknownInvariantArgs {
 }
 
 /** A deploy to the ref ends at the ref's contract, so a migration that provides an id for it starts and ends there; `migration new` ends at the emitted contract. */
-function newMigrationAtRefContract(refName: string): string {
-  return `provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from ${refName} --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node`;
+function newMigrationAtRefContract({ refName, unknown }: UnknownInvariantArgs): string {
+  return `provide ${unknown.length === 1 ? 'the id' : 'the ids'} in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from ${refName} --name <name>, in the migration.ts it writes, add ${dataOperationsText(unknown)}; then run that file with node`;
 }
 
 function unknownInvariantParts({ refName, unknown, declared }: UnknownInvariantArgs) {
@@ -696,7 +696,7 @@ export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationTool
     'Ref requires invariants no migration provides',
     {
       why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
-      fix: `If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      fix: `If you wrote an operation with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, ${newMigrationAtRefContract(args)}. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
       meta,
     },
   );
@@ -715,7 +715,7 @@ export function errorUnknownInvariantToAdd(
     one ? 'No migration provides this invariant' : 'No migration provides these invariants',
     {
       why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
-      fix: `If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
+      fix: `If you just wrote the operation with this invariantId in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, ${newMigrationAtRefContract(args)}, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
       meta,
     },
   );

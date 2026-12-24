@@ -52,7 +52,10 @@ import {
 } from '@internal/errors/control';
 import { errorMigrationTargetMismatch } from '@internal/errors/migration';
 import { createControlStack } from '@internal/framework-components/control';
-import { errorInvalidJson } from '@internal/migration-tools/errors';
+import {
+  errorDataChangeWithoutInvariant,
+  errorInvalidJson,
+} from '@internal/migration-tools/errors';
 import {
   type MigrationMetadata,
   parseMigrationMetadataDocument,
@@ -64,7 +67,9 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { Cli, Command, Option, UsageError } from 'clipanion';
 import { dirname, join } from 'pathe';
 import { errorFromCaught } from './control-api/operations/caught-errors';
+import { shellQuoted } from './control-api/statements/statement-flag';
 import { loadMigrationFileConfig } from './utils/migration-file-config';
+import { cliCommand, quotedInvariants } from './utils/printed-command';
 
 /**
  * Constructor shape accepted by `MigrationCLI.run`. `Migration` subclasses
@@ -453,14 +458,31 @@ function findOffendingFlag(input: readonly string[]): string {
  * full PN code (`PN-<domain>-<code>`) is included so consumers can
  * grep for stable identifiers.
  */
-function writeStructuredError(stream: MigrationCliWritable, err: CliStructuredError): void {
+function writeStructuredError(
+  stream: MigrationCliWritable,
+  err: Pick<CliStructuredError, 'toEnvelope'>,
+  prefix = '',
+): void {
   const envelope = err.toEnvelope();
   const why =
     envelope.why === undefined || envelope.why === envelope.summary ? '' : `\n${envelope.why}`;
   const fix = envelope.fix ? `\n${envelope.fix}` : '';
   // `node migration.ts` is not run through the CLI's binary, whose name would fill `{bin}`.
-  const text = `${envelope.code}: ${envelope.summary}${why}${fix}\n`;
+  const text = `${prefix}${envelope.code}: ${envelope.summary}${why}${fix}\n`;
   stream.write(text.replaceAll('{bin}', 'prisma'));
+}
+
+/** Said when a data-only migration is written, because a deploy that skips it may not say so where its author looks. */
+function dataOnlyMigrationNotice(
+  invariants: readonly string[],
+  configPath: string | undefined,
+): string {
+  const add = cliCommand(
+    { cwd: process.cwd(), configPath, dbGiven: false },
+    'migration ref invariant add',
+    ['<ref>', ...invariants.map(shellQuoted)],
+  );
+  return `This migration changes only data, so a deploy runs it only where its ref requires ${quotedInvariants(invariants)}. Make each ref whose databases need it require it: ${add.replace('{bin}', 'prisma')}\n`;
 }
 
 /**
@@ -524,14 +546,23 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
 async function serializeMigrationToDisk(
   instance: Migration,
   migrationDir: string,
-  dryRun: boolean,
-  stdout: MigrationCliWritable,
+  parsed: MigrationFileCommand,
+  ctx: { readonly stdout: MigrationCliWritable; readonly stderr: MigrationCliWritable },
 ): Promise<void> {
+  const { stdout } = ctx;
   const metadataPath = join(migrationDir, 'migration.json');
   const existing = readExistingMetadata(metadataPath);
-  const { opsJson, metadataJson } = await buildMigrationArtifacts(instance, existing);
+  const { opsJson, metadata, metadataJson, dataOnly } = await buildMigrationArtifacts(
+    instance,
+    existing,
+  );
 
-  if (dryRun) {
+  const neverRuns = dataOnly && metadata.providedInvariants.length === 0;
+  if (neverRuns) {
+    writeStructuredError(ctx.stderr, errorDataChangeWithoutInvariant(metadata.to), 'Warning: ');
+  }
+
+  if (parsed.dryRun) {
     stdout.write(`--- migration.json ---\n${metadataJson}\n`);
     stdout.write('--- ops.json ---\n');
     stdout.write(`${opsJson}\n`);
@@ -542,6 +573,9 @@ async function serializeMigrationToDisk(
   writeFileSync(metadataPath, metadataJson);
 
   stdout.write(`Wrote ops.json + migration.json to ${migrationDir}\n`);
+  if (dataOnly && !neverRuns) {
+    stdout.write(dataOnlyMigrationNotice(metadata.providedInvariants, parsed.config));
+  }
 }
 
 /**
@@ -597,6 +631,5 @@ async function runMigration(
   const stack = createControlStack(config);
   const instance = new MigrationClass(stack);
 
-  await serializeMigrationToDisk(instance, migrationDir, parsed.dryRun, ctx.stdout);
-  void ctx.stderr;
+  await serializeMigrationToDisk(instance, migrationDir, parsed, ctx);
 }
