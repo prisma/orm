@@ -6,9 +6,10 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 | # | Slice | Depends on | Spec | State |
 | --- | --- | --- | --- | --- |
-| 0 | An index on a collection with a default collation migrates and verifies (TML-3612) | – | The migration-values spec, section 3 | Next. Taken over from that project, because slice 1 would make more schemas meet the defect |
-| 1 | A relation gets an index (TML-4459) | 0; TML-4378 (ORM wrong data) | Section 1; criteria 1, 2, 3, 8, 11, 12, 14 | In progress. It is built before TML-4378 merges, and merges after it |
-| 2 | `@unique` on an optional field ignores documents without a value (TML-4460) | 1; the converter from migration-values slice 1; ships with contract-fields group B | Section 2; criteria 4 to 9, 11 to 14 | Not started |
+| 0 | An index on a collection with a default collation migrates and verifies (TML-3612) | – | The migration-values spec, section 3 | In review, #31637. Taken over from that project, because slice 1 would make more schemas meet the defect |
+| 1 | A relation gets an index (TML-4459), and the config helpers refuse a default control policy they would apply too late (TML-4468) | 0; TML-4378 (ORM wrong data) | Section 1; criteria 1, 2, 3, 8, 11, 12, 14 | In review, #31625. It merges after 0 and TML-4378 |
+| 1b | `db migrate` does not take an index that is still being built for a finished one (TML-4483), and names an index that exists under another name (TML-4484) | – | The tickets | In progress. It merges before TML-4477 and slice 2, whose plan drops the old unique index after creating the new one |
+| 2 | `@unique` on an optional field ignores documents without a value (TML-4460) | 1; 1b; the converter from migration-values slice 1; ships with contract-fields group B | Section 2; criteria 4 to 9, 11 to 14 | Not started |
 | 3 | A one-to-one relation needs a unique key (TML-4385) | 2 | Section 3; criteria 10, 11, 14 | Not started |
 
 Validation in every slice: the test files it touches, `typecheck` and `lint` for each touched package, `lint:deps` when imports change. CI runs whole suites and `fixtures:check`.
