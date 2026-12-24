@@ -1,0 +1,44 @@
+[
+  {
+    "code": "PSL_ORPHANED_BACKRELATION",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Backrelation list field \"Tag.oneSided\" has no matching relation on model \"Post\". Give \"Post\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 20,
+    "message": "Relation field \"Post.byText\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Relation field \"Post.byCode\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 22,
+    "message": "Relation field \"Post.byTwo\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 23,
+    "message": "Relation field \"Post.noList\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 24,
+    "message": "Relation field \"Post.action\": a many-to-many relation takes no onDelete or onUpdate, and Prisma 6 refuses them here too. Remove them."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 25,
+    "message": "Relation field \"Post.single\": it is a single relation field, but it uses a list. Prisma 6 accepts this in a schema, but its client can neither connect nor include through it. Remove the relation from both models and keep the list as a plain field, or make it a many-to-many relation, in which each model has a list of ids and a list relation field."
+  }
+]
