@@ -537,8 +537,8 @@
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property name: string
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property separateIndexName: string | undefined
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
-./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts/contract-builder: interface RelationIndexes
 ./contract-ts/contract-builder: interface RelationIndexes, readonly required property definition: ContractDefinition
 ./contract-ts/contract-builder: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
@@ -697,8 +697,8 @@
 ./contract-ts: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts: interface RelationIndexRefusal, readonly required property name: string
+./contract-ts: interface RelationIndexRefusal, readonly required property separateIndexName: string | undefined
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
-./contract-ts: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts: interface RelationIndexes
 ./contract-ts: interface RelationIndexes, readonly required property definition: ContractDefinition
 ./contract-ts: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
