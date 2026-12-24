@@ -81,7 +81,18 @@ function skipQuoted(sql: string, index: number): number {
 
 /** The body of the column list, between the parentheses that follow the table name. */
 function columnListBody(createTable: string): string | undefined {
-  const open = createTable.indexOf('(');
+  let open = -1;
+  for (let cursor = 0; cursor < createTable.length; cursor += 1) {
+    const char = createTable.charAt(cursor);
+    if (char === '`' || char === "'") {
+      cursor = skipQuoted(createTable, cursor) - 1;
+      continue;
+    }
+    if (char === '(') {
+      open = cursor;
+      break;
+    }
+  }
   if (open < 0) return undefined;
   let depth = 0;
   for (let cursor = open; cursor < createTable.length; cursor += 1) {

@@ -46,4 +46,13 @@ describe('literal defaults from SHOW CREATE TABLE', () => {
   it('leaves out an expression default, which information_schema already reports whole', () => {
     expect(literalDefaultsFromCreateTable(foo).has('t')).toBe(false);
   });
+
+  it('skips a parenthesis inside the quoted table name before reading column defaults', () => {
+    const create = `CREATE TABLE \`a(b\` (
+  \`x\` varchar(1) NOT NULL DEFAULT 0xF09F8CB1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+    expect(Object.fromEntries(literalDefaultsFromCreateTable(create))).toEqual({
+      x: '🌱',
+    });
+  });
 });
