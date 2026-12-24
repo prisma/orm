@@ -11,6 +11,7 @@ import {
   type DocumentModel,
   declaredDocumentShapeOf,
   type ModelInsideItself,
+  type UnmappedDocumentFields,
   withoutModelInsideItself,
 } from './collection-document-shapes';
 import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
@@ -28,6 +29,8 @@ export type CollectionModel = DocumentModel & StoredModel;
 export interface CollectionValidatorsInput extends JsonSchemaSources {
   readonly models: Record<string, CollectionModel>;
   readonly controlPolicies: CollectionControlPolicies;
+  /** The stored fields that no field of a model maps; the validators accept them. */
+  readonly unmappedFields?: UnmappedDocumentFields;
 }
 
 function managedRootModelsOf({
@@ -41,11 +44,11 @@ function managedRootModelsOf({
 
 function validatorOf(
   rootModels: readonly string[],
-  { models, ...sources }: CollectionValidatorsInput,
+  { models, unmappedFields, ...sources }: CollectionValidatorsInput,
 ): Result<MongoValidator, ModelInsideItself> {
   const schemas: Record<string, unknown>[] = [];
   for (const name of rootModels) {
-    const shape = declaredDocumentShapeOf(models, name);
+    const shape = declaredDocumentShapeOf(models, name, unmappedFields);
     if (!shape.ok) return shape;
     schemas.push(documentJsonSchema(shape.value, sources));
   }

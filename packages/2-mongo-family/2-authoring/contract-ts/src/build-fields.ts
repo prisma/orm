@@ -10,7 +10,7 @@ import {
 import type { FieldNode, ModelNode, ValueObjectNode } from './contract-definition';
 
 function checkField(
-  field: FieldNode,
+  field: Pick<FieldNode, 'type' | 'enumName'>,
   key: FieldKey,
   input: {
     readonly declaredEnums: ReadonlySet<string>;
@@ -43,6 +43,9 @@ export function checkFields(input: {
   for (const model of input.models) {
     for (const field of model.fields) {
       checkField(field, modelFieldKey(model.modelName, field.fieldName), input);
+    }
+    for (const field of model.unmappedFields ?? []) {
+      checkField(field, modelFieldKey(model.modelName, field.storedName), input);
     }
   }
   for (const valueObject of input.valueObjects ?? []) {

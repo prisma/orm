@@ -51,7 +51,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "2c1958ccb804c4418c5cb479792d7403cccae7ee9e322b8ab876b19e4e4b4145",
+    "storageHash": "e1e882c6cfd20745014c15f4a5a496883c6b8121a910555a9c0374b012731a5f",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -63,6 +63,13 @@
               "documentShapes": [
                 {
                   "fields": {
+                    "legacy": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    },
                     "_id": {
                       "type": {
                         "kind": "scalar",

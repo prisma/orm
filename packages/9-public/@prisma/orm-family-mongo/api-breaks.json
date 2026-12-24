@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "d4cc69e53c51fc90",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
+    "fingerprint": "13f3d0fa2d18012c",
+    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared. The models it takes gain an optional `unmappedFields`."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "d4cc69e53c51fc90",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
+    "fingerprint": "13f3d0fa2d18012c",
+    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared. The models it takes gain an optional `unmappedFields`."
   }
 ]

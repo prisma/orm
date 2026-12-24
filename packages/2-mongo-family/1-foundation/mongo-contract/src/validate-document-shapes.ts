@@ -199,12 +199,13 @@ function* differencesFrom(
   }
 }
 
-function holds(stored: MongoDocumentShape, declared: MongoDocumentShape): boolean {
+/** Whether `stored` holds everything `declared` does, and perhaps more. */
+export function holdsDocuments(stored: MongoDocumentShape, declared: MongoDocumentShape): boolean {
   return differencesFrom(declared, stored).next().done === true;
 }
 
 /** The documents root model `name` declares, without the `_id` MongoDB adds when the model declares none; undefined for a model embedded inside itself, which the ownership rule refuses. */
-function declaredBy(models: Models, name: string): MongoDocumentShape | undefined {
+export function documentsDeclaredBy(models: Models, name: string): MongoDocumentShape | undefined {
   const model = entryIn(models, name);
   const declared = declaredDocumentShapeOf(models, name);
   if (model === undefined || !declared.ok) return undefined;
@@ -236,8 +237,9 @@ function modelErrors(contract: MongoContract, namespaceId: string): readonly str
     const shapes = stored.documentShapes;
     if (shapes === undefined) return [];
     return names.flatMap((name) => {
-      const declared = declaredBy(models, name);
-      if (declared === undefined || shapes.some((shape) => holds(shape, declared))) return [];
+      const declared = documentsDeclaredBy(models, name);
+      if (declared === undefined || shapes.some((shape) => holdsDocuments(shape, declared)))
+        return [];
       const [closest] = shapes
         .map((shape) => [...differencesFrom(declared, shape)])
         .sort((a, b) => a.length - b.length);

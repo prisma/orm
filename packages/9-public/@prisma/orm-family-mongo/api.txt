@@ -506,6 +506,7 @@
 ./contract-ts/contract-builder: interface ModelNode, readonly optional property owner?: string
 ./contract-ts/contract-builder: interface ModelNode, readonly optional property relations?: readonly RelationNode[]
 ./contract-ts/contract-builder: interface ModelNode, readonly optional property storageRelations?: Readonly<Record<string, { readonly field: string; }>>
+./contract-ts/contract-builder: interface ModelNode, readonly optional property unmappedFields?: readonly UnmappedFieldNode[]
 ./contract-ts/contract-builder: interface ModelNode, readonly required property fields: readonly FieldNode[]
 ./contract-ts/contract-builder: interface ModelNode, readonly required property modelName: string
 ./contract-ts/contract-builder: interface ReferenceRelationNode extends RelationNodeBase
@@ -520,6 +521,8 @@
 ./contract-ts/contract-builder: interface RemovedIndex
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property model: string
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property position: number
+./contract-ts/contract-builder: interface UnmappedFieldNode extends Pick<FieldNode, 'enumName' | 'many' | 'nullable' | 'type'>
+./contract-ts/contract-builder: interface UnmappedFieldNode, readonly required property storedName: string
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __fields: Fields
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __kind: 'valueObject'
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __name: Name
@@ -642,6 +645,7 @@
 ./contract-ts: interface ModelNode, readonly optional property owner?: string
 ./contract-ts: interface ModelNode, readonly optional property relations?: readonly RelationNode[]
 ./contract-ts: interface ModelNode, readonly optional property storageRelations?: Readonly<Record<string, { readonly field: string; }>>
+./contract-ts: interface ModelNode, readonly optional property unmappedFields?: readonly UnmappedFieldNode[]
 ./contract-ts: interface ModelNode, readonly required property fields: readonly FieldNode[]
 ./contract-ts: interface ModelNode, readonly required property modelName: string
 ./contract-ts: interface ReferenceRelationNode extends RelationNodeBase
@@ -656,6 +660,8 @@
 ./contract-ts: interface RemovedIndex
 ./contract-ts: interface RemovedIndex, readonly required property model: string
 ./contract-ts: interface RemovedIndex, readonly required property position: number
+./contract-ts: interface UnmappedFieldNode extends Pick<FieldNode, 'enumName' | 'many' | 'nullable' | 'type'>
+./contract-ts: interface UnmappedFieldNode, readonly required property storedName: string
 ./contract-ts: interface ValueObjectBuilder, readonly required property __fields: Fields
 ./contract-ts: interface ValueObjectBuilder, readonly required property __kind: 'valueObject'
 ./contract-ts: interface ValueObjectBuilder, readonly required property __name: Name
@@ -825,7 +831,7 @@
 ./contract: function canonicalize(obj: unknown): string
 ./contract: function collectionControlPoliciesOf(contract: { readonly storage: { readonly namespaces: Readonly<Record<string, { readonly entries: { readonly collection?: Readonly<Record<string, { readonly control?: ControlPolicy; }>>; }; }>>; }; readonly defaultControlPolicy?: ControlPolicy | undefined; }): CollectionControlPolicies
 ./contract: function collectionControlPolicyOf(collection: string, policies: CollectionControlPolicies): ControlPolicy
-./contract: function collectionDocumentShapesOf(models: Readonly<Record<string, DocumentModel & StoredModel>>): Readonly<Record<string, readonly MongoDocumentShape[]>>
+./contract: function collectionDocumentShapesOf(models: Readonly<Record<string, DocumentModel & StoredModel>>, unmapped?: UnmappedDocumentFields): Readonly<Record<string, readonly MongoDocumentShape[]>>
 ./contract: function collectionOfModel(domain: ApplicationDomain, reference: MongoModelReference): string | undefined
 ./contract: function collectionRootModelsOf(models: Record<string, StoredModel>): Record<string, readonly string[]>
 ./contract: function createMongoContractSchema(fragments?: ReadonlyMap<string, Type<unknown>>): Type<unknown>
@@ -845,7 +851,7 @@
 ./contract: function mongoContractRefusalsOf(input: MongoContractRefusalsInput): readonly MongoContractRefusal[]
 ./contract: function mongoModelsOf(domain: ApplicationDomain, namespaceId: string): Readonly<Record<string, ContractModel<MongoModelStorage>>>
 ./contract: function mongoValueSetsOf(enums: Readonly<Record<string, ContractEnum>>): Record<string, MongoValueSetInput>
-./contract: function otherModelsReached(domain: ApplicationDomain, reference: MongoModelReference, collection: string, variant: SelectedVariant | undefined, storedName: string | undefined): readonly string[]
+./contract: function otherModelsReached(domain: ApplicationDomain, reference: MongoModelReference, collection: string, variant: SelectedVariant | undefined, storedName: string | undefined, unmappedOf?: (model: MongoModelReference) => ReadonlySet<string>): readonly string[]
 ./contract: function ownDocumentIdFieldOf(model: StoredNamesModel): undefined | { readonly name: string; readonly field: ContractField; }
 ./contract: function ownEmbedStoredNamesOf(model: Pick<ContractModel<MongoModelStorage>, 'relations' | 'storage'>): Readonly<Record<string, string>>
 ./contract: function ownFieldStoredAs(model: StoredNamesModel, storedName: string): string | undefined
@@ -857,6 +863,7 @@
 ./contract: function sameKindOfDocumentIn(shapes: readonly ValidatorDocumentShape[], shape: ValidatorDocumentShape): SameKindOfDocument | undefined
 ./contract: function selectedVariantOf(domain: ApplicationDomain, reference: MongoModelReference): SelectedVariant | undefined
 ./contract: function storedNamesOf(models: Readonly<Record<string, StoredNamesModel & Pick<ContractModel<MongoModelStorage>, 'base'>>>, modelName: string): Readonly<Record<string, string>>
+./contract: function unmappedStoredNamesOf(contract: MongoContract, input: MongoModelReference): ReadonlySet<string>
 ./contract: function unsupportedStoredNameReason(storedName: string): string | undefined
 ./contract: function validateMongoStorage(contract: MongoContract): void
 ./contract: function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[]
@@ -871,6 +878,7 @@
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
 ./contract: interface CollectionValidatorsInput extends JsonSchemaSources
+./contract: interface CollectionValidatorsInput, readonly optional property unmappedFields?: UnmappedDocumentFields
 ./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
 ./contract: interface MongoChangeStreamPreAndPostImagesOptionsInput
@@ -1060,6 +1068,7 @@
 ./contract: type OwnStoredNameOf<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>, Field> = MongoModelsMap<TContract>[ModelName] extends { readonly storage: { readonly fields: infer StorageFields; }; } ? Field extends keyof StorageFields ? StorageFields[Field] extends { readonly field: infer StoredName extends string; } ? StoredName : never : never : never
 ./contract: type PolymorphicIndexScope = { readonly discriminatorField: string; readonly discriminatorValue: boolean | number | string; }
 ./contract: type RootModelName<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = TContract['roots'][RootName] extends { readonly model: infer M extends string; } ? M & keyof MongoModelsMap<TContract> : never
+./contract: type UnmappedDocumentFields = Readonly<Record<string, MongoDocumentFields>>
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
 ./family/control-adapter: interface LedgerEntryInsert
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property from: string

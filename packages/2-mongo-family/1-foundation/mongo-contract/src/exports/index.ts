@@ -12,6 +12,7 @@ export type {
   MongoDocumentShape,
   MongoDocumentType,
   MongoDocumentVariant,
+  UnmappedDocumentFields,
 } from '../collection-document-shapes';
 export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
@@ -156,6 +157,7 @@ export {
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
+export { unmappedStoredNamesOf } from '../unmapped-fields';
 export { validateMongoStorage } from '../validate-storage';
 export {
   validatorEnumMemberRefusalOf,

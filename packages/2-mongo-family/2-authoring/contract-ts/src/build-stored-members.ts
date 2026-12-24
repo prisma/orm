@@ -1,50 +1,7 @@
 import { DOCUMENT_ID } from '@internal/mongo-contract';
-import { storedNameOf } from './build-models';
-import {
-  type BuildRefusal,
-  type FieldKey,
-  modelFieldKey,
-  type RelationKey,
-} from './build-refusals';
-import type { EmbedRelationNode, FieldNode, ModelNode, RelationNode } from './contract-definition';
-
-/** A field or embed relation of a model, with the name documents store it under. */
-type StoredMember = { readonly storedName: string } & (
-  | { readonly kind: 'field'; readonly key: FieldKey; readonly field: FieldNode }
-  | { readonly kind: 'embed'; readonly key: RelationKey; readonly relation: EmbedRelationNode }
-);
-
-function isEmbed(relation: RelationNode): relation is EmbedRelationNode {
-  return relation.on === undefined;
-}
-
-function storedMembersOf({
-  modelName,
-  fields,
-  relations = [],
-  storageRelations = {},
-}: ModelNode): readonly StoredMember[] {
-  return [
-    ...fields.map((field) => ({
-      kind: 'field' as const,
-      key: modelFieldKey(modelName, field.fieldName),
-      storedName: storedNameOf(field),
-      field,
-    })),
-    ...relations.filter(isEmbed).map((relation) => {
-      const { relationName } = relation;
-      const stored = Object.hasOwn(storageRelations, relationName)
-        ? storageRelations[relationName]
-        : undefined;
-      return {
-        kind: 'embed' as const,
-        key: { kind: 'relation' as const, model: modelName, relation: relationName },
-        storedName: stored?.field ?? relationName,
-        relation,
-      };
-    }),
-  ];
-}
+import type { BuildRefusal } from './build-refusals';
+import type { FieldNode, ModelNode } from './contract-definition';
+import { type StoredMember, storedMembersOf } from './stored-members';
 
 /** Two members of one document stored under one name, when at least one is an embed relation. Two fields are refused where the fields are built. */
 function sharedNameRefusals(

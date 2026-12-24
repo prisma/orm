@@ -1,0 +1,281 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
+import {
+  type MigrationOperationPolicy,
+  planOriginOf,
+} from '@internal/framework-components/control';
+import type { MongoContract } from '@internal/mongo-contract';
+import { mongoContract } from '@internal/mongo-contract-psl/provider';
+import { mongoTestStack } from '@internal/mongo-contract-psl/test';
+import { MongoMigrationPlanner, mongoTargetDescriptor } from '@internal/target-mongo/control';
+import { join } from 'pathe';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  fixturesDir,
+  loadPrisma6Schema,
+  mongoSourceContext,
+  serializeMongoContract,
+} from './support';
+
+const EVERY_CLASS: MigrationOperationPolicy = {
+  allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
+};
+
+const TYPES = `
+enum Level {
+  low
+  high
+}
+
+type Address {
+  city String
+}
+`;
+
+let dir: string;
+let count = 0;
+
+beforeAll(() => {
+  dir = mkdtempSync(join(fixturesDir, '.ignored-fields-'));
+});
+
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function modelText(name: string, fields: readonly string[]): string {
+  return `model ${name} {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  ${fields.join('\n  ')}
+
+  @@map("posts")
+}`;
+}
+
+type Models = Readonly<Record<string, readonly string[]>>;
+
+async function contractOf(models: Models, more = ''): Promise<MongoContract> {
+  const path = join(dir, `${++count}.prisma`);
+  writeFileSync(
+    path,
+    [
+      'datasource db {\n  provider = "mongodb"\n  url      = env("DATABASE_URL")\n}',
+      TYPES,
+      ...Object.entries(models).map(([name, fields]) => modelText(name, fields)),
+      more,
+    ].join('\n\n'),
+  );
+  const loaded = await loadPrisma6Schema(path);
+  if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
+  return read(serializeMongoContract(loaded.value));
+}
+
+const post = (...fields: readonly string[]) => contractOf({ Post: fields });
+
+function read(json: unknown): MongoContract {
+  return mongoTargetDescriptor.contractSerializer.deserializeContract(json);
+}
+
+/** The contract as 8.0.1 wrote it, without `documentShapes`. */
+function writtenBefore(contract: MongoContract): MongoContract {
+  const json = JSON.parse(JSON.stringify(serializeMongoContract(contract)));
+  for (const collection of Object.values(json.storage.namespaces.unbound.entries.collection)) {
+    Reflect.deleteProperty(Object(collection), 'documentShapes');
+  }
+  return read(json);
+}
+
+function shapesOf(contract: MongoContract) {
+  return contract.storage.namespaces['unbound']?.entries.collection?.['posts']?.documentShapes;
+}
+
+const hashOf = ({ storage }: MongoContract) => storage.storageHash;
+
+async function plan(fromContract: MongoContract, contract: MongoContract) {
+  const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
+    contract,
+    schema: contractToMongoSchemaIR(fromContract),
+    policy: EVERY_CLASS,
+    fromContract,
+    origin: planOriginOf(fromContract),
+    statements: [],
+    frameworkComponents: [],
+    snapshotsImportPath: '../../snapshots',
+  });
+  return result.kind === 'success'
+    ? {
+        operations: (await Promise.all(result.plan.operations)).map(({ label }) => label),
+        warnings: (result.warnings ?? []).map(({ summary }) => summary),
+      }
+    : { refused: result.conflicts.map(({ summary }) => summary) };
+}
+
+const NOTHING = { operations: [], warnings: [] };
+
+describe('a field a Prisma 6 schema marks @ignore', () => {
+  it.each([
+    ['a scalar', 'views Int'],
+    ['an optional field', 'views Int?'],
+    ['a stored name', 'views Int @map("v")'],
+    ['a native type', 'views String @db.ObjectId'],
+    ['a list', 'views Int[]'],
+    ['an enum', 'views Level'],
+    ['a composite type', 'views Address?'],
+    ['a list of a composite type', 'views Address[]'],
+  ])('is stored as it is without @ignore: %s', async (_label, field) => {
+    const [mapped, ignored] = [await post(field), await post(`${field} @ignore`)];
+
+    expect(shapesOf(ignored)).toEqual(shapesOf(mapped));
+    expect(hashOf(ignored)).toBe(hashOf(mapped));
+    expect(Object.keys(ignored.domain.namespaces['unbound']?.models['Post']?.fields ?? {})).toEqual(
+      ['id'],
+    );
+  });
+
+  it.each([
+    ['a type Prisma 8 has no codec for', 'at DateTime? @db.Timestamp @ignore', { nullable: true }],
+    [
+      'a list of one',
+      'at DateTime[] @db.Timestamp @ignore',
+      { nullable: false, many: { elementNullable: false } },
+    ],
+  ])('holds any value when it has %s', async (_label, field, settings) => {
+    expect(shapesOf(await post(field))?.[0]?.fields['at']).toEqual({
+      ...settings,
+      type: { kind: 'scalar', codecId: 'mongo/bson@1' },
+    });
+  });
+
+  it.each([
+    ['a literal default', 'views Int @default(0)'],
+    ['a generated default', 'at DateTime @default(now())'],
+    ['@updatedAt', 'at DateTime @updatedAt'],
+  ])('is read without %s', async (_label, field) => {
+    const contract = await post(`${field} @ignore`);
+    expect(Object.keys(shapesOf(contract)?.[0]?.fields ?? {})).toHaveLength(2);
+    expect(contract.execution).toBeUndefined();
+  });
+
+  it('stores nothing when it is a relation field', async () => {
+    const contract = await contractOf(
+      { Post: ['audit Audit? @ignore'] },
+      `model Audit {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  postId String @db.ObjectId
+  post   Post   @relation(fields: [postId], references: [id])
+
+  @@ignore
+}`,
+    );
+    expect(Object.keys(shapesOf(contract)?.[0]?.fields ?? {})).toEqual(['_id']);
+  });
+});
+
+describe('a plan after @ignore was added', () => {
+  const origins: readonly [string, (contract: MongoContract) => MongoContract][] = [
+    ['a contract 8.0.1 wrote', writtenBefore],
+    ['a contract that lists its documents', (contract) => contract],
+  ];
+
+  describe.each(origins)('from %s', (_label, asOrigin) => {
+    it.each([
+      ['views Int', 'views Int @ignore'],
+      ['views Int?', 'views Int? @ignore'],
+      ['views Int @map("v")', 'views Int @map("v") @ignore'],
+      ['views Level', 'views Level @ignore'],
+      ['views Address[]', 'views Address[] @ignore'],
+      ['views Int', 'views String @ignore'],
+    ])('touches no document: %s becomes %s', async (before, after) => {
+      const origin = asOrigin(await post('title String', before));
+      expect(await plan(origin, await post('title String', after))).toEqual(NOTHING);
+    });
+
+    it('still renames and removes the other fields', async () => {
+      const origin = asOrigin(await post('title String', 'old String', 'views Int'));
+      expect(await plan(origin, await post('title String @map("t")', 'views Int @ignore'))).toEqual(
+        {
+          operations: [
+            'Rename field title to t in collection posts',
+            'Remove field old from collection posts',
+          ],
+          warnings: [],
+        },
+      );
+    });
+
+    it('touches no document when one of two models in a collection ignores the field', async () => {
+      const models = (views: string) => ({
+        Post: ['title String', views],
+        Note: ['text String', 'views Int'],
+      });
+      expect(
+        await plan(
+          asOrigin(await contractOf(models('views Int'))),
+          await contractOf(models('views Int @ignore')),
+        ),
+      ).toEqual(NOTHING);
+    });
+
+    it('is refused when one model loses a field that another ignores in the same collection', async () => {
+      const origin = asOrigin(
+        await contractOf({
+          Post: ['title String', 'views Int'],
+          Note: ['text String', 'views Int'],
+        }),
+      );
+      const contract = await contractOf({
+        Post: ['title String'],
+        Note: ['text String', 'views Int @ignore'],
+      });
+      expect(await plan(origin, contract)).toEqual({
+        refused: [
+          'Cannot remove field "views" of model "Post" from collection "posts": model "Note" stores it in the same collection',
+        ],
+      });
+    });
+
+    it('is refused when a rename would take the values of the ignored field', async () => {
+      const origin = asOrigin(await post('views Int'));
+      const contract = await post('views Int @map("v")', 'old Int @map("views") @ignore');
+      expect(await plan(origin, contract)).toEqual({
+        refused: [
+          expect.stringContaining(
+            'the destination still stores "views", a field the contract source marks @ignore',
+          ),
+        ],
+      });
+    });
+  });
+
+  it('treats the field as existing when @ignore is removed beside another change', async () => {
+    const origin = await post('title String', 'views Int @ignore');
+    expect(await plan(origin, await post('title String', 'views Int', 'note String?'))).toEqual(
+      NOTHING,
+    );
+  });
+
+  it('removes nothing at the move to a Prisma 8 schema without the field, and adds the validator that checks the documents', async () => {
+    const path = join(dir, 'moved.prisma');
+    writeFileSync(
+      path,
+      `// use prisma-8
+
+model Post {
+  id    ObjectId @id @map("_id")
+  title String
+
+  @@map("posts")
+}
+`,
+    );
+    const moved = await mongoContract(path, mongoTestStack).source.load(mongoSourceContext([path]));
+    if (!moved.ok) throw new Error(JSON.stringify(moved.failure.diagnostics));
+    const origin = await post('title String', 'views Int @ignore');
+
+    expect(await plan(origin, read(serializeMongoContract(moved.value)))).toEqual({
+      operations: ['Add validator on posts'],
+      warnings: [],
+    });
+  });
+});

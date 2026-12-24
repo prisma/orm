@@ -42,6 +42,12 @@ describe('Mongo contract hashes', () => {
             storageHash: 'cd6ebb525e14f31bae2273d88fd279ae244eed5d9841dda37016a45c3a9d585f',
             profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
           },
+          {
+            name: 'mongo, read from a Prisma 6 schema with a field no model maps',
+            contract: savedContract('mongo-ignored-field'),
+            storageHash: 'e1e882c6cfd20745014c15f4a5a496883c6b8121a910555a9c0374b012731a5f',
+            profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
+          },
           ...['mongo-document-shapes-written', 'mongo-document-shapes-absent'].map((name) => ({
             name,
             contract: savedContract(name),
