@@ -129,6 +129,8 @@ const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all
 
 Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `await db.orm.users.all()` yields an array; see *Consuming the result* in [`queries.md`](./queries.md).
 
+When a read throws `RUNTIME.DECODE_FAILED`, see [A stored document that does not fit the contract](#workflow--a-stored-document-that-does-not-fit-the-contract).
+
 ## Workflow — Eager-loading relations (`.include`)
 
 Mongo reference relations eager-load through the same `.include('<relation>')` surface; the ORM lowers to `$lookup`:
@@ -208,6 +210,107 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+
+## Workflow — A stored document that does not fit the contract
+
+MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. A read then throws `RUNTIME.DECODE_FAILED` instead of returning a value the type does not allow: `details.reason` says what is wrong, `details.path` and `details.documentId` where. The path has the stored names; `select` and the ORM's writes take the names in the contract, so for `name String @map("full_name")` the error says `full_name` and you write `name`. One such document fails the whole query. For a field of an included document, `documentId` is that of the document you read, and `path` starts with the relation (`author.name`): read the related collection itself to find the one to repair.
+
+- **Was it a write?** `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat it. An error without `write` does not prove that nothing was stored.
+- **To read the rest,** leave the field out: `.select('title')`.
+- **To repair it,** look at what is stored, show the user, and let them choose the value. Then write it with `updateAndCount`, which returns no document:
+
+  ```typescript
+  import { ObjectId } from '@prisma/orm-mongo/bson';
+
+  const _id = new ObjectId(documentId);
+  const runtime = await db.runtime();
+  const [stored] = await runtime.query(
+    db.raw.collection('users').aggregate([{ $match: { _id } }]).build(),
+  );
+  // Keep a copy first, here of the database `shop`. JSON text would lose the BSON types.
+  await runtime
+    .query(
+      db.raw
+        .collection('users')
+        .aggregate([
+          { $match: { _id } },
+          {
+            $merge: {
+              into: { db: 'shop_before_repair', coll: 'users' },
+              whenMatched: 'keepExisting',
+            },
+          },
+        ])
+        .build(),
+    )
+    .toArray();
+  await db.orm.users
+    .where({ id: documentId })
+    .updateAndCount((u) => [u.name.set('Ada'), u('address.city').set('Rome')]);
+  ```
+
+  - `documentId` is the hex text of an ObjectId. An id that is text has quotes around it: use `JSON.parse(documentId)`. Check that the update returned 1.
+  - To undo the repair, run the same `$merge` the other way with the `mongodb` driver, with `whenMatched: 'replace'` and the option `{ bypassDocumentValidation: true }`. It puts the whole old document back, so changes made to it since the repair are lost, and a document deleted since then returns. Drop the copy once the user has confirmed the repair, because it can hold personal data. If you may not write to a second database, copy into a collection of the same one, and do not accept the `--delete` that `prisma db update` then asks for.
+  - **A wrong `_id`** can't be repaired this way: the ORM can't address the document when the id is of another type than the contract's, and MongoDB can't change an `_id`. It takes a new document in place of the old one, and other collections may refer to the old id. Ask the user first.
+  - For a field inside an embedded document, set only its path, as above. An object, as in `updateAndCount({ address: { city: 'Rome' } })`, replaces the whole embedded document.
+  - If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error of the read names one field, so look for others in `stored`. A key the contract does not name causes error 121 too: never delete it to satisfy the validator, but ask the user whether to add it to the contract or to remove it. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
+- **To delete it,** use `deleteAndCount`. `deleteAll` reads the documents first, and deletes nothing when one does not fit.
+- **To find every such document,** from the root of the application:
+
+  ```bash
+  node --env-file=.env <this skill's folder>/references/scripts/find-unreadable-documents.ts <path to contract.json>
+  ```
+
+  `DATABASE_URL` holds the URL, with the name of the database; leave `--env-file=.env` out when it is already set. The script only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
+- **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
+- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, and Prisma 8 returns `[]` where Prisma 6 returned `null` for a list missing inside a composite value. Write these lists before you move to a Prisma 8 schema: [Write the lists Prisma 6 left out](#workflow--write-the-lists-prisma-6-left-out).
+
+## Workflow — Write the lists Prisma 6 left out
+
+Prisma 6 stores nothing for a list your code does not set. With a contract read from the Prisma 6 schema such a list reads as `[]`, but `.where({ tags: [] })` does not find the document. With a Prisma 8 schema the read fails, and on a collection Prisma manages the move stops first with `MIGRATION.PRECHECK_FAILED`. Nothing writes these lists for you: write them before the move, or make them optional in the Prisma 8 schema.
+
+The script of the section above, run with the contract of the Prisma 6 schema, lists the fields to write, with `[]` in the path for each list on the way. Run the command of the same form in `mongosh` for each field, with stored names:
+
+```js
+// tags
+db.users.updateMany(
+  { tags: { $eq: null, $not: { $type: 'array' } } },
+  { $set: { tags: [] } },
+)
+
+// address.tags
+db.users.updateMany(
+  { address: { $type: 'object', $not: { $type: 'array' } }, 'address.tags': { $eq: null, $not: { $type: 'array' } } },
+  { $set: { 'address.tags': [] } },
+)
+
+// homes[].tags
+db.users.updateMany(
+  { homes: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } },
+  { $set: { 'homes.$[home].tags': [] } },
+  { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': { $eq: null, $not: { $type: 'array' } } }] },
+)
+```
+
+- **Keep every `$not`.** `$eq: null` matches a missing field and a stored `null`, but also a list that holds a `null`, and without the `$not` the update empties that list.
+- **For a deeper field,** check with `$type` what directly holds the list, such as `'address.geo'` or `'home.address'`, and give each list on the way an array filter that checks that the next one is there. Otherwise the update creates a composite value that was missing, or stops halfway. For example `homes[].rooms[].tags`:
+
+  ```js
+  db.users.updateMany(
+    { homes: { $elemMatch: { rooms: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } } } },
+    { $set: { 'homes.$[home].rooms.$[room].tags': [] } },
+    { arrayFilters: [
+      { 'home.rooms': { $type: 'array' } },
+      { room: { $type: 'object' }, 'room.tags': { $eq: null, $not: { $type: 'array' } } },
+    ] },
+  )
+  ```
+
+- Write the outer lists first, and compare the number of documents with the script's before each update.
+- Write only required lists: in an optional field, a missing value means `null`.
+- For a list inside a composite value Prisma 6 reads `null` before the update and `[]` after it. Change code that checks for that `null` first.
+- Prisma 6 goes on leaving out lists. So once it has stopped writing, and before the move, run the commands again, and then the script: it must report no list that is not stored.
+- Where a composite type contains itself, neither the script, nor a read, nor the validator looks below that point, and the values there come as they are stored. Write those lists too if your code reads them.
 
 ## Workflow — Aggregates
 

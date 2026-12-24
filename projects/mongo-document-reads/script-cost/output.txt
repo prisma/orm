@@ -1,0 +1,14 @@
+2026-12-24, the default MongoDB of mongodb-memory-server on WiredTiger, Node v24.22.0, other jobs running on the machine. Every document is refused, the slowest case. The cursor stayed open to the end.
+
+Database: million
+
+Documents read:
+  rows (collection rows): 1000000
+
+A read with this contract refuses these documents:
+
+rows: added (collection rows): missing-value in 1000000 documents
+  _id: 6b2d465ca362dc914a583097, 6b2d465ca362dc914a583098, 6b2d465ca362dc914a583099, 6b2d465ca362dc914a58309a, 6b2d465ca362dc914a58309b, …
+
+Not checked: embedded models, the length of a vector, and relations whose document is gone.
+1000000 documents: 389 s, peak memory 552176 kB, exit 1

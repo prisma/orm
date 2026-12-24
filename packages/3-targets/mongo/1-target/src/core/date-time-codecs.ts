@@ -125,7 +125,7 @@ export const mongoDateTemporalCodec = mongoCodec({
     ),
 });
 
-/** A time of day, stored as a BSON string and read as that string, `09:30:00.000`. A write pads a string with fewer fraction digits to three. */
+/** A time of day, stored as a BSON string and read as that string, `09:30:00.000`. A write pads a string with fewer fraction digits to three; a read refuses a stored string in any other form. */
 export const mongoTimeStringCodec = mongoCodec({
   typeId: MONGO_TIME_STRING_CODEC_ID,
   dataType: mongoTime,

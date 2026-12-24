@@ -1,0 +1,59 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 5.7s using pnpm v10.27.0
+=== validate-only/optional-relation-required-key.prisma
+The schema at validate-only/optional-relation-required-key.prisma is valid 🚀
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 25ms
+
+=== RUN
+s <- int: ERROR P2023 ncludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '5' to 'String' for the field 's'. 
+s <- bool: ERROR P2023 udes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert 'true' to 'String' for the field 's'. 
+s <- objectId: [{"s":"6b2ceb9a9772cee31286a0ce"}] 
+s <- date: ERROR P2023 } <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert 'DateTime("1970-01-01 0:00:00.0 +00:00:00")' to 'String' for the field 's'. 
+s <- null: ERROR P2032 sole.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Error converting field "s" of expected non-nullable type "String", found incompatible value of "null". 
+so <- int: ERROR P2023 cludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '5' to 'String' for the field 'so'. 
+i <- double 5.0: [{"i":5}] 
+i <- double 5.5: [{"i":5}] 
+i <- int: [{"i":5}] 
+i <- long 2^40: [{"i":1099511627776}] 
+i <- string: ERROR P2023 includes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"5"' to 'Int' for the field 'i'. 
+i <- null: ERROR P2032 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Error converting field "i" of expected non-nullable type "Int", found incompatible value of "null". 
+f <- int: [{"f":5}] 
+f <- long: [{"f":5}] 
+f <- decimal: ERROR P2023 cludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '5.5' to 'Float' for the field 'f'. 
+f <- string: ERROR P2023 cludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"5"' to 'Float' for the field 'f'. 
+b <- int 1: ERROR P2023 cludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '1' to 'Boolean' for the field 'b'. 
+b <- string: ERROR P2023 s(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"true"' to 'Boolean' for the field 'b'. 
+big <- int: [{"big":"5n"}] 
+big <- double 5.0: ERROR P2023 ludes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '5' to 'BigInt' for the field 'big'. 
+big <- double 5.5: ERROR P2023 des(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '5.5' to 'BigInt' for the field 'big'. 
+big <- string: ERROR P2023 des(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"5"' to 'BigInt' for the field 'big'. 
+dt <- string: ERROR P2023 .log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"2024-01-01T00:00:00.000Z"' to 'DateTime' for the field 'dt'. 
+dt <- long: ERROR P2023  → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '1700000000000' to 'DateTime' for the field 'dt'. 
+dt <- timestamp: [{"dt":"2023-11-14T22:13:20.000Z"}] 
+oid <- hex string: [{"oid":"64aa64aa64aa64aa64aa64aa"}] 
+oid <- other string: [{"oid":"x"}] 
+bytes <- uuid: [{"bytes":{"0":107,"1":41,"2":252,"3":64,"4":202,"5":71,"6":16,"7":103,"8":179,"9":29,"10":0,"11":221,"12":1,"13":6,"14":98,"15":218}}] 
+bytes <- string: ERROR P2023 es(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"x"' to 'Bytes' for the field 'bytes'. 
+role <- not a member: ERROR undefined calar = !['point', 'pointo', 'points'].includes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Value 'OWNER' not found in enum 'Role' 
+role <- int: ERROR P2023 ole.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '1' to 'Enum((FileId(0), EnumId(2)))' for the field 'role'. 
+json <- date: [{"json":{"$date":"1970-01-01T00:00:00Z"}}] 
+json <- missing: ERROR P2032 ole.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Error converting field "json" of expected non-nullable type "Json", found incompatible value of "null". 
+def <- null: [{"def":false}] 
+tags <- null: [{"tags":[]}] 
+tags <- one string: ERROR P2023 ); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '"a"' to 'List of String' for the field 'tags'. 
+tags <- [1]: ERROR P2023 udes(field); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '1' to 'String' for the field 'tags'. 
+tags <- ['a', null]: ERROR P2032 e.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Error converting field "tags" of expected non-nullable type "String", found incompatible value of "null". 
+point <- missing: ERROR undefined ); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Attempted to serialize 'null' with non-composite compatible type '"Point"' for field point. 
+point <- null: ERROR undefined ); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Attempted to serialize 'null' with non-composite compatible type '"Point"' for field point. 
+point <- string: ERROR undefined ); → 32 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Attempted to serialize 'null' with non-composite compatible type '"Point"' for field point. 
+point <- without its list: [{"point":{"x":1,"s":null}}] 
+point <- without its int: ERROR P2032 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Error converting field "x" of expected non-nullable type "Int", found incompatible value of "null". 
+point <- array: ERROR P2023 `, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert 'Array([Document({"x": Int32(1), "s": Array([])})])' to 'Document' for the field 'point'. 
+pointo <- string: [{"pointo":null}] 
+points <- null: [{"points":[]}] 
+points <- one document: ERROR P2023 console.log(`${field} <- ${label}:`, await attempt(() => p.t.findMany( Inconsistent column data: Failed to convert '{ "x": 1, "s": [] }' to 'List' for the field 'points'. 
+points <- [null]: [{"points":[]}] 
+include author, one is gone: ERROR undefined 6 console.log('include author, one is gone:', await attempt(() => p.post.findMany( Inconsistent query result: Field author is required to return data, got `null` instead.
+posts without include: [{"id":1,"authorId":1},{"id":2,"authorId":99}]

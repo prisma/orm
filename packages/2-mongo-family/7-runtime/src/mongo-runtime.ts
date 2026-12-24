@@ -16,6 +16,7 @@ import {
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
+import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   MongoCodecLookup,
@@ -381,8 +382,45 @@ class MongoRuntimeImpl
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
   ): AsyncGenerator<Row, void, unknown> {
-    const stream = run.runQuery(exec, () => this.runDriver(exec));
-    for await (const rawRow of stream) {
+    if (exec.resultShape !== undefined) {
+      assertShapeCodecs(exec.resultShape, this.#codecs, exec.command.collection);
+    }
+    if (exec.command.kind === 'aggregate') {
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, () => this.runDriver(exec));
+    } else {
+      // Not `yield*`, which would hand an error the caller throws into this generator to the catch below.
+      for await (const row of this.#rowsOfWrite<Row>(run, exec, codecCtx)) yield row;
+    }
+  }
+
+  /** The rows of a write. Once the driver has answered, the write is applied, and any error of ours says so. */
+  async *#rowsOfWrite<Row>(
+    run: MongoStatementActivityRun,
+    exec: MongoExecutionPlan,
+    codecCtx: CodecCallContext,
+  ): AsyncGenerator<Row, void, unknown> {
+    const runDriver = () => this.runDriver(exec);
+    let applied = false;
+    async function* answer(): AsyncGenerator<Record<string, unknown>, void, unknown> {
+      for await (const row of runDriver()) {
+        applied = true;
+        yield row;
+      }
+    }
+    try {
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, answer);
+    } catch (error) {
+      throw applied ? failureAfterWrite(error) : error;
+    }
+  }
+
+  async *#rowsOf<Row>(
+    run: MongoStatementActivityRun,
+    exec: MongoExecutionPlan,
+    codecCtx: CodecCallContext,
+    runDriver: () => AsyncIterable<Record<string, unknown>>,
+  ): AsyncGenerator<Row, void, unknown> {
+    for await (const rawRow of run.runQuery(exec, runDriver)) {
       checkAborted(codecCtx, 'stream');
       if (exec.resultShape === undefined) {
         yield blindCast<Row, 'driver row matches plan _row phantom when resultShape is absent'>(
@@ -395,6 +433,7 @@ class MongoRuntimeImpl
           this.#codecs,
           exec.command.collection,
           codecCtx,
+          { deleted: exec.command.kind === 'findOneAndDelete' },
         );
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
       }

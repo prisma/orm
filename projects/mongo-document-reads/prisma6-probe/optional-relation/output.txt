@@ -1,0 +1,14 @@
+Done in 5.9s using pnpm v10.27.0
+✔ Generated Prisma Client (v6.19.3) to ./required in 21ms
+✔ Generated Prisma Client (v6.19.3) to ./optional in 21ms
+required include, one author gone: ERROR undefined 14 await t('include, one author gone:', () => p.post.findMany( Inconsistent query result: Field author is required to return data, got `null` instead.
+required delete an author with a post: ERROR P2014 ', () => p.author.delete( The change you are trying to make would violate the required relation 'AuthorToPost' between the `Post` and `Author` models.
+required delete an author without one: {"id":2}
+required stored posts [{"_id":1,"authorId":1},{"_id":2,"authorId":99}]
+optional include, one author gone: [{"id":1,"authorId":1,"author":{"id":1}},{"id":2,"authorId":99,"author":null}]
+optional delete an author with a post: ERROR P2014 ', () => p.author.delete( The change you are trying to make would violate the required relation 'AuthorToPost' between the `Post` and `Author` models.
+optional delete an author without one: {"id":2}
+optional stored posts [{"_id":1,"authorId":1},{"_id":2,"authorId":99}]
+=== the relation's type in each generated client
+required/index.d.ts:2126:      author: Prisma.$AuthorPayload<ExtArgs>
+optional/index.d.ts:2126:      author: Prisma.$AuthorPayload<ExtArgs> | null

@@ -114,7 +114,7 @@ describe('a model whose fields are stored under other names', () => {
         ),
       }),
       expect.objectContaining({ sort: { created_at: -1 } }),
-      expect.objectContaining({ projection: { display_name: 1, _id: 0 } }),
+      expect.objectContaining({ projection: { display_name: 1, _id: 1 } }),
     ]);
   });
 
