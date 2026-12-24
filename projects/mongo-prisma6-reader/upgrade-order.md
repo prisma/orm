@@ -85,7 +85,7 @@ On a large collection, do this in a quiet period. *(1.11)*
 
 For a key stored as text to an ObjectId id, one relation at a time. *(2.1; not run yet)*
 
-1. Change the field to `ObjectId`, and plan with `--convert`. The migration converts the stored values and changes the validator.
+1. Change the field to `ObjectId`, and plan with `migration plan --delete Session.userId`. Despite its name, the statement keeps the field: the migration casts each text to an ObjectId and changes the validator, and stops at a value that isn't one. For values no cast converts, `--convert Session.userId` leaves a placeholder for your own update. (Both planned; not applied to a database yet.)
 2. Migrate, then deploy the application with the new contract.
 3. Add the relation, and replace the two queries with an include.
 
