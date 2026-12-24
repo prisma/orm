@@ -24,7 +24,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
 | B3 | The validator in its final form | TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
-| B5 | `@ignore` fields are recorded | TML-4393 | B4 | Not started |
+| B5 | A plan asks about an `@ignore` field before it is lost | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
 One implementer works at a time, because the machine is shared. Order: A1, A2, B1, A3, A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
@@ -49,7 +49,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
 - **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Notes:** starts with a failing test for the wrong comparison. The old planner did not carry out a wrong cast: it refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
@@ -64,6 +64,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 14, except on a `tolerated` collection.
 - **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
 - **Notes:** confirmed by a run. First the mechanism, with `Date` as the type that uses it: a data type declares the condition for values it does not hold. `Uuid` and `Bytes` (project 1.10) declare theirs once the type exists and `ops.json` holds BSON values (project 1.2). A5 and `Uuid` ship in the same release. An operation that only checks has an empty `run`; if the reader of `ops.json` in 8.0.1-ea.0 refuses that, this part moves to group B. If the work is larger than one slice, tell the coordinator.
+- **Also test:** a team that changed `Bytes` to `Uuid` before this slice and converted the values by hand (#31632 will probably merge first). Its last saved contract may still say `Bytes`, so the plan would find the change now and ask for `--convert`, which only checks. The upgrade instruction says what such a team does.
 
 ### A6. A validator too large for MongoDB is refused at emit
 
@@ -97,9 +98,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 1, 2, 10 where contracts are known, and 14 on a `tolerated` collection.
 - **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documentShapes` entries; ADRs 224 and 324; the reference text of `db sign`.
 
-### B5. `@ignore` fields are recorded
+### B5. A plan asks about an `@ignore` field before it is lost
 
-- **Outcome:** the Prisma 6 reader passes ignored fields through `ContractDefinition`, and a plan asks about one before it is lost.
+- **Outcome:** B1 records the field and never removes it. This slice asks about it when a Prisma 8 schema leaves it out.
 - **Criteria:** 6, and a case in the fixed-hash test for a field no model maps.
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
@@ -140,4 +141,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: A5 covers a change between `Bytes` and `Uuid`, where the server cannot rewrite the values, and a changed `_id` type.
 - 2026-12-24: the key in `contract.json` is `documentShapes`, not `documents`, after the system design review of A2.
 - 2026-12-24: B2 moved behind B3 and B5. The CI of B1 did not need it, and B3 can change the validators of Prisma's own collections again.
-- 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 must not be released without B5.
+- 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 records these fields, and a plan removes nothing the new contract still records. The question at the move to Prisma 8 stays in B5.
