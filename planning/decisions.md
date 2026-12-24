@@ -48,7 +48,7 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 
 ## Considered and rejected
 
-- **Record `onDelete` in the contract without acting on it.** It puts a promise in the contract that nothing keeps. **Refuse such a schema.** We held this for a day. It protects nobody: every relation has an action that the old client carries out, written or not, so removing the written one only swaps it for another.
+- **Record `onDelete` in the contract without acting on it.** It puts a promise in the contract that nothing keeps. **Refuse such a schema.** We first decided this, and changed it the same day. It protects nobody: every relation has an action that the old client carries out, written or not, so removing the written one only swaps it for another.
 - **Extend the framework's many-to-many relation type to id lists.** That type requires a join table, so this would change what it means.
 - **A new definition of GA for MongoDB.** We already have one that worked.
 

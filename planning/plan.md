@@ -50,7 +50,7 @@ flowchart LR
   docs --> proof
 ```
 
-- **The contract format comes first.** Recording each collection's fields changes every MongoDB storage hash, and so every signature, migration and ref. Projects 1.1 and 1.2 ship together, with 1.4's change to `roots` if it is ready, so that users go through it once. An upgrade is an ordinary `contract emit`, `migration plan` and `db migrate`, so a later project that changes a hash doesn't have to be waited for ([rollout.md](rollout.md), item 1). Every merged pull request is complete, with its docs and upgrade instructions, because a release publishes every database and MongoDB can't hold one back.
+- **The contract format comes first.** Recording each collection's fields changes every MongoDB storage hash, and so every signature, migration and ref. Projects 1.1 and 1.2 ship together, so that users go through it once. The new client names (1.4) change `roots` in `contract.json`, which is in no hash, so they don't wait. An upgrade is an ordinary `contract emit`, `migration plan` and `db migrate`, so a later project that changes a hash doesn't have to be waited for ([rollout.md](rollout.md), item 1). Every merged pull request is complete, with its docs and upgrade instructions, because a release publishes every database and MongoDB can't hold one back.
 - **The client API comes first on the query side.** What `db.query`, `db.runtime()` and the collection type mean decides how filters, includes and the pipeline builder look.
 - **Reducing the published names comes last in stream 1,** when the other projects have settled what they need.
 - **A first real upgrade starts early** and is repeated at the end. On PostgreSQL, real applications came late and so did the problems they found.
