@@ -86,25 +86,49 @@
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 26,
-    "message": "Field \"Address.city\": @default(\"unknown\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, on create and also when it reads a stored \"Address\" value that lacks \"city\". Without the default, that read fails, and every \"Address\" value the Prisma 6 app writes must then include \"city\". So first write the value into every stored \"Address\" value that lacks it, then set it in the application code that creates documents, and only then remove the default."
+    "line": 22,
+    "message": "Field \"Post.tier\": @default(FREE) is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today on create, so without it every Prisma 6 create call must then pass \"tier\". It fails to read a document that lacks \"tier\", with the default or without it. First write the stored value of the member, \"free\", into every document that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 27,
-    "message": "Field \"Address.country\": @default(\"nl\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: a value of type \"Address\" written without \"country\" no longer gets the default value. Set the value in the application code that creates documents, then remove the default."
+    "line": 24,
+    "message": "Field \"Post.other_address\": @default(\"{}\") is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 28,
-    "message": "Field \"Address.since\": @default(now()) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every \"Address\" value the Prisma 6 app writes must then include \"since\". Set the value in the application code that creates documents, then remove the default."
+    "message": "Field \"Address.city\": @default(\"unknown\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, on create and also when it reads a stored \"Address\" value that lacks \"city\". Without the default, that read fails, and every \"Address\" value the Prisma 6 app writes must then include \"city\". So first write the value into every stored \"Address\" value that lacks it, then set it in the application code that creates documents, and only then remove the default."
   },
   {
     "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 29,
+    "message": "Field \"Address.country\": @default(\"nl\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: a value of type \"Address\" written without \"country\" no longer gets the default value. Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 30,
+    "message": "Field \"Address.since\": @default(now()) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every \"Address\" value the Prisma 6 app writes must then include \"since\". Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 31,
     "message": "Field \"Address.code\": @default(auto()) is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 32,
+    "message": "Field \"Address.tier\": @default(FREE) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today on create, so without it every \"Address\" value the Prisma 6 app writes must then include \"tier\". It fails to read a stored \"Address\" value that lacks \"tier\", with the default or without it. First write the stored value of the member, \"free\", into every stored \"Address\" value that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 33,
+    "message": "Field \"Address.point\": @default(\"{}\") is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
   }
 ]
