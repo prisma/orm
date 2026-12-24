@@ -8,6 +8,7 @@ On-disk migration persistence, hash verification, and history reconstruction for
 
 - **Types**: Define the migration package shape (`MigrationMetadata`, `MigrationOps`, `MigrationPackage`, `MigrationGraph`)
 - **I/O**: Read and write migration packages to/from disk (`migration.json` + `ops.json`)
+- **Out-of-date `ops.json`**: Write `ops.source.json`, the `migration.ts` that `ops.json` was written from, and tell whether `migration.ts` changed since ([ADR 355](../../../../docs/architecture%20docs/adrs/ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md))
 - **Hashing**: Compute and verify content-addressed migration hashes for tamper detection
 - **History reconstruction**: Reconstruct and navigate migration history (path finding, latest migration detection, cycle/orphan detection)
 
@@ -82,13 +83,15 @@ graph TD
 
 ## On-Disk Format
 
-Each migration is a directory containing two files:
+Each migration is a directory. The runner needs only its first two files:
 
 ```
 migrations/
   20260225T1430_add_users/
     migration.json    # MigrationMetadata
     ops.json          # MigrationPlanOperation[]
+    migration.ts      # what the developer edits; running it writes the others
+    ops.source.json   # the migration.ts that ops.json was written from
 ```
 
 See [ADR 028](../../../../docs/architecture%20docs/adrs/ADR%20028%20-%20Migration%20Structure%20%26%20Operations.md) and [ADR 001](../../../../docs/architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md) for design rationale.

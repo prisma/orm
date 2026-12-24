@@ -1972,7 +1972,7 @@ importers:
         specifier: ^2.2.9
         version: 2.2.10
       prettier:
-        specifier: ^3.9.10
+        specifier: 3.10.1
         version: 3.10.1
     devDependencies:
       '@internal/publish-surface':
@@ -2076,7 +2076,7 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
       prettier:
-        specifier: ^3.9.10
+        specifier: 3.10.1
         version: 3.10.1
     devDependencies:
       '@repo/test-utils':
@@ -7421,7 +7421,7 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
       prettier:
-        specifier: ^3.9.10
+        specifier: 3.10.1
         version: 3.10.1
       string-width:
         specifier: ^8.3.0
