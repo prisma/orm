@@ -128,39 +128,6 @@ describe('documentShapes in a built contract', () => {
 });
 
 describe('documents a collection cannot hold', () => {
-  const Base = model('Base', {
-    collection: 'items',
-    fields: { kind: text },
-    discriminator: { field: 'kind', variants: { Leaf: { value: 'leaf' } } },
-  });
-
-  it('are refused when a variant declares an _id of another type than its base leaves to MongoDB', () => {
-    expect(errorOf(Base, model('Leaf', { base: Base, fields: { _id: text } }))).toEqual({
-      code: 'CONTRACT.COLLECTION_INVALID',
-      message:
-        'Variant model "Leaf" field "_id" is stored as "_id", but its base "Base" declares no _id, so the collection\'s documents have the ObjectId that MongoDB adds. Declare the field on "Base" and remove it from "Leaf".',
-      meta: {
-        modelName: 'Leaf',
-        fieldName: '_id',
-        baseModel: 'Base',
-        reason: 'document-id-on-variant',
-      },
-    });
-  });
-
-  it('are accepted when the variant declares the _id MongoDB adds, which the entry holds once', () => {
-    expect(
-      collectionsOf(Base, model('Leaf', { base: Base, fields: { _id, leaf: text } }))['items']
-        .documentShapes,
-    ).toEqual([
-      {
-        fields: { _id: scalar('mongo/objectId@1'), kind: scalar('mongo/string@1') },
-        discriminator: 'kind',
-        variants: { leaf: { fields: { leaf: scalar('mongo/string@1') } } },
-      },
-    ]);
-  });
-
   it('are refused when a list of embedded models is stored as _id', () => {
     const Doc = model('Doc', {
       collection: 'docs',

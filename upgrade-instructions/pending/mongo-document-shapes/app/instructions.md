@@ -9,7 +9,7 @@ changes:
         - '"targetFamily"\s*:\s*"mongo"'
   - id: mongo-document-id-refused
     summary: |
-      `contract emit` refuses three more MongoDB contracts whose documents MongoDB cannot store: a variant that gives `_id` another type while its base declares none, an optional or list value object stored as `_id`, and, in TypeScript, a list of embedded models stored as `_id`.
+      `contract emit` refuses two more MongoDB contracts whose documents MongoDB cannot store: an optional or list value object stored as `_id`, and, in TypeScript, a list of embedded models stored as `_id`.
     detection:
       glob: "**/*.{prisma,ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -57,8 +57,7 @@ Restore the project's files and run `prisma db sign` with the earlier release, o
 
 ## `mongo-document-id-refused`
 
-This applies only when `contract emit` fails with `PSL_MONGO_ID_INVALID`, `CONTRACT.COLLECTION_INVALID` or `CONTRACT.RELATION_INVALID` and the message names `_id`. MongoDB refuses a document without an `_id` or with an array there, and a collection has one type of `_id`.
+This applies only when `contract emit` fails with `PSL_MONGO_ID_INVALID`, `CONTRACT.COLLECTION_INVALID` or `CONTRACT.RELATION_INVALID` and the message names `_id`. MongoDB refuses a document without an `_id` or with an array there. If the message is about a variant, follow `mongo-document-id-on-variant`.
 
-- **A variant's `_id` is of another type than its base's.** Declare the field on the base and remove it from the variant.
 - **A value object stored as `_id` is optional or a list.** Make it required and a single value, or give the field another stored name if the documents hold it under one.
 - **A list of embedded models is stored as `_id`.** Give the relation the stored name the documents use, in `storageRelations`.

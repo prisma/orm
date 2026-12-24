@@ -1,6 +1,6 @@
 import { DOCUMENT_ID } from '@internal/mongo-contract';
 import type { BuildRefusal } from './build-refusals';
-import type { FieldNode, ModelNode } from './contract-definition';
+import type { ModelNode } from './contract-definition';
 import { type StoredMember, storedMembersOf } from './stored-members';
 
 /** Two members of one document stored under one name, when at least one is an embed relation. Two fields are refused where the fields are built. */
@@ -22,18 +22,7 @@ function sharedNameRefusals(
   });
 }
 
-/** Whether `field` is the `_id` MongoDB adds to a document inserted without one. */
-function isAddedDocumentId({ type, nullable, many, enumName }: FieldNode): boolean {
-  return (
-    type.kind === 'scalar' &&
-    type.codecId === 'mongo/objectId@1' &&
-    !nullable &&
-    !many &&
-    enumName === undefined
-  );
-}
-
-function rootDocumentIdRefusal(member: StoredMember): BuildRefusal | undefined {
+function documentIdRefusal(member: StoredMember): BuildRefusal | undefined {
   if (member.kind === 'embed') {
     const { key, relation } = member;
     return relation.cardinality === '1:N'
@@ -50,17 +39,8 @@ function rootDocumentIdRefusal(member: StoredMember): BuildRefusal | undefined {
   };
 }
 
-function variantDocumentIdRefusal(
-  member: StoredMember,
-  baseModel: string,
-): BuildRefusal | undefined {
-  return member.kind === 'field' && !isAddedDocumentId(member.field)
-    ? { kind: 'documentIdOnVariant', key: member.key, baseModel }
-    : undefined;
-}
-
 /**
- * Refuses documents a collection cannot hold: two members stored under one name, an `_id` whose type only a variant declares, and an `_id` that is a list of objects or an optional one. An `_id` with a codec is left to `mongoContractRefusalsOf`.
+ * Refuses documents a collection cannot hold: two members stored under one name, and an `_id` that is a list of objects or an optional one. An `_id` with a codec is left to `mongoContractRefusalsOf`, and one that only a variant declares to `buildModels`.
  */
 export function checkStoredMembers(models: readonly ModelNode[], refusals: BuildRefusal[]): void {
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
@@ -69,12 +49,9 @@ export function checkStoredMembers(models: readonly ModelNode[], refusals: Build
     const members = storedMembersOf(model);
     const baseMembers = base === undefined ? [] : storedMembersOf(base);
     refusals.push(...sharedNameRefusals(members, baseMembers));
-    if (model.collection === undefined || model.owner !== undefined) continue;
-    const isDocumentId = ({ storedName }: StoredMember) => storedName === DOCUMENT_ID;
-    const id = members.find(isDocumentId);
-    if (id === undefined || baseMembers.some(isDocumentId)) continue;
-    const refusal =
-      base === undefined ? rootDocumentIdRefusal(id) : variantDocumentIdRefusal(id, base.modelName);
+    if (model.collection === undefined || model.owner !== undefined || base !== undefined) continue;
+    const id = members.find(({ storedName }) => storedName === DOCUMENT_ID);
+    const refusal = id && documentIdRefusal(id);
     if (refusal !== undefined) refusals.push(refusal);
   }
 }

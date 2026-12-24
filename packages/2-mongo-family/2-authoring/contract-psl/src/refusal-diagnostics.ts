@@ -124,6 +124,23 @@ function generatedListDiagnostic(field: FieldSite, label: string): PslDiagnostic
   );
 }
 
+function documentIdOnUpdateDiagnostic(field: FieldSite, label: string): PslDiagnostic {
+  const code = 'PSL_MONGO_ID_INVALID';
+  const problem = `${label} is stored as _id and generates a value on every update, but MongoDB refuses to change an _id.`;
+  const attribute = field.generatorAttributes.onUpdate;
+  return attribute === undefined
+    ? atField(
+        field,
+        code,
+        `${problem} Its type alias "${field.typeAlias?.name}" sets @onUpdate; use a type that does not.`,
+      )
+    : {
+        code,
+        message: `${problem} Remove @onUpdate(${attribute.argument}).`,
+        ...field.source.at(attribute.span),
+      };
+}
+
 function generatedOnValueObjectDiagnostic(field: FieldSite, owner: string): PslDiagnostic {
   const fieldName = field.symbol.name;
   return atField(
@@ -318,14 +335,12 @@ export function refusalDiagnostic(
         'PSL_DUPLICATE_STORED_NAME',
         `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
       );
-    case 'documentIdOnVariant': {
-      const { key, baseModel } = refusal;
+    case 'documentIdOnVariant':
       return atField(
-        fieldSiteOf(sites, key),
+        fieldSiteOf(sites, refusal.key),
         'PSL_MONGO_ID_INVALID',
-        `Field "${key.owner.name}.${key.field}" is stored as "_id", but base model "${baseModel}" declares no _id, so the collection's documents have the ObjectId that MongoDB adds. Declare the field on "${baseModel}" and remove it from "${key.owner.name}".`,
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" is stored as _id, but the base model "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
       );
-    }
     case 'valueObjectAsDocumentId': {
       const { key, problem } = refusal;
       return atField(
@@ -439,6 +454,11 @@ export function refusalDiagnostic(
       );
     case 'generatedList':
       return generatedListDiagnostic(
+        fieldSiteOf(sites, refusal.key),
+        `Field "${refusal.key.owner.name}.${refusal.key.field}"`,
+      );
+    case 'documentIdGeneratedOnUpdate':
+      return documentIdOnUpdateDiagnostic(
         fieldSiteOf(sites, refusal.key),
         `Field "${refusal.key.owner.name}.${refusal.key.field}"`,
       );

@@ -5,11 +5,7 @@ import { contractError } from './contract-errors';
 type StoredMemberRefusal = Extract<
   BuildRefusal,
   {
-    kind:
-      | 'storedNameSharedWithEmbed'
-      | 'documentIdOnVariant'
-      | 'embeddedListAsDocumentId'
-      | 'valueObjectAsDocumentId';
+    kind: 'storedNameSharedWithEmbed' | 'embeddedListAsDocumentId' | 'valueObjectAsDocumentId';
   }
 >;
 
@@ -36,22 +32,6 @@ export function storedMemberError(refusal: StoredMemberRefusal): StructuredError
             first: first.name,
             second: second.name,
             reason: 'stored-name-shared-with-embed',
-          },
-        },
-      );
-    }
-    case 'documentIdOnVariant': {
-      const { key, baseModel } = refusal;
-      const variant = key.owner.name;
-      return contractError(
-        'CONTRACT.COLLECTION_INVALID',
-        `Variant model "${variant}" field "${key.field}" is stored as "_id", but its base "${baseModel}" declares no _id, so the collection's documents have the ObjectId that MongoDB adds. Declare the field on "${baseModel}" and remove it from "${variant}".`,
-        {
-          meta: {
-            modelName: variant,
-            fieldName: key.field,
-            baseModel,
-            reason: 'document-id-on-variant',
           },
         },
       );

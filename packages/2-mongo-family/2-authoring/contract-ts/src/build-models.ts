@@ -10,6 +10,7 @@ import {
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import {
+  DOCUMENT_ID,
   type MongoDocumentFields,
   type MongoModelStorage,
   type UnmappedDocumentFields,
@@ -289,7 +290,7 @@ function restatementDifferences(
 }
 
 /**
- * A variant's documents hold its base's fields too, and its collection's validator is written from the base. A variant field may restate a base field only exactly, and may not take a stored name a different base field uses.
+ * A variant's documents hold its base's fields too, and its collection's validator is written from the base. A variant field may restate a base field only exactly, may not take a stored name a different base field uses, and may not be stored as `_id` when its base declares no id.
  */
 function checkFieldsAgainstBase(
   variant: ModelNode,
@@ -314,7 +315,12 @@ function checkFieldsAgainstBase(
     }
     const storedName = storedNameOf(field);
     const baseField = baseFieldsByStoredName.get(storedName);
-    if (baseField === undefined) continue;
+    if (baseField === undefined) {
+      if (storedName === DOCUMENT_ID) {
+        refusals.push({ kind: 'documentIdOnVariant', key, baseModel: baseName });
+      }
+      continue;
+    }
     refusals.push({
       kind: 'storedNameSharedWithBase',
       key,
