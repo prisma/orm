@@ -114,9 +114,9 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
       });
       const stored = await server.client
         .db('race')
-        .collection<{ _id: string }>('docs')
+        .collection<{ _id: string; int32: number }>('docs')
         .findOne({ _id: id });
-      expect({ statements, int32: stored?.['int32'] }).toEqual({ statements: 1, int32: 1 });
+      expect({ statements, int32: stored?.int32 }).toEqual({ statements: 1, int32: 1 });
     },
   );
 
