@@ -1,4 +1,9 @@
-import type { Contract, ContractModel, ContractToOneRelation } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractModel,
+  ContractRelation,
+  ContractToOneRelation,
+} from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { isSqlViewModelStorage, modelSourceOf } from './model-source';
 import type { SqlStorage, SqlTableOrViewModelStorage, StorageTable } from './types';
@@ -178,9 +183,10 @@ export function relationHasForeignKey(
 export function isOptionalOverRequiredColumns(
   contract: Contract<SqlStorage>,
   modelStorage: SqlTableOrViewModelStorage,
-  relation: ContractToOneRelation,
-): boolean {
+  relation: ContractRelation,
+): relation is ContractToOneRelation {
   return (
+    'on' in relation &&
     relation.cardinality === 'N:1' &&
     relation.nullable === true &&
     localColumnsOf(contract, modelStorage, relation).every((column) => !column.nullable)

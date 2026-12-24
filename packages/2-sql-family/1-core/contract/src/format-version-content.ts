@@ -1,36 +1,61 @@
 import type { CONTRACT_FORMAT_VERSIONS_READ } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
+import type { JsonObject } from '@internal/utils/json';
 import { isOptionalOverRequiredColumns, relationHasForeignKey } from './relation-storage';
 import type { SqlStorage, SqlTableOrViewModelStorage } from './types';
 
 export type SqlContractFormatVersion = (typeof CONTRACT_FORMAT_VERSIONS_READ)[number];
+
+/** The part of a contract file that a format version has added content to, as parsed JSON: no namespace, table or index in it is a class instance. */
+export interface SqlContractJson {
+  readonly storage: {
+    readonly namespaces: Readonly<
+      Record<
+        string,
+        {
+          readonly id: string;
+          /** The entries of each kind, by name, such as `entries['table']?.['user']`. */
+          readonly entries: Readonly<Record<string, Readonly<Record<string, JsonObject>>>>;
+        }
+      >
+    >;
+  };
+  readonly domain: {
+    readonly namespaces: Readonly<
+      Record<string, { readonly models: Readonly<Record<string, JsonObject>> }>
+    >;
+  };
+}
 
 /** Content that a format version after the first added to a SQL contract. */
 export interface FormatVersionContent {
   /** The version that added the content. */
   readonly version: SqlContractFormatVersion;
   /** Names the content in `contract`, such as `the view "public.totals"`, or gives undefined when it has none. */
-  readonly nameIn: (contract: Contract<SqlStorage>) => string | undefined;
+  readonly nameIn: (contract: SqlContractJson) => string | undefined;
 }
 
-function viewIn(contract: Contract<SqlStorage>): string | undefined {
-  for (const [namespaceId, { entries }] of Object.entries(contract.storage.namespaces)) {
-    for (const name of Object.keys(entries.view ?? {})) return `the view "${namespaceId}.${name}"`;
+function viewIn({ storage }: SqlContractJson): string | undefined {
+  for (const [namespaceId, { entries }] of Object.entries(storage.namespaces)) {
+    const [name] = Object.keys(entries['view'] ?? {});
+    if (name !== undefined) return `the view "${namespaceId}.${name}"`;
   }
   return undefined;
 }
 
-function optionalRelationOverRequiredFieldsIn(contract: Contract<SqlStorage>): string | undefined {
-  for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
-    for (const [modelName, model] of Object.entries(namespace.models)) {
+function optionalRelationWithoutForeignKeyIn(json: SqlContractJson): string | undefined {
+  const contract = blindCast<
+    Contract<SqlStorage>,
+    'the relation functions read only properties a contract file has, never a class member'
+  >(json);
+  for (const [namespaceId, { models }] of Object.entries(contract.domain.namespaces)) {
+    for (const [modelName, model] of Object.entries(models)) {
       const storage = blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(
         model.storage,
       );
       for (const [relationName, relation] of Object.entries(model.relations ?? {})) {
         if (
-          'on' in relation &&
-          (relation.cardinality === '1:1' || relation.cardinality === 'N:1') &&
           relation.to.space === undefined &&
           isOptionalOverRequiredColumns(contract, storage, relation) &&
           !relationHasForeignKey(contract, storage, relation)
@@ -50,5 +75,5 @@ function optionalRelationOverRequiredFieldsIn(contract: Contract<SqlStorage>): s
  */
 export const formatVersionContent: readonly FormatVersionContent[] = [
   { version: 2, nameIn: viewIn },
-  { version: 2, nameIn: optionalRelationOverRequiredFieldsIn },
+  { version: 2, nameIn: optionalRelationWithoutForeignKeyIn },
 ];

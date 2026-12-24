@@ -1324,7 +1324,12 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   const schema = options?.contractSchema ?? SqlContractSchema;
   const validated = validateSqlContractStructure<T>(stripped, schema);
   if (carriesFormatVersion(value)) {
-    assertFormatVersionHolds(Reflect.get(Object(value), 'formatVersion'), validated);
+    assertFormatVersionHolds(
+      blindCast<
+        Parameters<typeof assertFormatVersionHolds>[0],
+        'convertContractDocument accepted the file and its version, and the schema accepted its structure'
+      >(value),
+    );
   }
   validateContractDomain({
     roots: validated.roots,

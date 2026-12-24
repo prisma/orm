@@ -11,7 +11,11 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
-import { normalizeSqlDomain, sqlContractFormatVersion } from '@internal/sql-contract/family-wiring';
+import {
+  normalizeSqlDomain,
+  type SqlContractJson,
+  sqlContractFormatVersion,
+} from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
@@ -125,7 +129,16 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
   serializeContract(contract: TContract): JsonObject {
     const printed = this.printContractV1(contract);
     return {
-      formatVersion: sqlContractFormatVersion(contract),
+      formatVersion: sqlContractFormatVersion({
+        storage: blindCast<
+          SqlContractJson['storage'],
+          'every SQL printer writes storage in the shape a contract file has'
+        >(this.serializeJsonValue(printed['storage'])),
+        domain: blindCast<
+          SqlContractJson['domain'],
+          'every SQL printer writes the domain in the shape a contract file has'
+        >(this.serializeJsonValue(printed['domain'])),
+      }),
       ...printed,
       domain: blindCast<
         JsonValue,
