@@ -31,6 +31,8 @@ It lands before slice 4, so until then the skill and the error for a prepared ha
 
 It also finishes two tickets whose defect is gone, as a type probe on 2026-12-24 showed. TML-2400: `from()` already refuses an unknown name on emitted and TypeScript contracts, so the README and the test comment that deny it are corrected, and the test contract that hid it is typed like an emitted one. TML-2633: `test/integration/test/mongo-runtime/query-builder.test.ts` and `test/integration/test/mongo/fixtures/contract.ts` move to the package's own `defineContract`.
 
+When Names (#31633) merges, tell the transactions session: its client slice, #31643, waits for #31621 and #31633. If its #31627 merges before #31633, the two conflict in ADR 318, `mongo-runtime.ts` and `api-breaks.json`; commit 795cccdf05 on `wmadden-electric/mongo-transactions-client` holds a reviewed resolution.
+
 **Collection type** builds a subclass directly to prove at run time that it survives the chain, because registration comes a slice later.
 
 **Value types** also closes TML-3573, with type tests for a contract that is not emitted.
