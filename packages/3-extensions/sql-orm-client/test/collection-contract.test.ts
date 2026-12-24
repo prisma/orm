@@ -175,7 +175,7 @@ describe('collection-contract capability detection', () => {
 
     expect(resolveModelTableName(contract, 'public', 'User')).toBe('users');
     expect(() => resolveModelTableName(contract, 'public', 'UnknownModel')).toThrow(
-      'Model "UnknownModel" has invalid or missing storage.table in namespace "public"',
+      'Model "UnknownModel" names no table or view in namespace "public"',
     );
   });
 
@@ -215,7 +215,7 @@ describe('collection-contract capability detection', () => {
     }));
 
     expect(() => resolveModelTableName(invalidStorageTable, 'public', 'User')).toThrow(
-      'Model "User" has invalid or missing storage.table in namespace "public"',
+      'Model "User" names no table or view in namespace "public"',
     );
   });
 

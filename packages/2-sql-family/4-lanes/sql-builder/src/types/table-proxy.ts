@@ -128,7 +128,7 @@ export type ColumnRefs<
   >;
 };
 
-type ColumnInputTypes<
+export type ColumnInputTypes<
   C extends TableProxyContract,
   NsId extends string,
   Name extends string,

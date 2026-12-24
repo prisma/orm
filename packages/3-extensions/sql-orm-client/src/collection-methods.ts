@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import { type ModelSource, modelSourceNamed } from '@internal/sql-contract/family-wiring';
+import { type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type {
   CollectionMethodBody,
   CollectionMethodContribution,
@@ -15,7 +16,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { addressedModel } from './collection-contract';
 import type { Filtered, Ordered } from './collection-types';
 import { ormError } from './orm-errors';
-import { resolveTableForContract } from './storage-resolution';
+import { domainModelSourceInNamespace } from './storage-resolution';
 import type {
   CollectionMethodModelTypeOf,
   NarrowedVariant,
@@ -139,19 +140,31 @@ function assertUniqueIds(contributions: ReadonlyArray<CollectionMethodContributi
   }
 }
 
+/** The table a contribution reads. A view is given as a table with its columns and nothing else, because a view has no indexes or constraints for a method to name. */
+function methodTableOf(source: ModelSource): StorageTable {
+  return source.entityKind === 'table'
+    ? source.table
+    : new StorageTable({
+        columns: source.columns,
+        uniques: [],
+        indexes: [],
+        foreignKeys: [],
+      });
+}
+
 function modelViews(context: ExecutionContext): Array<[string, CollectionMethodModel]> {
   const { contract } = context;
   const views: Array<[string, CollectionMethodModel]> = [];
   for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
     for (const [name, model] of Object.entries(namespace.models)) {
-      const tableName = model.storage['table'];
-      const resolved =
-        typeof tableName === 'string'
-          ? resolveTableForContract(contract, namespaceId, tableName)
-          : undefined;
-      if (resolved === undefined) {
+      const sourceName = domainModelSourceInNamespace(contract, namespaceId, name);
+      const source =
+        sourceName === undefined
+          ? undefined
+          : modelSourceNamed(contract.storage, namespaceId, sourceName);
+      if (source === undefined) {
         throw new InvariantError(
-          `Model "${name}" in namespace "${namespaceId}" has no storage table the contract declares.`,
+          `Model "${name}" in namespace "${namespaceId}" is read from no table or view the contract declares.`,
         );
       }
       views.push([
@@ -161,7 +174,7 @@ function modelViews(context: ExecutionContext): Array<[string, CollectionMethodM
           name,
           fields: model.fields,
           relations: model.relations,
-          table: resolved.table,
+          table: methodTableOf(source),
         },
       ]);
     }

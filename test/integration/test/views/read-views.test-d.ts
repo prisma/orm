@@ -1,0 +1,157 @@
+import type { Contract as AnyContract } from '@internal/contract/types';
+import type postgres from '@internal/postgres/runtime';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import { all, Collection } from '@internal/sql-orm-client';
+import { expectTypeOf, test } from 'vitest';
+import type { Contract } from './fixtures/stock/generated/contract';
+
+declare const db: ReturnType<typeof postgres<Contract>>;
+const { Stock, Movement, StockMetadata, StockTotal } = db.orm.public;
+const { stock, stock_metadata, stock_total } = db.sql.public;
+
+type RowsOf<Query extends { all(): PromiseLike<readonly unknown[]> }> = Awaited<
+  ReturnType<Query['all']>
+>[number];
+
+test('a query over a view has the types of its columns', () => {
+  const totals = StockTotal.where((total) => total.quantity.gt(1n))
+    .orderBy((total) => total.average.desc())
+    .select('place', 'quantity');
+  expectTypeOf<RowsOf<typeof totals>>().toEqualTypeOf<{ place: string; quantity: bigint }>();
+  // @ts-expect-error -- the view has no such field
+  StockTotal.where({ missing: 1 });
+  // @ts-expect-error -- the field is a string
+  StockTotal.where((total) => total.place.eq(1));
+  expectTypeOf(StockTotal.aggregate((aggregate) => ({ sum: aggregate.sum('quantity') }))).not.toBeAny();
+  // @ts-expect-error -- a text field has no sum
+  StockTotal.aggregate((aggregate) => ({ sum: aggregate.sum('place') }));
+});
+
+test('a unique key the view states finds one row', () => {
+  StockMetadata.whereUnique({ stockId: 'a' });
+  // @ts-expect-error -- delivered is no unique key
+  StockMetadata.whereUnique({ delivered: true });
+  // @ts-expect-error -- the view states no unique key
+  StockTotal.whereUnique({ stockId: 'a' });
+});
+
+test('relations are followed from both sides', () => {
+  const stocks = Stock.select('id')
+    .include('metadata', (metadata) => metadata.select('delivered'))
+    .include('totals', (totals) => totals.select('place'));
+  expectTypeOf<RowsOf<typeof stocks>>().toEqualTypeOf<{
+    id: string;
+    metadata: { delivered: boolean } | null;
+    totals: { place: string }[];
+  }>();
+  const metadata = StockMetadata.select('stockId').include('stock');
+  expectTypeOf<RowsOf<typeof metadata>>().toEqualTypeOf<{
+    stockId: string;
+    stock: { id: string; name: string } | null;
+  }>();
+  Stock.where((row) => row.metadata.some({ delivered: true }));
+  StockTotal.where((total) => total.stock.some((row) => row.name.eq('Apples')));
+});
+
+test('a view has the methods extensions add for its fields', () => {
+  StockMetadata.using.embedding_nearest([1, 2, 3]).select('stockId');
+  expectTypeOf(StockTotal.using).not.toHaveProperty('embedding_nearest');
+});
+
+test('the ORM client offers no write on a view', () => {
+  const data = { stockId: 'a', delivered: true };
+  // @ts-expect-error -- a view is not written
+  StockMetadata.create(data);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAll([data]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAndCount([data]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.upsert({ create: data, update: data, conflictOn: ['stockId'] });
+  const one = StockMetadata.where({ stockId: 'a' });
+  // @ts-expect-error -- a view is not written
+  one.updateFirst({ delivered: true });
+  // @ts-expect-error -- a view is not written
+  one.updateAll({ delivered: true });
+  // @ts-expect-error -- a view is not written
+  one.updateAndCount({ delivered: true });
+  // @ts-expect-error -- a view is not written
+  one.deleteFirst();
+  // @ts-expect-error -- a view is not written
+  one.deleteAll();
+  // @ts-expect-error -- a view is not written
+  one.deleteAndCount();
+});
+
+test('no write comes back after select, include, a fragment or in a collection class', () => {
+  // @ts-expect-error -- a view is not written
+  StockMetadata.select('stockId', 'delivered').create({ stockId: 'a', delivered: true });
+  // @ts-expect-error -- a view is not written
+  StockMetadata.where({ stockId: 'a' }).select('stockId').deleteAll();
+  // @ts-expect-error -- a view is not written
+  StockMetadata.include('stock').where({ stockId: 'a' }).deleteFirst();
+  // @ts-expect-error -- a view is not written
+  StockMetadata.fragment((metadata) => metadata.where({ stockId: 'a' }).deleteAndCount());
+
+  class Metadata extends Collection<Contract, 'StockTotal'> {
+    delivered() {
+      // @ts-expect-error -- a view is not written
+      this.where({ place: 'north' }).deleteAll();
+      // @ts-expect-error -- a view is not written
+      this.createAndCount([]);
+      return this.where({ place: 'north' });
+    }
+  }
+  expectTypeOf<ReturnType<Metadata['delivered']>['all']>().toBeFunction();
+});
+
+test('a relation to a view takes no nested write', () => {
+  Stock.create({ id: 'a', name: 'Apples', movements: (movements) => movements.create([]) });
+  // @ts-expect-error -- a view is not written
+  Stock.create({ id: 'a', name: 'Apples', metadata: () => ({ kind: 'connect' }) });
+  // @ts-expect-error -- a view is not written
+  Stock.where({ id: 'a' }).updateFirst({ totals: () => [] });
+  // @ts-expect-error -- a view is not written
+  Movement.where({ id: 1 }).updateFirst({ metadata: () => ({ kind: 'connect' }) });
+});
+
+test('a model whose name is also a table keeps its writes in the namespace of the table', () => {
+  db.orm.archive.StockMetadata.create({ id: 1, note: 'old' });
+  db.orm.archive.StockMetadata.select('id').where({ id: 1 }).deleteAll();
+  // @ts-expect-error -- the view of the other namespace has this field
+  db.orm.archive.StockMetadata.where({ stockId: 'a' });
+});
+
+test('code generic over the model or the contract still writes', () => {
+  class Library<Model extends 'Stock' | 'Movement'> extends Collection<Contract, Model> {
+    async clear() {
+      return this.where(all()).deleteAndCount();
+    }
+  }
+  expectTypeOf<ReturnType<Library<'Stock'>['clear']>>().toEqualTypeOf<Promise<number>>();
+
+  function clear<C extends AnyContract<SqlStorage>, Model extends string>(
+    collection: Collection<C, Model>,
+  ) {
+    return collection.where(all()).deleteAndCount();
+  }
+  expectTypeOf(clear).returns.toEqualTypeOf<Promise<number>>();
+});
+
+test('the SQL query builder reads a view, and offers no write or index', () => {
+  const plan = stock_total
+    .as('total')
+    .innerJoin(stock, (f, fns) => fns.eq(f.total.stock_id, f.stock.id))
+    .select('name', 'quantity')
+    .build();
+  const rows = db.query(plan);
+  expectTypeOf<Awaited<typeof rows>[number]>().toEqualTypeOf<{ name: string; quantity: bigint }>();
+  stock.innerJoin(stock_metadata, (f, fns) => fns.eq(f.stock_metadata.stock_id, f.stock.id));
+  expectTypeOf(stock_metadata.columns.delivered.codecId).toEqualTypeOf<'pg/bool@1'>();
+  expectTypeOf(stock_metadata).not.toHaveProperty('insert');
+  expectTypeOf(stock_metadata).not.toHaveProperty('update');
+  expectTypeOf(stock_metadata).not.toHaveProperty('delete');
+  expectTypeOf(stock_metadata.as('m')).not.toHaveProperty('delete');
+  expectTypeOf(stock_metadata).not.toHaveProperty('indexes');
+  db.sql.archive.stock_metadata.insert([{ id: 1, note: 'old' }]);
+});

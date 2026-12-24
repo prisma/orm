@@ -1,5 +1,7 @@
 import type { StorageTable } from '@internal/sql-contract/types';
+import type { StorageSource } from '../scope';
 import type { TableProxy } from './table-proxy';
+import type { ViewProxy } from './view-proxy';
 
 type NamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
@@ -66,7 +68,7 @@ export type NamespaceTable<
   Name extends string,
 > = TablesInNamespace<C['storage']['namespaces'][NsId]>[Name];
 
-// The tables of a single storage namespace, keyed by bare table name. Lets
+// The tables and views of a single storage namespace, keyed by bare name. Lets
 // callers reach a table by its namespace coordinate (`db.<ns>.<table>`) when
 // the same bare name is declared in more than one namespace. The `NsId`
 // coordinate is threaded into each `TableProxy` so its column/field resolution
@@ -80,7 +82,25 @@ export type Namespace<
     NsId,
     Name
   >;
-};
+} & NamespaceViews<C, NsId>;
+
+type NamespaceViews<C extends TableProxyContract, NsId extends string> =
+  C['storage']['namespaces'][NsId]['entries'] extends {
+    readonly view: infer Views extends Readonly<Record<string, StorageSource>>;
+  }
+    ? { readonly [Name in keyof Views & string]: ViewProxy<C, NsId, Name> }
+    : unknown;
+
+/** The view at a single namespace coordinate. */
+export type NamespaceView<
+  C extends TableProxyContract,
+  NsId extends string,
+  Name extends string,
+> = C['storage']['namespaces'][NsId]['entries'] extends {
+  readonly view: { readonly [K in Name]: infer View extends StorageSource };
+}
+  ? View
+  : never;
 
 /**
  * The contract-bound SQL surface: one facet per storage namespace, and nothing

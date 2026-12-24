@@ -3,6 +3,7 @@ import {
   type CodecDescriptor,
   resolveCodecDescriptorOrThrow,
 } from '@internal/framework-components/codec';
+import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
@@ -10,8 +11,8 @@ import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, TableProxyContract } from '../types/db';
 import type { BuilderContext } from './builder-base';
-import { resolveTableInNamespace } from './resolve-table';
 import { TableProxyImpl } from './table-proxy-impl';
+import { ViewProxyImpl } from './view-proxy-impl';
 
 export interface SqlOptions<C extends Contract<SqlStorage> & TableProxyContract> {
   readonly context: ExecutionContext<C>;
@@ -65,18 +66,22 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
         return new Proxy(
           {},
           {
-            get(_facetTarget, tableName: string | symbol) {
-              if (typeof tableName !== 'string') {
+            get(_facetTarget, name: string | symbol) {
+              if (typeof name !== 'string') {
                 return undefined;
               }
-              const table = resolveTableInNamespace(storage, namespaceId, tableName);
-              if (table) {
-                // `namespaceId` is a dynamic Proxy key with no static literal here, so the
-                // proxy's `NsId` type param lands on its `string` default at this boundary.
-                // `TableProxyImpl` still forwards `NsId` through its `as()`/join chain.
-                return new TableProxyImpl(tableName, table, tableName, ctx, namespaceId);
+              const source = modelSourceNamed(storage, namespaceId, name);
+              // `namespaceId` is a dynamic Proxy key with no static literal here, so the
+              // proxy's `NsId` type param lands on its `string` default at this boundary.
+              // The proxy still forwards `NsId` through its `as()`/join chain.
+              switch (source?.entityKind) {
+                case 'table':
+                  return new TableProxyImpl(name, source.table, name, ctx, namespaceId);
+                case 'view':
+                  return new ViewProxyImpl(name, source.view, name, ctx, namespaceId);
+                default:
+                  return undefined;
               }
-              return undefined;
             },
           },
         );

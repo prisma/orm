@@ -8,7 +8,7 @@ import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import {
-  requireStorageTableForContract,
+  sourceForContract,
   storageTableForContract,
   tableSourceForContract,
 } from '../src/storage-resolution';
@@ -70,7 +70,7 @@ describe('storage-resolution coordinate-aware lookups', () => {
   it('resolves the namespace coordinate strictly', () => {
     const contract = twoNamespaceSameTableName();
 
-    expect(requireStorageTableForContract(contract, 'auth', 'users').namespaceId).toBe('auth');
+    expect(sourceForContract(contract, 'auth', 'users').namespaceId).toBe('auth');
     expect(tableSourceForContract(contract, 'public', 'users').namespaceId).toBe('public');
   });
 });

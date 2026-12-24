@@ -11,7 +11,7 @@ import { collectionTargetOf } from './collection-contract';
 import type { WithVariantState } from './collection-internal-types';
 import { collectionMethodTables } from './collection-methods';
 import { ormError } from './orm-errors';
-import { domainModelNamesInNamespace, domainModelTableInNamespace } from './storage-resolution';
+import { domainModelNamesInNamespace, domainModelSourceInNamespace } from './storage-resolution';
 import type {
   CollectionContext,
   CollectionModelName,
@@ -209,7 +209,7 @@ export function orm<
       >(buildCollection(target.namespaceId, target.modelName));
       return base.variant(target.variantValue);
     }
-    const tableName = domainModelTableInNamespace(contract, namespaceId, modelName);
+    const tableName = domainModelSourceInNamespace(contract, namespaceId, modelName);
     const CollectionClass = collectionRegistry.get(modelName) ?? CollectionBase;
     const CollectionCtor = blindCast<
       new (

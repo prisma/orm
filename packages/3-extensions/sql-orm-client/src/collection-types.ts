@@ -29,6 +29,13 @@ export interface HasOrderBy extends HasTypeState<{ readonly hasOrderBy: true }> 
 /** The fact that no variant has been selected: the type-state field `variantValue` is `undefined`. `variant()` needs it; error messages print `HasNoVariant`. */
 export interface HasNoVariant extends HasTypeState<{ readonly variantValue: undefined }> {}
 
+export declare const SourceKind: unique symbol;
+
+/** What a method that writes needs: a model that is not read from a database view. Its name is what the compile error prints on a model that is. */
+export interface ModelNotReadFromAView {
+  readonly [SourceKind]?: 'table';
+}
+
 export declare const UniqueFilter: unique symbol;
 
 export interface HasUniqueFilter extends HasTypeState<{ readonly uniqueFilter: true }> {

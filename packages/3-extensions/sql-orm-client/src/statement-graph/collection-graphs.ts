@@ -1297,10 +1297,9 @@ export function requireOnlyCollidingKey(
 
 /** Refuses includes on a table with no identity, by which a write reads its rows back. */
 export function requireIdentityColumnsForIncludes(collection: DescribeCollectionRowsOptions): void {
-  const { modelName, state } = collection;
-  const [include] = state.includes;
+  const [include] = collection.state.includes;
   if (include !== undefined && identityColumnsOf(collection).length === 0) {
-    throw identityMissing(modelName, state.tables.root.storage.tableName, include.relationName);
+    throw identityMissing(collection.context.contract, modelOf(collection), include.relationName);
   }
 }
 

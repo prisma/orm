@@ -48,7 +48,7 @@ import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { createScalarFieldAccessor, type ScalarField } from './scalar-field';
-import { resolveTableForContract } from './storage-resolution';
+import { sourceForContract } from './storage-resolution';
 import type { AliasedTable, TableScope } from './table-scope';
 import type {
   Condition,
@@ -138,10 +138,10 @@ export function createModelCallbackTools<
   return createCallbackTools<TContract, ModelName, NsId, VariantValue>(
     context,
     () => {
-      const indexes = indexReferencesOf(context, modelName, root);
+      const indexes = indexReferencesOf(context, root);
       return ownTable === undefined
         ? indexes
-        : withOwnIndexes(indexes, indexReferencesOf(context, addressed, ownTable));
+        : withOwnIndexes(indexes, indexReferencesOf(context, ownTable));
     },
     { ...place, model: addressed },
   );
@@ -160,20 +160,17 @@ function withOwnIndexes(
   );
 }
 
+const NO_INDEXES: Readonly<Record<string, IndexReference>> = Object.freeze({});
+
 function indexReferencesOf(
   context: ExecutionContext,
-  modelName: string,
   aliasedTable: AliasedTable,
 ): Readonly<Record<string, IndexReference>> {
   const { contract } = context;
   const { namespaceId, tableName } = aliasedTable.storage;
-  const resolved = resolveTableForContract(contract, namespaceId, tableName);
-  if (!resolved) {
-    throw new InvariantError(
-      `Model "${modelName}" is stored in table "${tableName}", which the contract does not have`,
-    );
-  }
-  const { table } = resolved;
+  const source = sourceForContract(contract, namespaceId, tableName);
+  if (source.entityKind === 'view') return NO_INDEXES;
+  const { table } = source;
   return createIndexReferences({
     namespaceId,
     tableName,

@@ -54,7 +54,7 @@ type ExtractTableToModel<
   NamespaceModels<TContract, NsId> extends infer Models extends Record<string, unknown>
     ? {
         [M in keyof Models & string]: Models[M] extends {
-          readonly storage: { readonly table: TableName };
+          readonly storage: { readonly table: TableName } | { readonly view: TableName };
         }
           ? M
           : never;
@@ -83,27 +83,35 @@ type ExtractColumnToField<
       : never
     : never;
 
-/** Resolves to `never` when the table or column is absent in the namespace. */
+/** The table or view of the namespace with this name. */
+type NamespaceSource<
+  TContract extends ColumnResolutionContract,
+  NsId extends string,
+  Name extends string,
+> = TContract['storage']['namespaces'][NsId]['entries'] extends infer Entries
+  ? Entries extends { readonly table: { readonly [K in Name]: infer Table } }
+    ? Table
+    : Entries extends { readonly view: { readonly [K in Name]: infer View } }
+      ? View
+      : never
+  : never;
+
+/** Resolves to `never` when the table, view or column is absent in the namespace. */
 type NamespaceStorageColumn<
   TContract extends ColumnResolutionContract,
   NsId extends string,
   TableName extends string,
   ColumnName extends string,
-> = TContract['storage']['namespaces'][NsId] extends {
-  readonly entries: { readonly table: infer Tables extends Record<string, unknown> };
-}
-  ? TableName extends keyof Tables
-    ? Tables[TableName] extends {
-        readonly columns: infer Columns extends Record<string, unknown>;
-      }
-      ? ColumnName extends keyof Columns
-        ? Columns[ColumnName] extends StorageColumn
-          ? Columns[ColumnName]
-          : never
+> =
+  NamespaceSource<TContract, NsId, TableName> extends {
+    readonly columns: infer Columns extends Record<string, unknown>;
+  }
+    ? ColumnName extends keyof Columns
+      ? Columns[ColumnName] extends StorageColumn
+        ? Columns[ColumnName]
         : never
       : never
-    : never
-  : never;
+    : never;
 
 type FallbackCodecLookup<
   ColumnMeta extends StorageColumn,

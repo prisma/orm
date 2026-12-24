@@ -28,6 +28,7 @@ import {
   runtimeError,
 } from '@internal/framework-components/runtime';
 import { canonicalizeJson } from '@internal/framework-components/utils';
+import { modelSources } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
@@ -321,14 +322,12 @@ function validateColumnTypeParams(
   storage: SqlStorage,
   codecDescriptors: Map<string, RuntimeParameterizedCodecDescriptor>,
 ): void {
-  for (const ns of Object.values(storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(ns.entries.table ?? {})) {
-      for (const [columnName, column] of Object.entries(table.columns)) {
-        if (column.typeParams) {
-          const descriptor = codecDescriptors.get(column.codecId);
-          if (descriptor) {
-            validateTypeParams(column.typeParams, descriptor, { tableName, columnName });
-          }
+  for (const { name: tableName, columns } of modelSources(storage)) {
+    for (const [columnName, column] of Object.entries(columns)) {
+      if (column.typeParams) {
+        const descriptor = codecDescriptors.get(column.codecId);
+        if (descriptor) {
+          validateTypeParams(column.typeParams, descriptor, { tableName, columnName });
         }
       }
     }
@@ -336,7 +335,7 @@ function validateColumnTypeParams(
 }
 
 /**
- * Build-time contract-integrity check: every `(table, column)` resolves to a {@link CodecRef} whose `codecId` is registered and whose `typeParams` presence matches the descriptor's `isParameterized` flag.
+ * Build-time contract-integrity check: every column of a table or view resolves to a {@link CodecRef} whose `codecId` is registered and whose `typeParams` presence matches the descriptor's `isParameterized` flag.
  *
  * Surfaces three classes of malformed contract that AST-bound codec resolution would otherwise mask silently:
  *
@@ -350,82 +349,80 @@ function assertColumnCodecIntegrity(
   storage: SqlStorage,
   codecDescriptors: CodecDescriptorRegistry,
 ): void {
-  for (const [namespaceId, ns] of Object.entries(storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(ns.entries.table ?? {})) {
-      for (const columnName of Object.keys(table.columns)) {
-        const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
-        if (!ref) continue;
+  for (const { namespaceId, name: tableName, columns } of modelSources(storage)) {
+    for (const columnName of Object.keys(columns)) {
+      const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
+      if (!ref) continue;
 
-        const descriptor = codecDescriptors.descriptorFor(ref.codecId);
-        if (!descriptor) {
+      const descriptor = codecDescriptors.descriptorFor(ref.codecId);
+      if (!descriptor) {
+        throw runtimeError(
+          'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+          `Column '${tableName}.${columnName}' references codec '${ref.codecId}' but no contributor registered a codec descriptor for that codecId. Add the extension pack that owns the codec to the runtime stack.`,
+          { table: tableName, column: columnName, codecId: ref.codecId },
+        );
+      }
+
+      const paramsSchema = descriptor.paramsSchema;
+      if (paramsSchema !== undefined && ref.typeParams === undefined) {
+        // Some parameterized codecs declare every paramsSchema field as optional
+        // (e.g. `pg/timestamptz-temporal@1` precision). Defer to the descriptor's own
+        // schema rather than rejecting purely on structural absence: probe the
+        // schema with an empty params object and only fail when the schema
+        // rejects it (i.e. at least one field is required).
+        const probe = paramsSchema['~standard'].validate({});
+        if (probe instanceof Promise) {
+          // Swallow the probe Promise's rejection so Node doesn't warn about an
+          // unhandled rejection once we throw synchronously below.
+          probe.catch(() => {});
           throw runtimeError(
-            'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-            `Column '${tableName}.${columnName}' references codec '${ref.codecId}' but no contributor registered a codec descriptor for that codecId. Add the extension pack that owns the codec to the runtime stack.`,
+            'RUNTIME.TYPE_PARAMS_INVALID',
+            `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' whose paramsSchema returned a Promise; paramsSchema must be a synchronous Standard Schema validator. Return a value/issues result directly instead of a Promise.`,
             { table: tableName, column: columnName, codecId: ref.codecId },
           );
         }
-
-        const paramsSchema = descriptor.paramsSchema;
-        if (paramsSchema !== undefined && ref.typeParams === undefined) {
-          // Some parameterized codecs declare every paramsSchema field as optional
-          // (e.g. `pg/timestamptz-temporal@1` precision). Defer to the descriptor's own
-          // schema rather than rejecting purely on structural absence: probe the
-          // schema with an empty params object and only fail when the schema
-          // rejects it (i.e. at least one field is required).
-          const probe = paramsSchema['~standard'].validate({});
-          if (probe instanceof Promise) {
-            // Swallow the probe Promise's rejection so Node doesn't warn about an
-            // unhandled rejection once we throw synchronously below.
-            probe.catch(() => {});
-            throw runtimeError(
-              'RUNTIME.TYPE_PARAMS_INVALID',
-              `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' whose paramsSchema returned a Promise; paramsSchema must be a synchronous Standard Schema validator. Return a value/issues result directly instead of a Promise.`,
-              { table: tableName, column: columnName, codecId: ref.codecId },
-            );
-          }
-          const rejects = 'issues' in probe && !!probe.issues;
-          if (rejects) {
-            throw runtimeError(
-              'RUNTIME.CODEC_PARAMETERIZATION_MISMATCH',
-              `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' but no typeParams are supplied. Provide typeParams on the column.`,
-              {
-                table: tableName,
-                column: columnName,
-                codecId: ref.codecId,
-                expected: 'parameterized',
-                actual: 'no typeParams',
-              },
-            );
-          }
-        }
-
-        // An object-typed field's empty state is canonical at every boundary
-        // that compares them: `typeParams: {}` and missing `typeParams` are
-        // equivalent — both mean "no parameters were supplied". A
-        // non-parameterized codec only conflicts with typeParams that carry
-        // at least one key. The PSL interpreter emits `typeParams: {}` for
-        // bare native-type aliases with no arguments; treating that as
-        // a mismatch would reject every such alias against its codec.
-        const refTypeParams = ref.typeParams;
-        const refHasTypeParamKeys =
-          refTypeParams !== undefined &&
-          refTypeParams !== null &&
-          typeof refTypeParams === 'object' &&
-          !Array.isArray(refTypeParams) &&
-          Object.keys(refTypeParams).length > 0;
-        if (!descriptor.isParameterized && refHasTypeParamKeys) {
+        const rejects = 'issues' in probe && !!probe.issues;
+        if (rejects) {
           throw runtimeError(
             'RUNTIME.CODEC_PARAMETERIZATION_MISMATCH',
-            `Column '${tableName}.${columnName}' supplies typeParams to non-parameterized codec '${ref.codecId}'. Remove the typeParams or switch to a parameterized codec id.`,
+            `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' but no typeParams are supplied. Provide typeParams on the column.`,
             {
               table: tableName,
               column: columnName,
               codecId: ref.codecId,
-              expected: 'non-parameterized',
-              actual: 'has typeParams',
+              expected: 'parameterized',
+              actual: 'no typeParams',
             },
           );
         }
+      }
+
+      // An object-typed field's empty state is canonical at every boundary
+      // that compares them: `typeParams: {}` and missing `typeParams` are
+      // equivalent — both mean "no parameters were supplied". A
+      // non-parameterized codec only conflicts with typeParams that carry
+      // at least one key. The PSL interpreter emits `typeParams: {}` for
+      // bare native-type aliases with no arguments; treating that as
+      // a mismatch would reject every such alias against its codec.
+      const refTypeParams = ref.typeParams;
+      const refHasTypeParamKeys =
+        refTypeParams !== undefined &&
+        refTypeParams !== null &&
+        typeof refTypeParams === 'object' &&
+        !Array.isArray(refTypeParams) &&
+        Object.keys(refTypeParams).length > 0;
+      if (!descriptor.isParameterized && refHasTypeParamKeys) {
+        throw runtimeError(
+          'RUNTIME.CODEC_PARAMETERIZATION_MISMATCH',
+          `Column '${tableName}.${columnName}' supplies typeParams to non-parameterized codec '${ref.codecId}'. Remove the typeParams or switch to a parameterized codec id.`,
+          {
+            table: tableName,
+            column: columnName,
+            codecId: ref.codecId,
+            expected: 'non-parameterized',
+            actual: 'has typeParams',
+          },
+        );
       }
     }
   }
@@ -434,7 +431,7 @@ function assertColumnCodecIntegrity(
 /**
  * Build a {@link ContractCodecRegistry} that resolves codecs exclusively through the `forCodecRef` content-keyed cache.
  *
- * One pre-population pass walks `storage.tables[].columns[]` to seed the resolver's per-ref instance context with the *aggregated* `usedAt` set for each canonical `(codecId, typeParams)` key. The same codec materialised through `forColumn` or `forCodecRef` is therefore one instance with one `SqlCodecInstanceContext` — stateful codecs reading `usedAt` see the full column set regardless of which surface the caller used.
+ * One pre-population pass walks the columns of every table and view to seed the resolver's per-ref instance context with the *aggregated* `usedAt` set for each canonical `(codecId, typeParams)` key. The same codec materialised through `forColumn` or `forCodecRef` is therefore one instance with one `SqlCodecInstanceContext` — stateful codecs reading `usedAt` see the full column set regardless of which surface the caller used.
  *
  * Per-key instance-name policy:
  *
@@ -454,25 +451,24 @@ function buildContractCodecRegistry(
 
   const usedAtByKey = new Map<string, Array<{ readonly table: string; readonly column: string }>>();
   const nameByKey = new Map<string, string>();
+  const sources = modelSources(contract.storage);
 
-  for (const [namespaceId, ns] of Object.entries(contract.storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(ns.entries.table ?? {})) {
-      for (const columnName of Object.keys(table.columns)) {
-        const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
-        if (!ref) continue;
-        const key = refKeyOf(ref);
-        const site = { table: tableName, column: columnName };
-        const existing = usedAtByKey.get(key);
-        if (existing) {
-          existing.push(site);
-        } else {
-          usedAtByKey.set(key, [site]);
-          const name =
-            ref.typeParams !== undefined
-              ? `<col:${tableName}.${columnName}>`
-              : `<codec:${ref.codecId}>`;
-          nameByKey.set(key, name);
-        }
+  for (const { namespaceId, name: tableName, columns } of sources) {
+    for (const columnName of Object.keys(columns)) {
+      const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
+      if (!ref) continue;
+      const key = refKeyOf(ref);
+      const site = { table: tableName, column: columnName };
+      const existing = usedAtByKey.get(key);
+      if (existing) {
+        existing.push(site);
+      } else {
+        usedAtByKey.set(key, [site]);
+        const name =
+          ref.typeParams !== undefined
+            ? `<col:${tableName}.${columnName}>`
+            : `<codec:${ref.codecId}>`;
+        nameByKey.set(key, name);
       }
     }
   }
@@ -486,13 +482,11 @@ function buildContractCodecRegistry(
     };
   });
 
-  for (const [namespaceId, ns] of Object.entries(contract.storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(ns.entries.table ?? {})) {
-      for (const columnName of Object.keys(table.columns)) {
-        const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
-        if (!ref) continue;
-        resolver.forCodecRef(ref);
-      }
+  for (const { namespaceId, name: tableName, columns } of sources) {
+    for (const columnName of Object.keys(columns)) {
+      const ref = codecDescriptors.codecRefForColumn(namespaceId, tableName, columnName);
+      if (!ref) continue;
+      resolver.forCodecRef(ref);
     }
   }
 

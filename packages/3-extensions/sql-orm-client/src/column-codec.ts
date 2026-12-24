@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
+import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { resolveTableForContract } from './storage-resolution';
 
 export function resolveColumn(
   contract: Contract<SqlStorage>,
@@ -9,7 +9,7 @@ export function resolveColumn(
   tableName: string,
   columnName: string,
 ): StorageColumn | undefined {
-  return resolveTableForContract(contract, namespaceId, tableName)?.table.columns[columnName];
+  return modelSourceNamed(contract.storage, namespaceId, tableName)?.columns[columnName];
 }
 
 export function codecTraits(context: ExecutionContext, codecId: string): readonly string[] {

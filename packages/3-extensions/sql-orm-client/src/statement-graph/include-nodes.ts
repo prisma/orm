@@ -1,9 +1,12 @@
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
 import { projectTableColumn } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
+import { sourceForContract } from '../storage-resolution';
 import type { CollectionState, IncludeExpr } from '../types';
 import type { ColumnMapping, NodeId } from './edge';
 import { FindRelated, RELATED_KEY_LIMITS } from './find-related';
@@ -33,7 +36,7 @@ export function addIncludeNodes(
   const { namespaceId, tableName } = parentTables.root.storage;
   const identity = resolveRowIdentityColumns(contract, namespaceId, tableName);
   if (identity.length === 0) {
-    throw identityMissing(parentModel.modelName, tableName, first.include.relationName);
+    throw identityMissing(contract, parentModel, first.include.relationName);
   }
   const { root } = parentTables;
   const keyColumns = identity.map((column): ColumnMapping => {
@@ -70,11 +73,21 @@ export function addIncludeNodes(
   });
 }
 
-export function identityMissing(modelName: string, tableName: string, include: string) {
+export function identityMissing(
+  contract: Contract<SqlStorage>,
+  { modelName, tables }: ParentModel,
+  include: string,
+) {
+  const { namespaceId, tableName } = tables.root.storage;
+  const { entityKind } = sourceForContract(contract, namespaceId, tableName);
+  const missing =
+    entityKind === 'table'
+      ? `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`
+      : `view "${tableName}" states no unique key whose fields are all required`;
   return ormError(
     'ORM.ROW_IDENTITY_MISSING',
-    `Cannot load include "${include}" of model "${modelName}": table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL, to match the included rows to their parent rows by.`,
-    { meta: { model: modelName, table: tableName, include } },
+    `Cannot load include "${include}" of model "${modelName}": ${missing}, to match the included rows to their parent rows by.`,
+    { meta: { model: modelName, [entityKind]: tableName, include } },
   );
 }
 

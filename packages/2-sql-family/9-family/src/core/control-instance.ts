@@ -125,21 +125,24 @@ function extractCodecTypeIdsFromContract(contract: unknown): readonly string[] {
       >,
       'runtime checks above proved storage.namespaces is a non-null object; this function only reads nested fields defensively'
     >(contract.storage.namespaces);
-    for (const ns of Object.values(namespaces)) {
-      const tbls = ns.entries['table'];
-      if (typeof tbls !== 'object' || tbls === null) continue;
-      for (const table of Object.values(tbls)) {
+    const sources = Object.values(namespaces).flatMap(({ entries }) => [
+      entries['table'],
+      entries['view'],
+    ]);
+    for (const source of sources) {
+      if (typeof source !== 'object' || source === null) continue;
+      for (const entry of Object.values(source)) {
         if (
-          typeof table === 'object' &&
-          table !== null &&
-          'columns' in table &&
-          typeof table.columns === 'object' &&
-          table.columns !== null
+          typeof entry === 'object' &&
+          entry !== null &&
+          'columns' in entry &&
+          typeof entry.columns === 'object' &&
+          entry.columns !== null
         ) {
           const columns = blindCast<
             Record<string, { codecId: string } | undefined>,
-            'runtime checks above proved table.columns is a non-null object; each column is validated before reading codecId'
-          >(table.columns);
+            'runtime checks above proved entry.columns is a non-null object; each column is validated before reading codecId'
+          >(entry.columns);
           for (const column of Object.values(columns)) {
             if (
               column &&

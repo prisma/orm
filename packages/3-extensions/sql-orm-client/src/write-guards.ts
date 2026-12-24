@@ -7,6 +7,7 @@ import {
   resolvePolymorphismInfo,
 } from './collection-contract';
 import { ormError } from './orm-errors';
+import { domainModelViewInNamespace } from './storage-resolution';
 import type { CollectionState } from './types';
 
 const CHAIN_PARTS = {
@@ -276,4 +277,43 @@ export function assertRequiredVariantFields(
 
 function columnsOf(refs: readonly ColumnRef[] | undefined): readonly string[] | undefined {
   return refs?.map(({ column }) => column);
+}
+
+/** Throws `ORM.OPERATION_UNSUPPORTED` when `method` would write to a model read from a view. The types offer no such method. */
+export function assertModelIsWritten(
+  contract: Contract<SqlStorage>,
+  { namespaceId, modelName }: Pick<CreateTarget, 'namespaceId' | 'modelName'>,
+  method: string,
+): void {
+  const view = domainModelViewInNamespace(contract, namespaceId, modelName);
+  if (view === undefined) return;
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `${method}() cannot write to model "${modelName}": it is read from the view "${view}"`,
+    {
+      why: 'Prisma reads a view and never writes to it.',
+      fix: 'Write to the models whose tables the view reads.',
+      meta: { method, model: modelName, namespaceId, view, reason: 'view' },
+    },
+  );
+}
+
+/** Throws `ORM.OPERATION_UNSUPPORTED` when a relation callback would write through a relation to a model read from a view. */
+export function assertRelationIsWritten(
+  contract: Contract<SqlStorage>,
+  model: string,
+  relation: string,
+  target: { readonly toNamespace: string; readonly to: string },
+): void {
+  const view = domainModelViewInNamespace(contract, target.toNamespace, target.to);
+  if (view === undefined) return;
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `Relation "${relation}" on model "${model}" takes no nested write: model "${target.to}" is read from the view "${view}"`,
+    {
+      why: 'Prisma reads a view and never writes to it.',
+      fix: `Leave "${relation}" out of the data, and write to the models whose tables the view reads.`,
+      meta: { model, relation, relatedModel: target.to, view, reason: 'view' },
+    },
+  );
 }
