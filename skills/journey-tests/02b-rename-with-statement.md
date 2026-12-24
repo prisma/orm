@@ -2,6 +2,10 @@
 
 **Skills under test:** `prisma-8-contract`, `prisma-8-migrations`.
 
+## Setup
+
+The app has not been deployed.
+
 ## Prompt
 
 > Rename the `email` column on User to `emailAddress`.
