@@ -90,3 +90,59 @@ model SelfRestrict {
   p SelfRestrict? @relation("SelfRestrict", fields: [k], references: [id], onDelete: Restrict, onUpdate: NoAction)
   c SelfRestrict[] @relation("SelfRestrict")
 }
+
+model Pair {
+  id     String     @id @default(auto()) @map("_id") @db.ObjectId
+  a      String
+  b      String
+  mixed  MixedKey[]
+  allOpt AllOptKey[]
+
+  @@unique([a, b])
+}
+
+model MixedKey {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  a  String
+  b  String?
+  p  Pair?  @relation(fields: [a, b], references: [a, b])
+}
+
+model AllOptKey {
+  id String  @id @default(auto()) @map("_id") @db.ObjectId
+  a  String?
+  b  String?
+  p  Pair?   @relation(fields: [a, b], references: [a, b])
+}
+
+model Top {
+  id       String        @id @default(auto()) @map("_id") @db.ObjectId
+  cascades TopCascade[]
+  setNulls TopSetNull[]
+  blocks   TopRestrict[]
+}
+
+model TopCascade {
+  id     String         @id @default(auto()) @map("_id") @db.ObjectId
+  k      String         @db.ObjectId
+  top    Top            @relation(fields: [k], references: [id], onDelete: Cascade)
+  blocks DeepRestrict[]
+}
+
+model TopSetNull {
+  id  String  @id @default(auto()) @map("_id") @db.ObjectId
+  k   String? @db.ObjectId
+  top Top?    @relation(fields: [k], references: [id], onDelete: SetNull)
+}
+
+model TopRestrict {
+  id  String @id @default(auto()) @map("_id") @db.ObjectId
+  k   String @db.ObjectId
+  top Top    @relation(fields: [k], references: [id], onDelete: Restrict)
+}
+
+model DeepRestrict {
+  id  String     @id @default(auto()) @map("_id") @db.ObjectId
+  k   String     @db.ObjectId
+  top TopCascade @relation(fields: [k], references: [id], onDelete: Restrict)
+}
