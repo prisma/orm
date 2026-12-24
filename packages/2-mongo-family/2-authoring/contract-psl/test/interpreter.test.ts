@@ -1220,7 +1220,7 @@ model Item {
   });
 
   describe('contract structure', () => {
-    it('generates roots mapping collection names to model names', () => {
+    it('generates one root per root model, under its own name', () => {
       const ir = interpretOk(`
         model User {
           id ObjectId @id @map("_id")
@@ -1234,7 +1234,7 @@ model Item {
 
       expect(ir.roots).toEqual({
         User: crossRef('User'),
-        blog_posts: crossRef('Post'),
+        Post: crossRef('Post'),
       });
     });
 
@@ -1493,8 +1493,8 @@ model Item {
         targetFamily: 'mongo',
         target: 'mongo',
         roots: {
-          users: crossRef('User'),
-          posts: crossRef('Post'),
+          User: crossRef('User'),
+          Post: crossRef('Post'),
         },
         domain: {
           namespaces: {

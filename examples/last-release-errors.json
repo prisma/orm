@@ -648,5 +648,16 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "scripts/seed.ts",
+    "line": 35,
+    "code": "TS18046",
+    "message": "'row' is of type 'unknown'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "`db.query` runs a plan, and the query builder is `db.mql`: change `db.query.from(...)` to `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
   }
 ]

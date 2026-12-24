@@ -243,6 +243,7 @@ describe('every codec an enum can use on MongoDB reads back the member it writes
         for (const { codecId, stored } of roundTripped) {
           const enumName = enumNameOf(codecId);
           const collectionName = tableNameOf(enumName);
+          const modelName = `${enumName}Model`;
           const enumAccessor = enums[enumName];
           if (enumAccessor === undefined) expect.unreachable(`the client has the enum ${enumName}`);
           const codec = stack.codecLookup.forCodecRef({ codecId });
@@ -259,8 +260,8 @@ describe('every codec an enum can use on MongoDB reads back the member it writes
               (error: { code?: number }) => (error.code === 121 ? 'refused' : String(error)),
             );
           const written = enumAccessor.members['Only'];
-          await db[collectionName]?.create({ value: written });
-          const row = await db[collectionName]?.first();
+          await db[modelName]?.create({ value: written });
+          const row = await db[modelName]?.first();
           results[codecId] = {
             otherWrite,
             has: enumAccessor.has(row?.['value']),
