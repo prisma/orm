@@ -279,6 +279,7 @@ describe.each([
         );
         await holdBuilds('off');
         await ended;
+        await metrics.drop();
 
         expect({
           building: schema

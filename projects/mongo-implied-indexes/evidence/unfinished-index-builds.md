@@ -10,6 +10,15 @@ Measured on 2026-12-24 with mongosh in containers. The fail point `hangAfterStar
 | `mongos` with one shard: 8.0.40, 9.0.9 | yes | yes |
 | Standalone: 8.0.40, 8.3.18, 9.0.9 | no | no |
 
+A time-series collection differs. With an index on a field of its `metaField` held open on a replica set:
+
+| Server | plain `listIndexes` | with `includeBuildUUIDs` |
+| --- | --- | --- |
+| 7.0.50, 8.0.40, 8.3.18 | lists it | leaves it out |
+| 9.0.9 | lists it | `{ buildUUID, spec }` |
+
+Once the build had ended, all four listed it with the option too. The same `createIndexes` waited on all four.
+
 On the replica sets, a user with only `readWrite` got the same answer as root. That user, and one with `dbAdmin` as well, was refused `$indexStats` and `$currentOp` with `allUsers: true`.
 
 ## The same `createIndexes` again, through `mongos`
