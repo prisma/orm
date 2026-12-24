@@ -125,15 +125,15 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   /**
    * Aborts the transaction unless a commit was attempted. An abort that doesn't arrive is no error, because the server then ends the transaction at its time limit.
    *
-   * The abort goes first, because it frees the documents the transaction changed. MongoDB keeps the cursor of an unfinished stream open after that, so each is closed too, before the session it needs ends.
+   * The abort goes first, because it frees the documents the transaction changed. MongoDB keeps the cursor of an unfinished stream open after that, so each is closed too, before the session it needs ends. None of the three steps may reject, because that would hide the outcome of the statement or the commit.
    */
   async #end(): Promise<void> {
     if (this.#session.inTransaction()) {
-      await this.#session.abortTransaction().catch(() => undefined);
+      await Promise.allSettled([this.#session.abortTransaction()]);
     }
     await Promise.allSettled(
       Array.from(this.#openCursors, (cursor) => cursor.close({ timeoutMS: CLOSE_CURSOR_LIMIT_MS })),
     );
-    await this.#session.endSession().catch(() => undefined);
+    await Promise.allSettled([this.#session.endSession()]);
   }
 }
