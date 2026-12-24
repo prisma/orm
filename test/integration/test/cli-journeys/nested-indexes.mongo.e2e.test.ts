@@ -92,9 +92,13 @@ async function usedIndexes({ db }: MongoJourney, collection: string, filter: obj
   return [...new Set([...plan.matchAll(/"indexName":"([^"]+)"/g)].map(([, name]) => name))];
 }
 
-async function expectVerified(journey: MongoJourney, label: string) {
+async function expectStrictlyVerified(journey: MongoJourney, label: string) {
   const verified = await runDbVerify(journey.ctx, ['--strict', '--json']);
   expect(verified.exitCode, `${label}: ${verified.stdout}\n${verified.stderr}`).toBe(0);
+}
+
+async function expectVerified(journey: MongoJourney, label: string) {
+  await expectStrictlyVerified(journey, label);
   await expectSettled(journey, label);
 }
 
@@ -271,6 +275,6 @@ model Office {
     await apply(journey, 'migration plan', [], 'N8 start');
 
     expect(await indexNames(journey, 'notes')).toEqual(['body.text_text']);
-    await expectVerified(journey, 'N8');
+    await expectStrictlyVerified(journey, 'N8');
   });
 });

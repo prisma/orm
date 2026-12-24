@@ -1968,7 +1968,10 @@ model Item {
       });
     });
 
-    it.each(['index', 'textIndex'])('accepts every finite collation value for @@%s', (kind) => {
+    it.each([
+      ['index', 'en'],
+      ['textIndex', 'simple'],
+    ])('accepts every finite collation value for @@%s', (kind, locale) => {
       const options = [
         'collationStrength: 1',
         'collationStrength: 5',
@@ -1986,7 +1989,7 @@ model Item {
             model Item${index} {
               id    ObjectId @id @map("_id")
               value String
-              @@${kind}([value], collationLocale: "en", ${option})
+              @@${kind}([value], collationLocale: "${locale}", ${option})
             }
           `,
         )
