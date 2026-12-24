@@ -36,6 +36,7 @@ Nothing in the plan needs them; they only save steps.
 - Project state and tickets live in Linear. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
 - Project numbers such as 1.5 are this plan's. The inventory files number their own sections, so name the file when you mean one of those.
 - [rollout.md](rollout.md) is the release checklist. Update it when an item's pull request merges, and go through all of it at least once a week. Whatever a session reports that must happen at the release goes in at once.
+- A pull request may not make a known defect worse and leave the fix to the checklist. The checklist covers the GA release, and an ordinary release can come first.
 - Never drop or postpone a project alone. Agree it with Will.
 
 ## Starting a project's session
