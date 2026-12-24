@@ -3,11 +3,15 @@ import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
   MongoSchemaIndex,
+  type MongoSchemaIndexOptions,
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
-import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
+import {
+  isReservedCollectionName,
+  PRISMA_COLLECTION_NAMES,
+} from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { type Db, type Document, MongoServerError } from 'mongodb';
 import { mongoAdapterError } from './errors';
@@ -34,6 +38,7 @@ export function isDefaultIdIndex(doc: Document): boolean {
 
 /** What one shard, or a server that is not sharded, reports about a collection's indexes. */
 interface IndexStatistics {
+  readonly shard?: string;
   /** The names of the indexes being built. */
   readonly indexBuilds: readonly string[];
   /** The size of each index, finished or not, by its name. */
@@ -55,19 +60,20 @@ async function readIndexStatistics(
           {
             $project: {
               _id: 0,
-              indexBuilds: '$storageStats.indexBuilds',
-              indexSizes: '$storageStats.indexSizes',
+              shard: 1,
+              indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
+              indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
             },
           },
         ],
-        { readPreference: 'primary' },
+        { readPreference: 'primary', readConcern: { level: 'local' } },
       )
       .toArray();
   } catch (error) {
     if (!(error instanceof MongoServerError) || error.code !== UNAUTHORIZED) throw error;
     throw mongoAdapterError(
       'CONTRACT.INDEX_BUILDS_READ_FAILED',
-      `Could not read whether MongoDB is still building an index of collection ${collection}`,
+      'Could not read which indexes MongoDB is still building',
       {
         why: `The database user lacks the collStats right on database ${db.databaseName}. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.`,
         fix: `Give the user a role that includes collStats on database ${db.databaseName}. The built-in roles read and readWrite include it; add it to a custom role.`,
@@ -78,33 +84,48 @@ async function readIndexStatistics(
   }
 }
 
+/** Throws when the database user may not read which indexes are being built, which every read of the schema needs. */
+export async function assertIndexBuildsReadable(db: Db): Promise<void> {
+  await readIndexStatistics(db, PRISMA_COLLECTION_NAMES.signatures);
+}
+
+type IndexState = Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>;
+
 /**
- * The indexes of a collection, each with whether MongoDB is still building it, which `listIndexes` does not say: see ADR 188, "An index that is still being built". The list is read before the statistics. An index whose build ends in between then counts as finished, and one whose build fails in between is in the statistics of no shard, so it does not count as finished.
+ * The indexes of a collection, each with what `listIndexes` does not say: whether MongoDB is still building it, and which shards lack it. See ADR 188, "An index that is still being built". Only shards that hold documents of the collection answer the statistics. The list is read first, so an index whose build ends in between counts as finished. One whose build fails in between is on no shard, so it is left out.
  */
-async function listIndexesWithBuilds(
+async function readIndexes(
   db: Db,
   collection: string,
-): Promise<readonly { readonly spec: Document; readonly building: boolean }[]> {
+): Promise<readonly { readonly spec: Document; readonly state: IndexState }[]> {
   const listed = await db.collection(collection).listIndexes().toArray();
-  if (listed.every(isDefaultIdIndex)) return listed.map((spec) => ({ spec, building: false }));
+  if (listed.every(isDefaultIdIndex)) return listed.map((spec) => ({ spec, state: {} }));
   const shards = await readIndexStatistics(db, collection);
-  return listed.map((spec) => {
+  return listed.flatMap((spec) => {
     const name = String(spec['name']);
-    return {
-      spec,
-      building:
-        shards.some(({ indexBuilds }) => indexBuilds.includes(name)) ||
-        !shards.some(({ indexSizes }) => Object.hasOwn(indexSizes, name)),
-    };
+    if (shards.some(({ indexBuilds }) => indexBuilds.includes(name))) {
+      return [{ spec, state: { building: true } }];
+    }
+    const lacking = shards.filter(({ indexSizes }) => !Object.hasOwn(indexSizes, name));
+    if (lacking.length === shards.length) return [];
+    return [
+      {
+        spec,
+        state:
+          lacking.length === 0
+            ? {}
+            : { missingOnShards: lacking.map(({ shard }) => String(shard)).sort() },
+      },
+    ];
   });
 }
 
-function parseIndex(doc: Document, building: boolean): MongoSchemaIndex {
+function parseIndex(doc: Document, state: IndexState): MongoSchemaIndex {
   const keySpec = doc['key'] as Record<string, unknown>;
   return new MongoSchemaIndex({
     name: String(doc['name']),
     keys: parseIndexKeys(keySpec),
-    ...(building ? { building } : {}),
+    ...state,
     unique: doc['unique'] as boolean | undefined,
     sparse: doc['sparse'] as boolean | undefined,
     expireAfterSeconds: doc['expireAfterSeconds'] as number | undefined,
@@ -181,10 +202,10 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     if (name.startsWith('system.')) continue;
     if (type === 'view') continue;
 
-    const listed = await listIndexesWithBuilds(db, name);
+    const listed = await readIndexes(db, name);
     const indexes = listed
       .filter(({ spec }) => !isDefaultIdIndex(spec))
-      .map(({ spec, building }) => parseIndex(spec, building));
+      .map(({ spec, state }) => parseIndex(spec, state));
 
     const infoOptions = 'options' in info ? (info['options'] as Record<string, unknown>) : {};
     const validator = parseValidator(infoOptions);

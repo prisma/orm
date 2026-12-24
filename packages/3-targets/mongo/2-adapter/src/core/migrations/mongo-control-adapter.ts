@@ -52,7 +52,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { type Document, MongoServerError, ObjectId } from 'mongodb';
 import { createMongoAdapter } from '../../mongo-adapter';
-import { introspectSchema } from '../introspect-schema';
+import { assertIndexBuildsReadable, introspectSchema } from '../introspect-schema';
 import type {
   ConfigDocShape,
   LedgerDocShape,
@@ -577,6 +577,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
       },
       introspectSchema: () => this.introspectSchema(controlDriver),
+      assertIndexBuildsReadable: () => assertIndexBuildsReadable(extractDb(driver)),
     };
   }
 }

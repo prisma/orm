@@ -153,6 +153,41 @@ describe('diffMongoSchemas', () => {
     it.each([
       {
         controlPolicy: 'managed' as const,
+        shards: ['s2'],
+        text: 'In the sharded cluster, shard s2 holds documents of this collection and does not have this index, so it has no effect for them. If its build failed because documents hold the same value, repair them first. Then run db update, or, in a project that uses migrations, create the same index in mongosh, connected to mongos.',
+      },
+      {
+        controlPolicy: 'external' as const,
+        shards: ['s2', 's3'],
+        text: 'In the sharded cluster, shards s2, s3 hold documents of this collection and do not have this index, so it has no effect for them. If its build failed because documents hold the same value, repair them first. Then create the same index in mongosh, connected to mongos.',
+      },
+    ])(
+      'fails on an index of a $controlPolicy collection that $shards lack, and says how to create it there',
+      ({ controlPolicy, shards, text }) => {
+        const keys = [{ field: 'email', direction: 1 as const }];
+        const partial = new MongoSchemaIndex({ name: 'email_1', keys, missingOnShards: shards });
+        const wanted = idx(keys);
+        const result = diffMongoSchemas(
+          ir({ users: coll('users', { indexes: [partial] }) }),
+          ir({ users: coll('users', { indexes: [wanted] }) }),
+          false,
+          () => controlPolicy,
+        );
+
+        expect(result.failures).toEqual([
+          {
+            path: ['users', 'index:email_1'],
+            expected: wanted,
+            actual: partial,
+            explanation: { text, cause: 'differs' },
+          },
+        ]);
+      },
+    );
+
+    it.each([
+      {
+        controlPolicy: 'managed' as const,
         text: 'MongoDB is still building this index. The contract does not have it, so db update drops it, which ends the build.',
       },
       { controlPolicy: 'tolerated' as const, text: 'MongoDB is still building this index.' },

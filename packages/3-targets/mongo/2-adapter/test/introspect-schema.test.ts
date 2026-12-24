@@ -6,10 +6,15 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
 import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  assertIndexBuildsReadable,
+  introspectSchema,
+  isDefaultIdIndex,
+} from '../src/core/introspect-schema';
 
 let replSet: MongoMemoryReplSet;
 let client: MongoClient;
@@ -40,6 +45,12 @@ beforeEach(async () => {
 });
 
 describe('introspectSchema', () => {
+  it('may read which indexes are being built', async () => {
+    await db.createCollection('prisma_signatures');
+
+    await expect(assertIndexBuildsReadable(db)).resolves.toBeUndefined();
+  });
+
   it('returns empty IR for empty database', async () => {
     const ir = await introspectSchema(db);
 
@@ -281,6 +292,7 @@ describe('introspectSchema', () => {
     type IndexDoc = Record<string, unknown>;
     type CollectionInfo = Record<string, unknown>;
     interface ShardStatistics {
+      readonly shard?: string;
       readonly building?: readonly string[];
       readonly finished?: readonly string[];
     }
@@ -299,7 +311,8 @@ describe('introspectSchema', () => {
         const shards = collection?.shards;
         if (shards instanceof Error) throw shards;
         const finished = collection?.indexes.map((index) => String(index['name'])) ?? [];
-        return (shards ?? [{ finished }]).map(({ building = [], finished = [] }) => ({
+        return (shards ?? [{ finished }]).map(({ shard, building = [], finished = [] }) => ({
+          ...ifDefined('shard', shard),
           indexBuilds: building,
           indexSizes: Object.fromEntries([...building, ...finished].map((index) => [index, 4096])),
         }));
@@ -354,14 +367,33 @@ describe('introspectSchema', () => {
         ).toEqual(unfinished);
       });
 
-      it('is marked when its build failed after the list of indexes was read, so that the statistics no longer have it', async () => {
-        expect(await introspected([{ finished: ['_id_', 'ready'] }])).toEqual(unfinished);
+      it('is marked with the shards that lack it when its build failed only there', async () => {
+        const ir = await introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [{ name: 'new', key: { b: 1 } }],
+              shards: [
+                { shard: 's3', finished: ['_id_'] },
+                { shard: 's1', finished: ['_id_', 'new'] },
+                { shard: 's2', finished: ['_id_'] },
+              ],
+            },
+          ]),
+        );
+
+        expect(
+          ir.collection('users')?.indexes.map(({ name, building, missingOnShards }) => ({
+            name,
+            building,
+            missingOnShards,
+          })),
+        ).toEqual([{ name: 'new', building: undefined, missingOnShards: ['s2', 's3'] }]);
       });
 
-      it('is not marked when a shard has built it and another shard does not have it', async () => {
-        expect(await introspected([{ finished }, { finished: ['_id_', 'ready'] }])).toEqual([
+      it('is left out when its build failed after the list of indexes was read, so that no shard has it', async () => {
+        expect(await introspected([{ finished: ['_id_', 'ready'] }])).toEqual([
           { name: 'ready', building: undefined },
-          { name: 'new', building: undefined },
         ]);
       });
 
@@ -370,7 +402,7 @@ describe('introspectSchema', () => {
 
         await expect(introspected(cause)).rejects.toMatchObject({
           code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
-          message: 'Could not read whether MongoDB is still building an index of collection users',
+          message: 'Could not read which indexes MongoDB is still building',
           why: 'The database user lacks the collStats right on database shop. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.',
           fix: 'Give the user a role that includes collStats on database shop. The built-in roles read and readWrite include it; add it to a custom role.',
           meta: { database: 'shop', collection: 'users', right: 'collStats' },
@@ -383,6 +415,23 @@ describe('introspectSchema', () => {
 
         await expect(introspected(gone)).rejects.toBe(gone);
       });
+    });
+
+    it('reads the statistics of the primary as they are now, whatever the connection URL says', async () => {
+      const aggregate = vi.fn((_pipeline: unknown, _options: unknown) => ({
+        toArray: async () => [{ indexBuilds: [], indexSizes: { email_1: 4096 } }],
+      }));
+      await introspectSchema({
+        listCollections: () => ({ toArray: async () => [{ name: 'users' }] }),
+        collection: () => ({
+          listIndexes: () => ({ toArray: async () => [{ name: 'email_1', key: { email: 1 } }] }),
+          aggregate,
+        }),
+      } as unknown as Db);
+
+      expect(aggregate.mock.calls.map(([, options]) => options)).toEqual([
+        { readPreference: 'primary', readConcern: { level: 'local' } },
+      ]);
     });
 
     it('reads no statistics of a collection that has only the index on _id', async () => {

@@ -217,6 +217,24 @@ describe('MongoMigrationPlanner', () => {
       ]);
     });
 
+    it('creates an index that a shard lacks', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const contract = makeContract({ users: { indexes: [{ name: 'email_1', keys }] } });
+      const origin = new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            indexes: [new MongoSchemaIndex({ name: 'email_1', keys, missingOnShards: ['s2'] })],
+          }),
+        ],
+        { fromDatabase: true },
+      );
+
+      expect(planSuccess(planner, contract, origin).operations.map(({ id }) => id)).toEqual([
+        'index.users.create(email_1)',
+      ]);
+    });
+
     it('creates an index the database is still building so that its after-check accepts it, whatever the order of its partial filter', () => {
       const keys = [{ field: 'email', direction: 1 as const }];
       const partialFilterExpression = { b: { $exists: true }, a: { $gt: 1 } };

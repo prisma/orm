@@ -4,6 +4,12 @@ import {
   ListIndexesCommand,
   MongoFieldFilter,
 } from '@internal/mongo-query-ast/control';
+import {
+  MongoSchemaCollection,
+  MongoSchemaIndex,
+  type MongoSchemaIndexOptions,
+  MongoSchemaIR,
+} from '@internal/mongo-schema-ir';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { createIndex, dataTransform, dropIndex } from '../src/core/migrations/migration-factories';
@@ -23,6 +29,19 @@ const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
 const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
 const mongoError = (code: number, codeName: string, errmsg = codeName) =>
   new MongoServerError({ ok: 0, code, codeName, errmsg });
+
+function usersIndexedBy(
+  state: Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>,
+): MongoSchemaIR {
+  const email = new MongoSchemaIndex({
+    name: 'email_1',
+    keys: [{ field: 'email', direction: 1 }],
+    ...state,
+  });
+  return new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
+    fromDatabase: true,
+  });
+}
 
 describe('MongoMigrationRunner, a createIndex whose after-check already holds', () => {
   function harnessWithIndex(options?: Parameters<typeof makeHarness>[0]) {
@@ -63,19 +82,117 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     expect(harness.ddlCalls).toEqual([]);
   });
 
-  it.each([
-    { code: 85, codeName: 'IndexOptionsConflict' },
-    { code: 86, codeName: 'IndexKeySpecsConflict' },
-  ])(
-    'skips the operation when the server calls the index different ($codeName)',
-    async ({ code, codeName }) => {
-      const harness = harnessWithIndex({ ddlError: mongoError(code, codeName) });
+  describe('when MongoDB refuses the repeated command', () => {
+    const refusals = [
+      { code: 85, codeName: 'IndexOptionsConflict' },
+      { code: 86, codeName: 'IndexKeySpecsConflict' },
+      { code: 13, codeName: 'Unauthorized' },
+    ];
+    const conflict = mongoError(85, 'IndexOptionsConflict');
+    const unauthorized = mongoError(
+      13,
+      'Unauthorized',
+      'not authorized on shop to execute command { createIndexes: "users" }',
+    );
+    const buildCanFail = 'The build can still fail, and MongoDB then removes the index.';
+    const otherOptions = 'MongoDB has the index with other options than this operation gives it.';
+    const noRight =
+      'The user lacks the createIndex right on database shop, which the built-in role readWrite includes.';
+    const runAgain = 'then run the command again; operations that already ran are skipped.';
+    const whenEnded =
+      'So the run cannot wait for the build. Run the command again when the build has ended; operations that already ran are skipped.';
+    const createThere =
+      'So the run cannot create it there. Create the index there in mongosh, connected to mongos, with the options it has on the other shards, ' +
+      runAgain;
+    const unchanged = 'The failed apply changed nothing.';
+
+    it.each(refusals)(
+      'skips the operation when the index is finished ($codeName)',
+      async (refusal) => {
+        const harness = harnessWithIndex({
+          ddlError: mongoError(refusal.code, refusal.codeName),
+          liveSchema: usersIndexedBy({}),
+        });
+
+        const plan = makePlan([createEmailIndex]);
+        const result = await harness.runner.execute({
+          plan,
+          migrationEdges: synthEdges(plan),
+          destinationContract: contractWithEmailIndex('email_1'),
+          policy: ALL_POLICY,
+          frameworkComponents: [],
+        });
+
+        expect({
+          executed: result.assertOk().operationsExecuted,
+          ddl: harness.ddlCalls,
+        }).toEqual({ executed: 0, ddl: ['ddl:createIndex:users'] });
+      },
+    );
+
+    it.each([
+      { refused: conflict, why: `${buildCanFail} ${otherOptions} ${whenEnded} ${unchanged}` },
+      { refused: unauthorized, why: `${buildCanFail} ${noRight} ${whenEnded} ${unchanged}` },
+    ])('stops while the index is being built ($refused.codeName)', async ({ refused, why }) => {
+      const harness = harnessWithIndex({
+        ddlError: refused,
+        liveSchema: usersIndexedBy({ building: true }),
+      });
 
       const result = await execute(harness, [createEmailIndex]);
 
-      expect(result.assertOk()).toMatchObject({ operationsPlanned: 1, operationsExecuted: 0 });
-    },
-  );
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message:
+          'Operation index.users.create(email_1) stopped: MongoDB has not finished building index email_1 on collection users',
+        why,
+        meta: {
+          operationId: 'index.users.create(email_1)',
+          mongoCode: refused.code,
+          index: 'email_1',
+          collection: 'users',
+          databaseUnchanged: true,
+        },
+      });
+    });
+
+    it.each([
+      { refused: conflict, why: `${otherOptions} ${createThere} ${unchanged}` },
+      { refused: unauthorized, why: `${noRight} ${createThere} ${unchanged}` },
+    ])('stops when a shard lacks the index ($refused.codeName)', async ({ refused, why }) => {
+      const harness = harnessWithIndex({
+        ddlError: refused,
+        liveSchema: usersIndexedBy({ missingOnShards: ['s2'] }),
+      });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message:
+          'Operation index.users.create(email_1) stopped: index email_1 on collection users is missing on shard s2',
+        why,
+        meta: {
+          operationId: 'index.users.create(email_1)',
+          mongoCode: refused.code,
+          index: 'email_1',
+          collection: 'users',
+          missingOnShards: ['s2'],
+          databaseUnchanged: true,
+        },
+      });
+    });
+
+    it('stops when the index is gone, because its build failed after the list was read', async () => {
+      const harness = harnessWithIndex({ ddlError: unauthorized });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect(result.assertNotOk().message).toBe(
+        'Operation index.users.create(email_1) stopped: MongoDB has not finished building index email_1 on collection users',
+      );
+    });
+  });
 
   it('fails as a first run does when the build it waited for failed on repeated values', async () => {
     const harness = harnessWithIndex({
@@ -102,9 +219,11 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
 
     await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
   });
+});
 
-  it('names the right the user lacks, and why a run needs it for an index that exists', async () => {
-    const harness = harnessWithIndex({
+describe('MongoMigrationRunner, the rights of the database user', () => {
+  it('names the right the user lacks to create an index the database does not have', async () => {
+    const harness = makeHarness({
       ddlError: mongoError(
         13,
         'Unauthorized',
@@ -118,7 +237,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the database user may not create index email_1 on collection users',
-      why: 'The user lacks the createIndex right on database shop. A run needs it also for an index that already exists: MongoDB may still be building that index, and sending createIndexes again is how the run waits for the build. The built-in role readWrite includes the right; add it to a custom role. Then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+      why: 'The user lacks the createIndex right on database shop. The built-in role readWrite includes it; add it to a custom role, or have somebody else build the index. Then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
       meta: {
         operationId: 'index.users.create(email_1)',
         mongoCode: 13,
@@ -127,6 +246,16 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
         databaseUnchanged: true,
       },
     });
+  });
+
+  it('runs no operation when the user may not read which indexes are being built', async () => {
+    const refused = new Error('no collStats right');
+    const harness = makeHarness({
+      assertIndexBuildsReadable: () => Promise.reject(refused),
+    });
+
+    await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
+    expect(harness.ddlCalls).toEqual([]);
   });
 });
 

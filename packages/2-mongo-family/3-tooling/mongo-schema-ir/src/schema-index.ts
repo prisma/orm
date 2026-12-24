@@ -8,6 +8,7 @@ export interface MongoSchemaIndexOptions {
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
   readonly building?: boolean | undefined;
+  readonly missingOnShards?: readonly string[] | undefined;
   readonly unique?: boolean | undefined;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -27,6 +28,8 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly keys: ReadonlyArray<MongoIndexKey>;
   /** True while MongoDB is still building the index, which can still fail. Absent when the build has ended. */
   readonly building?: boolean | undefined;
+  /** The shards that hold documents of the collection and lack the index, when other shards have it and none is building it. A build that failed on some shards leaves this. */
+  readonly missingOnShards?: readonly string[] | undefined;
   readonly unique: boolean;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -43,6 +46,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
     this.name = options.name;
     this.keys = options.keys;
     this.building = options.building;
+    this.missingOnShards = options.missingOnShards;
     this.unique = options.unique ?? false;
     this.sparse = options.sparse;
     this.expireAfterSeconds = options.expireAfterSeconds;
