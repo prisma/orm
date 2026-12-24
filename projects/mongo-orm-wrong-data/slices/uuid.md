@@ -27,7 +27,7 @@ None of this gives an error. GitHub #30459.
 **`Binary`** (and so `Bytes`) refuses to read any subtype but 0 with `RUNTIME.DECODE_FAILED`. The message names the subtype and what to use: `Uuid` for subtype 4 with 16 bytes, `Bson` for any other. `Bson` is refused on `_id`, and the codec does not know the field, so the message must not promise `Bson` for an `_id`. The envelope has `received: 'binData'` and `subtype`. The runtime already adds the field, the collection and the document id. Writes are unchanged.
 
 - Subtype 2, the old generic binary, is refused too. Written back as 0 it no longer equals the original, and a filter does not match it. Go's and C#'s drivers accept 2 when reading plain bytes; we are stricter on purpose, by the rule below.
-- A field of a Prisma 6 schema can be declared neither `Uuid` nor `Bson`, so the message must help there too, briefly, and the upgrade guidance has the steps below.
+- A field of a Prisma 6 schema can be declared neither `Uuid` nor `Bson`, so the message itself says to leave the field out with `select` until the project moves to a Prisma 8 schema, and the upgrade guidance has the steps below. Criterion 10's run proves that `select` avoids the refusal; if it does not, ask.
 
 **What each affected user does.** These steps go into the upgrade instructions, and each is run first.
 
