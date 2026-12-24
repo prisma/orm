@@ -54,7 +54,11 @@ describe('conditionsRemovedByRun', () => {
 
   it.each([
     ['an operation the run skips', [change], [change]],
-    ['a collection the run drops and creates again', [dropCollection('users'), createCollection('users'), change], []],
+    [
+      'a collection the run drops and creates again',
+      [dropCollection('users'), createCollection('users'), change],
+      [],
+    ],
     ['a condition the operation sets itself', [collMod('users', { validator: rule })], []],
     [
       'an operation that accepts the removal',
@@ -69,10 +73,14 @@ describe('conditionsRemovedByRun', () => {
       ],
       [],
     ],
-    ['an option change that sets no validator', [collMod('users', { validationLevel: 'moderate' })], []],
+    [
+      'an option change that sets no validator',
+      [collMod('users', { validationLevel: 'moderate' })],
+      [],
+    ],
   ])('does not stop at %s', async (_name, operations, done) => {
-    expect(
-      await found(operations, [collection('users', { $jsonSchema, ...rule })], done),
-    ).toEqual([]);
+    expect(await found(operations, [collection('users', { $jsonSchema, ...rule })], done)).toEqual(
+      [],
+    );
   });
 });

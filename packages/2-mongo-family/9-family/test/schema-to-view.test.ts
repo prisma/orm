@@ -78,6 +78,7 @@ describe('mongoSchemaToView validator conditions', () => {
           new MongoSchemaCollection({
             name: 'users',
             validator: new MongoSchemaValidator({
+              jsonSchema: {},
               otherConditions: { at: { $gt: new Date('2020-01-01T00:00:00Z') } },
               validationLevel: 'strict',
               validationAction: 'error',
@@ -94,6 +95,7 @@ describe('mongoSchemaToView validator conditions', () => {
     expect(validator?.meta).toEqual({
       validationLevel: 'strict',
       validationAction: 'error',
+      jsonSchema: {},
       otherConditions: '{"at":{"$gt":ISODate("2020-01-01T00:00:00.000Z")}}',
     });
   });

@@ -114,8 +114,10 @@ function inOrigin(
   storedName: string,
 ) {
   if (input.match === undefined) {
-    const jsonSchema = input.schema.collection(collection)?.validator?.jsonSchema;
-    return jsonSchema === undefined || validatorFieldNamesOf(jsonSchema).has(storedName);
+    const jsonSchema = input.schema.collection(collection)?.validator?.jsonSchema ?? {};
+    return (
+      Object.keys(jsonSchema).length === 0 || validatorFieldNamesOf(jsonSchema).has(storedName)
+    );
   }
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);

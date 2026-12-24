@@ -216,6 +216,28 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       expect(run.presented?.data).toMatchObject({ outcome: 'schema-drift' });
     });
 
+    it('reports a validator somebody added to a collection the contract gives none, and fails on it with --strict', async () => {
+      const validator = { $expr: { $ne: ['$email', ''] } };
+      await db.createCollection('users', { validator });
+      await db.collection('users').createIndex({ email: 1 }, { unique: true });
+
+      const testSetup = setupTestDirectoryFromFixtures(
+        createTempDir,
+        'mongo-db-commands',
+        'prisma.config.with-db.ts',
+        { '{{MONGO_URI}}': mongoUri },
+      );
+      writeContractJson(testSetup.testDir, testContract);
+
+      const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only']);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(`${run.stdout}${run.stderr}`).toContain('users/validator');
+
+      const strict = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--strict']);
+      expect(strict.exitCode).toBe(4);
+      expect(`${strict.stdout}${strict.stderr}`).toContain('users/validator');
+    });
+
     it('runs signature-only verification with matching signature', async () => {
       await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,

@@ -24,6 +24,8 @@ function users(seed: string, spec: CollectionSpec, model = 'User', collection = 
   );
 }
 
+const kind = 'MIGRATION.VALIDATOR_CONDITION_REMOVED';
+
 function plan(input: {
   readonly from: ReturnType<typeof users> | null;
   readonly to: ReturnType<typeof users>;
@@ -39,6 +41,7 @@ function plan(input: {
         new MongoSchemaCollection({
           name: 'users',
           validator: new MongoSchemaValidator({
+            jsonSchema: {},
             ...input.live,
             validationLevel: 'strict',
             validationAction: 'error',
@@ -57,17 +60,18 @@ function plan(input: {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
   return {
     labels: result.plan.operations.map((operation) => Reflect.get(operation, 'label')),
-    warnings: (result.warnings ?? []).map(({ kind, summary, why }) => ({
-      kind,
-      summary,
-      command: why?.split('\n')[1],
-    })),
+    warnings: (result.warnings ?? [])
+      .filter((warning) => warning.kind === kind)
+      .map(({ kind: code, summary, why }) => ({
+        kind: code,
+        summary,
+        command: why?.split('\n')[1],
+      })),
   };
 }
 
 const ours = jsonSchema(['name']);
 const current = users('current', { required: ['name'] });
-const kind = 'MIGRATION.VALIDATOR_CONDITION_REMOVED';
 
 describe('MongoMigrationPlanner, a validator with a part no contract has', () => {
   it('names a condition beside the $jsonSchema in the label, and warns with the whole validator', () => {

@@ -13,6 +13,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  type CommandResult,
   type JourneyContext,
   latestMigrationDirName,
   runContractEmit,
@@ -52,8 +53,6 @@ const CONDITIONS = {
   ],
   $expr: { $ne: ['$name', 'root'] },
 };
-
-type CommandResult = Awaited<ReturnType<typeof runDbUpdate>>;
 
 function outputOf(run: CommandResult): string {
   return `${run.stdout}\n${run.stderr}`;
@@ -185,37 +184,40 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
   it.each([
     ['beside the $jsonSchema', 'validator_beside', true, 'users/validator:$nor,$expr'],
     ['in place of the $jsonSchema', 'validator_instead', false, 'users/validator:$nor,$expr'],
-  ])('reports conditions %s, and prints them when db update removes them', async (_where, dbName, beside, path) => {
-    const { ctx, db, validator, ours } = await updatedProject(dbName);
-    const byHand = { ...(beside ? ours : {}), ...CONDITIONS };
-    await db.command({ collMod: 'users', validator: byHand });
+  ])(
+    'reports conditions %s, and prints them when db update removes them',
+    async (_where, dbName, beside, path) => {
+      const { ctx, db, validator, ours } = await updatedProject(dbName);
+      const byHand = { ...(beside ? ours : {}), ...CONDITIONS };
+      await db.command({ collMod: 'users', validator: byHand });
 
-    const verified = await runDbVerify(ctx);
-    expect(verified.exitCode === 0, outputOf(verified)).toBe(beside);
-    expect(outputOf(verified)).toContain(path);
-    const strict = await runDbVerify(ctx, ['--strict']);
-    expect(strict.exitCode, outputOf(strict)).not.toBe(0);
-    expect(outputOf(strict)).toContain(path);
+      const verified = await runDbVerify(ctx);
+      expect(verified.exitCode === 0, outputOf(verified)).toBe(beside);
+      expect(outputOf(verified)).toContain(path);
+      const strict = await runDbVerify(ctx, ['--strict']);
+      expect(strict.exitCode, outputOf(strict)).not.toBe(0);
+      expect(outputOf(strict)).toContain(path);
 
-    const dryRun = await runDbUpdate(ctx, ['--dry-run']);
-    expect(dryRun.exitCode, outputOf(dryRun)).toBe(0);
-    expect(outputOf(dryRun)).toContain(
-      'removes conditions the contract does not have: $nor, $expr',
-    );
-    expect(await validator()).toEqual(byHand);
+      const dryRun = await runDbUpdate(ctx, ['--dry-run']);
+      expect(dryRun.exitCode, outputOf(dryRun)).toBe(0);
+      expect(outputOf(dryRun)).toContain(
+        'removes conditions the contract does not have: $nor, $expr',
+      );
+      expect(await validator()).toEqual(byHand);
 
-    const updated = await runDbUpdate(ctx, ['--json']);
-    expect(updated.exitCode, outputOf(updated)).toBe(0);
-    const removed = updated.presented?.diagnostics?.find(({ code }) => code === CODE);
-    const command = commandIn(removed?.why ?? '');
-    expect(command).toBe(commandIn(outputOf(dryRun)));
-    expect(await validator()).toEqual(ours);
-    const strictAfter = await runDbVerify(ctx, ['--strict']);
-    expect(strictAfter.exitCode, outputOf(strictAfter)).toBe(0);
+      const updated = await runDbUpdate(ctx, ['--json']);
+      expect(updated.exitCode, outputOf(updated)).toBe(0);
+      const removed = updated.presented?.diagnostics?.find(({ code }) => code === CODE);
+      const command = commandIn(removed?.why ?? '');
+      expect(command).toBe(commandIn(outputOf(dryRun)));
+      expect(await validator()).toEqual(ours);
+      const strictAfter = await runDbVerify(ctx, ['--strict']);
+      expect(strictAfter.exitCode, outputOf(strictAfter)).toBe(0);
 
-    await paste(db, command);
-    expect(await validator()).toEqual(byHand);
-  });
+      await paste(db, command);
+      expect(await validator()).toEqual(byHand);
+    },
+  );
 
   it('prints the conditions beside the error of an update that stops', async () => {
     const { ctx, db, validator } = await updatedProject('validator_stops');

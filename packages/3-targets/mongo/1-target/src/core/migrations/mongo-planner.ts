@@ -74,7 +74,11 @@ import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
-import { DropCollectionCall, RenameCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
+import {
+  DropCollectionCall,
+  RenameCollectionCall,
+  ReplaceStoredValueCall,
+} from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
   reservedCollectionMappedBy,

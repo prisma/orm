@@ -123,7 +123,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
         meta: {
           validationLevel: collection.validator.validationLevel,
           validationAction: collection.validator.validationAction,
-          ...ifDefined('jsonSchema', collection.validator.jsonSchema),
+          jsonSchema: collection.validator.jsonSchema,
           ...ifDefined(
             'otherConditions',
             otherConditions === undefined ? undefined : mongoshText(otherConditions),

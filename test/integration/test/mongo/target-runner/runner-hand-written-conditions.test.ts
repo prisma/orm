@@ -136,7 +136,10 @@ describe('a validator change of a migration, over a condition somebody added by 
           { removeOtherConditions: true },
         ),
     ],
-    ['setValidation', () => setValidation('users', usersSchema(name), { removeOtherConditions: true })],
+    [
+      'setValidation',
+      () => setValidation('users', usersSchema(name), { removeOtherConditions: true }),
+    ],
   ])('removes the condition when %s accepts it', async (_factory, operation) => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
 

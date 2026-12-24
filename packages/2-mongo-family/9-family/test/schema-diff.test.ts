@@ -225,6 +225,7 @@ describe('diffMongoSchemas', () => {
 
     it('fails on a validator without a $jsonSchema when the contract has one', () => {
       const withoutSchema = new MongoSchemaValidator({
+        jsonSchema: {},
         otherConditions: { $expr: { $ne: ['$name', ''] } },
         validationLevel: 'strict',
         validationAction: 'error',

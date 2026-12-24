@@ -119,6 +119,7 @@ import {
   unionCopyOf,
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
+import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import {
   conditionsRemovedBy,
   conditionsRemovedByRun,
@@ -127,7 +128,6 @@ import {
   removedConditionsFailure,
   validatorCommandsOf,
 } from './mongo-removed-conditions';
-import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';

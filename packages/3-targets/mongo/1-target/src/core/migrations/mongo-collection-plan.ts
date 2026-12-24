@@ -50,7 +50,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 /** Each field a root model or variant of the validator declares, with the distinct schemas they give it, in canonical form. */
-function propertiesOf(schema: unknown): Record<string, string> {
+function propertiesOf(schema: Record<string, unknown>): Record<string, string> {
   const schemas = new Map<string, Set<string>>();
   for (const shape of validatorDocumentShapesOf(schema)) {
     for (const [field, fieldSchema] of Object.entries(shape.properties)) {

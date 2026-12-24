@@ -333,6 +333,7 @@ async function saveMongo(destination: Destination): Promise<void> {
               "from '@prisma/orm-mongo/migration';\n",
               "from '@prisma/orm-mongo/migration';\nimport {\n  Binary,\n  BSONRegExp,\n  BSONSymbol,\n  Code,\n  Decimal128,\n  Double,\n  Long,\n  MaxKey,\n  MinKey,\n  ObjectId,\n  Timestamp,\n} from '@prisma/orm-mongo/bson';\n",
             ],
+            ['checkDocuments: true', 'checkDocuments: true, removeOtherConditions: true'],
             ["placeholder('User.plan:update')", "{ $set: { plan: 'free' } }"],
             ['  placeholder,\n', ''],
           ].reduce((text, [from = '', to = '']) => replaced(text, from, to), source),

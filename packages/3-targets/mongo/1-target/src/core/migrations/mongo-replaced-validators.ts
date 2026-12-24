@@ -51,11 +51,9 @@ export function replacedValidatorWarning(
   if (validator === undefined) return undefined;
   const { jsonSchema } = validator;
   const schemaIsKnown =
-    jsonSchema === undefined ||
+    Object.keys(jsonSchema).length === 0 ||
     knownValidators.some(
-      (known) =>
-        known?.jsonSchema !== undefined &&
-        canonicalize(known.jsonSchema) === canonicalize(jsonSchema),
+      (known) => known !== undefined && canonicalize(known.jsonSchema) === canonicalize(jsonSchema),
     );
   const conditions = otherConditionsText(validator);
   if (schemaIsKnown && conditions === undefined) return undefined;

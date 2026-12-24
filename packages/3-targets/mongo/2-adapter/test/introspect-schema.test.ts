@@ -358,6 +358,7 @@ describe('introspectSchema', () => {
       const ir = await introspectSchema(fakeDb);
       expect(ir.collection('audit')!.validator).toEqual(
         new MongoSchemaValidator({
+          jsonSchema: {},
           otherConditions: { $expr: { $gt: ['$amount', 0] } },
           validationLevel: 'strict',
           validationAction: 'error',

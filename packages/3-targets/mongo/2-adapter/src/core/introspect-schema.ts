@@ -78,7 +78,7 @@ function parseValidator(options: Document): MongoSchemaValidator | undefined {
   if (jsonSchema === undefined && Object.keys(otherConditions).length === 0) return undefined;
 
   return new MongoSchemaValidator({
-    jsonSchema,
+    jsonSchema: jsonSchema ?? {},
     otherConditions,
     validationLevel: (options['validationLevel'] as 'strict' | 'moderate') ?? 'strict',
     validationAction: (options['validationAction'] as 'error' | 'warn') ?? 'error',
