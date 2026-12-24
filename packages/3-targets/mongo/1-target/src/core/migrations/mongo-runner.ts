@@ -102,6 +102,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -3245,32 +3246,35 @@ export class MongoMigrationRunner {
     if (source.kind !== 'listIndexes') {
       return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
     }
+    let collection: Promise<CollationOptions | undefined> | undefined;
     for (const index of documents) {
-      const matchesInheriting = filterEvaluator.evaluateIndex(filter, index, true);
-      const matchesOwn = filterEvaluator.evaluateIndex(filter, index, false);
-      // Listing every collection is expensive, so only an index whose match depends on it pays.
-      const matches =
-        matchesInheriting === matchesOwn ||
-        (await this.inheritsCollation(index, source.collection, inspectionExecutor))
-          ? matchesInheriting
-          : matchesOwn;
-      if (matches) return true;
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Reading the collection costs a round trip, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return true;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return true;
     }
     return false;
   }
 
-  /** Whether the index has the collation an index of `collection` gets when it is created without one. */
-  private async inheritsCollation(
-    index: Record<string, unknown>,
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
     collection: string,
     inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
-  ): Promise<boolean> {
-    const reported = index['collation'];
-    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
-    return collationsMatch(
-      isCollation(reported) ? reported : undefined,
-      collectionCollationIn(collections, collection),
+  ): Promise<CollationOptions | undefined> {
+    const collections = await inspectionExecutor.listCollections(
+      new ListCollectionsCommand(collection),
     );
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(

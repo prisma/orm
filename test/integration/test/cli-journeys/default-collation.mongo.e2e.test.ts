@@ -8,6 +8,7 @@ import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
   type EngineCommandResult,
+  parseJsonOutput,
   runDbInit,
   runDbVerify,
   runMigrate,
@@ -83,7 +84,11 @@ describe('Journey (MongoDB): indexes of a collection with a default collation', 
     expect(await liveCollations(journey)).toEqual(CREATED);
     await expectVerified(journey, 'D2.03');
 
-    expectPassed(await runMigrate(journey.ctx), 'D2.04: db migrate again');
+    const again = await runMigrate(journey.ctx, ['--json']);
+    expectPassed(again, 'D2.04: db migrate again');
+    expect(parseJsonOutput<{ readonly migrations: readonly unknown[] }>(again).migrations).toEqual(
+      [],
+    );
     await expectSettled(journey, 'D2.05');
   });
 

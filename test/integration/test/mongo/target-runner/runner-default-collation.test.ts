@@ -57,7 +57,7 @@ function contractWith(
   } as unknown as MongoContract;
 }
 
-/** `createIndex('people', [email])` as 8.0.1 writes it in `ops.json`. */
+/** `createIndex('people', [email])`, whole, as the published 8.0.1 wrote it in `ops.json`. */
 const storedBy801 = [
   {
     id: 'index.people.create(email_1)',
@@ -66,19 +66,74 @@ const storedBy801 = [
     precheck: [
       {
         description: 'no index named email_1 exists on people',
-        source: { kind: 'listIndexes', collection: 'people' },
-        filter: { kind: 'field', field: 'name', op: '$eq', value: 'email_1' },
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
+        filter: {
+          kind: 'field',
+          field: 'name',
+          op: '$eq',
+          value: 'email_1',
+        },
         expect: 'notExists',
         object: 'an index named "email_1" in "people"',
       },
       {
         description: 'no index with the same keys and options exists on people',
-        source: { kind: 'listIndexes', collection: 'people' },
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
         filter: {
           kind: 'and',
           exprs: [
-            { kind: 'field', field: 'key', op: '$eq', value: { email: 1 } },
-            { kind: 'exists', field: 'collation', exists: false },
+            {
+              kind: 'field',
+              field: 'key',
+              op: '$eq',
+              value: {
+                email: 1,
+              },
+            },
+            {
+              kind: 'not',
+              expr: {
+                kind: 'field',
+                field: 'unique',
+                op: '$eq',
+                value: true,
+              },
+            },
+            {
+              kind: 'not',
+              expr: {
+                kind: 'field',
+                field: 'sparse',
+                op: '$eq',
+                value: true,
+              },
+            },
+            {
+              kind: 'exists',
+              field: 'expireAfterSeconds',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'partialFilterExpression',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'wildcardProjection',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'collation',
+              exists: false,
+            },
           ],
         },
         expect: 'notExists',
@@ -91,7 +146,12 @@ const storedBy801 = [
         command: {
           kind: 'createIndex',
           collection: 'people',
-          keys: [{ direction: 1, field: 'email' }],
+          keys: [
+            {
+              direction: 1,
+              field: 'email',
+            },
+          ],
           name: 'email_1',
         },
       },
@@ -99,16 +159,68 @@ const storedBy801 = [
     postcheck: [
       {
         description: 'index email_1 exists on people',
-        source: { kind: 'listIndexes', collection: 'people' },
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
         filter: {
           kind: 'and',
           exprs: [
-            { kind: 'field', field: 'name', op: '$eq', value: 'email_1' },
+            {
+              kind: 'field',
+              field: 'name',
+              op: '$eq',
+              value: 'email_1',
+            },
             {
               kind: 'and',
               exprs: [
-                { kind: 'field', field: 'key', op: '$eq', value: { email: 1 } },
-                { kind: 'exists', field: 'collation', exists: false },
+                {
+                  kind: 'field',
+                  field: 'key',
+                  op: '$eq',
+                  value: {
+                    email: 1,
+                  },
+                },
+                {
+                  kind: 'not',
+                  expr: {
+                    kind: 'field',
+                    field: 'unique',
+                    op: '$eq',
+                    value: true,
+                  },
+                },
+                {
+                  kind: 'not',
+                  expr: {
+                    kind: 'field',
+                    field: 'sparse',
+                    op: '$eq',
+                    value: true,
+                  },
+                },
+                {
+                  kind: 'exists',
+                  field: 'expireAfterSeconds',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'partialFilterExpression',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'wildcardProjection',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'collation',
+                  exists: false,
+                },
               ],
             },
           ],
@@ -210,6 +322,25 @@ describe('indexes of a collection with a default collation', {
     expect(await db.collection('people').listIndexes().toArray()).toContainEqual(
       expect.objectContaining({ name: 'email_1', collation: expect.objectContaining(collation) }),
     );
+  });
+
+  it('creates an inheriting index beside a simple one on the same keys, which 8.0.1 refused', async () => {
+    const other = { name: 'other', collation: { locale: 'simple' } };
+    await db.collection('people').createIndex({ email: 1 }, other);
+
+    expect(await run(storedBy801, contractWith([inherited, { ...other, keys: email }]))).toEqual({
+      ok: true,
+      executed: 1,
+    });
+  });
+
+  it('refuses to create it beside an inheriting one of another name', async () => {
+    await db.collection('people').createIndex({ email: 1 }, { name: 'other' });
+
+    expect(await run(storedBy801, contractWith([inherited]))).toMatchObject({
+      ok: false,
+      code: 'MIGRATION.PRECHECK_FAILED',
+    });
   });
 
   it.each([

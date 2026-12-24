@@ -539,7 +539,7 @@
 ./contract-ts/contract-builder: type ContractScaffold<Family extends FamilyPackRef<string>, Target extends TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined, Roots extends Record<string, ModelNameInput> | undefined = undefined> = { readonly family: Family; readonly target: Target; readonly extensions?: Extensions; readonly roots?: Roots; readonly defaultControlPolicy?: ControlPolicy; }
 ./contract-ts/contract-builder: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts/contract-builder: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
-./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-unsupported' | 'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'text-or-2d-with-collation' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts/contract-builder: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts/contract-builder: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts/contract-builder: type RelationNode = EmbedRelationNode | ReferenceRelationNode
@@ -675,7 +675,7 @@
 ./contract-ts: type ContractScaffold<Family extends FamilyPackRef<string>, Target extends TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined, Roots extends Record<string, ModelNameInput> | undefined = undefined> = { readonly family: Family; readonly target: Target; readonly extensions?: Extensions; readonly roots?: Roots; readonly defaultControlPolicy?: ControlPolicy; }
 ./contract-ts: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
-./contract-ts: type IndexShapeRule = NonExhaustive<'collation-unsupported' | 'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'text-or-2d-with-collation' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
@@ -1456,7 +1456,8 @@
 ./query-ast/control: class DropIndexCommand, readonly required property name: string
 ./query-ast/control: class DropIndexCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
 ./query-ast/control: class ListCollectionsCommand extends MongoAstNode
-./query-ast/control: class ListCollectionsCommand, constructor()
+./query-ast/control: class ListCollectionsCommand, constructor(collection?: string)
+./query-ast/control: class ListCollectionsCommand, readonly optional property collection?: string
 ./query-ast/control: class ListCollectionsCommand, readonly required property kind: "listCollections"
 ./query-ast/control: class ListCollectionsCommand, required method accept<R>(visitor: MongoInspectionCommandVisitor<R>): R
 ./query-ast/control: class ListIndexesCommand extends MongoAstNode
@@ -2329,7 +2330,8 @@
 ./query-ast: class InsertOneCommand, readonly required property document: Record<string, MongoValue>
 ./query-ast: class InsertOneCommand, readonly required property kind: "insertOne"
 ./query-ast: class ListCollectionsCommand extends MongoAstNode
-./query-ast: class ListCollectionsCommand, constructor()
+./query-ast: class ListCollectionsCommand, constructor(collection?: string)
+./query-ast: class ListCollectionsCommand, readonly optional property collection?: string
 ./query-ast: class ListCollectionsCommand, readonly required property kind: "listCollections"
 ./query-ast: class ListCollectionsCommand, required method accept<R>(visitor: MongoInspectionCommandVisitor<R>): R
 ./query-ast: class ListIndexesCommand extends MongoAstNode

@@ -118,7 +118,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
-./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>
+./adapter/control: class MongoInspectionExecutor, required method listCollections(cmd: ListCollectionsCommand): Promise<Document[]>
 ./adapter/control: class MongoInspectionExecutor, required method listIndexes(cmd: ListIndexesCommand): Promise<Document[]>
 ./adapter/control: const mongoAdapterDescriptor: MongoControlAdapterDescriptor<'mongo'>
 ./adapter/control: export default = const mongoAdapterDescriptor: MongoControlAdapterDescriptor<'mongo'>
