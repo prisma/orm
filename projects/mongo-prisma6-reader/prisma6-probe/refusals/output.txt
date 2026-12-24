@@ -242,6 +242,18 @@ index: ops beside the same index
   error: Error parsing attribute "@@index": Index already exists in the model.
 index: type BTree inside the list
   valid
+index: type Hash inside the list
+  valid
+index: unknown argument inside the list
+  valid
+index: unknown argument inside the list of @@unique
+  valid
+index: unknown argument inside the list of @@fulltext
+  valid
+index: positional argument inside the list
+  valid
+index: sort inside the list of @@fulltext
+  valid
 index: type Hash
   error: Error parsing attribute "@@index": The given index type is not supported with the current connector
 index: type BTree
@@ -349,19 +361,19 @@ Applying the following changes:
 [+] Index `Indexed_b_idx` on ({"b":1})
 [+] Unique index `Session_token_key` on ({"token":1})
 [+] Unique index `IgnoredInt_token_key` on ({"token":1})
-🚀  Your database indexes are now in sync with your Prisma schema. Done in 297ms
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 1.47s
 Running generate... (Use --skip-generate to skip the generators)
 warn Preview feature "fullTextIndex" is deprecated. The functionality can be used without specifying it as a preview feature.
 Running generate... - Prisma Client
 ✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
-.3_prisma@6.19.3/node_modules/@prisma/client in 114ms
+.3_prisma@6.19.3/node_modules/@prisma/client in 440ms
 === run
 StringId [{"_id":"a","label":"x"}]
 IntId [{"_id":{"$numberLong":"1"},"label":"x"}]
 SmallId [{"_id":{"$numberInt":"1"},"label":"x"}]
 BigIntId [{"_id":{"$numberLong":"9007199254740993"},"label":"x"}]
 DateId [{"_id":{"$date":{"$numberLong":"1577934245678"}},"label":"x"}]
-NowId [{"_id":{"$date":{"$numberLong":"1798117312832"}},"label":"x"}]
+NowId [{"_id":{"$date":{"$numberLong":"1798117577624"}},"label":"x"}]
 BytesId [{"_id":{"$binary":{"base64":"YWI=","subType":"00"}},"label":"x"}]
 FloatId [{"_id":{"$numberDouble":"1.5"},"label":"x"},{"_id":{"$numberDouble":"2.0"},"label":"whole"}]
 BooleanId [{"_id":true,"label":"x"}]
@@ -372,49 +384,49 @@ internal error: entered unreachable code: This shouldn't be reached; composite t
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 create with a composite id FAILS  
 CompositeId []
-
-thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
-internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
 read a composite id FAILS  
-update by a composite id FAILS  
 
 thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
 internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
-create with an @updatedAt id { id: 2026-12-24T13:01:52.934Z, label: 'x' }
-UpdatedId [{"_id":{"$date":{"$numberLong":"1798117312934"}},"label":"x"}]
-update with an @updatedAt id FAILS P2010 Raw query failed. Code: `66`. Message: `Plan executor error during update :: caused by :: After applying the update, the (immutable) field '_id' was found to have been altered to _id: new Date(1798117312941)`
-UpdatedId [{"_id":{"$date":{"$numberLong":"1798117312934"}},"label":"x"}]
+
+thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
+internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
+update by a composite id FAILS  
+create with an @updatedAt id { id: 2026-12-24T13:06:17.782Z, label: 'x' }
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798117577782"}},"label":"x"}]
+update with an @updatedAt id FAILS P2010 Raw query failed. Code: `66`. Message: `Plan executor error during update :: caused by :: After applying the update, the (immutable) field '_id' was found to have been altered to _id: new Date(1798117577811)`
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798117577782"}},"label":"x"}]
 create with a one-field @@id { code: 'a', label: 'x' }
 find by a one-field @@id { code: 'a', label: 'x' }
 BlockId [{"_id":"a","label":"x"}]
-create with a one-field @@id that is auto() { id: '6b2d17c028fe17858f81145d', label: 'x' }
-BlockObjectId [{"_id":{"$oid":"6b2d17c028fe17858f81145d"},"label":"x"}]
+create with a one-field @@id that is auto() { id: '6b2d18c95f80ac5ff9ae96ed', label: 'x' }
+BlockObjectId [{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96ed"},"label":"x"}]
 create with an ignored id FAILS  
 
 thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
 Field must be a known scalar or virtual
-Session [{"_id":{"$oid":"6b2d17c0a7c67b25cda61e08"},"token":"s"}]
+Session [{"_id":{"$oid":"6b2d18c996cc1f1b6f0ca957"},"token":"s"}]
+read a model with an ignored id FAILS  
 
 thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
 Field must be a known scalar or virtual
-read a model with an ignored id FAILS  
 update a model with an ignored id { count: 1 }
-create with an ignored Int id FAILS P2023 Inconsistent column data: Failed to convert 'ObjectId("6b2d17c028fe17858f81145f")' to 'Int'.
-Place [{"_id":{"$oid":"6b2d17c128fe17858f811460"},"key":{"number":1,"tenant":"t"}}]
+create with an ignored Int id FAILS P2023 Inconsistent column data: Failed to convert 'ObjectId("6b2d18c95f80ac5ff9ae96ef")' to 'Int'.
+Place [{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f0"},"key":{"number":1,"tenant":"t"}}]
 filter by a composite value, keys in schema order []
-filter by a composite value, keys reversed [ { key: { tenant: 't', number: 1 }, id: '6b2d17c128fe17858f811460' } ]
+filter by a composite value, keys reversed [ { key: { tenant: 't', number: 1 }, id: '6b2d18c95f80ac5ff9ae96f0' } ]
 Session indexes [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"token":1},"name":"Session_token_key","unique":true}]
 Indexed [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"a":1},"name":"Indexed_a_idx"},{"v":2,"key":{"c":1},"name":"Indexed_c_idx"},{"v":2,"key":{"b":1},"name":"Indexed_b_idx"}]
-Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313038"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
+Event [{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f1"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117577967"}},"changedAt":{"$date":{"$numberLong":"1798117577967"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f2"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117577978"}}}]
 update a composite with an Unsupported key FAILS  Unknown argument `update`. Available options are marked with ?.
-Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313038"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
+Event [{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f1"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117577967"}},"changedAt":{"$date":{"$numberLong":"1798117577967"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f2"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117577978"}}}]
 set a composite with an Unsupported key {
   reading: { label: 't' },
-  id: '6b2d17c128fe17858f811461',
+  id: '6b2d18c95f80ac5ff9ae96f1',
   name: 'written',
-  seenAt: 2026-12-24T13:01:53.038Z,
-  changedAt: 2026-12-24T13:01:53.067Z
+  seenAt: 2026-12-24T13:06:17.967Z,
+  changedAt: 2026-12-24T13:06:18.015Z
 }
-Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313067"}},"reading":{"label":"t"},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
-Stamp [{"_id":{"$oid":"6b2d17c128fe17858f811463"},"at":{"$timestamp":{"t":1577934245,"i":0}}}]
-a stored timestamp read as a plain DateTime [ { id: '6b2d17c128fe17858f811463', at: 2020-01-02T03:04:05.000Z } ]
+Event [{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f1"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117577967"}},"changedAt":{"$date":{"$numberLong":"1798117578015"}},"reading":{"label":"t"},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d18c95f80ac5ff9ae96f2"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117577978"}}}]
+Stamp [{"_id":{"$oid":"6b2d18ca5f80ac5ff9ae96f3"},"at":{"$timestamp":{"t":1577934245,"i":0}}}]
+a stored timestamp read as a plain DateTime [ { id: '6b2d18ca5f80ac5ff9ae96f3', at: 2020-01-02T03:04:05.000Z } ]

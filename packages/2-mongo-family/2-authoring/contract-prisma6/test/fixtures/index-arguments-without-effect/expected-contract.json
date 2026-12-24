@@ -71,7 +71,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "415a3c52fd97e3866854eb0fed619b4d02ede4c4a3ea5c4d3dc2f4e6eeb765a4",
+    "storageHash": "dee8216b528c6eb7612d09f8c8670e319daa704f4df8fd80f6d1f1808e04fb64",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -110,6 +110,35 @@
                       "direction": 1
                     }
                   ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_title_body_idx",
+                  "keys": [
+                    {
+                      "field": "title",
+                      "direction": 1
+                    },
+                    {
+                      "field": "body",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_body_tags_key",
+                  "keys": [
+                    {
+                      "field": "body",
+                      "direction": 1
+                    },
+                    {
+                      "field": "tags",
+                      "direction": -1
+                    }
+                  ],
+                  "unique": true
                 }
               ]
             }
