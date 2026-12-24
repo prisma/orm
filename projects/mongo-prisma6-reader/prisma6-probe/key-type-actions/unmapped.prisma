@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./unmapped-client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  cascades Cascade[]
+  setNulls SetNull[]
+  defaults Default[]
+  optional Optional[]
+  noAction NoAct[]
+}
+
+model Cascade {
+  id     Int    @id @map("_id")
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SetNull {
+  id     Int     @id @map("_id")
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Default {
+  id     Int    @id @map("_id")
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model Optional {
+  id     Int     @id @map("_id")
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+}
+
+model NoAct {
+  id     Int    @id @map("_id")
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: NoAction)
+}
+
+model Blob {
+  id    Bytes  @id @default(auto()) @map("_id") @db.ObjectId
+  parts Part[]
+}
+
+model Part {
+  id     Int   @id @map("_id")
+  blobId Bytes
+  blob   Blob  @relation(fields: [blobId], references: [id])
+}
+
+model Post {
+  id     Int      @id @map("_id")
+  tagIDs Int[]
+  tags   Tag[]    @relation(fields: [tagIDs], references: [id])
+}
+
+model Tag {
+  id      Int    @id @map("_id")
+  postIDs Int[]
+  posts   Post[] @relation(fields: [postIDs], references: [id])
+}

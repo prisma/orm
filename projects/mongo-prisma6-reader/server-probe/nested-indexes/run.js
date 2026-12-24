@@ -87,6 +87,33 @@ step('filter, top-level list, a,null beside b,null', () => {
   fresh({ tags: 1 }, { unique: true, partialFilterExpression: { tags: { $gte: '' } } });
   return insertAll([{ tags: ['a', null] }, { tags: ['b', null] }]);
 });
+step('filter: a list with a null element: a,null beside b,null', () => {
+  fresh(
+    { 'items.sku': 1 },
+    { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } },
+  );
+  return insertAll([{ items: [{ sku: 'a' }, null] }, { items: [{ sku: 'b' }, null] }]);
+});
+step('filter: a list below a list, one of them empty', () => {
+  fresh(
+    { 'orders.items.sku': 1 },
+    { unique: true, partialFilterExpression: { 'orders.items.sku': { $gte: '' } } },
+  );
+  return insertAll([
+    { orders: [{ items: [] }, { items: [{ sku: 'a' }] }] },
+    { orders: [{ items: [] }, { items: [{ sku: 'b' }] }] },
+  ]);
+});
+step('filter: an optional document below a list, one without it', () => {
+  fresh(
+    { 'items.detail.code': 1 },
+    { unique: true, partialFilterExpression: { 'items.detail.code': { $gte: '' } } },
+  );
+  return insertAll([
+    { items: [{}, { detail: { code: 'a' } }] },
+    { items: [{}, { detail: { code: 'b' } }] },
+  ]);
+});
 print('-- which queries use the filtered index');
 fresh(
   { 'address.city': 1 },
