@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
+    "Attachment": {
+      "model": "Attachment",
+      "namespace": "public"
+    },
     "Comment": {
       "model": "Comment",
       "namespace": "public"
@@ -33,6 +37,54 @@
     "namespaces": {
       "public": {
         "models": {
+          "Attachment": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "postId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "post": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "postId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "postId": {
+                  "column": "postId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Attachment"
+            }
+          },
           "Comment": {
             "fields": {
               "authorId": {
@@ -99,6 +151,21 @@
               }
             },
             "relations": {
+              "attachments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "postId"
+                  ]
+                },
+                "to": {
+                  "model": "Attachment",
+                  "namespace": "public"
+                }
+              },
               "author": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -396,6 +463,50 @@
       "public": {
         "entries": {
           "table": {
+            "Attachment": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "postId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "Audit": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "Comment": {
               "columns": {
                 "authorId": {
@@ -550,7 +661,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3cc8bd04018e5ad4ac311ac1cc1465f09b0b939f68da97121497cd3094052d26"
+    "storageHash": "00b1be64cf2757e591cf6cc59169d9aedceae69629cb84632d2a873293cf1f32"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

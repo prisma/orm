@@ -294,10 +294,10 @@ withTempDir(({ createTempDir }) => {
           './schema.prisma:3:3 relationMode = "prisma": the database has no foreign keys';
         const relations = [
           'Relations:',
-          'onDelete: Cascade: Post.author',
+          'onDelete: Cascade: Post.author, Attachment.post, Audit.user',
           'onDelete: SetNull (the Prisma 7 default): Comment.author',
           'onDelete: Restrict (the Prisma 7 default): Profile.user',
-          'onUpdate: Cascade (the Prisma 7 default): Post.author, Comment.author, Profile.user',
+          'onUpdate: Cascade (the Prisma 7 default): Post.author, Attachment.post, Comment.author, Profile.user, Audit.user',
         ];
 
         const terminalRun = await runContractEmit(ctx);

@@ -387,6 +387,8 @@ A reducer's result type is the one the target declares for that aggregate — th
 
 Nested includes (e.g. `User → posts → comments`) need no setup. On Postgres, SQLite and MySQL the ORM loads a read and all its includes in one statement. On a database whose adapter does not report the `jsonAgg`, `outerReferencesInDerivedTables` and `jsonAggWithoutTruncation` capabilities (MariaDB), it runs one statement per relation instead; `limit`, `offset`, `distinct` and reducers still run in SQL per parent there, but a `.prepared` read with includes is refused with `ORM.CAPABILITY_MISSING`.
 
+**`operator does not exist: uuid = text`** (or `text = uuid`) from an `include` or a filter over a relation: the relation's two columns have types PostgreSQL cannot compare. A Prisma 7 schema with `relationMode = "prisma"` allows that, and Prisma 7's own `include` works there. Read the related rows with a second query, such as `db.orm.public.User.where({ id: post.authorId }).first()`.
+
 ## Workflow — ORM writes
 
 ```typescript
@@ -467,17 +469,44 @@ A value is a plain value, another field of the same codec, an `fns` result of th
 
 ### Deletes and key changes without foreign keys
 
-This applies when `contract` in `prisma.config.ts` is `prisma7Schema(...)` and that schema's `datasource` has `relationMode = "prisma"` (or `referentialIntegrity = "prisma"`). The database has no foreign keys, and Prisma 8 does not carry out `onDelete` or `onUpdate` as the Prisma 7 client does: a delete succeeds and leaves the related rows. Carry the actions out yourself, in the same `db.transaction(...)`.
+This applies when `contract` in `prisma.config.ts` is `prisma7Schema(...)` and that schema's `datasource` has `relationMode = "prisma"` (or `referentialIntegrity = "prisma"`). The database has no foreign keys, and Prisma 8 does not carry out `onDelete` or `onUpdate` as the Prisma 7 client does: a delete succeeds and leaves the related rows. Carry the actions out yourself, in one `db.transaction(...)`.
 
-1. In the Prisma 7 schema, find every relation field with `fields:` whose type is the model you change, `@ignore` ones and those of `@@ignore` models included. The warning of `contract emit` names these fields and their actions, but not the model they point at.
+1. In the Prisma 7 schema, find every relation field with `fields:` whose type is the model you change, `@ignore` ones and those of `@@ignore` models included. Do the same for each model whose rows you will delete, and for each whose foreign key you will write or clear if another relation's `references:` names that field. The warning of `contract emit` names these fields and their actions, but not the model they point at.
 2. Take the action the field writes, or the default: `onDelete` is `Restrict` when any field in `fields:` is required and `SetNull` when all are optional; `onUpdate` is `Cascade`.
-3. Do it before you change the row:
+3. Check every `Restrict` first, at every level, and throw if it has related rows. Only a throw rolls the transaction back: if you just skip the delete, the changes made before it are committed.
+4. Then change the related rows, those furthest from the row first, and the row itself last:
 
 | Action | Before a delete (`onDelete`) | Before a key change (`onUpdate`) |
 |---|---|---|
-| `Cascade` | Delete the related rows, after carrying out the `onDelete` of every relation that points at those rows. | Write the new key into their foreign key fields. |
+| `Cascade` | Delete the related rows. | Write the new key into their foreign key fields. |
 | `SetNull` | Set their foreign key fields to null. | Set their foreign key fields to null. |
-| `Restrict` | If there are any, don't delete. | If there are any, don't change the key. |
+
+For example, `Profile.user` is `Restrict`, `Post.author`, `Attachment.post` and `Audit.user` are `Cascade`, `Comment.author` is `SetNull`, and `Audit` is `@@ignore`, so it is not in `tx.orm` and is changed through its table in `tx.sql`:
+
+```typescript
+await db.transaction(async (tx) => {
+  const { User, Post, Attachment, Comment, Profile } = tx.orm.public;
+
+  if (await Profile.where({ userId: id }).first()) {
+    throw new Error(`User ${id} has a profile`);
+  }
+
+  const posts = await Post.where({ authorId: id }).select('id').all();
+  const postIds = posts.map((post) => post.id);
+  await Attachment.where((attachment) => attachment.postId.in(postIds)).deleteAndCount();
+  await Post.where({ authorId: id }).deleteAndCount();
+
+  const audits = tx.sql.public.Audit.delete()
+    .where((f, fns) => fns.eq(f.userId, id))
+    .build();
+  await tx.execute(audits);
+
+  await Comment.where({ authorId: id }).updateAndCount({ authorId: null });
+  await User.where({ id }).deleteAndCount();
+});
+```
+
+`.in([])` matches no row, so an empty list needs no check. An id is set like any other field: `User.where({ id }).updateAndCount({ id: newId })`.
 
 That still misses a row another transaction adds at the same time, which a foreign key would refuse. A row whose parent is gone gives `null` from `include`, even where the type has no `null`.
 

@@ -18,7 +18,7 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3cc8bd04018e5ad4ac311ac1cc1465f09b0b939f68da97121497cd3094052d26'>;
+  StorageHashBase<'00b1be64cf2757e591cf6cc59169d9aedceae69629cb84632d2a873293cf1f32'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -323,6 +323,12 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_Attachment = {
+    id: FieldOutputTypes['public']['Attachment']['id'];
+    postId: FieldOutputTypes['public']['Attachment']['postId'];
+    post: public_Post;
+    readonly [RelationKeys]?: 'post';
+  };
   export type public_Comment = {
     authorId: FieldOutputTypes['public']['Comment']['authorId'];
     id: FieldOutputTypes['public']['Comment']['id'];
@@ -332,9 +338,10 @@ export namespace Models {
   export type public_Post = {
     authorId: FieldOutputTypes['public']['Post']['authorId'];
     id: FieldOutputTypes['public']['Post']['id'];
+    attachments: public_Attachment[];
     author: public_User;
     tags: public_Tag[];
-    readonly [RelationKeys]?: 'author' | 'tags';
+    readonly [RelationKeys]?: 'attachments' | 'author' | 'tags';
   };
   export type public_PostToTag = {
     A: FieldOutputTypes['public']['PostToTag']['A'];
@@ -365,6 +372,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    Attachment: Models.public_Attachment;
     Comment: Models.public_Comment;
     Post: Models.public_Post;
     PostToTag: Models.public_PostToTag;
@@ -392,6 +400,46 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly Attachment: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly postId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly Audit: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly Comment: {
               columns: {
                 readonly authorId: {
@@ -532,6 +580,10 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly Attachment: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Attachment';
+    };
     readonly Comment: { readonly namespace: 'public' & NamespaceId; readonly model: 'Comment' };
     readonly Post: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
     readonly Profile: { readonly namespace: 'public' & NamespaceId; readonly model: 'Profile' };
@@ -546,6 +598,37 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Attachment: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly postId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly post: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['postId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Attachment';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly postId: { readonly column: 'postId' };
+              };
+            };
+          };
           readonly Comment: {
             readonly fields: {
               readonly authorId: {
@@ -589,6 +672,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly attachments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Attachment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['postId'];
+                };
+              };
               readonly author: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';

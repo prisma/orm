@@ -17,6 +17,14 @@ CREATE TABLE "Post" (
 );
 
 -- CreateTable
+CREATE TABLE "Attachment" (
+    "id" INTEGER NOT NULL,
+    "postId" INTEGER NOT NULL,
+
+    CONSTRAINT "Attachment_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "Comment" (
     "id" INTEGER NOT NULL,
     "authorId" INTEGER,
@@ -37,6 +45,14 @@ CREATE TABLE "Tag" (
     "id" INTEGER NOT NULL,
 
     CONSTRAINT "Tag_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Audit" (
+    "id" INTEGER NOT NULL,
+    "userId" INTEGER NOT NULL,
+
+    CONSTRAINT "Audit_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable

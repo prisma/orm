@@ -535,7 +535,7 @@ export function lowerRelations(
             relationField,
             prisma7Diagnostic(
               'PSL.PRISMA7_RELATION_MODE_UNSUPPORTED',
-              `${label} is optional, but its foreign key ${attribute.fields.length === 1 ? 'field is' : 'fields are'} required. The database has no foreign keys, so the "?" says that the related row can be missing. A Prisma 8 contract cannot say that yet, and Prisma 8 does not turn it into the opposite without telling you. To accept the opposite, remove the "?". Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the related row is missing, and Prisma 7 then rejects a filter such as { ${field.name}: null }.`,
+              `${label} is optional, but its foreign key ${attribute.fields.length === 1 ? 'field is' : 'fields are'} required. With a foreign key the related row always exists. This database has none, so the row can be missing, and a Prisma 8 contract cannot say that yet. Prisma 8 does not silently treat the row as always present. If you accept that, remove the "?": Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the row is missing, and Prisma 7 then rejects a filter such as { ${field.name}: null }.`,
               model.sourceId,
               field.span,
             ),
