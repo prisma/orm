@@ -18,7 +18,9 @@ Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) a
 
 ### Upgrade everyone first
 
-Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, before anyone writes a migration that holds a BSON value. 8.0.1 refuses such a migration before it runs any of the application's operations, with `valueFormat must be removed` and advice that ends "Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation." It is not a bug: upgrade Prisma where you see it. Running a `migration.ts` with 8.0.1 writes the old form again, which loses the value.
+Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, before anyone writes a migration that holds a BSON value, or a check by hand that compares in one of the ways listed under *Code that now stops*. 8.0.1 refuses such a migration before it runs any of the application's operations, with `valueFormat must be removed` and advice that ends "Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation." It is not a bug: upgrade Prisma where you see it. Running a `migration.ts` with 8.0.1 writes the old form again, which loses the value.
+
+It does not refuse such a check, also not in a migration written with the new release. It still answers the old way: it can skip an operation that MongoDB's answer would run, or run one it would skip, without saying so.
 
 ### Find the migrations in which 8.0.1 lost a value
 

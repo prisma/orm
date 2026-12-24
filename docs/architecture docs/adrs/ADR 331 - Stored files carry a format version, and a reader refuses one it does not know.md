@@ -5,7 +5,7 @@
 **Domain:** Contract & Schema, Migration System
 **Amends:** [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md) and [ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md): `migration.json` and ref files carry `formatVersion`
 
-Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. (There is one exception: a MongoDB migration that `8.0.1` could not apply has to be written again. See [What a family below GA writes](#what-a-family-below-ga-writes).) This record is the part of that promise that concerns the files in a user's repository.
+Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. (There are two exceptions, both for MongoDB. A migration that `8.0.1` could not apply has to be written again. And one with a hand-written check that Prisma cannot evaluate as MongoDB would now stops: its `migration.ts` has to be changed and run again. See [What a family below GA writes](#what-a-family-below-ga-writes).) This record is the part of that promise that concerns the files in a user's repository.
 
 ## At a glance
 
@@ -211,7 +211,9 @@ Generally available (GA) is the highest of the four [maturity levels](ADR%20330%
 - **What the framework, or a GA family or target, writes is final since `8.0.0`.** Any change to it is a new format version.
 - **What only a family or target below GA writes becomes final when that family or target is GA.** Until then a release may change it within the same format version, on two conditions:
   - An earlier release either refuses the changed file or reads it with the same meaning.
-  - A later release reads what an earlier one wrote with the same meaning, except where that corrects a defect, and then the upgrade instructions say so.
+  - A later release reads what an earlier one wrote with the same meaning.
+
+  Only the correction of a defect may differ from these. A defect is a reading that contradicts what our documentation, or the database, says the stored text means. A change of preference is not one. Each correction is named in this record, and the upgrade instructions say what it changes for a file that exists and for a team that uses both releases.
 
 So the version does not tell everything about such a file: one in format version 1 that holds such a change may not be readable by every release that reads version 1.
 
@@ -225,7 +227,12 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 
 The second is a change that an earlier release reads with the same meaning. The later release no longer stores the `resultShape` of a query plan, which no migration reads. That field was optional, so `8.0.1` reads and applies a file without it as before.
 
-The third corrects a defect in reading. A check that someone wrote by hand compares as MongoDB does now: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). `8.0.1` answered some of these wrongly, and could skip an operation without saying so. So a file `8.0.1` wrote can now run an operation it skipped, skip one it ran, or stop. The upgrade instructions say how to find such a check and what to compare. No check that Prisma writes is affected.
+The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. It compares as MongoDB does now: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
+
+- A later release can run an operation that `8.0.1` skipped, skip one that it ran, or stop. For a check that stops, someone has to change the `migration.ts` and run it again.
+- `8.0.1` accepts a check of this kind that was written with a later release, because nothing in the file marks it, and still answers the old way. It can then skip an operation without saying so.
+
+The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
 
 **What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
 
