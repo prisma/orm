@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e364e76fe526ec19",
+    "fingerprint": "17b0a648d63a2f53",
     "reason": "It holds `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "3d532f22324a055f",
+    "fingerprint": "99f67b630a08c005",
     "reason": "`BuildRefusal` is an open set, and gains `embeddedModelNotOwned`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   },
   {
@@ -32,7 +32,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "b08ef5214f3d2924",
+    "fingerprint": "ef104f4a793936a2",
     "reason": "It returns `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e364e76fe526ec19",
+    "fingerprint": "17b0a648d63a2f53",
     "reason": "It holds `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "3d532f22324a055f",
+    "fingerprint": "99f67b630a08c005",
     "reason": "`BuildRefusal` is an open set, and gains `embeddedModelNotOwned`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "b08ef5214f3d2924",
+    "fingerprint": "ef104f4a793936a2",
     "reason": "It returns `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   }
 ]

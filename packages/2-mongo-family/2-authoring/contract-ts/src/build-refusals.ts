@@ -142,7 +142,12 @@ export type BuildRefusal = NonExhaustive<
       readonly key: RelationKey;
       readonly embeddedModel: string;
       readonly baseModel: string;
-      readonly storedName: string;
+      /** Whether the base could own and embed the model instead. */
+      readonly canMoveToBase: boolean;
+      /** The model whose collection holds the embedded model's documents, if it is stored in one. */
+      readonly referTo: string | undefined;
+      /** The name documents may hold the data under. The validator left the relation out when its base has a relation of its name. */
+      readonly storedName: string | undefined;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';

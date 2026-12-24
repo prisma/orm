@@ -25,6 +25,37 @@ function isStoredInside(
   return false;
 }
 
+function variantRefusal(
+  model: ModelNode,
+  baseModel: string,
+  relation: EmbedRelationNode,
+  key: RelationKey,
+  modelsByName: ReadonlyMap<string, ModelNode>,
+): BuildRefusal {
+  const { relationName, toModel } = relation;
+  const target = modelsByName.get(toModel);
+  const hasOwnDocuments = target?.base !== undefined || target?.collection !== undefined;
+  const ownedElsewhere =
+    target?.owner !== undefined && target.owner !== model.modelName && target.owner !== baseModel;
+  const baseRelations = modelsByName.get(baseModel)?.relations ?? [];
+  return {
+    kind: 'embedRelationOnVariant',
+    key,
+    embeddedModel: toModel,
+    baseModel,
+    canMoveToBase:
+      target !== undefined &&
+      toModel !== baseModel &&
+      !hasOwnDocuments &&
+      !ownedElsewhere &&
+      target.discriminator === undefined,
+    referTo: hasOwnDocuments ? (target?.base?.model ?? toModel) : undefined,
+    storedName: baseRelations.some((candidate) => candidate.relationName === relationName)
+      ? undefined
+      : embedStoredNameOf(model, relationName),
+  };
+}
+
 function targetRefusal(
   model: ModelNode,
   target: ModelNode,
@@ -72,13 +103,7 @@ export function checkEmbedRelations(models: readonly ModelNode[], refusals: Buil
       const { relationName } = relation;
       const key: RelationKey = { kind: 'relation', model: model.modelName, relation: relationName };
       if (model.base !== undefined) {
-        refusals.push({
-          kind: 'embedRelationOnVariant',
-          key,
-          embeddedModel: relation.toModel,
-          baseModel: model.base.model,
-          storedName: embedStoredNameOf(model, relationName),
-        });
+        refusals.push(variantRefusal(model, model.base.model, relation, key, modelsByName));
         continue;
       }
       const target = modelsByName.get(relation.toModel);
