@@ -5,6 +5,7 @@ import {
   typescriptText,
 } from '@internal/mongo-value/stored-values';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type ReorderedDocument, reorderedDocumentIn } from './compared-documents';
 
@@ -24,26 +25,42 @@ export interface IndexFilterRefusal {
   };
 }
 
-function indexFilterRefusalOf(refusal: ExtendedJsonRefusal): IndexFilterRefusal {
-  const { path, found, document } = refusal;
-  if (document !== undefined) {
-    const right = rightExtendedJson(document);
-    const value = right ?? exampleExtendedJson(document);
-    return {
-      path,
-      found,
-      fix: refusal.fix,
-      spelling: {
-        isExample: right === undefined,
-        json: JSON.stringify(value),
-        typescript: typescriptText(value),
-      },
-    };
+/** The object at a refusal's path. A key can contain a dot, so each key is tried against the start of the path. */
+function objectAt(value: unknown, path: string): object | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  if (path === '') return value;
+  for (const [key, entry] of Object.entries(value)) {
+    const found =
+      path === key
+        ? objectAt(entry, '')
+        : path.startsWith(`${key}.`)
+          ? objectAt(entry, path.slice(key.length + 1))
+          : undefined;
+    if (found !== undefined) return found;
   }
+  return undefined;
+}
+
+function spellingOf(document: object): IndexFilterRefusal['spelling'] {
+  const right = rightExtendedJson(document);
+  const value = right ?? exampleExtendedJson(document);
+  return {
+    isExample: right === undefined,
+    json: JSON.stringify(value),
+    typescript: typescriptText(value),
+  };
+}
+
+function indexFilterRefusalOf(
+  { path, found, fix, kind }: ExtendedJsonRefusal,
+  filter: unknown,
+): IndexFilterRefusal {
+  const document = kind === 'extendedJsonKey' ? objectAt(filter, path) : undefined;
   return {
     path,
     found,
-    fix: refusal.kind === 'undefined' ? 'write the value, or leave the condition out' : refusal.fix,
+    fix: kind === 'undefined' ? 'write the value, or leave the condition out' : fix,
+    ...ifDefined('spelling', document && spellingOf(document)),
   };
 }
 
@@ -63,7 +80,7 @@ export function storedIndexFilter(
   filter: unknown,
 ): Result<Record<string, unknown>, IndexFilterRefusal> {
   const written = toExtendedJson(filter, { mayBeStored: true });
-  if (!written.ok) return notOk(indexFilterRefusalOf(written.failure));
+  if (!written.ok) return notOk(indexFilterRefusalOf(written.failure, filter));
   const stored = blindCast<Record<string, unknown>, 'a filter is a document, and stays one'>(
     written.value.json,
   );

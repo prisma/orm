@@ -69,7 +69,8 @@ export function wholeNumberOfText(text: string): bigint | undefined {
   const numeric = numericOfDecimalText(text);
   if (numeric === undefined || typeof numeric === 'string') return undefined;
   const { digits, exponent } = numeric;
-  return exponent >= 0 && exponent <= 20 ? digits * 10n ** BigInt(exponent) : undefined;
+  const length = digits.toString().replace('-', '').length + exponent;
+  return exponent >= 0 && length <= 20 ? digits * 10n ** BigInt(exponent) : undefined;
 }
 
 /** The `numericKey` of the number that decimal text spells. */

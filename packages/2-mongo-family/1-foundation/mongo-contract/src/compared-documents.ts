@@ -3,8 +3,8 @@ import { extendedJsonKeyOf } from '@internal/mongo-value/stored-values';
 /** The keys of a reference, `{ $ref, $id, $db }`, which is a value although its keys look like operators. */
 const REFERENCE_KEYS: ReadonlySet<string> = new Set(['$ref', '$id', '$db']);
 
-const COMPARISONS: ReadonlySet<string> = new Set(['$eq', '$ne', '$gt', '$gte', '$lt', '$lte']);
-const LIST_COMPARISONS: ReadonlySet<string> = new Set(['$in', '$nin', '$all']);
+/** The operators MongoDB takes in the filter of an index that compare a field with one value. */
+const COMPARISONS: ReadonlySet<string> = new Set(['$eq', '$gt', '$gte', '$lt', '$lte']);
 
 export interface ReorderedDocument {
   readonly path: string;
@@ -59,10 +59,10 @@ function inCondition(
   return firstOf(Object.entries(condition), ([operator, operand]) => {
     const at = `${path}.${operator}`;
     if (COMPARISONS.has(operator)) return inValue(operand, at, field);
-    if (LIST_COMPARISONS.has(operator) && Array.isArray(operand)) {
+    if (operator === '$in' && Array.isArray(operand)) {
       return firstOf(operand, (entry, i) => inValue(entry, `${at}.${i}`, field));
     }
-    return operator === '$not' ? inCondition(operand, at, field) : undefined;
+    return undefined;
   });
 }
 

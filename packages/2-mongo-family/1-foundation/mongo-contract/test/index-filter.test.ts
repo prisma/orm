@@ -39,6 +39,17 @@ describe('storedIndexFilter', () => {
     });
   });
 
+  it.each([
+    [{ 'a.b': { $gte: { $numberInt: '5' } } }, '5'],
+    [{ a: { b: 1 }, 'a.b': { $in: [1, { $numberInt: '5' }] } }, '5'],
+    [
+      { $and: [{ a: { $oid: '64B00000000000000000000A' } }] },
+      '{"$oid":"64b00000000000000000000a"}',
+    ],
+  ])('finds the value to spell in %j', (filter, json) => {
+    expect(storedIndexFilter(filter).assertNotOk().spelling?.json).toBe(json);
+  });
+
   it('shows an example when the text names no value', () => {
     expect(storedIndexFilter({ by: { $oid: 'ann' } }).assertNotOk().spelling).toEqual({
       isExample: true,
@@ -65,6 +76,11 @@ describe('storedIndexFilter', () => {
     ],
     [{ addr: { geo: { lon: 1, lat: 2 } } }, 'addr.geo', '"addr.geo.lon" and "addr.geo.lat"'],
     [{ ref: { $ref: 'users', $id: { $oid: '64b000000000000000000001' } } }, 'ref', '"ref.$id"'],
+    [
+      { f: { $eq: { $code: 'f()', $scope: { b: 1, a: 1 } } } },
+      'f.$eq.$scope',
+      '"f.$scope.b" and "f.$scope.a"',
+    ],
   ])('refuses the object in %j, whose keys a contract would sort', (filter, path, paths) => {
     const refusal = storedIndexFilter(filter).assertNotOk();
     expect(refusal.path).toBe(path);

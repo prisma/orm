@@ -12,6 +12,8 @@ describe('roundedNumberOf', () => {
     ['0.10000000000000000001', '0.1', { $numberDecimal: '0.10000000000000000001' }],
     ['1e400', 'Infinity', { $numberDecimal: '1E+400' }],
     ['1e9999', 'Infinity', undefined],
+    ['1'.repeat(400), 'Infinity', undefined],
+    ['123456789012345678901', '123456789012345680000', { $numberDecimal: '123456789012345678901' }],
   ])('says that %s becomes %s, and gives the form that keeps it', (text, rounded, form) => {
     expect(roundedNumberOf(text)).toEqual({ rounded, form });
   });

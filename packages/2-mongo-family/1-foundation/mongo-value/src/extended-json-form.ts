@@ -241,7 +241,6 @@ export function checkLeaf(json: object, key: string, path: string): void {
       `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
       `write ${codeInsteadOf(json, key)} instead`,
       'extendedJsonKey',
-      json,
     );
   }
   if (Object.hasOwn(json, '$scope')) check(Reflect.get(json, '$scope'), child(path, '$scope'));
