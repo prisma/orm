@@ -56,13 +56,15 @@ export interface FieldFill {
 }
 
 /** Why the plan writes no temporary value into a new required field. */
-export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
+export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex' | 'reachesRemovedKind';
 
 const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   noTemporaryValue:
     'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
   underUniqueIndex:
     'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+  reachesRemovedKind:
+    'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
 };
 
 /** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
@@ -238,7 +240,7 @@ function newDiscriminatorRefusal(
  * change's document check, and so is a new discriminator, without one, since a temporary value
  * would leave every document matched by no variant; when the documents hold their variants in an
  * old discriminator the plan removes, the plan is refused instead, offering its rename. Without an
- * origin contract, a fill that would also reach documents of a removed kind is left out.
+ * origin contract, a fill that would also reach documents of a removed kind gets the warning too.
  */
 export function planFieldFills(
   input: FillInput,
@@ -276,7 +278,6 @@ export function planFieldFills(
         }
         if (backfilled(input.statements, coordinate)) return [];
         if (inOrigin(input, coordinate, collection, storedName)) return [];
-        if (reachesUnpairedKind(input, model, collection)) return [];
         if (definition.discriminator?.field === field) {
           const refusal = newDiscriminatorRefusal(input, model, field, collection);
           if (refusal !== undefined) refusals.push(refusal);
@@ -287,6 +288,9 @@ export function planFieldFills(
         }
         const value = temporaryValueOf(contractField, input.lookups);
         if (value === undefined) return notFilled(coordinate, 'noTemporaryValue');
+        if (reachesUnpairedKind(input, model, collection)) {
+          return notFilled(coordinate, 'reachesRemovedKind');
+        }
         const variant = selectedVariantOf(input.contract.domain, model);
         return [
           {

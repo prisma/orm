@@ -2828,7 +2828,7 @@ A reference parsed, but as the wrong kind for the argument position, e.g. a migr
 
 A required field gets no value in the data already stored. It is raised in two forms.
 
-On MongoDB it is a `warn` diagnostic of `db init`, `db update` and `migration plan`, and the run still plans; a failed `db init` or `db update` carries the warnings it collected beside its error. A new required field gets no value in the documents already stored, because its type has no temporary value or a unique index covers it. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: none.
+On MongoDB it is a `warn` diagnostic of `db init`, `db update` and `migration plan`, and the run still plans; a failed `db init` or `db update` carries the warnings it collected beside its error. A new required field gets no value in the documents already stored, because its type has no temporary value, a unique index covers it, or, without a saved contract, the value would also be written into documents of a model or variant that is no longer in the contract. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: none.
 
 On SQL targets it is a conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED` from `db init`, `db update` and `migration plan`, and the run does not plan: a field of a value object becomes required, new or once optional, and objects a column holds may lack it. The conflict's `meta` carries `valueObjectField`, and its `location` the table and column. The messages are listed under `MIGRATION.PLANNING_FAILED`.
 

@@ -204,25 +204,24 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
       })),
     };
   };
-  const planTasks = (from: Properties, to: Properties, models: Record<string, ModelSpec> = {}) =>
-    planned(
-      plan({
-        from: null,
-        to: contract(
-          'to',
-          {
-            Task: {
-              collection: 'items',
-              fields: ['_id', 'type'],
-              types: { _id: { codecId: 'mongo/objectId@1' } },
-            },
-            ...models,
+  const resultOf = (from: Properties, to: Properties, models: Record<string, ModelSpec> = {}) =>
+    plan({
+      from: null,
+      to: contract(
+        'to',
+        {
+          Task: {
+            collection: 'items',
+            fields: ['_id', 'type'],
+            types: { _id: { codecId: 'mongo/objectId@1' } },
           },
-          { items: { jsonSchema: to } },
-        ),
-        schema: [schemaCollection('items', { jsonSchema: from })],
-      }),
-    ).labels;
+          ...models,
+        },
+        { items: { jsonSchema: to } },
+      ),
+      schema: [schemaCollection('items', { jsonSchema: from })],
+    });
+  const planTasks = (...input: Parameters<typeof resultOf>) => planned(resultOf(...input)).labels;
 
   it('removes a key a variant loses, and none that only a removed variant had', () => {
     const before = tasks({ bug: { home: home('zip', 'city') }, story: { home: home('zip') } });
@@ -248,7 +247,7 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
     );
   });
 
-  it('fills a new field in no document of a removed variant', () => {
+  it('fills a new field in no document of a removed variant, and warns that it is not filled', () => {
     const id = { types: { _id: { codecId: 'mongo/objectId@1' } } };
     const models = (task: readonly string[], story: readonly string[]) => ({
       Task: {
@@ -262,19 +261,39 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
     });
     const note = { note: text };
     const both = tasks({ bug: {}, story: {} });
-    const fillsOf = (labels: readonly string[]) =>
-      labels.filter((label) => !label.startsWith('Update validator'));
+    const planOf = (...input: Parameters<typeof resultOf>) => {
+      const result = resultOf(...input);
+      return {
+        fills: planned(result).labels.filter((label) => !label.startsWith('Update validator')),
+        warnings:
+          result.kind === 'success'
+            ? (result.warnings ?? []).map(({ kind, summary, why }) => ({ kind, summary, why }))
+            : [],
+      };
+    };
+    const filled = { fills: [expect.stringContaining('field note ')], warnings: [] };
 
     expect({
-      ofTheRoot: fillsOf(planTasks(both, tasks({ story: {} }, note), models(['note'], []))),
-      ofTheRootThatKeepsItsVariants: fillsOf(
-        planTasks(tasks({ story: {} }), tasks({ story: {} }, note), models(['note'], [])),
+      ofTheRoot: planOf(both, tasks({ story: {} }, note), models(['note'], [])),
+      ofTheRootThatKeepsItsVariants: planOf(
+        tasks({ story: {} }),
+        tasks({ story: {} }, note),
+        models(['note'], []),
       ),
-      ofAVariantThatStays: fillsOf(planTasks(both, tasks({ story: note }), models([], ['note']))),
+      ofAVariantThatStays: planOf(both, tasks({ story: note }), models([], ['note'])),
     }).toEqual({
-      ofTheRoot: [],
-      ofTheRootThatKeepsItsVariants: [expect.stringContaining('field note ')],
-      ofAVariantThatStays: [expect.stringContaining('field note ')],
+      ofTheRoot: {
+        fills: [],
+        warnings: [
+          {
+            kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+            summary: 'New required field "Task.note" gets no value in the existing documents',
+            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan with --backfill Task.note and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
+          },
+        ],
+      },
+      ofTheRootThatKeepsItsVariants: filled,
+      ofAVariantThatStays: filled,
     });
   });
 
