@@ -68,7 +68,7 @@ An earlier form of step (2) imported `migration.ts` at apply time and compared t
 
 ### migration.ts is development-only
 
-The developer's workflow is: scaffold the package with `migration plan` (which writes `migration.json`, `ops.json`, `migration.ts`, and the contract snapshot), then iterate by editing `migration.ts` and re-running it directly — `Migration.run(...)` re-emits both `ops.json` and an attested `migration.json` on every invocation ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)). The committed artifacts are `migration.json`, `ops.json`, and `migration.ts` — but only the first two are load-bearing at apply time.
+The developer's workflow is: scaffold the package with `migration plan` (which writes `migration.json`, `ops.json`, `ops.source.json`, `migration.ts`, and the contract snapshot), then iterate by editing `migration.ts` and re-running it directly — `Migration.run(...)` re-emits `ops.json`, an attested `migration.json` and `ops.source.json` on every invocation ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)). The committed artifacts are `migration.json`, `ops.json`, `ops.source.json`, and `migration.ts` — but only the first two are needed at apply time. When the other two are there, `migrate` compares them.
 
 `migrate` never imports or evaluates `migration.ts`. If the file is missing from the migration directory, apply still succeeds — it needs only the JSON.
 

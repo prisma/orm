@@ -28,9 +28,9 @@ A developer adds a step to `migration.ts` that copies `name` into the new column
 
 1. **Whoever writes `ops.json` writes `ops.source.json` after it.** `migration plan`, `migration new` and running `migration.ts` do. The file holds the text of `migration.ts` and the hash of the migration written with it. Running `migration.ts` reads its own text before it does anything else, so an edit saved during the run is noticed the next time. The text of another file, such as a compiled `migration.js`, can't be compared with `migration.ts`, so running one deletes `ops.source.json`.
 2. **`db migrate` refuses a migration it would apply whose `migration.ts` no longer matches that text.** Its dry run and the control API's `migrate` do the same. A migration the database has already applied is not looked at.
-3. **`migration check` reports every such migration,** applied or not, as `MIGRATION.CHECK_OPS_OUT_OF_DATE`.
+3. **`migration check` reports every such migration,** applied or not, as `MIGRATION.CHECK_OPS_OUT_OF_DATE`. It also reports a damaged `ops.source.json`, as `MIGRATION.CHECK_OPS_SOURCE_UNREADABLE`.
 4. **The files are compared as text and syntax, and neither is run.**
-5. **Prisma refuses only when it is certain.** Whatever it cannot compare passes.
+5. **Prisma refuses only when it is certain that the program in `migration.ts` changed.** Whatever it cannot compare passes.
 
 ## Why
 
@@ -56,8 +56,10 @@ A false alarm stops a healthy deploy. So a migration passes when:
 
 - it has no `migration.ts`, as an extension's migrations in an application have none;
 - it has no `ops.source.json`, as every migration written before this check;
-- `ops.source.json` cannot be read, has a higher format version, or holds a text that does not parse;
+- `ops.source.json` is damaged, has a higher format version, or holds a text that does not parse;
 - the `migrationHash` in it is not the one in `migration.json`. Something else wrote `ops.json` since, such as an earlier release, and the text says nothing about it.
+
+**`migration check` reports a damaged `ops.source.json`:** one that is not JSON, such as after a merge conflict, or lacks a field that version 1 needs. No deploy stops there, and until somebody repairs the file an edit would go unnoticed. It stays silent in the other cases above. A missing file can be on purpose, and a text that does not parse can be syntax that this release does not know yet, about which the reader could do nothing. It is also silent inside an installed package, whose files the reader cannot change.
 
 **Deleting `ops.source.json` is supported** for one case: the earlier `migration.ts` can't go back, for example because an upgrade removed something it imports, and running the current one would change the operations. A user who knows that `ops.json` holds the right operations then deletes `ops.source.json` and commits that. In any other case the edit would silently not run. The error does not mention it, because there it would become the habit that brings the silent loss back.
 
@@ -71,6 +73,7 @@ ADR 331's rule protects against acting on an instruction that is only partly und
 
 - Each migration folder holds a second copy of a small file, committed with the rest. It is a string inside JSON, so formatters, linters and the TypeScript compiler leave it alone.
 - `db migrate` answers a safety question that nobody asked it by name, where the migration design keeps safety checks in commands of their own. That principle is aimed at commands that do several jobs. This check changes nothing and only refuses, as `db migrate` already does for a wrong hash and for unfilled placeholders.
+- The exact version of prettier has a cost. A user gets a fix in prettier, a security fix included, only with a release of ours or an override, and a project that uses another version installs a second copy. A false alarm in a healthy deploy costs more.
 - An upgrade script that rewrites `migration.ts` makes the same rewrite in `ops.source.json`, or every migration it touched is refused.
 - When a deployed database has passed the migration, writing `ops.json` again can give the migration a hash that no such database knows. So the error's first step is a condition, and the Prisma skill says how to decide.
 - When the migration's folder is inside an installed package, nobody can fix it there. The advice is then to install a version of the package whose `ops.json` is up to date, or to report it to the package's author. A workspace package, which is only linked into `node_modules`, gets the normal advice.
@@ -79,12 +82,15 @@ ADR 331's rule protects against acting on an instruction that is only partly und
 
 - An edit to a file that `migration.ts` imports, such as a helper of the project's own.
 - An edit to a migration that has no `ops.source.json`, until its `migration.ts` is run once.
+- An out-of-date migration in an extension author's own repository. Its folders are directly under `migrations/`, where `migration check` does not look. An application that installs the extension gets no `migration.ts`, so nothing is compared there either.
 
 One false alarm is known: somebody edits the file without changing its operations, and runs it with an earlier release, which writes no `ops.source.json`. The hash stays, so the earlier text is compared. One run with the newer release clears it.
 
 ## Alternatives considered
 
 **Import `migration.ts` and compare the operations.** ADR 192's method. It sees edits to helpers too, but runs project code at deploy time and raises the false alarms described under Why.
+
+**Compare the two texts as they are, or with line ends normalised.** It needs no parser and no exact version of prettier. But a formatter in an editor or a commit hook can rewrite a freshly planned `migration.ts` that nobody has edited, so ordinary projects would be refused. A refactoring, which also has to be run once, is at least an edit somebody made.
 
 **Store a hash of the source.** A hash would have to be computed the same way by every Prisma 8 release, so it would need a scanner of our own, frozen for good. A hash that leaves out formatting has to know the language: with simpler rules, ordinary formatter output changed the hash and some real edits did not. With the text stored, a false alarm found later is fixed by a release, also for the files that already exist.
 

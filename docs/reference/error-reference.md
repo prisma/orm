@@ -2031,6 +2031,10 @@ A `migration check` finding, carried as an `error` diagnostic on a completed run
 
 A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a migration's `migration.ts` has changed since its `ops.json` was written from it, so `db migrate` would run the earlier operations. It is reported whether or not a database has applied the migration, for the whole project and for `migration check <migration>`. What counts as a change, what is not seen and what to do are the same as for `MIGRATION.OPS_OUT_OF_DATE`.
 
+### MIGRATION.CHECK_OPS_SOURCE_UNREADABLE
+
+A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a migration's `ops.source.json` is damaged, for example by a merge conflict, so Prisma cannot tell whether `migration.ts` changed since `ops.json` was written from it. The file is not JSON, or lacks a field its format needs. `db migrate` still applies the migration, so an edit that was never run would go unnoticed. Restore the file from version control. If that is not possible, run `node <migration dir>/migration.ts`, which writes it again, unless a deployed database has already passed the migration: then first decide as for `MIGRATION.OPS_OUT_OF_DATE`. Not reported when the migration has no `migration.ts`, or comes with an installed package.
+
 ### MIGRATION.CHECK_ORPHAN_SPACE_DIR
 
 A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a contract-space directory exists under `migrations/` but no declared extension claims it. When the directory holds `refs/head.json`, `prisma contract emit` wrote it for an extension the project no longer lists in `extensions`, or for one still listed whose package no longer keeps its own migrations: run `prisma contract emit` to delete it, and commit the deletion. For an extension no longer listed, adding it back is the other remedy. Any other directory is not one of Prisma's folders; Prisma treats every folder under `migrations/` as belonging to an extension, so move it out of `migrations/`.

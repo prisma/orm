@@ -4,6 +4,7 @@
 **Date:** 2026-11-24
 **Domain:** Contract & Schema, Migration System
 **Amends:** [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md) and [ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md): `migration.json` and ref files carry `formatVersion`
+**Amended by** [ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md): rules 2 and 3 do not hold for `ops.source.json`
 
 Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. This record is the part of that promise that concerns the files in a user's repository.
 
@@ -46,6 +47,8 @@ Six rules. The first four are permanent. Rule 5 covered the files that pre-relea
 4. **A writer writes the oldest version that can hold the data.**
 5. **Release candidates up to `8.0.0-rc.29` read a file a pre-release wrote as format version 0 and converted it in memory.** Later releases, `8.0.0` included, refuse such a file.
 6. **A migration operation in a shape a pre-release wrote is read for the whole of Prisma 8.** Those shapes are part of what format 1 accepts.
+
+Rules 2 and 3 have one exception, `ops.source.json`, whose reader treats a higher version as an absent file and ignores a field it does not know. [ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md) gives the reason and the test that such a file has to pass.
 
 Rules 2 and 3 are two separate checks, and the rest of this record keeps them apart. The **version** is checked on every load. The **content** is checked where it is interpreted.
 
@@ -281,7 +284,7 @@ The code for one version of one kind of file is a unit. It can hold three things
 
 Version 1 is the oldest version a release from `8.0.0` reads, so it has no converter. Up to `8.0.0-rc.29` a converter into version 1 read version 0, and nothing wrote it.
 
-- **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then converts the document one version at a time to the newest, and the caller parses it with the newest version's parser. Every read takes this one path.
+- **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then converts the document one version at a time to the newest, and the caller parses it with the newest version's parser. Every read takes this one path, except that of `ops.source.json`, which must not refuse a higher version.
 - **Who owns the units.** The contents of a contract differ between families, so each family owns its contract parser and printer. The units for `migration.json` and ref files live with the migration tooling.
 - **Where a contract is converted today.** Three places hold a stored contract before any family sees it: the CLI's contract reader, the snapshot store, and the loader of an extension's bundled files. `convertContractDocument` converts for them, so they pass on only the newest version. No contract converter exists yet. The one there was, from version 0, changed only the version field, which every family's contract has, so it could run there.
 - **What the first family-specific contract change needs.** A contract version that changes content one family owns needs a converter from that family, and those three places have to ask the family for it.
