@@ -1,0 +1,89 @@
+cp: -r not specified; omitting directory '/in/old'
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 8.6s using pnpm v10.27.0
+=== main.prisma
+The schema at main.prisma is valid 🚀
+=== unsupcomp.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 8.0.1                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The schema at unsupcomp.prisma is valid 🚀
+=== unsupignore.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@ignore": Fields of type `Unsupported` cannot take an `@ignore` attribute. They are already treated as ignored by the client due to their type.
+  -->  unsupignore.prisma:7
+   | 
+ 6 |  id Int @id @map("_id")
+ 7 |  raw Unsupported("x")? @ignore
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== PUSH
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+
+[+] Collection `Post`
+[+] Collection `Tag`
+[+] Collection `Person`
+[+] Collection `IntId`
+[+] Collection `UuidId`
+[+] Collection `DateId`
+[+] Collection `BigId`
+[+] Collection `BytesId`
+[+] Collection `Shop`
+[+] Collection `Item`
+[+] Collection `Leg`
+[+] Collection `Emp`
+[+] Index `Person_addr_city_idx` on ({"addr.city":1})
+[+] Index `Person_addrs_z__id_idx` on ({"addrs.z":1,"_id":1})
+[+] Index `Person_addr_z_idx` on ({"addr.z":-1})
+[+] Unique index `IntId_v_key` on ({"v":1})
+
+
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 84ms
+
+Running generate... (Use --skip-generate to skip the generators)
+Running generate... - Prisma Client
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 48ms
+
+Post [{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e83"},"title":"p1","createdAt":{"$date":"2026-12-24T08:19:08.130Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.130Z"},"tagIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e82"}]},{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e84"},"title":"none","createdAt":{"$date":"2026-12-24T08:19:08.134Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.134Z"}},{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e85"},"title":"made","createdAt":{"$date":"2026-12-24T08:19:08.136Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.136Z"},"tagIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e86"}]}]
+Tag [{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e82"},"name":"t1","postIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e83"}]},{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e86"},"name":"t2","postIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e85"}]}]
+[{"id":"6b2cd57cafb968bb6d4b8e83","title":"p1","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:19:08.130Z","updatedAt":"2026-12-24T08:19:08.130Z","tags":[{"id":"6b2cd57cafb968bb6d4b8e82","name":"t1","postIDs":["6b2cd57cafb968bb6d4b8e83"]}]},{"id":"6b2cd57cafb968bb6d4b8e84","title":"none","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:19:08.134Z","updatedAt":"2026-12-24T08:19:08.134Z","tags":[]},{"id":"6b2cd57cafb968bb6d4b8e85","title":"made","slug":null,"tagIDs":[],"createdAt":"2026-12-24T08:19:08.136Z","updatedAt":"2026-12-24T08:19:08.136Z","tags":[{"id":"6b2cd57cafb968bb6d4b8e86","name":"t2","postIDs":["6b2cd57cafb968bb6d4b8e85"]}]}]
+after deleting t1
+Post [{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e83"},"title":"p1","createdAt":{"$date":"2026-12-24T08:19:08.130Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.130Z"},"tagIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e82"}]},{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e84"},"title":"none","createdAt":{"$date":"2026-12-24T08:19:08.134Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.134Z"}},{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e85"},"title":"made","createdAt":{"$date":"2026-12-24T08:19:08.136Z"},"updatedAt":{"$date":"2026-12-24T08:19:08.136Z"},"tagIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e86"}]}]
+Tag [{"_id":{"$oid":"6b2cd57cafb968bb6d4b8e86"},"name":"t2","postIDs":[{"$oid":"6b2cd57cafb968bb6d4b8e85"}]}]
+Person [{"_id":"a","followerIDs":["b"]},{"_id":"b","followingIDs":["a"]}]
+IntId [{"_id":1,"v":"x"}]
+UuidId [{"_id":"c08f3929-bfed-4595-b0c8-8a13983c4b73","a":"01a2a721-ed0f-7aa3-af3d-be53fae3aaf8","b":"cmy1ais5r0000ob9k78sfk9i3","c":"uewu1ov3c8q2crdn391s4r97","d":"ilo2RPJ7sApXKPTyfMFCQ","e":"xOFD-63Kri","f":"01MAKJ3V8FSBWG2PRRREGTXJ5M","g":"d125d747-5269-437a-bcde-c7f3564e22b0","v":"x"}]
+DateId [{"_id":{"$date":"2026-12-24T08:19:08.178Z"},"v":"x"}]
+BigId [{"_id":1}]
+BytesId [{"_id":{"$binary":{"base64":"YWI=","subType":"00"}}}]
+Shop [{"_id":1,"item_ids":["direct"]},{"_id":2,"itemIDs":["i1"]}]
+Item [{"_id":"i1","shopIDs":[2]},{"_id":"direct"}]
+shops [{"id":1,"itemIDs":["direct"],"items":[]},{"id":2,"itemIDs":[],"items":[{"id":"i1","shopIDs":[2]}]}]
+leg [ { id: 1, n: null } ]
+Leg [{"_id":1,"raw":{"$numberDecimal":"1.5"},"n":"q"}]
+BigId [{"v":2,"key":{"_id":1},"name":"_id_"}]
+BytesId [{"v":2,"key":{"_id":1},"name":"_id_"}]
+Leg [{"v":2,"key":{"_id":1},"name":"_id_"}]
+DateId [{"v":2,"key":{"_id":1},"name":"_id_"}]
+Shop [{"v":2,"key":{"_id":1},"name":"_id_"}]
+Post [{"v":2,"key":{"_id":1},"name":"_id_"}]
+UuidId [{"v":2,"key":{"_id":1},"name":"_id_"}]
+Emp [{"v":2,"key":{"_id":1},"name":"_id_"}]
+Person [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"addr.city":1},"name":"Person_addr_city_idx"},{"v":2,"key":{"addrs.z":1,"_id":1},"name":"Person_addrs_z__id_idx"},{"v":2,"key":{"addr.z":-1},"name":"Person_addr_z_idx"}]
+Item [{"v":2,"key":{"_id":1},"name":"_id_"}]
+IntId [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"v":1},"name":"IntId_v_key","unique":true}]
+Tag [{"v":2,"key":{"_id":1},"name":"_id_"}]
