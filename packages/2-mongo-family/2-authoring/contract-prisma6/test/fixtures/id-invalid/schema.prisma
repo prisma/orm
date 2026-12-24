@@ -23,10 +23,6 @@ model Updated {
   id DateTime @id @updatedAt @map("_id")
 }
 
-model JsonKey {
-  id Json @id @map("_id")
-}
-
 model UnsupportedKey {
   id Unsupported("object") @id @map("_id")
 }

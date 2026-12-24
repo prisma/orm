@@ -1,0 +1,137 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Place": {
+      "namespace": "unbound",
+      "model": "Place"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Place": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "location": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/bson@1"
+                },
+                "nullable": false
+              },
+              "price": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/bson@1"
+                },
+                "nullable": true
+              },
+              "parts": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/bson@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              },
+              "reading": {
+                "type": {
+                  "kind": "valueObject",
+                  "plane": "storage",
+                  "namespaceId": "unbound",
+                  "entityKind": "valueObject",
+                  "entityName": "Reading"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Place",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "location": {
+                  "field": "location"
+                },
+                "price": {
+                  "field": "legacy_price"
+                },
+                "parts": {
+                  "field": "parts"
+                },
+                "reading": {
+                  "field": "reading"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "8c37047c96568cc6227534c0eac9d818377f9975e9f0d5c42451181fb59d64c7",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Place": {
+              "kind": "mongo-collection"
+            }
+          },
+          "valueObject": {
+            "Reading": {
+              "fields": {
+                "raw": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/bson@1"
+                  },
+                  "nullable": false,
+                  "many": false
+                },
+                "spare": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/bson@1"
+                  },
+                  "nullable": true,
+                  "many": false
+                },
+                "history": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/bson@1"
+                  },
+                  "nullable": false,
+                  "many": {
+                    "elementNullable": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

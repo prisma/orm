@@ -1051,10 +1051,10 @@ A `@default` other than `now()` on a `DateTime` field and `auto()` on the id: a 
 
 ### PSL.PRISMA6_MONGO_ID_INVALID
 
-The model's `@id` cannot be the `_id` of a MongoDB document. An id may have any type an `_id` can have: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum, a composite type, or an ObjectId.
+The model's `@id` cannot be the `_id` of a MongoDB document. An id may have any type an `_id` can have: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum, or an ObjectId.
 
 - **Prisma 6 refuses it too.** The id is not stored as `_id` (add `@map("_id")`), is optional, a list or `Unsupported("...")`, or has `@default(auto())` without `@db.ObjectId`, which only a `String` or `Bytes` id can have.
-- **Its type can hold a value MongoDB refuses as an `_id`, such as an array.** This is `Json`. Declare the id with the type its stored values have, or with a composite type when they are all objects with the same fields; the Prisma 6 client then reads and writes the id as that type. If the stored ids have more than one type, or are objects with different fields, the model cannot use the source until they, and every field that refers to them, are rewritten.
+- **Its type can hold a value MongoDB refuses as an `_id`, such as an array.** This is `Json`. Declare the id with the type its stored values have; the Prisma 6 client then reads and writes the id as that type. If the stored ids are objects or have more than one type, the model cannot use the source until they, and every field that refers to them, are rewritten.
 - **It has `@updatedAt`.** MongoDB never changes an `_id`. Write `@default(now())` instead: the Prisma 6 client still fills the id on create.
 - **It is marked `@ignore` and is not an ObjectId.** Prisma 8 would create documents with an ObjectId `_id`. Remove `@ignore`, which adds the field to the Prisma 6 client. An ignored ObjectId id is accepted, and the model has no id field.
 
@@ -1077,7 +1077,7 @@ Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contr
 
 ### PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED
 
-An index argument a Mongo contract index cannot carry, such as `type: BTree` on `@@index` or `ops: raw(...)` on a field in its list, which Prisma 6 accepts and which have no effect on MongoDB, or `length`, `type: Hash` or an unknown argument, which Prisma 6 refuses on MongoDB too, or a dotted path whose first segment is not a composite-type field (`title.first`), which Prisma 6 refuses as an unknown field. `sort` and `map` are read, and so is `name` on `@@index`, which Prisma 6 reads as `map`; `name` on `@@unique` names the Prisma 6 client field and is dropped. An index with both `map` and `name` on `@@index`, or a `map` or `name` that is not a string, is refused here too. Remove the argument. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+An index argument a Mongo contract index cannot carry, such as `type: BTree` on `@@index` or `ops` on a field in its list, which Prisma 6 accepts and which have no effect on MongoDB, or `length`, `type: Hash` or an unknown argument, which Prisma 6 refuses on MongoDB too, or a dotted path whose first segment is not a composite-type field (`title.first`), which Prisma 6 refuses as an unknown field. `sort` and `map` are read, and so is `name` on `@@index`, which Prisma 6 reads as `map`; `name` on `@@unique` names the Prisma 6 client field and is dropped. An index with both `map` and `name` on `@@index`, or a `map` or `name` that is not a string, is refused here too. Remove the argument. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_INDEX_NAME_DUPLICATE
 

@@ -7,7 +7,7 @@ import { type MongoPortContext, withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-/** The documents the Prisma 6.19.3 client stored. */
+/** The documents the Prisma 6.19.3 client stored, and one of `Session` that another program did, since that client cannot create a document whose id is ignored. */
 const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
   readFileSync(join(__dirname, '_fixture/documents.json'), 'utf-8'),
   { relaxed: false },
@@ -45,9 +45,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           FloatId: await db.FloatId.where({ id: 2 }).all().toArray(),
           BooleanId: await db.BooleanId.where({ id: true }).all().toArray(),
           EnumId: await db.EnumId.where({ id: 'eu' }).all().toArray(),
-          CompositeId: await db.CompositeId.where({ id: { tenant: 't', number: 1 } })
-            .all()
-            .toArray(),
         }).toEqual({
           StringId: [{ id: 'a', label: 'x' }],
           IntId: [{ id: 1, label: 'x' }],
@@ -59,7 +56,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           FloatId: [{ id: 2, label: 'whole' }],
           BooleanId: [{ id: true, label: 'x' }],
           EnumId: [{ id: 'eu', label: 'x' }],
-          CompositeId: [{ id: { tenant: 't', number: 1 }, label: 'x' }],
         });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -79,16 +75,12 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
         await db.FloatId.create({ id: 3, label: 'new' });
         await db.BooleanId.create({ id: false, label: 'new' });
         await db.EnumId.create({ id: 'US', label: 'new' });
-        await db.CompositeId.create({ id: { tenant: 't', number: 2 }, label: 'new' });
 
         const bsonTypes = async (label: string, collection: string) =>
           (
             await mongoDb
               .collection(collection)
-              .aggregate([
-                { $match: { label } },
-                { $project: { _id: 0, id: { $type: '$_id' }, number: { $type: '$_id.number' } } },
-              ])
+              .aggregate([{ $match: { label } }, { $project: { _id: 0, id: { $type: '$_id' } } }])
               .toArray()
           )[0];
         for (const collection of [
@@ -102,7 +94,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           'FloatId',
           'BooleanId',
           'EnumId',
-          'CompositeId',
         ]) {
           const byPrisma6 = await bsonTypes('x', collection);
           expect(byPrisma6, collection).toBeDefined();

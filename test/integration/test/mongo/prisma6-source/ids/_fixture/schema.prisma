@@ -63,16 +63,6 @@ model EnumId {
   label String?
 }
 
-type Key {
-  tenant String
-  number Int
-}
-
-model CompositeId {
-  id    Key     @id @map("_id")
-  label String?
-}
-
 model Event {
   id        String                   @id @default(auto()) @map("_id") @db.ObjectId
   name      String

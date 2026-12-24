@@ -1,0 +1,8 @@
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 7,
+    "message": "Field \"JsonKey.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  }
+]
