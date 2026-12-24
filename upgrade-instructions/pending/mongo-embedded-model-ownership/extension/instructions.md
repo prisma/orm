@@ -61,11 +61,21 @@ A variant with an `owner` is stored with its base. Remove the `owner`.
 - **The fields inside a value object cannot have a stored name.** If a field of the embedded model has one, such as `text: field.scalar(type.String()).mongo({ field: 't' })`, name the value object's field `t`, as the documents do, and change the code that uses `text`.
 - **A variant's field needs a name and a stored name that its base does not use.** If the base stores a field or an embedded model under the relation's stored name, choose another stored name: what the documents hold there is the base's data. If the base had a relation of the same name before this upgrade, choose another name and stored name too, because the validator never allowed the variant's data. If the base only has a field of the same name, stored under another, choose another name for the variant's field and keep the relation's stored name.
 
+### Describe what the documents hold
+
+- **Keep the field that holds the value object `.optional()`,** because documents written without the embedded data do not have it.
+- **If nested data has an `_id`, add it:** `_id: field.scalar(type.ObjectId()).optional()`, or without `.optional()` if every nested object has one. The validator refuses fields the value object does not declare.
+- **Declare a `type.Date()` field as `type.DateTime()` if documents hold a time of day in it.** The ORM did not check the values of an embedded model, so they can. In a value object, one such value makes every query that returns its document fail with `RUNTIME.DECODE_FAILED`.
+
 ### Finish
 
-List each new value object under `valueObjects` in the contract. Keep the field that holds it `.optional()`, because documents written without the embedded data do not have it.
+List each new value object under `valueObjects` in the contract.
 
-Queries read a value object differently. The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Update code that uses these values. Inside a value object that contains itself, the nested levels are still returned as the driver gives them.
+Code that uses the data changes in three ways:
+
+- **Values.** The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Two reads still return the driver's values: the nested levels inside a value object that contains itself, and a value object field of a variant that is read through the base, `db.orm.tasks.all()`. Read it through the variant, `db.orm.tasks.variant('bug').all()`, to get the declared types.
+- **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`.
+- **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
 Unless you only added a missing `owner`, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
 

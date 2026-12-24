@@ -208,6 +208,27 @@ describe('an embed relation that would store a model inside itself', () => {
   });
 });
 
+it('names the ring, not the owner, when the ring starts below a root', () => {
+  const Site = model('Site', {
+    collection: 'sites',
+    fields: { _id },
+    relations: { menu: rel.hasOne('Menu') },
+  });
+  const Menu = model('Menu', {
+    owner: Site,
+    fields: { label: text },
+    relations: { items: rel.hasMany('MenuItem') },
+  });
+  const MenuItem = model('MenuItem', {
+    owner: Menu,
+    fields: { label: text },
+    relations: { submenu: rel.hasOne('Menu') },
+  });
+  expect(errorOf(Site, Menu, MenuItem)?.message).toBe(
+    'Relation "MenuItem.submenu" embeds model "Menu", but "MenuItem" is stored inside "Menu". A model cannot be stored inside its own documents. Use a value object, which may contain itself.',
+  );
+});
+
 it('refuses an embed relation to a variant', () => {
   const Release = model('Release', {
     collection: 'releases',
@@ -243,7 +264,7 @@ it.each([
   });
   expect(errorOf(Task, Note, BugEmbedding, Report, User)).toEqual({
     code: 'CONTRACT.RELATION_INVALID',
-    message: `Relation "Bug.${relation}" embeds model "${target}", but "Bug" is a variant of "Task", and Prisma reads and writes only the embedded models of the base. Use a value object field on "Bug" instead.`,
+    message: `Relation "Bug.${relation}" embeds model "${target}", but "Bug" is a variant of "Task", and Prisma reads and writes only the embedded models of the base. Use an optional value object field on "Bug" instead.`,
     meta: {
       modelName: 'Bug',
       relationName: relation,
