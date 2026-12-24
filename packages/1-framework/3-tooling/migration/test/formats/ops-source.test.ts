@@ -22,12 +22,16 @@ describe('ops.source.json format version 1', () => {
   });
 
   it.each([
-    ['a newer format version', { formatVersion: 2, ...source }],
     ['no format version', source],
     ['no text', { formatVersion: 1, migrationHash: source.migrationHash }],
     ['no migration hash', { formatVersion: 1, migrationTs: source.migrationTs }],
     ['no object', null],
-  ])('reads nothing from a file with %s', (_, document) => {
-    expect(parseOpsSourceDocument(document)).toBeUndefined();
+    ['a format version that is no version', { formatVersion: 0, ...source }],
+  ])('calls a file with %s damaged', (_, document) => {
+    expect(parseOpsSourceDocument(document)).toBe('damaged');
+  });
+
+  it('does not read a file in a newer format version, whatever it holds', () => {
+    expect(parseOpsSourceDocument({ formatVersion: 2 })).toBe('newer');
   });
 });

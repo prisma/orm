@@ -278,7 +278,6 @@ withTempDir(({ createTempDir }) => {
       it.each<[string, () => void]>([
         ['it has no migration.ts', () => rmSync(join(migrationDir, 'migration.ts'))],
         ['it has no ops.source.json', () => rmSync(source())],
-        ['ops.source.json is not JSON', () => writeFileSync(source(), '<<<<<<< HEAD')],
         ['ops.source.json has a higher version', () => rewriteSource({ formatVersion: 2 })],
         [
           'the text in ops.source.json does not parse',
@@ -293,6 +292,19 @@ withTempDir(({ createTempDir }) => {
         prepare();
         succeeded(await runMigrationCheck(ctx));
         succeeded(await runMigrationCheck(ctx, [dirName]));
+        succeeded(await runMigrate(ctx));
+      });
+
+      it('because ops.source.json is damaged, which migration check reports', async () => {
+        addCopyStep();
+        writeFileSync(source(), '<<<<<<< HEAD');
+        for (const args of [[], [dirName]]) {
+          const checked = await runMigrationCheck(ctx, args);
+          expect(checked.exitCode).toBe(4);
+          expect(engineDiagnostics(checked).map(({ code }) => code)).toEqual([
+            'MIGRATION.CHECK_OPS_SOURCE_UNREADABLE',
+          ]);
+        }
         succeeded(await runMigrate(ctx));
       });
 

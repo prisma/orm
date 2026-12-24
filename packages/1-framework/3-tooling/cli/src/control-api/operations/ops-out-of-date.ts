@@ -1,4 +1,4 @@
-import { isOpsOutOfDate } from '@internal/migration-tools/migration-reading';
+import { compareWithOpsSource } from '@internal/migration-tools/migration-reading';
 import { join } from 'pathe';
 import type { OrderedResolution } from './run-migration';
 
@@ -10,7 +10,7 @@ export async function migrationWithOpsOutOfDate(
   for (const { spaceId, entry } of resolutions) {
     for (const { dirName, migrationHash } of entry.migrationEdges) {
       const directory = join(migrationsDir, spaceId, dirName);
-      if (await isOpsOutOfDate(directory, migrationHash)) return directory;
+      if ((await compareWithOpsSource(directory, migrationHash)) === 'changed') return directory;
     }
   }
   return undefined;

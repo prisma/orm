@@ -304,6 +304,72 @@ describe('migration check', () => {
       },
     );
 
+    it.each([
+      { form: 'the project', target: [] },
+      { form: 'the migration alone', target: ['20250101T0000_initial'] },
+    ])('reports a damaged ops.source.json, checking $form', async ({ target }) => {
+      const dir = await projectDir();
+      const packageDir = await seedMigration(join(dir, 'migrations'));
+      await writeFile(join(packageDir, 'migration.ts'), 'export default [a()];\n');
+      await writeFile(join(packageDir, 'ops.source.json'), '<<<<<<< HEAD\n');
+
+      const run = await harness(ormConfig()).run(
+        ['migration', 'check', ...target, '--config', 'custom.config.ts', '--json'],
+        { cwd: dir },
+      );
+
+      const migration = 'migrations/app/20250101T0000_initial';
+      expect(run.exitCode).toBe(4);
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'MIGRATION.CHECK_OPS_SOURCE_UNREADABLE',
+          severity: 'error',
+          summary: `${migration}/ops.source.json failed the check`,
+          why: 'ops.source.json cannot be read, so Prisma cannot tell whether migration.ts changed since ops.json was written from it.',
+          where: { path: `${migration}/ops.source.json` },
+          meta: { spaceId: 'app' },
+          nextActions: [
+            { kind: 'user-choice', label: 'Restore ops.source.json from version control' },
+            {
+              kind: 'user-choice',
+              label: expect.stringMatching(/^If it cannot be restored and a deployed database/),
+            },
+            {
+              kind: 'run-command',
+              label: 'Otherwise write it again',
+              command: `node ${migration}/migration.ts --config custom.config.ts`,
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('says nothing about a damaged ops.source.json inside an installed package', async () => {
+      const dir = await projectDir();
+      const migrations = 'node_modules/@acme/orders/migrations';
+      const packageDir = await seedMigration(join(dir, migrations));
+      await writeFile(join(packageDir, 'migration.ts'), 'export default [a()];\n');
+      const check = () =>
+        harness(ormConfig({ migrations: { dir: migrations } })).run(
+          ['migration', 'check', '--json'],
+          { cwd: dir },
+        );
+
+      await writeFile(join(packageDir, 'ops.source.json'), '<<<<<<< HEAD\n');
+      const damaged = await check();
+      expect(diagnosticsOf(damaged)).toEqual([]);
+      expect(damaged.exitCode).toBe(0);
+
+      const manifest = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
+      await writeOpsSource(packageDir, {
+        migrationHash: manifest.migrationHash,
+        migrationTs: 'export default [];\n',
+      });
+      expect(diagnosticsOf(await check()).map(({ code }) => code)).toEqual([
+        'MIGRATION.CHECK_OPS_OUT_OF_DATE',
+      ]);
+    });
+
     it('reports a dangling ref under its own code', async () => {
       const dir = await projectDir();
       await seedMigration(join(dir, 'migrations'));

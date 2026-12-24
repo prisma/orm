@@ -18,18 +18,25 @@ export async function deleteOpsSource(packageDir: string): Promise<void> {
   await rm(join(packageDir, OPS_SOURCE_FILE), { force: true });
 }
 
+/** `'unreadable'`: `ops.source.json` is damaged, so nothing can be said about `migration.ts`. */
+export type OpsSourceComparison = 'unchanged' | 'changed' | 'unreadable';
+
 /**
- * Whether `migration.ts` in `packageDir` changed since the `ops.json` of the migration `migrationHash` was written from it, apart from its formatting. It compares the two as text and runs neither. When it cannot tell, because a file is missing or unreadable or `ops.source.json` is about another `ops.json`, the answer is no.
+ * Compares `migration.ts` in `packageDir` with the text that the `ops.json` of the migration `migrationHash` was written from, apart from its formatting. It compares the two as text and runs neither. It answers `'unchanged'` when there is nothing to compare: one of the files is missing, or `ops.source.json` is about another `ops.json`, is in a newer format version, or holds a text that does not parse.
  */
-export async function isOpsOutOfDate(packageDir: string, migrationHash: string): Promise<boolean> {
+export async function compareWithOpsSource(
+  packageDir: string,
+  migrationHash: string,
+): Promise<OpsSourceComparison> {
   const [stored, current] = await Promise.all([
     textOf(join(packageDir, OPS_SOURCE_FILE)),
     textOf(join(packageDir, MIGRATION_TS_FILE)),
   ]);
-  if (stored === undefined || current === undefined) return false;
+  if (stored === undefined || current === undefined) return 'unchanged';
   const source = parseOpsSourceDocument(parsedJson(stored));
-  if (source === undefined || source.migrationHash !== migrationHash) return false;
-  return !(await isSameProgram({ stored: source.migrationTs, current }));
+  if (source === 'damaged') return 'unreadable';
+  if (source === 'newer' || source.migrationHash !== migrationHash) return 'unchanged';
+  return (await isSameProgram({ stored: source.migrationTs, current })) ? 'unchanged' : 'changed';
 }
 
 async function textOf(path: string): Promise<string | undefined> {

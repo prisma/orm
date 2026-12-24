@@ -20,7 +20,10 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
-import { isOpsOutOfDate, verifyMigrationHash } from '@internal/migration-tools/migration-reading';
+import {
+  compareWithOpsSource,
+  verifyMigrationHash,
+} from '@internal/migration-tools/migration-reading';
 import {
   looksLikePath,
   parseMigrationRef,
@@ -65,6 +68,7 @@ import {
   migrationPackageRepairActions,
   OPS_OUT_OF_DATE,
   opsOutOfDateReason,
+  opsSourceRepairActions,
   REF_MOVE_EFFECT,
   runCommandAction,
   snapshotRepairActions,
@@ -104,24 +108,31 @@ function checkFileExists(
   return null;
 }
 
-/** The finding for a migration whose `migration.ts` changed since its `ops.json` was written from it. */
+/** The finding for a migration whose `migration.ts` changed since its `ops.json` was written from it, or whose `ops.source.json` is too damaged to tell. */
 async function checkOpsUpToDate(
   space: CheckSpace,
   { dirPath, metadata }: OnDiskMigrationPackage,
 ): Promise<CheckFailure | null> {
-  if (!(await isOpsOutOfDate(dirPath, metadata.migrationHash))) return null;
+  const comparison = await compareWithOpsSource(dirPath, metadata.migrationHash);
+  if (comparison === 'unchanged') return null;
+  const installed = isInstalledPackageFolder(dirPath);
+  const invocation = { cwd: space.cwd, configPath: space.configPath, dbGiven: false };
+  if (comparison === 'unreadable') {
+    if (installed) return null;
+    return {
+      space: space.spaceId,
+      code: 'MIGRATION.CHECK_OPS_SOURCE_UNREADABLE',
+      where: migrationFileRelative(space.cwd, dirPath, 'ops.source.json'),
+      why: 'ops.source.json cannot be read, so Prisma cannot tell whether migration.ts changed since ops.json was written from it.',
+      nextActions: opsSourceRepairActions(dirPath, invocation),
+    };
+  }
   return {
     space: space.spaceId,
     code: 'MIGRATION.CHECK_OPS_OUT_OF_DATE',
     where: migrationFileRelative(space.cwd, dirPath, 'migration.ts'),
     why: `${OPS_OUT_OF_DATE}. ${opsOutOfDateReason(dirPath, space.cwd)}`,
-    nextActions: isInstalledPackageFolder(dirPath)
-      ? [INSTALL_UP_TO_DATE_OPS]
-      : writeOpsAgainActions(dirPath, {
-          cwd: space.cwd,
-          configPath: space.configPath,
-          dbGiven: false,
-        }),
+    nextActions: installed ? [INSTALL_UP_TO_DATE_OPS] : writeOpsAgainActions(dirPath, invocation),
   };
 }
 
