@@ -178,7 +178,7 @@ function sortTextKeys(
 function canonicalizeLiveIndex(
   liveIndex: MongoSchemaIndex,
   expectedIndex: MongoSchemaIndex | undefined,
-  collectionCollation: CollationOptions | undefined,
+  collectionCollation: MongoCollation | undefined,
 ): MongoSchemaIndex {
   const projectedKeys = sortTextKeys(projectTextIndexKeys(liveIndex));
   const collation = canonicalLiveIndexCollation(liveIndex, expectedIndex, collectionCollation);
@@ -258,8 +258,8 @@ function pairIndexes(
  */
 function hasIndexCollation(
   live: MongoSchemaIndex,
-  expected: CollationOptions | undefined,
-  collectionCollation: CollationOptions | undefined,
+  expected: MongoCollation | undefined,
+  collectionCollation: MongoCollation | undefined,
 ): boolean {
   return expected === undefined
     ? collationsMatch(live.collation, collectionCollation)
@@ -268,9 +268,9 @@ function hasIndexCollation(
 
 /** The collation as a contract's index means it: `simple` says nothing where the collection's default is `simple` too. */
 function canonicalIndexCollation(
-  collation: CollationOptions | undefined,
-  collectionCollation: CollationOptions | undefined,
-): CollationOptions | undefined {
+  collation: MongoCollation | undefined,
+  collectionCollation: MongoCollation | undefined,
+): MongoCollation | undefined {
   return isSimpleCollation(collation) && collationsMatch(undefined, collectionCollation)
     ? undefined
     : collation;
@@ -283,8 +283,8 @@ function canonicalIndexCollation(
 function canonicalLiveIndexCollation(
   live: MongoSchemaIndex,
   expected: MongoSchemaIndex | undefined,
-  collectionCollation: CollationOptions | undefined,
-): CollationOptions | undefined {
+  collectionCollation: MongoCollation | undefined,
+): MongoCollation | undefined {
   if (expected !== undefined && hasIndexCollation(live, expected.collation, collectionCollation)) {
     return canonicalIndexCollation(expected.collation, collectionCollation);
   }

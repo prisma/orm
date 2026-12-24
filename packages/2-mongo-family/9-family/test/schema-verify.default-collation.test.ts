@@ -4,7 +4,7 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
 } from '@internal/mongo-schema-ir';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { diffMongoSchemas } from '../src/core/schema-diff';
@@ -15,10 +15,10 @@ const enWritten = { locale: 'en', strength: 2 } as const;
 const enReported = { ...enWritten, caseLevel: false, numericOrdering: false } as const;
 const frReported = { locale: 'fr', strength: 3, caseLevel: false, numericOrdering: false } as const;
 
-type Indexes = Readonly<Record<string, CollationOptions | undefined>>;
+type Indexes = Readonly<Record<string, MongoCollation | undefined>>;
 
 function people(
-  collection: CollationOptions | undefined,
+  collection: MongoCollation | undefined,
   indexes: Indexes,
   fromDatabase: boolean,
 ): MongoSchemaIR {
@@ -44,8 +44,8 @@ function people(
 }
 
 function canonical(
-  expected: readonly [CollationOptions | undefined, Indexes],
-  live: readonly [CollationOptions | undefined, Indexes],
+  expected: readonly [MongoCollation | undefined, Indexes],
+  live: readonly [MongoCollation | undefined, Indexes],
 ) {
   return canonicalizeSchemasForVerification(people(...live, true), people(...expected, false));
 }

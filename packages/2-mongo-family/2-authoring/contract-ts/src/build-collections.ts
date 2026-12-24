@@ -12,7 +12,7 @@ import {
   type MongoIndexLookupInput,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -131,7 +131,7 @@ function isTextIndex(index: IndexNode): boolean {
 /** The default collation the models give each collection that has one. */
 export function collationsByCollection(
   models: readonly ModelNode[],
-): ReadonlyMap<string, CollationOptions> {
+): ReadonlyMap<string, MongoCollation> {
   return new Map(
     models.flatMap(({ collection, collectionOptions }) =>
       collection && collectionOptions?.collation
@@ -144,7 +144,7 @@ export function collationsByCollection(
 /** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: an index without a collation has its collection's default one, and `simple` is the same as no collation. */
 export function effectiveIndexLookupKey(
   index: MongoIndexLookupInput,
-  collectionCollation: CollationOptions | undefined,
+  collectionCollation: MongoCollation | undefined,
 ): string {
   const collation = index.collation ?? collectionCollation;
   return indexLookupKey({
@@ -156,7 +156,7 @@ export function effectiveIndexLookupKey(
 /** Whether the index has a key MongoDB indexes only with the `simple` collation, and has another: the one it names, or else its collection's default. */
 function hasUnsupportedCollation(
   index: IndexNode,
-  collectionCollation: CollationOptions | undefined,
+  collectionCollation: MongoCollation | undefined,
 ): boolean {
   const collation = index.options?.collation ?? collectionCollation;
   if (collation === undefined || collation.locale === 'simple') return false;

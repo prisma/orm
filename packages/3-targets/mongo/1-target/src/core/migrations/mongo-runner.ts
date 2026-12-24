@@ -2065,7 +2065,7 @@ function isCollation(value: unknown): value is MongoCollation {
 function collectionCollationIn(
   collections: readonly Record<string, unknown>[],
   name: string,
-): CollationOptions | undefined {
+): MongoCollation | undefined {
   const options = collections.find((info) => info['name'] === name)?.['options'];
   const collation: unknown =
     typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
@@ -3246,7 +3246,7 @@ export class MongoMigrationRunner {
     if (source.kind !== 'listIndexes') {
       return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
     }
-    let collection: Promise<CollationOptions | undefined> | undefined;
+    let collection: Promise<MongoCollation | undefined> | undefined;
     for (const index of documents) {
       const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
       const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
@@ -3270,7 +3270,7 @@ export class MongoMigrationRunner {
   private async collectionCollation(
     collection: string,
     inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
-  ): Promise<CollationOptions | undefined> {
+  ): Promise<MongoCollation | undefined> {
     const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
     return collectionCollationIn(collections, collection);
   }
