@@ -108,6 +108,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31624 BSON values in migration files | Send back once: the new rule for file formats below GA was worded so that this change breaks it | |
 | prisma/orm#31641 advice after an interrupted copy | Send, after ADR 198 and the project plan are corrected | |
 | prisma/orm#31655 MongoDB 7.0 is the oldest server | Send, after a few statements are corrected | |
+| prisma/orm#31620 a read fails when a value doesn't fit | Send, after corrections of text. The strongest argument against: one old document can stop a page that works today, and the only warning is a script | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
