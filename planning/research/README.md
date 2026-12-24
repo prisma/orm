@@ -9,7 +9,7 @@ Made on 2026-12-24 by four agents, against `main` at `a992a9c81c`. Each file say
 | [inventory/queries.md](inventory/queries.md) | What the client offers against Prisma 6 and PostgreSQL, polymorphism, transactions |
 | [inventory/tickets.md](inventory/tickets.md) | Every open MongoDB ticket checked against the code, and which can be closed |
 | [lessons-from-postgres-ga.md](lessons-from-postgres-ga.md) | What the PostgreSQL GA coordinator would keep and change |
-| [reproductions/](reproductions/) | The scripts and schemas that reproduced the defects. Paths in them point to one machine; change them before running. `wip/drive/mongodb-ga/scratch*` in the inventory means this folder |
+| [reproductions/](reproductions/) | The scripts and schemas that reproduced the defects. Paths in them point to one machine; change them before running. They use packages built from `main` at `a992a9c81c`. `wip/drive/mongodb-ga/scratch*` in the inventory means this folder |
 
 ## Corrections since
 
@@ -17,6 +17,8 @@ Two suggestions in `inventory/contract-and-upgrade.md` don't stand:
 
 - It suggests accepting `NoAction`, "which Prisma 8 already does". Prisma 6 treats `NoAction` like `Restrict` on MongoDB, so accepting it drops a protection.
 - It treats every refusal of the Prisma 6 reader as a gap to close. The reader translates what the contract can already say and refuses the rest. See [decisions.md](../decisions.md).
+
+- It says the contract cannot hold a many-to-many relation by id lists (U6), as does `queries.md`, 3.2. It has no many-to-many cardinality, but an ordinary to-many relation from the list field to the id may do. Project 2.1 checks.
 
 ## Not verified by anyone
 

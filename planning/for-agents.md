@@ -9,14 +9,23 @@ If a teammate coordinates this with their own agent, "Will" below means the pers
 1. Read [README.md](README.md), [plan.md](plan.md), [decisions.md](decisions.md) and this file in full. Use [research/](research/README.md) when a topic needs it.
 2. Read the design docs on `main`: "1. Data Contract" and "10. MongoDB Family" in `docs/architecture docs/subsystems/`, `docs/design/00-purpose/`, the `mongodb-*` files in `docs/reference/`, and `.agents/rules/never-change-the-framework-domain.mdc`.
 3. Compare the plan with reality: the Linear initiative, open pull requests in prisma/orm, and the sessions in [sessions.md](sessions.md).
-4. Tell every live session who you are and where to send questions. In Orca, only the chat that started a worker can continue it. If that chat is gone, start a new session in the same workspace with the same brief and the state of the work.
+4. Tell every live session who you are and where to send questions. In Orca, only the chat that started a worker can continue it. If that chat is gone, start a new session from the same branch, with the same brief and the state of the work.
 5. Update [sessions.md](sessions.md) and push.
+
+## Without Orca, or without Will's skills
+
+Nothing in the plan needs them; they only save steps.
+
+- **Start a session:** open an agent in its own checkout of prisma/orm. Give it the project's brief, then `briefs/every-brief.md`, and tell it to carry the project through: settle the design, have the spec reviewed by an agent that didn't write it, build in slices of one pull request each, and have each slice reviewed twice by agents that didn't build it, once for design and once for code. Leave out the shared lock, which belongs to one machine.
+- **Questions and answers** go through whatever you both have, such as the Linear project or a document.
+- **The test for a public interface:** is it consistent with the rest of this product and our others, is it how comparable products do it, does it meet users' expectations, and would we want to change it later?
 
 ## Keeping the plan
 
 - Push to `planning/mongodb-ga` straight from a commit: `git push origin HEAD:planning/mongodb-ga`. Fetch and merge first, never rebase; others may push too. Never open a pull request from it. The repository is public, so leave out private details and internal conversations.
 - When a decision is made, write it into [decisions.md](decisions.md) with its reason, change [plan.md](plan.md) if the scope or order changes, and push in the same turn. The branch is only useful if it is true when somebody picks it up.
 - Project state and tickets live in Linear. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
+- Project numbers such as 1.5 are this plan's. The inventory files number their own sections, so name the file when you mean one of those.
 - Never drop or postpone a project alone. Agree it with Will.
 
 ## Starting a project's session

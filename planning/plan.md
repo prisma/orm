@@ -36,6 +36,7 @@ flowchart LR
   fields --> print[2.2 contract print]
   fields -. storage format .- reader[2.1 Prisma 6 reader]
   api[1.4 Client API] --> builder[1.3 Pipeline builder]
+  api --> poly
   api --> publish[1.7 Published names]
   api --> filters[3.2 Typed filters, includes]
   builder --> publish
@@ -49,7 +50,7 @@ flowchart LR
   docs --> proof
 ```
 
-- **The contract format comes first.** Recording each collection's fields changes every MongoDB storage hash, and so every signature, migration and ref. Users should go through that once, so every other change to a hash or stored file ships in the same release or before it.
+- **The contract format comes first.** Recording each collection's fields changes every MongoDB storage hash, and so every signature, migration and ref. Users should go through that once, so every change to a hash or a stored file ships in one release (projects 1.1, 1.2, 1.4, 1.5, 1.6 and 1.9 may each make one). How to keep a finished one out of an ordinary release until the others are ready is not settled; see [rollout.md](rollout.md), item 1.
 - **The client API comes first on the query side.** What `db.query`, `db.runtime()` and the collection type mean decides how filters, includes and the pipeline builder look.
 - **Reducing the published names comes last in stream 1,** when the other projects have settled what they need.
 - **A first real upgrade starts early** and is repeated at the end. On PostgreSQL, real applications came late and so did the problems they found.
@@ -59,12 +60,15 @@ flowchart LR
 | Batch | Projects | Starts when |
 | --- | --- | --- |
 | 1 | 1.1, 1.2, 1.4, 1.8, 1.10, 2.1 | Started 2026-12-24 |
-| 2 | 1.5, 1.6, 1.9, 2.2 | 1.1 has settled the format |
+| 2 | 1.6, 1.9, 2.2 | 1.1 has settled the format |
 | 2 | 1.3, 3.2 | 1.4 has settled the client API |
+| 2 | 1.5 | Both |
 | 3 | 1.7 | 1.3, 1.4 and 1.5 are designed |
 | 3 | First trial of 2.3 | 2.1 has merged its first slices |
 | 4 | 4.1, 5.1, last run of 2.3 | The API has stopped changing. The trials on Atlas and a sharded cluster can start earlier |
 | Any | 3.1 | Owned by Alexey Orlenko |
+
+Notes for writing the briefs of the projects that have not started are in [later-projects.md](later-projects.md). It also says which project owns each finding.
 
 ## Stream 1: Foundations and breaking changes
 
@@ -87,7 +91,7 @@ This stream decides the date.
 
 | # | Project | What a user meets today | Note |
 | --- | --- | --- | --- |
-| 2.1 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | The reader refuses constructs the contract can already hold, such as many-to-many by id lists | It translates or refuses. It never adds a concept to the framework |
+| 2.1 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | The reader refuses ids that are not an ObjectId, `now()` on optional fields, and many-to-many by id lists, which the contract can probably already hold | It translates or refuses. It never adds a concept to the framework |
 | 2.2 | [`contract print` for MongoDB](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | The schema is ported by hand, every index name included | Chosen. Includes writing control policies and collection options in a Prisma schema |
 | 2.3 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Signing works on test schemas; no real application has been tried | The application is not chosen yet |
 
@@ -120,4 +124,4 @@ The release itself is in [rollout.md](rollout.md).
 
 ## Later
 
-Change streams, field-level encryption, typed Atlas Search, time series beyond what works, GridFS, Prisma Studio for MongoDB. `Json` fields storing what `JSON.stringify` would (TML-3778) is agreed for every database and can ship in any 8.x.
+Change streams, field-level encryption, typed Atlas Search, time-series features beyond creating and using a collection, GridFS, Prisma Studio for MongoDB. `Json` fields storing what `JSON.stringify` would (TML-3778) is agreed for every database and can ship in any 8.x.

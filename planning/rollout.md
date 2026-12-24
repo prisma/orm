@@ -10,7 +10,7 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 
 | # | Item | Owner | Check |
 | --- | --- | --- | --- |
-| 1 | Every change to a hash or a stored file ships in one release, so that Early Access users sign and rewrite their files once | 1.1, 1.2 | An application on `8.0.1-ea.0` upgrades by following its upgrade instructions in order, on a real database |
+| 1 | Every change to a hash or a stored file ships in one release, so that Early Access users sign and rewrite their files once. Open: releases go out from `main`, so either the changes merge close together, or they wait on a shared branch | The coordinator, with 1.1, 1.2, 1.4, 1.5, 1.6 and 1.9 | An application on `8.0.1-ea.0` upgrades by following its upgrade instructions in order, on a real database |
 | 2 | Save samples of every stored file and database record again, including a project read from a Prisma 6 schema and one with an extension. Today's samples have neither | 1.1, 1.2 | The samples are in the repository, written by the release commit's code, and CI runs their test |
 | 3 | The test of published paths covers the MongoDB packages. `shells.test.ts` names its four packages by hand | 1.7 | A new export fails the test |
 | 4 | Every closed set of values that may need to grow is open, such as pipeline stages and migration commands | 1.7 | Reviewed in `packages/9-public/value-sets.json` |
@@ -18,7 +18,7 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | 6 | CI runs the oldest supported server | 1.8 | The job is required |
 | 7 | The type-checking measurements include MongoDB | 5.1 | Cases in `test/type-perf` |
 | 8 | One runtime benchmark against the plain driver | 5.1 | Published numbers |
-| 9 | A real Prisma 6 application has been upgraded by the published guide, on the release candidate | 2.3 | No workaround needed |
+| 9 | A real Prisma 6 application has been upgraded by the published guide, on the last version published before GA | 2.3 | No workaround needed |
 | 10 | An agent builds a MongoDB application from the docs | 4.1 | The nightly eval passes |
 | 11 | The supported databases page claims only what was tested. Today it says any `mongodb://` address works | 5.1, 4.1 | Page and trials agree |
 

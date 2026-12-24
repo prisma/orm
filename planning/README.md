@@ -6,6 +6,7 @@ This folder holds the plan for moving MongoDB support in Prisma ORM 8 from Early
 | --- | --- |
 | [plan.md](plan.md) | The goal, the bar, every project in five streams, how they depend on each other, and what is next. Start here. |
 | [decisions.md](decisions.md) | What we decided and why, what we rejected, and what is still open. |
+| [later-projects.md](later-projects.md) | What a brief needs for each project that has not started. |
 | [rollout.md](rollout.md) | The checklist for the release that makes MongoDB GA. |
 | [for-agents.md](for-agents.md) | How to coordinate this work, and how to take it over. |
 | [sessions.md](sessions.md) | Which session has which project now. |

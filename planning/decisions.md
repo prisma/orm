@@ -13,7 +13,7 @@ Each entry is our best judgment when we made it, with its reason. All of them ca
 
 - **The contract holds only what Prisma 8 honours.** It is a contract. When a feature has no equivalent, we build it on its own merits or lower the bar. We don't accept something and then ignore it.
 - **The bar does not justify weakening the framework.** If they conflict, the bar moves.
-- **A reader of an old schema translates or refuses.** It turns the old format into the current contract of the database the old version built. An old way of writing something is never a reason to add a concept to the framework. The Prisma 7 reader is the model: it turns an implicit many-to-many into an ordinary join model, and refuses `relationMode = "prisma"`. The decision record is ADR 252.
+- **A reader of an old schema translates or refuses.** It turns the old format into the current contract of the database the old version built. An old way of writing something is never a reason to add a concept to the framework. The Prisma 7 reader is the model: it turns an implicit many-to-many into an ordinary join model, and refuses `relationMode = "prisma"`. The decision record is ADR 252. It also calls the refusals "a standing list of Prisma 8 features to build", each "designed on its own terms". So a refusal can lead to a feature, when Prisma 8 users need it. It is not by itself a gap that GA has to close.
 - **The framework domain doesn't change for this work** (`.agents/rules/never-change-the-framework-domain.mdc`).
 - **Breaking changes come first.** GA is the last chance to make them.
 
@@ -25,7 +25,7 @@ Each entry is our best judgment when we made it, with its reason. All of them ca
 | Typed filters and refinable includes | In GA | Everyday queries need them |
 | `contract print` | In GA | Without it users port their schema by hand |
 | Referential actions (`onDelete`, `onUpdate`) | Not in GA; the reader keeps refusing them | Prisma 8 doesn't imitate foreign keys in the client (ADR 301), and MongoDB has none, so it could not honour the action. The guide explains how to move the work into application code first |
-| `NoAction` | Refused too | Prisma 6 treats it like `Restrict` on MongoDB, so accepting it would silently drop a protection. A fix that did so was reverted (TML-3339). Prisma 6 requires it on self-relations, so those schemas can't be read until the relation fields are removed |
+| `NoAction` | Refused too | Prisma 6 treats it like `Restrict` on MongoDB, so accepting it would silently drop a protection. A comment on TML-3339 says that a fix which did so was reverted; we have not found the revert itself. Prisma 6 requires it on self-relations, so those schemas can't be read until the relation fields are removed |
 
 Decided by the coordinator from the principles above, and told to Will, who has not discussed each one:
 

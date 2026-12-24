@@ -10,7 +10,7 @@ Its job is to translate the old format into the current contract of the database
 
 ## What Will knows
 
-He gave the direction himself on 2026-12-24: the Prisma 7 source is the model, and we must "stop trying to build obsolete features into the framework just to accommodate old methods of expression in PSL". He agreed that referential actions stay refused, because we don't imitate foreign keys in the client. I told him the sorting in the Linear project and he raised no objection; he has not discussed each row.
+We agreed the direction with him on 2026-12-24: the Prisma 7 source is the model, and an old way of writing something in a schema is no reason to build a feature into the framework. He agreed that referential actions stay refused, because we don't imitate foreign keys in the client. I told him the sorting in the Linear project and he raised no objection; he has not discussed each row.
 
 ## Where the design is written
 
