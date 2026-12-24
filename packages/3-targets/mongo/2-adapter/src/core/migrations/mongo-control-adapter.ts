@@ -555,6 +555,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   ): MongoRunnerDependencies {
     const controlDriver = requireMongoControlDriver(driver);
     return {
+      databaseName: controlDriver.db.databaseName,
       inspectionExecutor: new MongoInspectionExecutor(controlDriver.db),
       adapter: this.#adapter,
       driver: controlDriver,

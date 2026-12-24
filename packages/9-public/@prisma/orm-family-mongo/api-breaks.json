@@ -9,6 +9,24 @@
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
   },
   {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "bdb8fadfd76cc5e2",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "bdb8fadfd76cc5e2",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  },
+  {
     "path": "./contract-ts",
     "export": "BuildFailure",
     "test": "type",

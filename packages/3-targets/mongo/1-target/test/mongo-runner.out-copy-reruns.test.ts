@@ -59,7 +59,7 @@ const LOST = new Error('connection 3 to 127.0.0.1:27017 closed');
 const copyAndDelete = [...COPY_COUNTS, [], [{ _id: 1 }], [], []];
 const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 
-const DUPLICATES = `To find them, group collection measurements by _id and keep each _id that appears more than once, for example with db.getCollection("measurements").aggregate([{ $group: { _id: '$_id', n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }]) in mongosh.`;
+const DUPLICATES = `To find them, group collection measurements by _id and keep each _id that appears more than once, for example with db.getSiblingDB("app").getCollection("measurements").aggregate([{ $group: { _id: '$_id', n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }], { readPreference: "primary" }) in mongosh.`;
 
 /** What the next run does with the source: readings is copied whole and dropped, events only by the copy's filter. */
 const RERUN_COPIES = (source: string) =>
@@ -67,7 +67,7 @@ const RERUN_COPIES = (source: string) =>
     ? 'The next run copies every document of collection readings into collection measurements again, then drops collection readings, so before you run it, leave in collection readings only the documents that collection measurements does not hold yet.'
     : `The next run copies every document of collection ${source} that the copy selects into collection measurements again, then deletes them from collection ${source}, so before you run it, leave in collection ${source} every document the copy does not select, and of those it selects only the ones that collection measurements does not hold yet.`;
 const SETTLE_BY_HAND = (source: string) =>
-  `delete nothing from either collection, and do not run the command again, until you have compared collections measurements and ${source} by hand and settled which documents each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
+  `delete nothing from either collection, and do not run the command again, until you have compared the documents of collections measurements and ${source} by hand, not their number, and settled which each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
 const UNSURE = (source: string) =>
   `If you cannot be sure that nothing wrote to or deleted from either collection since the apply started, ${SETTLE_BY_HAND(source)} Otherwise`;
 const WRITES_STOPPED_EVENTS =
@@ -77,16 +77,19 @@ const WRITES_STOPPED_READINGS =
 const STOPPED_EVENTS = `${WRITES_STOPPED_EVENTS} ${UNSURE('events')}`;
 const STOPPED_READINGS = `${WRITES_STOPPED_READINGS} ${UNSURE('readings')}`;
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
-const COPY_ENDED =
-  'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
+const copyEnded = (stage: string, shownAs: string, databases = '"app"') =>
+  `check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [${databases}]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" }). It lists the copy while it runs, at times as ${shownAs}. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.EXECUTION_FAILED.`;
+const NEVER_EMPTY = (onlyWhen: string) =>
+  `Never empty a collection the copy reads because the query lists nothing: do that only when ${onlyWhen}.`;
+const TEMPORARY = 'a write to a temporary collection';
+const COPY_ENDED = copyEnded('$out', TEMPORARY);
 
 const CHECKED_RERUN =
   "unless the operation's check shows it already ran, the run copies the documents again";
-const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string) =>
-  `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment. Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time. The operations that ran before the failure stay applied.`;
+const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string, databases?: string) =>
+  `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished. Before you do anything else, ${copyEnded(stage, stage === '$out' ? TEMPORARY : `an update of collection ${into}`, databases)} Then compare the documents of collection ${into}, not their number, with those of the collections the operation reads, and settle which each should keep. ${NEVER_EMPTY(`the comparison shows that collection ${into} holds every document it should`)} Do not run the command again until you have settled that: ${rerun}. The operations that ran before the failure stay applied.`;
 
-const MAJORITY_COUNT =
-  'Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh.';
+const MAJORITY_COUNT = `Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getSiblingDB("app").getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" }, readPreference: "primary" }) in mongosh. ${NEVER_EMPTY('the count shows that the copy finished')}`;
 
 const unfinished = `Operation data_transform.move Measurement to measurements copied documents into collection measurements with an $out stage, and operation ${deletion.id}, which deletes them from collection events, has not finished. ${STOPPED_EVENTS}, before you run the command again, finish that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts: the copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If the command was already run again before the delete finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES}`;
 
@@ -444,7 +447,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Operation ${unionCopy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
-      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. Operation ${unionCopy.id} was copying documents of collection events into collection measurements with an $out stage when the apply stopped. The error does not show whether the copy finished. Operation ${deletion.id}, which deletes them from collection events, has not run. Before the copy, collection measurements held 3 documents, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} ${MAJORITY_COUNT} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 5, and ${UNCHANGED}, the copy finished. ${WRITES_STOPPED_EVENTS} Before you run the command again, run that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts. The copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If it holds 3, and ${UNCHANGED}, the copy most likely did not finish, but a majority count can lag behind the copy's last writes: wait a moment and count again. If it still holds 3, delete nothing, and run the command again as it is. Even then the copy may have finished, and the run then adds the documents it selects in collection events to collection measurements a second time: the query below finds them. If it holds any other number, something else wrote to or deleted from collection measurements, or the command was already run again: ${SETTLE_BY_HAND('events')} If the command was already run again after the copy finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES} The operations that ran before the failure stay applied.`,
+      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. Operation ${unionCopy.id} was copying documents of collection events into collection measurements with an $out stage when the apply stopped. The error does not show whether the copy finished. Operation ${deletion.id}, which deletes them from collection events, has not run. Before the copy, collection measurements held 3 documents, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} ${MAJORITY_COUNT} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 5, and ${UNCHANGED}, the copy finished. Before you run the command again, run that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts. The copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If it holds 3, and ${UNCHANGED}, the copy most likely did not finish, but a majority count can lag behind the copy's last writes: wait a moment and count again. If it still holds 3, delete nothing, and run the command again as it is. Even then the copy may have finished, and the run then adds the documents it selects in collection events to collection measurements a second time: the query below finds them. If it holds any other number, something else wrote to or deleted from collection measurements, or the command was already run again: ${SETTLE_BY_HAND('events')} If the command was already run again after the copy finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES} The operations that ran before the failure stay applied.`,
       meta: { operationId: unionCopy.id, databaseUnchanged: false },
     });
   });
@@ -492,7 +495,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [renameCopy, drop]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      `Operation ${renameCopy.id} was copying the documents of collection readings into collection measurements with an $out stage when the apply stopped. The error does not show whether the copy finished. Operation ${drop.id}, which drops collection readings, has not run. Before the copy, collection measurements held 0 documents, and the copy was to add 4 documents of collection readings. To tell whether it finished, ${COPY_ENDED} ${MAJORITY_COUNT} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('readings')} If it holds 4, and ${UNCHANGED}, the copy finished. ${WRITES_STOPPED_READINGS} Before you run the command again, delete the documents of collection readings or drop it yourself. The copy has no check, so it runs again, and it would add the documents of collection readings to collection measurements a second time.`,
+      `Operation ${renameCopy.id} was copying the documents of collection readings into collection measurements with an $out stage when the apply stopped. The error does not show whether the copy finished. Operation ${drop.id}, which drops collection readings, has not run. Before the copy, collection measurements held 0 documents, and the copy was to add 4 documents of collection readings. To tell whether it finished, ${COPY_ENDED} ${MAJORITY_COUNT} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('readings')} If it holds 4, and ${UNCHANGED}, the copy finished. Before you run the command again, delete the documents of collection readings or drop it yourself. The copy has no check, so it runs again, and it would add the documents of collection readings to collection measurements a second time.`,
     );
   });
 
@@ -661,9 +664,35 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       into: 'members',
       stage: '$merge',
     },
+    {
+      shape: 'a $merge into the collection it reads, which a second run would change again',
+      copy: dataTransform('raise the levels', {
+        run: () =>
+          rawAggregate('members', [
+            { $match: FILTER },
+            { $set: { level: { $add: ['$level', 1] } } },
+            { $merge: { into: 'members' } },
+          ]),
+      }),
+      into: 'members',
+      stage: '$merge',
+    },
+    {
+      shape: 'a $merge copy into another database',
+      copy: dataTransform('move Member to members', {
+        run: () =>
+          rawAggregate('events', [
+            { $match: FILTER },
+            { $merge: { into: { db: 'archive', coll: 'members' } } },
+          ]),
+      }),
+      into: 'archive.members',
+      stage: '$merge',
+      databases: '"app", "archive"',
+    },
   ])(
     'says a copy the runner does not recognise may have finished when it throws, and to settle both collections by hand before running again: $shape',
-    async ({ copy, into, stage }) => {
+    async ({ copy, into, stage, databases }) => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
@@ -672,7 +701,13 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       expect(failureFields(result.assertNotOk())).toEqual({
         code: 'MIGRATION.EXECUTION_FAILED',
         message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
-        why: UNRECOGNISED(copy.id, into, stage, 'the run would copy the documents again'),
+        why: UNRECOGNISED(
+          copy.id,
+          into,
+          stage,
+          'the run would copy the documents again',
+          databases,
+        ),
         meta: { operationId: copy.id, databaseUnchanged: false },
       });
     },
@@ -725,7 +760,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       options: { bypassDocumentValidation: true },
     },
   ])(
-    'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
+    'says to check that the copy has ended before running again when a move the planner prints into a collection that is not time-series loses its connection: $shape',
     async ({ pipeline, options }) => {
       const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
@@ -733,7 +768,18 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
-      await expect(execute(harness, [copy, deletion])).rejects.toBe(LOST);
+      const result = await execute(harness, [copy, deletion]);
+
+      const ended = copyEnded('$merge', 'an update of collection members').replace(
+        'To compare the documents, to end',
+        'To end',
+      );
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+        why: `Operation ${copy.id} copies documents into collection members with an aggregate that ends in $merge, and the error does not show whether it finished. Before you run the command again, ${ended} Then run the command again: the copy matches documents by _id, so it adds none a second time. The operations that ran before the failure stay applied.`,
+        meta: { operationId: copy.id, databaseUnchanged: false },
+      });
     },
   );
 

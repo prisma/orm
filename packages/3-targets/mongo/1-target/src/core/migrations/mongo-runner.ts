@@ -113,6 +113,7 @@ import {
 } from './mongo-apply-progress';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
+  interruptedMergeMoveText,
   outCopyRerunText,
   type UnionCopy,
   unionCopyOf,
@@ -340,42 +341,57 @@ function prismaContractSpaceThrownFailure(
   );
 }
 
-/**
- * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
- * when the runner does not recognise the copy: it may have finished, and a re-run copies again
- * unless `skips` and the operation's check shows it ran.
- */
+/** The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran. */
 function thrownCopyFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
-  copy: CopyTarget,
-  skips: boolean,
+  why: string,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
-  const name =
-    copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${operation.id} failed: ${reason}`,
-    {
-      why: unrecognisedCopyText(operation.id, { ...copy, name }, skips && hasCheck(operation)),
-      meta: { operationId: operation.id },
-      cause: error,
-    },
+    { why, meta: { operationId: operation.id }, cause: error },
   );
 }
 
 /**
- * Where a data transform's aggregate copies to with `$out` or `$merge`, if it does. `undefined`
- * for the move the planner prints into a collection that is not time-series, which a re-run can
- * repeat safely: its `$merge` matches each document by `_id`.
+ * What to do before a re-run when an error the server did not answer with was thrown while
+ * `operation` ran, if it copies with `$out` or `$merge`.
  */
-function copyTargetOfTransform(operation: AnyMongoMigrationOperation): CopyTarget | undefined {
+function thrownCopyText(
+  operation: AnyMongoMigrationOperation,
+  skips: boolean,
+  databaseName: string,
+): string | undefined {
+  const copy = copyTargetOfTransform(operation);
+  if (copy === undefined) return undefined;
+  const { stage, collection, database, plannerMove } = copy;
+  if (plannerMove) {
+    return interruptedMergeMoveText(operation.id, collection, databaseName);
+  }
+  return unrecognisedCopyText(
+    operation.id,
+    { stage, database, name: database === undefined ? collection : `${database}.${collection}` },
+    skips && hasCheck(operation),
+    databaseName,
+  );
+}
+
+/**
+ * Where a data transform's aggregate copies to with `$out` or `$merge`, if it does, and whether it
+ * is the move the planner prints into a collection that is not time-series, whose `$merge` matches
+ * each document by `_id`.
+ */
+function copyTargetOfTransform(
+  operation: AnyMongoMigrationOperation,
+): (CopyTarget & { readonly plannerMove: boolean }) | undefined {
   if (!isMongoDmlOperation(operation) || operation.operationClass !== 'data') return undefined;
-  if (isPlannerMergeMove(operation.run)) return undefined;
   for (const plan of operation.run) {
     const target = copyTargetOf(plan);
-    if (target !== undefined) return target;
+    if (target !== undefined) {
+      return { ...target, plannerMove: isPlannerMergeMove(operation.run) };
+    }
   }
   return undefined;
 }
@@ -383,7 +399,7 @@ function copyTargetOfTransform(operation: AnyMongoMigrationOperation): CopyTarge
 /**
  * Whether `run` is the copy the planner prints for a move into a collection that is not
  * time-series: an aggregate of a `$match`, then `$set` and `$unset` stages that keep each
- * document's `_id`, ending in `$merge` with only its `into` collection.
+ * document's `_id`, ending in `$merge` with only its `into`, another collection than it reads.
  */
 function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
   const [plan, ...more] = run;
@@ -394,6 +410,8 @@ function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
   const renames = (stage: Record<string, unknown>) =>
     (Object.hasOwn(stage, '$set') || Object.hasOwn(stage, '$unset')) && keepsId(stage);
   const merge: unknown = last?.['$merge'];
+  const into: unknown =
+    typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'into') : undefined;
   return (
     first !== undefined &&
     Object.keys(first).join() === '$match' &&
@@ -402,7 +420,8 @@ function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
     typeof merge === 'object' &&
     merge !== null &&
     Object.keys(merge).join() === 'into' &&
-    typeof Reflect.get(merge, 'into') === 'string' &&
+    typeof into === 'string' &&
+    into !== command.collection &&
     rest.slice(0, -1).every(renames)
   );
 }
@@ -2216,7 +2235,7 @@ export class MongoMigrationRunner {
       recordWriteUnresolved: false,
       copyCounts: undefined,
     };
-    const advice = () => outCopyRerunText(progress);
+    const advice = () => outCopyRerunText(progress, this.deps.databaseName);
     const prismaContractSpace = isPrismaContractSpace(options.plan.spaceId ?? APP_SPACE_ID);
     const releaseCandidateAtStart = prismaContractSpace
       ? await this.releaseCandidateCollectionExists()
@@ -2242,10 +2261,12 @@ export class MongoMigrationRunner {
           (await this.releaseCandidateCollectionExists()) === false;
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
       } else if (text === undefined) {
-        const copy =
-          inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
-        if (copy === undefined) throw error;
-        result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
+        const why =
+          inFlight && !isStructuredError(error)
+            ? thrownCopyText(stopped, runSkips(options.executionChecks), this.deps.databaseName)
+            : undefined;
+        if (why === undefined) throw error;
+        result = notOk(thrownCopyFailure(stopped, error, why));
       } else if (isStructuredError(error)) {
         throw withStructuredAdvice(error, text);
       } else {

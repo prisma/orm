@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  },
+  {
+    "path": "./target",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  },
+  {
+    "path": "./target/control",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "`MongoRunnerDependencies` has a new required property `databaseName`, so that an error can print a query that names the database; code that builds this object, such as a MongoDB control adapter outside this repository, must add it. See upgrade-instructions/pending/mongo-runner-database-name."
+  }
+]

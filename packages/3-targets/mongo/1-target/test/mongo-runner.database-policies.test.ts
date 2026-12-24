@@ -146,6 +146,7 @@ function makeDependencies(
   executeDdl: MongoRunnerDependencies['executeDdl'] = async () => {},
 ): MongoRunnerDependencies {
   return {
+    databaseName: 'app',
     inspectionExecutor: inspection,
     adapter: {} as MongoAdapter,
     driver: {} as MongoDriver,

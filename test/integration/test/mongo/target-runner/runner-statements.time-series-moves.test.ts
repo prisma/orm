@@ -7,6 +7,7 @@ import { dataTransform, deleteDocuments, rawAggregate } from '@internal/target-m
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { outInterruptingClient } from './out-interruption-proxy';
+import { printedQueryOf } from './printed-query';
 import { contract, NS, useStatementsDatabase } from './runner-statements-fixtures';
 
 const live = useStatementsDatabase('runner_statements_time_series_moves_test');
@@ -46,14 +47,15 @@ const RERUN_COPIES = (source: string) =>
     ? 'The next run copies every document of collection readings into collection measurements again, then drops collection readings, so before you run it, leave in collection readings only the documents that collection measurements does not hold yet.'
     : `The next run copies every document of collection ${source} that the copy selects into collection measurements again, then deletes them from collection ${source}, so before you run it, leave in collection ${source} every document the copy does not select, and of those it selects only the ones that collection measurements does not hold yet.`;
 const SETTLE_BY_HAND = (source: string) =>
-  `delete nothing from either collection, and do not run the command again, until you have compared collections measurements and ${source} by hand and settled which documents each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
+  `delete nothing from either collection, and do not run the command again, until you have compared the documents of collections measurements and ${source} by hand, not their number, and settled which each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
 const UNSURE = (source: string) =>
   `If you cannot be sure that ${UNCHANGED}, ${SETTLE_BY_HAND(source)} Otherwise`;
 const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
-const COPY_ENDED =
-  'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
+const COPY_ENDED = `check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, ["runner_statements_time_series_moves_test"]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" }). It lists the copy while it runs, at times as a write to a temporary collection. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.EXECUTION_FAILED.`;
+const NEVER_EMPTY =
+  'Never empty a collection the copy reads because the query lists nothing: do that only when the count shows that the copy finished.';
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
@@ -211,7 +213,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
     }
   }
 
-  const counts = `Before the copy, collection measurements held 1 document, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh. The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 3, and ${UNCHANGED}, the copy finished. ${WRITES_STOPPED} Before you run the command again, run that delete yourself`;
+  const counts = `Before the copy, collection measurements held 1 document, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getSiblingDB("runner_statements_time_series_moves_test").getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" }, readPreference: "primary" }) in mongosh. ${NEVER_EMPTY} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 3, and ${UNCHANGED}, the copy finished. Before you run the command again, run that delete yourself`;
 
   it(
     'says to delete nothing when the copy stopped before its $out committed, though the target already holds an _id of the source',
@@ -370,27 +372,11 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
         .command({ killOp: 1, op: Reflect.get(Object(op), 'opid') });
     }
   };
-  /** The copies into collection measurements that the server is running, as the advice's $currentOp lists them. */
-  const runningCopies = () =>
-    currentOps({
-      'command.$db': live.db().databaseName,
-      $expr: {
-        $let: {
-          vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: '$command.pipeline' } }, 0] } },
-          in: {
-            $and: [
-              { $in: ['$$last.k', [{ $literal: '$out' }, { $literal: '$merge' }]] },
-              {
-                $in: [
-                  'measurements',
-                  ['$$last.v', '$$last.v.coll', '$$last.v.into', '$$last.v.into.coll'],
-                ],
-              },
-            ],
-          },
-        },
-      },
-    });
+  /** What the server lists for the query the advice prints. */
+  const runningCopies = async (): Promise<readonly unknown[]> => {
+    const { pipeline, options } = printedQueryOf(COPY_ENDED);
+    return live.db().client.db('admin').aggregate(pipeline, options).toArray();
+  };
 
   it(
     'says to check that the copy is no longer running before counting, since MongoDB can finish the $out after the connection drops',

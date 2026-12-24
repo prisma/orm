@@ -52,6 +52,30 @@ describe('mongoControlDriver descriptor', () => {
     }
   });
 
+  it.each([
+    'readPreference=secondary',
+    'readPreference=secondary&maxStalenessSeconds=120',
+    'readPreference=secondaryPreferred&readPreferenceTags=dc:ny',
+  ])('reads from the primary, also in a copy, when the URL says %s', async (option) => {
+    const url = new URL(replSet.getUri('control_driver_primary'));
+    const driver = await mongoControlDriver.create(`${url}&${option}`);
+
+    try {
+      const source = driver.db.collection<{ _id: number }>('source');
+      await source.insertOne({ _id: 1 });
+      await source.aggregate([{ $merge: 'target' }]).toArray();
+
+      expect({
+        mode: source.readPreference?.mode,
+        source: await source.find().toArray(),
+        target: await driver.db.collection('target').find().toArray(),
+      }).toEqual({ mode: 'primary', source: [{ _id: 1 }], target: [{ _id: 1 }] });
+    } finally {
+      await driver.db.dropDatabase();
+      await driver.close();
+    }
+  });
+
   it('close() disconnects the client', async () => {
     const url = replSet.getUri('control_driver_close');
     const driver = await mongoControlDriver.create(url);
