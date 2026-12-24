@@ -1,5 +1,7 @@
 # ADR 342 — A name we add never hides or breaks a name a user or an extension chose
 
+**Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)). [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first one after 8.0, `view`.
+
 ## At a glance
 
 ```ts
@@ -18,7 +20,7 @@ Two rules keep a later release from changing what a user or an extension already
 1. **Keep the two kinds of name apart where we can.** `db` holds only names we choose. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql` and `db.enums` hold only names from the contract.
 2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. When we add a member there, an extension's operation that already has the name keeps it, and ours is not reachable on that client.
 
-Two cases fall outside these rules, and the sections below state each plainly: a member of a user's own collection class can stop compiling when we add a member with its name and a different type, and when a target, or one of our own extensions, adds an operation or a `using` method whose name another extension already contributes where the two meet, on a codec both reach, in `fns` or on one model, the application stops at start-up until that extension renames it.
+Three cases fall outside these rules, and the sections below state each plainly: a member of a user's own collection class can stop compiling when we add a member with its name and a different type, and when a target, or one of our own extensions, adds an operation or a `using` method whose name another extension already contributes where the two meet, on a codec both reach, in `fns` or on one model, the application stops at start-up until that extension renames it. The third is a kind of storage entry, where our name wins.
 
 ## Why
 
@@ -27,7 +29,7 @@ From 8.0.0 an application upgrades to any later 8.x release with no code changes
 - **Our name hides theirs, or theirs hides ours.** If a user's schema and our method share `db.orm`, whichever wins, the other is unreachable. The user's name winning means our method disappears for that application; our name winning means a release changes what `db.orm.fragment` meant in code already written.
 - **Our name makes theirs fail.** If the client refuses an extension's name that matches one of ours, then adding a name refuses an extension that worked.
 
-Our name never takes precedence in a space we share. If it did, adding it would change the meaning of code already written, which is what the policy forbids.
+Our name never takes precedence in a space we share, except for a kind of storage entry ([below](#a-kind-of-storage-entry)). If it did, adding it would change the meaning of code already written, which is what the policy forbids.
 
 ## What follows
 
@@ -99,6 +101,14 @@ The extensions this repository releases for SQL stacks, pgvector, PostGIS, citex
 - Unlike a target's 8.0 names, these names are not refused for other extensions. A target's are refused because an extension must not provide an operation its target provides. pgvector and PostGIS are not every application's target, and an extension for another database, such as a spatial extension for MySQL, whose functions also start with `ST_`, has every reason to name an operation `stDistance` or `stContains`. Beside pgvector or PostGIS in one application, a third-party operation with one of their 8.0 names, on its own codec, is kept, as two extensions' operations are. A call whose first argument then chooses neither is refused as ambiguous, and a later release does not change that.
 - The accepted exception above holds for them as it does for a target. If a later release of one of our extensions adds an operation whose name another extension already uses where the two meet (on a codec both reach, such as pgvector's `vector`, among operations without `self`, among operations for list fields, or in `fns` beside another extension's aggregate of that name, or an aggregate named like another extension's query operation), or a `using` method whose name another extension already gives one model, the application stops at start-up until that extension renames its own. The extension that owns a codec stays free to add operations to it, and the clash is reported at start-up, not as a change in what a query does.
 
+### A kind of storage entry
+
+A contract groups its storage entries by kind: tables are under `entries.table`, and what an extension stores is under the name of its own kind ([ADR 221](ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md)). Our kinds and those of extensions share this space, but here the name already written can't win.
+
+Say an extension stores entries of a kind named `view`, and a later release adds a built-in kind of that name. If the extension's kind won wherever the extension is installed, `entries.view` would mean two things in a stored file. The file doesn't say which one. The check of the format version reads it without knowing the extensions, and takes every `entries.view` for a database view, which needs version 2 ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)). So our kind wins, and a contract with the extension's entries is refused, because they don't have the shape of ours.
+
+This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. The rules above, with their exception for operations and `using` methods, hold for every other name an extension adds, such as a block, a model attribute, a type, a helper, an index type or a generator function. A registry that refuses every duplicate can't keep the extension's name, so it has to learn to do that before a release of ours adds such a name to it. The same holds for a new word of the schema language: an extension's block with that keyword has to keep working. A block or a model attribute that stores an entry has two names, which may be the same word: the one written in the schema, for which the rules above hold, and the kind it stores under.
+
 ### Where a space must stay shared
 
 A contract source's type names are one: a schema's own `model Ulid` means that model, and the built-in type is written `sql.Ulid` ([ADR 310](ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)). The same rule holds there: the name the schema declares wins, and ours has a qualified spelling.
@@ -114,6 +124,8 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - Two packages may each have a query operation with one name on different codecs.
 - Extension authors meet new refusals: an operation named like a built-in function or field method, such as `eq` or `and`, or like a query operation a SQL target has in 8.0, such as `ilike` or `fullTextMatches`; and an aggregate overload from one package on a codec another package's overload already reaches, where today an exact claim silently wins.
 - An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
+- An extension whose kind of storage entry has the name of a built-in kind we add later must rename it, and contracts already stored with it are refused.
+- Apart from operations and `using` methods, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins there.
 
 ## Alternatives considered
 

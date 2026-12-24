@@ -16,7 +16,7 @@ Users read the Prisma [versioning and support policy](https://www.prisma.io/docs
 
 From Prisma 8 on, these rules apply to every major version:
 
-- **Fixes go into the newest release.** To get a fix, upgrade to it. For what is Generally Available, an upgrade within a major needs no changes, apart from the four exceptions listed under [What stays compatible](#what-stays-compatible).
+- **Fixes go into the newest release.** To get a fix, upgrade to it. For what is Generally Available, an upgrade within a major needs no changes, apart from the five exceptions listed under [What stays compatible](#what-stays-compatible).
 - **When a new major is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with 18 months.
 - **We aim for one new major a year.** That is an aim, not a promise.
 
@@ -72,7 +72,7 @@ The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a cla
 
 ## What stays compatible
 
-**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages, as long as [the names it adds have a prefix](#for-extension-authors). There are four exceptions, listed below and defined in the policy.
+**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are five exceptions, listed below and defined in the policy.
 
 Some terms first. Your **contract** is the description of your data model. You write it in PSL, Prisma's contract language, or in TypeScript, and Prisma generates `contract.json` and a file of TypeScript types from it. The **reference documentation** is the precise description of each API, command, file format and error code.
 
@@ -90,7 +90,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
+A later release may still change five kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, support for a version of something Prisma runs on whose maker no longer supports it, and a name an extension adds, in the two cases under [Names your extension adds](#names-your-extension-adds). The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
 
 ## What an application writes
 
@@ -207,14 +207,32 @@ Which range to write on each:
 | A GA package, and you use a function below GA, such as `preview_search` | A tilde: that function may change in the next release | `~8.1.0` |
 | A package below GA | A tilde on its first version in that release | `~8.1.0-ea.0` |
 
-With a caret, your extension keeps working when an application moves to a later release, and you publish nothing, as long as the names it adds have a prefix of your own. With a tilde, you publish a new version of your extension for each Prisma release.
+With a caret, your extension keeps working when an application moves to a later release, and you publish nothing, apart from the exceptions above. With a tilde, you publish a new version of your extension for each Prisma release.
 
 For release 8.0, write `^8.0.1` and `~8.0.1-ea.0`, never `8.0.0`. No package is published at `8.0.0`, and `~8.0.0-ea.0` would accept the old release candidates, because `rc` sorts after `ea`.
 
-**Prefix every name you choose for something your extension adds.** For a block, an attribute or a kind of storage entry, write `acme-sequence`; for a data type or a codec, `acme/money`; for a function or a method, `acmeDistance`; for a type or a helper in a schema, use a namespace of your own, as in `acme.Money`. A later release may add any name without a prefix, and if your extension already uses it, an application with your extension can stop with an error until you publish a version that renames it. An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. If a later release adds the same one, your extension has to drop its own.
+### Names your extension adds
+
+When a later release adds a name your extension already uses, yours keeps working. There are two exceptions, where both names can't stand:
+
+- **A kind of storage entry.** This is the name under which `contract.json` groups what an extension stores there, as Prisma's own `table` and `policy` do. A stored file can give such a name only one meaning, so Prisma's wins. A contract with your extension's entries is then refused with an error, when it is emitted and when it is read. Prisma's own commands and clients don't read any extension's kinds yet, so today this touches only an extension that reads contracts with code of its own.
+- **An operation, or a method under `using`,** that a later release of the database's own package or of one of our extensions adds too, where the two meet, such as on the same codec or the same model. `prisma contract emit` or the client then stops with an error when it starts ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) says exactly where they meet).
+
+An application can stay on the release it has until you publish a version of your extension that renames yours. Renaming a kind of storage entry doesn't repair the contracts saved with migrations that were already written, so an application that has some stays on its release.
+
+You avoid both by giving every new name a prefix of your own:
+
+| What you add | Write |
+| --- | --- |
+| A kind of storage entry, a block or an attribute | `acme-sequence` |
+| A data type, a codec, the tag of a written value | `acme/money`, `acme/money@1`, `acme.money` |
+| A function, an operation or a method | `acmeDistance` |
+| A type or a helper | a namespace of your own, as in `acme.Money` |
+
+An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. The promise covers it without one. Leave the names you have already published as they are: they work, and renaming a kind of storage entry changes every contract that uses it.
 
 Version your own package as you see fit. We recommend taking the major and minor of the first Prisma release it works with, and using the same level suffixes. [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#packages-maintained-outside-this-repository) has the full convention, and the [extension-upgrade reference](../../skills/prisma-8/references/upgrade-extension.md) has the steps.
 
 ## Reporting a regression
 
-If an upgrade within Prisma 8 breaks something that is GA, and it is not one of the four exceptions above, that is a bug. [Open an issue](https://github.com/prisma/orm/issues/new/choose) with the two versions and the smallest example that shows it. The fix is published in the newest release.
+If an upgrade within Prisma 8 breaks something that is GA, and it is not one of the five exceptions above, that is a bug. [Open an issue](https://github.com/prisma/orm/issues/new/choose) with the two versions and the smallest example that shows it. The fix is published in the newest release.
