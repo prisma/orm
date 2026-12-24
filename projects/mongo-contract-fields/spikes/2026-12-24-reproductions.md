@@ -36,6 +36,16 @@ A value object's field was renamed on a `tolerated` collection, which moves the 
 
 The same run shows the gap slice B3 closes: nothing says that existing documents still hold the old field name. It has to cover value objects on such collections too.
 
+## An `int` in a `double` or `long` field
+
+On MongoDB 8.0, with the published packages and a contract whose validator was widened by hand to accept `int` for `Float`, `BigInt` and `Int64Number`:
+
+- `db update` from the narrow database plans "Update validator on Doc" and nothing else; a second run plans nothing, and strict verify passes.
+- The ORM reads the `int` as the right JavaScript value in fields, optional fields, lists and a value object.
+- Equality, `lt` and sorting treat `int` 5, `long` 5 and `double` 5.0 alike, in the ORM and the pipeline builder. So does equality on a list and on a whole value object.
+- A unique index refuses `5.0` beside `int` 5. `inc` works, and turns the `int` into the field's own type.
+- A `decimal` is still refused.
+
 ## Not run
 
 A wrong cast from pairing root models by position. Slice A2 starts with a failing test for it.

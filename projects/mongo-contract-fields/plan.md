@@ -52,9 +52,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
 - **Outcome:** a plan from a Prisma 6 contract writes `[]` where a list is missing, as an operation the user sees. Any plan that adds the first validator to an existing collection says so, in the output and in `migration.ts`.
-- **Criteria:** 7.
+- **Criteria:** 7, 16.
 - **Where:** `mongo-field-fills.ts`, `mongo-stored-key-fills.ts`, the renderer of `migration.ts`, `docs/reference/error-reference.md`, the skill and its guide text.
-- **Notes:** today's fills skip a field the origin has, also overwrite `null`, are reported as temporary values the user must replace, and refuse a type that contains itself. This fill does none of that. Its operations use the rewrite kinds `ops.json` already has, tested through the unchanged reader; a new kind would move the slice to group B. Before coding, run the real Prisma 6 client to see whether it ever stores a list as `null`. Writing a warning into `migration.ts` is new; it has to work for a migration with no operations too, because B4 needs it.
+- **Notes:** today's fills skip a field the origin has, also overwrite `null`, are reported as temporary values the user must replace, and refuse a type that contains itself. This fill does none of that. Its operations use the rewrite kinds `ops.json` already has, tested through the unchanged reader; a new kind would move the slice to group B. Before coding, run the real Prisma 6 client to see whether it ever stores a list as `null`. The operation takes the value to write, so that it serves lists and, once the Prisma 6 reader project records them, literal defaults; criterion 16 may land after the rest of this slice. Writing a warning into `migration.ts` is new; it has to work for a migration with no operations too, because B4 needs it.
 
 ### A5. A field whose data type changes is a retyped field
 
@@ -84,8 +84,8 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B3. Contracts that mean the same have one validator
 
-- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, none on a time series. The keys Prisma writes as `kind` are required beside `documents`.
-- **Criteria:** 3 (order of variants and models), 11.
+- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, none on a time series. The keys Prisma writes as `kind` are required beside `documents`.
+- **Criteria:** 3 (order of variants and models), 11, 15.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
 
@@ -131,3 +131,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: slice A5 added. Two data types can share a BSON type and still refuse each other's values; the ORM wrong-data project found it.
 - 2026-12-24: after the plan's review, the derivation (A2) and Prisma's own collections (B2) became slices of their own, the slices were numbered again, and group B got its routine for the time it waits.
 - 2026-12-24: the client API's change to `roots` left group B, because it changes no hash and no format.
+- 2026-12-24: the validator also accepts an `int` for `double` and `long` fields, because the driver writes whole numbers as `int`. A run confirmed that everything downstream copes. The first validator also fills Prisma 6's literal defaults, if Prisma 6 fills them on read.

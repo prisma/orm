@@ -163,18 +163,20 @@ At the move to Prisma 8, a schema that leaves the field out gives a question bef
 
 ### What the derived validator says
 
-The first three rows describe what the validator says today, and this work makes them final. Three documents support that. The user promise says validators exist so that "writes that bypass Prisma 8 are checked too". "10. MongoDB Family" describes them as closed at every level. ADR 252 expects a project "to convert its schema to Prisma 8's language when it stops running" the earlier version, and a Prisma 6 schema gives no validators, so a team that keeps it until Prisma 6 has stopped writing meets none of the cost below through Prisma 6. Loosening a default later changes no hash; tightening one would. A new decision record holds them.
+The defaults are in the hash of every managed collection, so each is final at GA. A new setting that loosens one for a collection can be added later without changing existing hashes, but the default itself cannot change. The rows about closed validators and lists describe today's behaviour; the one about numbers changes it. Three documents support that. The user promise says validators exist so that "writes that bypass Prisma 8 are checked too". "10. MongoDB Family" describes them as closed at every level. ADR 252 expects a project "to convert its schema to Prisma 8's language when it stops running" the earlier version, and a Prisma 6 schema gives no validators, so a team that keeps it until Prisma 6 has stopped writing meets none of the cost below through Prisma 6. A new decision record holds them.
 
 | Default | Decision | Reason | Cost |
 | --- | --- | --- | --- |
-| Closed, `strict`, `error` | Kept | It makes a managed collection's contract true for every writer. A setting that loosens it can be added later without changing existing hashes | Another program that writes an undeclared field is refused |
-| Numeric types | Stay exact | Our types are named after the BSON type they store | An `int` written to a `long` field by a shell or another driver is refused |
+| Closed, `strict`, `error` | Kept | It makes a managed collection's contract true for every writer. | Another program that writes an undeclared field is refused |
+| Numeric types | A field also accepts a BSON number type that its own type holds exactly: `double` and `long` also accept `int`. `int` and `decimal` stay exact. Prisma still writes only its own type | The MongoDB driver stores the JavaScript number 5 as an `int` and 5.5 as a `double`, so another program that sets `price: 5` on a `Float` was refused for a value that is equal | An `int` in a `Float` field stays an `int` until Prisma writes it |
 | A list | Stays required | The type promises an array, and a filter for `[]` does not find a missing key | Documents without the key need `[]` written first |
 | An embedded model | May now be `null` | `nullable` has one meaning | None known |
 | Variants | Written in order of discriminator value | Swapping two variants changes nothing in the database (TML-4003) | |
 | Several root models | One branch per `documents` entry, in that order | Renaming a model no longer reorders them. Writing model names into the validator, as TML-4155 suggests, would make a rename change the database | |
 | Time series | No validator | MongoDB refuses one (TML-4131). The fields are still in `documents` | |
 | Too large for MongoDB | `contract emit` refuses the contract and names the collection and the cause | Today the migration fails on the server (TML-3597) | |
+
+**Accepted numbers.** A data type declares, beside the BSON type it writes, the ones it also accepts, so extensions can use the same rule. Only the validator reads the second list. Type changes, casts and the check on `_id` go by the type Prisma writes, so the wider list is never a type change. A run on MongoDB 8.0 with the wider validator showed that `Float`, `BigInt` and `Int64Number` read an `int` correctly at the top level, in lists and in a value object; that filters and sorts work across the two types in the ORM and the pipeline builder; that a unique index treats them as equal; and that moving a database to the wider validator plans one validator change and nothing else.
 
 Comparing two validators ignores the order of their branches, whether the other one comes from a database or from a contract. So a database or a saved contract with the old order is not reported as different. A validator that an old contract gives a time-series collection is ignored, since no database can hold it.
 
@@ -183,6 +185,8 @@ Comparing two validators ignores the order of their branches, whether the other 
 **Lists that Prisma 6 left out.** Prisma 6 stores no key for a list the application did not set, and reads it as `[]`. The validator requires the key, so today the move to Prisma 8 stops on such documents. The plan will first write `[]` into them. This is an ordinary operation in the plan and in `migration.ts`, labelled with collection and field, such as "Write an empty list into documents of docs that have no tags". Its check counts the documents it will change. It changes only documents that lack the key, runs again safely, and writes what Prisma 6 already returns for them.
 
 It is planned only when the origin contract shows a managed collection that has no validator and is not a time series, and only for a list that contract already holds, at the top level or inside a composite type, in a list of them too. Below the point where a composite type contains itself, nothing is filled and the plan is not refused; the validator accepts any object there. Only the Prisma 6 reader writes such a contract. Without an origin contract, or from a `tolerated` collection, a missing list may mean something else, so it is not filled; the document check then stops and names it.
+
+**Literal defaults of Prisma 6.** By its documentation and source, Prisma 6 also fills a required field's literal default when it reads a document without the field. A team that added `active Boolean @default(false)` last year has old documents without it. If a run confirms this, the same operation writes the literal into documents that lack the field. The Prisma 6 reader project makes the reader accept literal defaults and record them in the contract; this project builds the operation for lists and literals alike, under the same conditions.
 
 Until that migration runs, a read has to return `[]` for a missing list. That belongs to project 1.6, "Reads tell the truth when a document differs from the contract".
 
@@ -257,6 +261,8 @@ To go back, a team restores the project's files and signs each database with the
 12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection.
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, and a variant that embeds a model under a name its base uses are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
 14. `DateTime` to `Date` on a managed collection: the plan does not pass it off as a change without operations, `--convert` is accepted, and no message says the document check will catch values that do not fit. The same field in an embedded document and in a value object. On a `tolerated` collection the plan warns.
+15. On a managed collection, another program can write the driver's `5` to a `Float` and an `int` to a `BigInt` field, and the ORM reads, filters and sorts them. A `decimal` in either, or a `double` in a `BigInt` field, is refused. No plan reads the wider list as a type change.
+16. Documents written by the real Prisma 6 client before a required field with a literal default existed get that literal when the collection gets its first validator, if a run shows that Prisma 6 reads them so.
 
 ## Failure states
 
