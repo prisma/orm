@@ -18,8 +18,8 @@ The first is the version of each package. In release `8.3`, PostgreSQL support i
 The second is the name of a function. A finished package can contain a function that is not finished yet, and its name says so:
 
 ```ts
-db.orm.users.where({ email }).first()   // GA: a plain name in a GA package
-db.orm.users.preview_search('ada')      // Preview: may still change
+db.orm.User.where({ email }).first()   // GA: a plain name in a GA package
+db.orm.User.preview_search('ada')      // Preview: may still change
 ```
 
 (`preview_search` shows the form of the name. No such function exists.)
@@ -138,9 +138,9 @@ The same form is used for every kind of name. Where a name starts with a capital
 When a function moves up a level, the release adds the name for the new level. The old name stays as a second name for the same function, and is removed at the next major version. It is marked `@deprecated`, so that an editor shows it struck through and names its replacement.
 
 ```ts
-db.orm.users.ea_search('ada')        // release 8.3: Early Access
-db.orm.users.preview_search('ada')   // release 8.4: promoted to Preview. ea_search still works.
-db.orm.users.search('ada')           // release 8.6: promoted to GA. Both older names still work.
+db.orm.User.ea_search('ada')        // release 8.3: Early Access
+db.orm.User.preview_search('ada')   // release 8.4: promoted to Preview. ea_search still works.
+db.orm.User.search('ada')           // release 8.6: promoted to GA. Both older names still work.
 ```
 
 Without this, every application and extension that called `ea_search` would break at `8.4`, and again at `8.6`. The function would stop working at the moment it became more reliable.

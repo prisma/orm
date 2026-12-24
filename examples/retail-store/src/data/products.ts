@@ -21,7 +21,7 @@ export async function findProductsPaginated(
   take: number,
 ): Promise<Product[]> {
   const plan = db.mql.from('products').sort({ _id: 1 }).skip(skip).limit(take).build();
-  return (await (await db.runtime()).query(plan)).map(productOf);
+  return (await db.query(plan)).map(productOf);
 }
 
 export function findProductById(db: Db, id: string) {
@@ -40,12 +40,12 @@ export async function searchProducts(db: Db, query: string): Promise<Product[]> 
     MongoFieldFilter.of('articleType', '$regex', regex),
   ]);
   const plan = db.mql.from('products').match(filter).build();
-  return (await (await db.runtime()).query(plan)).map(productOf);
+  return (await db.query(plan)).map(productOf);
 }
 
 export async function getRandomProducts(db: Db, count: number): Promise<Product[]> {
   const plan = db.mql.from('products').sample(count).build();
-  return (await (await db.runtime()).query(plan)).map(productOf);
+  return (await db.query(plan)).map(productOf);
 }
 
 /**
@@ -68,5 +68,5 @@ export async function findSimilarProducts(
       limit,
     })
     .build();
-  return (await (await db.runtime()).query(plan)).map(productOf);
+  return (await db.query(plan)).map(productOf);
 }

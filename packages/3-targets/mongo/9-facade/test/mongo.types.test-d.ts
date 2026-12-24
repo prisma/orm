@@ -1,6 +1,11 @@
 import type { ContractEnumAccessor } from '@internal/contract/enum-accessor';
 import type { ProfileHashBase, StorageHashBase } from '@internal/contract/types';
-import type { AsyncIterableResult, RuntimeLog } from '@internal/framework-components/runtime';
+import type {
+  AsyncIterableResult,
+  RuntimeExecuteOptions,
+  RuntimeLog,
+  RuntimeStatementStats,
+} from '@internal/framework-components/runtime';
 import type { MongoContractWithTypeMaps, MongoTypeMaps } from '@internal/mongo-contract';
 import type {
   CreateInput,
@@ -27,8 +32,8 @@ import type { MongoStaticContext } from '../src/static/mongo-static';
 type UserRow = IncludedRow<Contract, 'User', NoIncludes>;
 
 // Pin the type chain that `init`'s scaffold relies on. The headline trap was
-// `db.orm.X.where(...)` resolving to `never` against an emitted `Contract`
-// (lowercased plural roots). These tests fail loudly if a future emitter or
+// `db.orm.X.where(...)` resolving to `never` against an emitted `Contract`.
+// These tests fail loudly if a future emitter or
 // type-system change reintroduces that regression.
 
 type Db = MongoClient<Contract>;
@@ -64,9 +69,9 @@ test('db.orm.Task.variant() rejects a variant model name', () => {
   db.orm.Task.variant('Bug');
 });
 
-test('db.orm key set matches the emitted roots (lowercased plurals only)', () => {
+test('db.orm has one entry per root model, under its name', () => {
   type OrmKeys = keyof Db['orm'];
-  expectTypeOf<OrmKeys>().toEqualTypeOf<'tasks' | 'users'>();
+  expectTypeOf<OrmKeys>().toEqualTypeOf<'Task' | 'User'>();
 });
 
 test('db.raw is MongoRawClient<Contract>', () => {
@@ -265,8 +270,12 @@ test('MongoStaticContext.context.contract is TContract (not unknown)', () => {
 type QueryRow = { id: string };
 declare const queryPlan: MongoQueryPlan<QueryRow>;
 
-test('MongoClient has no row execute facade', () => {
-  expectTypeOf<MongoClient<Contract>>().not.toHaveProperty('execute');
+test('db.query(plan) and db.execute(plan) are typed as the runtime types them', () => {
+  expectTypeOf(enumDb.query(queryPlan)).toEqualTypeOf<AsyncIterableResult<QueryRow>>();
+  expectTypeOf(enumDb.execute(queryPlan)).toEqualTypeOf<Promise<RuntimeStatementStats>>();
+  expectTypeOf<Parameters<typeof enumDb.query>[1]>().toEqualTypeOf<
+    RuntimeExecuteOptions | undefined
+  >();
 });
 
 test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {

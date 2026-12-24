@@ -49,7 +49,7 @@ describe('mongo() facade — e2e (replica set)', {
     await replSet?.stop();
   }, timeouts.spinUpMongoMemoryServer);
 
-  it('orm and query are available before any connection is made', () => {
+  it('orm and mql are available before any connection is made', () => {
     const db = mongo({
       contract,
       uri: replSet.getUri(),
@@ -58,7 +58,7 @@ describe('mongo() facade — e2e (replica set)', {
     expect(db.orm).toBeDefined();
     expect(db.orm.User).toBeDefined();
     expect(db.orm.Task).toBeDefined();
-    expect(db.query).toBeDefined();
+    expect(db.mql).toBeDefined();
   });
 
   it(
@@ -114,9 +114,9 @@ describe('mongo() facade — e2e (replica set)', {
       const runtime = await db.runtime();
       await db.close();
 
-      await expect(
-        runtime.query(db.mql.from('accounts').build()).toArray(),
-      ).rejects.toMatchObject(runtimeClosed);
+      await expect(runtime.query(db.mql.from('accounts').build()).toArray()).rejects.toMatchObject(
+        runtimeClosed,
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );

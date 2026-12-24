@@ -213,9 +213,9 @@ describe('MongoPrepareMember', () => {
 });
 
 describe('targets', () => {
-  test('a MongoRuntime is a target and the client is not', () => {
+  test('a MongoRuntime is a target, and passing the client compiles, as on PostgreSQL', () => {
     expectTypeOf<MongoRuntime>().toExtend<MongoQueryExecutor>();
-    expectTypeOf(db).not.toExtend<MongoQueryExecutor>();
+    expectTypeOf(db).toExtend<MongoQueryExecutor>();
   });
 
   test('mongoStatic() has no prepare', () => {

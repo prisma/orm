@@ -69,5 +69,5 @@ export async function aggregateEventsByType(db: Db, userId: string): Promise<Eve
     .sort({ count: -1 })
     .build();
 
-  return (await db.runtime()).query(plan);
+  return db.query(plan);
 }

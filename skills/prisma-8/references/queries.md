@@ -29,12 +29,12 @@ Prisma 8 ships **two query lanes per target** on the same `db` value from `src/p
 | Runtime import in `db.ts` | Load |
 | --- | --- |
 | `@prisma/orm-postgres/runtime` | [`queries-postgres.md`](./queries-postgres.md) — `db.orm.<ns>.<Model>` + `db.sql.<ns>.<table>` |
-| `@prisma/orm-mongo/runtime` | [`queries-mongo.md`](./queries-mongo.md) — `db.orm.<root>` + `db.query.from(...)` |
+| `@prisma/orm-mongo/runtime` | [`queries-mongo.md`](./queries-mongo.md) — `db.orm.<Model>` + `db.mql.from(...)` |
 | `@prisma/orm-extension-supabase/runtime` | [`queries-postgres.md`](./queries-postgres.md) — a Supabase `RoleBoundDb` is a Postgres surface (`db.orm.<ns>.<Model>` + `db.sql.<ns>.<table>`); bind a role first via `references/supabase.md` |
 
 Both targets share the contract and connection on one `db` value. Reach for the ORM first; drop to the lower-level lane when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
 
-**Do not mix target examples.** Postgres uses PascalCase model roots (`db.orm.public.User`) and `db.sql.public.user`; Mongo uses lowercased plural roots (`db.orm.users`) and `db.query.from('users')`. There is no `db.sql` on Mongo and no `db.query` SQL-builder equivalent on Postgres.
+**Do not mix target examples.** Both ORMs go by model name: `db.orm.public.User` on Postgres, `db.orm.User` on Mongo, which has no namespaces. The builders go by storage name: `db.sql.public.user` on Postgres, `db.mql.from('users')` on Mongo. There is no `db.sql` on Mongo and no `db.mql` on Postgres. On both, `db.query(plan)` runs a plan.
 
 ## Namespace-aware accessors
 
@@ -111,14 +111,14 @@ When the user is running a one-off `tsx my-script.ts` (not a long-lived server),
 // src/scripts/seed.ts
 import { db } from '../prisma/db';
 
-// Postgres — PascalCase model root from contract
+// Postgres — by namespace and model name
 for (const u of users) {
   await db.orm.public.User.create(u);
 }
 
-// Mongo — lowercased plural root from contract (e.g. users, not User)
+// Mongo — by model name, without a namespace
 // for (const u of users) {
-//   await db.orm.users.create(u);
+//   await db.orm.User.create(u);
 // }
 
 console.log('Seeded.');
@@ -233,7 +233,7 @@ Target-specific pitfalls live in the per-target guides.
 - **`EXPLAIN` / query-plan inspection.** Prisma 8 does not expose an `.explain()` method. Workaround: connect a `pg.Pool` you control via the runtime's `pg:` binding (see `references/runtime.md`) and issue `EXPLAIN ANALYZE` through it. If you want a first-class plan-inspection surface, file a feature request via `references/feedback.md`.
 - **Multi-statement batching (Prisma-7-style `db.$transaction([call1, call2])`).** Prisma 8 runs each call sequentially. Workaround: wrap atomically-related work in `db.transaction(async (tx) => { ... })` on Postgres. If you want batch-as-array semantics, file a feature request via `references/feedback.md`.
 - **Mongo package transactions.** `@prisma/orm-mongo/runtime` does not expose `db.transaction(...)`. Multi-document atomicity is not yet wrapped in the Prisma 8 Mongo package. Workaround: use the MongoDB driver's session API directly if you control the client binding (`mongoClient:` option). File a feature request via `references/feedback.md` if you need a first-class surface in the database package.
-- **Mongo ORM aggregates.** No `.aggregate(...)` / `.groupBy(...)` on `db.orm.<root>`. Workaround: express aggregations through `db.query.from(...).group(...).build()` and `runtime.query(plan)`.
+- **Mongo ORM aggregates.** No `.aggregate(...)` / `.groupBy(...)` on `db.orm.<Model>`. Workaround: express aggregations through `db.mql.from(...).group(...).build()` and `db.query(plan)`.
 - **Mongo filter helpers on the database package.** Rich filters (`.in`, ranges, boolean composition) are filter expressions built with `MongoFieldFilter` and its siblings from `@prisma/orm-mongo/query-ast/execution`, not from `@prisma/orm-mongo/runtime`, and the ORM's `.where(...)` takes no callback. Use object equality `.where({ field: value })` where it is enough.
 - **Automatic N+1 detection.** Prisma 8 does not warn when an `.include(...)` is missing. Workaround: be deliberate about `.include(...)` in code review.
 
@@ -251,5 +251,5 @@ This skill is split for selective loading. Target-specific reference paths live 
 - [ ] Chose the right lane (ORM by default; lower-level builder for shapes the ORM doesn't express).
 - [ ] Used `.first()` / `.first({ pk })` (Postgres) or `.where({ ... }).first()` (Mongo) for single-row reads — not `.all()`.
 - [ ] Consumed `.all()` with plain `await` (not a `collect()` / `toArray()` helper). Used `for await` only when per-row handling is actually wanted — and did not promise it bounds memory on the long-lived client — and never iterated the same result twice.
-- [ ] Did NOT use `db.sql` on a Mongo project or `db.query` where the Postgres SQL builder is meant.
+- [ ] Did NOT use `db.sql` on a Mongo project or `db.mql` on a Postgres one.
 - [ ] Completed the target-specific checklist in the loaded guide.

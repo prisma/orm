@@ -8,26 +8,30 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 
 **Mongo** (`mongo({ contract, ... })` from `@prisma/orm-mongo/runtime`):
 
-- **`db.orm.<root>`** — ORM, lowercased plural contract root (`db.orm.User`, `db.orm.Post`). Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
-- **`db.query`** — typed aggregation-pipeline builder. Start with `db.mql.from('<root>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. Run via `(await db.runtime()).query(plan)` for anything that returns documents; `execute(plan)` is only for a write you want an affected count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on a find or aggregate.
+- **`db.orm.<Model>`** — ORM, by model name (`db.orm.User`, `db.orm.Post`), as on Postgres but without a namespace. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
+- **`db.mql`** — typed aggregation-pipeline builder, by collection name. Start with `db.mql.from('<collection>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. It only builds a plan.
+- **`db.query(plan)`** — runs a plan and returns its documents. **`db.execute(plan)`** is only for an update or delete you want a count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on any other command. Both connect the client if needed.
+- **`db.raw.collection('<collection>')`** — commands sent as written, by collection name.
 
-Reach for the ORM first; drop to `db.query` when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
+A model `User` with `@@map("users")` is `db.orm.User` in the ORM and `'users'` in `db.mql` and `db.raw`. A contract written in TypeScript can name its own `roots`; `db.orm` then has those names. An older `contract.json` keeps its collection names in `db.orm` until the next `contract emit`; the keys of `roots` in `contract.json` are what `db.orm` has.
+
+Reach for the ORM first; drop to `db.mql` when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
 
 **Lane decision table:**
 
 | Need | Choose | Why |
 |---|---|---|
-| Standard CRUD with reference relations | **ORM (`db.orm.<root>`)** | Collection-shaped; object `.where({ ... })`; `.create` / `.updateFirst` / `.deleteFirst` / `.upsert`. |
+| Standard CRUD with reference relations | **ORM (`db.orm.<Model>`)** | Collection-shaped; object `.where({ ... })`; `.create` / `.updateFirst` / `.deleteFirst` / `.upsert`. |
 | Eager-load a reference relation | **ORM `.include('<relation>')`** | Lowers to `$lookup`; composes with `.where` / `.select` / `.orderBy` / `.limit`. |
-| Polymorphic root (discriminated variants) | **ORM `.variant('<discriminator value>')`** | Narrows to the variant declaring that value and injects the discriminator filter. |
+| Polymorphic model (discriminated variants) | **ORM `.variant('<discriminator value>')`** | Narrows to the variant declaring that value and injects the discriminator filter. |
 | Field-level Mongo updates (`$push`, `$inc`, dot-path `$set`) | **ORM `.updateFirst((f) => [f.field.inc(1)])`** | Field-accessor callback; plain-object `.updateFirst({ ... })` for whole-field replacement. |
 | Aggregation pipeline (group, facet, `$lookup` with reshaping) | **Query builder (`db.mql.from(...)`)** | Full pipeline surface; typed row shape through `.build()`. |
-| Typed cross-collection join in a pipeline | **Query builder `.lookup((from) => from('users').on(...).as('author'))`** | `$lookup` with compile-time foreign-root checking. |
-| Bulk writes with pipeline semantics | **Query builder write terminals** (`.insertOne`, `.updateMany`, `.findOneAndUpdate`, `.upsertOne`, …) | Filtered writes after `.match(...)`; plans execute through the runtime. |
+| Typed cross-collection join in a pipeline | **Query builder `.lookup((from) => from('users').on(...).as('author'))`** | `$lookup` with compile-time checking of the foreign collection and its fields. |
+| Bulk writes with pipeline semantics | **Query builder write terminals** (`.insertOne`, `.updateMany`, `.findOneAndUpdate`, `.upsertOne`, …) | Filtered writes after `.match(...)`; run the plan with `db.query` or `db.execute`. |
 
 ## Workflow — ORM reads
 
-The concept matches Postgres — `db.orm.<root>` returns a collection you compose method-by-method — but roots are **lowercased plurals** from the emitted contract (`users`, `posts`, not `User` / `Post`), and filters are usually **object equality**:
+The concept matches Postgres: `db.orm.<Model>` returns a collection you compose method-by-method. Filters are usually **object equality**:
 
 ```typescript
 // src/queries/users.ts — adjust the relative import to match file depth.
@@ -47,7 +51,7 @@ const recent = await db.orm.Post
   .all();
 ```
 
-**Field names, not stored names.** The ORM names a field by its name in the contract, never by the key its documents store it under. A field declared `id ObjectId @id @map("_id")` is `id` in every ORM call and row, and documents store it as `_id`; passing `_id` to the ORM fails with `ORM.FIELD_UNKNOWN`, whose message names the field to use. The pipeline builder (`db.query`) works on documents, so it names stored names: `_id` there. A raw filter expression passed to the ORM's `.where(...)`, such as `MongoFieldFilter.eq('displayName', 'Ada')` or a `MongoExprFilter`, names fields too and is translated; one built for `db.query` names stored names, so do not pass it to the ORM.
+**Field names, not stored names.** The ORM names a field by its name in the contract, never by the key its documents store it under. A field declared `id ObjectId @id @map("_id")` is `id` in every ORM call and row, and documents store it as `_id`; passing `_id` to the ORM fails with `ORM.FIELD_UNKNOWN`, whose message names the field to use. The pipeline builder (`db.mql`) works on documents, so it names stored names: `_id` there. A raw filter expression passed to the ORM's `.where(...)`, such as `MongoFieldFilter.eq('displayName', 'Ada')` or a `MongoExprFilter`, names fields too and is translated; one built for `db.mql` names stored names, so do not pass it to the ORM.
 
 **`.where(...)`** accepts a plain object whose keys are model field names and values are compared with equality (codec-aware — `ObjectId` fields accept string ids from the contract). Chain multiple `.where({ ... })` calls to AND-compose filters.
 
@@ -116,7 +120,7 @@ const conditions = [
 const articles = await db.orm.Article.with((q) => conditions.length > 0 && q.where(MongoOrExpr.of(conditions))).all();
 ```
 
-**Polymorphic roots.** When the contract declares variants on a model, narrow before querying. `.variant()` takes the discriminator value a variant declares (`"article"` from `@@base(Post, "article")`), not the variant's model name. Call it once, on the base collection; a second `.variant()` on a variant collection is refused:
+**Polymorphic models.** When the contract declares variants on a model, narrow before querying. `.variant()` takes the discriminator value a variant declares (`"article"` from `@@base(Post, "article")`), not the variant's model name. Call it once, on the base collection; a second `.variant()` on a variant collection is refused:
 
 ```typescript
 const articles = await db.orm.Post.variant('article').all();
@@ -193,7 +197,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **A filter that came out empty is refused when the write runs.** After `.where({})`, or a filter object built from data with no fields, the six writes and `upsert` throw `ORM.WHERE_MISSING` before anything is sent. `.where({ tenantId }).where({})` still runs. A `.variant(...)` is not a filter: `.variant('bug').deleteAll()` and `.variant('bug').upsert(...)` are refused, and `.variant('bug').where(all()).deleteAll()` deletes every bug.
 
-**Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
+**Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the count. An update counts the documents that matched, whether or not they changed, so 0 means that no document matched; `db.execute(plan)` counts the same way.
 
 **What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command:
 
@@ -206,12 +210,11 @@ Filter on `id` or on fields with a unique index. Without one, two simultaneous u
 
 ## Workflow — Aggregates
 
-The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
+The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.mql`** — the pipeline builder — with `.group(...)` and accumulator helpers:
 
 ```typescript
 import { acc } from '@prisma/orm-mongo/query-builder';
 
-const runtime = await db.runtime();
 const plan = db.mql
   .from('posts')
   .match((f) => f.authorId.eq(authorId))
@@ -223,21 +226,19 @@ const plan = db.mql
   .sort({ postCount: -1 })
   .build();
 
-const byKind = await runtime.query(plan);
+const byKind = await db.query(plan);
 ```
 
 Import `acc` and expression helpers (`fn`) from `@prisma/orm-mongo/query-builder` when building computed pipeline stages (as `examples/mongo-demo/src/server.ts` does).
 
-## Workflow — Query builder (`db.query`)
+## Workflow — Query builder (`db.mql`)
 
-The concept: `db.mql.from('<root>')` starts a typed aggregation-pipeline chain over documents, so it names each field by its stored name (`_id` for a field declared `id … @map("_id")`). Terminal methods produce a `MongoQueryPlan`; run it through the runtime with `query(plan)` (an `AsyncIterableResult` of documents — `await` it for an array):
+The concept: `db.mql.from('<collection>')` starts a typed aggregation-pipeline chain over documents, so it takes the collection's name in the database and names each field by its stored name (`_id` for a field declared `id … @map("_id")`). Terminal methods produce a `MongoQueryPlan`; run it with `db.query(plan)` (an `AsyncIterableResult` of documents — `await` it for an array):
 
 ```typescript
 // src/queries/analytics.ts
 import { acc, fn } from '@prisma/orm-mongo/query-builder';
 import { db } from '../prisma/db';
-
-const runtime = await db.runtime();
 
 // Read pipeline — match, project, sort, limit.
 const plan = db.mql
@@ -247,7 +248,7 @@ const plan = db.mql
   .limit(10)
   .project('title', 'authorId', 'createdAt')
   .build();
-const recent = await runtime.query(plan);
+const recent = await db.query(plan);
 
 // Cross-collection join ($lookup).
 const withAuthor = db.mql
@@ -261,26 +262,28 @@ const withAuthor = db.mql
       .as('author'),
   )
   .build();
-const rows = await runtime.query(withAuthor);
+const rows = await db.query(withAuthor);
 ```
+
+**Two models in one collection.** `from(...)` refuses a collection that stores several root models, in `db.mql.from(...)` and inside `lookup(...)`, because nothing in its documents tells the models apart. The compiler error names them: `CollectionStoresSeveralModels<"Cat" | "Dog">`. Query each model through `db.orm`, build the command with `db.raw`, or add the `$lookup` as a stage with `.pipe(stage)`. Variants of one base model are not several root models: `from(...)` takes their collection and gives the base model's fields.
 
 **Filters — `.match(...)`.** Callback form: `.match((f) => f.status.eq('active'))`. Filters AND-compose across chained `.match(...)` calls. Field accessors support property access (`f.email`), callable dot paths (`f('address.city').eq('NYC')`), and `f.rawPath('path')` for migration/backfill paths outside the current contract.
 
-**Write terminals on the builder.** After `.from('users')` or `.from('users').match(...)`, use insert/update/delete terminals. Write plans run through `query(plan)` too (one result row carrying the driver's response — the inserted ids, or the document `findOneAndUpdate` returns); reach for `execute(plan)` only on an `update*` / `delete*` plan when all you want is the affected count (any other command kind throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED`):
+**Write terminals on the builder.** After `.from('users')` or `.from('users').match(...)`, use insert/update/delete terminals. Write plans run through `db.query(plan)` too (one result row carrying the driver's response — the inserted ids, or the document `findOneAndUpdate` returns); reach for `db.execute(plan)` only on an `update*` / `delete*` plan when all you want is the count (any other command kind throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED`):
 
 ```typescript
-const inserted = await runtime.query(
+const inserted = await db.query(
   db.mql.from('users').insertOne({ name: 'Alice', email: 'a@e.com', bio: null }),
 );
 
-const { affectedRows } = await runtime.execute(
+const { affectedRows } = await db.execute(
   db.mql
     .from('users')
     .match((f) => f.name.eq('Alice'))
     .updateMany((f) => [f.bio.set('filled')]),
 );
 
-const [updated] = await runtime.query(
+const [updated] = await db.query(
   db.mql
     .from('users')
     .match((f) => f.email.eq('a@e.com'))
@@ -288,13 +291,15 @@ const [updated] = await runtime.query(
 );
 ```
 
+`affectedRows` counts the documents an update matched, plus one if `upsert: true` inserted a document, or the documents a delete removed. To know how many documents changed, run the update with `db.query(plan)` and read `modifiedCount` from its one row.
+
 Update callbacks return arrays of field operations (`.set`, `.inc`, `.push`, `.pull`, …). Pipeline-style updates use `f.stage.set(...)` inside an aggregation chain, then `.updateMany()` with no callback.
 
-**Plans vs ORM.** The ORM's `.create` / `.updateFirst` / `.all` issue queries directly. Don't pass ORM collections to `runtime.query` / `runtime.execute` — those entry points are for `db.query` plans (and migration/runtime internals).
+**Plans vs ORM.** The ORM's `.create` / `.updateFirst` / `.all` issue queries directly. Don't pass ORM collections to `db.query` / `db.execute`: those run the plans that `db.mql` and `db.raw` build.
 
 ## Workflow — Prepared statements (`db.prepare`)
 
-The concept: `db.prepare(declaration, (p) => plan)` builds a query-builder plan or an ORM read once and runs it many times with different values. The declaration names each parameter's codec (`{ email: 'mongo/string@1' }`, or `{ codecId: 'mongo/string@1', nullable: true }` to allow `null`); unknown codec ids fail to compile. The callback receives one placeholder per name and puts it where a value goes: filter operators (`eq`, `in`, …), update operators (`set`, `push`, …), insert documents, `fn.literal(p.x)`, and `limit` / `skip` (with a codec whose input is a number, such as `mongo/int32@1`). Each run encodes the value with the declared codec. Preparing opens no connection; run the handle against `await db.runtime()`:
+The concept: `db.prepare(declaration, (p) => plan)` builds a query-builder plan or an ORM read once and runs it many times with different values. The declaration names each parameter's codec (`{ email: 'mongo/string@1' }`, or `{ codecId: 'mongo/string@1', nullable: true }` to allow `null`); unknown codec ids fail to compile. The callback receives one placeholder per name and puts it where a value goes: filter operators (`eq`, `in`, …), update operators (`set`, `push`, …), insert documents, `fn.literal(p.x)`, and `limit` / `skip` (with a codec whose input is a number, such as `mongo/int32@1`). Each run encodes the value with the declared codec. Preparing opens no connection. Run the handle against `await db.runtime()`; do not pass `db` itself, which compiles and then fails when it runs:
 
 ```typescript
 const byAuthor = await db.prepare(
@@ -327,31 +332,31 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 
 ## Common Pitfalls (Mongo)
 
-1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.query` only for shapes the ORM can't express.
+1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.mql` only for shapes the ORM can't express.
 2. **Using `.all()` when you wanted one row.** Use `.where({ ... }).first()` — not `.all()`.
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
-4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.User`, not `db.orm.User`).
+4. **Mixing up model names and collection names.** `db.orm` takes the model's name (`db.orm.User`); `db.mql.from(...)`, `from(...)` inside `lookup`, and `db.raw.collection(...)` take the collection's name in the database (`'users'`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
 7. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
-8. **Trying to `db.execute(plan)` directly, or reading documents with `execute`.** Run query-builder plans via `(await db.runtime()).query(plan)`. `execute(plan)` resolves statistics only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for a find or aggregate.
+8. **Reading documents with `db.execute(plan)`, or building with `db.query`.** `db.mql` builds a plan and `db.query(plan)` runs it. `db.execute(plan)` resolves a count only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for anything but an update or delete.
 9. **Expecting ORM `.aggregate(...)` / `.groupBy(...)`.** Use `db.mql.from(...).group(...).build()` instead.
 
 ## Reference Files
 
-- Example queries under [`examples/mongo-demo/src/server.ts`](https://github.com/prisma/orm/blob/main/examples/mongo-demo/src/server.ts) — ORM reads, `.include`, `.variant`, and pipeline DSL via `db.query`.
+- Example queries under [`examples/mongo-demo/src/server.ts`](https://github.com/prisma/orm/blob/main/examples/mongo-demo/src/server.ts) — ORM reads, `.include`, `.variant`, and pipeline DSL via `db.mql`.
 - Integration tests under `examples/mongo-demo/test/` (`blog.test.ts`, `crud-lifecycle.test.ts`, `query-builder-writes.test.ts`).
 - Query builder README under `packages/2-mongo-family/5-query-builders/query-builder/README.md`.
 - ORM collection surface under `packages/2-mongo-family/5-query-builders/orm/src/collection.ts`.
 
 ## Checklist
 
-- [ ] Used lowercased plural ORM roots (`db.orm.User`, not `db.orm.User`).
-- [ ] Chose the right lane (ORM by default; `db.query` for shapes the ORM doesn't express).
+- [ ] Used model names in `db.orm` (`db.orm.User`) and collection names in `db.mql` and `db.raw` (`'users'`).
+- [ ] Chose the right lane (ORM by default; `db.mql` for shapes the ORM doesn't express).
 - [ ] Used `.where({ ... }).first()` for single-row reads — not `.all()`.
 - [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.
 - [ ] Used `.where(all())` only where the code is meant to change every document.
-- [ ] Ran query-builder plans via `(await db.runtime()).query(plan)`; used `execute(plan)` only for an affected count on a write.
+- [ ] Ran query-builder plans with `db.query(plan)`; used `db.execute(plan)` only for the count of an update or delete.
 - [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`.
 - [ ] For aggregations, used `db.mql.from(...).group(...)` rather than a non-existent ORM `.aggregate(...)`.
 - [ ] Did NOT confabulate `db.transaction`, `db.sql`, or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.

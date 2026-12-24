@@ -1,16 +1,13 @@
 import { acc } from '@prisma/orm-mongo/query-builder';
 import type { Db } from './db';
 
-type Runtime = Awaited<ReturnType<Db['runtime']>>;
-
 /**
  * Authors ranked by post count, plus the most recent post date and an embedded
  * `author` document resolved via `$lookup`.
  *
- * Demonstrates the Mongo pipeline DSL terminating in `.build()`, executed via
- * the runtime returned from the canonical `mongo()` facade.
+ * Demonstrates the Mongo pipeline DSL terminating in `.build()`, run with `db.query(plan)`.
  */
-export async function getAuthorLeaderboard(db: Db, runtime: Runtime) {
+export async function getAuthorLeaderboard(db: Db) {
   const leaderboard = db.mql
     .from('posts')
     .group((f) => ({
@@ -29,5 +26,5 @@ export async function getAuthorLeaderboard(db: Db, runtime: Runtime) {
     )
     .build();
 
-  return runtime.query(leaderboard);
+  return db.query(leaderboard);
 }

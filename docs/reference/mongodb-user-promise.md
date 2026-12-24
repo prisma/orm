@@ -97,12 +97,12 @@ A Prisma 6 MongoDB schema can be the contract source as it is (`prisma6Schema`),
 
 **The problem without Prisma 8**: The `mongodb` driver's TypeScript support is shallow: dot-notation for nested fields is untyped, aggregation pipelines are `Document[]`, and update operators are not checked against your schema. Mongoose relaxes `FilterQuery` to `any` for generic functions to compile.
 
-**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The pipeline builder (`db.mql.from('<collection>')`) covers aggregation.
+**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<Model>`) covers CRUD and references. The pipeline builder (`db.mql.from('<collection>')`) covers aggregation.
 
 #### Reading data
 
 ```typescript
-// ORM roots are the keys of the contract's `roots` map. An authored contract names each after its collection (`@@map`).
+// The ORM goes by model name, as on PostgreSQL.
 const users = await db.orm.User.limit(10).all();
 
 // Equality filters are a plain object; values are encoded through the field's codec.
@@ -139,10 +139,10 @@ const plan = db.mql
   .group((f) => ({ _id: f.kind, postCount: acc.count() }))
   .sort({ postCount: -1 })
   .build();
-const byKind = await (await db.runtime()).query(plan);
+const byKind = await db.query(plan);
 ```
 
-The pipeline builder is typed against the contract: stage by stage, it knows the shape of the documents flowing through it. It also has `lookup`, `geoNear`, `search` and `vectorSearch` stages.
+`db.mql` goes by collection name, as MongoDB's own `$lookup` does, and `db.query(plan)` runs what it builds. The pipeline builder is typed against the contract: stage by stage, it knows the shape of the documents flowing through it. It also has `lookup`, `geoNear`, `search` and `vectorSearch` stages.
 
 #### Writing data
 
@@ -204,13 +204,13 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 | Concern | Raw `mongodb` driver | Mongoose | Prisma ORM 7 (Mongo) | **Prisma 8** |
 |---|---|---|---|---|
 | Schema definition | ❌ None | 🟡 JS schemas, partial TS | 🟡 PSL (composite types) | ✅ Contract (PSL or TS, value objects for embedded documents) |
-| Type safety (queries) | 🟡 Top-level only | ❌ FilterQuery → any | 🟡 Generated | 🟡 Typed roots, fields and equality filters; operator filters name fields as strings; typed pipeline builder |
+| Type safety (queries) | 🟡 Top-level only | ❌ FilterQuery → any | 🟡 Generated | 🟡 Typed models, fields and equality filters; operator filters name fields as strings; typed pipeline builder |
 | Type safety (mutations) | ❌ None | 🟡 Partial | 🟡 Generated types | ✅ Typed inputs and field operations (`inc`, `push`, `pull`, `addToSet`) |
 | Referential integrity | ❌ None | 🟡 Manual (middleware) | 🟡 Emulated referential actions | ❌ None |
 | Embedded documents | ✅ Native | ✅ Native | 🟡 Composite types | ✅ Value objects |
 | Polymorphism / unions | 🟡 Native (untyped) | 🟡 Discriminator plugin | ❌ Json fallback | ✅ Discriminator and variants |
 | Schema validation | 🟡 Manual $jsonSchema | 🟡 Plugin-based | ❌ None | ✅ `$jsonSchema` validators kept in step with the contract by migrations |
-| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.query`) |
+| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.mql`) |
 | Vector / Atlas Search | 🟡 Raw pipeline stages | 🟡 Raw pipeline stages | 🟡 Raw queries | 🟡 `vectorSearch` and `search` stages on the pipeline builder |
 | Change streams | ✅ Native | ✅ Native | ❌ Not supported | ❌ Not supported |
 | Schema evolution | ❌ Manual scripts | 🟡 Manual (middleware) | ❌ No Mongo migrations | ✅ Planned migrations with data transforms |

@@ -48,6 +48,6 @@ In Prisma 7, `undefined` in a filter meant "leave this field out". `findFirst({ 
 - An `undefined` that the types cannot see (an optional property, a variable typed as the filter type, a field of an embedded document in a MongoDB filter, plain JavaScript) fails only when the call runs. The upgrade instructions say how to find such calls.
 - Some compile errors do not print the hint: `ilike` and the other operations a target or extension contributes, and, on TypeScript 5.9, a `where`, `first` or `firstOrThrow` callback when the contract is a `defineContract` value, where TypeScript cuts the long expected type off before the hint (TML-4242). Those calls are still refused at compile time and at run time.
 - A package that contributes a collection method must not drop a condition because an argument is `undefined` ([ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).
-- The MongoDB query builder (`db.query`) still sends a comparison with `undefined` to the driver, which sends it as `null`. That is to be refused before MongoDB is generally available (TML-4241).
+- The MongoDB query builder (`db.mql`) still sends a comparison with `undefined` to the driver, which sends it as `null`. That is to be refused before MongoDB is generally available (TML-4241).
 
 No revisit-if condition is recorded.

@@ -24,8 +24,7 @@ async function main() {
     await seed(db.orm);
     console.log('Seed complete.');
 
-    const runtime = await db.runtime();
-    const rows = await getAuthorLeaderboard(db, runtime);
+    const rows = await getAuthorLeaderboard(db);
 
     console.log('\nAuthor leaderboard:');
     for (const row of rows) {

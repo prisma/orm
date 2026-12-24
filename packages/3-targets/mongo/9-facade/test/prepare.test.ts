@@ -159,6 +159,23 @@ describe('db.prepare with an ORM read', () => {
     await db.close();
   });
 
+  it('refuses the client itself as the target, naming db.runtime()', async () => {
+    const db = mongo({ contract, url });
+    const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
+      db.mql
+        .from('accounts')
+        .match((f) => f.email.eq(p.email))
+        .deleteMany(),
+    );
+    const params = { email: 'a@example.com' };
+
+    expect(() => byEmail.query(db, params)).toThrow('such as `await db.runtime()`');
+    await expect(async () => byEmail.execute(db, params)).rejects.toThrow(
+      'such as `await db.runtime()`',
+    );
+    await db.close();
+  });
+
   it('rejects on a closed client before calling the callback', async () => {
     const db = mongo({ contract, url });
     await db.close();
