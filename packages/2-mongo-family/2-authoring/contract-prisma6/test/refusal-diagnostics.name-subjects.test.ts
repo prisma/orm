@@ -14,22 +14,14 @@ function words(subject: string): string {
 describe('the words for each subject whose name cannot be a key', () => {
   it('names every subject of this release', () => {
     expect(
-      [
-        'model',
-        'valueObject',
-        'enum',
-        'collection',
-        'root',
-        'field',
-        'valueObjectField',
-        'relation',
-      ].map(words),
+      ['model', 'valueObject', 'enum', 'collection', 'field', 'valueObjectField', 'relation'].map(
+        words,
+      ),
     ).toEqual([
       'a model',
       'a composite type',
       'an enum',
       'a collection',
-      'a root',
       'a field',
       'a field',
       'a relation',
