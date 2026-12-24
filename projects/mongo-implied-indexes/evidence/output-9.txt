@@ -1,0 +1,187 @@
+## partial-filters.js
+SERVER 9.0.9
+string | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+string | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+string | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+int | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+int | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+int | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+long | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+long | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+long | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+double | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+double | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+double | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+decimal | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+decimal | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+decimal | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+objectId | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+objectId | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+objectId | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+date | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+date | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+date | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+uuid | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,210 | strategy  | indexesUsed [] | matched 20 of 20
+uuid | gte | nulls ok | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1024,1024 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+uuid | exists | SECOND NULL FAILS | dup refused
+   eq px EXPRESS_IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+   lookup plain docsExamined 1021,1021 | strategy HashJoin | indexesUsed [] | matched 20 of 20
+   lookup pipe docsExamined 20,20 | strategy  | indexesUsed ["px"] | matched 20 of 20
+bool | type | nulls ok | dup refused
+   eq NONE COLLSCAN | in NONE COLLSCAN | inNull NONE COLLSCAN | gt NONE COLLSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or NONE COLLSCAN | eq+other NONE COLLSCAN
+   update-upsert NONE COLLSCAN | findAndModify-upsert NONE COLLSCAN | delete NONE COLLSCAN
+bool | gte | nulls ok | dup refused
+   eq px IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt NONE COLLSCAN | null NONE COLLSCAN | ne null NONE COLLSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+bool | exists | nulls ok | dup refused
+   eq px IXSCAN | in px IXSCAN | inNull NONE COLLSCAN | gt px IXSCAN | lt px IXSCAN | null NONE COLLSCAN | ne null px IXSCAN | sort NONE SORT,COLLSCAN | or px IXSCAN | eq+other px IXSCAN
+   update-upsert px IXSCAN | findAndModify-upsert px IXSCAN | delete px IXSCAN
+## nulls-and-compound.js
+SERVER 9.0.9
+lookup none plain docs 1320022 strategy NestedLoopJoin ix [] 249ms
+lookup full plain docs 42 strategy IndexedLoopJoin ix ["v_1"] 2ms
+lookup full pipe docs 22 strategy  ix ["v_1"] 1ms
+lookup part plain docs 120042 strategy DynamicIndexedLoopJoin ix ["v_1"] 20ms
+lookup part pipe docs 120020 strategy  ix ["v_1"] 30ms
+lookup sparse plain docs 120042 strategy DynamicIndexedLoopJoin ix ["v_1"] 28ms
+lookup sparse pipe docs 120020 strategy  ix ["v_1"] 28ms
+compound: nulls ok ok ok dup 11000 | a+b ab | a only COLLSCAN
+numbers: NaN twice ok ok -Inf twice ok 11000 decimal -9E6144 twice ok 11000 eq NaN COLLSCAN
+numbers gte NaN: NaN twice ok 11000 5 twice ok ok null twice ok ok eq 5 COLLSCAN
+list: [] twice ok ok [a] twice ok 11000
+variant scope: eq v without kind COLLSCAN
+## include.js
+SERVER 9.0.9
+no index         docs 5020 ix [] rows 200
+plain            docs 220 ix ["a_1"] rows 200
+descending       docs 220 ix ["a_-1"] rows 200
+prefix a,b       docs 220 ix ["a_1_b_1"] rows 200
+second key b,a   docs 5020 ix [] rows 200
+variant scoped   docs 100000 ix [] rows 200
+hashed           docs 220 ix ["a_hashed"] rows 200
+other collation  docs 5020 ix [] rows 200
+list of ids      docs 420 ix ["tags_1"] rows 400
+text, plain      docs 220 ix ["a_1"] rows 200
+text, collation  docs 5020 ix [] rows 200
+null joins null: rows 2,2
+## include-with-conditions.js
+SERVER 9.0.9
+none                       | not null: docs 10180 ix [] rows 18 | parent key may be null: docs 15174 ix [] rows 17 | variant: docs 100000 ix [] rows 8 | variant, not null: docs 100000 ix [] rows 8
+full                       | not null: docs 20 ix ["a_1"] rows 18 | parent key may be null: docs 20 ix ["a_1"] rows 17 | variant: docs 20 ix ["a_1"] rows 8 | variant, not null: docs 20 ix ["a_1"] rows 8
+optional unique            | not null: docs 20 ix ["a_1"] rows 18 | parent key may be null: docs 5017 ix ["a_1"] rows 17 | variant: docs 20 ix ["a_1"] rows 8 | variant, not null: docs 20 ix ["a_1"] rows 8
+variant scoped             | not null: docs 10180 ix [] rows 18 | parent key may be null: docs 15174 ix [] rows 17 | variant: docs 20 ix ["a_1"] rows 8 | variant, not null: docs 20 ix ["a_1"] rows 8
+variant scoped, optional   | not null: docs 10180 ix [] rows 18 | parent key may be null: docs 15174 ix [] rows 17 | variant: docs 20 ix ["a_1"] rows 8 | variant, not null: docs 20 ix ["a_1"] rows 8
+## replace-unique.js
+SERVER 9.0.9
+other name, plain unique exists : ok "email_1" | _id_,User_email_key,email_1
+repeat refused with both        : FAILS undefined: E11000 duplicate key error collection: probe.r index: User_email_key dup key: { email: "a" }
+drop the old one                : ok 1 | _id_,email_1
+repeat refused, null accepted   : FAILS undefined: E11000 duplicate key error collection: probe.r index: email_1 dup key: { email: "a" } | ok true
+same name                       : FAILS IndexKeySpecsConflict: An existing index has the same name as the requested index. When index names are not specified, they are auto generated and can cause conflicts. Please refer to
+beside a plain index            : ok "email_1" | _id_,email_sort,email_1
+sparse beside plain             : _id_,s,p
+compound plain     org only: oe | org + email: oe | org + null: oe
+compound filtered  org only: none | org + email: oe | org + null: none
+## extended-json-and-collation.js
+SERVER 9.0.9
+partial filter {$oid}                   REFUSED Error in specification { name: "x", partialFilterExpression: { a: { $oid: "64b000000000000
+partial filter {$eq:{$oid}}             accepted
+partial filter {$gte:{$oid}}            accepted
+partial filter {$gte:{$date}}           accepted
+partial filter {$gte:{$numberDouble}}   accepted
+partial filter {$in:[{$oid}]}           REFUSED Error in specification { name: "x", partialFilterExpression: { a: { $in: [ { $oid: "64b000
+collection default collation: insert a,A,null,null ok refused ok ok | where uses u
+index collation             : insert a,A,null,null ok refused ok ok | where uses none | with collation u

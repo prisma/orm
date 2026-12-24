@@ -10,6 +10,8 @@ Three schemas mean one thing on PostgreSQL and another on MongoDB.
 2. **`email String? @unique` allows one document without an email.** MongoDB indexes a missing value as null, so the second one fails with a duplicate key. PostgreSQL allows any number. `sparse: true` doesn't help when the field holds an explicit `null` (#3419, #13444, #17689, #20217).
 3. **A one-to-one relation whose key isn't unique is accepted** (TML-4385). Two profiles can then belong to one user, and an include returns one of them without saying so. SQL refuses the schema. Requiring `@unique` first would push every optional one-to-one into case 2.
 
+What should happen is recorded. ADR 161 gives a relation its index on SQL. `planning/decisions.md` on `planning/mongodb-ga` has the rows "Indexes for relations" and "`@unique` on an optional field", both decided by the coordinator and told to Will. The skill's `contract.md` states the one-to-one rule without limiting it to SQL.
+
 An index is part of the storage hash, and refusing a schema breaks whoever wrote it, so all three are settled before GA.
 
 ## Outcome
@@ -20,35 +22,35 @@ A person or agent who knows how Prisma behaves on PostgreSQL writes the same rel
 
 ### 1. A relation gets an index
 
-For each relation written with `fields:` on a model that has a collection, a Prisma 8 schema, in PSL or TypeScript, gets an ordinary ascending index on the stored names of those fields, in the order written. It has MongoDB's default name, such as `authorId_1` (ADR 317: "No written name. The index gets the name MongoDB gives an index created without one").
+For each relation written with `fields:` (`belongsTo` in TypeScript) on a model that has a collection, a Prisma 8 schema gets an ordinary ascending index on the stored names of those fields, in the order written. It has MongoDB's default name, such as `authorId_1` (ADR 317).
 
 **Why this isn't magic.** The vision says code is "explicit and unambiguous, never magical". ADR 161 settled the same question for SQL: the schema is short, and the contract states each index as an entry of its own with its name. That holds here. The case is stronger on MongoDB, because without the index an include reads the whole collection.
 
 **When none is added:**
 
 - The relation says `index: false`.
-- The relation's only local field is stored as `_id`, which MongoDB always indexes.
-- Another index already serves it: its first keys are the relation's fields, in any order and in either direction, and it holds every document the include can look for. So it has no filter, isn't sparse and has no collation of its own. A unique index with the filter of section 2 counts when that filter is only on the relation's own fields, because an include looks up a value that is there. The exception is a relation to an optional field, such as `references: [email]`: for each parent without a value, MongoDB reads the collection and finds nothing. We accept that, because the relation's own index would need another name than the unique one. `@@unique([authorId, slug])` with an optional `slug` doesn't count: it leaves out documents with an `authorId` and no `slug`.
+- Its only local field is stored as `_id`, which MongoDB always indexes.
+- Another index already serves it. That is an index whose first keys are the relation's fields in the same order, each ascending or descending, or a hashed index on its one field, and which holds every document the include can look for. So it isn't sparse, has no collation of its own, and has no filter. Two filters are allowed: the one of section 2, when it is only on the relation's own fields and the fields it references are required; and a variant's own condition, for a relation of that variant.
 
-PostgreSQL drops its own index only when another one is on exactly the same columns, and otherwise lets the relation name the index that serves it. On MongoDB the relation has no foreign key entry in which to record a name, and MongoDB's own advice is to drop an index that is the beginning of another. So a longer index is enough here. If the user later removes the longer index, the next plan creates the relation's own.
+This departs from ADR 161, which adds the index unless another one is on exactly the same columns, and otherwise lets the relation name the index that serves it. On MongoDB the relation has no foreign key entry in which to record a name, and MongoDB advises dropping an index that is the beginning of another. If the user later removes the longer index, the next plan creates the relation's own.
 
-**`index:` on a relation** takes `true` or `false`. A name, which SQL accepts, is refused with a message that says why: the contract has no place for it, and an index that serves the relation is found without it. It is refused on the side without `fields:`, as on SQL. TypeScript writes the same option on `belongsTo`.
+**`index:` on a relation** takes `true`, the default written out, or `false`. A name, which SQL accepts, is refused: the contract has no place for it, and an index that serves the relation is found without it. On the side without `fields:` it is refused, as on SQL. In TypeScript it is an option of `belongsTo` only. SQL nests it under `fk`, which MongoDB doesn't have.
 
-**A variant's relation** gets an index over the whole collection, as on SQL, where it goes on the base table. An index a variant writes itself is limited to the variant's documents. If the relation's were too, two variants with a relation on `authorId` would give two different indexes named `authorId_1`, and the schema would be refused over indexes nobody wrote. Covering the collection, they share one. An index the variant writes itself does serve that variant's relation, because an include names the variant once TML-4378 is in (run with the include as that fix sends it, on 7.0 and 9.0).
+**When the name is taken.** An index the user wrote without a name can be called `authorId_1` and not serve the relation, for example `@@index([authorId], sparse: true)`, or an index another variant writes on the same field. The schema is refused at the relation. The message says that the relation implies `authorId_1` and offers both ways out: name the other index with `map:`, or write `index: false`. ADR 317 rejects inventing a second name here.
 
-**A list of ids** (`tagIds`, once the Prisma 6 reader project's relation over a list is in) gets the same index. MongoDB indexes each element and an include uses it.
+**A variant's relation** gets an index over the whole collection, as on SQL, where it goes on the base table (ADR 173). If it were limited to the variant, two variants with a relation on `authorId` would give two different indexes named `authorId_1`. Covering the collection, they share one.
 
-**Where it happens.** In a step of its own in `@internal/mongo-contract-ts`, which PSL and `defineContract` call before `mergeRedundantIndexes`. Not in the builder: the Prisma 6 reader uses the builder, and ADR 252 names "deriving an index for a foreign key" as something no builder step may do to its contract.
+**A list of ids** gets the same index, once the Prisma 6 reader project's relation over a list is in. MongoDB indexes each element and an include uses it.
 
 ### 2. `@unique` on an optional field ignores documents without a value
 
 A unique index over one or more optional fields gets a filter: each optional field must hold a value. For `email String? @unique` the contract has:
 
 ```json
-{ "keys": [{ "direction": 1, "field": "email" }], "kind": "mongo-index", "name": "email_1", "partialFilterExpression": { "email": { "$gte": "" } }, "unique": true }
+{ "keys": [{ "direction": 1, "field": "email" }], "kind": "mongo-index", "name": "email_1_not_null", "partialFilterExpression": { "email": { "$gte": "" } }, "unique": true }
 ```
 
-`{ "$gte": <the lowest value of the type> }` matches every value of that type and neither `null` nor a missing field. The obvious forms don't work (run on 7.0.50 and 9.0.9, scripts in [evidence](evidence/)):
+`{ "$gte": <the lowest value of the type> }` matches every value of that type and neither `null` nor a missing field. The obvious forms don't work (run on 7.0.50 and 9.0.9; scripts and output in [evidence](evidence/)):
 
 | Filter | Two documents without a value | Used for `where({ email })` |
 | --- | --- | --- |
@@ -56,61 +58,106 @@ A unique index over one or more optional fields gets a filter: each optional fie
 | `{ $exists: true }` | refused when they hold `null` | yes |
 | `{ $gte: '' }` | allowed | yes |
 
-The last form behaved the same for text, `int`, `long`, `double`, `decimal`, ObjectId, date, UUID and bool. MongoDB uses the index for equality, `in`, `>`, `upsert`, update, delete and an include, on both versions.
+The last form behaved the same for text, `int`, `long`, `double`, `decimal`, ObjectId, date, UUID and bool, and on a collection with a default collation. MongoDB uses the index for equality, `in`, `>`, `upsert`, update, delete and an include.
 
-- **What it isn't used for:** a sort by the field, `<`, and "is not null". A full index serves these. Who needs one writes `@@index([email], map: "email_sort")` beside it. Without a name both would be `email_1`, which is refused today with a message that asks for a name.
-- **Several fields.** `@@unique([orgId, email])` with an optional `email` filters on `email`: as on PostgreSQL, a document without a value in any of the fields never conflicts.
-- **The lowest value** comes from the BSON type of the field's data type: `""`, `false`, minus infinity for the four number types, the zero ObjectId, the earliest JavaScript date, empty binary. Two `NaN`s are allowed, which PostgreSQL refuses; nothing covers `NaN` and the numbers with one bound.
-- **A type without one lowest value,** such as `Json` or `Bson`, is refused as an optional unique field. The message says to make the field required or to write the filter.
-- **A filter or `sparse` the user writes** is kept as written, and nothing is added.
+**What the index no longer serves,** and a plain unique one did:
+
+- a sort by the field, `<`, "is not null", `where({ email: null })`, and `in` with a `null` in it;
+- for `@@unique([orgId, email])` with an optional `email`: `where({ orgId })`.
+
+Who needs these writes `@@index([email])` or `@@index([orgId])` beside it. A relation on `orgId` gets its own index anyway.
+
+**Its name** ends in `_not_null` when the user gives none. It would otherwise be `email_1`, and three things would go wrong. `@unique` beside `@@index([email])` would be refused for one name. A relation on the field that needs its own index would be refused too. And the old index would have to be dropped before the new one is built. ADR 317 rejects invented names because they "would depend on the order the indexes are written in, or change when another index appears". This one depends only on the index's own fields.
+
+**Replacing one unique index by another.** MongoDB can't change an index in place, but it holds both at once when their names differ (run). So when a plan replaces a unique index with another unique one on the same keys, it creates the new one first and drops the old one after. Uniqueness never lapses. If two documents have the same value, the create fails and the old index is still there. This happens at the upgrade, and later whenever an optional field becomes required or the other way round. When the names are the same, because the user wrote `map:`, the drop has to come first, and the plan warns that nothing enforces the uniqueness in between. ADR 317 says drops always run first, and gets this exception.
+
+**Rules:**
+
+- **Several fields.** A document without a value in any optional field of the index never conflicts, as on PostgreSQL.
+- **The lowest value** is declared on the MongoDB data type, beside `bsonTypes`, so an extension's type can have one: `""`, `false`, minus infinity for the four number types, the zero ObjectId, the earliest JavaScript date, empty binary. It is final once released. Two `NaN`s are allowed, which PostgreSQL refuses.
+- **A field without one** (`Json`, `Bson`, a value object) is refused in an optional unique index. The message offers a required field, a written filter, or `nullsDistinct: false`. An enum follows its codec.
+- **An optional list** gets the filter for its elements. Several documents may hold an empty list; no two may share an element.
+- **A filter or `sparse: true` the user writes** is kept as written, and nothing is added. `sparse: false` counts as not written, as in `indexLookupKey`.
 - **A variant's unique index** has the variant's condition as well, as today.
-- **Values JSON can't hold** (ObjectId, date, binary, minus infinity) are written in `contract.json` as Extended JSON, with the converter of the migration-values project, and read back before the planner, verify and the server see them. The contract-fields project leaves this to "whoever adds such values". `partialFilterExpression` is the only place that gets it. A key such as `$oid` there has no working meaning today, so no marker is needed inside the filter. An older release would misread it, so this ships in the release in which the contract format changes, which older releases refuse.
+
+**`nullsDistinct: false`** on `@unique` and `@@unique`, and as an option of a unique index in TypeScript, gives the plain unique index with its plain name. A missing value then counts as a value: one document without an email, or one for each `orgId` in `@@unique([orgId, email])`. `contract print` needs it to describe a database Prisma 6 built, and a team needs it to keep its index. The name follows PostgreSQL's `NULLS NOT DISTINCT` and Django's `nulls_distinct=False`. `true` is the default written out. It is refused beside `filter` or `sparse: true`, and where no field is optional. It is an authoring option: the contract holds only the resulting index.
+
+**Values JSON can't hold** (ObjectId, date, binary, minus infinity) are written in `partialFilterExpression` as Extended JSON, in the one form the migration-values project's converter writes. The contract-fields project leaves this to "whoever adds such values".
+
+- **They stay in that form** in the contract, the hash, the schema IR and `indexLookupKey`. They are converted in two places: introspection turns what the server returns into it, and the command to the server turns it back. Comparing converted values would make all dates equal, and `-Infinity` equal to `null`.
+- **In a filter a user writes** the same form is accepted in both languages and documented. Another spelling of the same value, or a malformed one, is refused at `contract emit` with the right spelling.
+- **Today** MongoDB accepts `{ "$gte": { "$oid": "…" } }` as a comparison with an object that has a key `$oid`, so the index holds no document (run). Such an index starts to work and is replaced. The upgrade instructions say so.
+- **An older release** would misread these values. So this ships in the release in which the contract format changes, which older releases refuse.
+- **`migration.ts`** needs `new ObjectId(…)`, `new Date(…)` and so on with their imports. The planner's `createIndex` and `dropIndex` calls print them, in the MongoDB target. `jsonToTsSource` is in the framework and doesn't change.
 
 ### 3. A one-to-one relation needs a unique key
 
-A one-to-one relation is refused unless its key on the other model is `_id` or has a unique index on exactly those fields. The index may have the filter of section 2, or the variant's condition when the relation is to that variant. An index with a filter the user wrote doesn't count. PSL reports `PSL_NON_UNIQUE_BACKRELATION` with SQL's wording; TypeScript reports the matching contract error.
+A one-to-one relation is refused unless its key on the other model is `_id` or has a unique index on exactly those fields, in any order. The filter of section 2, `nullsDistinct: false`, `sparse: true`, a collation, and the variant's condition for a relation to that variant all keep the promise and count. A filter the user wrote doesn't, because we don't prove what it covers; the message says to use `@unique` instead. PSL reports `PSL_NON_UNIQUE_BACKRELATION` with SQL's wording, and TypeScript the matching contract error.
+
+### Where it happens
+
+Sections 1 and 2 are steps in `@internal/mongo-contract-ts` that PSL and `defineContract` call, in this order: the filter of section 2, `nameIndexes`, the relation indexes, `mergeRedundantIndexes`. They are not in the builder: the Prisma 6 reader uses it, and ADR 252 names "deriving an index for a foreign key" as something no builder step may do to its contract. The relation's `index: false` and `nullsDistinct` are inputs to these steps, which remove them; the builder's own types don't have them.
+
+The definition's `IndexNode` gains one fact, that an index on a variant covers the whole collection, which only the relation step sets and `checkModelIndexes` honours. Implied indexes come after a model's written ones, and the relation step reports its own refusals, so no builder refusal points at an index the source didn't write. A relation whose fields the model doesn't declare is left for the builder to refuse.
+
+Section 3 is a family rule and goes in the builder, once for every source. Prisma 6 already refuses such a schema.
 
 ## What an existing project sees
 
-- **Prisma 8 schema.** `contract emit` changes the storage hash when a relation or an optional unique field is affected. `migration plan` creates the relation indexes, and drops and creates each optional unique index, because MongoDB can't change one in place. Between the two, nothing enforces the uniqueness.
-- **Prisma 6 schema.** Nothing changes (ADR 252). When the team moves to a Prisma 8 schema, its first plan creates the relation indexes and replaces the optional unique ones.
-- **Large collections.** Building an index takes time and load in proportion to the collection. The upgrade instructions and the migration page of the skill say so, name `index: false`, and say how to build the index beforehand under the same name.
-- **`contract print`** (project 2.2) writes `index: false` on a relation nothing serves, and has to keep a plain unique index on an optional field as it is. The second needs a way to write "a unique index without the filter"; see Open questions.
+**Signing with a Prisma 6 schema** changes nothing. A team that replaced Prisma's index by hand sees the difference `db sign` reports today; the guide tells it to write the index in a Prisma 8 schema.
+
+**Moving from a Prisma 6 schema to a Prisma 8 one** goes one of two ways:
+
+- **`contract print` (project 2.2), recommended.** The first plan is empty: print writes `index: false` on a relation nothing serves, and `nullsDistinct: false` on an optional unique field. It lists both, with what removing them does. The team then takes each new index when it chooses.
+- **Written by hand.** The first plan creates the relation indexes and replaces the optional unique ones. Names change too, such as `User_email_key` to `email_1_not_null`, unless `map:` keeps them.
+
+**A Prisma 8 schema from 8.0.1:** `contract emit` changes the storage hash, and `migration plan` creates and replaces the indexes. `index: false` and `nullsDistinct: false` keep the database as it is.
+
+**For everybody,** in the upgrade instructions and the skill's migration page:
+
+- which queries lose their index, and the `@@index` line to write first;
+- queries that find repeated values, and two documents behind a one-to-one, before the plan does;
+- how long a build may take on a large collection, that reads and writes go on meanwhile, how to build a relation's index beforehand under the same name, and that `db migrate` can be run again after a timeout. Manual QA runs the last three on a large collection before we write them;
+- a collection that is `external` or `tolerated`: Prisma creates nothing there, and `db verify` reports an implied index the database lacks. As on SQL, the schema says `index: false` or `nullsDistinct: false`.
+
+`migration plan` already lists each index it creates and drops, by collection and name.
 
 ## Non-goals
 
-- Indexes on fields inside embedded documents (project 2.1).
-- An `index: "<name>"` that is checked but not stored.
-- Relation indexes for the Prisma 6 reader.
-- Two null keys that join each other in an include. The ORM wrong-data project fixes it (TML-4378).
+- Indexes on fields inside embedded documents (project 2.1). It has to follow section 2 before GA: a field counts as optional when any part of its path is.
+- The referenced side of a relation. `references: [slug]` needs an index on `slug`, and nothing checks for one. It gets a ticket.
+- A setting that turns relation indexes off for a whole schema, as SQL's `foreignKeyDefaults` does. It can be added later.
+- `nullsDistinct` on PostgreSQL. It can be added later under the same name.
+- An index from `hasMany` without a `belongsTo` in TypeScript. The docs say that `belongsTo` gives it, as on SQL.
+- Two null keys that join each other in an include (TML-4378).
 - Any change in `packages/1-framework`.
 
 ## Acceptance criteria
 
 1. A relation in PSL and the same one in TypeScript give byte-identical contracts with the index `authorId_1`. `index: false` leaves it out in both.
-2. No index is added for each case listed under "When none is added", and one is added beside an index that is filtered, sparse, has its own collation, or has the relation's field as a later key.
+2. No index is added for each case under "When none is added". One is added beside a named index that is filtered, sparse, has its own collation, or has the relation's field as a later key. For each of these without a name, and for another variant's index, the schema is refused at the relation with the message described.
 3. On a real server, `include` of a to-many relation, of a relation on a variant and of an optional one-to-one uses an index, shown by `explain`.
-4. For each supported type, an optional unique field accepts several documents with `null` and several without the field, refuses a repeated value, and `where` by equality, `in` and `upsert` use the index. Tested on the oldest and newest server CI runs.
+4. For each supported type, an optional unique field accepts several documents with `null` and several without the field, refuses a repeated value, and `where` by equality, `in` and `upsert` use the index. Tested on the oldest and newest server CI runs, and on a collection with a default collation.
 5. The same for a compound unique index with one optional field, and for a variant's.
-6. `db init`, `db verify --strict` and a second plan report no difference for a database with these indexes, for every type in criterion 4.
-7. An optional unique `Json` field, a name given to `index:`, and `index:` on the side without `fields:` are refused, each with a message that says what to write.
-8. A one-to-one relation without a unique key is refused in PSL and TypeScript, and accepted for each form in section 3.
-9. A contract read from a Prisma 6 schema is byte-identical before and after.
-10. A plan from 8.0.1's contract to the new one applies to a database with data. The skill, the upgrade instructions, "10. MongoDB Family" and a decision record describe the behaviour.
+6. For every type in criterion 4: `db init`, `db verify --strict` and a second plan report no difference; a live index with another bound is reported; the generated `migration.ts` gives the planner's `ops.json`; and the lowest value is pinned by a test that writes it out.
+7. Replacing a plain unique index creates the new one before it drops the old. With a repeated value in the collection the migration fails and the old index is still there. With one name for both, the plan warns.
+8. Every refusal in sections 1 and 2 names what to write, in both languages, at the right place in PSL.
+9. `nullsDistinct: false` gives exactly the index 8.0.1 gave, name included.
+10. A one-to-one relation without a unique key is refused in PSL and TypeScript, and accepted for each form in section 3.
+11. A contract read from a Prisma 6 schema is byte-identical before and after.
+12. A plan from 8.0.1's contract to the new one applies to a database with data. The skill, the upgrade instructions, "10. MongoDB Family", ADRs 173 and 317 and a new decision record describe the behaviour.
 
 ## Constraints and assumptions
 
-- Constraint: no change to the framework. `mergeRedundantIndexes`, index naming and the planner's pairing stay as ADR 317 describes them.
-- Constraint: section 2 needs the migration-values project's converter and ships with the contract-fields project's format change. Section 1 needs neither. Section 3 comes after section 2.
+- Constraint: no change to the framework.
+- Constraint: section 1 needs TML-4378, which makes an include name the variant. Section 2 needs the migration-values project's converter and ships with the contract-fields project's format change. Section 3 comes after section 2.
 - Riskiest assumption: MongoDB goes on using a `$gte` filter for equality. It follows from the documented rule that a partial index is used when the query selects a subset of what the filter selects. A test with `explain` in CI, on the oldest and newest server, guards it.
 
 ## Alternatives rejected
 
 - **Only warn about a missing relation index.** It leaves the slow read in place for everyone who doesn't read warnings, and can't become an index after GA.
-- **Skip a relation index only for an index on exactly the same fields,** as on SQL. It would build `authorId_1` beside `authorId_1_createdAt_-1`, which serves the same lookups.
+- **Add a relation index unless one is on exactly the same fields,** as on SQL. It would build `authorId_1` beside `authorId_1_createdAt_-1`, which serves the same lookups.
 - **Refuse `@unique` on an optional field.** It was the fallback if no filter worked. One does.
 - **`sparse: true`.** It still holds an explicit `null`, and the ORM stores `null` when it is given one.
-
-## Open questions
-
-- **How a Prisma 8 schema states a plain unique index on an optional field.** `contract print` needs it for a database Prisma 6 built, and a team needs it to avoid the replacement. Proposal: `@unique(nullsDistinct: false)`, also on `@@unique` and in TypeScript, after PostgreSQL's `NULLS NOT DISTINCT`. It means that at most one document may be without a value, and gives the index without the filter. It is refused where no field is optional, because it would change nothing.
+- **Keep `email_1` as the name of the filtered index.** See "Its name".
+- **Convert the values when the contract is read.** See "They stay in that form".
