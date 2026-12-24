@@ -15,7 +15,7 @@ Merge policy: nothing merges before the product manager and the MongoDB GA coord
 | 7 | Value types | TML-4519, TML-3573 | Embedded documents and unions are typed in `where`; updates and variant creates take input types | 6 | Skill, user promise | Not started |
 | 8 | Writes inside the filter | TML-4475 | `create`, `createAll`, `createAndCount` and `upsert` through a filtered collection no longer store a document the filter does not find | To be written | MongoDB Family, ADR 259, skill | Design first |
 
-One slice is built at a time, because the machine is shared. The next starts while the previous one is in review. Slices 5 to 7 follow each other because they change the same signatures. Slice 2 edits every call in the docs and examples, so it starts from the upsert branch once that is in review, and nothing else is built beside it.
+One slice is built at a time, because the machine is shared, and one worker runs at a time: implementer, reviewer or QA. No new slice starts while a finished pull request of this project waits for Will or for another project's merge. CI does the builds, type checks and suites. Slices 5 to 7 follow each other because they change the same signatures. Slice 2 edits every call in the docs and examples, so it starts from the upsert branch once that is in review, and nothing else is built beside it.
 
 **Type trial.** Convert `where`, `orderBy`, `limit`, `include` and one write, with a custom class and a contract with variants, and compare type instantiations with `main` on `examples/mongo-demo`. The limit is the one `test/type-perf` sets for SQL: 15% more, and no growth from 10 to 500 models. If it is exceeded, slice 5 is redesigned before it starts. Slice 5 adds the MongoDB cases to `test/type-perf`.
 
