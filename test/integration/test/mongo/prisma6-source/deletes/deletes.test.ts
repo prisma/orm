@@ -1,15 +1,20 @@
 import { ObjectId } from '@internal/mongo/bson';
 import mongo, { type MongoClient } from '@internal/mongo/runtime';
 import { MongoFieldFilter, RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
+import type { MongoMiddleware } from '@internal/mongo-runtime';
 import { timeouts } from '@repo/test-utils';
-import type { Db } from 'mongodb';
+import type { Db, MongoClient as DriverClient } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-/** The example of the `prisma-8` skill, `references/queries-mongo.md`, "Deleting a document that others refer to". Change both together. */
+// These two functions are the examples of the `prisma-8` skill, `references/queries-mongo.md`, "Deleting a document that others refer to" and "Changing a value that others refer to". Change both together.
+
 async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> {
+  if (!(await db.orm.User.where({ id }).first())) {
+    throw new Error(`There is no user ${id}`);
+  }
   const posts = await db.orm.Post.where({ authorId: id }).select('id').all();
   const postIds = posts.map((post) => post.id);
 
@@ -21,14 +26,38 @@ async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> 
   }
 
   await db.orm.Attachment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
-  await db.orm.Post.where({ authorId: id }).deleteAndCount();
+  await db.orm.Post.where(MongoFieldFilter.in('id', postIds)).deleteAndCount();
   const audits = new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) });
   await (await db.runtime()).execute(db.query.rawCommand(audits));
   await db.orm.Comment.where({ authorId: id }).updateAndCount({ authorId: null });
   await db.orm.User.where({ id }).deleteAndCount();
 }
 
-const COLLECTIONS = ['User', 'Post', 'Attachment', 'Report', 'Comment', 'Invoice', 'Audit'];
+async function renameTeam(db: MongoClient<Contract>, id: string, slug: string): Promise<void> {
+  const team = await db.orm.Team.where({ id }).first();
+  if (!team) {
+    throw new Error(`There is no team ${id}`);
+  }
+  if (await db.orm.Domain.where({ teamSlug: team.slug }).first()) {
+    throw new Error(`Team ${id} has a domain`);
+  }
+
+  await db.orm.Team.where({ id }).updateAndCount({ slug });
+  await db.orm.Member.where({ teamSlug: team.slug }).updateAndCount({ teamSlug: slug });
+}
+
+const COLLECTIONS = [
+  'User',
+  'Post',
+  'Attachment',
+  'Report',
+  'Comment',
+  'Invoice',
+  'Audit',
+  'Team',
+  'Member',
+  'Domain',
+];
 
 async function storeUser(mongoDb: Db, name: string) {
   const { insertedId: userId } = await mongoDb.collection('User').insertOne({ name });
@@ -51,13 +80,15 @@ function withUser(
   run: (context: {
     readonly db: MongoClient<Contract>;
     readonly mongoDb: Db;
+    readonly client: DriverClient;
+    readonly contract: Contract;
     readonly userId: ObjectId;
     readonly postId: ObjectId;
   }) => Promise<void>,
 ): Promise<void> {
   return withMongoPort<Contract>({ contractJson }, async ({ client, contract, mongoDb }) => {
     const db = mongo({ contract, mongoClient: client, dbName: mongoDb.databaseName });
-    await run({ db, mongoDb, ...(await storeUser(mongoDb, 'Ada')) });
+    await run({ db, mongoDb, client, contract, ...(await storeUser(mongoDb, 'Ada')) });
   });
 }
 
@@ -81,6 +112,9 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
           ],
           Invoice: [],
           Audit: [{ _id: expect.any(ObjectId), userId: other.userId }],
+          Team: [],
+          Member: [],
+          Domain: [],
         });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -99,6 +133,112 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
         const before = await everyDocument(mongoDb);
 
         await expect(deleteUser(db, userId.toHexString())).rejects.toThrow(message);
+
+        expect(await everyDocument(mongoDb)).toEqual(before);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'changes nothing for a user that does not exist',
+    () =>
+      withUser(async ({ db, mongoDb }) => {
+        const gone = new ObjectId();
+        await mongoDb.collection('Comment').insertOne({ authorId: gone });
+        const before = await everyDocument(mongoDb);
+
+        await expect(deleteUser(db, gone.toHexString())).rejects.toThrow('There is no user');
+
+        expect(await everyDocument(mongoDb)).toEqual(before);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'leaves a post that another client adds after the checks',
+    () =>
+      withUser(async ({ mongoDb, client, contract, userId }) => {
+        const late = { _id: new ObjectId(), authorId: userId };
+        const addLatePost: MongoMiddleware = {
+          name: 'another-client',
+          intercept: {
+            async onExecute({ command }) {
+              if (command.kind === 'deleteMany' && command.collection === 'Attachment') {
+                await mongoDb.collection('Post').insertOne(late);
+              }
+              return undefined;
+            },
+          },
+        };
+        const db = mongo({
+          contract,
+          mongoClient: client,
+          dbName: mongoDb.databaseName,
+          middleware: [addLatePost],
+        });
+
+        await deleteUser(db, userId.toHexString());
+
+        expect(await mongoDb.collection('Post').find().toArray()).toEqual([late]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
+
+describe('a change of a value that other documents refer to', () => {
+  async function storeTeams(mongoDb: Db) {
+    const { insertedId: id } = await mongoDb.collection('Team').insertOne({ slug: 'red' });
+    await mongoDb.collection('Team').insertOne({ slug: 'blue' });
+    await mongoDb.collection('Member').insertMany([{ teamSlug: 'red' }, { teamSlug: 'blue' }]);
+    return id.toHexString();
+  }
+
+  it(
+    'moves the documents that refer to the old value',
+    () =>
+      withUser(async ({ db, mongoDb }) => {
+        const id = await storeTeams(mongoDb);
+
+        await renameTeam(db, id, 'green');
+
+        const { Team, Member } = await everyDocument(mongoDb);
+        expect({ Team, Member }).toEqual({
+          Team: [
+            { _id: expect.any(ObjectId), slug: 'green' },
+            { _id: expect.any(ObjectId), slug: 'blue' },
+          ],
+          Member: [
+            { _id: expect.any(ObjectId), teamSlug: 'green' },
+            { _id: expect.any(ObjectId), teamSlug: 'blue' },
+          ],
+        });
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'changes nothing when the new value is taken',
+    () =>
+      withUser(async ({ db, mongoDb }) => {
+        const id = await storeTeams(mongoDb);
+        const before = await everyDocument(mongoDb);
+
+        await expect(renameTeam(db, id, 'blue')).rejects.toThrow('E11000');
+
+        expect(await everyDocument(mongoDb)).toEqual(before);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'changes nothing when a Restrict refuses it',
+    () =>
+      withUser(async ({ db, mongoDb }) => {
+        const id = await storeTeams(mongoDb);
+        await mongoDb.collection('Domain').insertOne({ teamSlug: 'red' });
+        const before = await everyDocument(mongoDb);
+
+        await expect(renameTeam(db, id, 'green')).rejects.toThrow('has a domain');
 
         expect(await everyDocument(mongoDb)).toEqual(before);
       }),

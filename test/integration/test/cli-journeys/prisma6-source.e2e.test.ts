@@ -305,10 +305,10 @@ withTempDir(({ createTempDir }) => {
       const start = './schema.prisma:19:3 MongoDB has no foreign keys';
       const relations = [
         'Relations:',
-        '  onDelete: Cascade: Post.author',
-        '  onDelete: NoAction: User.boss',
-        '  onDelete: SetNull (the Prisma 6 default): Comment.author',
-        '  onDelete: Restrict (the Prisma 6 default): Comment.post',
+        '  onDelete: Cascade: Post.author (User)',
+        '  onDelete: NoAction: User.boss (User)',
+        '  onDelete: SetNull (the Prisma 6 default): Comment.author (User)',
+        '  onDelete: Restrict (the Prisma 6 default): Comment.post (Post)',
       ].join('\n');
 
       const terminalRun = await runContractEmit(ctx);

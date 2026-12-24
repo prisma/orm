@@ -64,3 +64,19 @@ model Mention {
   userHandle String?
   user       User?   @relation(fields: [userHandle], references: [handle], onDelete: Cascade)
 }
+
+model Address {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  street    String
+  city      String
+  shipments Shipment[]
+
+  @@unique([street, city])
+}
+
+model Shipment {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  toStreet String
+  toCity   String?
+  address  Address? @relation(fields: [toStreet, toCity], references: [street, city])
+}

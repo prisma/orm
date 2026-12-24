@@ -51,3 +51,22 @@ model Audit {
 
   @@ignore
 }
+
+model Team {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  slug    String   @unique
+  members Member[]
+  domains Domain[]
+}
+
+model Member {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  teamSlug String
+  team     Team   @relation(fields: [teamSlug], references: [slug])
+}
+
+model Domain {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  teamSlug String
+  team     Team   @relation(fields: [teamSlug], references: [slug], onUpdate: Restrict)
+}

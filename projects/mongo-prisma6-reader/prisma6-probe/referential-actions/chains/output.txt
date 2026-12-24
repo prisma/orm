@@ -1,0 +1,43 @@
+=== validate
+a relation to an ignored field without @unique: Error: Prisma schema validation - (validate wasm) error: Error parsing attribute "@relation": The argument `references` must refer to a unique criterion in the related model. Consider adding an `@unique` attribute to the field `key` in the model `Post`.
+a relation to an ignored field with @unique: valid
+=== run
+delete Top <- Cascade, @@ignore Mid <- LowRestrict, @@ignore: FAILS P2014; left:
+  Top [{"_id":"top"}]
+  Mid [{"_id":"mid","k":"top"}]
+  LowRestrict [{"_id":"low","k":"mid"}]
+delete Top <- Cascade, @@ignore Mid <- LowCascade, @@ignore: succeeds; left:
+  Top []
+  Mid []
+  LowCascade []
+delete Person <- SetNull Comment.authorId <- onUpdate Restrict Note: FAILS P2014; left:
+  Person [{"_id":"person"}]
+  CommentR [{"_id":"comment","authorId":"person"}]
+  NoteR [{"_id":"note","k":"person"}]
+delete Person <- SetNull Comment.authorId <- onUpdate Cascade Note: succeeds; left:
+  Person []
+  CommentC [{"_id":"comment","authorId":null}]
+  NoteC [{"_id":"note","k":null}]
+delete Project <- Cascade Task <- NoAction its subtask in the same project: FAILS P2014; left:
+  Project [{"_id":"project"},{"_id":"other project"}]
+  TaskN [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"project","parentId":"parent"}]
+delete Project <- Cascade Task <- NoAction its subtask in another project: FAILS P2014; left:
+  Project [{"_id":"project"},{"_id":"other project"}]
+  TaskN [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"other project","parentId":"parent"}]
+deleteMany of a task and its NoAction subtask together: FAILS P2014; left:
+  Project [{"_id":"project"}]
+  TaskN [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"project","parentId":"parent"}]
+delete Project <- Cascade Task <- Restrict its subtask in the same project: FAILS P2014; left:
+  Project [{"_id":"project"},{"_id":"other project"}]
+  TaskR [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"project","parentId":"parent"}]
+delete Project <- Cascade Task <- Restrict its subtask in another project: FAILS P2014; left:
+  Project [{"_id":"project"},{"_id":"other project"}]
+  TaskR [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"other project","parentId":"parent"}]
+deleteMany of a task and its Restrict subtask together: FAILS P2014; left:
+  Project [{"_id":"project"}]
+  TaskR [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"project","parentId":"parent"}]
+change Account.email to a taken value, with onUpdate Cascade Login: FAILS P2002; left:
+  Account [{"_id":"ada","email":"ada"},{"_id":"grace","email":"grace"}]
+  Login [{"_id":"login of ada","accountEmail":"ada"},{"_id":"login of grace","accountEmail":"grace"}]
+delete a Project that is gone, with a Cascade Task that still refers to it: FAILS P2025; left:
+  TaskN [{"_id":"task","projectId":"gone"}]
