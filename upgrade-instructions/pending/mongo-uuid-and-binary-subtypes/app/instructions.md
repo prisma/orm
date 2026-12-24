@@ -22,7 +22,7 @@ This applies only to a MongoDB contract with a `Bytes` or `Binary` field. A fiel
 
 ### Find out what each field holds, before you upgrade
 
-The script [scripts/mongo-uuids.mjs](scripts/mongo-uuids.mjs), beside this file, counts what a field holds. Run it for every `Bytes` field, against each database. Run it from the folder of the package that has `mongodb` installed; in a monorepo that is not always the root. Name the database in the URL. Give the names the documents are stored under, with dots into embedded documents; lists are searched. `count` only reads:
+The script [scripts/mongo-uuids.mjs](scripts/mongo-uuids.mjs), beside this file, counts what a field holds. `count` only reads. Run it against each database, in the folder of the package that has `mongodb` installed. Name the database in the URL, and give the names the documents are stored under, with dots into embedded documents:
 
 ```bash
 export SCRIPT='<the folder of this file>/scripts/mongo-uuids.mjs'
@@ -40,110 +40,77 @@ Subtype 0 read in the usual byte order: 35 of 35 have a valid UUID version and v
   …
 ```
 
-It exits with 1 when no document has a value there, which usually means a wrong name. If every value is subtype 0, stop here: the field needs no change. Otherwise follow the case that fits.
+Run it for every `Bytes` field, and also for every field that refers to it and every field it refers to. An `include` compares the two sides of a relation, and finds nothing when one holds plain bytes and the other UUIDs. So such fields change together, or not at all.
 
-A filter gives no error, before or after the upgrade: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find old plain bytes, so an `upsert` inserts a second document. That is why `count` matters even if no read fails.
+A filter gives no error either: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find plain bytes, so an `upsert` inserts a second document. That is why `count` matters even if no read fails.
 
-### Before you run `rewrite`
+What the field and all its related fields hold decides what to do:
 
-`rewrite` changes 16-byte values of subtype 0, and text that is a UUID, to UUIDs of subtype 4. Ask the user first, and tell them this:
+- **Only subtype 0:** nothing. Stop here.
+- **Only subtype 4:** "Only UUIDs of subtype 4".
+- **Anything else:** "Rewrite the stored values", or "Leave the field as it is" if the user can't stop the programs that use it.
 
-- **It can't be undone.** Nothing records which values were plain bytes. Make a backup of the collection, for example with `mongodump`, or have the user confirm that there is one.
-- **Any 16 bytes are a valid UUID.** If the values are something else, such as a hash, the result is a wrong UUID, without an error. The same happens when they are copies of UUIDs that a C# or Java program stored in its own byte order; see "The field holds subtype 3". The sign of both is any value that `count` finds without a valid UUID version and variant, even one: of random UUIDs in C# order, about half have them by chance. `rewrite` refuses such a field until you name the byte order. If the values really are UUIDs in the usual order, only without a standard version, name `--byte-order python`.
-- **Other programs that use the field** have to read a UUID of subtype 4.
-- **The database user needs the right to bypass document validation**, which the role `dbAdmin` has and `readWrite` doesn't.
+### Only UUIDs of subtype 4
 
-It changes one document at a time. If it stops halfway, no document is half changed; run it again and it does the rest. It exits with 1 when it refused to rewrite, or left a UUID as it was, and says why. Values that are no UUID in an old form, such as other text or bytes of another length, also stay as they are, but they don't change the exit code. So run `count` after each `rewrite`. These it names:
+Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. There is nothing to migrate. For a field inside an embedded document the plan warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and asks for a `dataTransform`; you don't need one.
 
-- **A UUID stored in two documents**, in different forms, in an `_id` or another unique field. `count` lists these too, and `rewrite` then writes nothing. Two cases are found only while it rewrites, one document at a time: text in another spelling, such as upper case, and an index with a `partialFilterExpression`. The user has to decide which document to keep, and which one the references belong to. Do that before you rewrite any reference, because afterwards nothing tells the two apart.
-- **A document whose `_id` it can't replace**, because a value in it can't be copied by JavaScript unchanged, such as a date after the year 275760 or text that isn't valid UTF-8.
+If your application writes one of these fields, its old version writes plain bytes. Stop it before you deploy the new one, and run `count` once more in between.
 
-### Every value is a UUID of subtype 4
+A read now gives lower-case text with hyphens instead of a `Uint8Array`, and a write and a filter take that text: `db.orm.users.where({ deviceId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })`. Change the code that converted the bytes. The query builder and `db.raw` send values as given, so pass `new UUID(text)` there, with `UUID` from `@prisma/orm-mongo/bson`; text matches nothing, without an error.
 
-Only other programs write this field. If your application writes it, follow the next case, because it has written subtype 0.
+### Rewrite the stored values
 
-Declare the field `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. No document is rewritten, and `prisma migration plan` finds no changes. For a field inside an embedded document it plans a migration without operations and warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, asking for a `dataTransform`. You don't need one when `count` shows only UUIDs.
+The script's `rewrite` turns the old forms of a UUID into subtype 4: plain bytes, subtype 3 and text. Ask the user before you start, and tell them that it can't be undone, and that every program that uses the fields has to be stopped meanwhile.
 
-The application now gets lower-case text with hyphens where it got a `Uint8Array`. Change the code that turns the bytes into text, or text into bytes. A write and a filter take the text: `db.orm.users.where({ deviceId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })`. The query builder and `db.raw` send values as given, so pass `new UUID(text)` there, with `UUID` from `@prisma/orm-mongo/bson`; text matches nothing, without an error.
-
-Run `count` once more when no old version of the application runs any more.
-
-### The field holds subtypes 0 and 4
-
-Prisma wrote the values of subtype 0. They have to become subtype 4.
-
-A field that is not `_id` can be changed without stopping the application:
-
-1. With the upgrade, declare the field `Bson`, which reads every subtype. Emit and migrate. The application reads the driver's `Binary`, asks for both forms, and still writes plain bytes, because an old version that is still running finds nothing else:
-
-   ```ts
-   import { UUID } from '@prisma/orm-mongo/bson';
-   import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
-   import { MongoParamRef } from '@prisma/orm-mongo/value';
-
-   const deviceId = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
-   await db.orm.users.create({ name: 'Ada', deviceId: deviceId.buffer });
-   const user = await db.orm.users
-     .where(
-       MongoFieldFilter.in('deviceId', [
-         new MongoParamRef(deviceId),
-         new MongoParamRef(deviceId.buffer),
-       ]),
-     )
-     .first();
-   ```
-
-2. When no old version of the application runs any more, deploy one that writes the UUID, `deviceId` in place of `deviceId.buffer`, and still asks for both forms.
-3. When only that version runs, rewrite the old values, and check that `count` shows only UUIDs:
+1. **Change every other program that uses these fields**, so that it writes a UUID of subtype 4 and asks for one in its filters. A Prisma 6 application can't: it writes plain bytes.
+2. **Make a backup**, for example with `mongodump`, and **stop every program** that uses the fields. The script reads a field twice, so a value written in between may be converted wrongly.
+3. **Rewrite each field**, then check that `count` shows only UUIDs in all of them:
 
    ```bash
-   node "$SCRIPT" rewrite users deviceId && node "$SCRIPT" count users deviceId
+   node "$SCRIPT" rewrite users deviceId && node "$SCRIPT" rewrite sessions deviceId
    ```
 
-4. Declare the field `Uuid` and emit. `prisma db update` refuses this change, so plan it: `prisma migration plan --name device-id-uuid --convert User.deviceId`, with `--from` if the project has no `db` ref. The values are already rewritten, so delete the whole `dataTransform('User.deviceId', …)` call from the new `migration.ts`, run that file with `node`, then run `prisma db migrate`. **The migration doesn't notice plain bytes that nobody rewrote:** its validator accepts any binary data, and the new version then fails to read them. So run step 3 against each database, production included, before you migrate it. Replace the code of steps 1 and 2 with the text.
+   The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't. An `_id` is replaced in a transaction, which needs a replica set. If `rewrite` stops halfway, run the same command again.
+4. **Declare all of them `Uuid`**, change the code as described above, emit and deploy. A field that was `Bytes` needs no migration. One that was `String` or `Bson` does; [Rewrite stored values as UUIDs](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#rewrite-stored-values-as-uuids) says how to plan it.
+5. **Start the programs again.**
 
-   For a field inside an embedded document, such as `device.serial`, leave out `--convert`, which is refused there. The plan warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and asks for a `dataTransform`. You don't need one when `count` shows only UUIDs.
+Do steps 2 to 4 for each database. No migration notices values that nobody rewrote.
 
-An `_id` can't be `Bson`, and it can't be changed in place: `rewrite` replaces the document with a copy that has the new `_id`, in a transaction, which needs a replica set. Do it with the application stopped, before the new version is deployed:
+#### When `rewrite` refuses, or leaves something
 
-1. Stop every program that writes to the collection or refers to it, a Prisma 6 application included: it would go on writing subtype 0.
-2. Rewrite the `_id`, and only if that succeeded, every field that refers to it:
+It exits with 1 and says why. Values that are no UUID, such as other text or bytes of another length, stay as they are without that; `count` shows them.
 
-   ```bash
-   node "$SCRIPT" rewrite users _id && node "$SCRIPT" rewrite sessions userId
-   ```
+- **It asks for the byte order.** Older drivers stored a UUID as subtype 3, each in its own byte order, and plain bytes may be copies in that order. The sign is subtype 3, or any plain value without a valid UUID version and variant. Even one counts, because in a wrong order about half can pass by chance. Find out which driver wrote the values, and see how they read in its order: `python` (the usual order), `csharp` or `java`.
 
-3. Check with `count` that both hold only UUIDs. Declare those fields `Uuid`, emit, and deploy the new version. There is nothing to migrate.
+  ```bash
+  node "$SCRIPT" count users deviceId --byte-order csharp
+  ```
 
-### The field holds subtype 3, or any other subtype but 0 and 4
+  Rewrite with the same option only when one driver wrote every value, the UUIDs printed for each subtype match ones the user knows, and all of them are valid. Use it for every related field too, also one that holds only plain bytes. If the user isn't sure, leave the field as it is: a wrong order gives wrong UUIDs, without an error. If the values are UUIDs in the usual order without a standard version, the option is `--byte-order python`. If they are no UUIDs, such as a hash, don't rewrite them.
+- **A UUID is stored in two documents,** in different forms, in an `_id` or another unique field. `count` lists these too. The user has to decide which one to keep, and which one the references belong to, before you rewrite any of the fields.
+- **A document can't be copied** to get its new `_id`, because it holds a value that JavaScript can't copy unchanged, such as a date after the year 275760. It needs another tool.
 
-Declare the field `Bson`. It reads the driver's `Binary`, with its subtype, and writes it back unchanged.
+### Leave the field as it is
 
-An `_id` can't be `Bson`, so the ORM can't read a document with such an `_id`. Read it with `db.raw`, or convert it.
+If the programs can't be stopped, or nobody knows the byte order, declare the field `Bson`, emit and migrate. It reads every subtype as the driver's `Binary`, and writes it back unchanged. Go on writing new values in the form that is written today, and ask for every form that `count` shows:
 
-Subtype 3 is a UUID as older drivers wrote it, each in its own byte order: `python` (the usual order), `csharp` (the first 4, the next 2 and the next 2 bytes each reversed) or `java` (each half of 8 bytes reversed). If Prisma wrote the field too, its plain bytes are probably copies in that same order. So the script reads both subtypes in the order you name, and `rewrite` refuses a field that holds subtype 3 until you name one:
+```ts
+import { UUID } from '@prisma/orm-mongo/bson';
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
+import { MongoParamRef } from '@prisma/orm-mongo/value';
 
-```bash
-node "$SCRIPT" count users _id --byte-order csharp
+const deviceId = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+const user = await db.orm.users
+  .where(
+    MongoFieldFilter.in('deviceId', [
+      new MongoParamRef(deviceId),
+      new MongoParamRef(deviceId.buffer), // plain bytes
+    ]),
+  )
+  .first();
 ```
 
-```text
-Subtype 0 read in the byte order of csharp: 12 of 12 have a valid UUID version and variant. The first:
-  00112233-4455-6677-8899-aabbccddeeff
-  …
-Subtype 3 read in the byte order of csharp: 480 of 480 have a valid UUID version and variant. The first:
-  …
-```
-
-Rewrite only when all of this holds:
-
-- **One driver wrote every value,** of subtype 3 and of subtype 0. The script can't tell. Ask the user which programs wrote the field, and in which language.
-- **The UUIDs printed for each subtype match ones the user knows,** for example from a log of the application that wrote them.
-- **All have a valid version and variant.** Any that doesn't is a sign that the order is wrong, that there was more than one, or that the value is no UUID. About half can pass by chance in a wrong order. Go on only if the user knows that these programs made UUIDs without a standard version.
-
-If one doesn't hold, or the user isn't sure, leave the field `Bson`: a wrong order gives wrong UUIDs without an error.
-
-Then run `rewrite` with the same option for the field and for every field that refers to it, also one that holds only subtype 0, and also when you run it again after a stop. Go on as for subtypes 0 and 4. Everything under "Before you run `rewrite`" holds here too. The program that wrote the old form has to be stopped or set to write subtype 4.
+An `_id` can't be `Bson`. Read documents with such an `_id` with `db.raw`.
 
 ### The contract comes from a Prisma 6 schema
 
@@ -160,16 +127,17 @@ await db.orm.User.where({ id }).updateAndCount({ name: 'Ada' });
 ```ts
 import { UUID } from '@prisma/orm-mongo/bson';
 
+const deviceId = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
 const plan = db.raw
   .collection('User')
-  .aggregate([{ $match: { deviceId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11') } }])
+  .aggregate([{ $match: { deviceId: { $in: [deviceId, deviceId.buffer] } } }]) // a UUID or plain bytes
   .build();
 const [found] = await (await db.runtime()).query(plan).toArray();
 ```
 
 A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, and a filter by id or a relation finds nothing, without an error. Keep that model on Prisma 6 until the move, or use `db.raw` for it.
 
-When the project moves to a Prisma 8 schema, change `Bytes` to `Uuid` there and follow the case above that fits what the field holds.
+When the project moves to a Prisma 8 schema, follow the steps above from `count` on.
 
 ## `mongo-raw-results-hold-binary`
 

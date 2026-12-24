@@ -7,7 +7,7 @@
  *
  * Older drivers wrote a UUID's bytes in an order of their own, as subtype 3, and copies of those bytes have the same order. For such a field add --byte-order python, csharp or java, which is used for every value of subtype 0 and 3. Without it, `rewrite` refuses a field that holds subtype 3, or plain bytes that give a UUID without a valid version and variant.
  *
- * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. The script exits with 1 when it left a UUID as it was, or found no value. Values that are no UUID in an old form, such as other text, stay as they are, and only the counts show them.
+ * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. Stop every program that uses the field first: the script reads the field twice, and a value written in between may be converted wrongly. The script exits with 1 when it left a UUID as it was, or found no value. Values that are no UUID in an old form, such as other text, stay as they are, and only the counts show them.
  */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

@@ -55,14 +55,14 @@ describe('a Bytes field of a Prisma 6 schema that holds a UUID', {
           .first(),
       ).toEqual({ id, name: 'counted' });
 
+      await users.insertOne({ name: 'plain', deviceId: new Binary(device.buffer, 0) });
       const plan = db.raw
         .collection('User')
-        .aggregate([{ $match: { deviceId: device } }])
+        .aggregate([{ $match: { deviceId: { $in: [device, device.buffer] } } }])
         .build();
-      const [found] = await (await db.runtime()).query(plan).toArray();
-      const value = found?.['deviceId'];
-      expect(value).toBeInstanceOf(Binary);
-      expect(String(value instanceof Binary ? value.toUUID() : value)).toBe(device.toString());
+      const found = await (await db.runtime()).query(plan).toArray();
+      expect(found.map((row) => row['deviceId'])).toEqual([device, new Binary(device.buffer, 0)]);
+      await users.deleteOne({ name: 'plain' });
 
       await expect(one.deleteAll().toArray()).rejects.toMatchObject(refused);
       expect(await users.countDocuments()).toBe(1);

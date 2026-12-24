@@ -138,13 +138,14 @@ await client.close();
 ```
 
 - Stop the programs that use the field first: they neither read nor find the new values.
+- Rewrite every field that refers to it, or that it refers to, as well: an `include` finds nothing when the two sides hold different forms.
 - Make a backup first. The rewrite can't be undone, because nothing records which values were text or plain bytes.
 - The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't.
 - 16 plain bytes are always a valid UUID, so check that they are UUIDs, in the usual byte order. If the field also held subtype 3, they are probably copies in the order of the driver that wrote it, and this script would make wrong UUIDs of them.
 
-A `String` field can also stay as it is. To make it `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
+A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and ignore the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
 
-**Subtype 3** is the older form of a UUID. Drivers wrote its bytes in different orders: Python in the usual one, C# with the first 4, the next 2 and the next 2 bytes each reversed, and Java with each half of 8 bytes reversed ([examples in MongoDB's documentation](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/)). Compare one converted value with a UUID you know before you rewrite any.
+**Subtype 3** is the older form of a UUID, whose byte order depends on the driver that wrote it. The instructions of `mongo-uuids.mjs` say how to find out the order and convert the values. MongoDB's documentation has [an example of each order](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/).
 
 ### Values through the Mongo ORM
 
