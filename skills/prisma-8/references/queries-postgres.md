@@ -473,7 +473,7 @@ This applies when `contract` in `prisma.config.ts` is `prisma7Schema(...)` and t
 
 1. In the Prisma 7 schema, find every relation field with `fields:` whose type is the model you change, `@ignore` ones and those of `@@ignore` models included. Do the same for each model whose rows you will delete, and for each whose foreign key you will write or clear if another relation's `references:` names that field. For that other relation, writing or clearing the key is a key change, also during a delete, because the row it points at stays: use its `onUpdate`, not its `onDelete`. With `Cascade`, write the same value into its rows, which may be null. The warning of `contract emit` names these fields and their actions, but not the model they point at.
 2. Take the action the field writes, or the default: `onDelete` is `Restrict` when any field in `fields:` is required and `SetNull` when all are optional; `onUpdate` is `Cascade`.
-3. Check every `Restrict` first, at every level, and throw if it has related rows. Only a throw rolls the transaction back: if you just skip the delete, the changes made before it are committed.
+3. First check that the row itself exists, and throw if it does not. Then check every `Restrict`, at every level, and throw if it has related rows. Only a throw rolls the transaction back: if you just skip the delete, the changes made before it are committed.
 4. Then change the related rows, those furthest from the row first, and the row itself last:
 
 | Action | Before a delete (`onDelete`) | Before a key change (`onUpdate`) |
@@ -487,6 +487,9 @@ For example, `Profile.user` is `Restrict`, `Post.author`, `Attachment.post` and 
 await db.transaction(async (tx) => {
   const { User, Post, Attachment, Comment, Profile } = tx.orm.public;
 
+  if (!(await User.where({ id }).first())) {
+    throw new Error(`User ${id} does not exist`);
+  }
   if (await Profile.where({ userId: id }).first()) {
     throw new Error(`User ${id} has a profile`);
   }

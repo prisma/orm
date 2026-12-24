@@ -45,6 +45,9 @@ async function deleteUser(db: ReturnType<typeof connect>, id: number): Promise<v
   await db.transaction(async (tx) => {
     const { User, Post, Attachment, Comment, Profile } = tx.orm.public;
 
+    if (!(await User.where({ id }).first())) {
+      throw new Error(`User ${id} does not exist`);
+    }
     if (await Profile.where({ userId: id }).first()) {
       throw new Error(`User ${id} has a profile`);
     }
@@ -74,6 +77,10 @@ async function changeUserId(
     await Post.where({ authorId: from }).updateAndCount({ authorId: to });
     await Comment.where({ authorId: from }).updateAndCount({ authorId: to });
     await Profile.where({ userId: from }).updateAndCount({ userId: to });
+    const audits = tx.sql.public.Audit.update({ userId: to })
+      .where((f, fns) => fns.eq(f.userId, from))
+      .build();
+    await tx.execute(audits);
     await User.where({ id: from }).updateAndCount({ id: to });
   });
 }
@@ -265,10 +272,26 @@ describe('a Prisma 7 schema with relationMode = "prisma"', () => {
       expect(await rowsOf(...tables)).toEqual(before);
     });
 
+    it('leaves rows that point at a missing user when asked to delete that user', async () => {
+      await withClient(getConnectionString(), (client) =>
+        client.query('INSERT INTO "Post" VALUES (12, 99)'),
+      );
+
+      await expect(deleteUser(db, 99)).rejects.toThrow('User 99 does not exist');
+
+      expect(await rowsOf('Post')).toEqual({
+        Post: [
+          { id: 10, authorId: 1 },
+          { id: 11, authorId: 2 },
+          { id: 12, authorId: 99 },
+        ],
+      });
+    });
+
     it('sets an id with updateAndCount', async () => {
       await changeUserId(db, 1, 9);
 
-      expect(await rowsOf('User', 'Post', 'Comment', 'Profile')).toEqual({
+      expect(await rowsOf('User', 'Post', 'Comment', 'Profile', 'Audit')).toEqual({
         User: [{ id: 2 }, { id: 9 }],
         Post: [
           { id: 10, authorId: 9 },
@@ -279,6 +302,10 @@ describe('a Prisma 7 schema with relationMode = "prisma"', () => {
           { id: 21, authorId: null },
         ],
         Profile: [{ id: 30, userId: 9 }],
+        Audit: [
+          { id: 60, userId: 9 },
+          { id: 61, userId: 2 },
+        ],
       });
     });
   });
