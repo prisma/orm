@@ -207,9 +207,9 @@ Every new emit writes the key; it may be absent when read. Absent means the file
 
 The guide for the move from Prisma 6 also says how to find documents that will not fit before anything is applied, and that the `[]` writes are not undone.
 
-Going back means restoring the project's files and signing each database with the old contract, because 8.0.1-ea.0 does not know the new state of Prisma's own collections. The run for criterion 9 establishes what it says and whether that works; the instructions state the result.
+To go back, a team restores the project's files and signs each database with the old contract. A run showed that 8.0.1-ea.0 works on a database whose own collections have a state it does not know.
 
-8.0.1-ea.0 refuses the new `contract.json` and a new snapshot because its reader rejects unknown keys. Format version 1 may change this way for MongoDB until GA; the migration-values project records that in ADR 331. Both projects ship in one release, with one set of upgrade instructions.
+8.0.1-ea.0 refuses the new `contract.json` and a new snapshot because its reader rejects unknown keys. A run of the published release confirmed it, and that it writes nothing. Format version 1 may change this way for MongoDB until GA; the migration-values project records that in ADR 331. Both projects ship in one release, with one set of upgrade instructions.
 
 ## Alternatives considered
 

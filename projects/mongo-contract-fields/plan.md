@@ -15,12 +15,12 @@ Will approves each pull request. It stays a draft until the coordinator has judg
 
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
-| 0 | Reproductions and the riskiest assumption | | | Waiting for a build |
+| 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumption | | | Criterion 9 holds; the rest waits for a build |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Not started |
 | A2 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A3 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A4 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
-| A5 | A field whose data type changes is a retyped field | to create | | Not started |
+| A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | Not started |
 | B2 | Contracts that mean the same have one validator | TML-4003 | B1, A2 | Not started |
 | B3 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A2, A5 | Not started |
