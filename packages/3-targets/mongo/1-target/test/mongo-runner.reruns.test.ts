@@ -3,7 +3,7 @@ import {
   MongoExistsExpr,
 } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
-import { MongoServerError } from 'mongodb';
+import { MinKey, MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   castField,
@@ -444,4 +444,25 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       expect(failureFields(result.assertNotOk()).why).toBe(otherWhy(mayRunOverChanged, skipped));
     },
   );
+});
+
+it('names the operation whose check compares in a way the evaluator does not support', async () => {
+  const harness = makeHarness();
+  harness.driver.queueResponse([{ _id: 1, at: null }]);
+  const operation = dataTransform('fill at', {
+    check: {
+      source: () => rawAggregate('posts', []),
+      filter: MongoFieldFilter.of('at', '$gt', new MinKey() as never),
+    },
+    run: () => rawUpdateMany('posts', {}, { $set: { at: 1 } }),
+  });
+
+  await expect(execute(harness, [operation])).rejects.toMatchObject({
+    code: 'MIGRATION.OPERATION_UNSUPPORTED',
+    message: expect.stringMatching(
+      /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
+    ),
+    fix: expect.stringContaining("in the $match of the check's query"),
+    meta: { operationId: 'data_transform.fill at' },
+  });
 });
