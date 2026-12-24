@@ -46,6 +46,8 @@ An index **serves** a relation when it begins with the relation's fields in the 
    index({ userId: 1 }, { name: 'userId_lookup' }),
    ```
 
+   On a variant, put the model in the name, such as `Video_ownerId_lookup`, because two variants need two indexes with two names. The message gives the line to write for each relation.
+
 2. **Decide whether to leave an index out.** Keep the new indexes unless you have a reason not to. If nothing reads a relation from the other side, or the collection must keep the indexes it has, write `index: false` on the relation and emit again:
 
    ```prisma
@@ -65,7 +67,8 @@ An index **serves** a relation when it begins with the relation's fields in the 
 
 3. **Look for an index that somebody built by hand.** Compare the collections that get an index with the indexes the database has, for example with `db.posts.getIndexes()` in `mongosh`. If one has the same key, such as `{ authorId: 1 }`, and no other options:
 
-   - **Under another name,** such as `posts_author`: write it in the schema with that name, `@@index([authorId], map: "posts_author")`, or `index({ authorId: 1 }, { name: 'posts_author' })`, and emit again. It serves the relation. The migration then has a `createIndex` for `posts_author`, which `prisma db migrate` skips because the index is there. Without this, the migration tries to create `authorId_1` and stops, because MongoDB does not hold two such indexes.
+   - **Under another name,** such as `posts_author`, for a relation of a model that is not a variant: write it in the schema with that name, `@@index([authorId], map: "posts_author")`, or `index({ authorId: 1 }, { name: 'posts_author' })`, and emit again. It serves the relation. The migration then has a `createIndex` for `posts_author`, which `prisma db migrate` skips because the index is there. Without this, the migration tries to create `authorId_1` and stops, because MongoDB does not hold two such indexes.
+   - **Under another name, for a relation of a variant:** don't write it in the schema. An index written on a variant holds only that variant's documents, so it is not the index the database has, and the migration would stop. Write `index: false` on each relation that uses the field. The contract then does not change, and the index in the database keeps serving the relations. Or drop that index just before you apply the migration, which creates the default one, such as `ownerId_1`; until then an include reads the whole collection.
    - **Under the default name,** `authorId_1`: there is nothing to do. The migration skips it.
 
 4. **Plan the migration:** `prisma migration plan --name add-relation-indexes`. It has one `createIndex` for each index the contract gained, except in a `tolerated` collection that already exists, and a drop and a create for an index you renamed in step 1. Relations on the same fields share one index.
