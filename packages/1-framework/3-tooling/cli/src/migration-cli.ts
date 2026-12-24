@@ -458,7 +458,9 @@ function writeStructuredError(stream: MigrationCliWritable, err: CliStructuredEr
   const why =
     envelope.why === undefined || envelope.why === envelope.summary ? '' : `\n${envelope.why}`;
   const fix = envelope.fix ? `\n${envelope.fix}` : '';
-  stream.write(`${envelope.code}: ${envelope.summary}${why}${fix}\n`);
+  // `node migration.ts` is not run through the CLI's binary, whose name would fill `{bin}`.
+  const text = `${envelope.code}: ${envelope.summary}${why}${fix}\n`;
+  stream.write(text.replaceAll('{bin}', 'prisma'));
 }
 
 /**

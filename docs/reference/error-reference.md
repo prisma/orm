@@ -2179,6 +2179,24 @@ Then `db init`, `db update` and `db migrate` run the runner for the application'
 
 Payload: `databaseUnchanged` (`true`, for the refused run), `prismaContractSpaceApplied` (`true` when the first run updated the Prisma contract space), `failingSpace` (the first space whose contract the database does not satisfy; `_prisma` when the first run refused), `databaseCapabilitiesNotProvided` (the findings the message is rendered from).
 
+### MIGRATION.DATA_CHANGE_NOT_REQUIRED
+
+A `warn` diagnostic: `db migrate` does not run a migration that changes only data, because no ref it goes to requires it. Such a migration starts and ends at the same contract, so `db migrate` runs it only when the ref given with `--to` requires an invariant the migration provides. It is reported by:
+
+- `migration ref set <ref> <migration>`, when the ref requires none of the invariants the named migration provides. It is not reported when `<contract>` is a hash, another ref or `<dir>^`.
+- `db migrate`, `db migrate --dry-run` and `migration status`, for each application migration at the target's contract whose invariants the database's contract signature does not record and no ref in the project requires. A migration that any ref requires is not reported, whichever ref the command goes to.
+
+The next actions are `migration ref invariant add <ref> <invariantId>...` and, except from `migration ref set`, the `db migrate --to <ref>` that then runs the migration. Without `--to <ref>` the ref is left as a placeholder. Payload: `dirName`, `invariants` (the ids the migration provides), `ref` (`{ name }`, when the command names one).
+
+### MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT
+
+A migration starts and ends at the same contract and its data operation, usually a `dataTransform`, has no `invariantId`. `db migrate` runs such a migration only when a ref requires an invariant it provides, and it provides none, so no deploy can ever run it.
+
+- `node migration.ts` refuses it, exits `1` and writes no file. Payload: `storageHash`.
+- `migration ref set`, `db migrate`, `db migrate --dry-run` and `migration status` report one already on disk, which `8.0.1` and earlier wrote, as a `warn` diagnostic, in the cases `MIGRATION.DATA_CHANGE_NOT_REQUIRED` lists. Payload: `dirName`, `invariants` (empty), `ref` (`{ name }`, when the command names one).
+
+Give the operation an `invariantId` that no other migration provides, run the `migration.ts` with `node`, and add the id to each ref whose deploys must run it, with `prisma migration ref invariant add <ref> <invariantId>`. SQLite's `dataTransform` takes no `invariantId`: delete the migration and make the change in each database yourself.
+
 ### MIGRATION.DATA_PROTECTION_FORBIDS
 
 The database's data protection policy forbids what the command would do.

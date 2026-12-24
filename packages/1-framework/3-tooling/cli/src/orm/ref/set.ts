@@ -6,7 +6,9 @@ import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type { RefSetResult } from '../../control-api/operations/ref';
 import { executeRefSetCommand } from '../../control-api/operations/ref';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import { cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
+import { skippedDataMigrationDiagnostic } from '../migration/skipped-data-migration';
 import { normalizeError } from '../normalize-error';
 import type { MigrationRefSetOutput } from '../output/ref';
 import { outputSchemaSpecifier } from '../output/schema-files';
@@ -83,12 +85,28 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       if (!result.ok) {
         return notOk(normalizeError(result.failure));
       }
-      const { ref, hash, invariants, policies, addedInvariants } = result.value;
+      const { ref, hash, invariants, policies, addedInvariants, skippedDataMigration } =
+        result.value;
       const output: MigrationRefSetOutput = {
         ref: refOf({ name: ref, hash, invariants, ...ifDefined('policies', policies) }),
         addedInvariants: [...addedInvariants],
       };
-      return ok(ctx.present({ data: output }, setPresentations(result.value, output)));
+      const diagnostics =
+        skippedDataMigration === undefined
+          ? undefined
+          : [
+              skippedDataMigrationDiagnostic(skippedDataMigration, {
+                refName: ref,
+                thenMigrate: false,
+                invocation: cliInvocation(ctx, undefined),
+              }),
+            ];
+      return ok(
+        ctx.present(
+          { data: output, ...ifDefined('diagnostics', diagnostics) },
+          setPresentations(result.value, output),
+        ),
+      );
     },
   });
 }

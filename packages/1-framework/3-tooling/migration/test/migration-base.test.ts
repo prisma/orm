@@ -343,6 +343,48 @@ describe('buildMigrationArtifacts', () => {
     expect(metadata.providedInvariants).toEqual([]);
   });
 
+  describe('a migration that starts and ends at one contract', () => {
+    const dataChange = (invariantId?: string) => ({
+      id: 'data.fill',
+      label: 'Data: fill',
+      operationClass: 'data',
+      ...(invariantId === undefined ? {} : { invariantId }),
+    });
+    const structural = { id: 'op1', label: 'Op', operationClass: 'additive' };
+    function migrationOf(ops: unknown, from: string | null): Migration {
+      class M extends Migration {
+        readonly targetId = 'test';
+        override get operations() {
+          return ops as never;
+        }
+        override describe() {
+          return { from, to: 'same' };
+        }
+      }
+      return new M();
+    }
+
+    it('is refused when its data change has no invariantId, because no route can run it', async () => {
+      await expect(
+        buildMigrationArtifacts(migrationOf([structural, dataChange()], 'same'), null),
+      ).rejects.toMatchObject({
+        code: 'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
+        fix: expect.stringContaining('an `invariantId`'),
+        meta: { storageHash: 'same' },
+      });
+    });
+
+    it.each([
+      ['one operation provides an invariant', [dataChange(), dataChange('filled')], 'same'],
+      ['it changes the contract', [dataChange()], 'other'],
+      ['it starts from the empty database', [dataChange()], null],
+      ['it is the empty scaffold migration new writes', [], 'same'],
+    ])('is written when %s', async (_name, ops, from) => {
+      const { metadata } = await buildMigrationArtifacts(migrationOf(ops, from), null);
+      expect(metadata).toMatchObject({ from, to: 'same' });
+    });
+  });
+
   it('rejects a malformed invariantId at emit time', async () => {
     const ops = [
       {

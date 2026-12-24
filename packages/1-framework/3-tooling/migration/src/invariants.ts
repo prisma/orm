@@ -1,4 +1,5 @@
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from './constants';
 import { errorDuplicateInvariantInEdge, errorInvalidInvariantId } from './errors';
 import type { MigrationOps } from './package';
 
@@ -52,6 +53,21 @@ export function deriveProvidedInvariants(ops: MigrationOps): readonly string[] {
     seen.add(invariantId);
   }
   return [...seen].sort();
+}
+
+/**
+ * Whether a migration changes only data: it starts and ends at one contract and has a `data` operation. `db migrate` runs such a migration only when its target requires an invariant the migration provides, because the shortest route between a contract and itself is no migration at all.
+ *
+ * @see docs/architecture docs/adrs/ADR 208 - Invariant-aware migration routing.md
+ */
+export function changesOnlyData(
+  migration: { readonly from: string | null; readonly to: string },
+  ops: MigrationOps,
+): boolean {
+  return (
+    (migration.from ?? EMPTY_CONTRACT_HASH) === migration.to &&
+    ops.some((op) => op.operationClass === 'data')
+  );
 }
 
 function readInvariantId(op: MigrationPlanOperation): string | undefined {

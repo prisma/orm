@@ -186,6 +186,21 @@ export function errorInvalidOperationEntry(index: number, reason: string): Migra
   );
 }
 
+/**
+ * A migration that only changes data provides no invariant, so no route `db migrate` takes contains it (ADR 208).
+ */
+export function errorDataChangeWithoutInvariant(hash: string): MigrationToolsError {
+  return new MigrationToolsError(
+    'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
+    'No deploy could ever run this migration',
+    {
+      why: 'It starts and ends at the same contract, so `db migrate` runs it only when the ref it goes to requires an invariant the migration provides. It provides none, because its data operation has no `invariantId`.',
+      fix: "Give the data operation, usually a `dataTransform`, an `invariantId`: a name for this data change that no other migration provides, such as `invariantId: 'fill-values'`. Run this file again. Then run `{bin} migration ref invariant add <ref> <invariantId>` for each ref whose deploys must run it. If this database's `dataTransform` takes no `invariantId`, delete this migration and make the change in each database yourself.",
+      meta: { storageHash: hash },
+    },
+  );
+}
+
 export function errorInvalidSlug(slug: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_NAME', 'Invalid migration name', {
     why: `The slug "${slug}" contains no valid characters after sanitization (only a-z, 0-9 are kept).`,

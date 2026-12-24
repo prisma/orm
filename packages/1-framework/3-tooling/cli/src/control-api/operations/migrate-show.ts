@@ -121,6 +121,10 @@ export interface MigrateShowPlanSuccess {
   readonly pathDecision?: MigratePathDecision;
   /** The storage hash the application space's path ends at. */
   readonly targetHash: string;
+  /** The ref `--to` named, when it named one. */
+  readonly targetRefName?: string;
+  /** The invariants the database's contract signature records for the application space. */
+  readonly databaseInvariants: readonly string[];
   readonly summary: string;
   /** The signature hash, or the empty contract, of each space. */
   readonly databaseSignatureHashBySpace: ReadonlyMap<string, string>;
@@ -488,6 +492,8 @@ export async function executeMigrateShowPlan<TFailure = never>(
     }),
     ...ifDefined('pathDecision', pathDecision),
     targetHash,
+    ...ifDefined('targetRefName', namedRef?.name),
+    databaseInvariants: signatures.get(aggregate.app.spaceId)?.invariants ?? [],
     summary,
     databaseSignatureHashBySpace,
     ...(signaturesToRemove.length > 0 ? { signaturesToRemove } : {}),

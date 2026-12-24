@@ -9,6 +9,7 @@ import type {
 } from '@internal/framework-components/control';
 import { type } from 'arktype';
 import {
+  errorDataChangeWithoutInvariant,
   errorDescribeInvalidMetadata,
   errorDescribeMissingEndContract,
   errorInvalidOperationEntry,
@@ -17,7 +18,7 @@ import {
 } from './errors';
 import { printMigrationMetadataDocument } from './formats/migration-metadata/versions';
 import { computeMigrationHash } from './hash';
-import { deriveProvidedInvariants } from './invariants';
+import { changesOnlyData, deriveProvidedInvariants } from './invariants';
 import type { MigrationMetadata } from './metadata';
 import { MigrationOpSchema } from './op-schema';
 import type { MigrationOps } from './package';
@@ -303,6 +304,9 @@ export async function buildMigrationArtifacts(
   }
 
   const metadata = buildAttestedMetadata(parsed, ops, existing);
+  if (changesOnlyData(metadata, ops) && metadata.providedInvariants.length === 0) {
+    throw errorDataChangeWithoutInvariant(metadata.to);
+  }
 
   return {
     opsJson: JSON.stringify(ops, null, 2),

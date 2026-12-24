@@ -15,6 +15,7 @@ import {
   advanceRef,
   canonicalInvariants,
   deleteRef,
+  HEAD_REF_NAME,
   readExistingRef,
   readRefs,
   validateRefValue,
@@ -45,6 +46,7 @@ import {
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
+import { dataMigrationNotRequired, type SkippedDataMigration } from './skipped-data-migrations';
 
 export interface RefSetResult {
   readonly ok: true;
@@ -56,6 +58,8 @@ export interface RefSetResult {
   readonly addedInvariants: readonly string[];
   /** The ref named as the contract, when it was one. */
   readonly fromRef?: string;
+  /** The migration named as the contract, when it changes only data and a deploy to the ref does not run it. */
+  readonly skippedDataMigration?: SkippedDataMigration;
 }
 
 export interface RefDeleteResult {
@@ -118,6 +122,7 @@ export async function executeRefSetCommand(
 
     let resolvedHash: string;
     let fromRef: string | undefined;
+    let namedMigration: string | undefined;
     if (validateRefValue(contractInput)) {
       resolvedHash = contractInput;
     } else {
@@ -132,6 +137,7 @@ export async function executeRefSetCommand(
       resolvedHash = refResult.value.hash;
       const { provenance } = refResult.value;
       if (provenance.kind === 'ref') fromRef = provenance.refName;
+      if (provenance.kind === 'migration-to') namedMigration = provenance.dirName;
     }
 
     if (resolvedHash === EMPTY_CONTRACT_HASH) {
@@ -172,6 +178,10 @@ export async function executeRefSetCommand(
         ? { written: await advanceRef(refsDir, name, resolvedHash), addedInvariants: [] }
         : await promoteRef(refsDir, name, resolvedHash, refs[fromRef]?.invariants ?? []);
     const { written, addedInvariants } = promotion;
+    const skippedDataMigration =
+      namedMigration === undefined || name === HEAD_REF_NAME
+        ? undefined
+        : dataMigrationNotRequired(loaded.value.aggregate.app, namedMigration, written.invariants);
     return ok({
       ok: true as const,
       ref: name,
@@ -180,6 +190,7 @@ export async function executeRefSetCommand(
       ...ifDefined('policies', written.policies),
       addedInvariants,
       ...ifDefined('fromRef', fromRef),
+      ...ifDefined('skippedDataMigration', skippedDataMigration),
     });
   } catch (error) {
     return notOk(errorFromCaught(error, (message) => message));

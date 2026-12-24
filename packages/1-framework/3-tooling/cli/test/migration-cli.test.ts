@@ -101,6 +101,15 @@ class RefusedArgumentMigration extends FakeMigration {
   }
 }
 
+class NeverSelectedMigration extends FakeMigration {
+  override get operations(): never {
+    return [{ id: 'data.fill', label: 'Fill', operationClass: 'data' }] as never;
+  }
+  override describe() {
+    return { from: 'same', to: 'same' };
+  }
+}
+
 class WrongTargetMigration extends Migration {
   readonly targetId = 'mongo' as const;
   constructor(stack: unknown) {
@@ -231,6 +240,26 @@ describe('MigrationCLI.run', () => {
     expect(stderr.text).toContain('"mongo"');
     expect(stderr.text).toContain('"postgres"');
     expect(stderr.text).toContain('Migration target does not match config target');
+  });
+
+  it('refuses a data change no deploy could run, says how to give it an id, and writes nothing', async () => {
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const stdout = new BufferStream();
+    const stderr = new BufferStream();
+
+    const exitCode = await MigrationCLI.run(
+      pathToFileURL(migrationFile).href,
+      NeverSelectedMigration,
+      { argv: entrypointArgv(), stdout, stderr },
+    );
+
+    expect(exitCode).toBe(1);
+    expect(stdout.text).toBe('');
+    expect(() => readFileSync(join(workDir, 'ops.json'))).toThrow();
+    expect(stderr.text).toContain('MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT');
+    expect(stderr.text).toContain('prisma migration ref invariant add <ref> <invariantId>');
+    expect(stderr.text).not.toContain('{bin}');
   });
 
   it('exits non-zero with the loader diagnostic when config is missing', async () => {

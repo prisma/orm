@@ -257,6 +257,40 @@ describe('migrate', () => {
     });
   });
 
+  it('names a migration at the target that changes only data and that no ref requires, until one does', async () => {
+    const cwd = await buildProject();
+    const ops: MigrationPlanOperation[] = [
+      { id: 'data.fill', label: 'Fill', operationClass: 'data', invariantId: 'values-filled' },
+    ];
+    const base = {
+      from: C2,
+      to: C2,
+      providedInvariants: ['values-filled'],
+      createdAt: '2026-01-01T10:02:00.000Z',
+    };
+    await writeMigrationPackage(
+      join(cwd, 'migrations', 'app', '20260101_100002_fill'),
+      { ...base, migrationHash: computeMigrationHash(base, ops) },
+      ops,
+    );
+    const migrate = () =>
+      harness(ormConfig(cwd)).run(['db', 'migrate', '--no-advance-ref', '--json'], { cwd });
+
+    expect((await migrate()).envelope).toMatchObject({
+      exitCode: 0,
+      diagnostics: [
+        {
+          code: 'MIGRATION.DATA_CHANGE_NOT_REQUIRED',
+          severity: 'warn',
+          summary: '`db migrate` does not run migration 20260101_100002_fill',
+        },
+      ],
+    });
+
+    await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: ['values-filled'] });
+    expect((await migrate()).envelope?.diagnostics).toEqual([]);
+  });
+
   it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
     const cwd = await buildProject();
     mocks.migrate.mockImplementation(async (options: MigrateOptions) => {

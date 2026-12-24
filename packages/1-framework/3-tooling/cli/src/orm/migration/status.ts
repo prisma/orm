@@ -58,6 +58,10 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
+import {
+  forgottenDataMigrations,
+  type SkippedDataMigration,
+} from '../../control-api/operations/skipped-data-migrations';
 import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
@@ -102,6 +106,7 @@ import {
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
+import { skippedDataMigrationDiagnostic } from './skipped-data-migration';
 import {
   contractUnreadableFinding,
   missingInvariantsFinding,
@@ -661,6 +666,7 @@ export const migrationStatusCommand = defineOrmCommand({
       /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
       let extensionFailure: MigrationToolsError | undefined;
       let appDataRunsAgain = false;
+      let forgotten: readonly SkippedDataMigration[] = [];
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -817,6 +823,14 @@ export const migrationStatusCommand = defineOrmCommand({
         totalPending += pending;
         if (isAppSpace) {
           appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+          forgotten = forgottenDataMigrations({
+            space,
+            targetHash,
+            recorded: signature?.invariants ?? [],
+            route: migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.migrationHash),
+          });
         }
 
         statusSpaces.push({
@@ -882,6 +896,16 @@ export const migrationStatusCommand = defineOrmCommand({
       if (extensionFailure !== undefined) {
         return notOk(normalizeError(extensionFailure));
       }
+
+      findings.push(
+        ...forgotten.map((migration) =>
+          skippedDataMigrationDiagnostic(migration, {
+            refName: activeRefName,
+            thenMigrate: true,
+            invocation,
+          }),
+        ),
+      );
 
       const declaredPolicies = activeRefEntry?.policies;
       const policiesToCompare =
