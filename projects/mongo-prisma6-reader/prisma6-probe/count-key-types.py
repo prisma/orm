@@ -17,4 +17,4 @@ for f in sorted(os.listdir(d)):
                 if a!=b: hit+=1; bad.setdefault(f,[]).append((name+'.'+m[1],t+'.'+m[2],'key text' if b else 'id text'))
     if hit and hit==seen: per+=1
 print('schemas',n,'relations',rel,'schemas with mismatch',len(bad),'where every relation mismatches',per)
-for f,b in bad.items(): print(f[:8],len(b),b[:2])
+for f,b in bad.items(): print(f[:8],len(b),b)
