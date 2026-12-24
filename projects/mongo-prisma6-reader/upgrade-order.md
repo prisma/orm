@@ -24,8 +24,17 @@ The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a
 
 ## 2. Prepare the data while Prisma 6 runs
 
-1. Run the script that finds documents that do not fit, and repair what a read would refuse. It only reads, and ships in the `prisma-8` skill (prisma/orm#31620, still in review). After `contract emit`, from the root of the application: `node <skill>/references/scripts/find-unreadable-documents.ts <contract.json> '<MongoDB URL with the database name>'`, with `--extensions <module>` when the contract needs extensions. The table of differences and the repair commands are in the upgrade instruction `mongo-reads-refuse`. The script also reports fields the schema does not name, which only step 6 needs gone. For an id of the wrong type, convert the stored values to the declared type. Add `@db.ObjectId` instead only when every stored value is an ObjectId, because it also changes what Prisma 6 writes. The script also reports a relation whose two fields are stored as different types. Converting the keys to the declared type makes nothing worse in Prisma 6: a filter on the key, a filter by the parent and an include of the list each found one document before and both after, in both directions (run). *(1.6, with checks from 1.1; a later slice adds the cutover checks)*
+1. Run the script that finds documents that do not fit, and repair what a read would refuse. It only reads, and ships in the `prisma-8` skill (prisma/orm#31620, still in review). Run it after you install the new `@prisma/orm-mongo` and before you deploy, because it reads through the installed version, and an earlier one accepts these documents. After `contract emit`, from the root of the application: `node <skill>/references/scripts/find-unreadable-documents.ts <contract.json> '<MongoDB URL with the database name>'`, with `--extensions <module>` when the contract needs extensions. The table of differences and the repair commands are in the upgrade instruction `mongo-reads-refuse`. The script also reports fields the schema does not name, which only step 6 needs gone. For an id of the wrong type, convert the stored values to the declared type. Add `@db.ObjectId` instead only when every stored value is an ObjectId, because it also changes what Prisma 6 writes. The script also reports a relation whose two fields are stored as different types. Converting the keys to the declared type makes nothing worse in Prisma 6: a filter on the key, a filter by the parent and an include of the list each found one document before and both after, in both directions (run). *(1.6, with checks from 1.1; a later slice adds the cutover checks)*
 2. Write missing lists and literal defaults into old documents, where the key is missing or `null`. Prisma 6 reads them the same before and after, and filters start to find them. The update covers top-level lists only. A list missing inside a composite type reads as `null` in Prisma 6 and as `[]` in Prisma 8, so code that checks it for `null` changes when it moves (run). One exception reads better after: Prisma 6 fails today on a document without a required enum whose default member has `@map`. Prisma 6 keeps leaving out lists that your code doesn't set, so step 6 repeats this for lists. *(1.6, 1.1)*
+
+   ```js
+   // a list
+   db.users.updateMany({ tags: { $eq: null, $not: { $type: 'array' } } }, { $set: { tags: [] } })
+   // a field that is not a list
+   db.users.updateMany({ active: null }, { $set: { active: true } })
+   ```
+
+   Don't use `{ tags: null }` for a list: it also matches a list that holds a `null`, so `['a', null]` would become `[]` (both run on MongoDB 7.0).
 3. For each required relation whose document may be gone, clean up the documents that point at nothing, or write `author User?` in the Prisma 6 schema and keep the key required. An include fails otherwise. The `?` changes the relation's type in the Prisma 6 client too, so its code may need a check for `null`. *(1.6)*
 4. Add `@@index` to the Prisma 6 schema for each relation the warning names, and run Prisma 6's `db push`. Without it, an include in Prisma 8 can read a whole collection for each parent. Building an index on a large collection takes time and load. `db push` is reported to delete indexes made by hand (prisma/orm#12751, read), so check what it will do first if you have any. *(1.11)*
 
@@ -41,8 +50,8 @@ The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a
 ## 4. Move the code, one call at a time
 
 1. **Reads first.** Compare results with Prisma 6 for a while. One document that does not fit fails the whole read, and the error names the first one. A `Json` field that holds a date, an ObjectId or a UUID can't be repaired before step 7: leave it out with `select`, and declare it `Bson` in the Prisma 8 schema. *(1.6)*
-2. **Then writes.**
-   - A delete moves only when its referential action has a replacement in your code: delete or update the related documents yourself. A transaction keeps those writes together, but it does not by itself replace `onDelete`: when another transaction adds a post for the user at the same moment, both commit and the post is left without its user (run on MongoDB 7.0 to 9.0). They conflict only if adding a post also changes the user, such as a count of posts, everywhere the application gives a user a post. The skill shows that form. *(2.1; the transactions project)*
+2. **Then writes, creates before deletes.** A delete with a referential action moves only after all code that creates the related documents, or gives them another parent, has moved.
+   - A delete moves only when its referential action has a replacement in your code: delete or update the related documents yourself. A transaction keeps those writes together, but it does not by itself replace `onDelete`: when another transaction adds a post for the user at the same moment, both commit and the post is left without its user (run on MongoDB 7.0 to 9.0). They conflict only if adding a post also changes the user, such as a count of posts, everywhere the application gives a user a post. The skill shows that form. Prisma 6 code that still creates posts doesn't change the user, so the form protects nothing until that code has moved, or does the same in a Prisma 6 transaction (not run). *(2.1; the transactions project)*
    - A `connect` or `disconnect` on a list of ids becomes a write on both sides, in a transaction, as long as any Prisma 6 code reads the other side. *(2.1)*
    - New `cuid()` ids look different from the old ones and don't sort with them. To keep the old kind, pass the id. *(2.1)*
 
@@ -76,7 +85,7 @@ On a large collection, do this in a quiet period. *(1.11)*
 
 For a key stored as text to an ObjectId id, one relation at a time. *(2.1; not run yet)*
 
-1. Change the field to `ObjectId`, and plan with `--convert`. The migration converts the stored values and changes the validator.
+1. Change the field to `ObjectId`, and plan with `migration plan --delete Session.userId`. Despite its name, the statement keeps the field: the migration casts each text to an ObjectId and changes the validator, and stops at a value that isn't one. For values no cast converts, `--convert Session.userId` leaves a placeholder for your own update. (Both planned; not applied to a database yet.)
 2. Migrate, then deploy the application with the new contract.
 3. Add the relation, and replace the two queries with an include.
 

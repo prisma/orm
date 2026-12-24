@@ -27,6 +27,9 @@ filter: a,null beside b,null (different skus, one item without each): ["stored",
 plain: one document repeats a sku in its own list: ["stored"]
 plain, top-level list, two empty lists: ["stored","refused 11000"]
 filter, top-level list, a,null beside b,null: ["stored","refused 11000"]
+filter: a list with a null element: a,null beside b,null: ["stored","refused 11000"]
+filter: a list below a list, one of them empty: ["stored","refused 11000"]
+filter: an optional document below a list, one without it: ["stored","refused 11000"]
 -- which queries use the filtered index
 equality: "index"
 in: "index"
