@@ -143,6 +143,38 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     });
   });
 
+  it('refuses a null list member whose type is stored as BSON types without null', async () => {
+    const amount = { kind: 'leaf', codecId: 'test/amount@1', nullable: false } as const;
+    const amounts: MongoFieldShape = { kind: 'array', nullable: false, element: amount };
+    expect(await failureOf(decode({ _id: 1, all: [null] }, { all: amounts }))).toMatchObject({
+      details: { problem: 'null-value', path: 'all.0', codec: 'test/amount@1' },
+    });
+  });
+
+  it('ends the reason of a codec with one full stop', async () => {
+    const codecs = registry();
+    codecs.register(
+      mongoCodec({
+        typeId: 'test/refuses@1',
+        dataType: dataType('test/refuses', { read: (json) => json }),
+        toWire: (value) => value,
+        fromWire: () => {
+          throw new Error('Not today.');
+        },
+        toDataTypeValue: () => {
+          throw new Error('unused');
+        },
+        fromDataTypeValue: (value) => value.value,
+      }),
+    );
+    const f: MongoFieldShape = { kind: 'leaf', codecId: 'test/refuses@1', nullable: false };
+    expect(
+      await failureOf(decodeMongoRow({ _id: 1, f: 1 }, documentOf({ f }), codecs, 'users')),
+    ).toMatchObject({
+      message: `Failed to decode field f of the document with _id 1 in collection 'users' with codec 'test/refuses@1': Not today. ${REPAIR}`,
+    });
+  });
+
   it('refuses a value that is not a list where one belongs', async () => {
     expect(await failureOf(decode({ _id: 1, tags: 'a' }, { tags: texts }))).toEqual({
       code: 'RUNTIME.DECODE_FAILED',
@@ -300,6 +332,11 @@ describe('a shape that names a codec the runtime does not have', () => {
 
   it('never yields the stored value', async () => {
     await expect(decode({ mystery: { keep: true } }, { mystery: unknown })).rejects.toMatchObject({
+      code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+    });
+    const required: MongoFieldShape = { ...unknown, nullable: false };
+    const list: MongoFieldShape = { kind: 'array', nullable: false, element: required };
+    await expect(decode({ list: [null] }, { list })).rejects.toMatchObject({
       code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
     });
   });
