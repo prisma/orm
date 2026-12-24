@@ -10,6 +10,10 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
 
+`key-type-actions/` holds what the client does when a document is deleted that others refer to with a text key, whether a `Bytes` key works, and the repair of a mapped id list in two passes. Run it the same way.
+
+`nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
+
 ## How common each construct is
 
 `count-refusals.py` scans a folder of schemas as text. It ran on 180 schemas with `provider = "mongodb"`, from the first 200 results of a GitHub code search for that text in `schema.prisma`, duplicates removed. They are mostly small applications (median 4 models, 6 schemas with 10 or more), so read the shares as a rough guide.
