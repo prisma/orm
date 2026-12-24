@@ -64,4 +64,39 @@ describe('MongoDB contract file format version 1', () => {
       code: 'CONTRACT.VALIDATION_FAILED',
     });
   });
+
+  describe('the filter of an index', () => {
+    const withFilter = (partialFilterExpression: Record<string, unknown>) =>
+      mongoContractJson({
+        storageCollections: {
+          items: {},
+          posts: {
+            indexes: [
+              {
+                name: 'by_1',
+                keys: [{ field: 'by', direction: 1 }],
+                partialFilterExpression,
+              },
+            ],
+          },
+        },
+      });
+
+    it('is read and written as it is', () => {
+      const filter = { by: { $gte: { $oid: '64b000000000000000000001' } } };
+      const written = serializer.serializeContract(
+        serializer.deserializeContract(withFilter(filter)),
+      );
+      expect(JSON.stringify(written)).toContain(JSON.stringify(filter));
+    });
+
+    it('is refused when it spells a value in another way', () => {
+      expect(refusal(withFilter({ by: { $gte: { $date: 1577836800000 } } }))).toMatchObject({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringMatching(
+          /Collection "posts" index "by_1": at by\.\$gte, .*write \{"\$date":"2020-01-01T00:00:00Z"\} instead/,
+        ),
+      });
+    });
+  });
 });

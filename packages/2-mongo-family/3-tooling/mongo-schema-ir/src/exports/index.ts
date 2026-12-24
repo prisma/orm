@@ -1,4 +1,5 @@
 export { deepEqual } from '../index-equivalence';
+export { literalObjectIn, schemaIndexFilter } from '../index-filter';
 export type { MongoSchemaCollectionCtorOptions } from '../schema-collection';
 export { MongoSchemaCollection } from '../schema-collection';
 export type { MongoSchemaCollectionOptionsInput } from '../schema-collection-options';
