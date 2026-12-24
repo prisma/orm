@@ -106,7 +106,8 @@ describe('buildNoPathSummary when the database and the target each have migratio
           refName: 'prod',
           plan: { kind: 'runs', command: '{bin} migration plan --from aaaa --name <name>' },
           listCommand: '{bin} migration list',
-          separateMigrations: {
+          planOnTop: {
+            reason: 'separate',
             emitCommand: '{bin} contract emit',
             mayBePlanned: false,
             refSetCommand: '{bin} migration ref set prod <new migration>',

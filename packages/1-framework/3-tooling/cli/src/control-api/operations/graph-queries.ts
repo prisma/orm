@@ -35,6 +35,16 @@ export function haveSeparateMigrations(graph: MigrationGraph, a: string, b: stri
   );
 }
 
+/** True when migrations lead from `target` to `at` and none lead back: a database at `at` has already passed `target`. The empty contract is where every history starts, so going there is always going back on purpose. */
+export function hasPassed(graph: MigrationGraph, at: string, target: string): boolean {
+  return (
+    target !== EMPTY_CONTRACT_HASH &&
+    at !== target &&
+    hasMigrationPath(graph, target, at) &&
+    !hasMigrationPath(graph, at, target)
+  );
+}
+
 /** The invariants `target` requires that the database at `signature` does not record. */
 function missingInvariants(
   signature: ContractSignatureRecordLike | null | undefined,

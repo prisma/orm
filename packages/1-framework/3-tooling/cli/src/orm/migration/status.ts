@@ -37,6 +37,7 @@ import {
 import { declaredChangeOf } from '../../control-api/operations/database-policies';
 import {
   hasMigrationPath,
+  hasPassed,
   haveSeparateMigrations,
 } from '../../control-api/operations/graph-queries';
 import {
@@ -62,7 +63,7 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
-import { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError, PLAN_ON_TOP_WHY, type PlanOnTopReason } from '../../utils/cli-errors';
 import {
   closeQuietly,
   maskConnectionUrl,
@@ -271,8 +272,9 @@ export type StatusTarget =
       readonly refName: string | undefined;
       readonly plan: PrintedPlan;
       readonly listCommand: string;
-      /** Present when the database and the target each have migrations the other lacks: `plan` then goes to the emitted contract, which `emitCommand` writes. `mayBePlanned` says that migrations on disk already continue from the database's contract, so that plan may be one of them. */
-      readonly separateMigrations?: {
+      /** Present when a plan straight to the target would drop what the database has, for `reason`: `plan` then goes to the emitted contract, which `emitCommand` writes. `mayBePlanned` says that migrations on disk already continue from the database's contract, so that plan may be one of them. */
+      readonly planOnTop?: {
+        readonly reason: PlanOnTopReason;
         readonly emitCommand: string;
         readonly mayBePlanned: boolean;
         /** Points the ref `--to` named at the new migration; absent without a ref, and for the `db` ref. */
@@ -303,9 +305,15 @@ function firstPlanText(plan: PrintedPlan | undefined): string {
 
 /** How the summary says to author the missing path, or why no `migration plan` can. */
 function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): string {
-  const { plan, separateMigrations } = target;
-  if (separateMigrations !== undefined && plan.kind !== 'none') {
-    return `The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}${separateMigrations.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}${separateMigrations.refSetCommand === undefined ? '' : `, and point the ref at it with \`${separateMigrations.refSetCommand}\``}`;
+  const { plan, planOnTop } = target;
+  if (planOnTop !== undefined && plan.kind !== 'none') {
+    const changes =
+      planOnTop.reason === 'separate' ? "both sides' changes" : 'what you want to deploy';
+    const lead =
+      planOnTop.reason === 'separate'
+        ? 'The database and the target each have migrations the other lacks.'
+        : PLAN_ON_TOP_WHY.passed;
+    return `${lead} Put ${changes} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${planOnTop.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it with \`${planOnTop.refSetCommand}\``}`;
   }
   switch (plan.kind) {
     case 'runs':
@@ -718,8 +726,13 @@ export const migrationStatusCommand = defineOrmCommand({
 
         const signature = database.signaturesBySpace.get(entry.space);
         const originHash = contractHashAtSignature(signature);
-        const separateMigrations =
-          isAppSpace && haveSeparateMigrations(graph, originHash, targetHash);
+        const planOnTopReason: PlanOnTopReason | undefined = !isAppSpace
+          ? undefined
+          : haveSeparateMigrations(graph, originHash, targetHash)
+            ? 'separate'
+            : activeRefName !== undefined && hasPassed(graph, originHash, targetHash)
+              ? 'passed'
+              : undefined;
         /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const appPlanArguments = async (adopts: boolean) => {
           const position = databasePositionOf(signature?.storageHash);
@@ -729,7 +742,9 @@ export const migrationStatusCommand = defineOrmCommand({
           return migrationPlanArguments(
             planSpace,
             position,
-            separateMigrations ? { kind: 'emitted' } : statusPlanEnd(activeRefName, targetHash),
+            planOnTopReason !== undefined
+              ? { kind: 'emitted' }
+              : statusPlanEnd(activeRefName, targetHash),
             signRefused ? undefined : cliCommand(invocation, 'db sign'),
           );
         };
@@ -788,9 +803,10 @@ export const migrationStatusCommand = defineOrmCommand({
                   refName: activeRefName,
                   plan: await appPlan(),
                   listCommand: cliCommand(invocation, 'migration list'),
-                  ...(separateMigrations
+                  ...(planOnTopReason !== undefined
                     ? {
-                        separateMigrations: {
+                        planOnTop: {
+                          reason: planOnTopReason,
                           emitCommand: cliCommand(invocation, 'contract emit'),
                           mayBePlanned:
                             (await appPlanArguments(false)).startsAfterUnapplied === true,

@@ -342,15 +342,18 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   const mergeKeeping = (added: string) =>
     `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
   const MERGE = mergeKeeping(MISSING);
-  const HOW =
-    'Run `{bin} contract emit`, then plan your change again on top, data changes included. This prints how';
-  const PLAN_AGAIN = {
+  const EMIT = 'Then run `{bin} contract emit`';
+  const COPY = 'copy your data changes into its migration.ts';
+  const REF_SET =
+    'point the ref at the new migration with `{bin} migration ref set production <new migration>`';
+  const PLAN_ON_TOP = `Plan your change again on top, from ${MISSING} or the last migration the merge brought after it`;
+  const MERGE_STEP = { kind: 'user-choice', label: `${MERGE} ${EMIT}` };
+  const planStep = (rest: string) => ({
     kind: 'run-command',
-    label: `${MERGE} ${HOW}`,
-    command: '{bin} db migrate --dry-run --db <url>',
-  };
-  const PLAN_COMMAND = `\`{bin} migration plan --from ${MISSING} --name <name>\` (or from the last migration after it)`;
-  const REF_SET = '`{bin} migration ref set production <new migration>`';
+    label: `${PLAN_ON_TOP}${rest}`,
+    command: `{bin} migration plan --from ${MISSING} --name <name>`,
+  });
+  const PLAN_STEP = planStep(`. Before you deploy, ${COPY} and run that file`);
   const NOT_ON_A_BRANCH = `Only if ${MISSING} was planned again under another name, or deleted on purpose`;
   const dropLabel = (condition: string) =>
     `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
@@ -376,12 +379,13 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
         `  ${FETCH.command}`,
         `${FIND.label}:`,
         `  ${FIND.command}`,
-        `${PLAN_AGAIN.label}:`,
-        `  ${PLAN_AGAIN.command}`,
+        MERGE_STEP.label,
+        `${PLAN_STEP.label}:`,
+        `  ${PLAN_STEP.command}`,
         `${PREVIEW_DROP.label}:`,
         `  ${PREVIEW_DROP.command}`,
       ].join('\n'),
-      nextActions: [FETCH, FIND, PLAN_AGAIN, PREVIEW_DROP],
+      nextActions: [FETCH, FIND, MERGE_STEP, PLAN_STEP, PREVIEW_DROP],
       meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [MISSING] },
     });
   });
@@ -400,7 +404,8 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
           ...FIND,
           label: `Find the branch that has ${MISSING} (if git finds nothing, ask whoever deployed it)`,
         },
-        { ...PLAN_AGAIN, label: `${mergeKeeping('the missing migrations')} ${HOW}` },
+        choice(`${mergeKeeping('the missing migrations')} ${EMIT}`),
+        PLAN_STEP,
         {
           ...PREVIEW_DROP,
           label: dropLabel(several),
@@ -423,28 +428,32 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.meta?.['missingMigrations']).toEqual(names);
   });
 
-  it.each([
-    {
-      case: 'with the flags the user gave',
-      overrides: {
-        targetRefName: 'production',
-        invocation: { ...invocation, rerunArgs: ['--to', 'production', '--no-advance-ref'] },
-      },
-      command: '{bin} db migrate --to production --no-advance-ref --dry-run --db <url>',
-    },
-    {
-      case: 'to the ref, when the flags are not known',
-      overrides: { targetRefName: 'production' },
-      command: '{bin} db migrate --to production --dry-run --db <url>',
-    },
-    {
-      case: 'to the hash, when it is not the emitted contract',
-      overrides: { targetHash: HASH_A },
-      command: `{bin} db migrate --to ${HASH_A} --dry-run --db <url>`,
-    },
-  ])('prints the refused deploy as a dry run, $case', ({ overrides, command }) => {
-    expect(mismatch(ledger, overrides).nextActions?.[2]).toEqual({ ...PLAN_AGAIN, command });
+  it('says to point the ref the command was given at the new migration', () => {
+    expect(mismatch(ledger, { targetRefName: 'production' }).nextActions?.slice(2, 4)).toEqual([
+      MERGE_STEP,
+      planStep(`. Before you deploy, ${COPY}, run that file, and ${REF_SET}`),
+    ]);
   });
+
+  it.each([
+    { case: 'the db ref', overrides: { targetRefName: 'db' }, flags: ['--to', 'db'] },
+    { case: 'another hash', overrides: { targetHash: HASH_A }, flags: ['--to', HASH_A] },
+    { case: 'the hash of the emitted contract', overrides: {}, flags: ['--to', HASH_B] },
+  ])(
+    'says to deploy without --to when the command was given $case, which stays where it is',
+    ({ overrides, flags }) => {
+      const envelope = mismatch(ledger, {
+        ...overrides,
+        invocation: { ...invocation, rerunArgs: [...flags, '--no-advance-ref'] },
+      });
+
+      expect(envelope.nextActions?.[3]).toEqual(
+        planStep(
+          `. Before you deploy, ${COPY}, run that file, and deploy to it without \`--to\`: \`{bin} db migrate --no-advance-ref --db <url>\``,
+        ),
+      );
+    },
+  );
 
   it.each([
     {
@@ -472,25 +481,21 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       afterwards:
         'It also applied 20261014T0000_request_description_again, which is on disk here but ends at another contract hash.',
     },
-  ])(
-    'keeps the plan and the ref step, which the next refusal does not print, when $case',
-    ({ moved, afterwards }) => {
-      const envelope = mismatch(moved, { targetRefName: 'production' });
+  ])('says that the deploy may still be refused when $case', ({ moved, afterwards }) => {
+    const envelope = mismatch(moved, { targetRefName: 'production' });
 
-      expect(envelope.why).toBe(
-        `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
-      );
-      expect(envelope.nextActions?.slice(0, 3)).toEqual([
-        FETCH,
-        FIND,
-        {
-          kind: 'run-command',
-          label: `${MERGE} Run \`{bin} contract emit\`, plan your change again with ${PLAN_COMMAND}, and point the ref at the new migration with ${REF_SET}. The database was moved again after ${MISSING}, so the deploy may still be refused. This prints what is left to do`,
-          command: '{bin} db migrate --to production --dry-run --db <url>',
-        },
-      ]);
-    },
-  );
+    expect(envelope.why).toBe(
+      `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
+    );
+    expect(envelope.nextActions?.slice(0, 4)).toEqual([
+      FETCH,
+      FIND,
+      MERGE_STEP,
+      planStep(
+        `. Before you deploy, ${COPY}, run that file, and ${REF_SET}. The deploy may still be refused, because the database was moved again after that migration; the error then says what is left`,
+      ),
+    ]);
+  });
 
   it('asks for no new plan when the database is already at the target', () => {
     const envelope = mismatch(ledger, { targetHash: HASH_DELETED });
@@ -499,7 +504,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       FETCH,
       FIND,
       choice(
-        `${MERGE} Run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
+        `${MERGE} ${EMIT} and deploy again. The database is already at the target, so it needs no new migration`,
       ),
       choice(
         `${NOT_ON_A_BRANCH}: the database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`,
@@ -517,9 +522,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       { targetHash: HASH_DELETED },
     );
 
-    expect(envelope.nextActions?.[2]).toEqual(
-      choice(`${MERGE} Run \`{bin} contract emit\` and deploy again.`),
-    );
+    expect(envelope.nextActions?.[2]).toEqual(choice(`${MERGE} ${EMIT} and deploy again`));
   });
 
   it('names a migration the ledger records twice once, as one missing migration', () => {
@@ -556,23 +559,24 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      PLAN_AGAIN,
+      MERGE_STEP,
+      PLAN_STEP,
       choice(`${NOT_ON_A_BRANCH}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
     ]);
     expect(JSON.stringify(envelope)).not.toContain('db update');
   });
 
   describe('when the change policy permits only db update', () => {
-    const preview = (steps: string, command: string) => ({
+    const previewStep = (command: string) => ({
       kind: 'run-command',
-      label: `${MERGE} ${steps} This database's change policy permits only db update, which runs no data changes, so make yours by hand. Apply it only if this preview drops nothing you or another branch needs`,
+      label:
+        "Preview the change, since this database's change policy permits only db update. Apply it only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update runs none",
       command,
     });
-    const PLAN = `Run \`{bin} contract emit\`, plan your change again with ${PLAN_COMMAND}`;
-    const mergeAction = (
+    const mergeSteps = (
       rows: readonly LedgerEntryRecord[],
       overrides: Partial<ContractSignatureOutsideGraph> = {},
-    ) => mismatch(rows, { change: ['reconcile'], ...overrides }).nextActions?.[2];
+    ) => mismatch(rows, { change: ['reconcile'], ...overrides }).nextActions?.slice(2, -1);
     const moved = [
       applied('20261001T0000_initial', null, HASH_A),
       applied(MISSING, HASH_A, HASH_OTHER),
@@ -580,12 +584,11 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     ];
 
     it('plans, moves the ref, then previews db update to it', () => {
-      expect(mergeAction(ledger, { targetRefName: 'production' })).toEqual(
-        preview(
-          `${PLAN}, and point the ref at the new migration with ${REF_SET}.`,
-          '{bin} db update --to production --dry-run --db <url>',
-        ),
-      );
+      expect(mergeSteps(ledger, { targetRefName: 'production' })).toEqual([
+        MERGE_STEP,
+        planStep(`, then ${REF_SET}`),
+        previewStep('{bin} db update --to production --dry-run --db <url>'),
+      ]);
     });
 
     it.each([
@@ -595,9 +598,11 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     ])(
       'plans, then previews db update to the emitted contract, $case',
       ({ rows, targetRefName }) => {
-        expect(mergeAction(rows, { targetRefName })).toEqual(
-          preview(`${PLAN}.`, '{bin} db update --dry-run --db <url>'),
-        );
+        expect(mergeSteps(rows, { targetRefName })).toEqual([
+          MERGE_STEP,
+          planStep(''),
+          previewStep('{bin} db update --dry-run --db <url>'),
+        ]);
       },
     );
 
@@ -605,11 +610,11 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       { case: 'by the missing migration', rows: ledger },
       { case: 'by a later db update', rows: moved },
     ])('has nothing to apply when the database was brought to the target $case', ({ rows }) => {
-      expect(mergeAction(rows, { targetHash: HASH_DELETED })).toEqual(
+      expect(mergeSteps(rows, { targetHash: HASH_DELETED })).toEqual([
         choice(
-          `${MERGE} Run \`{bin} contract emit\`. The database is already at the target, so there is nothing to apply.`,
+          `${MERGE} ${EMIT}. The database is already at the target, so there is nothing to apply`,
         ),
-      );
+      ]);
     });
   });
 
@@ -619,7 +624,10 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      { ...PLAN_AGAIN, command: `{bin} db migrate --to ${HASH_OTHER} --dry-run --db <url>` },
+      MERGE_STEP,
+      planStep(
+        `. Before you deploy, ${COPY}, run that file, and deploy to it without \`--to\`: \`{bin} db migrate --db <url>\``,
+      ),
       choice(
         `${NOT_ON_A_BRANCH}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`,
       ),
@@ -632,7 +640,8 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      PLAN_AGAIN,
+      MERGE_STEP,
+      PLAN_STEP,
       choice(
         `${NOT_ON_A_BRANCH}: the database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
       ),
@@ -657,6 +666,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
         nextActions: [
           FETCH,
           { command: FIND.command },
+          { kind: 'user-choice' },
           { kind: 'run-command' },
           { kind: 'run-command' },
         ],
@@ -749,8 +759,8 @@ describe('errorSignatureOutsideGraph on a database with no recorded change polic
       applied('20261013T0910_waiting_list', HASH_A, HASH_DELETED),
     ]);
 
-    expect(envelope.nextActions).toHaveLength(4);
-    expect(envelope.nextActions?.[3]).toEqual(
+    expect(envelope.nextActions).toHaveLength(5);
+    expect(envelope.nextActions?.[4]).toEqual(
       author(
         'Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author',
       ),

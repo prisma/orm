@@ -21,7 +21,8 @@ The error for a database whose signature names a contract outside the migration 
   why: The database applied 20261013T0910_waiting_list, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names 267755c4…, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is 9f1e02ab….
 → Fetch every branch: git fetch --all
 → Find the branch that has it (if git finds nothing, ask whoever deployed it): git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
-→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Run `prisma contract emit`, then plan your change again on top, data changes included. This prints how: prisma db migrate --to production --dry-run --db <url>
+→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit`
+→ Plan your change again on top, from 20261013T0910_waiting_list or the last migration the merge brought after it. Before you deploy, copy your data changes into its migration.ts, run that file, and point the ref at the new migration with `prisma migration ref set production <new migration>`: prisma migration plan --from 20261013T0910_waiting_list --name <name>
 → Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations that bring it back onto the graph: one from 9f1e02ab… to its current contract, then one from there to 4b1c…e09a. Commit them and deploy again.
 ```
 

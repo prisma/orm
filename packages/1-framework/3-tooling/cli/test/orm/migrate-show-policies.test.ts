@@ -150,8 +150,7 @@ describe('db migrate --dry-run with no path to the target', () => {
         code: 'MIGRATION.PATH_UNREACHABLE',
         nextActions: expect.arrayContaining([
           expect.objectContaining({
-            label: 'Plan the missing edge',
-            command: expect.stringContaining(`migration plan --from ${C2} --to production`),
+            command: expect.stringContaining(`migration plan --from ${C2} --name <name>`),
           }),
           expect.objectContaining({
             label: 'Apply it',

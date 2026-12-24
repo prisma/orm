@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeRef } from '@internal/migration-tools/refs';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -16,6 +16,7 @@ import {
   runMigrate,
   runOnEngine,
   runRef,
+  selfEmitMigration,
   setupJourney,
   sql,
   swapContract,
@@ -134,6 +135,25 @@ const AUTHOR_MIGRATIONS = (migration: string, from: string, target: string) =>
 const NOT_ON_A_BRANCH = (migration: string) =>
   `Only if ${migration} was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
 
+/** Adds a data change to a planned migration's `migration.ts` by hand, and runs that file. */
+async function addDataChange(
+  ctx: JourneyContext,
+  dirName: string,
+  statement: string,
+): Promise<void> {
+  const migrationTs = join(appMigrationsDir(ctx), dirName, 'migration.ts');
+  const scaffold = readFileSync(migrationTs, 'utf-8');
+  const end = scaffold.lastIndexOf('    ];');
+  expect(end).toBeGreaterThan(0);
+  const operation = `      rawSql({ id: 'data.own', label: 'Own data change', operationClass: 'data', target: { id: 'postgres' }, precheck: [], execute: [{ description: 'own', sql: ${JSON.stringify(statement)} }], postcheck: [] }),\n`;
+  writeFileSync(
+    migrationTs,
+    `import { rawSql } from '@internal/target-postgres/migration';\n${scaffold.slice(0, end)}${operation}${scaffold.slice(end)}`,
+  );
+  const emitted = await selfEmitMigration(ctx, ['--dir', join(appMigrationsDir(ctx), dirName)]);
+  expect(emitted.exitCode, emitted.stderr).toBe(0);
+}
+
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
 function printedDbUpdateArgs(error: MigrateErrorJson, label: string): readonly string[] {
   const command = error.nextActions?.find((action) => action.label === label)?.command;
@@ -217,12 +237,11 @@ withTempDir(({ createTempDir }) => {
                     'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                   command: `git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
+                { kind: 'user-choice', label: expect.stringContaining("keep both sides' changes") },
                 {
                   kind: 'run-command',
-                  label: expect.stringContaining(
-                    'plan your change again on top, data changes included. This prints how',
-                  ),
-                  command: 'prisma-test db migrate --dry-run',
+                  label: expect.stringContaining('copy your data changes into its migration.ts'),
+                  command: `prisma-test migration plan --from ${deleted} --name <name>`,
                 },
                 { kind: 'user-choice', label: AUTHOR_MIGRATIONS(deleted, initialHash, targetHash) },
               ],
@@ -254,14 +273,14 @@ withTempDir(({ createTempDir }) => {
             const actions = stripAnsi(`${drift.stdout}\n${drift.stderr}`)
               .split('\n')
               .filter((line) => line.startsWith('→ '));
-            expect(actions).toHaveLength(4);
+            expect(actions).toHaveLength(5);
             expect(actions[0]).toBe('→ Fetch every branch: git fetch --all');
             expect(actions[1]).toMatch(
               new RegExp(
                 `^→ Find the branch that has it .*: git log .* migrations/app/${deleted}$`,
               ),
             );
-            expect(actions[3]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
+            expect(actions[4]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
           });
         });
       },
@@ -364,6 +383,78 @@ withTempDir(({ createTempDir }) => {
             expect(deployed.exitCode, deployed.stderr).toBe(0);
             expect((await sql(connectionString, 'select * from "user"')).rows).toEqual([
               { id: 1, email: 'ada@example.com', phone: '555', bio: null },
+            ]);
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it.each([
+      { ref: "the user's own migration", leaveRefAt: 'own' },
+      { ref: "the other branch's contract", leaveRefAt: 'theirs' },
+      { ref: 'the contract before both branches', leaveRefAt: 'common' },
+    ] as const)(
+      'keeps the other branch and runs the data change of the user when the printed steps are followed and the merge leaves the ref at $ref',
+      async ({ leaveRefAt }) => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const setRef = async (to: string) =>
+              expect((await runRef(ctx, ['set', 'production', to])).exitCode).toBe(0);
+            const emit = async (contract: Parameters<typeof swapContract>[1]) => {
+              swapContract(ctx, contract);
+              expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            };
+            const plan = async (args: readonly string[]) => {
+              const planned = await planMigrationAndSelfEmit(ctx, args);
+              expect(planned.exitCode, planned.stderr).toBe(0);
+              return getLatestMigrationDir(ctx)!;
+            };
+            const deploy = ['--to', 'production', '--no-advance-ref'];
+
+            await emit('contract-base');
+            const initial = await plan(['--name', 'initial']);
+            await setRef(initial);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+
+            await emit('contract-phone');
+            const theirs = await plan(['--from', initial, '--name', 'a-phone']);
+            expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
+            await sql(
+              connectionString,
+              `insert into "user" (id, email, phone) values (1, 'ada@example.com', '555')`,
+            );
+            const theirDir = join(appMigrationsDir(ctx), theirs);
+            const otherBranch = join(ctx.testDir, 'other-branch');
+            renameSync(theirDir, otherBranch);
+
+            await emit('contract-bio');
+            const own = await plan(['--from', initial, '--name', 'b-bio']);
+            if (leaveRefAt !== 'common') await setRef(own);
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+
+            renameSync(otherBranch, theirDir);
+            if (leaveRefAt === 'theirs') await setRef(theirs);
+            await emit('contract-phone-bio');
+
+            const step = refused.nextActions?.find(({ command }) =>
+              command?.includes(' migration plan '),
+            );
+            const again = await plan([
+              ...(step?.command ?? '').replace('<name>', 'c-bio-again').split(' ').slice(3),
+            ]);
+            await addDataChange(ctx, again, `update "public"."user" set "bio" = 'new here'`);
+            const [refSet] =
+              /migration ref set production <new migration>/.exec(step?.label ?? '') ?? [];
+            await runRef(ctx, (refSet ?? '').replace('<new migration>', again).split(' ').slice(2));
+
+            const deployed = await runMigrate(ctx, deploy);
+            expect(deployed.exitCode, deployed.stderr).toBe(0);
+            expect((await sql(connectionString, 'select * from "user"')).rows).toEqual([
+              { id: 1, email: 'ada@example.com', phone: '555', bio: 'new here' },
             ]);
           });
         });

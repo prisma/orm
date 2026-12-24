@@ -13,6 +13,7 @@ import { actionsAsText, chooseAction, DATABASE_REF, runCommandAction } from './n
 import {
   type CliInvocation,
   cliCommand,
+  dbMigrateToEmitted,
   printedPath,
   refSetToNewMigration,
 } from './printed-command';
@@ -214,53 +215,37 @@ function findTheBranch(found: ContractSignatureOutsideGraph, { names, newest }: 
   );
 }
 
-/** The refused `db migrate` as a dry run, with the flags the user gave, or the target when they are not known. */
-function dryRunOfTheDeploy(
-  found: ContractSignatureOutsideGraph,
-  owner: SpaceOwner & { readonly kind: 'application' },
-): string {
-  const { invocation, targetRefName, targetHash } = found;
-  const target =
-    targetRefName ?? (targetHash === owner.emittedContractHash ? undefined : targetHash);
-  return cliCommand(invocation, 'db migrate', [
-    ...(invocation.rerunArgs ?? (target === undefined ? [] : ['--to', shellQuoted(target)])),
-    '--dry-run',
-  ]);
-}
-
 /**
- * Merging the branch, and what follows. After the merge, the refusal the dry run gets prints the
- * plan, the data changes and the ref step as commands of their own, so the label leaves them out. It
- * keeps the plan and the ref step in two cases, where the next refusal would offer `db update` to the
- * ref as it is: a database that permits only `db update`, and one moved again after the migration.
+ * Merging the branch, then planning the user's change again on top. These name every step up to the
+ * deploy, because no later refusal prints them all: the merge can leave the ref at the user's own
+ * migration, at the other branch's contract or at the contract before both. The plan starts at the
+ * missing migration, which is right wherever the ref is.
  */
-function mergeTheBranch(
+function mergeThenPlanAgain(
   found: ContractSignatureOutsideGraph,
   owner: SpaceOwner & { readonly kind: 'application' },
   { names, newest, endsAtNewest }: MissingMigrations,
-): NextAction {
+): readonly NextAction[] {
   const { invocation, targetRefName } = found;
-  const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`;
-  const emit = `Run \`${cliCommand(invocation, 'contract emit')}\``;
+  const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost. Then run \`${cliCommand(invocation, 'contract emit')}\``;
   const onlyDbUpdate = found.change?.includes('migrate') === false;
   if (found.signatureHash === found.targetHash) {
     if (onlyDbUpdate) {
-      return chooseAction(
-        `${merge} ${emit}. The database is already at the target, so there is nothing to apply.`,
-      );
+      return [
+        chooseAction(
+          `${merge}. The database is already at the target, so there is nothing to apply`,
+        ),
+      ];
     }
-    return chooseAction(
-      endsAtNewest
-        ? `${merge} ${emit} and deploy again. The database is already at the target, so it needs no new migration.`
-        : `${merge} ${emit} and deploy again.`,
-    );
+    return [
+      chooseAction(
+        endsAtNewest
+          ? `${merge} and deploy again. The database is already at the target, so it needs no new migration`
+          : `${merge} and deploy again`,
+      ),
+    ];
   }
-  if (!onlyDbUpdate && endsAtNewest) {
-    return runCommandAction(
-      `${merge} ${emit}, then plan your change again on top, data changes included. This prints how`,
-      dryRunOfTheDeploy(found, owner),
-    );
-  }
+  const planAgain = `Plan your change again on top, from ${newest} or the last migration the merge brought after it`;
   const plan = cliCommand(invocation, 'migration plan', [
     '--from',
     shellQuoted(newest),
@@ -268,23 +253,50 @@ function mergeTheBranch(
     '<name>',
   ]);
   const refToMove = targetRefName === DATABASE_REF ? undefined : targetRefName;
-  const planAgain = `${emit}, plan your change again with \`${plan}\` (or from the last migration after it)${
+  const pointTheRef =
     refToMove === undefined
-      ? ''
-      : `, and point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``
-  }.`;
-  return onlyDbUpdate
-    ? runCommandAction(
-        `${merge} ${planAgain} This database's change policy permits only db update, which runs no data changes, so make yours by hand. Apply it only if this preview drops nothing you or another branch needs`,
+      ? undefined
+      : `point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
+  if (onlyDbUpdate) {
+    return [
+      chooseAction(merge),
+      runCommandAction(
+        pointTheRef === undefined ? planAgain : `${planAgain}, then ${pointTheRef}`,
+        plan,
+      ),
+      runCommandAction(
+        "Preview the change, since this database's change policy permits only db update. Apply it only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update runs none",
         cliCommand(invocation, 'db update', [
           ...(refToMove === undefined ? [] : ['--to', shellQuoted(refToMove)]),
           '--dry-run',
         ]),
-      )
-    : runCommandAction(
-        `${merge} ${planAgain} The database was moved again after ${newest}, so the deploy may still be refused. This prints what is left to do`,
-        dryRunOfTheDeploy(found, owner),
-      );
+      ),
+    ];
+  }
+  const copy = 'copy your data changes into its migration.ts';
+  const namedAnotherTarget =
+    targetRefName === DATABASE_REF ||
+    found.targetHash !== owner.emittedContractHash ||
+    invocation.rerunArgs?.includes('--to') === true;
+  const last =
+    pointTheRef ??
+    (namedAnotherTarget
+      ? `deploy to it without \`--to\`: \`${dbMigrateToEmitted(invocation)}\``
+      : undefined);
+  return [
+    chooseAction(merge),
+    runCommandAction(
+      [
+        `${planAgain}. Before you deploy, ${last === undefined ? `${copy} and run that file` : `${copy}, run that file, and ${last}`}`,
+        ...(endsAtNewest
+          ? []
+          : [
+              'The deploy may still be refused, because the database was moved again after that migration; the error then says what is left',
+            ]),
+      ].join('. '),
+      plan,
+    ),
+  ];
 }
 
 /** The recovery of `advice` for a migration no other branch has: `db update` only as a dry run, and never as the next step of a sequence. */
@@ -317,7 +329,7 @@ function missingMigrationsAdvice(
   const nextActions = [
     runCommandAction('Fetch every branch', 'git fetch --all'),
     findTheBranch(found, missing),
-    mergeTheBranch(found, owner, missing),
+    ...mergeThenPlanAgain(found, owner, missing),
     whenPlannedAgainOrDeleted(missing, advice),
   ];
   return {

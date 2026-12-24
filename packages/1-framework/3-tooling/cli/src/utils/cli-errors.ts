@@ -1528,8 +1528,18 @@ export function planThenApply(
   };
 }
 
-/** The plans that move a database whose contract and target each have migrations the other lacks. */
-export interface SeparateMigrationsPlans {
+/** Why a plan straight to the target would drop what the database has: see {@link PLAN_ON_TOP_WHY}. */
+export type PlanOnTopReason = 'separate' | 'passed';
+
+export const PLAN_ON_TOP_WHY: Record<PlanOnTopReason, string> = {
+  separate:
+    'The database and the target each have migrations the other lacks. They usually come from two branches.',
+  passed: 'The database has already passed the target, which the ref still names.',
+};
+
+/** The plans that move a database when a plan straight to the target would drop what it has. */
+export interface PlanOnTopPlans {
+  readonly reason: PlanOnTopReason;
   /** From the database's contract to the emitted contract, which has the changes of both. */
   readonly toEmitted: MigrationPlanArguments;
   /** From the database's contract to the target as it is, when that is not the emitted contract. */
@@ -1539,11 +1549,11 @@ export interface SeparateMigrationsPlans {
 }
 
 /**
- * The advice when the database and the target each have migrations the other lacks. A plan straight to
- * the target drops what only the database has, so the plan to the emitted contract comes first.
+ * The advice when a plan straight to the target would drop what the database has: the plan to the
+ * emitted contract comes first, and the one to the target last, for somebody who wants that.
  */
 export function planAgainThenApply(
-  plans: SeparateMigrationsPlans,
+  plans: PlanOnTopPlans,
   invocation: CliInvocation,
 ): PathUnreachableAdvice {
   const ref = plans.refName === DATABASE_REF ? undefined : plans.refName;
@@ -1551,7 +1561,7 @@ export function planAgainThenApply(
     plans.toTarget === undefined ? undefined : printedPlan(invocation, plans.toTarget, []);
   const nextActions = [
     planAction(
-      `Put both sides' changes in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${plans.toEmitted.startsAfterUnapplied === true ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again' : ''}`,
+      `Put ${plans.reason === 'separate' ? "both sides' changes" : 'what you want to deploy'} in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${plans.toEmitted.startsAfterUnapplied === true ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again' : ''}`,
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
     runCommandAction(
@@ -1562,7 +1572,9 @@ export function planAgainThenApply(
       ? [runCommandAction('Apply it', dbMigrateToEmitted(invocation))]
       : [
           runCommandAction(
-            'Point the ref at the new migration',
+            plans.reason === 'separate'
+              ? 'Point the ref at the new migration'
+              : 'Point the ref at the new migration, or at a later one that is already on disk',
             refSetToNewMigration(invocation, ref),
           ),
           runCommandAction(
@@ -1578,7 +1590,9 @@ export function planAgainThenApply(
       ? []
       : [
           planAction(
-            'Only if the database may lose what the target does not have: plan straight to the target',
+            plans.reason === 'separate'
+              ? 'Only if the database may lose what the target does not have: plan straight to the target'
+              : 'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target',
             toTarget,
           ),
         ]),

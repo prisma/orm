@@ -28,7 +28,7 @@ There are two ways to bring such a database back: `db update`, and authored migr
 | The ledger's last row is a migration | Author migrations |
 | The ledger is empty or cannot be read | Author migrations, the safer way when nothing is known |
 
-The table does not apply in three cases. When the policies cannot be read, the error only asks for that to be repaired first. When the database is already at the target, or `db update` cannot reach the target, the advice is always to author migrations.
+The table does not apply in three cases. When the policies cannot be read, the error asks for that to be repaired first, in place of this advice. When the database is already at the target, or `db update` cannot reach the target, the advice is always to author migrations.
 
 This is advice only. What a database permits stays as ADR 320 says: one that records no change policy permits both ways, so `db update` still runs on it.
 

@@ -578,7 +578,7 @@ Every database records two policies, and every command that changes a database o
 | `migrate` | Walk the migration graph, running recorded migrations | `db migrate`, a Composer deploy |
 | `reconcile` | Plan and apply the difference to a contract, then sign | `db init`, `db update`, `db sign` |
 
-A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) advises only one of `db update` and authored migrations: by the recorded policy when it names one way, else the ref's, else by what changed the database last.
+A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too.
 
 **Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command that changes a database except `db init` enforces them before it runs anything:
 

@@ -229,6 +229,41 @@ describe('a contract space whose signature is outside its migration graph', () =
     });
   });
 
+  it('repeats the flags the user gave, but not --to, in the deploy it prints for a database whose migration is missing', async () => {
+    const cwd = await buildProject();
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: UNKNOWN, invariants: [], meta: {} }]]),
+    );
+    mocks.readLedger.mockResolvedValue([
+      {
+        space: 'app',
+        migrationName: '20261013T0910_waiting_list',
+        migrationHash: 'sha256:waiting_list',
+        from: null,
+        to: UNKNOWN,
+        appliedAt: new Date(0),
+        operationCount: 1,
+      },
+    ]);
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--to', C1, '--no-advance-ref', '--json'],
+      { cwd },
+    );
+
+    expect(errorOf(run)).toMatchObject({
+      error: {
+        nextActions: expect.arrayContaining([
+          expect.objectContaining({
+            label: expect.stringContaining(
+              'deploy to it without `--to`: `prisma-test db migrate --no-advance-ref`',
+            ),
+          }),
+        ]),
+      },
+    });
+  });
+
   it('refuses db migrate --to @db with a signature outside the graph, printing no db update', async () => {
     const cwd = await buildProject();
     writeProjectManifest(cwd);

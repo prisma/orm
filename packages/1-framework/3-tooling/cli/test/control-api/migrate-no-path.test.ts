@@ -180,10 +180,11 @@ describe('executeMigrate with no path to the target', () => {
           command:
             'git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
         },
+        { kind: 'user-choice', label: expect.stringContaining('keep both sides') },
         {
           kind: 'run-command',
-          label: expect.stringContaining('plan your change again on top, data changes included'),
-          command: '{bin} db migrate --dry-run --db <url>',
+          label: expect.stringContaining('copy your data changes into its migration.ts'),
+          command: '{bin} migration plan --from 20261013T0910_request_description --name <name>',
         },
         {
           kind: 'user-choice',
@@ -227,10 +228,11 @@ describe('executeMigrate with no path to the target', () => {
           label: expect.any(String),
           command: 'git log --all --source --oneline -- migrations/app/20260101T0000_initial',
         },
+        { kind: 'user-choice', label: expect.stringContaining('keep both sides') },
         {
           kind: 'run-command',
-          label: expect.stringContaining('plan your change again on top, data changes included'),
-          command: '{bin} db migrate --dry-run --db <url>',
+          label: expect.stringContaining('copy your data changes into its migration.ts'),
+          command: '{bin} migration plan --from 20260101T0000_initial --name <name>',
         },
         {
           kind: 'user-choice',
@@ -864,7 +866,47 @@ describe('executeMigrate with no path to the target', () => {
       expect(envelope.nextActions?.[0]).toMatchObject({ label: 'Plan the missing edge' });
     });
 
-    it('keeps the plan to the target for a rollback', () => {
+    it('plans on top first, and back to the ref last, when the database has already passed the ref', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: { ...production, hash: BASE } },
+        { to: BASE, rerunArgs: ['--to', 'production'] },
+      );
+
+      expect(envelope.why).toContain(
+        'The database has already passed the target, which the ref still names.',
+      );
+      expect(envelope.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label:
+            "Put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract",
+          command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Copy your own data changes into its migration.ts, then run that file',
+          command: 'node <migration directory>/migration.ts',
+        },
+        {
+          kind: 'run-command',
+          label: 'Point the ref at the new migration, or at a later one that is already on disk',
+          command: '{bin} migration ref set production <new migration>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Apply it',
+          command: '{bin} db migrate --to production --db <url>',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target',
+          command: `{bin} migration plan --from ${WAITING_LIST} --to production`,
+        },
+      ]);
+    });
+
+    it('keeps the plan to a contract the user named, which is going back on purpose', () => {
       const envelope = envelopeOf({ kind: 'hash', hash: BASE }, { to: BASE });
 
       expect(envelope.nextActions?.[0]).toEqual({

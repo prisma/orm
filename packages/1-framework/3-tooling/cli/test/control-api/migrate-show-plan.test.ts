@@ -257,9 +257,11 @@ describe('executeMigrateShowPlan', () => {
     result: Awaited<ReturnType<typeof executeMigrateShowPlan<never>>>,
   ): readonly (string | undefined)[] | undefined {
     if (result.ok) return undefined;
-    return result.failure.nextActions
-      ?.slice(0, 2)
-      .map((action) => (action.kind === 'run-command' ? action.command : undefined));
+    const commands = result.failure.nextActions?.map((action) =>
+      action.kind === 'run-command' ? action.command : undefined,
+    );
+    const deploy = commands?.findIndex((command) => command?.startsWith('{bin} db migrate')) ?? -1;
+    return commands?.slice(0, deploy + 1);
   }
 
   it('advises --to with the hash when no path reaches a contract a migration names', async () => {
@@ -271,7 +273,7 @@ describe('executeMigrateShowPlan', () => {
     ]);
   });
 
-  it('advises --to with the ref name when the target is a ref', async () => {
+  it('advises a plan on top, then moving the ref, when the target is a ref the database has passed', async () => {
     await writeFile(
       join(appMigrationsDir, 'refs', 'staging.json'),
       JSON.stringify({ formatVersion: 1, hash: HASH_A, invariants: [] }),
@@ -280,7 +282,9 @@ describe('executeMigrateShowPlan', () => {
     const result = await previewOf({ appAt: HASH_B, to: 'staging' });
 
     expect(planThenApplyCommands(result)).toEqual([
-      `{bin} migration plan --from ${HASH_B} --to staging`,
+      `{bin} migration plan --from ${HASH_B} --name <name>`,
+      'node <migration directory>/migration.ts',
+      '{bin} migration ref set staging <new migration>',
       '{bin} db migrate --to staging',
     ]);
   });
@@ -294,6 +298,7 @@ describe('executeMigrateShowPlan', () => {
     expect(result.ok ? undefined : result.failure.meta).toMatchObject({ targetHash: emitted });
     expect(planThenApplyCommands(result)).toEqual([
       `{bin} migration plan --from ${HASH_B}`,
+      'node <migration directory>/migration.ts',
       '{bin} db migrate',
     ]);
   });
@@ -306,6 +311,7 @@ describe('executeMigrateShowPlan', () => {
 
     expect(planThenApplyCommands(result)).toEqual([
       `{bin} migration plan --from ${HASH_B}`,
+      'node <migration directory>/migration.ts',
       '{bin} db migrate',
     ]);
   });

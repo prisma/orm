@@ -87,10 +87,11 @@ withTempDir(({ createTempDir }) => {
                   'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                 command: `git log --all --source --oneline -- migrations/app/${deleted}`,
               },
+              { kind: 'user-choice', label: expect.stringContaining("keep both sides' changes") },
               {
                 kind: 'run-command',
-                label: expect.stringContaining('plan your change again on top'),
-                command: 'prisma-test db migrate --dry-run',
+                label: expect.stringContaining('copy your data changes into its migration.ts'),
+                command: `prisma-test migration plan --from ${deleted} --name <name>`,
               },
               { kind: 'user-choice', label: recovery },
             ],
@@ -160,7 +161,11 @@ withTempDir(({ createTempDir }) => {
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: 'git fetch --all' },
             { command: expect.stringMatching(/^git log /) },
-            { command: expect.stringMatching(/ db migrate --to production --dry-run($| )/) },
+            { label: expect.stringContaining("keep both sides' changes") },
+            {
+              label: expect.stringContaining('migration ref set production <new migration>'),
+              command: expect.stringMatching(/ migration plan --from /),
+            },
             {
               label: expect.stringContaining(
                 'production declares that its database changes only through migrations. Author migrations',

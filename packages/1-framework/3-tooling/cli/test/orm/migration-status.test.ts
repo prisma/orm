@@ -189,6 +189,31 @@ describe('migration status', () => {
     },
   );
 
+  it('plans on top, not back to the ref, when the database has already passed the contract the ref names', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    const waitingList = 'd'.repeat(64);
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+      hash: HASH_BASE,
+      invariants: [],
+    });
+    const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'production'],
+      { cwd: project.dir },
+    );
+
+    expect(statusHeadline(run)).toEqual(
+      `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)} via \`production\`). The database has already passed the target, which the ref still names. Put what you want to deploy in the contract source, run \`prisma-test contract emit\`, then plan again with \`prisma-test migration plan --from ${waitingList} --name <name>\`, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
+    );
+  });
+
   it('does not say to point the db ref, which records where the database is, at the new migration', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const own = 'c'.repeat(64);

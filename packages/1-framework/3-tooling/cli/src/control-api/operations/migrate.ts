@@ -60,6 +60,8 @@ import {
   errorPathUnreachable,
   type PathUnreachable,
   type PathUnreachableMeta,
+  PLAN_ON_TOP_WHY,
+  type PlanOnTopReason,
   planAgainThenApply,
   planThenApply,
 } from '../../utils/cli-errors';
@@ -106,7 +108,7 @@ import {
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
-import { haveSeparateMigrations } from './graph-queries';
+import { hasPassed, haveSeparateMigrations } from './graph-queries';
 import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
@@ -1272,7 +1274,13 @@ export function unreachableSpaceFailure(
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
     if (haveSeparateMigrations(run.appSpace.graph, space.fromHash, space.targetHash)) {
-      return buildSeparateMigrationsFailure(space, run);
+      return buildPlanOnTopFailure(space, run, 'separate');
+    }
+    if (
+      run.target?.kind === 'ref' &&
+      hasPassed(run.appSpace.graph, space.fromHash, space.targetHash)
+    ) {
+      return buildPlanOnTopFailure(space, run, 'passed');
     }
     return buildPathNotFoundFailure(
       space.spaceId,
@@ -1356,8 +1364,12 @@ export function buildPathNotFoundFailure(
   );
 }
 
-/** The `pathUnreachable` failure when the database and the target each have migrations the other lacks. */
-function buildSeparateMigrationsFailure(
+/**
+ * The `pathUnreachable` failure when a plan straight to the target would drop what the database has:
+ * each has migrations the other lacks (`separate`), or the target is a ref still at a contract the
+ * database has passed (`passed`).
+ */
+function buildPlanOnTopFailure(
   space: { readonly spaceId: string; readonly fromHash: string; readonly targetHash: string },
   run: {
     readonly appSpace: PlanSpace;
@@ -1365,6 +1377,7 @@ function buildSeparateMigrationsFailure(
     readonly invocation: CliInvocation;
     readonly change: readonly ChangeStrategy[] | undefined;
   },
+  target: PlanOnTopReason,
 ): CliStructuredError {
   const failure = pathNotFound(space.spaceId, space.fromHash, space.targetHash);
   const planTo = (end: PlanEnd) =>
@@ -1377,13 +1390,14 @@ function buildSeparateMigrationsFailure(
   return errorPathUnreachable(
     {
       ...failure,
-      why: `${failure.why} The database and the target each have migrations the other lacks. They usually come from two branches.`,
+      why: `${failure.why} ${PLAN_ON_TOP_WHY[target]}`,
     },
     planAgainThenApply(
       {
         toEmitted: planTo({ kind: 'emitted' }),
         toTarget: run.target === undefined ? undefined : planTo(planEndOf(run.target)),
         refName: run.target?.kind === 'ref' ? run.target.ref.name : undefined,
+        reason: target,
       },
       run.invocation,
     ),

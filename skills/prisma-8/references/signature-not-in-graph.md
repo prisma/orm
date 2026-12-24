@@ -6,11 +6,14 @@
 
 **Never reset or drop the database, and don't start with `db update`:** it drops what your contract does not have, such as the other branch's tables and rows.
 
-Look at the error first:
+Look at the error's title and `why` first (`--json` has the same in `meta`). If all you have is an older Composer message, run `prisma db migrate --to <ref> --dry-run --db <url>`: it changes nothing and prints the full error. `<url>` is the database that refused.
 
-- `meta.spaceId` is not `app`: the migrations are an extension's. Install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The rest of this page is for the application's own migrations.
-- `meta.missingMigrations` names a migration: follow *Bring the missing migration back*.
-- It is empty: go to *When no migration is missing*.
+- **The code is `MIGRATION.PATH_UNREACHABLE`:** this page is not for it. The database's contract is known here, so follow the actions it prints, in order.
+- **"The database has a migration that this checkout does not have":** follow *Bring the missing migration back*.
+- **It names an extension space** (`meta.spaceId` is not `app`): install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers.
+- **`why` says that a migration could not be read, or that an earlier release gave the contracts other hashes:** do what the error prints, and nothing from this page.
+- **`why` says "Another branch that is not merged here may have been deployed"** (`meta.missingMigrations` is absent or empty): the ledger could not be read or names no migration, so another branch may still be the cause. Look for one with `git fetch --all`, then `git log --all --source --oneline -- migrations/snapshots/<signed contract hash>`, and merge it as below. If git finds nothing, ask who deployed last.
+- **Anything else:** go to *When no migration is missing*.
 
 ## Bring the missing migration back
 
@@ -19,20 +22,21 @@ Look at the error first:
    - It names the user's own branch: the checkout may only be behind, so pull.
    - It finds nothing: ask the user who deployed the migration. The branch may not be pushed, or this clone may not fetch it. When nobody can say, stop, and run no recovery.
 2. **Merge it**, or `main` once the branch is merged there. Keep both sides' changes in the contract source, then run `prisma contract emit`. If the branch is not in `main` yet, ask the user which of the two to do. When you can't ask, merge the branch locally: that loses nothing and can be undone.
-3. **Plan your change again on top.** Skip this step when the error says the database is already at the target. The deploy as a dry run (`prisma db migrate --to <ref> --dry-run`) prints the commands. If it finds nothing to do, the merge left the ref at the other branch's contract, and your change is not in it yet: plan it all the same.
-   - Start from the last migration the merge brought: `prisma migration plan --from <migration dir> --name <name>`. A plan that starts earlier makes the deploy skip the migrations after it.
-   - Use another name than your old migration's, or the plan can fail with `MIGRATION.DIR_EXISTS`.
+3. **Plan your change again on top.** Skip this step when the error says the database is already at the target.
+   - `prisma migration plan --from <missing migration> --name <name>`, as the error prints it. If the merge brought migrations after that one, start from the last of them, or the deploy skips them.
+   - Pass the statements your old plan had, such as `--backfill`. Use another name than your old migration's, or the plan can fail with `MIGRATION.DIR_EXISTS`.
    - Copy the data changes from your old `migration.ts` into the new one, then run `node <migration dir>/migration.ts`. A deploy reads what that writes, not the file.
-   - If the deploy goes to a ref other than `db`, point it at the new migration: `prisma migration ref set <ref> <migration dir>`.
+   - If the deploy goes to a ref other than `db`, point it at the new migration: `prisma migration ref set <ref> <migration dir>`. The merge can leave the ref at your old migration, at the other branch's contract or at the one before both. Without this step, a deploy to the ref is refused, or succeeds without your change.
+   - Check the route: `prisma db migrate --to <ref> --dry-run --db <url>` lists only the migrations the merge brought and yours.
    - Conflicts in the ref files, and your old migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*.
-4. **Commit, then deploy.** If it is refused again, follow that error. A database whose policy permits only `db update` gets `prisma db update --to <ref> --dry-run` in place of the deploy: run it without `--dry-run` only if it drops nothing anybody needs, and make your data changes by hand, because it runs none.
+4. **Commit, then deploy.** If it is refused again, follow that error. A database whose policy permits only `db update` gets `prisma db update --to <ref> --dry-run --db <url>` in place of the route check and the deploy: run it without `--dry-run` only if it drops nothing anybody needs, and make your data changes by hand, because it runs none.
 5. **Push the branch** if you may, otherwise ask the user to. Tell them to get both branches into `main` soon: until then every other checkout meets the same refusal.
 
 **The exception: the migration's directory is still absent after the merge.** Then it was planned again under another name, or deleted on purpose, on the branch that had it or on yours. Do step 3 all the same, so that the target has both sides' changes, then use one of the recoveries below.
 
 ## When no migration is missing
 
-`db update`, `db init` or `db sign` moved the database to a contract no migration ends at, or a migration it ran was planned again. The error advises one of the two recoveries below: by the change policy the database records when that names one way, else by the one its ref declares, else by what changed the database last. You may know better:
+`db update`, `db init` or `db sign` moved the database to a contract no migration ends at, or a migration it ran was planned again. The error advises one of the two recoveries below. You may know better:
 
 - The database changes only through migrations: author migrations.
 - The user says its history does not need to be kept, and the change policy permits `db update`: use `db update`.
@@ -47,7 +51,7 @@ Reconcile it to the target with `db update`:
    - if it moves data into a new column or table, create that column or table by hand and copy the data with SQL, the way the transform would;
    - if it inserts rows the application needs, insert them by hand.
 
-   Run the dry run again to confirm the drops that remain lose nothing you need.
+   Run the dry run again. Go on only if it drops nothing anybody needs, on this branch or another.
 3. `prisma db update --db $DATABASE_URL --to <target>`, answering the data-loss questions with `--delete` or `--rename` (`references/migrations.md` § *Answer the data-loss questions*).
 4. Deploy again. The deploy finds the database at its target.
 
