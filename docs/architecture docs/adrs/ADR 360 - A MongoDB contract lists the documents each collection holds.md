@@ -92,7 +92,7 @@ The list is a set: the order of models, and two models stored alike, mean nothin
 
 ## What a reader checks
 
-A contract without the key was written by 8.0.1 or earlier, and is read, planned from and run as before. Its models may not have `unmappedFields` either, because nothing would give the type of those fields. Where a collection has the key, a reader refuses the contract unless all of these hold:
+A contract without the key was written by 8.0.1 or earlier, and is read, planned from and run as before. Its models may not have `unmappedFields` either, because nothing would give the type of those fields. The key also decides what the filter of an index means: with it, an object such as `{ "$oid": "…" }` is the BSON value it names, and without it the ordinary object that 8.0.1 sent to MongoDB ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#how-the-planner-pairs-indexes)). Where a collection has the key, a reader refuses the contract unless all of these hold:
 
 1. Every value object and value set a field refers to is in storage, at any depth. A value set of another contract space is not looked up.
 2. A field is not both a list and a dictionary.
@@ -104,6 +104,7 @@ A contract without the key was written by 8.0.1 or earlier, and is read, planned
 8. Each embedded model belongs to the model that embeds it, each variant is in the same namespace of the same contract as its base, and each root and reference is to a model with a collection, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
 9. Every `kind` that Prisma writes on a collection, index, validator or options object is there.
 10. Every other collection of the contract has the key too. This looks at one contract: an extension's contract may lack the key while the application's has it.
+11. The filter of every index holds each BSON value in the one form Prisma writes.
 
 The checks stay inside one contract. A relation that joins on fields may refer to a model of another contract space, and a field may use an enum of one; neither is followed. An embedded model or a variant may not be in another space, because no contract would record its fields. An application runs them when it starts, and it has no codecs to look types up in then, so the two checks that need codecs run in commands only.
 

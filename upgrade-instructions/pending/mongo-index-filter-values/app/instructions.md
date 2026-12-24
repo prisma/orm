@@ -2,7 +2,7 @@
 changes:
   - id: mongo-index-filter-values
     summary: |
-      The filter of a MongoDB index can hold a date, an ObjectId, a 64-bit integer and other BSON values. 8.0.1 accepted `{ "$oid": "…" }` or `{ "$date": "…" }` in a filter and sent it to MongoDB as an ordinary object, so the index held no document, and a unique one refused nothing. It also accepted the schema's name of a field that is stored under another, and an object that the contract stores with its keys in another order; both gave an index over the wrong documents. Emit the contract again and migrate to replace such an index. For a unique index, look for repeated values first.
+      The filter of a MongoDB index can hold a date, an ObjectId, a 64-bit integer and other BSON values. 8.0.1 accepted `{ "$oid": "…" }` or `{ "$date": "…" }` in a filter and sent it to MongoDB as an ordinary object, so the index held the wrong documents: none for most filters, so that a unique one refused nothing. It also accepted the schema's name of a field that is stored under another, and an object that the contract stores with its keys in another order; both gave an index over the wrong documents; and in a Prisma schema a number that was then rounded, such as `9007199254740993`, which `contract emit` now refuses. Emit the contract again and migrate to replace such an index. For a unique index, look for repeated values first.
     detection:
       glob: "**/*.{prisma,ts}"
       matches:
@@ -12,9 +12,11 @@ changes:
 
 ## `mongo-index-filter-values`
 
-The steps below apply when an index in a MongoDB contract has a filter (`filter:` in a Prisma schema, `partialFilterExpression` in TypeScript) that holds an object with one of these keys: `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`. A match in a `migration.ts` or in a query does not count. If no index has such a filter, only the next two sections can apply.
+The steps below apply when an index in a MongoDB contract has a filter (`filter:` in a Prisma schema, `partialFilterExpression` in TypeScript) that holds an object with one of these keys: `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`, or, in a Prisma schema, a number that a JavaScript number can round: a whole number beyond 9007199254740992, or any with more than 15 digits. A match in a `migration.ts` or in a query does not count. If no index has such a filter, only the next two sections can apply.
 
-`8.0.1` (`8.0.1-ea.0` for the MongoDB packages) created that index to compare with an ordinary object that has the key `$oid` or `$date`. It holds no document, so it made no query faster, and a unique one refused no repeated value. This release sends the value the filter names.
+`8.0.1` (`8.0.1-ea.0` for the MongoDB packages) created that index to compare with an ordinary object that has the key `$oid` or `$date`. That condition matched no document, so for most filters the index held none: it made no query faster, and a unique one refused no repeated value. A rounded number moved the limit of the index a little. This release sends the value the filter names.
+
+`prisma db schema --json` prints a filter in the form of the contract now: a date is `{ "$date": "…" }`, where it was plain text, and the ordinary object of an index that 8.0.1 made is `{ "$literal": { "$oid": "…" } }`. Change a script that reads it.
 
 ### A filter that uses the schema's name of a field
 

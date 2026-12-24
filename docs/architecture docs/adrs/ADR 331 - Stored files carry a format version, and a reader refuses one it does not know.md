@@ -126,7 +126,8 @@ In a contract or snapshot:
 - the parameters of a generator, which produces a default value such as an id;
 - the value of a literal default;
 - an index's `options`, which belong to the index type;
-- the MongoDB documents handed to the database as they are, such as a collection's validator and an index's partial filter.
+- the MongoDB documents handed to the database as they are, such as a collection's validator;
+- the filter of a MongoDB index, apart from the 14 keys that Extended JSON gives a meaning, such as `$oid`. When the contract's collections have `documentShapes`, a reader takes an object with one of these keys for the BSON value it names, and refuses another spelling. Without `documentShapes`, `8.0.1` wrote the contract, and the filter is taken as it is ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#how-the-planner-pairs-indexes)). The 14 keys are part of the format. Once MongoDB is generally available, giving another key a meaning needs a new format version: an earlier reader would take it for an ordinary object and build the wrong index, without noticing.
 
 In a SQL operation:
 
@@ -233,6 +234,8 @@ The third is the correction of a defect, and the only one so far. A check that s
 - `8.0.1` accepts a check of this kind that was written with a later release, because nothing in the file marks it, and still answers the old way. It can then skip an operation without saying so.
 
 The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
+
+A MongoDB contract changes under the same rule. The filter of an index can hold a BSON value as Extended JSON. `8.0.1` refuses such a contract, because its collections have `documentShapes`, a field it does not know. The later release reads a contract of `8.0.1`, which has no `documentShapes`, with the meaning it had: `{ "$oid": "…" }` in a filter is an ordinary object there.
 
 **What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
 
