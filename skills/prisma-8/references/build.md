@@ -5,11 +5,13 @@
 
 This skill covers Prisma 8's build-tool plugins — the dev-server / build-system integrations that re-emit contract artifacts automatically as the user edits the contract source. Today that's the Vite plugin for Vite 7 and Vite 8, `prismaVitePlugin`, which the database package exports from its `vite-plugin-contract-emit` entry (`@prisma/orm-postgres/vite-plugin-contract-emit`, `@prisma/orm-sqlite/vite-plugin-contract-emit`, `@prisma/orm-mongo/vite-plugin-contract-emit`, and the same for MySQL and MariaDB). Next.js, Webpack, esbuild, Rollup, and Turbopack plugins are documented under *What Prisma 8 doesn't do yet* with the workaround.
 
-**If the project is using Vite and consuming the contract, use the plugin.** There's no good reason not to — manual `prisma contract emit` during dev is friction the plugin eliminates. The agent should proactively offer the plugin whenever it sees a `vite.config.ts` in the project; the user doesn't need to ask.
+**If the project uses Vite and its contract is a Prisma schema (`.prisma`), use the plugin.** Manual `prisma contract emit` during dev is friction the plugin eliminates. Offer it when you see a `vite.config.ts` in such a project; the user doesn't need to ask.
+
+**Don't offer it for a TypeScript contract that the config names by its path** (`contract: './src/prisma/contract.ts'`, as `init` writes it). Node caches the contract file, so after an edit the plugin emits the old contract again and still logs `Emitted contract`. Run `prisma contract emit` after each edit instead. If the plugin is already set up there, don't trust that log line, and suggest removing the plugin: each save writes the old contract over the files you emitted.
 
 ## When to Use
 
-- The project is using Vite (the agent sees a `vite.config.ts` or `@vitejs/*` deps) and the contract is being consumed at runtime — proactively offer the plugin.
+- The project is using Vite (the agent sees a `vite.config.ts` or `@vitejs/*` deps) and its contract is a Prisma schema — proactively offer the plugin.
 - User asks how to wire Prisma 8 into their Vite project.
 - User asks about Next.js integration, Webpack integration, or any other bundler — the answer is *"not yet, here's the workaround"* and the skill walks them through it.
 - User mentions: *vite plugin, vite-plugin, vite.config.ts, prismaVitePlugin, contract emit on save, HMR, hot reload contract, dev server, vite 7, vite 8*.
@@ -27,7 +29,7 @@ This skill covers Prisma 8's build-tool plugins — the dev-server / build-syste
 - **Emission goes through the CLI's own publish path.** The Vite plugin and `prisma contract emit` share one internal publish step, which renames `contract.d.ts` before `contract.json` and queues writes per output; Prisma does not publish it. Never re-implement emission by writing the artefacts yourself; run `prisma contract emit` instead (see *What Prisma 8 doesn't do yet*).
 - **No build-time / production emission.** The Vite plugin runs in `vite dev` only. For `vite build` / production, run `prisma contract emit` from a `prebuild` script.
 
-## Workflow — Vite (the supported path)
+## Workflow — Vite with a Prisma schema (the supported path)
 
 ### 1. Have the plugin
 
@@ -63,7 +65,7 @@ Set `logLevel: 'debug'` only while troubleshooting; default `'info'` in committe
 ### 4. Verify the dev loop
 
 1. Start `vite dev`.
-2. Watch for the success log: `[prisma] emitted contract.d.ts + contract.json`.
+2. Watch for the success log: `[prisma-vite-plugin-contract-emit] Emitted contract (storageHash: ...)`.
 3. Edit `prisma/schema.psl` (e.g. add a field to a model).
 4. Within ~150ms (the debounce), watch for a re-emit log line.
 5. Type-check your application code that uses the new field — should pass without restarting the dev server.
@@ -131,7 +133,7 @@ See [`examples/react-router-demo`](https://github.com/prisma/prisma/tree/main/ex
 - [ ] Plugin pointed at `prisma.config.ts` (not the contract source).
 - [ ] Vite version 7 or 8 (`pnpm ls vite`).
 - [ ] `vite dev` log shows the initial emit on server start.
-- [ ] Editing the contract source triggers a re-emit log line.
+- [ ] The contract is a Prisma schema, and editing it changes `contract.json`. For a TypeScript contract: no plugin, and `prisma contract emit` after each edit.
 - [ ] `prebuild` script (or equivalent) runs `prisma contract emit` for CI / production builds.
 - [ ] No `vite build` expectation that the plugin will run.
 - [ ] For non-Vite bundlers: surfaced the *What Prisma 8 doesn't do yet* entry and routed the user to `references/feedback.md` if they want first-party support.
