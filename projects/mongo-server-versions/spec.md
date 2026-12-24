@@ -31,7 +31,7 @@ Agreed on 2026-12-24. Each decision is open to evidence.
 
 **Signing, verifying and migrating refuse an older server**, as on every SQL database (ADR 335), in the words the framework already has.
 
-**The runtime and command-line entry points give the target its BSON classes.** Our target builds `ObjectId`, `Long` and other BSON values with its own copy of `bson`, which would clash with a driver of another major. It cannot import them from `mongodb` instead: 13 entry points would then load the driver, among them `./static` and `./contract-builder`, and ADR 274 keeps the static entry free of it. So the entry points that load the driver hand its classes to the target, the way `setFallbackTemporal` hands over a date library today. Reading a contract without a driver never uses them, so its result cannot depend on which module loaded first. Two of the functions it needs can be computed without `bson`. The other two serve only an enum of the type `mongo/bson`, which we refuse today only on a managed collection; we refuse it everywhere, before GA. If a contract we want to accept turns out to need a BSON value without a driver, we come back to this decision, because the alternative reverses ADR 274.
+**The runtime and command-line entry points give the target its BSON classes.** Our target builds `ObjectId`, `Long` and other BSON values with its own copy of `bson`, which would clash with a driver of another major. It cannot import them from `mongodb` instead: 13 entry points would then load the driver, among them `./static` and `./contract-builder`, and ADR 274 keeps the static entry free of it. So the entry points that load the driver hand its classes to the target, the way `setFallbackTemporal` hands over a date library today. Reading a contract without a driver never uses them, so its result cannot depend on which module loaded first. Two of the functions it needs can be computed without `bson`. The other two would serve only an enum of the type `mongo/bson`, which is refused already. If a contract we want to accept turns out to need a BSON value without a driver, we come back to this decision, because the alternative reverses ADR 274.
 
 **`prisma orm init` asks for the whole range,** so a new project gets the newest driver. Driver 8 states Node.js 22.24, and we support 22.18, so slice 3 installs it with each package manager on 22.18, and connects, writes and reads there. If one refuses or the driver fails, `init` asks for `^7.6.0` instead. The documentation says how to stay on 7.
 
@@ -51,7 +51,7 @@ Agreed on 2026-12-24. Each decision is open to evidence.
 
 ## Before GA
 
-Requirements 3, 4 and 6, dropping drivers 7.0 to 7.5, and refusing an enum of the type `mongo/bson` everywhere break users if they come later. They land before the release that makes MongoDB GA.
+Requirements 3, 4 and 6, and dropping drivers 7.0 to 7.5, break users if they come later. They land before the release that makes MongoDB GA.
 
 ## Not in this project
 
