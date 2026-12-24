@@ -206,7 +206,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 
 - **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
-- **Two different changes**, such as `push` and `pull`. Send a second update. The two are then separate writes, and another client can read or change the document between them.
+- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`: see below. The two are then separate writes, and another client can read or change the document between them.
 - **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take a list as `{ $each: [...] }`:
 
 ```typescript
@@ -224,10 +224,10 @@ await runtime.execute(
 );
 ```
 
-In place of an `upsert` that adds several items, add them first, and create the document when there was none to change. Give `create` what the `upsert` had in `create`:
+In place of a refused `upsert`, update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```typescript
-// ORM, refused: upsert({
+// ORM, refused: db.orm.users.where({ id }).upsert({
 //   create: { email, tags: ['new'] },
 //   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
 // })
@@ -235,17 +235,17 @@ const runtime = await db.runtime();
 const [existing] = await runtime.query(
   db.query
     .from('users')
-    .match((f) => f.email.eq(email))
+    .match((f) => f._id.eq(new ObjectId(id)))
     .findOneAndUpdate((f) => [f.tags.push({ $each: ['returning', 'trial'] })]),
 );
-if (existing === undefined) await db.orm.users.create({ email, tags: ['new'] });
+if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new'] });
 ```
 
-Without a unique index on the key, two callers at once can each create a document. With one, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to add the items. For two different changes, such as `push` and `pull`, make the first one this way, and send the second only when there was a document.
+`_id` is always unique. When the filter is on another field without a unique index, two callers at once can each create a document. With a unique key, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to make the update. Two operations that cannot share one update, such as `inc` and `mul`, need a second update: send it only when there was a document.
 
 The query builder differs from the ORM:
 
-- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
+- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. Give an embedded document as a plain object, with the same rules for each of its values. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
