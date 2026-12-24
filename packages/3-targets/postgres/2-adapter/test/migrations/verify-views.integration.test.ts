@@ -198,7 +198,7 @@ describe('db verify of the views a contract declares', {
             outcome: 'not-equal',
             path: 'database/public/totals/column:orders',
             explanation:
-              'The contract column is "int4" and the database column is "bigint". Either give the field the type the view returns, BigInt, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::int4.',
+              'The contract column is "int4" and the database column is "bigint". Either give the field the type the view returns, BigInt, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::int4. `db update` doesn\'t change views.',
           },
         ],
         warnings: [],
@@ -384,7 +384,7 @@ describe('db verify of the views a contract declares', {
         const cast =
           column === textList ? 'text[]' : column.codecId === 'pg/text@1' ? 'text' : 'int4';
         expect(await adviceOf(sql, column)).toBe(
-          `give the field the type the view returns, ${types}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}.`,
+          `give the field the type the view returns, ${types}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}. \`db update\` doesn't change views.`,
         );
         await driver.query('drop view totals');
         await driver.query(`create view totals as select (${sql})::${cast} as value`);
@@ -399,7 +399,7 @@ describe('db verify of the views a contract declares', {
       '%s: names no cast between a list and a single value',
       async (sql, column, type, declared) => {
         expect(await adviceOf(sql, column)).toBe(
-          `give the field the type the view returns, ${type}, which can change the values your code gets, or change the view's SQL to return the declared type, ${declared}.`,
+          `give the field the type the view returns, ${type}, which can change the values your code gets, or change the view's SQL to return the declared type, ${declared}. \`db update\` doesn't change views.`,
         );
       },
     );
@@ -470,7 +470,7 @@ describe('db verify of the views a contract declares', {
         ['not-equal', 'either_b'],
       ]);
       expect(issues[0]?.explanation).toBe(
-        'The contract column is "character(3)" and the database column is "bpchar". Either give the field the type the view returns, Char in a Prisma 8 schema or String @db.Char in a Prisma 7 schema, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::character(3).',
+        'The contract column is "character(3)" and the database column is "bpchar". Either give the field the type the view returns, Char in a Prisma 8 schema or String @db.Char in a Prisma 7 schema, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::character(3). `db update` doesn\'t change views.',
       );
     });
 
@@ -497,7 +497,7 @@ describe('db verify of the views a contract declares', {
           ['bit', 'text', 'String', 'bit(<length>)'],
         ].map(
           ([contract, live, field, cast]) =>
-            `The contract column is "${contract}" and the database column is "${live}". Either give the field the type the view returns, ${field}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}.`,
+            `The contract column is "${contract}" and the database column is "${live}". Either give the field the type the view returns, ${field}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}. \`db update\` doesn't change views.`,
         ),
       );
       await driver.query('drop view texts');
@@ -639,9 +639,13 @@ describe('db verify of the views a contract declares', {
         spaceId: APP_SPACE_ID,
         snapshotsImportPath: '../../snapshots',
       });
-      if (result.kind !== 'success') throw new Error(JSON.stringify(result));
-      const operations = await Promise.all(result.plan.operations);
-      return operations.map((operation) => operation.id);
+      if (result.kind !== 'success') {
+        return result.conflicts.map(({ location }) => `refused for ${location?.entityName}`);
+      }
+      const operations = await Promise.allSettled(result.plan.operations);
+      return operations.map((operation) =>
+        operation.status === 'fulfilled' ? operation.value.id : 'a step to fill in',
+      );
     }
 
     it('reads no view without a contract, as contract infer and db schema do', async () => {
@@ -654,32 +658,41 @@ describe('db verify of the views a contract declares', {
     });
 
     it.each([
-      ['stays declared and matches', withView, withView],
-      ['is added to the contract', withoutView, withView],
-      ['leaves the contract', withView, withoutView],
-      ['changes a column type', withView, totalsOf({ customer: int4, orders: int4 })],
-      ['was never declared', withoutView, withoutView],
-    ])('plans nothing for a view that %s', async (_, from, to) => {
+      ['stays declared and matches', withView, withView, [], []],
+      ['is added to the contract', withoutView, withView, ['a step to fill in'], []],
+      ['leaves the contract', withView, withoutView, [], []],
+      [
+        'changes a column type',
+        withView,
+        totalsOf({ customer: int4, orders: int4 }),
+        ['a step to fill in'],
+        ['refused for totals'],
+      ],
+      ['was never declared', withoutView, withoutView, [], []],
+    ])('never plans DDL for a view that %s', async (_, from, to, fromContract, fromDatabase) => {
       const offline = postgresTargetDescriptor.migrations.contractToSchema(
         from,
         frameworkComponents,
       );
       if (!(offline instanceof PostgresDatabaseSchemaNode)) throw new Error('not a schema tree');
-      expect(await plan({ from, to, schema: offline })).toEqual([]);
+      expect(await plan({ from, to, schema: offline })).toEqual(fromContract);
       await driver.query(`create view totals as ${TOTALS_SQL}`);
       const merged = totalsOf({ customer: int4, orders: int8 });
       const live = await familyInstance.introspect({ driver, contract: merged });
-      expect(await plan({ from, to, schema: live })).toEqual([]);
+      expect(await plan({ from, to, schema: live })).toEqual(fromDatabase);
     });
 
-    it.each(['external', 'observed'] as const)(
+    it.each([
+      ['external', ['refused for totals'], ['refused for totals']],
+      ['observed', ['dropTable.other'], ['dropTable.other', 'dropTable.totals']],
+    ] as const)(
       'does not drop an undeclared table under the name of an %s view, unless the table was declared before',
-      async (control) => {
+      async (control, undeclared, declaredBefore) => {
         await driver.query('create table totals (orders int8 primary key)');
         await driver.query('create table other (id int4 primary key)');
         const to = totalsOf({ orders: int8 }, control);
         const live = await familyInstance.introspect({ driver, contract: to });
-        expect(await plan({ from: null, to, schema: live })).toEqual(['dropTable.other']);
+        expect(await plan({ from: null, to, schema: live })).toEqual(undeclared);
         const before = contractOf({
           public: {
             tables: {
@@ -695,10 +708,9 @@ describe('db verify of the views a contract declares', {
             views: {},
           },
         });
-        expect((await plan({ from: before, to, schema: live })).sort()).toEqual([
-          'dropTable.other',
-          'dropTable.totals',
-        ]);
+        expect([...(await plan({ from: before, to, schema: live }))].sort()).toEqual(
+          declaredBefore,
+        );
       },
     );
 
@@ -733,9 +745,11 @@ describe('db verify of the views a contract declares', {
       );
     });
 
-    it('plans nothing for a declared view that is missing', async () => {
+    it('refuses a database that lacks a declared view', async () => {
       const live = await familyInstance.introspect({ driver, contract: withView });
-      expect(await plan({ from: null, to: withView, schema: live })).toEqual([]);
+      expect(await plan({ from: null, to: withView, schema: live })).toEqual([
+        'refused for totals',
+      ]);
     });
   });
 });

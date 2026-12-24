@@ -116,10 +116,10 @@ export function withSteps(steps: { readonly before: string; readonly after?: str
   return (source: string): string =>
     source
       .replace('import type', "import { rawSql } from '@internal/postgres/migration';\nimport type")
-      .replace('return [\n', `return [\n${sqlStep('first', steps.before)}`)
+      .replace('return [', `return [\n${sqlStep('first', steps.before)}`)
       .replace(
-        '\n    ];',
-        `\n${steps.after === undefined ? '' : sqlStep('last', steps.after)}    ];`,
+        /,?\s*\];\n {2}\}\n\}/,
+        `,\n${steps.after === undefined ? '' : sqlStep('last', steps.after)}    ];\n  }\n}`,
       );
 }
 

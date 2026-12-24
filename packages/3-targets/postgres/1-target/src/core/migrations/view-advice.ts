@@ -62,7 +62,8 @@ export function declaredViewsBlockAdvice(input: {
     input.others.length === 0
       ? ''
       : ` Also drop or change ${listed(input.others)} in the database yourself.`;
-  const steps = `add a \`rawSql\` step before the change that drops ${them}, with ${listed(views.map(({ sqlName }) => dropViewText(sqlName)))}, and a step after the change that creates ${them} again.`;
+  const drops = listed(views.map(({ sqlName }) => dropViewText(sqlName)));
+  const steps = `add a \`rawSql\` step that drops ${them} before the change, with ${drops}, and one that creates ${them} again after the change.`;
   const advice =
     input.migration === undefined
       ? tablesAndViewsAdvice({

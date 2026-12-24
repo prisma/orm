@@ -292,7 +292,7 @@ withTempDir(({ createTempDir }) => {
         const { migrationTs } = await project.plan('drop_region', '--delete', 'Orders.region');
 
         const failed = failureText(await project.run('db', 'migrate'));
-        expect(failed).toContain('add a `rawSql` step before the change that drops it');
+        expect(failed).toContain('add a `rawSql` step that drops it before the change');
         expect(failed).toMatch(/migration "\d{8}T\d{4}_drop_region"/);
 
         await project.editMigration(
