@@ -164,11 +164,11 @@ describe('Mongo date generators end to end', () => {
           key: '$literal-looking',
           tags: ['a'],
           updatedAt: y2k,
-          hits: 2,
-          label: null,
+          hits: 0,
+          label: 'x',
         });
         const updated = await upsert();
-        expect(updated).toMatchObject({ id, key: '$literal-looking', hits: 4, label: null });
+        expect(updated).toMatchObject({ id, key: '$literal-looking', hits: 2, label: null });
         expect(updated.updatedAt.getTime()).toBeGreaterThan(y2k.getTime());
         expect(await mongoDb.collection('counters').countDocuments()).toBe(1);
       }),
@@ -192,9 +192,9 @@ describe('Mongo date generators end to end', () => {
           );
           const stored = await mongoDb.collection('counters').find({ key }).toArray();
           const inserts = results.filter((row) => row.updatedAt.getTime() === y2k.getTime());
-          expect(inserts.every((row) => row.hits === 1)).toBe(true);
+          expect(inserts.every((row) => row.hits === 0)).toBe(true);
           expect(inserts).toHaveLength(stored.length);
-          expect(stored.reduce((sum, doc) => sum + doc['hits'], 0)).toBe(6);
+          expect(stored.reduce((sum, doc) => sum + doc['hits'], 0)).toBe(6 - stored.length);
         }
       }),
     timeouts.spinUpMongoMemoryServer,

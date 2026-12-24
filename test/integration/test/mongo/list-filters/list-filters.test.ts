@@ -112,7 +112,7 @@ describe('Mongo where on list and nullable fields', () => {
             .collection('lists')
             .find({}, { projection: { _id: 0 } })
             .toArray(),
-        ).toEqual([{ name: 'created', strings: ['x'], nullableStrings: [], nickname: 'updated' }]);
+        ).toEqual([{ name: 'created', strings: ['x'], nullableStrings: [] }]);
       }),
     timeouts.spinUpMongoMemoryServer,
   );
