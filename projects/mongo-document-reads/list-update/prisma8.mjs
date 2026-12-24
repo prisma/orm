@@ -25,7 +25,7 @@ if (step === 'update') {
   };
   for (const [field, update] of Object.entries(updates)) {
     const { modifiedCount } = await stored.updateMany(...update);
-    console.log(`the update of the upgrade instructions for ${field} changed`, modifiedCount);
+    console.log(`the update for ${field} changed`, modifiedCount);
   }
 }
 const json = readFileSync('test/mongo/document-reads/_fixture/generated/contract.json', 'utf8');

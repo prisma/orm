@@ -120,37 +120,9 @@ A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. 
 **A list you read is not always stored.** Prisma 6 and Prisma 8 (with your Prisma 6 schema) both read a missing list as `[]`, and neither writes it. That matters in two places:
 
 - A filter looks at what is stored, so `where({ tags: [] })` does not find a document that lacks `tags`.
-- With a Prisma 8 schema a missing list is no longer filled: a read fails on a document that lacks a required list, inside a composite value too. Nothing writes these lists for you. On a collection Prisma manages, the move also adds a validator, and `prisma db update` or `prisma db migrate` stops before it adds it: `MIGRATION.PRECHECK_FAILED` gives the number of documents, one `_id` and a query that finds them all, and nothing is changed. On a collection with another control policy, such as `tolerated`, nothing stops you, and the reads fail after the deploy.
+- With a Prisma 8 schema a missing list is no longer filled: a read fails on a document that lacks a required list, inside a composite value too. Nothing writes these lists for you. On a collection Prisma manages, the move also adds a validator, and `prisma db update` or `prisma db migrate` stops before it adds it: `MIGRATION.PRECHECK_FAILED` gives the number of documents, one `_id` and a query that finds them all. That collection is unchanged, but the operations before it stay applied, so other collections may already have their validator, which refuses what Prisma 6 writes without a list. On a collection with another control policy, such as `tolerated`, nothing stops you, and the reads fail after the deploy.
 
-So write the lists yourself before you move, or make them optional in the Prisma 8 schema. The script lists each field to write, with `[]` in the path for each list it goes through: `tags`, `address.tags`, `homes[].tags`. Use the command of the same form, with stored names, and repeat it for each field:
-
-```js
-// tags
-db.users.updateMany(
-  { tags: { $eq: null, $not: { $type: 'array' } } },
-  { $set: { tags: [] } },
-)
-
-// address.tags
-db.users.updateMany(
-  { address: { $type: 'object', $not: { $type: 'array' } }, 'address.tags': { $eq: null, $not: { $type: 'array' } } },
-  { $set: { 'address.tags': [] } },
-)
-
-// homes[].tags
-db.users.updateMany(
-  { homes: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } },
-  { $set: { 'homes.$[home].tags': [] } },
-  { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': { $eq: null, $not: { $type: 'array' } } }] },
-)
-```
-
-- Keep every `$not`. `$eq: null` matches a missing field and a stored `null`, but also a list that holds a `null`, and without the `$not` the update empties that list. Keep `$type: 'object'` too: it leaves out documents that lack the composite value.
-- For a deeper field, name each list on the way: `homes[].rooms[].tags` is `'homes.$[home].rooms.$[room].tags'`, with one array filter for `home` and one for `room`.
-- Write only required lists: in an optional field, a missing value means `null`.
-- Prisma 6 reads `[]` for a list of the document before and after. For a list inside a composite value it reads `null` before and `[]` after, so change code that checks for that `null` first.
-- Prisma 6 goes on leaving out the lists your code does not set. So run the commands again once it has stopped writing, and before you deploy the contract of the Prisma 8 schema. Then run the script with the contract of the Prisma 6 schema: it must report no list that is not stored.
-- Where a composite type contains itself, neither the script, nor a read, nor the validator looks below that point, and the values there come as they are stored. Write those lists too if your code reads them.
+So write the lists of every collection yourself before you move, or make them optional in the Prisma 8 schema. Prisma 6 goes on leaving them out, so do it once it has stopped writing; if you did it earlier, do it again. The commands, and how to check the result, are under "Write the lists Prisma 6 left out" in `references/queries-mongo.md` of the `prisma-8` skill. Use them as they are: a shorter filter, such as `{ tags: null }`, also matches a list that holds a `null`, and the update would empty it.
 
 Prisma 6 also fails on most documents that do not fit its schema. These it reads, and Prisma 8 refuses:
 

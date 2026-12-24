@@ -263,7 +263,54 @@ MongoDB does not enforce the contract, so a document can lack a required field, 
 
   `DATABASE_URL` holds the URL, with the name of the database; leave `--env-file=.env` out when it is already set. The script only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
 - **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
-- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`. Nothing writes these lists: write `[]` yourself before you move to a Prisma 8 schema, where the read of such a document fails.
+- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, and Prisma 8 returns `[]` where Prisma 6 returned `null` for a list missing inside a composite value. Write these lists before you move to a Prisma 8 schema: [Write the lists Prisma 6 left out](#workflow--write-the-lists-prisma-6-left-out).
+
+## Workflow — Write the lists Prisma 6 left out
+
+Prisma 6 stores nothing for a list your code does not set. With a contract read from the Prisma 6 schema such a list reads as `[]`, but `.where({ tags: [] })` does not find the document. With a Prisma 8 schema the read fails, and on a collection Prisma manages the move stops first with `MIGRATION.PRECHECK_FAILED`. Nothing writes these lists for you: write them before the move, or make them optional in the Prisma 8 schema.
+
+The script of the section above, run with the contract of the Prisma 6 schema, lists the fields to write, with `[]` in the path for each list on the way. Run the command of the same form in `mongosh` for each field, with stored names:
+
+```js
+// tags
+db.users.updateMany(
+  { tags: { $eq: null, $not: { $type: 'array' } } },
+  { $set: { tags: [] } },
+)
+
+// address.tags
+db.users.updateMany(
+  { address: { $type: 'object', $not: { $type: 'array' } }, 'address.tags': { $eq: null, $not: { $type: 'array' } } },
+  { $set: { 'address.tags': [] } },
+)
+
+// homes[].tags
+db.users.updateMany(
+  { homes: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } },
+  { $set: { 'homes.$[home].tags': [] } },
+  { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': { $eq: null, $not: { $type: 'array' } } }] },
+)
+```
+
+- **Keep every `$not`.** `$eq: null` matches a missing field and a stored `null`, but also a list that holds a `null`, and without the `$not` the update empties that list.
+- **For a deeper field,** check with `$type` what directly holds the list, such as `'address.geo'` or `'home.address'`, and give each list on the way an array filter that checks that the next one is there. Otherwise the update creates a composite value that was missing, or stops halfway. For example `homes[].rooms[].tags`:
+
+  ```js
+  db.users.updateMany(
+    { homes: { $elemMatch: { rooms: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } } } },
+    { $set: { 'homes.$[home].rooms.$[room].tags': [] } },
+    { arrayFilters: [
+      { 'home.rooms': { $type: 'array' } },
+      { room: { $type: 'object' }, 'room.tags': { $eq: null, $not: { $type: 'array' } } },
+    ] },
+  )
+  ```
+
+- Write the outer lists first, and compare the number of documents with the script's before each update.
+- Write only required lists: in an optional field, a missing value means `null`.
+- For a list inside a composite value Prisma 6 reads `null` before the update and `[]` after it. Change code that checks for that `null` first.
+- Prisma 6 goes on leaving out lists. So once it has stopped writing, and before the move, run the commands again, and then the script: it must report no list that is not stored.
+- Where a composite type contains itself, neither the script, nor a read, nor the validator looks below that point, and the values there come as they are stored. Write those lists too if your code reads them.
 
 ## Workflow — Aggregates
 

@@ -181,6 +181,7 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
     expect(await read()).toEqual([{ id: HEX, tags: [] }]);
   });
 
+  // The commands are those of "Write the lists Prisma 6 left out" in skills/prisma-8/references/queries-mongo.md.
   it('writes the lists missing inside composite values, and changes nothing else', async () => {
     const missing = { $eq: null, $not: { $type: 'array' } };
     const kept = [
@@ -219,6 +220,44 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
       { point: { x: 1, s: [] } },
       { point: { x: 1, s: [] } },
       { points: [null, { x: 1, s: [] }, { x: 2, s: [] }, { x: 3, s: ['a'] }] },
+    ]);
+  });
+
+  it('writes the lists missing in a list inside a list, and changes nothing else', async () => {
+    const missing = { $eq: null, $not: { $type: 'array' } };
+    const others = [null, 5, {}, { rooms: null }, { rooms: [] }];
+    const kept = [
+      {},
+      { homes: null },
+      { homes: others },
+      { homes: [{ rooms: [null, { tags: ['a', null] }] }] },
+    ];
+    const lacking = {
+      homes: [...others, { rooms: [null, { n: 1 }, { tags: null }, { tags: ['a'] }] }],
+    };
+    await stored().insertMany(
+      [...kept, lacking].map((d) => ({ ...d, _id: new ObjectId() })) as never,
+    );
+
+    const { modifiedCount } = await stored().updateMany(
+      { homes: { $elemMatch: { rooms: { $elemMatch: { tags: missing } } } } },
+      { $set: { 'homes.$[home].rooms.$[room].tags': [] } },
+      {
+        arrayFilters: [
+          { 'home.rooms': { $type: 'array' } },
+          { room: { $type: 'object' }, 'room.tags': missing },
+        ],
+      },
+    );
+
+    expect(modifiedCount).toBe(1);
+    expect(
+      await stored()
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+    ).toEqual([
+      ...kept,
+      { homes: [...others, { rooms: [null, { n: 1, tags: [] }, { tags: [] }, { tags: ['a'] }] }] },
     ]);
   });
 
