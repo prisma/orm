@@ -4,8 +4,8 @@ Working notes for one of the MongoDB GA projects ([Linear](https://linear.app/pr
 
 | Slice | Tickets | State |
 | --- | --- | --- |
-| [`include` and `create` return the right documents](slices/include-and-create.md) | TML-4378, TML-4379 (GitHub #30517) | Spec in review |
-| [Refuse what the ORM cannot store or read faithfully](slices/refusals.md) | TML-4380, TML-4381 (GitHub #30459) | Spec in review |
+| [`include`, `create` and `update` do what they say](slices/wrong-results.md) | TML-4378, TML-4379 (GitHub #30517), TML-4380 | Being built, on its own branch |
+| [Binary subtypes](binary-subtype.md) | TML-4381 (GitHub #30459) | Waiting for a decision |
 
 - `upsert` (GitHub #30516, pull request #31443) moved to the client API project. What was found about it is in [upsert-note.md](upsert-note.md).
 - `scratch/` holds the experiment behind the specs. `run.sh spike.mjs` starts a MongoDB server and prints the results.
