@@ -121,7 +121,8 @@ Each value can also be written as `{ not: ... }`. The answer is `undefined`, bec
 - A value on a column of another type, such as a date, a `uuid` or a decimal, or a number outside the range of `integer`.
 - A list column compared with a value.
 - A column of any type, or an enum type, named `json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action` or `system_user`. Supported PostgreSQL versions print these names differently, some in quotes and some without.
-- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`, or a name that starts with `pg_` or `_`. PostgreSQL searches `pg_catalog` first, so it prints an enum with such a type's name with its schema.
+- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`. PostgreSQL searches `pg_catalog` first, so it prints such an enum with its schema.
+- An enum in `public` whose name starts with `pg_` or `_`. PostgreSQL uses these prefixes for its own types.
 
 The enum rows hold when the connection's `search_path` includes `public` and no other schema that holds an enum. With another `search_path`, PostgreSQL prints the enum type differently.
 
