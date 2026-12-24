@@ -1,0 +1,18 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Employee {
+  id      String     @id @default(auto()) @map("_id") @db.ObjectId
+  bossId  String?    @db.ObjectId
+  boss    Employee?  @relation("reports", fields: [bossId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reports Employee[] @relation("reports")
+}
+
+model Page {
+  id         String  @id @default(auto()) @map("_id") @db.ObjectId
+  previousId String? @unique @db.ObjectId
+  previous   Page?   @relation("order", fields: [previousId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  next       Page?   @relation("order")
+}

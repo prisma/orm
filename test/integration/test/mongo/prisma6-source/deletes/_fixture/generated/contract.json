@@ -1,0 +1,609 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "Attachment": {
+      "model": "Attachment",
+      "namespace": "unbound"
+    },
+    "Comment": {
+      "model": "Comment",
+      "namespace": "unbound"
+    },
+    "Domain": {
+      "model": "Domain",
+      "namespace": "unbound"
+    },
+    "Invoice": {
+      "model": "Invoice",
+      "namespace": "unbound"
+    },
+    "Member": {
+      "model": "Member",
+      "namespace": "unbound"
+    },
+    "Post": {
+      "model": "Post",
+      "namespace": "unbound"
+    },
+    "Report": {
+      "model": "Report",
+      "namespace": "unbound"
+    },
+    "Team": {
+      "model": "Team",
+      "namespace": "unbound"
+    },
+    "User": {
+      "model": "User",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Attachment": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "postId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "post": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "postId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Attachment",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postId": {
+                  "field": "postId"
+                }
+              }
+            }
+          },
+          "Comment": {
+            "fields": {
+              "authorId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "author": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "authorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Comment",
+              "fields": {
+                "authorId": {
+                  "field": "authorId"
+                },
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Domain": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "teamSlug": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "team": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "teamSlug"
+                  ],
+                  "targetFields": [
+                    "slug"
+                  ]
+                },
+                "to": {
+                  "model": "Team",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Domain",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "teamSlug": {
+                  "field": "teamSlug"
+                }
+              }
+            }
+          },
+          "Invoice": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Invoice",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "userId": {
+                  "field": "userId"
+                }
+              }
+            }
+          },
+          "Member": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "teamSlug": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "team": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "teamSlug"
+                  ],
+                  "targetFields": [
+                    "slug"
+                  ]
+                },
+                "to": {
+                  "model": "Team",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Member",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "teamSlug": {
+                  "field": "teamSlug"
+                }
+              }
+            }
+          },
+          "Post": {
+            "fields": {
+              "authorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "attachments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "postId"
+                  ]
+                },
+                "to": {
+                  "model": "Attachment",
+                  "namespace": "unbound"
+                }
+              },
+              "author": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "authorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "unbound"
+                }
+              },
+              "reports": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "postId"
+                  ]
+                },
+                "to": {
+                  "model": "Report",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "authorId": {
+                  "field": "authorId"
+                },
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Report": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "postId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "post": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "postId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Report",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postId": {
+                  "field": "postId"
+                }
+              }
+            }
+          },
+          "Team": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "domains": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "slug"
+                  ],
+                  "targetFields": [
+                    "teamSlug"
+                  ]
+                },
+                "to": {
+                  "model": "Domain",
+                  "namespace": "unbound"
+                }
+              },
+              "members": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "slug"
+                  ],
+                  "targetFields": [
+                    "teamSlug"
+                  ]
+                },
+                "to": {
+                  "model": "Member",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Team",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "slug": {
+                  "field": "slug"
+                }
+              }
+            }
+          },
+          "User": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "comments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "authorId"
+                  ]
+                },
+                "to": {
+                  "model": "Comment",
+                  "namespace": "unbound"
+                }
+              },
+              "invoices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Invoice",
+                  "namespace": "unbound"
+                }
+              },
+              "posts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "authorId"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "User",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "name": {
+                  "field": "name"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "Attachment": {
+              "kind": "mongo-collection"
+            },
+            "Comment": {
+              "kind": "mongo-collection"
+            },
+            "Domain": {
+              "kind": "mongo-collection"
+            },
+            "Invoice": {
+              "kind": "mongo-collection"
+            },
+            "Member": {
+              "kind": "mongo-collection"
+            },
+            "Post": {
+              "kind": "mongo-collection"
+            },
+            "Report": {
+              "kind": "mongo-collection"
+            },
+            "Team": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "slug"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "Team_slug_key",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection"
+            },
+            "User": {
+              "kind": "mongo-collection"
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "61e19bda1d4b793b9d2d01302cc3fb9777faeac2b5c5a07e71c7f961c21c8a28"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

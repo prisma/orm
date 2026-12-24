@@ -10,5 +10,11 @@
     "lastRelease": "8.0.1",
     "replacedBy": null,
     "reason": "The Prisma 6 MongoDB source reads now() and @updatedAt on optional fields, so nothing reports it; MongoDB is at Early Access."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
+    "lastRelease": "8.0.1",
+    "replacedBy": "PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED",
+    "reason": "The Prisma 6 MongoDB source reads onDelete and onUpdate and warns with PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED, so only map on a relation is still refused; MongoDB is at Early Access."
   }
 ]

@@ -9,7 +9,8 @@
  * findings in both modes, a name the database changed is drift, and
  * `db init` against an empty database creates each index under its Prisma 6
  * name. An index the contract does not declare is a warning in lenient mode
- * and an issue in strict mode.
+ * and an issue in strict mode. A schema with `onDelete` and `onUpdate` emits
+ * with one warning that lists them.
  *
  * A second schema has an id of each type, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
@@ -284,6 +285,63 @@ withTempDir(({ createTempDir }) => {
 
       const verify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+    });
+
+    it('a schema with onDelete and onUpdate emits with one warning, and its database verifies', async () => {
+      const db = client.db(dbName);
+      await db.dropDatabase();
+      await db.createCollection('User');
+      await db
+        .collection('User')
+        .createIndex({ email: 1 }, { unique: true, name: 'User_email_key' });
+      await db.createCollection('Post');
+      await db.createCollection('Comment');
+      const ctx = setupPrisma6Project(
+        createTempDir,
+        buildMongoUri(replSet.getUri(), dbName),
+        join(JOURNEY_FIXTURES, 'prisma6-referential-actions.prisma'),
+      );
+      const code = 'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED';
+      const start = './schema.prisma:19:3 MongoDB has no foreign keys';
+      const relations = [
+        'Relations:',
+        '  onDelete: Cascade: Post.author (User)',
+        '  onDelete: NoAction: User.boss (User)',
+        '  onDelete: SetNull (the Prisma 6 default): Comment.author (User)',
+        '  onDelete: Restrict (the Prisma 6 default): Comment.post (Post)',
+      ].join('\n');
+
+      const terminalRun = await runContractEmit(ctx);
+      expect(terminalRun.exitCode, `contract emit\n${output(terminalRun)}`).toBe(0);
+      const terminalText = stripAnsi(terminalRun.stderr);
+      expect(terminalText.split(`[${code}]`)).toHaveLength(2);
+      expect(terminalText).toContain(`[${code}] ${start}`);
+      expect(terminalText).toContain(`${relations}\n`);
+
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit --json\n${output(emit)}`).toBe(0);
+      expect(emit.envelope).toMatchObject({
+        ok: true,
+        diagnostics: [
+          {
+            code,
+            severity: 'warn',
+            summary: expect.stringContaining(relations),
+            where: { path: './schema.prisma', line: 19 },
+          },
+        ],
+      });
+
+      const sign = await runDbSign(ctx, ['--json']);
+      expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
+      const verify = await runDbVerify(ctx, ['--json', '--strict']);
+      expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+      expect(verify.presented?.data).toMatchObject({
+        outcome: 'match',
+        strict: true,
+        spaces: [{ spaceId: 'app', warnings: [] }],
+        unclaimed: [],
+      });
     });
 
     describe('with ids of every type, optional generated fields and Unsupported fields', () => {

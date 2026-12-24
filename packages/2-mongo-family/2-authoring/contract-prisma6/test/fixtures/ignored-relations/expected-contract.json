@@ -1,0 +1,149 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Post": {
+      "namespace": "unbound",
+      "model": "Post"
+    },
+    "Tag": {
+      "namespace": "unbound",
+      "model": "Tag"
+    },
+    "Note": {
+      "namespace": "unbound",
+      "model": "Note"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "tagIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "tagIDs": {
+                  "field": "tagIDs"
+                }
+              }
+            }
+          },
+          "Tag": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "postIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Tag",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postIDs": {
+                  "field": "postIDs"
+                }
+              }
+            }
+          },
+          "Note": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "postId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Note",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postId": {
+                  "field": "postId"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "9952c6e072146235733d1446b02061ee1ee7289b5f8e7c4338860841face5d45",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Post": {
+              "kind": "mongo-collection"
+            },
+            "Tag": {
+              "kind": "mongo-collection"
+            },
+            "Note": {
+              "kind": "mongo-collection"
+            }
+          }
+        }
+      }
+    }
+  }
+}

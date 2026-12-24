@@ -8,7 +8,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 
 **Mongo** (`mongo({ contract, ... })` from `@prisma/orm-mongo/runtime`):
 
-- **`db.orm.<root>`** — ORM, lowercased plural contract root (`db.orm.users`, `db.orm.posts`). Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
+- **`db.orm.<root>`** — ORM. A root is the collection's name in the database: the `@@map` name, or else the model name. `User` with `@@map("users")` is `db.orm.users`; without it, `db.orm.User`. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
 - **`db.query`** — typed aggregation-pipeline builder. Start with `db.query.from('<root>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. Run via `(await db.runtime()).query(plan)` for anything that returns documents; `execute(plan)` is only for a write you want an affected count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on a find or aggregate.
 
 Reach for the ORM first; drop to `db.query` when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
@@ -27,7 +27,7 @@ Reach for the ORM first; drop to `db.query` when the ORM can't express the shape
 
 ## Workflow — ORM reads
 
-The concept matches Postgres — `db.orm.<root>` returns a collection you compose method-by-method — but roots are **lowercased plurals** from the emitted contract (`users`, `posts`, not `User` / `Post`), and filters are usually **object equality**:
+The concept matches Postgres — `db.orm.<root>` returns a collection you compose method-by-method — but a root is the **collection's name**, not always the model's (`users` for a `User` with `@@map("users")`, as in these examples), and filters are usually **object equality**:
 
 ```typescript
 // src/queries/users.ts — adjust the relative import to match file depth.
@@ -211,6 +211,101 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
+### Deletes and key changes that other documents depend on
+
+Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and leaves every document that refers to the deleted one as it is. When the contract source is a Prisma 6 `schema.prisma`, the Prisma 6 client did more, also where the schema writes no action. `contract emit` lists what it did in the warning `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`.
+
+**Deleting a document that others refer to.** Before you write or port a delete:
+
+1. In that list, find every `onDelete` entry that names the model you delete from, such as `Post.author (User)`: posts refer to a user through `Post.author`. Do the same for each model whose documents a `Cascade` deletes. When a `SetNull` clears a key that an `onUpdate` entry names, such as `Reply.comment (Comment.authorId)`, take that action too: clearing the key changes the value it refers to.
+2. When a relation refers to an optional field and the document has no value there, skip the relation: nothing refers to the document. Never pass that `null` to `where` or `MongoFieldFilter.in`, because it matches every document without a key, and a delete would remove them all. For a key of several fields, skip it when any of them is `null`. `renameTeam` below shows this.
+3. Check every `Restrict` and `NoAction` you found before you change anything, at every level. Prisma 6 refuses the delete for both, even when the document that refers would be deleted as well: a task with a subtask blocks the delete of their project.
+4. Then change the related documents, those furthest from the deleted one first: delete them for `Cascade`, set their key to `null` for `SetNull`. Delete the document itself last, so that after a failure you can run the delete again.
+
+For example, these are the lines of the warning for a delete of a user:
+
+```text
+onDelete: Cascade: Post.author (User), Attachment.post (Post), Audit.user (User)
+onDelete: Restrict: Hold.user (User)
+onDelete: NoAction: Report.post (Post)
+onDelete: SetNull (the Prisma 6 default): Comment.author (User)
+onDelete: Restrict (the Prisma 6 default): Invoice.user (User)
+```
+
+`Audit` and `Hold` are marked `@@ignore`, so they are not in `db.orm`: read and change their documents with raw commands, which take the names and values as MongoDB stores them.
+
+```typescript
+import { ObjectId } from '@prisma/orm-mongo/bson';
+import {
+  MongoFieldFilter,
+  RawAggregateCommand,
+  RawDeleteManyCommand,
+} from '@prisma/orm-mongo/query-ast/execution';
+
+async function deleteUser(id: string): Promise<void> {
+  // Prisma 6 throws for a missing document; Prisma 8 deletes nothing and reports no error.
+  if (!(await db.orm.User.where({ id }).first())) {
+    throw new Error(`There is no user ${id}`);
+  }
+  const posts = await db.orm.Post.where({ authorId: id }).select('id').all();
+  const postIds = posts.map((post) => post.id);
+
+  // Every check comes before the first change.
+  if (await db.orm.Invoice.where({ userId: id }).first()) {
+    throw new Error(`User ${id} has invoices`);
+  }
+  if (await db.orm.Report.where(MongoFieldFilter.in('postId', postIds)).first()) {
+    throw new Error(`A post of user ${id} has reports`);
+  }
+  const runtime = await db.runtime();
+  const holds = new RawAggregateCommand('Hold', [
+    { $match: { userId: new ObjectId(id) } },
+    { $limit: 1 },
+  ]);
+  if (await runtime.query(db.query.rawCommand(holds)).first()) {
+    throw new Error(`User ${id} is on hold`);
+  }
+
+  await db.orm.Attachment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
+  // Only the posts that were checked: a post added since may have reports.
+  await db.orm.Post.where(MongoFieldFilter.in('id', postIds)).deleteAndCount();
+  const audits = new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) });
+  await runtime.execute(db.query.rawCommand(audits));
+  await db.orm.Comment.where({ authorId: id }).updateAndCount({ authorId: null });
+  await db.orm.User.where({ id }).deleteAndCount();
+}
+```
+
+**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it, and let the update match it, with `updateFirst`, which returns `null` when nothing matched. In this example, `Member.team` is `Cascade`, `Domain.team` is `Restrict`, and `slug` is optional:
+
+```typescript
+async function renameTeam(id: string, slug: string): Promise<void> {
+  const team = await db.orm.Team.where({ id }).first();
+  if (!team) {
+    throw new Error(`There is no team ${id}`);
+  }
+  // Nothing refers to a team without a slug.
+  const oldSlug = team.slug ?? null;
+  if (oldSlug !== null && (await db.orm.Domain.where({ teamSlug: oldSlug }).first())) {
+    throw new Error(`Team ${id} has a domain`);
+  }
+
+  // Only while the old slug is still there: after another rename, no member has it any more.
+  if (!(await db.orm.Team.where({ id, slug: oldSlug }).updateFirst({ slug }))) {
+    throw new Error(`Team ${id} was changed or deleted at the same time`);
+  }
+  if (oldSlug !== null) {
+    await db.orm.Member.where({ teamSlug: oldSlug }).updateAndCount({ teamSlug: slug });
+  }
+}
+```
+
+For `SetNull`, write `null` in the last step. When a `Cascade` writes a key that another `onUpdate` entry names, follow that entry too, and check its `Restrict` first.
+
+**What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A delete can be run again. A change of value can't, because the document no longer holds the old value: repair the related documents by hand, from the old value. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone, and a member added with the old slug keeps it.
+
+**`@updatedAt` moves.** Every update of a related document through Prisma 8, for a `SetNull` too, also sets its `@updatedAt` field; Prisma 6 leaves it alone.
+
 ## Workflow — Aggregates
 
 The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
@@ -337,7 +432,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.query` only for shapes the ORM can't express.
 2. **Using `.all()` when you wanted one row.** Use `.where({ ... }).first()` — not `.all()`.
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
-4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.users`, not `db.orm.User`).
+4. **Guessing the ORM root.** It is the `@@map` name, or else the model name exactly as written: `db.orm.users` for a `User` with `@@map("users")`, `db.orm.User` without. The keys of `roots` in `contract.json` list them.
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
 7. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
@@ -353,7 +448,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 
 ## Checklist
 
-- [ ] Used lowercased plural ORM roots (`db.orm.users`, not `db.orm.User`).
+- [ ] Used the collection names as ORM roots: the `@@map` name, or else the model name.
 - [ ] Chose the right lane (ORM by default; `db.query` for shapes the ORM doesn't express).
 - [ ] Used `.where({ ... }).first()` for single-row reads — not `.all()`.
 - [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.

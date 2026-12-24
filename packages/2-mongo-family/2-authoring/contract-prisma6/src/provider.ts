@@ -7,6 +7,7 @@ import { type MongoContract, validateMongoStorage } from '@internal/mongo-contra
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -146,6 +147,7 @@ export function prisma6Contract(
             codecLookup: context.codecLookup,
             dataTypes: context.dataTypes,
             defaultNamespaceId: context.defaultNamespaceId,
+            ...ifDefined('reportWarning', context.reportWarning),
           });
           if (!interpreted.ok) return interpreted;
           contract = applySpecifierDefaultControlPolicy(
