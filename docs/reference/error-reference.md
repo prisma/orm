@@ -1914,7 +1914,7 @@ In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to rele
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored.
 - Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
 
-**Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it.
+**Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it. If such a hook uses MongoDB transactions of its own, let it catch their errors: a retry loop would take one with the label `TransientTransactionError` for a transaction that was not stored.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 

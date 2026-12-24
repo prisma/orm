@@ -553,7 +553,8 @@ class MongoRuntimeImpl
 
   async transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
     this.#assertNotClosed();
-    const transaction = this.#runTransaction(fn);
+    // Starts one step later, so that a hook of the transaction that calls close() finds it registered.
+    const transaction = Promise.resolve().then(() => this.#runTransaction(fn));
     this.#openTransactions.add(transaction);
     try {
       return await transaction;

@@ -71,8 +71,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  expect(observed.openSessions()).toEqual([]);
-  await observed.close();
+  try {
+    expect(observed.openSessions()).toEqual([]);
+  } finally {
+    await observed.close();
+  }
 });
 
 describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, () => {

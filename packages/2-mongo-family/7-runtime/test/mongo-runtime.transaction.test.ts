@@ -126,6 +126,25 @@ describe('MongoRuntime.transaction', () => {
     expect(ended).toEqual(['transaction failed']);
   });
 
+  it('finalizes as committed after a caught activityEnded error of a statement', async () => {
+    const finalized: string[] = [];
+    const { runtime } = setUp({
+      middleware: {
+        name: 'thrower',
+        activityEnded: async ({ kind }) => {
+          if (kind === 'statement') throw new Error('hook');
+        },
+        activityFinalized: async ({ kind }, { outcome }) => {
+          finalized.push(`${kind} ${outcome}`);
+        },
+      },
+    });
+    await runtime.transaction(async (tx) => {
+      await expect(tx.execute(createPlan())).rejects.toThrow('hook');
+    });
+    expect(finalized).toEqual(['statement committed', 'transaction committed']);
+  });
+
   it('logs an activityEnded error after a rollback, and keeps the callback`s error', async () => {
     const hookError = new Error('hook');
     const { runtime, log } = setUp({
@@ -214,6 +233,23 @@ describe('MongoRuntime.transaction', () => {
 });
 
 describe('closing with a transaction open', () => {
+  it('waits also when the transaction`s activityStarted hook starts the close', async () => {
+    const closes: Promise<void>[] = [];
+    const { runtime, calls } = setUp({
+      middleware: {
+        name: 'closer',
+        activityStarted: async ({ kind }) => {
+          if (kind === 'transaction') closes.push(runtime.close());
+        },
+      },
+    });
+
+    await runtime.transaction((tx) => tx.execute(createPlan()));
+    await Promise.all(closes);
+
+    expect(calls).toEqual(['begin', 'execute', 'commit', 'close']);
+  });
+
   it('waits for the transaction, says so, and closes the driver once', async () => {
     const { runtime, calls, log } = setUp();
     let closing: Promise<unknown> | undefined;
