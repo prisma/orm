@@ -11,7 +11,8 @@ describe('isMongoControlDriver', () => {
   });
 
   it('false when the execute() transport is absent', () => {
-    expect(isMongoControlDriver({ ...taggedClose, db: {} })).toBe(false);
+    const driver = { ...taggedClose, db: {} };
+    expect(isMongoControlDriver(driver)).toBe(false);
   });
 
   it.each([{}, { db: undefined }, { db: null }])('false when the db is missing: %o', (rest) => {

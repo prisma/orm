@@ -13,9 +13,26 @@ function shellDir(name: ShellName): string {
   return join(repoRoot, shell.dir);
 }
 
-function namesTakenFrom(statement: ts.Statement): readonly string[] {
-  if (ts.isImportDeclaration(statement)) {
-    const clause = statement.importClause;
+function moduleNamedBy(node: ts.Node): string | undefined {
+  const specifier =
+    ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+      ? node.moduleSpecifier
+      : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
+        ? node.argument.literal
+        : undefined;
+  return specifier !== undefined && ts.isStringLiteral(specifier) ? specifier.text : undefined;
+}
+
+function firstName(name: ts.EntityName): string {
+  return ts.isIdentifier(name) ? name.text : firstName(name.left);
+}
+
+function namesTakenFrom(node: ts.Node): readonly string[] {
+  if (ts.isImportTypeNode(node)) {
+    return [node.qualifier === undefined ? '*' : firstName(node.qualifier)];
+  }
+  if (ts.isImportDeclaration(node)) {
+    const clause = node.importClause;
     const bindings = clause?.namedBindings;
     const named =
       bindings === undefined
@@ -25,8 +42,8 @@ function namesTakenFrom(statement: ts.Statement): readonly string[] {
           : ['*'];
     return clause?.name === undefined ? named : ['default', ...named];
   }
-  if (ts.isExportDeclaration(statement)) {
-    const clause = statement.exportClause;
+  if (ts.isExportDeclaration(node)) {
+    const clause = node.exportClause;
     return clause !== undefined && ts.isNamedExports(clause)
       ? clause.elements.map((element) => (element.propertyName ?? element.name).text)
       : ['*'];
@@ -43,15 +60,14 @@ function driverNamesInDeclarations(name: ShellName): readonly string[] {
   const names = new Set<string>();
   for (const file of files) {
     const text = readFileSync(join(dist, file), 'utf8');
-    expect(text).not.toMatch(/import\(["'](?:mongodb|bson)["']\)/);
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
-    for (const statement of source.statements) {
-      if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
-      const from = statement.moduleSpecifier;
-      if (from === undefined || !ts.isStringLiteral(from)) continue;
-      if (!/^(?:mongodb|bson)(?:\/|$)/.test(from.text)) continue;
-      for (const taken of namesTakenFrom(statement)) names.add(`${from.text}: ${taken}`);
-    }
+    const visit = (node: ts.Node): void => {
+      const from = moduleNamedBy(node);
+      if (from !== undefined && /^(?:mongodb|bson)(?:\/|$)/.test(from)) {
+        for (const taken of namesTakenFrom(node)) names.add(`${from}: ${taken}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
   }
   return [...names].sort();
 }

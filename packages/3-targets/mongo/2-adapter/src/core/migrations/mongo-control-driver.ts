@@ -27,8 +27,8 @@ export function requireMongoControlDriver(
   if (!isMongoControlDriver(driver)) {
     throw mongoAdapterError(
       'CONFIG.VALIDATION_FAILED',
-      'Expected a Mongo control driver created by ' +
-        'mongoControlDriver.create() from `@internal/driver-mongo/control`.',
+      'Expected a Mongo control driver with an execute() method and a db, as ' +
+        'mongoControlDriver.create() from `@internal/driver-mongo/control` returns.',
       { meta: { received: describeReceivedValue(driver) } },
     );
   }

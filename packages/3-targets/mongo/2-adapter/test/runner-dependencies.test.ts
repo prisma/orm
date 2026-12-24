@@ -54,6 +54,18 @@ describe('extractDb', () => {
   });
 });
 
+describe('MongoControlAdapterImpl', () => {
+  it('names the missing db when a driver with execute() has none', async () => {
+    await expect(
+      new MongoControlAdapterImpl().deleteSignature(fakeControlDriver(null), 'app'),
+    ).rejects.toMatchObject({
+      code: 'CONFIG.VALIDATION_FAILED',
+      message:
+        'Expected a Mongo control driver with an execute() method and a db, as mongoControlDriver.create() from `@internal/driver-mongo/control` returns.',
+    });
+  });
+});
+
 describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
   it('uses the control driver as the runner driver', () => {
     const driver = fakeControlDriver();

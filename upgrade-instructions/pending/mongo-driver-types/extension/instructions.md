@@ -23,7 +23,7 @@ Replace each import from `@prisma/orm-family-mongo/value/mongodb-types`:
 
 | Type | Now |
 | --- | --- |
-| `CollationOptions` | `MongoCollation` from `@prisma/orm-family-mongo/value`. It has the same fields. |
+| `CollationOptions` | `MongoCollation` from `@prisma/orm-family-mongo/value`. It has the same fields, all `readonly`, so build the object in one expression instead of assigning to its fields. |
 | `CreateCollectionOptions`, `CreateIndexesOptions`, `IndexSpecification` | The type of the same name from `mongodb`. List `mongodb` in your `package.json`. |
 
 ```ts
@@ -38,7 +38,7 @@ import type { MongoCollation } from '@prisma/orm-family-mongo/value';
 
 ## `mongo-control-driver-instance-without-db`
 
-Where code reads `db` from a value typed `MongoControlDriverInstance`, pass the driver to `extractDb`:
+Where code reads `db` from a value typed `MongoControlDriverInstance`, pass the driver to `extractDb`. List `@prisma/orm-target-mongo` in your `package.json` if it is not there.
 
 ```ts
 import type { MongoControlDriverInstance } from '@prisma/orm-family-mongo/lowering';

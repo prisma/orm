@@ -9,4 +9,6 @@ export interface MongoCollation {
   readonly maxVariable?: string;
   readonly backwards?: boolean;
   readonly normalization?: boolean;
+  /** MongoDB reports it. A migration operation that names it is refused. */
+  readonly version?: string;
 }

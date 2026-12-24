@@ -6,11 +6,12 @@ import {
   CreateIndexCommand,
   type CreateIndexOptions,
 } from '@internal/mongo-query-ast/control';
+import type { MongoCollation } from '@internal/mongo-value';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MongoControlAdapterImpl } from '../src/exports/control';
 
-const collation = {
+const collation: Required<Omit<MongoCollation, 'version'>> = {
   locale: 'fr',
   caseLevel: true,
   caseFirst: 'upper',
@@ -20,6 +21,18 @@ const collation = {
   maxVariable: 'space',
   backwards: true,
   normalization: true,
+};
+
+const timeseries: Required<NonNullable<CreateCollectionOptions['timeseries']>> = {
+  timeField: 'at',
+  metaField: 'sensor',
+  granularity: 'hours',
+};
+
+const clusteredIndex: Required<NonNullable<CreateCollectionOptions['clusteredIndex']>> = {
+  key: { _id: 1 },
+  unique: true,
+  name: 'clustered',
 };
 
 interface OptionCase<TOptions> {
@@ -64,14 +77,10 @@ const collectionCases: {
   capped: { options: { capped: true, size: 4096 } },
   size: { options: { capped: true, size: 8192 } },
   max: { options: { capped: true, size: 4096, max: 10 } },
-  timeseries: {
-    options: { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'hours' } },
-  },
+  timeseries: { options: { timeseries } },
   collation: { options: { collation } },
   changeStreamPreAndPostImages: { options: { changeStreamPreAndPostImages: { enabled: true } } },
-  clusteredIndex: {
-    options: { clusteredIndex: { key: { _id: 1 }, unique: true, name: 'clustered' } },
-  },
+  clusteredIndex: { options: { clusteredIndex } },
 };
 
 describe('every option reaches MongoDB', () => {
