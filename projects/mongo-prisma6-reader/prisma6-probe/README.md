@@ -12,6 +12,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `key-type-actions/` holds what the client does when a document is deleted that others refer to with a text key, whether a `Bytes` key works, and the repair of a mapped id list in two passes. Run it the same way.
 
+`generated-ids/` holds what the client stores for each default that generates a value, which arguments `prisma validate` accepts, and what the client has of a relation whose key side is `@ignore`: neither side. An upsert by an id that is not in `create` stores a generated id, not the one in the filter. `uuid()` and `cuid()` are accepted on an `@db.ObjectId` field, and each create that relies on them fails. The integration test in `test/integration/test/mongo/prisma6-source/generated-ids` uses its documents, which `run.js` writes to `/out`. Run it the same way, with a second folder mounted at `/out`.
+
 `nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
 
 ## How common each construct is

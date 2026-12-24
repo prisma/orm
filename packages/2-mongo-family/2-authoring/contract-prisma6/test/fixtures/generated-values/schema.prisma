@@ -1,0 +1,35 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Uuid {
+  id       String  @id @default(uuid()) @map("_id")
+  explicit String  @default(uuid(4))
+  sortable String? @default(uuid(7)) @map("sortable_id")
+  bson     String  @default(uuid()) @db.String
+}
+
+model Cuid {
+  id       String @id @default(cuid()) @map("_id")
+  first    String @default(cuid(1))
+  second   String @default(cuid(2))
+  parentId String
+  parent   Uuid2  @relation(fields: [parentId], references: [id])
+}
+
+model Uuid2 {
+  id       String @default(uuid()) @map("_id")
+  children Cuid[]
+
+  @@id([id])
+}
+
+model Ulid {
+  id String @id @default(ulid()) @map("_id")
+}
+
+model Nanoid {
+  id   String @id @default(nanoid()) @map("_id")
+  slug String @unique @default(nanoid(8))
+}

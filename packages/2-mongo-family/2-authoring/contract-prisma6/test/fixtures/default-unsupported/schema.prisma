@@ -7,8 +7,14 @@ model Post {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   title     String   @default("untitled")
   count     Int      @default(0)
-  token     String   @default(uuid())
-  code      String   @default(cuid())
+  token     String[] @default(uuid())
+  code      String   @default(cuid()) @db.ObjectId
+  short     String   @default(nanoid(1))
+  version   String   @default(uuid(5))
+  sorted    String   @default(ulid(1))
+  old       String   @default(cuid(3))
+  serial    Int      @default(autoincrement())
+  next      Int      @default(sequence())
   stamp     Int      @default(now())
   other     String   @default(auto()) @db.ObjectId
   legacy    String   @default(dbgenerated("legacy()"))
@@ -24,8 +30,13 @@ model Post {
   other_address Address @default("{}")
 }
 
+model Session {
+  id String @id @default(uuid()) @map("_id") @db.ObjectId
+}
+
 type Address {
   city    String   @default("unknown")
+  key     String   @default(uuid())
   country String?  @default("nl")
   since   DateTime @default(now())
   code    String   @default(auto()) @db.ObjectId

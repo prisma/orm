@@ -1,0 +1,12 @@
+// use prisma-8
+
+type Line {
+  code String @onCreate(uuid())
+}
+
+model Doc {
+  id   ObjectId @id @map("_id")
+  line Line
+
+  @@map("docs")
+}

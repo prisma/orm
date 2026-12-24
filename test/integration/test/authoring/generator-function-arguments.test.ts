@@ -1,12 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
+import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
+import { mongoTargetDescriptor } from '@internal/target-mongo/control';
+import mongoPackRef from '@internal/target-mongo/pack';
 import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -22,9 +27,13 @@ describe.each([
   {
     name: 'Postgres',
     stack: createControlStack({ family: sql, target: postgres, adapter: postgresAdapter }),
-    pack: postgresPackRef,
-    createNamespace: postgresCreateNamespace,
-    requiredCapabilities: [...postgres18, ...postgresDriver],
+    sourceOf: (schemaPath: string) =>
+      prismaContract(schemaPath, {
+        target: postgresPackRef,
+        createNamespace: postgresCreateNamespace,
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+      }).source,
+    idField: 'id Int @id',
     integer: 'pg/int4',
     fraction: 'pg/numeric',
     beyondInteger: {
@@ -35,9 +44,13 @@ describe.each([
   {
     name: 'SQLite',
     stack: createControlStack({ family: sql, target: sqlite, adapter: sqliteAdapter }),
-    pack: sqlitePackRef,
-    createNamespace: sqliteCreateNamespace,
-    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+    sourceOf: (schemaPath: string) =>
+      prismaContract(schemaPath, {
+        target: sqlitePackRef,
+        createNamespace: sqliteCreateNamespace,
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+      }).source,
+    idField: 'id Int @id',
     integer: 'sqlite/integer',
     fraction: 'sqlite/real',
     beyondInteger: {
@@ -45,9 +58,25 @@ describe.each([
       message: 'nanoid: size must be between 2 and 255, got 3000000000',
     },
   },
+  {
+    name: 'MongoDB',
+    stack: createControlStack({
+      family: mongoFamilyDescriptor,
+      target: mongoTargetDescriptor,
+      adapter: mongoAdapter,
+    }),
+    sourceOf: (schemaPath: string) => mongoContract(schemaPath, { target: mongoPackRef }).source,
+    idField: 'id ObjectId @id @map("_id")',
+    integer: 'mongo/int32',
+    fraction: 'mongo/decimal128',
+    beyondInteger: {
+      code: 'PSL_VALUE_TYPE_INCOMPATIBLE',
+      message: 'Expected a number that mongo/int32 can hold; got mongo/int64',
+    },
+  },
 ])(
   'default function arguments on $name',
-  ({ stack, pack, createNamespace, requiredCapabilities, integer, fraction, beyondInteger }) => {
+  ({ stack, sourceOf, idField, integer, fraction, beyondInteger }) => {
     const folders: string[] = [];
     afterAll(() => {
       for (const folder of folders) rmSync(folder, { recursive: true, force: true });
@@ -59,14 +88,10 @@ describe.each([
       const schemaPath = join(folder, 'schema.prisma');
       writeFileSync(
         schemaPath,
-        `// use prisma-8\n\nmodel Row {\n  id Int @id\n${FIELD_PREFIX}${call})\n}\n`,
+        `// use prisma-8\n\nmodel Row {\n  ${idField}\n${FIELD_PREFIX}${call})\n}\n`,
         'utf-8',
       );
-      return prismaContract(schemaPath, {
-        target: pack,
-        createNamespace,
-        requiredCapabilities,
-      }).source.load({
+      return sourceOf(schemaPath).load({
         composedExtensions: [],
         defaultNamespaceId: stack.target.defaultNamespaceId,
         composedExtensionContracts: new Map(),
@@ -179,6 +204,7 @@ describe.each([
       ['uuid(7)', { kind: 'generator', id: 'uuidv7' }],
       ['cuid(2)', { kind: 'generator', id: 'cuid2' }],
       ['ulid()', { kind: 'generator', id: 'ulid' }],
+      ['ksuid()', { kind: 'generator', id: 'ksuid' }],
       ['nanoid()', { kind: 'generator', id: 'nanoid' }],
       ['nanoid(2)', { kind: 'generator', id: 'nanoid', params: { size: 2 } }],
       ['nanoid(255)', { kind: 'generator', id: 'nanoid', params: { size: 255 } }],

@@ -37,7 +37,12 @@ import {
   str,
   writtenScalar,
 } from '@internal/psl-parser';
-import type { FieldAttributeAst, ModelAttributeAst, PslSources } from '@internal/psl-parser/syntax';
+import {
+  type FieldAttributeAst,
+  FunctionCallAst,
+  type ModelAttributeAst,
+  type PslSources,
+} from '@internal/psl-parser/syntax';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 
@@ -75,13 +80,30 @@ const UNLOWERED_FIELD_ATTRIBUTE_HINTS: ReadonlyMap<string, string> = new Map([
   ['updatedAt', 'Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.'],
 ]);
 
-const DEFAULT_NOW_HINT = 'Use @onCreate(now()) instead; MongoDB has no database defaults.';
+const CLIENT_GENERATORS: ReadonlySet<string> = new Set([
+  'now',
+  'uuid',
+  'cuid',
+  'ulid',
+  'nanoid',
+  'ksuid',
+]);
+
+function generatedDefaultHint(attribute: ResolvedAttribute): string | undefined {
+  const [argument] = attribute.args;
+  const expression = argument?.expression;
+  if (argument === undefined || expression === undefined) return undefined;
+  const call = FunctionCallAst.cast(expression.syntax);
+  const name = call?.path().join('.');
+  if (call === undefined || name === undefined || !CLIENT_GENERATORS.has(name)) return undefined;
+  const written =
+    name === 'cuid' && [...call.args()].length === 0 ? 'cuid(2)' : argument.value.trim();
+  return `Use @onCreate(${written}) instead; MongoDB has no database defaults.`;
+}
 
 /** The hint for an attribute MongoDB PSL does not lower, naming what to write instead. */
 export function unloweredAttributeHint(attribute: ResolvedAttribute): string | undefined {
-  if (attribute.name === 'default' && attribute.args[0]?.value.replace(/\s/g, '') === 'now()') {
-    return DEFAULT_NOW_HINT;
-  }
+  if (attribute.name === 'default') return generatedDefaultHint(attribute);
   return UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
 }
 

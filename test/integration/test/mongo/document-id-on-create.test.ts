@@ -261,7 +261,6 @@ describe('the document id of a MongoDB create', {
         ]),
       ],
       ['a list of one id', MongoFieldFilter.in('id', [y2k])],
-      ['an $all of one id', MongoFieldFilter.of('id', '$all', [y2k])],
       ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', y2k)])],
       [
         'one id nested in an and and an or',
@@ -321,6 +320,15 @@ describe('the document id of a MongoDB create', {
         expect(id.getTime()).toBeGreaterThanOrEqual(start);
         expect(id.getTime()).toBeLessThan(y3k.getTime());
       }
+    });
+
+    it('is refused by MongoDB beside another one in an $all', async () => {
+      await expect(
+        orm()
+          .dated.where(MongoFieldFilter.of('id', '$all', [y2k]))
+          .upsert({ create: { label: 'a' }, update: {} }),
+      ).rejects.toThrow('_id');
+      expect(await stored('dated')).toEqual([]);
     });
 
     it('is the only field an upsert stores when create and update are empty', async () => {
