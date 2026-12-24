@@ -4,6 +4,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import {
+  ADOPT_FIRST,
   ALL_POLICY,
   execute,
   executeFromMigrationDirectory,
@@ -66,7 +67,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: 'Operation collection.orders.create stopped: collection orders already exists',
-      why: "Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.",
+      why: `${ADOPT_FIRST} Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
@@ -82,7 +83,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.",
+      `${ADOPT_FIRST} If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.`,
     );
   });
 
@@ -146,7 +147,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         "Operation collection.orders.create stopped: collection orders already exists, and this migration's create has no after-check that lets a run skip it",
-      why: `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      why: `${ADOPT_FIRST} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
@@ -164,7 +165,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate', 'reconcile']);
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${ADOPT_FIRST} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
     );
   });
 

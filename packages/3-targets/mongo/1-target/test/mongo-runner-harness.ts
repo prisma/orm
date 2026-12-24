@@ -86,6 +86,10 @@ export function rememberingSignatureOps(): PrismaCollectionOperations {
   };
 }
 
+/** What a check that stops `db migrate` on a database without a signature says first. */
+export const ADOPT_FIRST =
+  'The database has no contract signature. If it already matches the contract, run prisma db sign, which adopts it as it is. Otherwise go on as follows.';
+
 export class EventLog {
   readonly entries: string[] = [];
   record(entry: string): void {
