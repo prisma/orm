@@ -115,7 +115,7 @@ The app is described in `prisma.config.ts` and deployed with Prisma Composer. It
 
 On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml) deploys two services that run the same code and write to the same database:
 
-1. `prisma deploy` creates or updates the database, applies the pending migrations, and deploys the service `events`. No CLI sends to it yet. It is there for a later CLI release, which can then use a hostname of our own.
+1. `prisma deploy` creates or updates the database in the project `cli-telemetry`, applies the pending migrations, and deploys the service `events`. No CLI sends to it yet. It is there for a later CLI release, which can then use a hostname of our own.
 2. `pnpm run deploy:for-released-clis` deploys to the service whose address is compiled into every published CLI. Composer cannot manage a service it did not create, so this stays until those versions are out of use.
 
 | Secret | Meaning |
@@ -125,11 +125,11 @@ On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml
 | `TELEMETRY_DEPLOY_SERVICE_ID` | The service whose address released CLIs use. |
 | `TELEMETRY_DATABASE_URL` | Direct connection string of the database `prisma deploy` created. Create a connection only for this in the Prisma Console after the first deploy, then run the workflow again. When you rotate it, update the secret and run the workflow. |
 
-**These changes lose stored events:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Deleting the project also deletes the service that released CLIs use, and its address cannot be created again.
+**These changes make stored events disappear or go to the wrong place:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Changing the app's name in `prisma.config.ts` makes the next deploy create a new project with an empty database, while released CLIs' events keep going to the old one. To rename the project, change its name in the Prisma Console, in `prisma.config.ts` and in the deploy workflow together. Deleting the project also deletes the service that released CLIs use, and its address cannot be created again.
 
 ### Reading the events
 
-Events from before 4 June 2026 are in the project's old database, `telemetry-events`. Later ones are in the database Composer created, whose name in the Prisma Console starts with `cli-telemetry-`. Leave out rows whose `installationId` is `telemetry-check`.
+Events up to 4 June 2026 are in the project's old database, `telemetry-events`. From then until 24 December 2026 none were stored, so that gap says nothing about usage. Later ones are in the database Composer created, whose name in the Prisma Console starts with `cli-telemetry-`. Leave out rows whose `installationId` is `telemetry-check`.
 
 ### Checking that events are stored
 
