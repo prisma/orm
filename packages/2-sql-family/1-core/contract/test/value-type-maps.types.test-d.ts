@@ -92,6 +92,24 @@ describe('storage column types from a contract storage', () => {
     expectTypeOf<keyof ColumnOutput['public']>().toEqualTypeOf<'users' | 'totals'>();
   });
 
+  test('a namespace that has a view and no table slot has the columns of the view', () => {
+    type ViewsOnly = {
+      readonly namespaces: {
+        readonly public: {
+          readonly entries: Pick<Storage['namespaces']['public']['entries'], 'view'>;
+        };
+      };
+    };
+    type Columns = ColumnTypesFromStorage<
+      ViewsOnly,
+      CodecTypes,
+      CharOutputTypes,
+      Record<never, never>,
+      'output'
+    >;
+    expectTypeOf<Columns['public']['totals']['code']>().toEqualTypeOf<Char<8> | null>();
+  });
+
   test('a known type replaces the codec type', () => {
     expectTypeOf<ColumnOutput['public']['users']['mood']>().toEqualTypeOf<'happy' | 'sad'>();
   });

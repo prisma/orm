@@ -7,12 +7,13 @@ changes:
       matches:
         - '\bSqlModelStorage\b'
         - '\bstorage(?:\.|\?\.)table\b'
+        - "\\bstorage(?:\\?\\.)?\\[\\s*['\"]table['\"]\\s*\\]"
   - id: entity-kind-view-taken
     summary: "The SQL family has a built-in entity kind `view`, so an extension can't use one with that name"
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - "\\b(?:kind|entityKind|discriminator): ['\"]view['\"]"
+        - "\\b(?:kind|entityKind|discriminator|attribute)\\s*:\\s*['\"]view['\"]"
 ---
 
 ## `read-model-storage-of-views`
@@ -39,7 +40,7 @@ A view is never written: don't offer writes for such a model, and don't plan cha
 
 ## `entity-kind-view-taken`
 
-This concerns you only if your extension reads contracts with code of its own, such as a `PostgresContractSerializer` that you create with extra kinds. Prisma's own commands and clients read no contract with an extension's kind yet, whatever its name.
+Prisma's own commands and clients read no contract with an extension's kind yet, whatever its name. So this stops something that worked only if your extension reads contracts with code of its own, such as a `PostgresContractSerializer` that you create with extra kinds. Rename the kind in any case: a schema that uses it is now refused earlier, when it loads.
 
 Prisma now reads what a contract has under `entries.view` as database views. If your extension contributes an entity kind named `view`, a Prisma schema with a block or a model attribute that stores one doesn't load, and the TypeScript builder refuses to attach one, both with `CONTRACT.ENTITY_KIND_INVALID`, a contract serializer that you create with the kind refuses it with `CONTRACT.PACK_CONTRIBUTION_INVALID`, and a contract that already has such an entity fails validation when it is read.
 

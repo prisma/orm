@@ -71,6 +71,16 @@ const contract = defineContract({
       editor: rel.belongsTo(User, { from: 'editorId', to: 'id', optional: true }),
       importedPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: true }),
       sometimesPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: sometimes }),
+      requiredPost: rel.belongsTo<typeof Post, 'postId', 'id'>(Post, {
+        from: 'postId',
+        to: 'id',
+        optional: false,
+      }),
+      optionalPost: rel.belongsTo<'Post', 'postId', 'id'>('Post', {
+        from: 'postId',
+        to: 'id',
+        optional: true,
+      }),
       indexedPost: rel
         .belongsTo(Post, { from: 'postId', to: 'id', optional: true })
         .sql({ fk: { constraint: false } }),
@@ -199,6 +209,17 @@ test('a belongs-to declared optional: true is one row or null', async () => {
     postId: number;
     editorId: number | null;
     editor: UserRow | null;
+  } | null>();
+});
+
+test('a belongs-to with the three type arguments of 8.0 still compiles, and optional decides the row', async () => {
+  const review = await db.orm.public.Review.include('requiredPost').include('optionalPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    requiredPost: PostRow;
+    optionalPost: PostRow | null;
   } | null>();
 });
 
