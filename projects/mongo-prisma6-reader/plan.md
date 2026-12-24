@@ -20,8 +20,6 @@ At most one implementer runs at a time. A slice that depends on an unmerged one 
 
 Every slice updates the documents its own change makes untrue: the package README, "10. MongoDB Family", the error reference, the `prisma-8` skill, and the upgrade instructions.
 
-**First of all**, before slice 1 is reviewed: check the riskiest assumption with a TypeScript contract, `rel.hasMany('Tag', { from: 'tagIDs', to: 'id' })`, and `include` over the documents in `prisma6-probe/output.txt`.
-
 ### 1. `document-id-on-create`
 
 - **Criteria:** spec 4.
