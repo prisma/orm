@@ -36,6 +36,8 @@ export const titleSummary = client.public.Post.fragment((posts) =>
   posts.select('id', 'title').include('user'),
 );
 
+export const savePost = client.public.Post.upsert;
+
 export const firstPage = fragment({ title: field.column(type.String()) }, (rows) =>
   rows.limit(10).offset(0),
 );

@@ -6,8 +6,9 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { type ModelSource, modelSourceNamed } from '@internal/sql-contract/family-wiring';
 import { indexColumnName } from '@internal/sql-contract/index-naming';
-import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -16,8 +17,8 @@ import { isStructuredError, type StructuredError } from '@internal/utils/structu
 import { cachedFor } from './contract-cache';
 import { ormError } from './orm-errors';
 import {
-  domainModelTableInNamespace,
-  resolveTableForContract,
+  modelSourceNameInNamespace,
+  sourceForContract,
   storageTableForContract,
 } from './storage-resolution';
 import type {
@@ -236,7 +237,7 @@ export function getModelFields(
 ): Readonly<Record<string, FieldColumn>> {
   return cachedFor(contract, ['modelFields', namespaceId, modelName], () => {
     const model = modelOf(contract, namespaceId, modelName);
-    const table = model?.storage?.table;
+    const table = modelSourceNameInNamespace(contract, namespaceId, modelName)?.name;
     const own =
       table === undefined
         ? {}
@@ -472,7 +473,7 @@ function getUnmappedColumns(
 ): readonly { readonly table: string; readonly column: string }[] {
   return cachedFor(contract, ['unmappedColumns', namespaceId, modelName], () => {
     const root = hierarchyRoot(contract, namespaceId, modelName);
-    const rootTable = domainModelTableInNamespace(contract, root.namespaceId, root.modelName);
+    const rootTable = modelSourceNameInNamespace(contract, root.namespaceId, root.modelName)?.name;
     if (rootTable === undefined) return [];
     const polymorphism = resolvePolymorphismInfo(contract, root.namespaceId, root.modelName);
     const models = [{ ...root, table: rootTable }, ...(polymorphism?.mtiVariants ?? [])];
@@ -605,7 +606,7 @@ export function getAllTableColumns(
   tableName: string,
 ): string[] {
   try {
-    return Object.keys(storageTableForContract(contract, namespaceId, tableName).columns);
+    return Object.keys(sourceForContract(contract, namespaceId, tableName).columns);
   } catch (error) {
     // Surface the ambiguous-bare-name fail-fast rather than masking it as an
     // unknown table.
@@ -629,9 +630,9 @@ function isMultiTableVariantTable(
   return (
     base !== undefined &&
     namespaceId === tableNamespaceId &&
-    domainModelTableInNamespace(contract, namespaceId, modelName) === tableName &&
+    modelSourceNameInNamespace(contract, namespaceId, modelName)?.name === tableName &&
     (base.namespace !== tableNamespaceId ||
-      domainModelTableInNamespace(contract, base.namespace, base.model) !== tableName)
+      modelSourceNameInNamespace(contract, base.namespace, base.model)?.name !== tableName)
   );
 }
 
@@ -1013,10 +1014,10 @@ export function resolveModelTableName(
   namespaceId: string,
   modelName: string,
 ): string {
-  const table = domainModelTableInNamespace(contract, namespaceId, modelName);
+  const table = modelSourceNameInNamespace(contract, namespaceId, modelName)?.name;
   if (table === undefined) {
     throw new InvariantError(
-      `Model "${modelName}" has invalid or missing storage.table in namespace "${namespaceId}"`,
+      `Model "${modelName}" names no table or view in namespace "${namespaceId}"`,
     );
   }
   return table;
@@ -1027,8 +1028,8 @@ export function resolvePrimaryKeyColumns(
   namespaceId: string,
   tableName: string,
 ): readonly string[] {
-  const columns =
-    resolveTableForContract(contract, namespaceId, tableName)?.table.primaryKey?.columns ?? [];
+  const source = modelSourceNamed(contract.storage, namespaceId, tableName);
+  const columns = (source?.entityKind === 'table' ? source.table.primaryKey?.columns : []) ?? [];
   if (columns.length === 0) {
     throw new InvariantError(
       `Table "${tableName}" in namespace "${namespaceId}" has no primary key to join its multi-table variants on`,
@@ -1037,14 +1038,15 @@ export function resolvePrimaryKeyColumns(
   return columns;
 }
 
+/** The columns that identify a row: the primary key, or the first unique key whose columns are all required. A view has the unique keys its author states. */
 export function resolveRowIdentityColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   tableName: string,
 ): readonly string[] {
-  let table: StorageTable;
+  let source: ModelSource;
   try {
-    table = storageTableForContract(contract, namespaceId, tableName);
+    source = sourceForContract(contract, namespaceId, tableName);
   } catch (error) {
     // An ambiguous bare name is a real diagnostic the caller must see — never
     // mask it as "table has no identity columns" (which surfaces as a
@@ -1055,15 +1057,19 @@ export function resolveRowIdentityColumns(
     }
     return [];
   }
-  if (table.primaryKey && table.primaryKey.columns.length > 0) {
-    return table.primaryKey.columns;
+  if (source.entityKind === 'table' && source.table.primaryKey?.columns.length) {
+    return source.table.primaryKey.columns;
   }
-  const identity = table.uniques.find(
+  const identity = uniqueKeysOf(source).find(
     (unique) =>
       unique.columns.length > 0 &&
-      unique.columns.every((column) => table.columns?.[column]?.nullable !== true),
+      unique.columns.every((column) => source.columns?.[column]?.nullable !== true),
   );
   return identity?.columns ?? [];
+}
+
+function uniqueKeysOf(source: ModelSource): readonly { readonly columns: readonly string[] }[] {
+  return source.entityKind === 'table' ? source.table.uniques : (source.view.uniqueKeys ?? []);
 }
 
 export function resolveUniqueKeyColumnSets(
@@ -1077,7 +1083,7 @@ export function resolveUniqueKeyColumnSets(
 }
 
 /**
- * A structure that makes rows of a table unique: the primary key or a unique constraint (`key`), or a unique index the contract declares (`index`), over columns or, for an expression index, over an expression.
+ * A structure that makes rows of a table or view unique: the primary key, a unique constraint or a view's unique key (`key`), or a unique index the contract declares (`index`), over columns or, for an expression index, over an expression.
  */
 export type UniqueStructure =
   | { readonly kind: 'key'; readonly columns: readonly string[] }
@@ -1095,14 +1101,15 @@ export function uniqueStructuresOf(
   tableName: string,
 ): readonly UniqueStructure[] {
   return cachedFor(contract, ['uniqueStructures', namespaceId, tableName], () => {
-    const table = storageTableForContract(contract, namespaceId, tableName);
+    const source = sourceForContract(contract, namespaceId, tableName);
+    const table = source.entityKind === 'table' ? source.table : undefined;
     const keys: UniqueStructure[] = [
-      table.primaryKey?.columns ?? [],
-      ...table.uniques.map((unique) => unique.columns),
+      table?.primaryKey?.columns ?? [],
+      ...uniqueKeysOf(source).map((unique) => unique.columns),
     ]
       .filter((columns) => columns.length > 0)
       .map((columns) => ({ kind: 'key', columns }));
-    const indexes = table.indexes.flatMap((index): UniqueStructure[] => {
+    const indexes = (table?.indexes ?? []).flatMap((index): UniqueStructure[] => {
       if (!index.unique) return [];
       if (index.columns === undefined) {
         return index.expression === undefined

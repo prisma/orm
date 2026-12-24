@@ -119,7 +119,7 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.with((posts) => views && posts.where({ views }))': skipHint,
         'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))': skipHint,
         'Post.deleteAll()':
-          "'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
+          "'this' of type 'ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
         'Post.first({ title }, () => {})':
           'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'Post.firstOrThrow({ title })':
@@ -152,7 +152,7 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.with(optionalFilters({ views: title }))':
           'optionalFilters: the value of views has the wrong type for Post.views',
         'Post.with(optionalFilters({ title })).deleteAll()':
-          "'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
+          "'this' of type 'ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
         'Post.with(optionalFilters(query))':
           'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model',
         'Post.where(optionalFilters({ title }))': "is not assignable to type 'WhereCallbackResult<",

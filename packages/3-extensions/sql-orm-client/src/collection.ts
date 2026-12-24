@@ -103,12 +103,15 @@ import type {
   HasWhere,
   Including,
   ModelFragmentReceiver,
+  ModelNotReadFromAView,
   Ordered,
   QueryFragment,
   RowType,
+  SourceKind,
   TypeState,
   UniquelyFiltered,
   WithoutUniqueFilter,
+  WritesToAModel,
 } from './collection-types';
 import { isAll, shorthandToWhereExpr, whereArgOf } from './filters';
 import {
@@ -201,6 +204,7 @@ import {
   type ScalarUpdateInput,
   type ScalarUpdateValues,
   type ShorthandWhereFilter,
+  type SourceKindOf,
   type UniqueConstraintCriterion,
   type UniqueKeyFieldList,
   type VariantAwareIncludeRelationNames,
@@ -223,6 +227,7 @@ import {
   assertBulkWriteIgnoresNothing,
   assertCreateIgnoresNothing,
   assertCreatesThroughVariant,
+  assertModelIsWritten,
   assertRelationUpdateIgnoresNothing,
   assertWriteHasCondition,
   type CreateMethod,
@@ -381,6 +386,7 @@ export class CollectionBase<
 {
   declare readonly [TypeState]: State;
   declare readonly [RowType]: Row;
+  declare readonly [SourceKind]?: SourceKindOf<TContract, ModelName, State['nsId']>;
   declare readonly _row?: CollectionRowOf<this>;
   /** @internal */
   readonly ctx: CollectionContext<TContract>;
@@ -2330,12 +2336,12 @@ export class CollectionBase<
    *
    * Accepts an optional `configure` callback that receives a `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks and the call sends several statements and a read-back.
    */
-  async create<Self extends HasRow<this[typeof RowType]>>(
+  async create<Self extends HasRow<this[typeof RowType]> & ModelNotReadFromAView>(
     this: Self,
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async create<Self extends HasRow<this[typeof RowType]>>(
+  async create<Self extends HasRow<this[typeof RowType]> & ModelNotReadFromAView>(
     this: Self,
     data: ResolvedCreateInputWithRelations<
       TContract,
@@ -2346,6 +2352,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
+    this: WritesToAModel<void>,
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
       | ResolvedCreateInputWithRelations<
@@ -2356,17 +2363,8 @@ export class CollectionBase<
         >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
-  async create(
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-    configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<unknown> {
+  async create(data: unknown, configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
+    assertModelIsWritten(this.contract, this, 'create');
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('create');
     assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'create()');
@@ -2378,17 +2376,7 @@ export class CollectionBase<
     );
   }
 
-  async #create(
-    queryable: CollectionQueryable,
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-  ): Promise<Row> {
+  async #create(queryable: CollectionQueryable, data: unknown): Promise<Row> {
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,
@@ -2451,7 +2439,7 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations to the
    * call. It may be passed in second position when there are no options.
    */
-  createAll<Self extends HasRow<this[typeof RowType]>>(
+  createAll<Self extends HasRow<this[typeof RowType]> & ModelNotReadFromAView>(
     this: Self,
     data: readonly ResolvedScalarCreateInput<
       TContract,
@@ -2465,6 +2453,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
+    this: WritesToAModel<void>,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2477,17 +2466,13 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<this>>;
   createAll(
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
+    data: readonly unknown[],
     optionsOrConfigure?:
       | CreateConflictOptions<TContract, ModelName, State['nsId']>
       | WriteConfigure,
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
+    assertModelIsWritten(this.contract, this, 'createAll');
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('createAll');
     assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'createAll()');
@@ -2502,12 +2487,7 @@ export class CollectionBase<
   }
 
   #createAllRows(
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
+    data: readonly unknown[],
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
@@ -2628,6 +2608,7 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
+    this: WritesToAModel<void>,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2638,7 +2619,15 @@ export class CollectionBase<
       | CreateConflictOptions<TContract, ModelName, State['nsId']>
       | WriteConfigure,
     configure?: WriteConfigure,
+  ): Promise<number>;
+  async createAndCount(
+    data: readonly unknown[],
+    optionsOrConfigure?:
+      | CreateConflictOptions<TContract, ModelName, State['nsId']>
+      | WriteConfigure,
+    configure?: WriteConfigure,
   ): Promise<number> {
+    assertModelIsWritten(this.contract, this, 'createAndCount');
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('createAndCount');
     assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'createAndCount()');
@@ -2707,7 +2696,7 @@ export class CollectionBase<
    *
    * After `variant(...)`, a key a row of another variant holds is refused with `ORM.VARIANT_KEY_CONFLICT`, and a variant stored in its own table is written in both tables. After `where()`, the row it writes must be inside the filter.
    */
-  async upsert<Self extends HasRow<this[typeof RowType]>>(
+  async upsert<Self extends HasRow<this[typeof RowType]> & ModelNotReadFromAView>(
     this: Self,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
@@ -2717,6 +2706,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
+    this: WritesToAModel<void>,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
@@ -2726,12 +2716,13 @@ export class CollectionBase<
   ): Promise<CollectionRowOf<this>>;
   async upsert(
     input: {
-      create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
+      create: unknown;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
       conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
+    assertModelIsWritten(this.contract, this, 'upsert');
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('upsert');
     assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'upsert()');
@@ -2814,7 +2805,10 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow, Values>(
+  async updateFirst<
+    Self extends ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow,
+    Values,
+  >(
     this: Self,
     data:
       | MutationUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -2838,6 +2832,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
+    assertModelIsWritten(this.contract, this, 'updateFirst');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateFirst');
@@ -2910,7 +2905,12 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter, Values>(
+  updateAll<
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
+    Values,
+  >(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -2934,6 +2934,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
+    assertModelIsWritten(this.contract, this, 'updateAll');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateAll');
     assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'updateAll');
     assertLockCompatible(this.state, 'mutation');
@@ -2999,7 +3000,9 @@ export class CollectionBase<
    * ```
    */
   async updateAndCount<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter,
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
     Values,
   >(
     this: Self,
@@ -3025,6 +3028,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
+    assertModelIsWritten(this.contract, this, 'updateAndCount');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateAndCount');
     assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
@@ -3051,11 +3055,12 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async deleteFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow>(
+  async deleteFirst<Self extends ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
   async deleteFirst(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
+    assertModelIsWritten(this.contract, this, 'deleteFirst');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteFirst');
@@ -3086,11 +3091,16 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
+  deleteAll<
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
+  >(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   deleteAll(configure?: (meta: MetaBuilder<'write'>) => void): AsyncIterableResult<unknown> {
+    assertModelIsWritten(this.contract, this, 'deleteAll');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteAll');
     assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'deleteAll');
     assertLockCompatible(this.state, 'mutation');
@@ -3111,11 +3121,13 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
-    this: Self,
-    configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<number>;
+  async deleteAndCount<
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
+  >(this: Self, configure?: (meta: MetaBuilder<'write'>) => void): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
+    assertModelIsWritten(this.contract, this, 'deleteAndCount');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteAndCount');
     assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'deleteAndCount');
     assertLockCompatible(this.state, 'mutation');

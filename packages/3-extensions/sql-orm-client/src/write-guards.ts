@@ -4,9 +4,11 @@ import type { AnyExpression, ColumnRef } from '@internal/sql-relational-core/ast
 import {
   getOwnRequiredFields,
   type PolymorphismVariantInfo,
+  type ResolvedRelation,
   resolvePolymorphismInfo,
 } from './collection-contract';
 import { ormError } from './orm-errors';
+import { modelSourceNameInNamespace } from './storage-resolution';
 import type { CollectionState } from './types';
 
 const CHAIN_PARTS = {
@@ -276,4 +278,49 @@ export function assertRequiredVariantFields(
 
 function columnsOf(refs: readonly ColumnRef[] | undefined): readonly string[] | undefined {
   return refs?.map(({ column }) => column);
+}
+
+/** Throws `ORM.OPERATION_UNSUPPORTED` when `method` would write to a model read from a view. On a view the method doesn't compile, but code generic over the model or the contract does. */
+export function assertModelIsWritten(
+  contract: Contract<SqlStorage>,
+  { namespaceId, modelName }: Pick<CreateTarget, 'namespaceId' | 'modelName'>,
+  method: string,
+): void {
+  const source = modelSourceNameInNamespace(contract, namespaceId, modelName);
+  if (source?.entityKind !== 'view') return;
+  const view = source.name;
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `${method}() cannot write to model "${modelName}": it is read from the view "${view}"`,
+    {
+      why: 'Prisma reads a view and never writes to it.',
+      fix: 'Write to the models whose tables the view reads.',
+      meta: { method, model: modelName, namespaceId, view, reason: 'view' },
+    },
+  );
+}
+
+/** Throws `ORM.OPERATION_UNSUPPORTED` when a relation callback would write through a relation to a model read from a view. */
+export function assertRelationIsWritten(
+  contract: Contract<SqlStorage>,
+  model: string,
+  relation: string,
+  target: Pick<ResolvedRelation, 'toNamespace' | 'to' | 'cardinality' | 'on'>,
+): void {
+  const source = modelSourceNameInNamespace(contract, target.toNamespace, target.to);
+  if (source?.entityKind !== 'view') return;
+  const view = source.name;
+  const fields = target.on.localFields.map((field) => `"${field}"`);
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `Relation "${relation}" on model "${model}" takes no nested write: model "${target.to}" is read from the view "${view}"`,
+    {
+      why: 'Prisma reads a view and never writes to it.',
+      fix:
+        target.cardinality === 'N:1'
+          ? `Leave "${relation}" out of the data, and set ${listed(fields, 'and')} instead.`
+          : `Leave "${relation}" out of the data, and write to the models whose tables the view reads.`,
+      meta: { model, relation, relatedModel: target.to, view, reason: 'view' },
+    },
+  );
 }

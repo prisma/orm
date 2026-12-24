@@ -22,7 +22,7 @@ import { settleAggregateOverloads } from '@internal/framework-components/compone
 import type { ImportRequirement } from '@internal/framework-components/control';
 import type { GenerateContractTypesOptions } from '@internal/framework-components/emission';
 import { entityAt, type Namespace } from '@internal/framework-components/ir';
-import { modelSourceName, modelSourceOf } from '@internal/sql-contract/family-wiring';
+import { modelSourceName, modelSourceOf, modelSources } from '@internal/sql-contract/family-wiring';
 import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import {
   nonEmptyTypeParams,
@@ -290,21 +290,15 @@ function generateColumnTypeOverridesMap(
   storage: SqlStorage,
   codecLookup: CodecLookup | undefined,
 ): string {
-  const entries = Object.entries(storage.namespaces ?? {}).flatMap(([nsId, ns]) => {
-    const sources = [
-      ...Object.entries(ns.entries.table ?? {}),
-      ...Object.entries(ns.entries.view ?? {}),
-    ];
-    return sources.flatMap(([sourceName, { columns }]) =>
-      Object.entries(columns).map(
-        ([columnName, column]) =>
-          [
-            [nsId, sourceName, columnName],
-            columnTypeOverride(storage, column, codecLookup),
-          ] as const,
-      ),
-    );
-  });
+  const entries = modelSources(storage).flatMap(({ namespaceId, name, columns }) =>
+    Object.entries(columns).map(
+      ([columnName, column]) =>
+        [
+          [namespaceId, name, columnName],
+          columnTypeOverride(storage, column, codecLookup),
+        ] as const,
+    ),
+  );
   return renderTypeOverridesMap(entries);
 }
 

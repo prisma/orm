@@ -1,4 +1,5 @@
 import type { StorageTable } from '@internal/sql-contract/types';
+import type { StorageSource } from '../scope';
 import type { TableProxy } from './table-proxy';
 
 type NamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
@@ -23,10 +24,20 @@ export type TableProxyContract = {
   readonly requiredCapabilities: readonly string[];
 };
 
+// The tables of a namespace and, for a contract that has some, its views. Every
+// type below that is keyed by name covers a view through this one, so a namespace
+// stays a single mapped type: code generic over the contract can then assign a
+// table it looks up to `TableProxy`.
 type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =
   NS['entries']['table'] extends Readonly<Record<string, StorageTable>>
-    ? NS['entries']['table']
+    ? NS['entries']['table'] & ViewsInNamespace<NS>
     : Readonly<Record<string, StorageTable>>;
+
+type ViewsInNamespace<NS extends { readonly entries: NamespaceEntries }> = NS['entries'] extends {
+  readonly view: infer Views extends Readonly<Record<string, StorageSource>>;
+}
+  ? Views
+  : unknown;
 
 // Union of every table name declared in any namespace of `C`. Replaces
 // the prior `UnboundTables<C>` indexing (which only saw the `unbound` namespace).
@@ -66,7 +77,7 @@ export type NamespaceTable<
   Name extends string,
 > = TablesInNamespace<C['storage']['namespaces'][NsId]>[Name];
 
-// The tables of a single storage namespace, keyed by bare table name. Lets
+// The tables and views of a single storage namespace, keyed by bare name. Lets
 // callers reach a table by its namespace coordinate (`db.<ns>.<table>`) when
 // the same bare name is declared in more than one namespace. The `NsId`
 // coordinate is threaded into each `TableProxy` so its column/field resolution

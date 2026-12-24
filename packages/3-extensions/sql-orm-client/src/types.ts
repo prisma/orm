@@ -39,6 +39,7 @@ import {
   type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
+import type { SourceNamed } from '@internal/sql-relational-core/family-wiring';
 import type {
   BooleanCodecId,
   BuiltinFunctions,
@@ -1193,12 +1194,21 @@ export type CollectionMethodModelTypeOf<
   }
     ? Relations
     : Record<string, never>;
-  readonly table: NamespaceTableDef<
-    TContract,
-    ModelTableName<TContract, ModelName, NsId> & string,
-    ResolvedNsId<TContract, ModelName, NsId>
+  readonly table: MethodTableOf<
+    NamespaceTableDef<
+      TContract,
+      ModelTableName<TContract, ModelName, NsId> & string,
+      ResolvedNsId<TContract, ModelName, NsId>
+    >
   >;
 };
+
+/** The table a contributed method reads: a view as a table without indexes, which it has none of to name. */
+type MethodTableOf<Source> = Source extends { readonly indexes: unknown }
+  ? Source
+  : Source extends { readonly columns: infer Columns }
+    ? { readonly columns: Columns; readonly indexes: readonly [] }
+    : never;
 
 /** The second argument of a `where` or `orderBy` callback: the SQL query builder's functions, and the model's indexes. */
 export interface ModelCallbackTools<
@@ -2042,22 +2052,19 @@ type ModelDef<
     : never;
 
 // Fallback for a model definition that does not carry its own
-// `storage.namespaceId`: the storage namespace whose block declares the table.
+// `storage.namespaceId`: the storage namespace whose block declares the table or view.
 type NamespaceContainingTable<TContract extends Contract<SqlStorage>, TableName extends string> = {
-  [K in keyof TContract['storage']['namespaces'] &
-    string]: TContract['storage']['namespaces'][K] extends {
-    readonly entries: { readonly table: infer Tables };
-  }
-    ? TableName extends keyof Tables
-      ? K
-      : never
-    : never;
+  [K in keyof TContract['storage']['namespaces'] & string]: [
+    SourceNamed<TContract['storage']['namespaces'][K], TableName>,
+  ] extends [never]
+    ? never
+    : K;
 }[keyof TContract['storage']['namespaces'] & string];
 
 // The namespace coordinate to resolve a model's storage columns at: the
 // explicit `NsId` when threaded from a facet, else the model's own
 // `storage.namespaceId`, else the namespace whose storage block declares the
-// model's table (the sole namespace for single-namespace contracts).
+// model's table or view (the sole namespace for single-namespace contracts).
 type ResolvedNsId<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2067,11 +2074,7 @@ type ResolvedNsId<
       readonly storage: { readonly namespaceId: infer N extends string };
     }
     ? N
-    : ModelDef<TContract, ModelName> extends {
-          readonly storage: { readonly table: infer T extends string };
-        }
-      ? NamespaceContainingTable<TContract, T>
-      : never
+    : NamespaceContainingTable<TContract, ModelTableName<TContract, ModelName>>
   : NsId;
 
 export type FieldsOf<
@@ -2118,6 +2121,7 @@ type FieldToColumnMapSafe<
     ? ModelFieldToColumnMap<TContract, ModelName, NsId>
     : never;
 
+/** The name of the table or view the model is read from. */
 type ModelTableName<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2127,7 +2131,52 @@ type ModelTableName<
     readonly storage: { readonly table: infer T extends string };
   }
     ? T
+    : SourceNameOf<ModelDef<TContract, ModelName, NsId>>;
+
+// Distributes over a union of models: one name can be a table's in one namespace and a view's in another.
+type SourceNameOf<Model> = Model extends {
+  readonly storage: { readonly table: infer T extends string };
+}
+  ? T
+  : Model extends { readonly storage: { readonly view: infer V extends string } }
+    ? V
     : never;
+
+type HasView<TContract extends Contract<SqlStorage>> = {
+  [K in keyof TContract['storage']['namespaces']]: TContract['storage']['namespaces'][K] extends {
+    readonly entries: { readonly view: object };
+  }
+    ? true
+    : never;
+}[keyof TContract['storage']['namespaces']];
+
+// It looks for a table first, so that a contract typed `any` has tables.
+type IsReadFromView<Model> = [Model] extends [{ readonly storage: { readonly table: string } }]
+  ? false
+  : [Model] extends [{ readonly storage: { readonly view: string } }]
+    ? true
+    : false;
+
+/**
+ * Whether a model is stored in a table or read from a view. It distributes over the contract and the model's name, so that in code generic over either it stands for a table until they are known: a generic class or function that writes keeps compiling.
+ */
+export type SourceKindOf<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> = TContract extends unknown
+  ? [HasView<TContract>] extends [never]
+    ? 'table'
+    : ModelName extends unknown
+      ? IsReadFromView<ModelDef<TContract, ModelName, ConcreteNsId<NsId>>> extends true
+        ? ReadFromView<ModelName & string>
+        : 'table'
+      : never
+  : never;
+
+/** What the compile error of a write to a model read from a view prints. */
+type ReadFromView<ModelName extends string> =
+  `${ModelName} is read from a database view, and nothing writes to a view`;
 
 type FieldColumnName<
   TContract extends Contract<SqlStorage>,
@@ -2147,22 +2196,13 @@ type NamespaceTableDef<
   NsId extends string = never,
 > = [NsId] extends [never]
   ? {
-      [K in keyof TContract['storage']['namespaces']]: TContract['storage']['namespaces'][K] extends {
-        readonly entries: { readonly table: infer Tables };
-      }
-        ? TableName extends keyof Tables
-          ? Tables[TableName]
-          : never
-        : never;
+      [K in keyof TContract['storage']['namespaces']]: SourceNamed<
+        TContract['storage']['namespaces'][K],
+        TableName
+      >;
     }[keyof TContract['storage']['namespaces']]
   : NsId extends keyof TContract['storage']['namespaces']
-    ? TContract['storage']['namespaces'][NsId] extends {
-        readonly entries: { readonly table: infer Tables };
-      }
-      ? TableName extends keyof Tables
-        ? Tables[TableName]
-        : never
-      : never
+    ? SourceNamed<TContract['storage']['namespaces'][NsId], TableName>
     : never;
 
 type ResolvedStorageColumn<
@@ -2204,6 +2244,31 @@ type FieldStorageJsType<
       : never
     : never;
 
+// Distributes over the namespaces a model name is in, whose models can have different fields.
+type FieldOf<Fields, FieldName extends string> = Fields extends unknown
+  ? FieldName extends keyof Fields
+    ? Fields[FieldName]
+    : never
+  : never;
+
+// Each step is an `infer`, so that it waits while a callback is still being inferred. Indexing directly there looks every model of the contract up.
+type NamespaceOutputModel<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> =
+  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
+    ? ExtractFieldOutputTypes<TContract> extends infer Types
+      ? Ns extends keyof Types
+        ? Types[Ns] extends infer Models
+          ? ModelName extends keyof Models
+            ? Models[ModelName]
+            : never
+          : never
+        : never
+      : never
+    : never;
+
 // The refined output type of a field, read directly from the emitter's
 // namespace-nested `FieldOutputTypes[ns][model][field]` map. This carries every
 // field of the model (including value-object fields, which have no single
@@ -2215,20 +2280,8 @@ type NamespaceFieldOutputType<
   FieldName extends string,
   NsId extends string = never,
 > =
-  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
-    ? ExtractFieldOutputTypes<TContract> extends infer Outputs
-      ? Ns extends keyof Outputs
-        ? Outputs[Ns] extends infer NamespaceOutputs
-          ? ModelName extends keyof NamespaceOutputs
-            ? NamespaceOutputs[ModelName] extends infer ModelOutputs
-              ? FieldName extends keyof ModelOutputs
-                ? ModelOutputs[FieldName]
-                : never
-              : never
-            : never
-          : never
-        : never
-      : never
+  NamespaceOutputModel<TContract, ModelName, NsId> extends infer Fields
+    ? FieldOf<Fields, FieldName>
     : never;
 
 // The emitter's per-namespace `FieldOutputTypes` is the source of truth (refined
@@ -2246,26 +2299,31 @@ type FieldJsType<
     : FieldStorageJsType<TContract, ModelName, FieldName, NsId>
   : NamespaceFieldOutputType<TContract, ModelName, FieldName, NsId>;
 
+type NamespaceInputModel<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> =
+  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
+    ? ExtractFieldInputTypes<TContract> extends infer Types
+      ? Ns extends keyof Types
+        ? Types[Ns] extends infer Models
+          ? ModelName extends keyof Models
+            ? Models[ModelName]
+            : never
+          : never
+        : never
+      : never
+    : never;
+
 type NamespaceFieldInputType<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   FieldName extends string,
   NsId extends string = never,
 > =
-  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
-    ? ExtractFieldInputTypes<TContract> extends infer Inputs
-      ? Ns extends keyof Inputs
-        ? Inputs[Ns] extends infer NamespaceInputs
-          ? ModelName extends keyof NamespaceInputs
-            ? NamespaceInputs[ModelName] extends infer ModelInputs
-              ? FieldName extends keyof ModelInputs
-                ? ModelInputs[FieldName]
-                : never
-              : never
-            : never
-          : never
-        : never
-      : never
+  NamespaceInputModel<TContract, ModelName, NsId> extends infer Fields
+    ? FieldOf<Fields, FieldName>
     : never;
 
 // The type a filter or a write accepts for a field: the contract's `FieldInputTypes` entry, or the read type for a contract that has no such entry.
@@ -2706,14 +2764,19 @@ type UniqueConstraintColumns<
   ModelName extends string,
   NsId extends string = never,
 > =
-  ModelStorageTableDef<TContract, ModelName, NsId> extends {
-    readonly uniques: infer Uniques;
-  }
-    ? Uniques extends ReadonlyArray<infer Unique>
-      ? Unique extends { readonly columns: infer Columns extends readonly string[] }
+  UniqueKeysOf<ModelStorageTableDef<TContract, ModelName, NsId>> extends infer Keys
+    ? Keys extends ReadonlyArray<infer Key>
+      ? Key extends { readonly columns: infer Columns extends readonly string[] }
         ? Columns
         : never
       : never
+    : never;
+
+/** A table's unique constraints, or the unique keys a view states. */
+type UniqueKeysOf<Source> = Source extends { readonly uniques: infer Uniques }
+  ? Uniques
+  : Source extends { readonly uniqueKeys: infer Keys }
+    ? Keys
     : never;
 
 type FieldNameForColumn<
@@ -3776,8 +3839,25 @@ type RelationMutationFields<
     RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
   > extends VariantModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
     ? VariantRelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>
-    : RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>;
+    : [HasView<TContract>] extends [never]
+      ? RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>
+      : NamespaceModelsOf<
+            TContract,
+            RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
+          > extends ViewModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
+        ? NestedWriteToViewRefused<K, RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
+        : RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>;
 }>;
+
+type ViewModelNamed<ModelName> = {
+  readonly [K in ModelName & string]: { readonly storage: { readonly view: string } };
+};
+
+/** The compile error a nested write through a relation to a view prints. */
+type NestedWriteToViewRefused<
+  RelName extends string,
+  Target extends string,
+> = `"${RelName}" takes no nested write: ${Target} is read from a database view`;
 
 type AllModelRelationEntries<TContract extends Contract<SqlStorage>> = {
   [Ns in keyof TContract['domain']['namespaces']]: {
