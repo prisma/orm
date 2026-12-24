@@ -428,6 +428,94 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     );
   });
 
+  describe('in a collection with a default collation', () => {
+    const reported = (strength: number) => ({
+      locale: 'en',
+      caseLevel: false,
+      caseFirst: 'off',
+      strength,
+      numericOrdering: false,
+      alternate: 'non-ignorable',
+      maxVariable: 'punct',
+      normalization: false,
+      backwards: false,
+      version: '57.1',
+    });
+    function harnessWithInheritingIndex() {
+      const harness = makeHarness();
+      harness.inspectionExecutor.collections = [
+        { name: 'users', options: { collation: reported(2) } },
+      ];
+      harness.inspectionExecutor.indexes = [
+        { name: 'any_case', key: { email: 1 }, collation: reported(2) },
+      ];
+      return harness;
+    }
+    const keys = [{ field: 'email', direction: 1 as const }];
+
+    it.each([
+      { writes: 'no collation', collation: undefined },
+      { writes: 'the default in full', collation: { locale: 'en', strength: 2 } },
+    ])('names the index that inherits it, for one that writes $writes', async ({ collation }) => {
+      const result = await execute(harnessWithInheritingIndex(), [
+        createIndex('users', keys, collation && { collation }),
+      ]);
+
+      expect(result.assertNotOk().message).toBe(
+        'Operation index.users.create(email_1) stopped: collection users already has this index, under the name any_case',
+      );
+    });
+
+    const says =
+      'The check compares only the collation fields that are written. Index any_case has strength: 2, which the collation of exact leaves out. MongoDB fills in a value of its own there, usually strength: 3, and can then hold both indexes.';
+    const write =
+      'To have both, write strength: 3 in the collation of index exact in the contract source, or the value you mean; then run `prisma contract emit`; then';
+    const onlyOne =
+      'If you need only exact, drop any_case, then run the command again; operations that already ran are skipped. The failed apply changed nothing.';
+
+    it.each([
+      {
+        source: 'an application migration',
+        directory: { dirName: '20261224T0000_exact' },
+        why: `${says} ${write}, if no other database has applied this migration, delete it and plan again. ${onlyOne}`,
+      },
+      {
+        source: "an extension's migration",
+        directory: { dirName: '20261224T0000_exact', spaceId: 'audit' },
+        why: `${says} This migration belongs to an extension, so only a new version of the extension can change its operations. ${onlyOne}`,
+      },
+      {
+        source: 'db update',
+        directory: undefined,
+        why: `${says} ${write} run the command again. ${onlyOne}`,
+      },
+    ])(
+      'says which collation field to write when MongoDB can hold both, for $source',
+      async ({ directory, why }) => {
+        const result = await execute(
+          harnessWithInheritingIndex(),
+          [createIndex('users', keys, { name: 'exact', collation: { locale: 'en' } })],
+          undefined,
+          undefined,
+          directory,
+        );
+
+        expect(failureFields(result.assertNotOk())).toEqual({
+          code: 'MIGRATION.PRECHECK_FAILED',
+          message:
+            'Operation index.users.create(exact) stopped: index any_case of collection users has the same keys, and a collation that index exact does not say it differs from',
+          why,
+          meta: {
+            operationId: 'index.users.create(exact)',
+            collection: 'users',
+            index: 'any_case',
+            databaseUnchanged: true,
+          },
+        });
+      },
+    );
+  });
+
   it('keeps the general message when the failed check is about another collection', async () => {
     const [, sameIndexCheck] = createIndex('accounts', [{ field: 'email', direction: 1 }]).precheck;
     if (sameIndexCheck === undefined) throw new Error('createIndex has no second precheck');

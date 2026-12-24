@@ -1,0 +1,420 @@
+import { introspectSchema, MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { MongoControlDriver } from '@internal/driver-mongo/control';
+import { verifyMongoSchema } from '@internal/family-mongo/schema-verify';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import type { MongoContract } from '@internal/mongo-contract';
+import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/control';
+import { MongoMigrationRunner } from '@internal/target-mongo/control';
+import { createIndex, dropIndex } from '@internal/target-mongo/migration';
+import { timeouts } from '@repo/test-utils';
+import { type Db, MongoClient } from 'mongodb';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
+
+const controlAdapter = new MongoControlAdapterImpl();
+const collation = { locale: 'en', strength: 2 };
+
+let replSet: MongoMemoryReplSet;
+let client: MongoClient;
+let db: Db;
+
+beforeAll(async () => {
+  replSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+  });
+  client = new MongoClient(replSet.getUri());
+  await client.connect();
+  db = client.db('runner_default_collation');
+}, timeouts.spinUpMongoMemoryServer);
+
+afterAll(async () => {
+  await client?.close();
+  await replSet?.stop();
+}, timeouts.spinUpMongoMemoryServer);
+
+beforeEach(async () => {
+  await db.dropDatabase();
+  await createPrismaCollections(db);
+  await db.createCollection('people', { collation });
+});
+
+function contractWith(
+  indexes: readonly unknown[],
+  options: Record<string, unknown> = { collation },
+): MongoContract {
+  return {
+    storage: {
+      storageHash: 'people',
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          kind: 'mongo-namespace',
+          entries: { collection: { people: { indexes, options } } },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+}
+
+/** `createIndex('people', [email])`, whole, as the published 8.0.1 wrote it in `ops.json`. */
+const storedBy801 = [
+  {
+    id: 'index.people.create(email_1)',
+    label: 'Create index email_1 on people (email:1)',
+    operationClass: 'additive',
+    precheck: [
+      {
+        description: 'no index named email_1 exists on people',
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
+        filter: {
+          kind: 'field',
+          field: 'name',
+          op: '$eq',
+          value: 'email_1',
+        },
+        expect: 'notExists',
+        object: 'an index named "email_1" in "people"',
+      },
+      {
+        description: 'no index with the same keys and options exists on people',
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
+        filter: {
+          kind: 'and',
+          exprs: [
+            {
+              kind: 'field',
+              field: 'key',
+              op: '$eq',
+              value: {
+                email: 1,
+              },
+            },
+            {
+              kind: 'not',
+              expr: {
+                kind: 'field',
+                field: 'unique',
+                op: '$eq',
+                value: true,
+              },
+            },
+            {
+              kind: 'not',
+              expr: {
+                kind: 'field',
+                field: 'sparse',
+                op: '$eq',
+                value: true,
+              },
+            },
+            {
+              kind: 'exists',
+              field: 'expireAfterSeconds',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'partialFilterExpression',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'wildcardProjection',
+              exists: false,
+            },
+            {
+              kind: 'exists',
+              field: 'collation',
+              exists: false,
+            },
+          ],
+        },
+        expect: 'notExists',
+        object: 'an index on { email: 1 } in "people"',
+      },
+    ],
+    execute: [
+      {
+        description: 'create index email_1 on people',
+        command: {
+          kind: 'createIndex',
+          collection: 'people',
+          keys: [
+            {
+              direction: 1,
+              field: 'email',
+            },
+          ],
+          name: 'email_1',
+        },
+      },
+    ],
+    postcheck: [
+      {
+        description: 'index email_1 exists on people',
+        source: {
+          kind: 'listIndexes',
+          collection: 'people',
+        },
+        filter: {
+          kind: 'and',
+          exprs: [
+            {
+              kind: 'field',
+              field: 'name',
+              op: '$eq',
+              value: 'email_1',
+            },
+            {
+              kind: 'and',
+              exprs: [
+                {
+                  kind: 'field',
+                  field: 'key',
+                  op: '$eq',
+                  value: {
+                    email: 1,
+                  },
+                },
+                {
+                  kind: 'not',
+                  expr: {
+                    kind: 'field',
+                    field: 'unique',
+                    op: '$eq',
+                    value: true,
+                  },
+                },
+                {
+                  kind: 'not',
+                  expr: {
+                    kind: 'field',
+                    field: 'sparse',
+                    op: '$eq',
+                    value: true,
+                  },
+                },
+                {
+                  kind: 'exists',
+                  field: 'expireAfterSeconds',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'partialFilterExpression',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'wildcardProjection',
+                  exists: false,
+                },
+                {
+                  kind: 'exists',
+                  field: 'collation',
+                  exists: false,
+                },
+              ],
+            },
+          ],
+        },
+        expect: 'exists',
+      },
+    ],
+  },
+];
+
+async function run(
+  operations: readonly unknown[],
+  contract: MongoContract,
+  strictVerification = true,
+) {
+  const result = await new MongoMigrationRunner(
+    controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
+  ).execute({
+    plan: {
+      targetId: 'mongo',
+      operations: JSON.parse(JSON.stringify(operations)) as MongoMigrationPlanOperation[],
+      origin: null,
+      destination: { storageHash: contract.storage.storageHash },
+    },
+    migrationEdges: [
+      buildFabricatedMigrationEdge({
+        currentSignatureStorageHash: undefined,
+        destinationStorageHash: contract.storage.storageHash,
+        operationCount: operations.length,
+      }),
+    ],
+    destinationContract: contract,
+    strictVerification,
+    policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+    frameworkComponents: [],
+  });
+  return result.ok
+    ? { ok: true, executed: result.value.operationsExecuted }
+    : { ok: false, code: result.failure.code, message: result.failure.message };
+}
+
+const email = [{ field: 'email', direction: 1 as const }];
+const inherited = { name: 'email_1', keys: email };
+
+describe('indexes of a collection with a default collation', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  it('applies a createIndex 8.0.1 wrote', async () => {
+    expect(await run(storedBy801, contractWith([inherited]))).toEqual({ ok: true, executed: 1 });
+  });
+
+  it('finishes that migration on a database where 8.0.1 built the index and stopped', async () => {
+    await db.collection('people').createIndex({ email: 1 }, { name: 'email_1' });
+
+    expect(await run(storedBy801, contractWith([inherited]))).toEqual({ ok: true, executed: 0 });
+  });
+
+  it('does not take an index with another collation for the one it creates', async () => {
+    await db
+      .collection('people')
+      .createIndex({ email: 1 }, { name: 'email_1', collation: { locale: 'simple' } });
+
+    expect(await run(storedBy801, contractWith([inherited]))).toMatchObject({
+      ok: false,
+      code: 'MIGRATION.PRECHECK_FAILED',
+    });
+  });
+
+  it('creates an index that gives another field with the simple collation', async () => {
+    const options = { name: 'email_1', collation: { locale: 'simple', strength: 1 } } as const;
+
+    expect(
+      await run(
+        [createIndex('people', email, options)],
+        contractWith([{ ...options, keys: email }]),
+      ),
+    ).toEqual({ ok: true, executed: 1 });
+  });
+
+  it('reads the default collation of a time-series collection', async () => {
+    // Strict verification reports the index MongoDB creates by itself on the metaField and timeField.
+    const strictVerification = false;
+    const timeseries = { timeField: 'at', metaField: 'email' };
+    await db.dropCollection('people');
+    await db.createCollection('people', { collation, timeseries });
+    const reported = await db.listCollections({ name: 'people' }).toArray();
+
+    expect(reported).toMatchObject([{ type: 'timeseries', options: { collation } }]);
+    expect(
+      await run(
+        storedBy801,
+        contractWith([inherited], { collation, timeseries }),
+        strictVerification,
+      ),
+    ).toEqual({
+      ok: true,
+      executed: 1,
+    });
+    expect(await db.collection('people').listIndexes().toArray()).toContainEqual(
+      expect.objectContaining({ name: 'email_1', collation: expect.objectContaining(collation) }),
+    );
+  });
+
+  it('creates an inheriting index beside a simple one on the same keys, which 8.0.1 refused', async () => {
+    const other = { name: 'other', collation: { locale: 'simple' } };
+    await db.collection('people').createIndex({ email: 1 }, other);
+
+    expect(await run(storedBy801, contractWith([inherited, { ...other, keys: email }]))).toEqual({
+      ok: true,
+      executed: 1,
+    });
+  });
+
+  it('refuses to create it beside an inheriting one of another name', async () => {
+    await db.collection('people').createIndex({ email: 1 }, { name: 'other' });
+
+    expect(await run(storedBy801, contractWith([inherited]))).toMatchObject({
+      ok: false,
+      code: 'MIGRATION.PRECHECK_FAILED',
+    });
+  });
+
+  it('stops at an index whose collation leaves out the field in which it differs, and creates it once that is written', async () => {
+    await db.collection('people').createIndex({ email: 1 }, { name: 'any_case' });
+    const exact = (written: Record<string, unknown>) => {
+      const options = { name: 'exact', collation: { locale: 'en', ...written } };
+      return run(
+        [createIndex('people', email, options)],
+        contractWith([
+          { name: 'any_case', keys: email },
+          { ...options, keys: email },
+        ]),
+      );
+    };
+
+    expect({ left_out: await exact({}), written: await exact({ strength: 3 }) }).toEqual({
+      left_out: {
+        ok: false,
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message:
+          'Operation index.people.create(exact) stopped: index any_case of collection people has the same keys, and a collation that index exact does not say it differs from',
+      },
+      written: { ok: true, executed: 1 },
+    });
+  });
+
+  it.each([
+    ['inherits it', undefined],
+    ['is simple', { locale: 'simple' }],
+    ['has another collation', { locale: 'fr' }],
+  ])('drops an index that %s', async (_, indexCollation) => {
+    const options = {
+      name: 'email_1',
+      ...(indexCollation === undefined ? {} : { collation: indexCollation }),
+    };
+    await db.collection('people').createIndex({ email: 1 }, options);
+
+    expect(await run([dropIndex('people', email, options)], contractWith([]))).toEqual({
+      ok: true,
+      executed: 1,
+    });
+  });
+
+  it.each([
+    ['ascending', { place: 1 }, 1],
+    ['hashed', { place: 'hashed' }, 'hashed'],
+    ['2dsphere', { place: '2dsphere' }, '2dsphere'],
+    ['wildcard', { 'place.$**': 1 }, 1],
+  ] as const)('verifies an inheriting %s index', async (_, keySpec, direction) => {
+    const name = await db.collection('people').createIndex(keySpec);
+    const [field] = Object.keys(keySpec);
+
+    const { ok, schema } = verifyMongoSchema({
+      contract: contractWith([{ name, keys: [{ field, direction }] }]),
+      schema: await introspectSchema(db),
+      strict: true,
+      frameworkComponents: [],
+    });
+
+    expect({ ok, issues: schema.issues }).toEqual({ ok: true, issues: [] });
+  });
+
+  it.each([
+    ['text', { bio: 'text' }],
+    ['2d', { place: '2d' }],
+  ] as const)('cannot hold a %s index that is not simple', async (_, keySpec) => {
+    const people = db.collection('people');
+
+    await expect(people.createIndex(keySpec)).rejects.toThrow(/does not support collation/);
+    await expect(
+      db.collection('plain').createIndex(keySpec, { collation: { locale: 'fr' } }),
+    ).rejects.toThrow(/does not support collation/);
+    await expect(people.createIndex(keySpec, { collation: { locale: 'simple' } })).resolves.toEqual(
+      expect.any(String),
+    );
+  });
+});

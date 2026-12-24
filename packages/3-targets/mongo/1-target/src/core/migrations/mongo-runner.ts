@@ -62,6 +62,7 @@ import {
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
   AnyMongoDdlCommand,
+  AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -105,6 +106,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -590,6 +592,68 @@ function idIndexRefusal(
     {
       why: `MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it. ${wayOut}`,
       meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
+    },
+  );
+}
+
+/** What MongoDB fills in for a collation field that is not written, in most locales: some have another `caseFirst`, `alternate`, `normalization` or `backwards`. */
+const USUAL_COLLATION: Omit<Required<MongoCollation>, 'locale'> = {
+  caseLevel: false,
+  caseFirst: 'off',
+  strength: 3,
+  numericOrdering: false,
+  alternate: 'non-ignorable',
+  maxVariable: 'punct',
+  normalization: false,
+  backwards: false,
+};
+
+interface UnwrittenCollationField {
+  readonly field: string;
+  readonly found: unknown;
+  readonly usual: unknown;
+}
+
+/** The fields that `written` leaves out and in which the collation MongoDB reports differs from what it usually fills in: the before-check does not compare them, so the two may be different indexes. */
+function unwrittenCollationDifferences(
+  written: MongoCollation | undefined,
+  reported: unknown,
+): readonly UnwrittenCollationField[] {
+  if (written === undefined || !isCollation(reported)) return [];
+  return Object.entries(USUAL_COLLATION).flatMap(([field, usual]) => {
+    const found: unknown = Reflect.get(reported, field);
+    return Object.hasOwn(written, field) || found === undefined || found === usual
+      ? []
+      : [{ field, found, usual }];
+  });
+}
+
+/** The failure when a createIndex's before-check finds an index whose collation differs only in fields the call does not write, which MongoDB can hold beside the new one. */
+function unwrittenCollationRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateIndexCommand,
+  found: string,
+  unwritten: readonly UnwrittenCollationField[],
+  before: Ran,
+  migration: MigrationOfOperation,
+): MongoMigrationRunnerResult {
+  const name = indexNameOf(create);
+  const fieldsAs = (value: 'found' | 'usual') =>
+    unwritten.map((entry) => `${entry.field}: ${JSON.stringify(entry[value])}`).join(', ');
+  const written = thenEmit(
+    `To have both, write ${fieldsAs('usual')} in the collation of index ${name} in the contract source, or the value you mean`,
+  );
+  const wayOut = {
+    appMigration: `${written}; then, if no other database has applied this migration, delete it and plan again.`,
+    extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
+    contract: `${written}; then run the command again.`,
+  }[sourceOf(migration)];
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
+    {
+      why: `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes. ${wayOut} ${rerunText(`If you need only ${name}, drop ${found}, then run the command again`, before)}`,
+      meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
 }
@@ -2239,6 +2303,17 @@ function isCollation(value: unknown): value is MongoCollation {
   );
 }
 
+/** The default collation `listCollections` reports for the collection `name`. */
+function collectionCollationIn(
+  collections: readonly Record<string, unknown>[],
+  name: string,
+): MongoCollation | undefined {
+  const options = collections.find((info) => info['name'] === name)?.['options'];
+  const collation: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
+  return isCollation(collation) ? collation : undefined;
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
@@ -2668,14 +2743,21 @@ export class MongoMigrationRunner {
     ) {
       return undefined;
     }
-    const indexes = await this.deps.inspectionExecutor.listIndexes(failed.source);
-    const found: unknown = indexes.find((index) =>
-      filterEvaluator.evaluate(failed.filter, index),
-    )?.['name'];
+    const match = await this.firstInspectionMatch(
+      failed.filter,
+      failed.source,
+      this.deps.inspectionExecutor,
+      filterEvaluator,
+    );
+    const found = match?.['name'];
     if (typeof found !== 'string' || found === indexNameOf(create)) {
       return undefined;
     }
     if (found === ID_INDEX_NAME) return idIndexRefusal(operation, create, before, migration);
+    const unwritten = unwrittenCollationDifferences(create.collation, match?.['collation']);
+    if (unwritten.length > 0) {
+      return unwrittenCollationRefusal(operation, create, found, unwritten, before, migration);
+    }
     const inContract =
       contractToMongoSchemaIR(contract)
         .collection(create.collection)
@@ -3375,15 +3457,10 @@ export class MongoMigrationRunner {
     const collections = await this.deps.inspectionExecutor.listCollections(
       new ListCollectionsCommand(),
     );
-    const collationOf = (name: string) => {
-      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
-      const collation: unknown =
-        typeof options === 'object' && options !== null
-          ? Reflect.get(options, 'collation')
-          : undefined;
-      return isCollation(collation) ? collation : undefined;
-    };
-    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+    return collationsMatch(
+      collectionCollationIn(collections, copy.into),
+      collectionCollationIn(collections, copy.source),
+    );
   }
 
   /**
@@ -3491,14 +3568,57 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationCheck | undefined> {
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
-          )
+        ? (await this.firstInspectionMatch(
+            check.filter,
+            check.source,
+            inspectionExecutor,
+            filterEvaluator,
+          )) !== undefined
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
     }
     return undefined;
+  }
+
+  /** The first document of the inspection the filter matches. An index's collation is read as ADR 188 describes under "Checks". */
+  private async firstInspectionMatch(
+    filter: MongoFilterExpr,
+    source: AnyMongoInspectionCommand,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<Record<string, unknown> | undefined> {
+    const documents = await source.accept(inspectionExecutor);
+    if (source.kind !== 'listIndexes') {
+      return documents.find((doc) => filterEvaluator.evaluate(filter, doc));
+    }
+    let collection: Promise<MongoCollation | undefined> | undefined;
+    for (const index of documents) {
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return index;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return index;
+    }
+    return undefined;
+  }
+
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
+    collection: string,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  ): Promise<MongoCollation | undefined> {
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(

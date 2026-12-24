@@ -31,6 +31,7 @@ const newContractIndex: MongoIndexInput = { ...newIndex, keys: slug };
 function contractWith(
   indexes: readonly MongoIndexInput[],
   otherCollections: Readonly<Record<string, unknown>> = {},
+  options?: Readonly<Record<string, unknown>>,
 ): MongoContract {
   return {
     storage: {
@@ -39,7 +40,9 @@ function contractWith(
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { posts: { indexes }, ...otherCollections } },
+          entries: {
+            collection: { posts: { indexes, ...(options && { options }) }, ...otherCollections },
+          },
         },
       },
     },
@@ -320,6 +323,41 @@ describe.each([
         operations: ['index.posts.create(slug_unique)'],
         waited: true,
         ok: true,
+      });
+    });
+
+    it('is reported, planned and waited for in a collection with a default collation', async () => {
+      const collation = { locale: 'en', strength: 2 };
+      await db.createCollection('posts', { collation });
+      await leaveBuildRunning(['a', 'b']);
+      const contract = contractWith(
+        [{ name: 'slug_1', keys: slug }, newContractIndex],
+        {},
+        { collation },
+      );
+      const schema = await introspectSchema(db);
+      const { schema: checked } = verifyMongoSchema({
+        contract,
+        schema,
+        strict: true,
+        frameworkComponents: [],
+      });
+      const operations = planned(contract, schema);
+
+      const { waited, result } = await runDuringBuild(operations, contract);
+
+      expect({
+        reported: checked.issues.map(({ path }) => path),
+        operations: operations.map(({ id }) => id),
+        waited,
+        executed: result.assertOk().operationsExecuted,
+        signed: await signed(),
+      }).toEqual({
+        reported: [['posts', 'index:slug_unique']],
+        operations: ['index.posts.create(slug_unique)'],
+        waited: true,
+        executed: 0,
+        signed: true,
       });
     });
 
