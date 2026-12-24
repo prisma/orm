@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "b327fe55b8839a38",
-    "reason": "Prisma reads a second contract format version. `readStoredDocument(json, CONTRACT_FORMAT)` now returns `formatVersion: 2` for every contract, version 1 files included, so a family built outside Prisma that chooses its parser by that number finds none for 2. Read contracts with `convertContractDocument`, which is not affected. See upgrade-instructions/pending/contract-format-version-2."
+    "reason": "Prisma reads a second contract format version. `readStoredDocument(json, CONTRACT_FORMAT)` now returns `formatVersion: 2` for every contract, version 1 files included, so a family built outside Prisma that chooses its parser by that number finds none for 2. Read contracts with `convertContractDocument`, which is not affected. See the extension upgrade instructions of this release."
   },
   {
     "path": "./contract/stored-format",
@@ -15,6 +15,6 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "157202690dab4e2d",
-    "reason": "Prisma reads a second contract format version. `readStoredDocument(json, CONTRACT_FORMAT)` now returns `formatVersion: 2` for every contract, version 1 files included, so a family built outside Prisma that chooses its parser by that number finds none for 2. Read contracts with `convertContractDocument`, which is not affected. See upgrade-instructions/pending/contract-format-version-2."
+    "reason": "Prisma reads a second contract format version. `readStoredDocument(json, CONTRACT_FORMAT)` now returns `formatVersion: 2` for every contract, version 1 files included, so a family built outside Prisma that chooses its parser by that number finds none for 2. Read contracts with `convertContractDocument`, which is not affected. See the extension upgrade instructions of this release."
   }
 ]
