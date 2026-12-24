@@ -1,19 +1,18 @@
 ---
 name: prisma-8
 description: >-
-  Use when working in a project that depends on @prisma/orm-postgres,
-  @prisma/orm-sqlite, or @prisma/orm-mongo (Prisma 8, formerly Prisma Next): editing
-  contract.prisma or a contract.ts builder, running `prisma contract emit`,
-  planning, applying or repairing migrations, merging `main` into a branch
-  with a Prisma 8 migration, editing migration.ts, writing db.orm /
-  db.sql / db.query queries, wiring db.ts or middleware, integrating a build
-  tool, using the Supabase extension or RLS, or reading a dotted error code
-  such as MIGRATION.HASH_MISMATCH. Use when the user asks "what is Prisma
-  8", "where do I start", or compares it to another ORM. Use when the user
-  asks to upgrade or bump Prisma 8 in an app or an extension package. Use when
-  you see @prisma/orm-* imports, prisma.config.ts with
-  definePrismaConfig, or contract.json / contract.d.ts. Do not use for Prisma
-  ORM 7 or earlier (schema.prisma + @prisma/client).
+  Use whenever a request touches what an app stores or reads, in a project on
+  Prisma 8 (formerly Prisma Next): it has a prisma.config.ts with
+  definePrismaConfig, a contract.prisma, or @prisma/orm-* packages. The
+  request rarely says so. It asks to change records the app already has while
+  people use it, to save something new, to change or remove something that is
+  saved, to show or search stored data, to fix a slow page or a deploy that
+  fails on a migration, or to set up or upgrade Prisma 8. Load this before you
+  plan the change: one wrong migration gives the people using the app errors
+  or loses their records, and what you remember about Prisma describes older
+  versions. Also use for a dotted error code such as MIGRATION.HASH_MISMATCH,
+  for a Prisma 8 extension package, and for questions about Prisma 8. Do not
+  use for Prisma ORM 7 or earlier (schema.prisma + @prisma/client).
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'
