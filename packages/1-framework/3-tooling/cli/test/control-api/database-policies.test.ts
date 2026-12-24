@@ -268,7 +268,14 @@ describe('checkRunPolicies', () => {
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
       summary: "This database's change policy permits only db update",
       why: 'The database records change: reconcile, so db migrate may not move it.',
-      nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work",
+          command: reconcile,
+        },
+      ],
     });
   });
 });

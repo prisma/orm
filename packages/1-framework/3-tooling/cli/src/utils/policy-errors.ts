@@ -59,6 +59,9 @@ export function errorPolicyMismatch(args: {
   );
 }
 
+const RECONCILE =
+  "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work";
+
 export type ChangePolicyCheckedCommand = 'db init' | 'db update' | 'db sign' | 'db migrate';
 
 /** Where a refused policy comes from: the database, or the ref a run consents to record or a plan is made for. */
@@ -109,8 +112,8 @@ export function errorChangePolicyForbids(args: {
       `${policyHolder} permits only db update`,
       {
         why,
-        fix: `Reconcile the database: ${reconcile}`,
-        nextActions: [runCommandAction('Reconcile the database', reconcile)],
+        fix: `${RECONCILE}: ${reconcile}`,
+        nextActions: [runCommandAction(RECONCILE, reconcile)],
         meta,
       },
     );

@@ -228,18 +228,36 @@ function mergeTheBranch(
   const planAgain = endsAtNewest
     ? `with \`${plan}\`, or from the last migration after ${newest} if the merge brought any`
     : 'on top of it';
-  const copy = `Copy your own data changes into its migration.ts, run that with \`${writtenMigrationRunCommand(invocation)}\``;
-  const deploy =
-    targetRefName === undefined || targetRefName === DATABASE_REF
-      ? `${copy}, and deploy again.`
-      : `${copy}, point the ref at it with \`${refSetToNewMigration(invocation, targetRefName)}\`, and deploy again.`;
   const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`;
+  const refToMove = targetRefName === DATABASE_REF ? undefined : targetRefName;
+  const moveRef =
+    refToMove === undefined
+      ? undefined
+      : `point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
   if (found.change?.includes('migrate') === false) {
-    const preview = cliCommand(invocation, 'db update', ['--dry-run']);
+    if (atTarget) {
+      return chooseAction(
+        `${merge} Then ${emit}. The database is already at the target, so there is nothing to apply.`,
+      );
+    }
+    const preview = cliCommand(invocation, 'db update', [
+      ...(refToMove === undefined ? [] : ['--to', shellQuoted(refToMove)]),
+      '--dry-run',
+    ]);
     return chooseAction(
-      `${merge} Then ${emit} and preview \`${preview}\`, since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs.`,
+      [
+        merge,
+        `Then ${emit} and plan your change again ${planAgain}.`,
+        `${moveRef === undefined ? 'Then' : `Then ${moveRef}, and`} preview \`${preview}\`, since this database's change policy permits only db update.`,
+        'Run it without --dry-run only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update does not run them.',
+      ].join(' '),
     );
   }
+  const deploy = [
+    `Copy your own data changes into its migration.ts, run that with \`${writtenMigrationRunCommand(invocation)}\``,
+    ...(moveRef === undefined ? [] : [moveRef]),
+    'and deploy again.',
+  ].join(', ');
   return chooseAction(
     [
       merge,

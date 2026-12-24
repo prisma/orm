@@ -410,7 +410,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FIND,
       choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
+        `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
       ),
       { ...PREVIEW_DROP, command: '{bin} db update --to production --dry-run --db <url>' },
     ]);
@@ -457,7 +457,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions?.slice(0, 2)).toEqual([
       FIND,
       choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
+        `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
       ),
     ]);
   });
@@ -530,14 +530,57 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(JSON.stringify(envelope)).not.toContain('db update');
   });
 
-  it('says to preview db update after the merge when the change policy permits only db update', () => {
-    const envelope = mismatch(ledger, { change: ['reconcile'], targetRefName: 'production' });
+  describe('when the change policy permits only db update', () => {
+    const FROM = `with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any`;
+    const ENDING =
+      "since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update does not run them.";
+    const mergeAction = (
+      rows: readonly LedgerEntryRecord[],
+      overrides: Partial<ContractSignatureOutsideGraph> = {},
+    ) => mismatch(rows, { change: ['reconcile'], ...overrides }).nextActions?.[1];
+    const moved = [
+      applied('20261001T0000_initial', null, HASH_A),
+      applied(MISSING, HASH_A, HASH_OTHER),
+      movedByDbUpdate(HASH_OTHER, HASH_DELETED),
+    ];
 
-    expect(envelope.nextActions?.[1]).toEqual(
-      choice(
-        `${MERGE} Then run \`{bin} contract emit\` and preview \`{bin} db update --dry-run --db <url>\`, since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs.`,
-      ),
-    );
+    it('plans, moves the ref, then previews db update to it', () => {
+      expect(mergeAction(ledger, { targetRefName: 'production' })).toEqual(
+        choice(
+          `${MERGE} Then run \`{bin} contract emit\` and plan your change again ${FROM}. Then point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and preview \`{bin} db update --to production --dry-run --db <url>\`, ${ENDING}`,
+        ),
+      );
+    });
+
+    it.each([
+      { case: 'without a ref', targetRefName: undefined },
+      { case: 'with the db ref', targetRefName: 'db' },
+    ])('plans, then previews db update to the emitted contract, $case', ({ targetRefName }) => {
+      expect(mergeAction(ledger, { targetRefName })).toEqual(
+        choice(
+          `${MERGE} Then run \`{bin} contract emit\` and plan your change again ${FROM}. Then preview \`{bin} db update --dry-run --db <url>\`, ${ENDING}`,
+        ),
+      );
+    });
+
+    it('names no contract to plan from when the database was moved again', () => {
+      expect(mergeAction(moved)).toEqual(
+        choice(
+          `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Then preview \`{bin} db update --dry-run --db <url>\`, ${ENDING}`,
+        ),
+      );
+    });
+
+    it.each([
+      { case: 'by the missing migration', rows: ledger },
+      { case: 'by a later db update', rows: moved },
+    ])('has nothing to apply when the database was brought to the target $case', ({ rows }) => {
+      expect(mergeAction(rows, { targetHash: HASH_DELETED })).toEqual(
+        choice(
+          `${MERGE} Then run \`{bin} contract emit\`. The database is already at the target, so there is nothing to apply.`,
+        ),
+      );
+    });
   });
 
   it('gives the authored migrations last when db update cannot reach the target', () => {
