@@ -21,6 +21,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
         - '\bactivity(?:Started|Ended|Finalized)\b'
+  - id: mongo-control-driver-protected-methods
+    summary: |
+      `MongoControlDriver` no longer has protected methods for single commands, such as `executeInsertOneCommand`. A class that extends it calls `execute()` instead.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\bextends\s+MongoControlDriver\b'
 ---
 
 ## `mongo-driver-begins-transactions`
@@ -70,3 +77,13 @@ Only an application that opens transactions sees a difference. Middleware that a
 
 - A hook that expects every activity to be a statement, for example one that reads `activity.plan` without a check, tests `activity.kind === 'statement'` first.
 - Work that has to wait until a write is stored belongs in `activityFinalized`, with `result.outcome`. In a transaction, a statement's `activityEnded` runs before the commit. The outcome is `committed`, `rolled-back` or `unknown`. It is `unknown` when the commit failed, and also when the commit succeeded after the callback caught an error that left the transaction open, such as a value that a codec refused or a returned document that does not decode. The writes are then stored. A hook that must not miss a stored write, such as one that clears a cache, treats `unknown` like `committed`.
+
+## `mongo-control-driver-protected-methods`
+
+`MongoControlDriver` comes from `@prisma/orm-target-mongo/driver/control`. This applies only to a class that extends it. Code that creates a control driver and calls its public methods needs no change.
+
+These protected methods are gone: `executeInsertOneCommand`, `executeInsertManyCommand`, `executeUpdateOneCommand`, `executeUpdateManyCommand`, `executeDeleteOneCommand`, `executeDeleteManyCommand`, `executeFindOneAndUpdateCommand`, `executeFindOneAndDeleteCommand`, `executeAggregateCommand` and `asRead`.
+
+- A call to one of the first nine becomes `this.execute(command)`, with the same command and the same rows.
+- An override of one of them has no effect any more. Override `execute(command)` and check `command.kind`.
+- `asRead(document)` has no replacement. `execute()` gives the inserted document in the same form, as `document` in the result of an `insertOne` and `documents` in that of an `insertMany`.
