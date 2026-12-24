@@ -33,7 +33,6 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | --- | --- | --- |
 | Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation | The current contract seems able to hold it, and `include` compiles to a `$lookup` that matches each id. From reading the code; project 2.1 proves it by running. Prisma 8 won't keep the two lists in step, as Prisma 6 did |
 | `uuid()`, `cuid()` defaults | Translated to `@onCreate(...)` once MongoDB registers those generators | It is the current form on SQL, and new users with text ids need it |
-| Literal defaults such as `@default(false)` | Refused | In Prisma 8 `@default` means a database default, and MongoDB has none |
 | `@map` inside a composite type | Refused | The contract has no place for it |
 | Fields of every collection are part of `storage` | Yes, with the field shape value objects use. Any change to a stored field changes the storage hash, also where Prisma can change nothing in the database | A change the migration system can't see is worse than a migration with no operations (ADR 309). It amends a sentence in ADR 267. The spec still has to say what verify reports on a collection without a validator |
 | Stored files | MongoDB may change what format version 1 holds until it is GA, if an earlier release refuses the new file and doesn't misread it. ADR 331 gets a sentence saying so (1.2) | The compatibility promise covers only what is GA. Raising the version would need a new hook in the framework |
@@ -51,9 +50,11 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | Question | Where it stands |
 | --- | --- |
 | What names on the client refer to (project 1.4) | Asked Will on 2026-12-24. Proposal: `db.orm.User` by model name, a builder at `db.mql` by collection name, and `db.query(plan)` runs a plan, as on PostgreSQL. ADR 174 and ADR 238 disagree about the ORM's names |
+| Literal defaults such as `@default(false)` | Refused for now, because `@default` means a database default and MongoDB has none. Reopened on 2026-12-24 with evidence from project 2.1: in a text scan of 180 public Prisma schemas for MongoDB, 45% have one, and after everything else in 2.1, 116 would still be refused, or 69 if literals were read. The coordinator's view: let MongoDB fill a constant on create, as a Prisma 8 feature for new users, and have the reader translate to it. Will has not been asked yet |
+| Sharing the id generators with MongoDB | May need a new export in a framework package (comment on TML-4182), which needs Will's agreement. Prisma 6's `cuid()` is version 1 and ours is version 2 |
 | Nested writes (TML-4186) | Not discussed. They need transactions to be atomic. PostgreSQL has them. They only add to the API |
 | `whereUnique` (TML-4100), relation filters, cursors, query fragments, cache support (TML-4213, TML-4216) | Not discussed. All only add something. PostgreSQL has them |
 | `contract infer`, for a database with no Prisma schema | Not discussed. It would have to sample documents |
-| Indexes on a field inside an embedded document | Not discussed. Common in MongoDB, and Prisma 8 cannot describe one from any source. A user who has one can't pass a strict verify |
+| Indexes on a field inside an embedded document | Not discussed. Common in MongoDB, though none of the 180 schemas had one. Prisma 8 cannot describe one from any source, so a user who has one can't pass a strict verify. Not part of 2.1 |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |
