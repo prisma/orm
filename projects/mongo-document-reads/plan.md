@@ -59,4 +59,6 @@ Every slice has a ticket in the Linear project: Backlog until it is started, In 
 
 The test files it touches, typecheck and lint of the packages it changes. CI runs the rest, with `integration.yml` started on the branch when the code is final.
 
+The coordinator of this project writes each description with the `write-pr-description` skill, reread each time. It opens with what changes, who notices, why, and what approving means accepting, and leaves out long records of tests. Before the pull request is called finished, run the skill's `scripts/cold-read.sh <number> prisma/orm`, and rewrite the opening until the reader gets those points right.
+
 The last step, while the pull request is still a draft: after both passes of `drive-review`, manual QA and the last code change, comment `@coderabbitai review` on it once, because the bot skips drafts by itself. Fix or answer what it finds and resolve its threads. Ask again only if its findings changed the code, because all pull requests share a small allowance. If it answers "Review limit reached", ask again at the time it names. If it still refuses, tell the coordinator that the pull request is finished and that the bot has not looked at it.
