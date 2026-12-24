@@ -134,7 +134,7 @@ A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 all
 ## Assumptions
 
 - **Riskiest:** `include` works unchanged over an array of ids. Tested first, on documents the real Prisma 6 client wrote.
-- The project that records each collection's fields in storage may change what an emitted contract contains. The reader builds through the shared builder, so it should inherit the change; an `@ignore` field, which is stored and has no field in the contract, needs a decision there.
+- The project that records each collection's fields (`projects/mongo-contract-fields`) also changes the reader: it records an `@ignore` field as a stored field with no model field. That part is its own. Fields this project adds reach its new `documents` list through the shared builder, as any field does.
 - The project that fixes ORM wrong-data defects will change `include` for null keys. It must keep matching each element of an array.
 
 ## Open questions
