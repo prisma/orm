@@ -60,6 +60,8 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 45 | `db update` never offers to drop a collection that an extension's contract declares | 1.9 (TML-4511) | A test with an extension that has a collection |
 | 46 | The new contract format records a field marked `@ignore` in a Prisma 6 schema, so no plan removes its values | 1.1, part of prisma/orm#31647 | A test in that pull request |
 | 47 | `db update` and `db migrate` say so before they replace a unique index under the same name, because equal values make the new one fail after the old one is gone | 1.11, with the filter for optional fields | A test with two equal values |
+| 48 | A copy written by hand with the typed aggregate command gets the same advice when its connection drops | 1.8 (TML-4536) | A test on a real server |
+| 49 | The release notes say that `db migrate`, `db update`, `db init` and the other database commands always read from the primary on MongoDB, whatever the connection string says | Whoever writes the notes, from prisma/orm#31641 | The published notes |
 
 ## 2. The release
 
