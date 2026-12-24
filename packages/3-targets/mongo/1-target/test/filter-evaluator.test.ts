@@ -313,8 +313,33 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.eq('data', {}), { data: {} })).toBe(true);
     });
 
-    it('takes undefined for a missing field, which equals null', () => {
-      expect(evaluate(MongoFieldFilter.eq('value', null), { value: undefined })).toBe(true);
+    describe('a stored BSON Undefined, which the driver reads as undefined', () => {
+      const docs = [{ value: undefined }, { value: [{ part: undefined }] }];
+      const paths = ['value', 'value.part'];
+
+      it.each<readonly [op: string, value: unknown]>([
+        ['$eq', null],
+        ['$ne', null],
+        ['$in', ['a', null]],
+        ['$gte', null],
+        ['$lte', null],
+      ])('is not compared with null by %s', (op, value) => {
+        for (const [index, doc] of docs.entries()) {
+          expect(() => evaluate(comparing(paths[index] ?? '', op, value), doc)).toThrow(
+            /holds the deprecated BSON type Undefined/,
+          );
+        }
+      });
+
+      it('exists, and equals no other value', () => {
+        for (const [index, doc] of docs.entries()) {
+          const path = paths[index] ?? '';
+          expect(evaluate(MongoExistsExpr.exists(path), doc)).toBe(true);
+          expect(evaluate(comparing(path, '$eq', 'a'), doc)).toBe(false);
+          expect(evaluate(comparing(path, '$ne', 'a'), doc)).toBe(true);
+          expect(evaluate(comparing(path, '$lt', 5), doc)).toBe(false);
+        }
+      });
     });
   });
 

@@ -107,16 +107,45 @@ function storedAt<Options extends object>(
   options: Options,
   ...places: readonly (keyof Options & string)[]
 ): Options {
-  const given = places.filter((place) =>
-    // Without a filter an operation acts on every document, so a filter given as undefined is a mistake.
-    place === 'filter' ? Object.hasOwn(options, place) : options[place] !== undefined,
-  );
+  const given = places.filter((place) => options[place] !== undefined);
   return given.length === 0
     ? options
     : Object.assign(
         { ...options },
         Object.fromEntries(given.map((place) => [place, documents.encode(place, options[place])])),
       );
+}
+
+/** Every option of the factories that rewrite documents, apart from their `filter`. */
+const REWRITE_OPTIONS = [
+  'collection',
+  'field',
+  'path',
+  'from',
+  'to',
+  'list',
+  'value',
+  'required',
+  'enumValue',
+] as const;
+
+/**
+ * The options of a factory that rewrites documents, with `filter` and the values at `encoded` in stored form. Each is read by name, so that one the object inherits, such as a getter of its class, counts too: without its filter an operation would act on every document. For the same reason a filter that is there and `undefined` is refused.
+ */
+function rewriteOptions<Options extends { readonly filter?: Document }>(
+  documents: DocumentEncoder,
+  options: Options,
+  ...encoded: readonly ('value' | 'to')[]
+): Options {
+  const read: Record<string, unknown> = Object.fromEntries(
+    REWRITE_OPTIONS.filter((name) => name in options).map((name) => [
+      name,
+      Reflect.get(options, name),
+    ]),
+  );
+  for (const place of encoded) read[place] = documents.encode(place, read[place]);
+  if ('filter' in options) read['filter'] = documents.encode('filter', options.filter);
+  return blindCast<Options, 'the options by their names, with the same types'>(read);
 }
 
 /** A document or a value in stored form as `mongosh` takes it. */
@@ -367,7 +396,7 @@ export function renameField(
       },
     );
   }
-  const { filter } = storedAt(documents, options ?? {}, 'filter');
+  const { filter } = rewriteOptions(documents, options ?? {});
   const id = `field.${collectionName}.${from}.rename(${to})${idSuffix(filter)}`;
   return documents.finish({
     id,
@@ -387,7 +416,7 @@ export function unsetField(
 ): MongoDmlOperation {
   const documents = documentsOf('unsetField', collectionName);
   assertRewritableField(collectionName, field);
-  const { filter } = storedAt(documents, options ?? {}, 'filter');
+  const { filter } = rewriteOptions(documents, options ?? {});
   const id = `field.${collectionName}.${field}.unset${idSuffix(filter)}`;
   return documents.finish({
     id,
@@ -485,7 +514,7 @@ function castExpression(field: string, to: string, list: boolean): Document {
  */
 export function castField(options: CastFieldOptions): MongoDmlOperation {
   const documents = documentsOf('castField', options.collection);
-  const stored = storedAt(documents, options, 'filter');
+  const stored = rewriteOptions(documents, options);
   const { collection: collectionName, field, to, filter } = stored;
   assertRewritableField(collectionName, field);
   if (!isConvertTarget(to)) {
@@ -547,10 +576,7 @@ export interface FillFieldOptions {
  */
 export function fillField(options: FillFieldOptions): MongoDmlOperation {
   const documents = documentsOf('fillField', options.collection);
-  const stored = {
-    ...storedAt(documents, options, 'filter'),
-    value: documents.encode('value', options.value),
-  };
+  const stored = rewriteOptions(documents, options, 'value');
   const { collection: collectionName, field, value, filter } = stored;
   assertRewritableField(collectionName, field);
   const id = `field.${collectionName}.${field}.fill${idSuffix(filter)}`;
@@ -697,7 +723,7 @@ function literal(key: string): Document {
  */
 export function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperation {
   const documents = documentsOf('renameStoredKey', options.collection);
-  const stored = storedAt(documents, options, 'filter');
+  const stored = rewriteOptions(documents, options);
   const keyPath = rewritableKeyPath('renameStoredKey', stored);
   const { collection: collectionName, field, path, to, filter } = stored;
   assertRewritableKey(stored, keyPath, to);
@@ -770,7 +796,7 @@ export function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperat
 /** Removes the last key of `path` from every object at the path inside root field `field`, skipping document validation. */
 export function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation {
   const documents = documentsOf('removeStoredKey', options.collection);
-  const stored = storedAt(documents, options, 'filter');
+  const stored = rewriteOptions(documents, options);
   const keyPath = rewritableKeyPath('removeStoredKey', stored);
   const { collection: collectionName, field, path, filter } = stored;
   const { key } = keyPath;
@@ -807,10 +833,7 @@ export function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation {
  */
 export function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation {
   const documents = documentsOf('fillStoredKey', options.collection);
-  const stored = {
-    ...storedAt(documents, options, 'filter'),
-    value: documents.encode('value', options.value),
-  };
+  const stored = rewriteOptions(documents, options, 'value');
   const keyPath = rewritableKeyPath('fillStoredKey', stored);
   const { collection: collectionName, field, path, value, filter } = stored;
   const { key } = keyPath;
@@ -1025,10 +1048,7 @@ function holdingDescription(options: StoredValueOptions, value: StoredValue): st
  */
 export function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDmlOperation {
   const documents = documentsOf('replaceStoredValue', options.collection);
-  const stored = {
-    ...storedAt(documents, options, 'filter'),
-    to: documents.encode('to', options.to),
-  };
+  const stored = rewriteOptions(documents, options, 'to');
   const { collection: collectionName, field, path, from, to, filter } = stored;
   const place = storedValuePlace('replaceStoredValue', stored, from);
   const holding = documentsWhereValue(stored, place, (held) => holdsValue(held, from));
@@ -1079,7 +1099,7 @@ export function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDml
  */
 export function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation {
   const documents = documentsOf('removeStoredValue', options.collection);
-  const stored = storedAt(documents, options, 'filter');
+  const stored = rewriteOptions(documents, options);
   const { collection: collectionName, field, path, value, filter, required, enumValue } = stored;
   const place = storedValuePlace('removeStoredValue', stored, value);
   const holding = documentsWhereValue(stored, place, (held) => holdsValue(held, value));
@@ -1626,7 +1646,9 @@ export function setValidation(
     id: `collection.${collectionName}.setValidation`,
     label: `Set validation on ${collectionName}`,
     operationClass: 'widening',
-    ...(options?.removeOtherConditions === true ? { meta: { removeOtherConditions: true as const } } : {}),
+    ...(options?.removeOtherConditions === true
+      ? { meta: { removeOtherConditions: true as const } }
+      : {}),
     precheck: checks.precheck,
     execute: [
       {
@@ -1698,7 +1720,9 @@ export function collMod(
     id: meta?.id ?? `collection.${collectionName}.collMod`,
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
-    ...(meta?.removeOtherConditions === true ? { meta: { removeOtherConditions: true as const } } : {}),
+    ...(meta?.removeOtherConditions === true
+      ? { meta: { removeOtherConditions: true as const } }
+      : {}),
     precheck:
       stored.validator != null
         ? [
