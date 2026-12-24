@@ -52,9 +52,12 @@ describe('Mongo enum fields', () => {
           { bypassDocumentValidation: true },
         );
 
-        expect(await db.authors.where({ role: untypedRole('ADMIN') }).all()).toMatchObject([
-          { role: 'ADMIN' },
-        ]);
+        const strays = db.authors.where({ role: untypedRole('ADMIN') });
+        expect(await strays.select('karma').all()).toEqual([{ karma: 1n }]);
+        await expect(strays.all().toArray()).rejects.toMatchObject({
+          code: 'RUNTIME.DECODE_FAILED',
+          details: { problem: 'not-an-enum-member', path: 'role', members: ['USER', 'admin'] },
+        });
       }),
     timeouts.spinUpMongoMemoryServer,
   );
