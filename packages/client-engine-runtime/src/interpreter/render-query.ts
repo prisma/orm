@@ -108,6 +108,10 @@ function renderTemplateSql(
       for (let i = 0; i < added / fragment.argType.elements.length; i++) {
         flattenedArgTypes.push(...fragment.argType.elements)
       }
+    } else if (fragment.type === 'parameter' && Array.isArray(fragment.value)) {
+      // The query compiler types some lists as scalars (e.g. in `{ set: [...] }`, `{ push: [...] }` and
+      // scalar list filters). Driver adapters only convert the elements of arguments typed as lists.
+      flattenedArgTypes.push({ ...fragment.argType, arity: 'list' })
     } else {
       // If we have a non-tuple, we just expand the single type repeatedly.
       for (let i = 0; i < added; i++) {

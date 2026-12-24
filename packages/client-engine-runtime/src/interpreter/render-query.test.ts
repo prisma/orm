@@ -65,6 +65,45 @@ test('no template and scalar list parameter', () => {
   ])
 })
 
+test('marks a list passed to a parameter typed as scalar as a list', () => {
+  // The query compiler types the lists in `{ set: [...] }`, `{ push: [...] }` and scalar list filters
+  // as scalars, but driver adapters rely on the arity to convert the elements.
+  expect(
+    renderQuery(
+      {
+        type: 'templateSql',
+        fragments: [
+          { type: 'stringChunk', chunk: 'UPDATE files SET chunks = ' },
+          { type: 'parameter' },
+          { type: 'stringChunk', chunk: ' WHERE id = ' },
+          { type: 'parameter' },
+        ],
+        placeholderFormat: {
+          prefix: '$',
+          hasNumbering: true,
+        } satisfies PlaceholderFormat,
+        args: [['AP8='], 1],
+        argTypes: [
+          { arity: 'scalar', scalarType: 'bytes', dbType: 'BYTEA' },
+          { arity: 'scalar', scalarType: 'int' },
+        ],
+        chunkable: true,
+      } satisfies QueryPlanDbQuery,
+      {} as ScopeBindings,
+      {},
+    ),
+  ).toEqual([
+    {
+      sql: 'UPDATE files SET chunks = $1 WHERE id = $2',
+      args: [['AP8='], 1],
+      argTypes: [
+        { arity: 'list', scalarType: 'bytes', dbType: 'BYTEA' },
+        { arity: 'scalar', scalarType: 'int' },
+      ],
+    },
+  ])
+})
+
 test('transforms IN template', () => {
   expect(
     renderQuery(
