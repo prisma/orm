@@ -1,9 +1,6 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ContractToSchemaIROptions } from '@internal/family-sql/control';
-import {
-  contractNamespaceToSchemaIR,
-  contractNamespaceViewsToSchemaIR,
-} from '@internal/family-sql/control';
+import { contractNamespaceToSchemaIR } from '@internal/family-sql/control';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
 import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
@@ -166,7 +163,11 @@ export function contractToPostgresDatabaseSchemaNode(
     // Convert only THIS namespace's tables (passing the full storage for
     // type/value-set/enum resolution that spans namespaces), so the same table
     // name can exist in two schemas without colliding in a bare-keyed record.
-    const sqlTables = contractNamespaceToSchemaIR(contract.storage, ns.id, options).tables;
+    const { tables: sqlTables, views } = contractNamespaceToSchemaIR(
+      contract.storage,
+      ns.id,
+      options,
+    );
 
     const policiesByTable = new Map<string, PostgresPolicySchemaNode[]>();
     for (const policy of Object.values(ns.policy)) {
@@ -325,7 +326,7 @@ export function contractToPostgresDatabaseSchemaNode(
       schemaName: ddlSchema,
       tables,
       nativeEnums,
-      views: contractNamespaceViewsToSchemaIR(contract.storage, ns.id, options),
+      ...ifDefined('views', views),
     });
   }
 

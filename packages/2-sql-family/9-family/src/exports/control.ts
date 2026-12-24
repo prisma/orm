@@ -27,7 +27,6 @@ export type {
 // Contract → SchemaIR conversion for offline migration planning
 export {
   contractNamespaceToSchemaIR,
-  contractNamespaceViewsToSchemaIR,
   contractToSchemaIR,
 } from '../core/migrations/contract-to-schema-ir';
 export type { ControlPolicySubject, SuppressionRecord } from '../core/migrations/control-policy';

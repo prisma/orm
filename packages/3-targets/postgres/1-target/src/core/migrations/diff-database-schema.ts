@@ -1,12 +1,11 @@
 import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlSchemaDiffInput, SqlSchemaDiffResult } from '@internal/family-sql/control';
 import { sqlTypeLookupsOf } from '@internal/family-sql/control';
-import { isViewIssue, withoutUnreportedViewIssues } from '@internal/family-sql/diff';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import { type SqlSchemaIRNode, SqlViewColumnIR, SqlViewIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { postgresResolveDefault } from '../default-normalizer';
@@ -185,7 +184,7 @@ export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResu
     }),
   );
   const owned = ownedSchemaNames(expected);
-  const found = diffSchemas(expected, actual).filter((issue) => {
+  const issues = diffSchemas(expected, actual).filter((issue) => {
     if (undeclaredExtensionName(issue) !== undefined) return false;
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;
     if (issueOutcome(issue) !== 'not-expected') return true;
@@ -193,12 +192,11 @@ export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResu
     const namespaceSegment = issue.path[1];
     return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
-  const issues = withViewColumnTypeAdvice(withoutUnreportedViewIssues(found), input.pslContext);
   const namespacePairs = Object.values(expected.namespaces)
     .filter((ns) => Object.keys(ns.tables).length > 0)
     .map((ns) => ({ actual: ownEntry(actual.namespaces, ns.schemaName) }));
   return {
-    issues,
+    issues: withViewColumnTypeAdvice(issues, input.pslContext),
     resolveControlPolicy: (issue) => resolveControlPolicy(issue, postgresContract),
     namespacePairs,
   };
@@ -251,6 +249,15 @@ export interface PostgresPlanDiff {
   readonly ownedSchemas: ReadonlySet<string>;
 }
 
+function isViewNode(node: DiffableNode | undefined): boolean {
+  if (node === undefined) return false;
+  const schemaNode = blindCast<
+    SqlSchemaIRNode,
+    'every Postgres diff-tree node is a SqlSchemaIRNode'
+  >(node);
+  return SqlViewIR.is(schemaNode) || SqlViewColumnIR.is(schemaNode);
+}
+
 /**
  * The Postgres planner's diff input: the SAME tree-building
  * `diffPostgresSchema` uses (FK schemas resolved,
@@ -300,7 +307,7 @@ export function buildPostgresPlanDiff(input: {
     readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
     'both trees are PostgresDatabaseSchemaNodes, so every diff-issue node is a SqlSchemaDiffNode'
   >(diffSchemas(expected, paddedActual)).filter((issue) => {
-    if (isViewIssue(issue)) return false;
+    if (isViewNode(issue.expected ?? issue.actual)) return false;
     const extensionName = undeclaredExtensionName(issue);
     if (extensionName !== undefined) return originExtensions.has(extensionName);
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;

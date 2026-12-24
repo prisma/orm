@@ -193,7 +193,7 @@ describe('db verify of the views a contract declares', {
             outcome: 'not-equal',
             path: 'database/public/totals/column:orders',
             explanation:
-              'The contract column is "int4" and the database column is "bigint". Either give the field the type the view returns, BigInt, which can change the values your code gets, or cast the column in the view\'s SQL: <expression>::int4.',
+              'The contract column is "int4" and the database column is "bigint". Either give the field the type the view returns, BigInt, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::int4.',
           },
         ],
         warnings: [],
@@ -312,6 +312,14 @@ describe('db verify of the views a contract declares', {
     ['partitioned table', 'create table totals (customer int4) partition by list (customer)'],
     ['sequence', 'create sequence totals'],
     ['composite type', 'create type totals as (customer int4)'],
+    ['index', 'create index totals on "order" (customer)'],
+    [
+      'foreign table',
+      `drop foreign data wrapper if exists nowhere cascade;
+       create foreign data wrapper nowhere;
+       create server nowhere foreign data wrapper nowhere;
+       create foreign table totals (customer int4) server nowhere`,
+    ],
   ])('says that a %s stands in the place of the view', async (occupiedBy, sql) => {
     await driver.query(sql);
     expect(await verify(totalsOf({ customer: int4, orders: int8 }))).toEqual({
@@ -319,60 +327,77 @@ describe('db verify of the views a contract declares', {
         {
           outcome: 'not-equal',
           path: 'database/public/totals',
-          explanation: `The contract declares a view, but "totals" is a ${occupiedBy} in the database.`,
+          explanation: `The contract declares a view, but the database has this under the name "totals": ${occupiedBy}.`,
         },
       ],
       warnings: [],
     });
   });
 
+  it('takes a view whose name differs in letter case for another view', async () => {
+    await driver.query(`create view totals as ${TOTALS_SQL}`);
+    const contract = contractOf({
+      public: {
+        tables: { order: orderTable },
+        views: { Totals: { columns: { orders: int8 }, control: 'external' } },
+      },
+    });
+    expect(await verify(contract)).toMatchObject({
+      issues: [{ outcome: 'not-found', path: 'database/public/Totals' }],
+    });
+  });
+
   describe('the edits a type mismatch names', () => {
+    const textList = { ...text, many: { elementNullable: true } } as const;
+
+    const adviceOf = async (sql: string, column: StorageViewColumnInput) => {
+      await driver.query(`create view totals as select ${sql} as value`);
+      const { issues } = await verify(totalsOf({ value: column }));
+      return issues[0]?.explanation?.split('. Either ')[1];
+    };
+
     it.each([
-      [
-        "date_trunc('month', now())",
-        int4,
-        'DateTime(precision: 6)',
-        'DateTime @db.Timestamptz(6)',
-        'int4',
-      ],
+      ["date_trunc('month', now())", text, 'DateTime(precision: 6)', 'DateTime @db.Timestamptz(6)'],
       [
         "'a'::varchar(255)",
         text,
         'String(storage: varchar, length: 255)',
         'String @db.VarChar(255)',
-        'text',
       ],
-      [
-        "'a'::varchar(255)",
-        { ...text, many: { elementNullable: true } },
-        'String(storage: varchar, length: 255)',
-        'String @db.VarChar(255)',
-        'text[]',
-      ],
-      [
-        '1::numeric(12,4)',
-        int4,
-        'Decimal(precision: 12, scale: 4)',
-        'Decimal @db.Decimal(12, 4)',
-        'int4',
-      ],
-      ['array[1]', int4, 'Int[]', undefined, 'int4'],
-      ["'(1,2)'::point", int4, 'Raw(sql`point`)', 'Unsupported("point")', 'int4'],
-    ] as const)('%s', async (sql, column, prisma8, prisma7, cast) => {
-      await driver.query(`create view totals as select ${sql} as value`);
-      const { issues } = await verify(totalsOf({ value: column }));
-      const types =
-        prisma7 === undefined
-          ? prisma8
-          : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
-      expect(issues).toEqual([
-        expect.objectContaining({
-          explanation: expect.stringContaining(
-            `Either give the field the type the view returns, ${types}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${cast}.`,
-          ),
-        }),
-      ]);
-    });
+      ['1::numeric(12,4) + 1', int4, 'Decimal', undefined],
+      ['1::numeric(12,4)', int4, 'Decimal(precision: 12, scale: 4)', 'Decimal @db.Decimal(12, 4)'],
+      ['count(*) + 1', int4, 'BigInt', undefined],
+      ["'(1,2)'::point", text, 'Raw(sql`point`)', 'Unsupported("point")'],
+      ['array[1]', textList, 'Int[]', undefined],
+    ] as const)(
+      '%s: the cast it names makes the view match',
+      async (sql, column, prisma8, prisma7) => {
+        const types =
+          prisma7 === undefined
+            ? prisma8
+            : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
+        const cast =
+          column === textList ? 'text[]' : column.codecId === 'pg/text@1' ? 'text' : 'int4';
+        expect(await adviceOf(sql, column)).toBe(
+          `give the field the type the view returns, ${types}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}.`,
+        );
+        await driver.query('drop view totals');
+        await driver.query(`create view totals as select (${sql})::${cast} as value`);
+        expect(await verify(totalsOf({ value: column }))).toEqual(clean);
+      },
+    );
+
+    it.each([
+      ['array[1]', int4, 'Int[]', 'int4'],
+      ["'a'::text", textList, 'String', 'text[]'],
+    ] as const)(
+      '%s: names no cast between a list and a single value',
+      async (sql, column, type, declared) => {
+        expect(await adviceOf(sql, column)).toBe(
+          `give the field the type the view returns, ${type}, which can change the values your code gets, or change the view's SQL to return the declared type, ${declared}.`,
+        );
+      },
+    );
 
     it('names the enum of an enum column, and casts to a declared one', async () => {
       await driver.query("create type mood as enum ('happy', 'sad')");
@@ -391,7 +416,7 @@ describe('db verify of the views a contract declares', {
         expect.stringContaining(
           'pg.enum(...) of the native_enum that maps to mood in a Prisma 8 schema or the enum that maps to mood in a Prisma 7 schema',
         ),
-        expect.stringContaining('<expression>::"mood".'),
+        expect.stringContaining('(<expression>)::"mood".'),
       ]);
     });
   });
@@ -440,27 +465,26 @@ describe('db verify of the views a contract declares', {
         ['not-equal', 'either_b'],
       ]);
       expect(issues[0]?.explanation).toBe(
-        'The contract column is "character(3)" and the database column is "bpchar". Either give the field the type the view returns, Char in a Prisma 8 schema or String @db.Char in a Prisma 7 schema, which can change the values your code gets, or cast the column in the view\'s SQL: <expression>::character(3).',
+        'The contract column is "character(3)" and the database column is "bpchar". Either give the field the type the view returns, Char in a Prisma 8 schema or String @db.Char in a Prisma 7 schema, which can change the values your code gets, or change the view\'s SQL to return the declared type, for example with a cast: (<expression>)::character(3).',
       );
     });
 
     it('is never cast to a length the author did not state, which would cut the values', async () => {
-      await driver.query(
-        "create view texts as select 'abc'::text as c, array['abc'::text] as list_c, 'abc'::text as b",
-      );
-      const { issues } = await verify(
-        contractOf({
-          public: {
-            tables: { order: orderTable },
-            views: {
-              texts: {
-                columns: { c: char, list_c: { ...char, ...list }, b: bit },
-                control: 'external',
-              },
+      const contract = contractOf({
+        public: {
+          tables: { order: orderTable },
+          views: {
+            texts: {
+              columns: { c: char, list_c: { ...char, ...list }, b: bit },
+              control: 'external',
             },
           },
-        }),
+        },
+      });
+      await driver.query(
+        "create view texts as select 'abc'::text as c, array['abc'::text] as list_c, '101'::text as b",
       );
+      const { issues } = await verify(contract);
       expect(issues.map(({ explanation }) => explanation)).toEqual(
         [
           ['character', 'text', 'String', 'bpchar'],
@@ -468,9 +492,16 @@ describe('db verify of the views a contract declares', {
           ['bit', 'text', 'String', 'bit(<length>)'],
         ].map(
           ([contract, live, field, cast]) =>
-            `The contract column is "${contract}" and the database column is "${live}". Either give the field the type the view returns, ${field}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${cast}.`,
+            `The contract column is "${contract}" and the database column is "${live}". Either give the field the type the view returns, ${field}, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: (<expression>)::${cast}.`,
         ),
       );
+      await driver.query('drop view texts');
+      await driver.query(
+        "create view texts as select ('abc'::text)::bpchar as c, (array['abc'::text])::bpchar[] as list_c, ('101'::text)::bit(3) as b",
+      );
+      expect(await verify(contract)).toEqual(clean);
+      const { rows } = await driver.query('select c, b::text as b from texts');
+      expect(rows).toEqual([{ c: 'abc', b: '101' }]);
     });
   });
 
@@ -635,6 +666,36 @@ describe('db verify of the views a contract declares', {
       const live = await familyInstance.introspect({ driver, contract: merged });
       expect(await plan({ from, to, schema: live })).toEqual([]);
     });
+
+    it.each(['external', 'observed'] as const)(
+      'does not drop an undeclared table under the name of an %s view, unless the table was declared before',
+      async (control) => {
+        await driver.query('create table totals (orders int8 primary key)');
+        await driver.query('create table other (id int4 primary key)');
+        const to = totalsOf({ orders: int8 }, control);
+        const live = await familyInstance.introspect({ driver, contract: to });
+        expect(await plan({ from: null, to, schema: live })).toEqual(['dropTable.other']);
+        const before = contractOf({
+          public: {
+            tables: {
+              order: orderTable,
+              totals: {
+                columns: { orders: int8 },
+                primaryKey: { columns: ['orders'] },
+                uniques: [],
+                indexes: [],
+                foreignKeys: [],
+              },
+            },
+            views: {},
+          },
+        });
+        expect((await plan({ from: before, to, schema: live })).sort()).toEqual([
+          'dropTable.other',
+          'dropTable.totals',
+        ]);
+      },
+    );
 
     it('plans nothing for a declared view that is missing', async () => {
       const live = await familyInstance.introspect({ driver, contract: withView });

@@ -137,7 +137,7 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
     const { occupiedBy } = viewNode(other);
     if (occupiedBy === undefined) return undefined;
     return {
-      text: `The contract declares a view, but "${this.name}" is a ${occupiedBy} in the database.`,
+      text: `The contract declares a view, but the database has this under the name "${this.name}": ${occupiedBy}.`,
       cause: 'differs',
     };
   }

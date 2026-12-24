@@ -5,6 +5,7 @@ import {
   type ReportedSqlType,
   relationalNodeEntityKind,
   relationalNodeGranularity,
+  SqlSchemaIR,
   SqlViewColumnIR,
   SqlViewIR,
 } from '../src/exports/types';
@@ -135,7 +136,7 @@ describe('a view', () => {
       occupiedBy: 'table',
     });
     expect(labels(view, table)).toEqual([
-      'mismatch: totals. The contract declares a view, but "totals" is a table in the database.',
+      'mismatch: totals. The contract declares a view, but the database has this under the name "totals": table.',
     ]);
   });
 
@@ -149,6 +150,13 @@ describe('a view', () => {
       'The database has no view "totals". Prisma never creates a view: create it with SQL, or remove it from the contract.',
     );
     expect(plain.explainMismatch(view)).toBeUndefined();
+  });
+
+  it('is a child of the schema tree beside the tables, which has no `views` without one', () => {
+    const plain = { name: 'totals', columns: { c: { name: 'c', typeText: 'text' } } };
+    const schema = new SqlSchemaIR({ tables: {}, views: { totals: view, plain } });
+    expect(schema.children()).toEqual([view, new SqlViewIR(plain)]);
+    expect(Object.hasOwn(new SqlSchemaIR({ tables: {}, views: {} }), 'views')).toBe(false);
   });
 
   it('is an entity of its own kind, and its columns are fields of it', () => {

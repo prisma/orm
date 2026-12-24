@@ -25,9 +25,9 @@ const TABLES_SQL = `
 `;
 
 /** A view of the declared table alone, so that the database has no table that `db update` would drop. */
-const VIEW_OF_DECLARED_TABLE_SQL = `
+const viewOfDeclaredTableSql = (orders: string) => `
   create view customer_totals as
-    select id as customer_id, region, 1::int4 as orders, 1::numeric as spent,
+    select id as customer_id, region, ${orders} as orders, 1::numeric as spent,
       1::numeric(10, 2) as average, 'open'::order_state as last_state,
       null::jsonb as address, array['x'::text] as products
     from customer;
@@ -136,13 +136,13 @@ withTempDir(({ createTempDir }) => {
     );
 
     it.each(['init', 'update'])(
-      'db %s does not sign a database whose tables match and whose view differs',
+      'db %s signs a database whose tables match only once the view matches too',
       async (command) => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
             await client.query(TABLES_SQL);
             await client.query('drop table "order"');
-            await client.query(VIEW_OF_DECLARED_TABLE_SQL);
+            await client.query(viewOfDeclaredTableSql('1::int4'));
           });
           const project = projectOn(connectionString);
           const run = await runOnEngine(project, ['db', command]);
@@ -151,6 +151,14 @@ withTempDir(({ createTempDir }) => {
             'The contract column is "int8" and the database column is "integer".',
           );
           expect(await signatures(connectionString)).toEqual({ customer: true, signed: 0 });
+
+          await withClient(connectionString, async (client) => {
+            await client.query('drop view customer_totals');
+            await client.query(viewOfDeclaredTableSql('1::int8'));
+          });
+          const signed = await runOnEngine(project, ['db', command]);
+          expect(signed.exitCode, signed.stderr).toBe(0);
+          expect(await signatures(connectionString)).toEqual({ customer: true, signed: 1 });
         });
       },
       timeouts.spinUpPpgDev,

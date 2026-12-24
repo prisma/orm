@@ -7,7 +7,7 @@ function nodeKindOf(issue: SchemaDiffIssue): string | undefined {
 }
 
 /** Whether an issue is about a view or one of its columns. */
-export function isViewIssue(issue: SchemaDiffIssue): boolean {
+function isViewIssue(issue: SchemaDiffIssue): boolean {
   const nodeKind = nodeKindOf(issue);
   return (
     nodeKind === RelationalSchemaNodeKind.view || nodeKind === RelationalSchemaNodeKind.viewColumn

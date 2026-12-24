@@ -15,7 +15,7 @@ import { dataTypeWithoutLength } from '../native-type-normalizer';
 import { prisma7FieldTypeOf } from '../prisma7-field-type';
 
 /**
- * Adds to each issue about a view column's type the two ways to settle it: the field type that states what the view returns, in a Prisma 8 and in a Prisma 7 schema, because a contract doesn't say which of them it came from, and the cast that makes the view return the declared type.
+ * Adds to each issue about a view column's type the two ways to settle it: the field type that states what the view returns, in a Prisma 8 and in a Prisma 7 schema, because a contract doesn't say which of them it came from, and the declared type the view's SQL has to return. The cast is an example: PostgreSQL has none between some types, and none between a list and a single value.
  */
 export function withViewColumnTypeAdvice(
   issues: readonly SchemaDiffIssue[],
@@ -61,7 +61,12 @@ function typeAdvice(
       : prisma7 === undefined
         ? `${prisma8} in a Prisma 8 schema (a Prisma 7 schema can't use an enum of another schema than the view's)`
         : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
-  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${castType(expected)}.`;
+  const declared = castType(expected);
+  const otherSql =
+    list === (expected.many === true)
+      ? `return the declared type, for example with a cast: (<expression>)::${declared}`
+      : `return the declared type, ${declared}`;
+  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to ${otherSql}.`;
 }
 
 function prisma8FieldType(

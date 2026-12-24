@@ -2360,7 +2360,6 @@
 ./family/control: function columnTakesTemporaryValue(table: StorageTable, column: string): boolean
 ./family/control: function contractColumns(contract: unknown): ContractColumns
 ./family/control: function contractNamespaceToSchemaIR(storage: SqlStorage, namespaceId: string, options: ContractToSchemaIROptions): SqlSchemaIR
-./family/control: function contractNamespaceViewsToSchemaIR(storage: SqlStorage, namespaceId: string, types: TypeLookups): Readonly<Record<string, SqlViewIR>>
 ./family/control: function contractTableNames(contract: unknown): ReadonlySet<string>
 ./family/control: function contractTableNamesByNamespace(contract: unknown): ReadonlyMap<string, readonly string[]>
 ./family/control: function contractToSchemaIR(contract: Contract<SqlStorage> | null, options: ContractToSchemaIROptions): SqlSchemaIR
@@ -2905,9 +2904,7 @@
 ./family/control: type StatementOperations = { readonly kind: 'planned'; readonly operationIndexes: readonly number[]; } | { readonly kind: 'plannedWithDiff'; }
 ./family/control: type StoredEnumValue = number | string
 ./family/diff: function classifyDiffSubjectGranularity(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): DiffSubjectGranularity | undefined
-./family/diff: function isViewIssue(issue: SchemaDiffIssue): boolean
 ./family/diff: function verifySqlSchemaByDiff(input: VerifySqlSchemaByDiffInput): VerifyDatabaseSchemaResult
-./family/diff: function withoutUnreportedViewIssues<TNode extends DiffableNode>(issues: readonly SchemaDiffIssue<TNode>[]): readonly SchemaDiffIssue<TNode>[]
 ./family/diff: interface VerifySqlSchemaByDiffInput
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn | undefined
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property pslContext?: SqlPslBuildContext | undefined
@@ -5375,6 +5372,7 @@
 ./schema-ir/types: class SqlSchemaIR, constructor(input: SqlSchemaIRInput)
 ./schema-ir/types: class SqlSchemaIR, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: class SqlSchemaIR, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: class SqlSchemaIR, readonly optional property views?: Readonly<Record<string, SqlViewIR>>
 ./schema-ir/types: class SqlSchemaIR, readonly required property get id(): string
 ./schema-ir/types: class SqlSchemaIR, readonly required property nodeKind: "sql-schema"
 ./schema-ir/types: class SqlSchemaIR, readonly required property tables: Readonly<Record<string, SqlTableIR>>
@@ -5497,6 +5495,7 @@
 ./schema-ir/types: interface SqlSchemaIRInput
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: interface SqlSchemaIRInput, readonly optional property views?: Readonly<Record<string, SqlViewIR | SqlViewIRInput>>
 ./schema-ir/types: interface SqlSchemaIRInput, readonly required property tables: Record<string, SqlTableIR | SqlTableIRInput>
 ./schema-ir/types: interface SqlTableIRInput
 ./schema-ir/types: interface SqlTableIRInput, readonly optional property annotations?: SqlAnnotations

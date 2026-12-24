@@ -26,6 +26,7 @@ import {
   type SqlStorage,
   type StorageColumn,
   StorageTable,
+  type StorageView,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
 import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
@@ -419,20 +420,18 @@ function convertViewColumn(
   types: TypeLookups,
 ): SqlViewColumnIRInput {
   const { storedTypeParams, ...type } = convertColumnType(column, types).type;
-  if (Object.keys(column.typeParams ?? {}).length === 0) {
+  if (Object.keys(dataTypeParams(type.storedType, column.typeParams)).length === 0) {
     return { name, ...type, typeText: renderSqlTypeName(type.storedType, {}) };
   }
   return { name, ...type, storedTypeParams };
 }
 
-/** The views one namespace of a contract declares, as `db verify` compares them with the database, keyed by name. */
-export function contractNamespaceViewsToSchemaIR(
-  storage: SqlStorage,
-  namespaceId: string,
+function convertViews(
+  views: Readonly<Record<string, StorageView>> | undefined,
   types: TypeLookups,
 ): Readonly<Record<string, SqlViewIR>> {
   return Object.fromEntries(
-    Object.entries(storage.namespaces[namespaceId]?.entries.view ?? {}).map(([name, view]) => [
+    Object.entries(views ?? {}).map(([name, view]) => [
       name,
       new SqlViewIR({
         name,
@@ -456,8 +455,8 @@ export interface ContractToSchemaIROptions extends TypeLookups {
 }
 
 /**
- * Converts the tables of a single namespace into a `SqlSchemaIR`, keyed by
- * table name within that namespace. Unlike {@link contractToSchemaIR}, which
+ * Converts the tables and views of a single namespace into a `SqlSchemaIR`, keyed by
+ * name within that namespace. Unlike {@link contractToSchemaIR}, which
  * flattens every namespace's tables into one bare-keyed record (and throws on a
  * cross-namespace name collision), this scopes the table iteration to one
  * namespace so the same table name can exist in two schemas.
@@ -499,13 +498,13 @@ export function contractNamespaceToSchemaIR(
       configurable: true,
     });
   }
-  return new SqlSchemaIR({ tables });
+  return new SqlSchemaIR({ tables, views: convertViews(namespace.entries.view, options) });
 }
 
 /**
  * Converts a `Contract` to `SqlSchemaIR`.
  *
- * Reads `contract.storage` for tables.
+ * Reads `contract.storage` for tables and views.
  *
  * Drops codec metadata (`codecId`) since the schema IR only represents
  * structural information. Each column's type is written from the data type its codec
@@ -560,5 +559,10 @@ export function contractToSchemaIR(
     }
   }
 
-  return new SqlSchemaIR({ tables });
+  const views = Object.fromEntries(
+    Object.values(storage.namespaces).flatMap((ns) =>
+      Object.entries(convertViews(ns.entries.view, options)),
+    ),
+  );
+  return new SqlSchemaIR({ tables, views });
 }

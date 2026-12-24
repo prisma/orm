@@ -325,7 +325,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     // control-policy partition below suppresses them to zero ops on its own,
     // before `mapNodeIssueToCall` ever sees them — no separate exclusion
     // needed here.
-    const relationalDiffIssues = rawIssues.filter((issue) => !isPolicyDiffIssue(issue));
+    const relationalDiffIssues = rawIssues.filter(
+      (issue) => !isPolicyDiffIssue(issue) && !isUndeclaredTableUnderViewName(issue, options),
+    );
 
     // The generic differ is total and un-gated: strict-mode extras filtering
     // (dropping `not-expected` findings outside strict mode, mirroring the
@@ -1189,6 +1191,27 @@ function policyCanBlock(call: PostgresOpFactoryCall): boolean {
  * The namespace a live schema stands for: the destination's, or, for a schema only the origin
  * declares, such as one the destination removed, the origin's.
  */
+/**
+ * Whether an issue is about a table that no contract declares and that has the name of a view this one declares. The plan leaves such a table alone: someone put it where the author expects a view, and dropping it would lose its rows. Verification reports it. A table the origin contract declares became a view, and is dropped as any table the contract no longer declares.
+ */
+function isUndeclaredTableUnderViewName(
+  issue: SchemaDiffIssue<SqlSchemaDiffNode>,
+  options: SqlMigrationPlannerPlanOptions,
+): boolean {
+  const [, schemaName, name] = issue.path;
+  if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
+    return false;
+  }
+  const entriesOf = (contract: Contract<SqlStorage> | null) =>
+    contract === null
+      ? undefined
+      : contract.storage.namespaces[resolveNamespaceIdForDdlSchema(contract, schemaName)]?.entries;
+  return (
+    ownEntry(entriesOf(options.contract)?.view ?? {}, name) !== undefined &&
+    ownEntry(entriesOf(options.fromContract)?.table ?? {}, name) === undefined
+  );
+}
+
 function namespaceIdOfSchema(
   options: SqlMigrationPlannerPlanOptions,
   ddlSchemaName: string,

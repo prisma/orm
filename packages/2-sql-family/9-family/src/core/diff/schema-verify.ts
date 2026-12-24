@@ -46,6 +46,7 @@ import {
   VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
 } from './database-capabilities-not-provided';
 import { verifierDisposition } from './verifier-disposition';
+import { withoutUnreportedViewIssues } from './view-issues';
 
 // ============================================================================
 // Subject-granularity classification — nodeKind → framework-neutral granularity
@@ -317,7 +318,7 @@ export function verifySqlSchemaByDiff(
     pslContext: input.pslContext,
   });
   const diffVerdict = computeSqlDiffVerdict({
-    issues: verdictDiff.issues,
+    issues: withoutUnreportedViewIssues(verdictDiff.issues),
     resolveControlPolicy: verdictDiff.resolveControlPolicy,
     strict: input.strict,
     defaultControlPolicy: input.contract.defaultControlPolicy,
