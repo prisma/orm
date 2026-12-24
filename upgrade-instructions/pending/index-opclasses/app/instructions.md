@@ -22,15 +22,17 @@ This applies only if you removed `ops:` from an index, or a whole `@@index` line
    ```
 
    Read the rows for the index's type (`amname`; `btree` when it has none):
-   - **Your class has `opcdefault` true:** the index is the same without it. Leave it out; nothing else is needed for it.
+   - **Your class has `opcdefault` true:** the index is the same without it. Leave it out; nothing else is needed for it. On a `citext` column, `text_ops` is not the default although the query says so: keep it, and treat the type as one with a default class.
    - **Another class has it:** the type has a default class.
    - **None has it,** as for `gin_trgm_ops`: the type has no default class.
 2. **Put the `ops:` or the line back** in the Prisma 7 schema, as your version control has it. For a B-tree or hash index, wait until Prisma 7 no longer migrates, because it would plan to create that index again every time. If the class was written with its schema or with parameters, `contract emit` still refuses it, and its message gives the edit.
-3. **If Prisma 7 has migrated since,** it may have replaced the index. Run its next migration first, so that the database has the class again.
+3. **If Prisma 7 has migrated since,** it may have replaced an index of another type than B-tree or hash. Run its next migration first, so that the database has the class again. It cannot see the class of a B-tree or hash index, so it left those alone.
 4. **Run `prisma contract emit`.** Every tool that reads the emitted contract must be on the new release, because an earlier one refuses it.
 5. **Without migrations of Prisma 8,** run `prisma db sign`, and `prisma db sign --db <url> --no-advance-ref` for each other database. You are done.
 
-With migrations, do not run `prisma db sign`: it would move the `db` ref to a contract that no migration reaches. Continue with the case that fits. Each ends with `prisma db migrate` on every database, and none rebuilds an index that already has the class.
+With migrations of Prisma 8, do not run `prisma db sign`: it would move the `db` ref to a contract that no migration reaches. Continue with the case that fits. Each ends with `prisma db migrate` on every database, and none rebuilds an index that already has the class.
+
+**One migration covers all your indexes.** If they fall into more than one case, `migration plan` fails, so write a single `prisma migration new --name operator-classes`. First correct `createIndex` in the old migration for each class whose type has no default. Then put into the new migration one `rawSql` step for each index whose type has a default class, and one `this.createIndex(...)` with `opclasses` for each line you put back.
 
 ### You put back a whole `@@index` line
 

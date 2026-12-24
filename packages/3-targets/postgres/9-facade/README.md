@@ -230,9 +230,9 @@ Prisma 7 itself cannot see the class of a B-tree or hash index. While such an in
 After you change `ops`, run `prisma contract emit`. An existing database then needs a new signature:
 
 - **Without migrations of Prisma 8,** run `prisma db sign`, and `prisma db sign --db <url> --no-advance-ref` for each other database.
-- **With migrations, after removing `ops`,** run `prisma migration plan --name <name>`, which writes a migration without operations, and `prisma db migrate`. The database keeps the class it has.
-- **With migrations, after adding a whole `@@index` line,** run `prisma migration plan --name <name>` and `prisma db migrate`. A database that already has the index keeps it.
-- **With migrations, after adding only `ops`,** `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. First ask the database about the class. Leave it out if its own `opcdefault` is true for the index's type:
+- **With migrations of Prisma 8, after removing `ops`,** run `prisma migration plan --name <name>`, which writes a migration without operations, and `prisma db migrate`. The database keeps the class it has.
+- **With migrations of Prisma 8, after adding a whole `@@index` line,** run `prisma migration plan --name <name>` and `prisma db migrate`. A database that already has the index keeps it.
+- **With migrations of Prisma 8, after adding only `ops`,** `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. First ask the database about the class. Leave it out if its own `opcdefault` is true for the index's type. On a `citext` column, `text_ops` is not the default although the query says so: keep it, and treat the type as one with a default class.
 
   ```sql
   SELECT am.amname, o.opcintype::regtype, o.opcname, o.opcdefault
@@ -240,11 +240,11 @@ After you change `ops`, run `prisma contract emit`. An existing database then ne
   WHERE (o.opcmethod, o.opcintype) IN (SELECT opcmethod, opcintype FROM pg_opclass WHERE opcname = 'jsonb_path_ops');
   ```
 
-  Then follow the case that fits. The upgrade instructions from 8.0, `prisma7-operator-classes`, have the full steps:
+  Then follow the case that fits; one migration can cover several indexes. The upgrade instructions from 8.0, `prisma7-operator-classes`, have the full steps:
   - **Another class is the default:** write a `prisma migration new` with one `rawSql` step that drops the index and creates it with the class. Its postcheck asks whether the index has the class, so a database that has it is left alone.
   - **There is no default,** as for `gin_trgm_ops`: no database can be built from the migration that creates the index. Give its `createIndex` the class, as in `opclasses: { title: 'gin_trgm_ops' }`, and add a `prisma migration new` without operations.
 
-With migrations, do not run `prisma db sign` after `contract emit`: it would move the `db` ref to a contract that no migration reaches.
+With migrations of Prisma 8, do not run `prisma db sign` after `contract emit`: it would move the `db` ref to a contract that no migration reaches.
 
 ##### Leave Prisma 7 with an operator class on an index
 
