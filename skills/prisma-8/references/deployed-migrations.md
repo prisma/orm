@@ -106,7 +106,7 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 ## Workflow — Change the schema of an app people are using
 
-**Does anyone use the app?** If you can't tell, assume they do. If nobody does, one deploy is enough, though copying values still takes two migrations: one that fills, and a later one that drops.
+**Does anyone use the app?** If you can't tell, assume they do. If nobody does, one deploy is enough, and copying values is simplest as two migrations: one that fills, and a later one that drops.
 
 A deploy runs its migrations while the previous version of the app still serves people, so each migration has to work for that version and for the one it ships with. Tell the user how many deploys the change needs.
 
@@ -119,8 +119,8 @@ To replace a field, or change its type or meaning, add a new field beside it. **
 | Deploy | Migration | App code |
 | --- | --- | --- |
 | 1 | Adds `shippingAddress` as optional | Reads `address`. On every create, and whenever `address` changes, computes `shippingAddress` from it, never as NULL if deploy 2 makes it required |
-| 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
-| 3 | None. Take `address` out of the contract, plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
+| 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional, so that deploy 3's version can create rows without it | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
+| 3 | None. Take `address` out of the contract: only then does no query name the column, `create` and `update` included. Plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
 | 4 | **First count the values the drop would lose** (below). Then point the ref at the migration from deploy 3 | No change |
 
 Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once.
@@ -129,17 +129,22 @@ Each deploy starts when the one before has replaced every instance of the old ve
 
 | Deploy 2 | How to write the migration |
 | --- | --- |
-| Changes a field | `migration plan --from <ref> --name <name>`. If the new field becomes required, add `--backfill Order.shippingAddress` and replace only the two placeholders. If not, add the data transform yourself |
-| Changes no field, because both are optional | `migration plan` finds nothing. Use `migration new`, with an `invariantId` that the ref of every environment requires when it deploys the fill (`references/migrations.md` § *Workflow — Author a migration by hand*). Without the id the deploy succeeds, the fill never runs, and deploy 4 deletes the values |
+| Changes a field, as it always does when the old one is required | `migration plan --from <ref> --name <name>`. If the new field becomes required, add `--backfill Order.shippingAddress` and replace only the two placeholders. If not, add the data transform yourself |
+| Changes no field, because the old one was already optional and the new one stays optional | `migration plan` finds nothing. Use `migration new`, with an `invariantId` that the ref of every environment requires when it deploys the fill (`references/migrations.md` § *Workflow — Author a migration by hand*). Without the id the deploy succeeds, the fill never runs, and deploy 4 deletes the values |
 
-Fill every row where the two differ, not only the empty ones, because while deploy 1 rolled out the old version still changed and cleared `address` alone. On Postgres, use this condition in both `check` and `run`; it treats NULL as a value:
+Fill every row where the two differ, not only the empty ones, because while deploy 1 rolled out the old version still changed and cleared `address` alone. On Postgres, with `db` from `references/migrations.md` § *Workflow — Fill a placeholder*, write the new value and the condition once, above the class. The condition treats NULL as a value:
 
 ```ts
-check: () => db.public.Order.select('id').where((f, fns) => fns.raw`${f.shippingAddress} IS DISTINCT FROM ${f.address}`.returns({ codecId: 'pg/bool@1', nullable: false })).limit(1),
-run: () => db.public.Order.update((f) => ({ shippingAddress: f.address })).where((f, fns) => fns.raw`${f.shippingAddress} IS DISTINCT FROM ${f.address}`.returns({ codecId: 'pg/bool@1', nullable: false })),
+type Args = Parameters<Parameters<ReturnType<typeof db.public.Order.update>['where']>[0]>;
+const newValue = (...[f, fns]: Args) => f.address;
+const differs = (...[f, fns]: Args) => fns.raw`${f.shippingAddress} IS DISTINCT FROM ${newValue(f, fns)}`.returns({ codecId: 'pg/bool@1', nullable: false });
+
+// in the data transform
+check: () => db.public.Order.select('id').where(differs).limit(1),
+run: () => db.public.Order.update((f, fns) => ({ shippingAddress: newValue(f, fns) })).where(differs),
 ```
 
-If the new value is computed, put the same SQL expression in place of `${f.address}` in both conditions, and in `update` (`references/migrations.md` § *Which tool to write a step with*). Use this `check` even where that section shows a stricter one. When several fields replace one, compare each of them and join the conditions with `fns.or`. Before deploy 2, list the values that don't convert, and ask the user what to do with them: they become empty without a warning if the new field is optional, and stop the migration if it is required.
+If the new value is computed, only `newValue` changes: it returns an `fns.raw` expression, as `width` does in `references/migrations.md` § *Which tool to write a step with*. Use this `check` even where that section shows a stricter one. When several fields replace one, compare each of them and join the conditions with `fns.or`. Before deploy 2, list the values that don't convert, and ask the user what to do with them: they become empty without a warning if the new field is optional, and stop the migration if it is required.
 
 If people could already edit the new field, this overwrites their edits: fill only the empty rows, and tell the user that rows the old version changed need checking.
 

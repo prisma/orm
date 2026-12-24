@@ -417,7 +417,7 @@ To keep the rows, write the move in the planned `migration.ts` (with `db update`
 
 A bare `rawSql` step that changes rows has neither.
 
-**Don't copy from a column in the migration that drops it (Postgres).** A builder query can't name a column the end contract no longer has, and in the plan the drop may come before the transform. Add and fill in one migration, and drop in a later one.
+**Don't copy from a column in the migration that drops it (Postgres).** A builder query can't name a column the end contract no longer has, and a running app still uses it. Add and fill in one migration, and drop in a later one. For an app nobody uses, one migration can do both, if the drop comes after the transform and the transform names the old column in raw SQL; two is simpler.
 
 **What each target checks.**
 
@@ -435,7 +435,7 @@ Use the first of these that does the job, and go down the list yourself when it 
 4. **The SQL query builder**, in a data transform.
 5. **Raw SQL**, when nothing above can say it. For rows it stays in a data transform with a `check`.
 
-**Raw SQL for rows (Postgres): keep the raw part small.** The builder has no text functions, for example ([prisma/orm#30508](https://github.com/prisma/orm/issues/30508)). An `fns.raw` expression inside a builder query fills the gap, and the table, the columns you pass in and the type of the result are still checked when you typecheck `migration.ts`:
+**Raw SQL for rows (Postgres): keep the raw part small.** The builder has no text functions, for example ([prisma/orm#30508](https://github.com/prisma/orm/issues/30508)). An `fns.raw` expression inside a builder query fills the gap, and the table, the columns you pass in and the type of the result are still checked when you typecheck `migration.ts`. `.returns(...)` takes the column's `codecId` from `contract.json`:
 
 ```typescript
 this.dataTransform(this.endContract, 'fill-product-width', {
@@ -446,7 +446,7 @@ this.dataTransform(this.endContract, 'fill-product-width', {
 }),
 ```
 
-Write a whole raw query only when the builder can't express its shape: an insert from a select ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488)), or an update from a subquery or a joined table ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)). Take `raw` from the same client as the builder, `const { sql: db, raw } = postgres({ … })`:
+To use an expression more than once, write it as a function of `f` and `fns` (`references/deployed-migrations.md` § *Deploy 2: the fill*). Write a whole raw query only when the builder can't express its shape: an insert from a select ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488)), or an update from a subquery or a joined table ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)). Take `raw` from the same client as the builder, `const { sql: db, raw } = postgres({ … })`:
 
 ```typescript
 this.dataTransform(this.endContract, 'create-suppliers', {
