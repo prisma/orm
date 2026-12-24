@@ -256,11 +256,17 @@ describe('migration check', () => {
     });
 
     it.each([
-      { form: 'the project', target: [] },
-      { form: 'the migration alone', target: ['20250101T0000_initial'] },
+      { form: 'the project', target: [], config: [] },
+      { form: 'the migration alone', target: ['20250101T0000_initial'], config: [] },
+      { form: 'the project with --config', target: [], config: ['--config', 'custom.config.ts'] },
+      {
+        form: 'the migration alone with --config',
+        target: ['20250101T0000_initial'],
+        config: ['--config', 'custom.config.ts'],
+      },
     ])(
       'reports a migration.ts edited after ops.json was written, checking $form',
-      async ({ target }) => {
+      async ({ target, config }) => {
         const dir = await projectDir();
         const packageDir = await seedMigration(join(dir, 'migrations'));
         const manifest = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
@@ -270,9 +276,10 @@ describe('migration check', () => {
         });
         await writeFile(join(packageDir, 'migration.ts'), 'export default [a(), b()];\n');
 
-        const run = await harness(ormConfig()).run(['migration', 'check', ...target, '--json'], {
-          cwd: dir,
-        });
+        const run = await harness(ormConfig()).run(
+          ['migration', 'check', ...target, ...config, '--json'],
+          { cwd: dir },
+        );
 
         const migration = 'migrations/app/20250101T0000_initial';
         expect(run.exitCode).toBe(4);
@@ -289,7 +296,7 @@ describe('migration check', () => {
               {
                 kind: 'run-command',
                 label: 'Otherwise write ops.json again',
-                command: `node ${migration}/migration.ts`,
+                command: [`node ${migration}/migration.ts`, ...config].join(' '),
               },
             ],
           },
