@@ -16,7 +16,7 @@ import {
   UUID,
 } from 'bson';
 import { describe, expect, it } from 'vitest';
-import { mongoshText, typescriptText } from '../src/bson-text';
+import { mongoshText, typescriptScalarText } from '../src/bson-text';
 import { toExtendedJson } from '../src/extended-json';
 import { checkExtendedJson } from '../src/extended-json-form';
 import { fromExtendedJson } from '../src/read-extended-json';
@@ -473,7 +473,7 @@ describe('mongoshText', () => {
   });
 });
 
-describe('typescriptText', () => {
+describe('typescriptScalarText', () => {
   it.each<readonly [value: unknown, text: string | undefined]>([
     [new ObjectId(id), `new ObjectId("${id}")`],
     [new Date(0), 'new Date("1970-01-01T00:00:00.000Z")'],
@@ -483,6 +483,6 @@ describe('typescriptText', () => {
     ['a', undefined],
     [5, undefined],
   ])('prints %s as %s', (value, text) => {
-    expect(typescriptText(value)).toBe(text);
+    expect(typescriptScalarText(value)).toBe(text);
   });
 });

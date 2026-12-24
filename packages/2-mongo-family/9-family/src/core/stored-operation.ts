@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { bsonClassTag } from '@internal/mongo-value';
 import {
   type ExtendedJsonRefusal,
   type ExtendedJsonWritten,
@@ -55,7 +56,7 @@ function typedPipeline(document: Mapped): Mapped {
     if (!isRecord(value)) return value;
     const { kind } = value;
     if (kind === 'field' || kind === 'literal') return mapMembers(value, path, { value: document });
-    if (typeof kind !== 'string' && !isPlainRecord(value)) return value;
+    if (isChangedByJson(value)) return value;
     return mapMembers(
       value,
       path,
@@ -111,8 +112,26 @@ function withoutResultShapes<T>(operation: T): T {
   );
 }
 
-/** The path of the first value `JSON.stringify` drops or changes, if there is one. A member that is `undefined` is left out, as an optional member of a command is. */
-function lostByJson(value: unknown, path: string): string | undefined {
+/** Whether `JSON.stringify` writes something else for an object than its own members. */
+function isChangedByJson(value: object): boolean {
+  return (
+    typeof Reflect.get(value, 'toJSON') === 'function' ||
+    bsonClassTag(value) !== undefined ||
+    value instanceof RegExp ||
+    value instanceof Map ||
+    value instanceof Set ||
+    ArrayBuffer.isView(value)
+  );
+}
+
+/** Whether a document has a key of Extended JSON: the converter is asked about its keys alone. */
+function hasExtendedJsonKey(document: object): boolean {
+  const keys = toExtendedJson(Object.fromEntries(Object.keys(document).map((key) => [key, null])));
+  return !keys.ok && keys.failure.kind === 'extendedJsonKey';
+}
+
+/** The path of the first value that is a mistake outside a document: one `JSON.stringify` drops or changes, or Extended JSON written by hand. A member that is `undefined` is left out, as an optional member of a command is. */
+function misplacedValue(value: unknown, path: string): string | undefined {
   switch (typeof value) {
     case 'string':
     case 'boolean':
@@ -129,14 +148,14 @@ function lostByJson(value: unknown, path: string): string | undefined {
   if (Array.isArray(value)) {
     for (const [index, entry] of value.entries()) {
       const at = `${path}[${index}]`;
-      const lost = entry === undefined ? at : lostByJson(entry, at);
+      const lost = entry === undefined ? at : misplacedValue(entry, at);
       if (lost !== undefined) return lost;
     }
     return undefined;
   }
-  if (!isPlainRecord(value) && typeof Reflect.get(value, 'kind') !== 'string') return path;
+  if (isChangedByJson(value) || hasExtendedJsonKey(value)) return path;
   for (const [key, entry] of Object.entries(value)) {
-    const lost = lostByJson(entry, path === '' ? key : `${path}.${key}`);
+    const lost = misplacedValue(entry, path === '' ? key : `${path}.${key}`);
     if (lost !== undefined) return lost;
   }
   return undefined;
@@ -144,7 +163,7 @@ function lostByJson(value: unknown, path: string): string | undefined {
 
 /** Refuses a BSON value outside the documents of an operation, where the reader looks for none and JSON would lose it. */
 function refuseValuesElsewhere(operation: unknown, owner: string): void {
-  const lost = lostByJson(
+  const lost = misplacedValue(
     mapDocuments(operation, () => null),
     '',
   );
@@ -152,10 +171,10 @@ function refuseValuesElsewhere(operation: unknown, owner: string): void {
   throw refusalError(owner, lost, {
     path: '',
     kind: 'other',
-    ...(/\.command\.pipeline\b/.test(lost)
+    ...(/^(?:precheck|run|postcheck)\b.*\.command\./.test(lost)
       ? {
-          found: 'a BSON value where a stage of the typed query builder does not store one',
-          fix: 'write the query with rawAggregate(…), which takes a BSON value anywhere',
+          found: 'a BSON value where a query of the typed query builder does not store one',
+          fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), which take a BSON value anywhere',
         }
       : {
           found: 'a value JSON cannot hold, outside the documents of the operation',
@@ -189,10 +208,11 @@ function fixOf(place: string, refusal: ExtendedJsonRefusal): string {
     return 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.';
   }
   const missing = refusal.kind === 'undefined' && selectsDocuments(place, refusal.path);
+  const isWholeFilter = refusal.path === '' && !place.endsWith('.value');
   const instead = !missing
     ? refusal.fix
-    : refusal.path === ''
-      ? 'pass the filter you mean, since without one the operation would act on every document'
+    : isWholeFilter
+      ? 'pass the filter you mean, or {} if you mean every document'
       : 'give the key the value you mean, since a filter without the key would select more documents';
   return `In migration.ts, ${instead}. Then run the file again.`;
 }
@@ -200,7 +220,12 @@ function fixOf(place: string, refusal: ExtendedJsonRefusal): string {
 /** `owner` names the operation or the factory's call inside a sentence. */
 function refusalError(owner: string, place: string, refusal: ExtendedJsonRefusal): StructuredError {
   const path = pathOf(place, refusal);
-  return invalidEntry(`At ${path}, ${owner} holds ${refusal.found}.`, fixOf(place, refusal), {
+  const sentence = `${owner} holds ${refusal.found}.`;
+  const message =
+    path === ''
+      ? `${sentence.slice(0, 1).toUpperCase()}${sentence.slice(1)}`
+      : `At ${path}, ${sentence}`;
+  return invalidEntry(message, fixOf(place, refusal), {
     context: owner,
     path,
   });

@@ -18,6 +18,7 @@ import {
   RawInsertManyCommand,
   RawInsertOneCommand,
   RawUpdateManyCommand,
+  UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
 import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
@@ -220,7 +221,7 @@ describe('the documents an operation factory is given', () => {
     }
     expect(() => build(undefined as never)).toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining('without one the operation would act on every document'),
+        fix: expect.stringContaining('pass the filter you mean, or {} if you mean every document'),
       }),
     );
   });
@@ -233,6 +234,16 @@ describe('the documents an operation factory is given', () => {
         fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.',
       }),
     );
+  });
+
+  it('says to give a check the value it compares with, when that is undefined', () => {
+    const check = {
+      source: () => rawAggregate(collection, []),
+      filter: MongoFieldFilter.of('_id', '$eq', undefined as never),
+    };
+    expect(() =>
+      dataTransform('t', { check, run: () => rawUpdateMany(collection, {}, {}) }),
+    ).toThrow(expect.objectContaining({ fix: expect.stringContaining('give the key the value') }));
   });
 
   it.each(operations)('%s refuses Extended JSON written by hand', (_factory, build) => {
@@ -403,6 +414,16 @@ describe('encodeBsonValues', () => {
       'pipeline[0].boundaries[0]',
     ],
     [
+      'the boundaries of a bucket, written as Extended JSON by hand,',
+      [
+        new MongoBucketStage({
+          groupBy: MongoAggFieldRef.of('at'),
+          boundaries: [{ $date: '2020-01-01T00:00:00Z' }, 1],
+        }),
+      ],
+      'pipeline[0].boundaries[0]',
+    ],
+    [
       'the point of a geoNear',
       [
         new MongoGeoNearStage({
@@ -436,6 +457,41 @@ describe('encodeBsonValues', () => {
       );
     },
   );
+
+  it('refuses a BSON value in a typed update, and names the raw command to use', () => {
+    const command = new UpdateManyCommand(
+      collection,
+      MongoFieldFilter.of('at', '$lt', at as never),
+      {
+        $set: { done: true },
+      } as never,
+    );
+    const run = () => ({ collection, command, meta: rawMeta });
+    expect(() => dataTransform('t', { run })).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(/^At run\[0\]\.command\.filter\.value, /),
+        fix: expect.stringContaining('rawUpdateMany(…) or rawAggregate(…)'),
+      }),
+    );
+  });
+
+  it('takes an operation or a query plan that is an instance of a class, whose members JSON keeps', () => {
+    class Made {
+      constructor(members: object) {
+        Object.assign(this, members);
+      }
+    }
+    const made = deleteDocuments({ collection, filter: { a: 1 } });
+    const instance = new Made({ ...made, run: made.run.map((plan) => new Made(plan)) });
+    expect(JSON.stringify(encodeBsonValues(instance as never))).toBe(JSON.stringify(made));
+  });
+
+  it('names an operation that JSON would replace as a whole without a place', () => {
+    const made = deleteDocuments({ collection, filter: { a: 1 } });
+    expect(() => encodeBsonValues({ ...made, toJSON: () => 'x' } as never)).toThrow(
+      /^Operation ".*" holds /,
+    );
+  });
 
   it.each(['other', null])('refuses the field valueFormat with %j', (valueFormat) => {
     const operation = { ...deleteDocuments({ collection, filter: { a: 1 } }), valueFormat };

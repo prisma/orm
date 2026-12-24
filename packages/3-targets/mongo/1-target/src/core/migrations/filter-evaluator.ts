@@ -12,13 +12,18 @@ import { deepEqual } from '@internal/mongo-schema-ir';
 import { bsonClassTag, compareBsonScalars, type MongoValue } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
+import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
 }
 
+function isPlainDocument(value: unknown): boolean {
+  return isRecord(value) && isPlainObject(value);
+}
+
 /**
- * The values at `path` in `doc`. A part of the path that meets an array, and is not an index of it, continues into each element of the array that has that part, as in a MongoDB query, so the path can resolve to several values; `throughArray` says whether it did.
+ * The values at `path` in `doc`, `undefined` where a document lacks a part of it. A part of the path that meets an array, and is not an index of it, continues into each document in the array, as in a MongoDB query, so the path can resolve to several values; `throughArray` says whether it did.
  */
 function valuesAt(
   doc: Record<string, unknown>,
@@ -33,9 +38,10 @@ function valuesAt(
         throughArray = true;
         for (const element of value) {
           if (isRecord(element) && Object.hasOwn(element, part)) next.push(element[part]);
+          else if (isPlainDocument(element)) next.push(undefined);
         }
-      } else if (isRecord(value) && Object.hasOwn(value, part)) {
-        next.push(value[part]);
+      } else {
+        next.push(isRecord(value) && Object.hasOwn(value, part) ? value[part] : undefined);
       }
     }
     current = next;
@@ -73,7 +79,23 @@ function isRegularExpression(value: unknown): boolean {
   );
 }
 
-function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boolean {
+const ORDERING_OPERATORS: ReadonlySet<string> = new Set(['$gt', '$gte', '$lt', '$lte']);
+
+/** Refuses a comparison that MongoDB makes and this evaluator does not: taking it for one that never holds would skip the operation whose check it is. */
+function assertComparable({ op, value }: MongoFieldFilter): void {
+  if (!SUPPORTED_FIELD_OPERATORS.has(op)) throw unsupportedOperator(op);
+  if (op === '$in' && Array.isArray(value) && value.some(isRegularExpression)) {
+    throw unsupportedOperator('$in with a regular expression');
+  }
+  if (ORDERING_OPERATORS.has(op) && compareBsonScalars(value, value) === undefined) {
+    throw unsupportedOperator(
+      `${op} with a value other than null, a number, a string, a boolean, a date, an ObjectId, a timestamp or binary data`,
+    );
+  }
+}
+
+function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): boolean {
+  const actual = found === undefined ? null : found;
   switch (op) {
     case '$eq':
       return deepEqual(actual, expected);
@@ -99,7 +121,8 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
  *
  * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
  * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
- * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Two arrays, documents or regular expressions have no order here.
+ * - A missing field equals `null`, as in MongoDB.
+ * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
@@ -111,10 +134,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
-    if (!SUPPORTED_FIELD_OPERATORS.has(expr.op)) throw unsupportedOperator(expr.op);
-    if (expr.op === '$in' && Array.isArray(expr.value) && expr.value.some(isRegularExpression)) {
-      throw unsupportedOperator('$in with a regular expression');
-    }
+    assertComparable(expr);
     const { values, throughArray } = valuesAt(this.doc, expr.field);
     if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
     return expr.op === '$ne'
