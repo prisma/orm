@@ -58,7 +58,7 @@ The Prisma 7 schema is the one description of the database that Prisma 7's own m
 
 ## Every construct is described exactly, or it is an error
 
-There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
+There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. The [amendment of December 24, 2026](#amendment-december-24-2026--what-a-reader-may-leave-out-with-a-warning) says what it may leave out with a warning. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
@@ -82,7 +82,7 @@ Fidelity is defined by the comparison `db verify` makes against the database the
 | check constraints, by name | |
 | native enums, by type name and ordered member list | |
 
-That table decides several lowering rules on its own. Index names are reproduced exactly, because they are compared. Referential actions are always written out, and enum member order is preserved. The measure of the reader is a real database, built by the earlier version's own migrations, that verifies with zero findings.
+That table decides several lowering rules on its own. Index names are reproduced exactly, because they are compared. The referential actions of every foreign key the database has are written out, and enum member order is preserved. The measure of the reader is a real database, built by the earlier version's own migrations, that verifies with zero findings.
 
 `db verify` is not the only consumer of the contract, though. The migration planner drops and renames primary keys and foreign keys by name, so a name verify ignores still has to be the one the database holds, or a later migration fails. The reader therefore works out the name the earlier version gave each primary key and foreign key, and compares it with the name Prisma 8 derives for an unnamed one, which the target supplies through its binding. It states the name in the contract only where the two differ: a `map` that is not the derived name, an implicit junction's primary key (`_PostToTag_AB_pkey` where Prisma 8 derives `_PostToTag_pkey`), and a foreign key name the earlier version cut to 63 bytes. Names that agree stay unnamed, so `contract print` writes no `map` for them:
 
@@ -175,3 +175,32 @@ The earlier version records its applied migrations in `_prisma_migrations`, a ta
 - **SQLite, MySQL and MariaDB:** a contract has one namespace, the database being read, with unqualified table names, so a contract that declares a table named `_prisma_migrations` shows it, and one that does not leaves it out.
 
 `db schema` reads the database without a contract, so it always leaves the table out.
+
+## Amendment (December 24, 2026) — what a reader may leave out with a warning
+
+A Prisma 6 schema for MongoDB can say this:
+
+```prisma
+model Post {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+```
+
+MongoDB has no foreign keys. When the application deletes a user, the Prisma 6 client itself deletes the user's posts. The database holds nothing that says so, and Prisma 8 does not do it ([ADR 301](<./ADR 301 - Prisma 8 has no relationMode prisma.md>)). A PostgreSQL database that Prisma 7 built with `relationMode = "prisma"` is the same: it has no foreign keys, and the Prisma 7 client carries out the actions.
+
+A reader accepts such a schema. The contract has the relation and says nothing about `onDelete` or `onUpdate`, and `contract emit` gives one warning that lists every relation whose action Prisma 8 does not perform.
+
+A reader may leave something out in this way only when both of these hold:
+
+1. **The database does not hold it.** The contract describes the database, so it is still exact without it, and `db sign` and `db verify` find nothing.
+2. **The user is told.** What Prisma 8 does differently must not first show as wrong data in production. So the reader gives a warning on every emit. It names each place concerned, what the earlier version did there, what can go wrong, and what to do instead. Defaults the earlier version applied without being asked are included, since no line in the schema shows them.
+
+When either fails, the construct is refused, as before. An `onDelete` on a foreign key that PostgreSQL holds fails the first, so the contract must state it.
+
+With `relationMode = "prisma"`, the `map` of a relation is left out without a warning. It names a constraint that does not exist, and Prisma 8 does nothing differently without it.
+
+**Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. The earlier client would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
+
+**Why not put the actions in the contract.** The contract holds what Prisma 8 honours. An action that is recorded and never performed is a promise the client breaks.

@@ -6,6 +6,7 @@ export type Prisma7DiagnosticCode = `PSL.${Prisma7Subcode}`;
 
 type Prisma7Subcode =
   | 'PRISMA7_PROVIDER_MISMATCH'
+  | 'PRISMA7_RELATION_MODE_UNSUPPORTED'
   | 'PRISMA7_VIEW_UNSUPPORTED'
   | 'PRISMA7_UNSUPPORTED_TYPE'
   | 'PRISMA7_NATIVE_TYPE_UNSUPPORTED'
@@ -121,40 +122,62 @@ export function unmappedFieldDiagnostics(
   });
 }
 
-const ACTION_NAMES: Readonly<Record<ReferentialAction, string>> = {
-  noAction: 'NoAction',
-  restrict: 'Restrict',
-  cascade: 'Cascade',
-  setNull: 'SetNull',
-  setDefault: 'SetDefault',
-};
+/** Every action, with its Prisma 7 name, in the order the warning lists them. */
+const ACTION_NAMES = [
+  ['cascade', 'Cascade'],
+  ['setNull', 'SetNull'],
+  ['restrict', 'Restrict'],
+  ['noAction', 'NoAction'],
+  ['setDefault', 'SetDefault'],
+] as const satisfies readonly (readonly [ReferentialAction, string])[];
+
+export interface ActionInEffect {
+  readonly action: ReferentialAction;
+  /** The schema writes the action; otherwise it is Prisma 7's default. */
+  readonly written: boolean;
+}
+
+/** The referential actions of a relation field that holds foreign key fields. */
+export interface RelationActions {
+  readonly relationField: string;
+  readonly onDelete: ActionInEffect;
+  readonly onUpdate: ActionInEffect;
+}
 
 export interface ReferentialActionsNotApplied {
   /** The datasource property that says `prisma`. */
   readonly property: string;
-  readonly actions: readonly {
-    readonly relationField: string;
-    readonly onDelete: ReferentialAction;
-    readonly onUpdate: ReferentialAction;
-  }[];
+  readonly actions: readonly RelationActions[];
   readonly sourceId: string;
   readonly span: PslSpan;
+}
+
+function relationsByAction(relations: readonly RelationActions[]): readonly string[] {
+  return [true, false].flatMap((written) =>
+    (['onDelete', 'onUpdate'] as const).flatMap((event) =>
+      ACTION_NAMES.flatMap(([action, name]) => {
+        const listed = relations.filter(
+          (relation) => relation[event].action === action && relation[event].written === written,
+        );
+        if (listed.length === 0) return [];
+        const fields = listed.map(({ relationField }) => relationField).join(', ');
+        return [`  ${event}: ${name}${written ? '' : ' (the Prisma 7 default)'}: ${fields}`];
+      }),
+    ),
+  );
 }
 
 /** The warning for a schema whose referential actions only the Prisma 7 client carries out. */
 export function referentialActionsNotApplied(
   input: ReferentialActionsNotApplied,
 ): ContractSourceDiagnostic {
-  const relations = input.actions
-    .map(
-      ({ relationField, onDelete, onUpdate }) =>
-        `${relationField} (onDelete: ${ACTION_NAMES[onDelete]}, onUpdate: ${ACTION_NAMES[onUpdate]})`,
-    )
-    .join(', ');
   return {
     ...prisma7Diagnostic(
       'PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED',
-      `${input.property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. Check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time; only a foreign key prevents it. Relations: ${relations}.`,
+      [
+        `${input.property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. include then gives null for that row, even for a required relation. Before you delete a row or change its key through Prisma 8, check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time, which a foreign key would refuse. Relations:`,
+        ...relationsByAction(input.actions),
+      ].join('\n'),
       input.sourceId,
       input.span,
     ),

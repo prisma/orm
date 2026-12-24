@@ -38,6 +38,7 @@ import {
   fieldList,
   type Prisma7DiagnosticCode,
   prisma7Diagnostic,
+  type RelationActions,
   type UnmappedReason,
   unmappedFieldDiagnostics,
   unmappedFieldJoined,
@@ -106,13 +107,6 @@ export type JunctionNaming = Pick<
 
 /** Where the referential actions run: in the database's foreign keys, or, with `relationMode = "prisma"`, in the Prisma 7 client over a database that has none. */
 export type RelationMode = 'foreignKeys' | 'prisma';
-
-/** The referential actions of a relation field that holds foreign key fields, defaults included. */
-export interface RelationActions {
-  readonly relationField: string;
-  readonly onDelete: ReferentialAction;
-  readonly onUpdate: ReferentialAction;
-}
 
 export interface RelationLowering {
   readonly junctions: ReadonlyMap<string, ModelNode>;
@@ -539,9 +533,9 @@ export function lowerRelations(
           rejectFkSide(
             model,
             relationField,
-            unresolved(
-              label,
-              `is optional, but its foreign key ${attribute.fields.length === 1 ? 'field is' : 'fields are'} required. The database has no foreign key, so the related row can be missing, and Prisma 8 cannot yet describe an optional relation over required fields. Remove the "?" from the relation field: Prisma 7's next migration is then empty, and the Prisma 7 client types the relation as never null, although it still reads null where the related row is missing.`,
+            prisma7Diagnostic(
+              'PSL.PRISMA7_RELATION_MODE_UNSUPPORTED',
+              `${label} is optional, but its foreign key ${attribute.fields.length === 1 ? 'field is' : 'fields are'} required. The database has no foreign keys, so the "?" says that the related row can be missing. A Prisma 8 contract cannot say that yet, and Prisma 8 does not turn it into the opposite without telling you. To accept the opposite, remove the "?". Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the related row is missing, and Prisma 7 then rejects a filter such as { ${field.name}: null }.`,
               model.sourceId,
               field.span,
             ),
@@ -551,7 +545,11 @@ export function lowerRelations(
         const onDelete =
           attribute.onDelete ?? (nullability.includes(false) ? 'restrict' : 'setNull');
         const onUpdate = attribute.onUpdate ?? 'cascade';
-        actions.push({ relationField: `${model.modelName}.${field.name}`, onDelete, onUpdate });
+        actions.push({
+          relationField: `${model.modelName}.${field.name}`,
+          onDelete: { action: onDelete, written: attribute.onDelete !== undefined },
+          onUpdate: { action: onUpdate, written: attribute.onUpdate !== undefined },
+        });
         if (relationMode === 'foreignKeys') {
           const actionRejections = referentialActionRejections({
             model,

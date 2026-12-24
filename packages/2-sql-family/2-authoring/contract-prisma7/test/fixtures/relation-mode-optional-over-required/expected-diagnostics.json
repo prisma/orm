@@ -1,14 +1,14 @@
 [
   {
-    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "code": "PSL.PRISMA7_RELATION_MODE_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 16,
-    "message": "Relation field \"Post.author\" is optional, but its foreign key field is required. The database has no foreign key, so the related row can be missing, and Prisma 8 cannot yet describe an optional relation over required fields. Remove the \"?\" from the relation field: Prisma 7's next migration is then empty, and the Prisma 7 client types the relation as never null, although it still reads null where the related row is missing."
+    "message": "Relation field \"Post.author\" is optional, but its foreign key field is required. The database has no foreign keys, so the \"?\" says that the related row can be missing. A Prisma 8 contract cannot say that yet, and Prisma 8 does not turn it into the opposite without telling you. To accept the opposite, remove the \"?\". Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the related row is missing, and Prisma 7 then rejects a filter such as { author: null }."
   },
   {
-    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "code": "PSL.PRISMA7_RELATION_MODE_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 45,
-    "message": "Relation field \"Visit.place\" is optional, but its foreign key fields are required. The database has no foreign key, so the related row can be missing, and Prisma 8 cannot yet describe an optional relation over required fields. Remove the \"?\" from the relation field: Prisma 7's next migration is then empty, and the Prisma 7 client types the relation as never null, although it still reads null where the related row is missing."
+    "message": "Relation field \"Visit.place\" is optional, but its foreign key fields are required. The database has no foreign keys, so the \"?\" says that the related row can be missing. A Prisma 8 contract cannot say that yet, and Prisma 8 does not turn it into the opposite without telling you. To accept the opposite, remove the \"?\". Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the related row is missing, and Prisma 7 then rejects a filter such as { place: null }."
   }
 ]

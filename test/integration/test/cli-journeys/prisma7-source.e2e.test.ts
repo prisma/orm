@@ -292,15 +292,25 @@ withTempDir(({ createTempDir }) => {
         });
         const warningStart =
           './schema.prisma:3:3 relationMode = "prisma": the database has no foreign keys';
-        const relations =
-          'Relations: Post.author (onDelete: Cascade, onUpdate: Cascade), Comment.author (onDelete: SetNull, onUpdate: Cascade), Profile.user (onDelete: Restrict, onUpdate: Cascade).';
+        const relations = [
+          'Relations:',
+          'onDelete: Cascade: Post.author',
+          'onDelete: SetNull (the Prisma 7 default): Comment.author',
+          'onDelete: Restrict (the Prisma 7 default): Profile.user',
+          'onUpdate: Cascade (the Prisma 7 default): Post.author, Comment.author, Profile.user',
+        ];
 
         const terminalRun = await runContractEmit(ctx);
         expect(terminalRun.exitCode, `contract emit\n${output(terminalRun)}`).toBe(0);
         const terminalText = stripAnsi(terminalRun.stderr);
         expect(terminalText.split('[PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED]')).toHaveLength(2);
         expect(terminalText).toContain(warningStart);
-        expect(terminalText).toContain(relations);
+        const lines = terminalText.split('\n').map((line) => line.trim());
+        const listStart = lines.findIndex((line) => line.endsWith('Relations:'));
+        expect([
+          lines[listStart]?.slice(-'Relations:'.length),
+          ...lines.slice(listStart + 1, listStart + relations.length),
+        ]).toEqual(relations);
 
         const emit = await runContractEmit(ctx, ['--json']);
         expect(emit.exitCode, `contract emit --json\n${output(emit)}`).toBe(0);

@@ -15,17 +15,16 @@ import {
   requiredCapabilities,
 } from './support';
 
-const actionsList =
-  'User.manager (onDelete: Restrict, onUpdate: Restrict), ' +
-  'Post.author (onDelete: Cascade, onUpdate: Cascade), ' +
-  'Comment.author (onDelete: SetNull, onUpdate: Cascade), ' +
-  'Comment.post (onDelete: Restrict, onUpdate: Cascade), ' +
-  'Profile.user (onDelete: Cascade, onUpdate: Restrict), ' +
-  'Draft.author (onDelete: Cascade, onUpdate: Cascade), ' +
-  'Audit.user (onDelete: Cascade, onUpdate: Cascade)';
+const fixtureRelations = `
+  onDelete: Cascade: Post.author, Profile.user, Draft.author, Audit.user
+  onDelete: Restrict: User.manager
+  onUpdate: Restrict: User.manager, Profile.user
+  onDelete: SetNull (the Prisma 7 default): Comment.author
+  onDelete: Restrict (the Prisma 7 default): Comment.post
+  onUpdate: Cascade (the Prisma 7 default): Post.author, Comment.author, Comment.post, Draft.author, Audit.user`;
 
 function warningMessage(property: string, relations: string): string {
-  return `${property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. Check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time; only a foreign key prevents it. Relations: ${relations}.`;
+  return `${property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. include then gives null for that row, even for a required relation. Before you delete a row or change its key through Prisma 8, check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time, which a foreign key would refuse. Relations:${relations}`;
 }
 
 async function loadWithWarnings(schemaPath: string): Promise<{
@@ -91,7 +90,7 @@ describe('relationMode = "prisma"', () => {
         {
           code: 'PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED',
           severity: 'warning',
-          message: warningMessage(property, actionsList),
+          message: warningMessage(property, fixtureRelations),
           sourceId: join(fixturesDir, caseName, 'schema.prisma'),
           span: {
             start: expect.objectContaining({ line: 3, column: 3 }),
@@ -152,7 +151,10 @@ model Post {
         severity: 'warning',
         message: warningMessage(
           'relationMode',
-          'Comment.post (onDelete: Cascade, onUpdate: Cascade), Post.author (onDelete: SetNull, onUpdate: Cascade)',
+          `
+  onDelete: Cascade: Comment.post
+  onDelete: SetNull (the Prisma 7 default): Post.author
+  onUpdate: Cascade (the Prisma 7 default): Comment.post, Post.author`,
         ),
         sourceId: join(schemaPath, 'datasource.prisma'),
         span: {
@@ -196,7 +198,9 @@ model Note {
     ).toEqual([
       warningMessage(
         'relationMode',
-        'Visit.place (onDelete: Restrict, onUpdate: Cascade), Note.place (onDelete: Restrict, onUpdate: Cascade)',
+        `
+  onDelete: Restrict (the Prisma 7 default): Visit.place, Note.place
+  onUpdate: Cascade (the Prisma 7 default): Visit.place, Note.place`,
       ),
     ]);
   });
@@ -208,7 +212,12 @@ model Note {
     );
     expect(interpretSchemaTextResult(text).ok).toBe(true);
     expect(warningsFor(text).map(({ message }) => message)).toEqual([
-      warningMessage('relationMode', 'Post.author (onDelete: SetNull, onUpdate: Cascade)'),
+      warningMessage(
+        'relationMode',
+        `
+  onDelete: SetNull: Post.author
+  onUpdate: Cascade (the Prisma 7 default): Post.author`,
+      ),
     ]);
   });
 

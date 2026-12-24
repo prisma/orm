@@ -465,6 +465,22 @@ await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => (
 
 A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. The values returned to `updateFirst` may sit beside relation callbacks, as in its object form. Inside a relation callback, the nested `updateFirst` and `updateAll` take the callback too, with the related model's fields; `upsert` takes the object form only. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of the nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too; `upsert` takes plain values only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is a value for a Boolean field. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
 
+### Deletes and key changes without foreign keys
+
+This applies when `contract` in `prisma.config.ts` is `prisma7Schema(...)` and that schema's `datasource` has `relationMode = "prisma"` (or `referentialIntegrity = "prisma"`). The database has no foreign keys, and Prisma 8 does not carry out `onDelete` or `onUpdate` as the Prisma 7 client does: a delete succeeds and leaves the related rows. Carry the actions out yourself, in the same `db.transaction(...)`.
+
+1. In the Prisma 7 schema, find every relation field with `fields:` whose type is the model you change, `@ignore` ones and those of `@@ignore` models included. The warning of `contract emit` names these fields and their actions, but not the model they point at.
+2. Take the action the field writes, or the default: `onDelete` is `Restrict` when any field in `fields:` is required and `SetNull` when all are optional; `onUpdate` is `Cascade`.
+3. Do it before you change the row:
+
+| Action | Before a delete (`onDelete`) | Before a key change (`onUpdate`) |
+|---|---|---|
+| `Cascade` | Delete the related rows, after carrying out the `onDelete` of every relation that points at those rows. | Write the new key into their foreign key fields. |
+| `SetNull` | Set their foreign key fields to null. | Set their foreign key fields to null. |
+| `Restrict` | If there are any, don't delete. | If there are any, don't change the key. |
+
+That still misses a row another transaction adds at the same time, which a foreign key would refuse. A row whose parent is gone gives `null` from `include`, even where the type has no `null`.
+
 ## Workflow — Polymorphic models
 
 A base model with `@@discriminator` has variants, models with `@@base`. `references/contract.md` shows how to declare them. Here `Bug` is stored in `Task`'s table, and `Feature` has a table of its own.
