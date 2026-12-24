@@ -111,6 +111,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31620 a read fails when a value doesn't fit | Send, after corrections of text. The strongest argument against: one old document can stop a page that works today, and the only warning is a script | |
 | prisma/orm#31633 names on the client | Send, after two corrections of text. The strongest argument against: an update used as a claim lets every caller through, with no compile error | |
 | prisma/orm#31652 two validators are compared by the fields they hold | Send, after small corrections, one of them an error that could make an agent delete documents too soon | |
+| prisma/orm#31647 the contract format | Send, after corrections of text. It departed from the rule on format versions without saying so | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
