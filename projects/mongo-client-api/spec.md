@@ -128,15 +128,21 @@ await db.query(plan);                                    // runs a plan
 
 We looked for a reason in how MongoDB works to differ, and found none. Mongoose also queries through the model and derives the collection's name from it. Collection names belong to the driver, and the builder keeps them.
 
-- **`db.orm` holds one entry per root model, under the model's name.** A contract that names no `roots` gets them from its models, where it used to get them from its collections. Changing `@@map` no longer changes application code, and two models in one collection are both reachable (TML-4377). A contract that names its `roots` keeps those names in `db.orm`. ADR 174 and ADR 238 disagree today, and are amended to say this.
+- **`db.orm` holds one entry per root model, under the model's name.** A contract that names no `roots` gets them from its models, where it used to get them from its collections. Changing `@@map` no longer changes application code, and two models in one collection are both reachable (TML-4377). A contract that names its `roots`, which only TypeScript can, keeps those names in `db.orm`. ADR 174 is amended to say this, and ADR 238 to mention the author's names. Both families write `roots`, but SQL keys it by table name and no SQL client reads it; ADR 174, the glossary and the Data Contract document say so too.
 - **`db.mql` builds a plan,** also on `mongoStatic(...)`, and takes the place of `db.query` there. It stands beside `db.sql`: both name the database's language. The function `mongoQuery` keeps its name, because migration files, which nobody rewrites, call it.
-- **`from()` takes a collection name,** in `db.mql.from(...)` and inside `lookup(...)`, where it is what `$lookup` itself takes. `db.raw.collection(...)` does too, and accepts every collection of the contract. None of them reads `roots` any more. For a contract without its own `roots`, no such call changes. It also fits TML-2961, which wants the builder to read a collection's fields from storage.
-- **`from()` on a collection that stores several root models is refused,** by the compiler and when it runs. Today it silently takes the last model's fields. The message names the models, and points to the ORM and `db.raw`. Once the builder reads storage, it can accept the collection and offer every shape in it, which breaks nobody. A variant is not a root model, so a polymorphic collection works as before.
-- **`db.query(plan)` and `db.execute(plan)` run a plan,** with the types and results of the runtime's methods, and connect as section 2 says. A prepared handle therefore takes `db` as its target, as on PostgreSQL.
+- **`from()` takes a collection name,** in `db.mql.from(...)` and inside `lookup(...)`, where it is what `$lookup` itself takes. `db.raw.collection(...)` does too, and accepts every collection of the contract. None of them reads `roots` any more. For a contract without its own `roots`, no such call changes, except on a collection that stores several root models. It also fits TML-2961, which wants the builder to read a collection's fields from storage.
+- **`from()` on a collection that stores several root models is refused,** by the compiler and when it runs. Today it silently takes the last model's fields. Nothing in the documents tells the models apart, so an argument that names one would give the others' documents the wrong type. The type error carries the models' names, and the run-time error is `ORM.OPERATION_UNSUPPORTED` with the names in its message. It points to the ORM and `db.raw`, to `rawCommand` where only `mongoQuery` is at hand, and to `.pipe(stage)` for a `lookup`. Accepting such a collection later breaks nobody. A variant is not a root model, so `from()` on a polymorphic collection gives the base model's fields, as today; if TML-2961 wants more there, it has to change it before GA. For a contract typed as plain `MongoContract`, `from()` takes any string, as today, and checks it when it runs.
+- **`db.query(plan)` and `db.execute(plan)` run a plan,** with the types and results of the runtime's methods, and connect as section 2 says. A prepared handle still runs on `db.runtime()`, as on PostgreSQL: ADR 318 keeps the client from being a target in every family. Its stated reason, that the client has no `query(plan)`, goes; the other one stands. Passing `db` now compiles, as it does on PostgreSQL, and the error when it runs says to pass `db.runtime()`.
 
-`roots` is in no hash, and a file with the old names still loads. An application notices the change when it emits its contract again: `db.orm.users` then stops compiling. The exception is a contract where a model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`: there `db.orm.users` compiles and means the other model. The upgrade instructions name that case first.
+`roots` is in no hash, and a file with the old names still loads. An application that emits its contract meets the new names in `db.orm` when it next emits; one that passes a contract written in TypeScript to `mongo()` meets them when it upgrades the package. Usually `db.orm.users` then stops compiling. The upgrade instructions put first the cases that still compile and mean something else:
 
-Rejected: collection names in the ORM with a separate fix for TML-4377, because application code would still depend on `@@map`; and keeping `db.query` as the builder, because one name would then mean "build" on one database and "run" on the others.
+- A model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`. `db.orm.users` is then the other model.
+- A contract names its own `roots`, and one of those names is another model's collection. `db.raw.collection(...)`, `mongoQuery(...).from(...)` and `from(...)` inside `lookup` then use that collection, also to update and delete.
+- Code reads the keys of `contract.roots` as collection names.
+
+They also say that running an old `migration.ts` again throws where it uses an author's root name or a collection with several root models, and that `from()` no longer reaches a variant through a root. Applying a migration uses its recorded operations, which do not change.
+
+Rejected: collection names in the ORM with a separate fix for TML-4377, because application code would still depend on `@@map`; `db.orm` built from the models with `roots` left as it is, because an old file does not show whether the author named its `roots`, so those names could not be kept; and keeping `db.query` as the builder, because one name would then mean "build" on one database and "run" on the others.
 
 ## Non-goals
 
@@ -162,14 +168,14 @@ Rejected: collection names in the ORM with a separate fix for TML-4377, because 
 8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server the value given to `create` finds the document it stored.
 9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection. They say how to find the calls, and that documents stored earlier are not corrected.
 10. Every break has an upgrade instruction and an API record. Middleware authors are told that most upserts are now a pipeline. The skill, the user promise, the package README and the examples use the new forms.
-11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, and throws with both names. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`.
-12. `db.query(plan)` returns rows and `db.execute(plan)` statistics, as the first statement of a client that has not connected. A prepared handle runs on `db`.
-13. A project emitted by 8.0.1-ea.0 loads and runs unchanged on its old `contract.json`. After it emits again, its storage hash is the same, `migration plan` finds nothing to do and `db verify` passes. Its old migrations still run.
+11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, and throws with both names in the message. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`.
+12. `db.query(plan)` returns rows and `db.execute(plan)` statistics, as the first statement of a client that has not connected. A prepared handle given `db` fails with an error that names `db.runtime()`.
+13. A `contract.json` with the old root names loads, and `db.orm` serves those names. The same contract built with old and with new root names has the same storage, profile and execution hashes. A migration emitted earlier applies unchanged.
 
 ## Constraints
 
 - No change in `packages/1-framework`.
-- Each slice updates the documents it makes out of date: the MongoDB Family document, the Runtime & Middleware Framework document, the glossary, and ADRs 174, 175, 219, 238, 265 and 318.
+- Each slice updates the documents it makes out of date: the MongoDB Family document, the Runtime & Middleware Framework document, the glossary, and ADRs 174, 175, 201, 219, 238, 265, 318, 330 and 351.
 
 ## Assumptions
 

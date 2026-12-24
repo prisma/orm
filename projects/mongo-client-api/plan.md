@@ -7,7 +7,7 @@ Merge policy: the MongoDB GA coordinator judges each pull request and takes it t
 | Order | Slice | Outcome | Spec | Documents it updates | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Upsert | `upsert` inserts what `create` says | 1 | MongoDB Family, skill, upgrade instructions | In progress |
-| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; TML-4377 | 8 | ADR 174, ADR 238, Data Contract, MongoDB Family, glossary, error reference, user promise, skill, README, every example | Next |
+| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; TML-4377 | 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Next |
 | 3 | Type trial | We know what the class types of ADR 265 cost on MongoDB. Thrown away | 5 | This plan | Not started |
 | 4 | Client | `runtime()` is direct and cannot be closed by its caller; one URL option; the client type's new name | 2, 3, 4 | MongoDB Family, Runtime & Middleware Framework, ADR 219, ADR 318, user promise, README | Not started |
 | 5 | Collection type | The class, its type state and row, writes that need a filter, and `/orm` becomes `/orm-client` | 5 | ADR 175, ADR 265, MongoDB Family, glossary | Not started |
