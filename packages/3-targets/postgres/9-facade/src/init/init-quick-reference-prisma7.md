@@ -2,7 +2,7 @@
 
 Prisma ORM lets you query your database in simple, easy-to-read TypeScript. This project moves from Prisma 7 to Prisma 8 step by step: Prisma 8 reads the Prisma 7 schema as its contract source, so both can run side by side while you move your code over.
 
-**Coding agents:** check who owns the migrations before you change the database. While `migrations/app/` holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations: follow [The transition loop](#the-transition-loop), with Prisma 7's commands and not `db init`, `db update` or `db migrate`. Once it holds one, Prisma 8 owns them: change the database as the `prisma-8` skill says. For Prisma 8 queries, use that skill in both cases; its check for Prisma 7 projects is about projects without Prisma 8. Look for the skill in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it.
+**Coding agents:** check who owns the migrations before you change the database. While `app/` in the migrations folder holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations: follow [The transition loop](#the-transition-loop), with Prisma 7's commands and not `db init`, `db update` or `db migrate`. Once it holds one, Prisma 8 owns them: change the database as the `prisma-8` skill says. The folder is `migrations/`, unless `migrations.dir` in `prisma.config.ts` names another. For Prisma 8 queries, use that skill in both cases; its check for Prisma 7 projects is about projects without Prisma 8. Look for the skill in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it, unless `prisma.config.ts` turns skills off.
 
 {{requirements}}
 
@@ -43,7 +43,7 @@ Until the handover, Prisma 7 changes the database:
 2. Move your routes to the Prisma 8 client in [`{{outputDir}}/db.ts`]({{outputDir}}/db.ts) one at a time.
 3. After each `{{prisma7Run}} migrate dev`, run `{{pkgRun}} contract emit` and then `{{pkgRun}} db sign`. `migrate dev` can ask to reset the database, so for one you deploy to, such as production, run `{{prisma7Run}} migrate deploy` and then `{{pkgRun}} db sign --db <url>`.
 
-To hand the migrations over to Prisma 8, follow [the upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql-incremental#4-transfer-migration-ownership). Don't run `{{pkgRun}} migration plan` before that: it writes the first migration to `migrations/app/`.
+To hand the migrations over to Prisma 8, follow [the upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql-incremental#4-transfer-migration-ownership). Don't run `{{pkgRun}} migration plan` before that: it writes the first Prisma 8 migration.
 
 ## Quick reference
 

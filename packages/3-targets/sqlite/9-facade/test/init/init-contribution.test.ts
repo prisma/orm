@@ -174,7 +174,9 @@ describe('the SQLite init contribution', () => {
           '**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill',
         );
         expect(start).toContain('here or at the workspace root');
-        expect(start).toContain('`pnpm prisma skills sync` installs it');
+        expect(start).toContain(
+          '`pnpm prisma skills sync` installs it, unless `prisma.config.ts` turns skills off',
+        );
       });
     },
   );

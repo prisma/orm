@@ -290,7 +290,9 @@ describe('templates', () => {
           '**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill',
         );
         expect(start).toContain('here or at the workspace root');
-        expect(start).toContain('`pnpm prisma skills sync` installs it');
+        expect(start).toContain(
+          '`pnpm prisma skills sync` installs it, unless `prisma.config.ts` turns skills off',
+        );
       });
     },
   );
@@ -337,9 +339,16 @@ describe('templates', () => {
 
     it('tells coding agents that Prisma 7 owns the migrations while Prisma 8 has written none', () => {
       expect(agentLine(reference)).toContain(
-        "While `migrations/app/` holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations",
+        "While `app/` in the migrations folder holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations",
       );
       expect(agentLine(reference)).toContain('not `db init`, `db update` or `db migrate`');
+    });
+
+    it('names the migrations folder by the config, which can move it', () => {
+      expect(agentLine(reference)).toContain(
+        'The folder is `migrations/`, unless `migrations.dir` in `prisma.config.ts` names another',
+      );
+      expect(reference).not.toContain('migrations/app');
     });
 
     it('tells coding agents that Prisma 8 owns the migrations once it has written one', () => {
@@ -351,7 +360,9 @@ describe('templates', () => {
     it('sends coding agents to the skill for queries, past its check for Prisma 7 projects', () => {
       expect(agentLine(reference)).toContain('For Prisma 8 queries, use that skill in both cases');
       expect(agentLine(reference)).toContain('is about projects without Prisma 8');
-      expect(agentLine(reference)).toContain('`pnpm prisma skills sync` installs it');
+      expect(agentLine(reference)).toContain(
+        '`pnpm prisma skills sync` installs it, unless `prisma.config.ts` turns skills off',
+      );
     });
 
     it('ends the transition loop at the handover, and links to the guide for it', () => {

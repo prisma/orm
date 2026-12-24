@@ -4,7 +4,7 @@ Prisma ORM lets you query your database in simple, easy-to-read TypeScript. Defi
 
 This project is set up for SQLite. Prisma ORM also supports other databases.
 
-**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill, which leads to the page for each task. Look for it in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it.
+**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill, which leads to the page for each task. Look for it in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it, unless `prisma.config.ts` turns skills off.
 
 {{requirements}}
 
