@@ -1,4 +1,4 @@
-import { OBJECT_ID_CODEC_ID } from '@internal/mongo-contract';
+import { MONGO_OBJECTID_CODEC_ID } from '@internal/mongo-contract';
 import type { MongoAggExpr } from '@internal/mongo-query-ast/execution';
 import {
   MongoAggCond,
@@ -118,7 +118,7 @@ const BOOLEAN: BooleanField = { codecId: 'mongo/bool@1', nullable: false } as Bo
 const DATE: DateField = { codecId: 'mongo/date@1', nullable: false } as DateField;
 const ARRAY: ArrayField = { codecId: 'mongo/array@1', nullable: false } as ArrayField;
 const DOC: DocField = { codecId: 'mongo/document@1', nullable: false };
-const OBJECT_ID = { codecId: OBJECT_ID_CODEC_ID, nullable: false } as const;
+const OBJECT_ID = { codecId: MONGO_OBJECTID_CODEC_ID, nullable: false } as const;
 
 function literal(value: string): TypedAggExpr<StringField>;
 function literal(value: number): TypedAggExpr<NumericField>;

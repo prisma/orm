@@ -72,6 +72,21 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
     ]);
   });
 
+  it('refuse a document id generated on update', () => {
+    expect(
+      diagnostics(`model Reading {
+  id    DateTime @id @map("_id") @onCreate(now()) @onUpdate(now())
+  value String
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_MONGO_ID_INVALID',
+        message:
+          'Field "Reading.id" is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove @onUpdate(now()).',
+      },
+    ]);
+  });
+
   it('build an optional field', () => {
     const result = interpret(`model Post {
   id     ObjectId  @id @map("_id")

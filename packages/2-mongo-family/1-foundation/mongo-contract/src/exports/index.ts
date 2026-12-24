@@ -63,8 +63,8 @@ export { deriveCollectionValidators } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export {
   documentIdRefusalReason,
+  MONGO_OBJECTID_CODEC_ID,
   mongoFillsDocumentId,
-  OBJECT_ID_CODEC_ID,
 } from '../document-id-refusal';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
