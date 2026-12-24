@@ -197,10 +197,12 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command:
 
-- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`; `create` wins where both give a field. After a `.where(...)` on a dot path such as `address.city`, give the whole `address` in `create`, or the new document gets an address with only a city.
+- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out: with another value, the stored document is one the filter does not find, so the next call inserts again. For `id`, MongoDB refuses it. After a `.where(...)` on a dot path such as `address.city`, give the whole `address` in `create`, or the new document gets an address with only a city.
 - **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. Where the stored value is `null`, `updateFirst` fails on `inc`, `mul`, `push`, `addToSet`, `pull` and `pop`; an upsert starts the first four from 0 or an empty list, and leaves the field `null` for `pull` and `pop`.
 
 Filter on `id` or on fields with a unique index. Without one, two simultaneous upserts can both insert. With one, the upsert that loses the race is sent once more and updates the document, so do not add your own retry; a duplicate-key error (code 11000) that reaches you usually comes from another unique field.
+
+**One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Combine them into one.
 
 **Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
 

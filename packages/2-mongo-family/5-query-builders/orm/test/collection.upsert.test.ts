@@ -1,4 +1,5 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { recordDriverError } from '@internal/mongo-query-ast/driver-errors';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
@@ -16,14 +17,18 @@ const create = {
   homeAddress: { city: 'Paris', country: 'FR' },
 };
 
-/** An executor whose queries fail with each of `errors` in turn, then return one document. */
+/** An executor whose driver refuses the command with each of `errors` in turn, then returns one document. */
 function failingExecutor(...errors: unknown[]) {
   const plans: MongoQueryPlan[] = [];
   const executor: MongoQueryExecutor = {
     query<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
       plans.push(plan as MongoQueryPlan);
       async function* rows(): AsyncGenerator<Row> {
-        if (errors.length > 0) throw errors.shift();
+        if (errors.length > 0) {
+          const error = errors.shift();
+          recordDriverError(error, plan);
+          throw error;
+        }
         yield { _id: 'id-1', name: 'Alice' } as Row;
       }
       return new AsyncIterableResult(rows());
@@ -86,6 +91,37 @@ describe('a second attempt of an upsert', () => {
   });
 });
 
+describe('a duplicate key that is not a refusal of the command', () => {
+  it.each<[string, unknown[], (error: Error) => void]>([
+    ['thrown before the row arrives', [], () => {}],
+    ['thrown after the row arrived', [{ _id: 'id-1' }], () => {}],
+    [
+      'raised by the driver for another command',
+      [],
+      (error) => recordDriverError(error, { collection: 'audit' } as MongoQueryPlan),
+    ],
+  ])('reaches the caller after one attempt, %s', async (_, arrived, record) => {
+    const error = duplicateKey('audit');
+    record(error);
+    let attempts = 0;
+    const executor: MongoQueryExecutor = {
+      query<Row>(): AsyncIterableResult<Row> {
+        attempts++;
+        async function* rows(): AsyncGenerator<Row> {
+          yield* arrived as Row[];
+          throw error;
+        }
+        return new AsyncIterableResult(rows());
+      },
+      execute: () => expect.unreachable(),
+    };
+    await expect(usersOver(executor).upsert({ create, update: { name: 'Bob' } })).rejects.toBe(
+      error,
+    );
+    expect(attempts).toBe(1);
+  });
+});
+
 describe('the command of an upsert', () => {
   async function commandOf(users: ReturnType<typeof usersOver>, plans: MongoQueryPlan[]) {
     await users.upsert({ create, update: { name: 'Bob' } });
@@ -117,10 +153,6 @@ describe('an operation an upsert refuses', () => {
   type Update = Parameters<ReturnType<typeof usersOver>['upsert']>[0]['update'];
 
   it.each<[string, Update]>([
-    [
-      'cannot apply two operations to "loginCount"',
-      (u) => [u.loginCount.inc(1), u.loginCount.mul(2)],
-    ],
     ['cannot apply push to "tags"', (u) => [u.tags.push({ $each: ['a'] } as never)]],
     ['cannot apply addToSet to "tags"', (u) => [u.tags.addToSet({ $each: ['a'] } as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull({ $in: ['a'] } as never)]],
@@ -132,6 +164,25 @@ describe('an operation an upsert refuses', () => {
       code: 'ORM.OPERATION_UNSUPPORTED',
       message: expect.stringContaining(message),
       meta: { method: 'upsert' },
+    });
+    expect(plans).toEqual([]);
+  });
+
+  it.each<[string, readonly string[], Update]>([
+    ['loginCount', ['$inc', '$mul'], (u) => [u.loginCount.inc(1), u.loginCount.mul(2)]],
+    ['loginCount', ['$inc', '$inc'], (u) => [u.loginCount.inc(1), u.loginCount.inc(2)]],
+    ['tags', ['$push', '$push'], (u) => [u.tags.push('a'), u.tags.push('b')]],
+  ])('two operations on %s, %s', async (field, operators, update) => {
+    const { executor, plans } = failingExecutor();
+    await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
+      code: 'ORM.ARGUMENT_INVALID',
+      meta: {
+        problem: 'repeated-field-operation',
+        model: 'User',
+        method: 'upsert',
+        field,
+        operators,
+      },
     });
     expect(plans).toEqual([]);
   });

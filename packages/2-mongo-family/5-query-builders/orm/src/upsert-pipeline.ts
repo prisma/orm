@@ -259,13 +259,6 @@ function updatedValues(
   const values = new Map<string, MongoAggExpr>();
   for (const [operator, group] of Object.entries(update)) {
     for (const [field, value] of Object.entries(group)) {
-      if (values.has(field)) {
-        throw ormError(
-          'ORM.OPERATION_UNSUPPORTED',
-          `upsert() cannot apply two operations to "${field}" in one update.`,
-          { meta: { method: 'upsert', field } },
-        );
-      }
       values.set(field, updatedValue(operator, field, value));
     }
   }

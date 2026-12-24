@@ -11,10 +11,15 @@ export const UPSERT_INSERTING_FIELD = '_prisma_upsert_inserting';
 
 type StoredNamesModel = Pick<ContractModel<MongoModelStorage>, 'fields' | 'storage'>;
 
+/** Whether JavaScript cannot hold `name` as an ordinary key of an object. */
+export function isUnusableAsKey(name: string): boolean {
+  return name === '__proto__';
+}
+
 /** Why a field or embed relation cannot be stored as `storedName`, if it cannot; the subject is the field or relation. */
 export function unsupportedStoredNameReason(storedName: string): string | undefined {
-  if (storedName === '__proto__') {
-    return 'is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key';
+  if (isUnusableAsKey(storedName)) {
+    return `is stored as "${storedName}", which JavaScript reads as the prototype of an object rather than as a key`;
   }
   return storedName === UPSERT_INSERTING_FIELD
     ? `is stored as "${UPSERT_INSERTING_FIELD}", a name Prisma reserves: upsert uses it to tell an insert from an update`

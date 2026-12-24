@@ -329,6 +329,11 @@ describe('buildMongoContractFromDefinition refusals', () => {
       [{ kind: 'storedNameUnsupported', key: modelField('User', 'a') }],
     ],
     [
+      'a field called by the name upsert reserves',
+      { models: [user([scalar('_prisma_upsert_inserting')])] },
+      [{ kind: 'storedNameUnsupported', key: modelField('User', '_prisma_upsert_inserting') }],
+    ],
+    [
       'two fields stored under one name',
       { models: [user([scalar('a'), scalar('b', { storedName: 'a' })])] },
       [{ kind: 'storedNameDuplicate', key: modelField('User', 'b') }],

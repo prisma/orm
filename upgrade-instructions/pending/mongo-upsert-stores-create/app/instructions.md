@@ -25,6 +25,12 @@ await db.orm.counters.where({ key: 'visits' }).upsert({
 
 When a document matches, the result is the same as before, apart from stored `null` values (see below).
 
+### Check fields with `@onUpdate` and no `@onCreate`
+
+Such a field is filled without appearing in the call, so comparing `create` with `update` does not show it. Before, `upsert` gave it a value in a new document too. Now it does so only when a document matches, and a new document has no such field unless `create` gives it.
+
+Search the contract for `@onUpdate(` in PSL and `.onUpdate(` in TypeScript, and look for fields without `@onCreate` or `.onCreate`. `temporal.UpdatedAt` has both, so it is not affected. For each field you find, check every `upsert` of its model whose `create` leaves it out. To keep the old result, give the field in `create`. Adding `@onCreate(now())` to the field works too, but then every other create fills it as well.
+
 ### Check every call
 
 Search for `.upsert(`, also where the arguments come from a variable or a helper. For each call, compare `create` with `update`, field by field:
@@ -42,5 +48,7 @@ Update tests that check a document right after the first `upsert`.
 
 - Where the stored value is `null`, `inc`, `mul`, `push` and `addToSet` in an `upsert` start from 0 or an empty list, and `pull` and `pop` leave it `null`. Before, the call failed. `updateFirst` still fails.
 - When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed.
-- These now fail with `ORM.OPERATION_UNSUPPORTED`: two operations on one field; a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
+- Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, only the last of two equal operations was applied, with no error. Combine them into one.
+- These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
+- A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. Use `updateFirst`, and `create` when it returns `null`.
 - A field can no longer be stored under the name `_prisma_upsert_inserting`.

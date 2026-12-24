@@ -27,14 +27,16 @@ For everything this project covers, what a developer learned about the client on
 
 ## Design
 
-PostgreSQL's client is the reference. Where MongoDB differs, the reason comes from how MongoDB works, and is given here. Sections 1, 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
+PostgreSQL's client is the reference. Where MongoDB differs, the reason comes from how MongoDB works, and is given here. Section 1 is recorded in ADR 359. Sections 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
 
 ### 1. `upsert` inserts what `create` says
 
 | | Stored |
 | --- | --- |
-| No document matches | the `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Where both give a field, `create` wins. Nothing from `update` |
+| No document matches | the `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
 | A document matches | the document with `update` and the generated update values applied. Nothing from `create` |
+
+Give a field that the `where` names the same value in `create`, or leave it out: with another value the stored document is one the filter does not find, and for `_id` MongoDB refuses it. Refusing such a `create` is a slice of its own, for all four methods that can contradict a filter.
 
 Prisma 6 and our SQL client also store `create` and not `update`, and the parameter is called `create`. Storing the values of the `where` is MongoDB's own addition, and stays. A `where` on a dot path, such as `address.city`, therefore starts an embedded document with one member if `create` leaves that field out; the documentation says to give the field in `create`. `upsert` finds its document by `where` and not by a unique key, because a MongoDB filter can both find the document and supply its values, and a collection need not have a unique index.
 
@@ -47,7 +49,7 @@ Prisma 6 and our SQL client also store `create` and not `update`, and the parame
 
 The reserved field has a name under our own prefix that explains itself in a log. A contract that stores a field under it is refused.
 
-**A second attempt.** When two upserts insert the same key at once, one gets a duplicate-key error (11000). MongoDB retries that itself only if the filter is nothing but equality on the unique key. The reserved field, `variant(...)` and any further condition all switch that off. So `upsert` sends its command once more after 11000, whatever the filter: the same command, with the same generated values. The first attempt stored nothing. A second 11000, and any other error, reaches the caller. Middleware sees two statements.
+**A second attempt.** When two upserts insert the same key at once, one gets a duplicate-key error (11000). MongoDB retries that itself only if the filter is nothing but equality on the unique key. The reserved field, `variant(...)` and any further condition all switch that off. So `upsert` sends its command once more when the server refuses it with 11000, whatever the filter: the same command, with the same generated values. A refused command stored nothing. An 11000 that middleware throws is not such a refusal: the document may be stored by then, so that error reaches the caller. A second 11000, and any other error, reaches the caller. Middleware sees two statements.
 
 This fixes [#30516](https://github.com/prisma/orm/issues/30516). Measured on MongoDB 8.2.6, four upserts at a time on 200 new keys:
 
