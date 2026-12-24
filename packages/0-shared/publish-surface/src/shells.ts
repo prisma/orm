@@ -756,6 +756,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/1-foundation/mongo-contract',
           name: '@internal/mongo-contract',
           entry: 'contract',
+          subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
+          unpublished: {
+            'document-shape-walk': 'only packages bundled into the same shell import it',
+          },
         },
         {
           dir: 'packages/2-mongo-family/1-foundation/mongo-value',

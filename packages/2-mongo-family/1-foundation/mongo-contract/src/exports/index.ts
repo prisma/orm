@@ -73,8 +73,6 @@ export {
 } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export { documentIdRefusalReason } from '../document-id-refusal';
-export type { PlacedDocumentFields, PlacedDocumentShape } from '../document-shape-walk';
-export { documentFieldSetsOf, documentShapesWithin } from '../document-shape-walk';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
 export type { MongoIndexLookupInput, MongoIndexOptionKey } from '../index-lookup-key';

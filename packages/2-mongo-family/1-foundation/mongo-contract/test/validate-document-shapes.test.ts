@@ -384,6 +384,14 @@ describe('validateMongoStorage() on documentShapes', () => {
         'Relation "Leaf.part" embeds model "Part", but "Leaf" is a variant, which cannot embed a model',
       ],
       [
+        'a variant with an owner',
+        {
+          Node: node({}, { discriminator: { field: '_id' }, variants: { leaf: crossRef('Leaf') } }),
+          Leaf: part({ base: crossRef('Node'), owner: 'Node', storage: { collection: 'nodes' } }),
+        },
+        'Model "Leaf" has owner "Node", but it is a variant of "Node" and is stored with it',
+      ],
+      [
         'a model with an owner and a collection',
         { Node: node({}), Part: part({ owner: 'Node', storage: { collection: 'nodes' } }) },
         'Model "Part" has owner "Node" and collection "nodes", but a model is stored in one place only',

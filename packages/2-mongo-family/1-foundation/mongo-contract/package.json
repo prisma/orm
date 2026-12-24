@@ -47,6 +47,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./data-type": "./dist/data-type.mjs",
+    "./document-shape-walk": "./dist/document-shape-walk.mjs",
     "./entity-kinds": "./dist/entity-kinds.mjs",
     "./normal-form": "./dist/normal-form.mjs",
     "./test": "./dist/test.mjs",

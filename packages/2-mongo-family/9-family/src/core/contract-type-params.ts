@@ -7,14 +7,13 @@ import {
 } from '@internal/contract/types';
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import { type TypeLookups, validateCodecTypeParams } from '@internal/framework-components/codec';
+import type { MongoContract, MongoDocumentFields } from '@internal/mongo-contract';
+import { codecTypeParamsProblem } from '@internal/mongo-contract/data-type';
 import {
   documentFieldSetsOf,
   documentShapesWithin,
-  type MongoContract,
-  type MongoDocumentFields,
   type PlacedDocumentShape,
-} from '@internal/mongo-contract';
-import { codecTypeParamsProblem } from '@internal/mongo-contract/data-type';
+} from '@internal/mongo-contract/document-shape-walk';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 
