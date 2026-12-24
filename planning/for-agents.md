@@ -33,7 +33,7 @@ Nothing in the plan needs them; they only save steps.
 
 - Push to `planning/mongodb-ga` straight from a commit: `git push origin HEAD:planning/mongodb-ga`. Fetch and merge first, never rebase; others may push too. Never open a pull request from it. The repository is public, so leave out private details and internal conversations.
 - When a decision is made, write it into [decisions.md](decisions.md) with its reason, change [plan.md](plan.md) if the scope or order changes, and push in the same turn. The branch is only useful if it is true when somebody picks it up.
-- Project state and tickets live in Linear. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
+- Project state and tickets live in Linear. Will reads the progress there, on the initiative page, not here (2026-12-24). It is only right if every slice has a ticket in the right state, so check that when you go through the release checklist. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
 - Project numbers such as 1.5 are this plan's. The inventory files number their own sections, so name the file when you mean one of those.
 - [rollout.md](rollout.md) is the release checklist. Update it when an item's pull request merges, and go through all of it at least once a week. Whatever a session reports that must happen at the release goes in at once.
 - A pull request may not make a known defect worse and leave the fix to the checklist. The checklist covers the GA release, and an ordinary release can come first.

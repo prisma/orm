@@ -58,7 +58,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 43 | Running `db migrate` again never signs a database whose index is still being built. If a unique build then fails, the database stays signed for an index it doesn't have | 1.11 (TML-4483), before TML-4477 and TML-4460 | Run on 7.0, 8.x and 9.0 |
 | 44 | The upgrade guide says, among the steps before an upgrade, how to find documents that hold `null` where an `upsert` would increment or push | 1.4, in the upgrade instructions of prisma/orm#31621 | The published text |
 | 45 | `db update` never offers to drop a collection that an extension's contract declares | 1.9 (TML-4511) | A test with an extension that has a collection |
-| 46 | No release has the new contract format (prisma/orm#31647) while a field marked `@ignore` in a Prisma 6 schema can be planned as a removal of its values | 1.1 (TML-4393), by merge order or a refusal | Merged together, or the refusal is in prisma/orm#31647 |
+| 46 | The new contract format records a field marked `@ignore` in a Prisma 6 schema, so no plan removes its values | 1.1, part of prisma/orm#31647 | A test in that pull request |
 
 ## 2. The release
 
