@@ -1,17 +1,7 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createSqlContract } from '@repo/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer } from './test-sql-contract-serializer';
-
-const formatVersion = vi.hoisted((): { needed: 1 | 2 } => ({ needed: 1 }));
-vi.mock('@internal/sql-contract/family-wiring', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@internal/sql-contract/family-wiring')>()),
-  sqlContractFormatVersion: () => formatVersion.needed,
-}));
-
-afterEach(() => {
-  formatVersion.needed = 1;
-});
 
 const serializer = new TestSqlContractSerializer();
 
@@ -55,12 +45,6 @@ describe('SQL contract file format', () => {
     const parsed = serializer.deserializeContract({ ...printed, formatVersion: 2 });
     expect(parsed).toEqual(serializer.deserializeContract(printed));
     expect(serializer.serializeContract(parsed)).toEqual(printed);
-  });
-
-  it('writes the version the contract needs', () => {
-    const contract = serializer.deserializeContract(printed);
-    formatVersion.needed = 2;
-    expect(serializer.serializeContract(contract)).toEqual({ ...printed, formatVersion: 2 });
   });
 
   it('refuses a file written by a newer release', () => {

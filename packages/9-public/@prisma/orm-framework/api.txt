@@ -3761,6 +3761,8 @@
 ./contract/enum-accessor: type NamespaceEnumAccessors<TContract extends Contract, NsId extends keyof TContract['domain']['namespaces']> = EnumEntriesToAccessors<NamespaceEnumEntries<TContract['domain']['namespaces'][NsId]>>
 ./contract/enum-accessor: type NamespacedEnums<TContract extends Contract> = { readonly [Ns in keyof TContract['domain']['namespaces']]: NamespaceEnumAccessors<TContract, Ns>; }
 ./contract/format-version: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
+./contract/format-version: deprecated: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
+./contract/format-version: deprecated: type NewestContractFormatVersion = 1
 ./contract/format-version: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract/format-version: function isFormatVersionError(error: unknown): error is StructuredError
 ./contract/format-version: interface ContractFileLocation extends StoredFileLocation
@@ -3768,7 +3770,7 @@
 ./contract/format-version: interface StoredFileLocation
 ./contract/format-version: interface StoredFileLocation, readonly optional property bundledIn?: string | undefined
 ./contract/format-version: interface StoredFileLocation, readonly optional property path?: string | undefined
-./contract/format-version: type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>
+./contract/format-version: type NewestContractFormatVersion = 1
 ./contract/format-version: type StoredDocument = Readonly<Record<string, unknown>>
 ./contract/hashing-utils: function compareCodeUnits(a: string, b: string): number
 ./contract/hashing-utils: function createStorageSort(targets: readonly NamedArraySortTarget[], compare?: (a: unknown, b: unknown) => number): NormalizeStorage
@@ -4000,6 +4002,8 @@
 ./contract: const CrossReferenceSchema: ObjectType<CrossReference, {}>
 ./contract: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
 ./contract: const UNBOUND_NAMESPACE_ID: "unbound"
+./contract: deprecated: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
+./contract: deprecated: type NewestContractFormatVersion = 1
 ./contract: export type const $: unique symbol
 ./contract: function applySpecifierDefaultControlPolicy(contract: Contract, specifierDefault: ControlPolicy | undefined): Contract
 ./contract: function asNamespaceId(value: string): NamespaceId
@@ -4210,7 +4214,7 @@
 ./contract: type NamespaceEnumAccessors<TContract extends Contract, NsId extends keyof TContract['domain']['namespaces']> = EnumEntriesToAccessors<NamespaceEnumEntries<TContract['domain']['namespaces'][NsId]>>
 ./contract: type NamespaceId = string & { readonly __brand: 'NamespaceId'; }
 ./contract: type NamespacedEnums<TContract extends Contract> = { readonly [Ns in keyof TContract['domain']['namespaces']]: NamespaceEnumAccessors<TContract, Ns>; }
-./contract: type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>
+./contract: type NewestContractFormatVersion = 1
 ./contract: type NormalizeStorage = (storage: unknown) => unknown
 ./contract: type ParameterizedOutputType<TypeFunctions extends ParameterizedOutputTypesFunction, CodecId, TypeParams extends Record<string, unknown>, Plain> = [RefinedOutputType<TypeFunctions, CodecId, TypeParams>] extends [never] ? Plain : RefinedOutputType<TypeFunctions, CodecId, TypeParams>
 ./contract: type ProfileHashBase<THash extends string> = THash & Brand<'ProfileHash'>

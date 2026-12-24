@@ -206,12 +206,15 @@ export const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
   conversions: { 2: (document) => document },
 };
 
-export type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>;
+/** @deprecated Always 1, for the reason {@link NEWEST_CONTRACT_FORMAT_VERSION} gives. */
+export type NewestContractFormatVersion = 1;
 
-/** The newest contract format version this release reads. A family's parser for it reads every document {@link convertContractDocument} returns. A serializer writes the oldest version that can hold the contract, which can be an earlier one. */
-export const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion = newestFormatVersion(
-  CONTRACT_FORMAT_VERSIONS_READ,
-);
+/**
+ * Always 1, although this release reads later versions too. Families built against 8.0 write this value into every contract, and a later version would make 8.0 refuse those contracts.
+ *
+ * @deprecated Write the oldest version that holds the contract, as a literal number: 1, unless the contract has content a later version added.
+ */
+export const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion = 1;
 
 /**
  * A stored contract's parsed JSON as the parser of the newest format version reads it. A document of an earlier version that the newest one only adds to is returned as it is, with the `formatVersion` it was written in. Every reader of a stored contract, Prisma's own included, reads it this way, and only then parses the document. Throws the errors {@link isFormatVersionError} tests for, before anything else in the file is read.
