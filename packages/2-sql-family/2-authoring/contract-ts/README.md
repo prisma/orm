@@ -403,9 +403,13 @@ How it loads:
 
 - On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
 - While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
+- Every load reads the contract module and the project's files it imports from disk again: TypeScript, ES modules in JavaScript, and JSON. So a process that lives long, such as a Vite dev server, sees edits to them. The files are those imported by a path or a `#` import, and the TypeScript files of workspace packages.
+- Packages are loaded once per process. So are CommonJS files, which Node caches by their path.
+- Node keeps the modules of earlier loads, because it has no way to drop an ES module. A contract of 40 models costs about 140 KB per load.
+- `import.meta.url` in these files ends in a query, which `fileURLToPath` ignores. Errors thrown while the contract loads name the real file.
 - `.cts` files and everything else load as Node decides.
 - The hook is removed when the load ends.
-- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type. Only the contract module itself is read again on every load there, not the files it imports.
 
 ## Editor JSON schema
 

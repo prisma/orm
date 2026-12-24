@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { join, resolve } from 'pathe';
@@ -27,7 +27,7 @@ process.stdout.write(JSON.stringify(result));`;
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'sql-contract-ts-import-'));
+  dir = await realpath(await mkdtemp(join(tmpdir(), 'sql-contract-ts-import-')));
 });
 
 afterEach(async () => {
@@ -45,6 +45,136 @@ async function commonjsPackage(path: string, files: Record<string, string>): Pro
 const p = (path: string) => JSON.stringify(path);
 
 describe('importTypeScriptModule', () => {
+  it('sees edits to the contract and to the TypeScript files it imports, on every load', async () => {
+    await writeFile(join(dir, 'tables.ts'), "export { users } from './users.mts';\n");
+    await writeFile(join(dir, 'users.mts'), "export const users: string = 'first';\n");
+    await writeFile(
+      join(dir, 'contract.ts'),
+      "import { users } from './tables.ts';\nexport default { name: 'first', users };\n",
+    );
+
+    expect(
+      inNode(`const { readFile, writeFile } = await import('node:fs/promises');
+const edit = async (path, from, to) => writeFile(path, (await readFile(path, 'utf-8')).replace(from, to));
+const load = async () => (await importTypeScriptModule(${p(join(dir, 'contract.ts'))})).default;
+const loaded = [await load()];
+await edit(${p(join(dir, 'contract.ts'))}, 'first', 'second');
+loaded.push(await load());
+await edit(${p(join(dir, 'users.mts'))}, 'first', 'second');
+loaded.push(await load());
+await edit(${p(join(dir, 'users.mts'))}, 'second', 'third');
+loaded.push(await load());
+return loaded;`),
+    ).toEqual([
+      { name: 'first', users: 'first' },
+      { name: 'second', users: 'first' },
+      { name: 'second', users: 'second' },
+      { name: 'second', users: 'third' },
+    ]);
+  });
+
+  it('sees edits to a JavaScript or JSON file of the project, and shares one copy of each file within a load', async () => {
+    await writeFile(join(dir, 'package.json'), '{ "type": "module" }\n');
+    await writeFile(join(dir, 'names.json'), '{ "users": "first" }\n');
+    await writeFile(join(dir, 'column.ts'), 'export const column = {};\n');
+    await writeFile(
+      join(dir, 'tables.js'),
+      "import names from './names.json' with { type: 'json' };\nimport { column } from './column.ts';\nexport const tables = { names, column };\n",
+    );
+    await writeFile(
+      join(dir, 'contract.ts'),
+      "import { column } from './column.ts';\nimport { tables } from './tables.js';\nexport default { users: tables.names.users, sameColumn: tables.column === column };\n",
+    );
+
+    expect(
+      inNode(`const { writeFile } = await import('node:fs/promises');
+const load = async () => (await importTypeScriptModule(${p(join(dir, 'contract.ts'))})).default;
+const first = await load();
+await writeFile(${p(join(dir, 'names.json'))}, '{ "users": "second" }');
+return [first, await load()];`),
+    ).toEqual([
+      { users: 'first', sameColumn: true },
+      { users: 'second', sameColumn: true },
+    ]);
+  });
+
+  it('loads packages once, installed or linked from the workspace', async () => {
+    const evaluated = (name: string) =>
+      `globalThis.evaluated = [...(globalThis.evaluated ?? []), '${name}'];\nexport class Shared {}\n`;
+    const packages = [
+      [join(dir, 'node_modules/installed'), 'installed'],
+      [join(dir, 'packages/linked/dist'), 'linked'],
+    ] as const;
+    for (const [path, name] of packages) {
+      await mkdir(path, { recursive: true });
+      await writeFile(
+        join(path, 'package.json'),
+        `{ "name": "${name}", "type": "module", "exports": "./index.mjs" }\n`,
+      );
+      await writeFile(join(path, 'index.mjs'), evaluated(name));
+    }
+    await symlink(join(dir, 'packages/linked/dist'), join(dir, 'node_modules/linked'), 'dir');
+    await writeFile(
+      join(dir, 'contract.ts'),
+      "import { Shared as Installed } from 'installed';\nimport { Shared as Linked } from 'linked';\nexport default { Installed, Linked };\n",
+    );
+
+    expect(
+      inNode(`const load = async () => (await importTypeScriptModule(${p(join(dir, 'contract.ts'))})).default;
+const [first, second] = [await load(), await load()];
+return {
+  evaluated: globalThis.evaluated,
+  reloaded: first !== second,
+  same: first.Installed === second.Installed && first.Linked === second.Linked,
+};`),
+    ).toEqual({ evaluated: ['installed', 'linked'], reloaded: true, same: true });
+  });
+
+  it('names the real file in the stack of an error a contract throws, and of its cause', async () => {
+    await writeFile(join(dir, 'package.json'), '{ "type": "module" }\n');
+    const thrower = join(dir, 'thrower.ts');
+    await writeFile(
+      thrower,
+      "const cause = new Error('cause');\nthrow new Error('broken contract', { cause });\n",
+    );
+    await writeFile(join(dir, 'contract.ts'), "import './thrower.ts';\nexport default {};\n");
+
+    expect(
+      inNode(`const load = () => importTypeScriptModule(${p(join(dir, 'contract.ts'))}).catch((error) => error);
+await load();
+const error = await load();
+return [error, error.cause].map(({ message, stack }) => ({ message, at: stack.split('\\n')[1].trim() }));`),
+    ).toEqual([
+      { message: 'broken contract', at: `at ${pathToFileURL(thrower).href}:2:7` },
+      { message: 'cause', at: `at ${pathToFileURL(thrower).href}:1:15` },
+    ]);
+  });
+
+  it('names the real file when the contract has a syntax error', async () => {
+    await writeFile(join(dir, 'package.json'), '{ "type": "module" }\n');
+    const contract = join(dir, 'contract.ts');
+    await writeFile(contract, 'export const = 1;\n');
+
+    expect(
+      inNode(
+        `return importTypeScriptModule(${p(contract)}).catch((error) => error.stack.split('\\n')[0]);`,
+      ),
+    ).toBe(`${pathToFileURL(contract).href}:1`);
+  });
+
+  it('gives the contract its own path in import.meta', async () => {
+    const contract = join(dir, 'contract.ts');
+    await writeFile(
+      contract,
+      "import { fileURLToPath } from 'node:url';\nexport default [import.meta.filename, fileURLToPath(import.meta.url)];\n",
+    );
+
+    expect(inNode(`return (await importTypeScriptModule(${p(contract)})).default;`)).toEqual([
+      contract,
+      contract,
+    ]);
+  });
+
   it('loads a module with import syntax from a package whose type is commonjs', async () => {
     await commonjsPackage(dir, {
       'storage.ts': 'export const tables: number = 1;\n',
@@ -96,6 +226,23 @@ return (await importTypeScriptModule(${p(join(dir, 'contract-b.ts'))})).default;
         "delete (await import('node:module')).default.registerHooks;",
       ),
     ).toEqual({ hooks: 'undefined', contract: { target: 'postgres' } });
+  });
+
+  it('sees an edit to the contract file where node:module has no registerHooks', async () => {
+    const contract = join(dir, 'contract.ts');
+    await writeFile(join(dir, 'package.json'), '{ "type": "module" }\n');
+    await writeFile(contract, "export default 'first';\n");
+
+    expect(
+      inNode(
+        `const { writeFile } = await import('node:fs/promises');
+const load = async () => (await importTypeScriptModule(${p(contract)})).default;
+const first = await load();
+await writeFile(${p(contract)}, "export default 'second';");
+return [first, await load()];`,
+        "delete (await import('node:module')).default.registerHooks;",
+      ),
+    ).toEqual(['first', 'second']);
   });
 
   it('leaves a CommonJS TypeScript file imported while a contract loads as CommonJS', async () => {
