@@ -21,21 +21,24 @@ const METHODS: ReadonlyMap<string, string> = new Map(
   ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists'].map((name) => [`$${name}`, name]),
 );
 
+function isProperty(name: string): boolean {
+  return !NOT_FIELDS.has(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+}
+
 /** One field of `{ state: 'open' }` as the builder writes it, with `…` for a value too long to print. */
 function asCondition([name, value]: [string, unknown]): string {
   const [operator, ...others] =
     typeof value === 'object' && value !== null ? Object.keys(value) : [];
   const method = others.length === 0 ? METHODS.get(operator ?? '') : undefined;
-  return `f.${name}.${method ?? 'eq'}(${isPlainValue(value) ? JSON.stringify(value) : '…'})`;
+  const field = isProperty(name) ? `f.${name}` : `f(${JSON.stringify(name)})`;
+  return `${field}.${method ?? 'eq'}(${isPlainValue(value) ? JSON.stringify(value) : '…'})`;
 }
 
 /** `{ state: 'open' }` as a callback, or a fixed example when a name is not one the accessor has as a property. */
 function asCallback(given: object): string {
   const fields = Object.entries(given);
   const [first, ...others] = fields;
-  const isProperty = ([name]: [string, unknown]) =>
-    !NOT_FIELDS.has(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
-  if (first === undefined || !fields.every(isProperty)) return EXAMPLE;
+  if (first === undefined || !fields.every(([name]) => isProperty(name))) return EXAMPLE;
   return `(f) => ${asCondition(first)}${others.map((other) => `.and(${asCondition(other)})`).join('')}`;
 }
 

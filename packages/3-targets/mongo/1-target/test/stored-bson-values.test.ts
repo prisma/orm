@@ -11,6 +11,7 @@ import {
   type AnyMongoCommand,
   DeleteManyCommand,
   FindOneAndDeleteCommand,
+  InsertOneCommand,
   MongoAggFieldRef,
   MongoAggLiteral,
   MongoAndExpr,
@@ -583,6 +584,22 @@ describe('encodeBsonValues', () => {
         }),
       );
     }
+  });
+
+  it('refuses a document of an insert that contains itself, with its path', async () => {
+    const document: Record<string, unknown> = { a: 1 };
+    document['self'] = document;
+    const command = new InsertOneCommand(collection, document as never);
+    await expect(
+      dataTransform('t', { run: () => ({ collection, command, meta: rawMeta }) }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message: expect.stringMatching(
+          /^At run\[0\]\.command\.document\.self, .* a circular reference/,
+        ),
+      }),
+    );
   });
 
   it('takes a regular expression where MongoDB matches text with it, and where it is stored', async () => {

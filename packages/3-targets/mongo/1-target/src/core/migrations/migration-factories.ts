@@ -97,6 +97,7 @@ function isBuildable(value: unknown): value is Buildable {
 function queryOf(
   name: string,
   place: 'run' | 'check.source',
+  owner: object,
   give: () => MongoQueryPlan | Buildable,
 ): MongoQueryPlan {
   const refused = (found: string, fix: string) =>
@@ -114,7 +115,7 @@ function queryOf(
       `write ${place} as a function that returns the query, such as () => query.from('orders').…`,
     );
   }
-  const given: unknown = give();
+  const given: unknown = give.call(owner);
   if (isThenable(given)) {
     Promise.resolve(given).catch(() => undefined);
     throw refused('returns a promise', 'write the function without async, and return the query');
@@ -235,7 +236,7 @@ async function buildDataTransform(
   let postcheck: readonly MongoDmlCheck[] = [];
 
   if (options.check) {
-    const source = queryOf(name, 'check.source', options.check.source);
+    const source = queryOf(name, 'check.source', options.check, options.check.source);
     const filter = options.check.filter ?? MATCH_ALL_FILTER;
     const description = options.check.description ?? `Check for data transform: ${name}`;
     const precheckExpect = options.check.expect ?? 'exists';
@@ -246,7 +247,7 @@ async function buildDataTransform(
     postcheck = [{ description, source, filter, expect: postcheckExpect }];
   }
 
-  const run: MongoQueryPlan[] = [queryOf(name, 'run', options.run)];
+  const run: MongoQueryPlan[] = [queryOf(name, 'run', options, options.run)];
 
   const operation = await encodeBsonValues<MongoDmlOperation>({
     id: `data_transform.${name}`,

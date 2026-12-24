@@ -175,6 +175,11 @@ describe('the operations a migration.ts gives', () => {
         (promise) => Object.assign(promise, { label: 'Mine' }),
         'Entry 1 of the migration\'s operations is a promise with the member "label" set on it, which the operation would not get.',
       ],
+      [
+        'an invariantId set on',
+        (promise) => Object.assign(promise, { invariantId: 'mine' }),
+        'Entry 1 of the migration\'s operations is a promise with the member "invariantId" set on it, which the operation would not get.',
+      ],
     ],
   )('refuses %s the promise of an operation, and shows then()', async (_name, change, message) => {
     const { migration } = migrationOf(() => [

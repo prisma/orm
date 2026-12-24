@@ -120,14 +120,19 @@ function isRegularExpression(value: unknown): boolean {
   return value instanceof RegExp || (isRecord(value) && bsonClassTag(value) === 'BSONRegExp');
 }
 
-/** The filters of a syntax tree that compare a field with a regular expression for equality. */
-function regularExpressionEqualities(node: unknown): readonly MongoFieldFilter[] {
+/** The filters of a syntax tree that compare a field with a regular expression for equality. A document in the tree can contain itself, which is refused later with its path, so each object is `visited` once. */
+function regularExpressionEqualities(
+  node: unknown,
+  visited: Set<object> = new Set(),
+): readonly MongoFieldFilter[] {
   if (node instanceof MongoFieldFilter) {
     const isEquality = node.op === '$eq' || node.op === '$ne';
     return isEquality && isRegularExpression(node.value) ? [node] : [];
   }
-  if (typeof node !== 'object' || node === null || isChangedByJson(node)) return [];
-  return Object.values(node).flatMap(regularExpressionEqualities);
+  if (typeof node !== 'object' || node === null || visited.has(node)) return [];
+  visited.add(node);
+  if (isChangedByJson(node)) return [];
+  return Object.values(node).flatMap((member) => regularExpressionEqualities(member, visited));
 }
 
 /** Refuses `f.state.eq(/^op/)`: MongoDB takes `$eq` with a regular expression for the stored expression itself, so the query would match no text, and `$ne` would match every one. */
@@ -454,7 +459,19 @@ async function storedOperation<T extends AnyMongoMigrationOperation>(operation: 
 const CHANGE_A_PROMISED_OPERATION =
   "In migration.ts, dataTransform(…) and encodeBsonValues(…) return a promise, so a spread or an assignment doesn't reach the operation. Write dataTransform(…).then((operation) => ({ ...operation, label: 'Mine' })) to change it. Then run the file again.";
 
-const OPERATION_MEMBERS = ['id', 'label', 'operationClass', 'precheck', 'run', 'postcheck'];
+const OPERATION_MEMBERS = [
+  'id',
+  'label',
+  'operationClass',
+  'valueFormat',
+  'name',
+  'invariantId',
+  'meta',
+  'precheck',
+  'execute',
+  'run',
+  'postcheck',
+];
 
 /** Refuses the promise of an operation that has a member of an operation set on it, such as a label, which would be lost. */
 export function refuseChangedPromise(promise: object, position: number): void {

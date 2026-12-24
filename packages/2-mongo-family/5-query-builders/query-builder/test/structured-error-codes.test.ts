@@ -139,6 +139,11 @@ describe('a filter that is not a filter expression', () => {
       'an aggregation expression',
       '(f) => expr(…) around it, with expr from "@prisma/orm-mongo/query-builder"',
     ],
+    [
+      (f: (path: string) => unknown) => f('home.city'),
+      'a field alone',
+      '(f) => f("home.city").eq(…)',
+    ],
   ])('says for %o what it is and what to write', (given, kind, callback) => {
     expect(() => orders().match(given as never)).toThrow(refusal('match', kind, callback));
   });

@@ -333,6 +333,24 @@ describe('a function of a transform that does not give a query', () => {
   });
 });
 
+it('calls run and check.source as methods of the options they belong to', async () => {
+  class Backfill {
+    readonly plan = makeRunPlan();
+    readonly check = {
+      plan: makeCheckPlan(),
+      source() {
+        return this.plan;
+      },
+    };
+    run() {
+      return this.plan;
+    }
+  }
+  const { run, precheck } = await dataTransform('t', new Backfill());
+  expect(run[0]?.command.kind).toBe('rawUpdateMany');
+  expect(precheck[0]?.source.command.kind).toBe('rawAggregate');
+});
+
 describe('the check of a transform that upserts', () => {
   const berlin = MongoFieldFilter.eq('_id', 'berlin');
   const upsert = (filter: MongoFilterExpr, isUpsert = true): MongoQueryPlan => ({
