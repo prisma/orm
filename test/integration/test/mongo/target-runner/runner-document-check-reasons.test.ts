@@ -37,7 +37,7 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
 
       if (result.ok) throw new Error('Expected the validator change to stop at its document check');
       expect(result.failure.why).toContain(
-        'It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan", holds a value of type int in "name", which the new validator does not allow there, and has "legacyScore", a field the new validator does not name.',
+        'It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan", holds a value of type int in "name", which the new validator does not allow there and has "legacyScore", a field the new validator does not name.',
       );
     },
     timeouts.spinUpMongoMemoryServer,
