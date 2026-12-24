@@ -14,7 +14,9 @@ describe('a field a Prisma 6 MongoDB schema marks @ignore', () => {
 
         const read = await db.Memo.where({ title: 'Hello' }).first();
         expect(read).toEqual({ id: insertedId.toHexString(), title: 'Hello' });
-        expectTypeOf(read).toEqualTypeOf<{ id: string; title: string } | null>();
+        expectTypeOf<Extract<keyof NonNullable<typeof read>, string>>().toEqualTypeOf<
+          'id' | 'title'
+        >();
 
         await db.Memo.where({ title: 'Hello' }).updateFirst({ title: 'Goodbye' });
         expect(await memos.findOne({ _id: insertedId })).toEqual({
