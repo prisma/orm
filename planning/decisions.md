@@ -71,11 +71,11 @@ Update every record that contradicts the code. Known so far: the non-portable an
 
 | Prisma 7 feature | Decision |
 | --- | --- |
-| Views | After GA. They are a preview feature in Prisma 7. |
+| Views | After GA. They are a preview feature in Prisma 7. In progress since 2026-12-24 (TML-3269): a view is read like a model, and Prisma never creates, changes or drops it. |
 | Native types with no codec: `citext`, `bit`, `varbit`, `xml`, `oid` | Add codecs (TML-3270). |
 | `money` | Can get a codec. Low priority: the PostgreSQL `money` type is considered bad practice. |
 | `Unsupported("...")` columns | Reopened 2026-09-30 after a discussion with Serhii: Prisma 7 contracts need a way to state such columns, and legacy columns need a way to be managed outside Prisma 8. Proposal: `@control(external)` on the column, with an `unknown` type when no codec fits. Decided in part on 2026-10-07: a column no field maps is declared as storage and carries a control policy, so a legacy column managed outside Prisma 8 is covered by ADR 267 (stream 2, row 3). The `unknown` type for a column with no codec is still not decided (row 6). The earlier decision follows. Never. A column the contract cannot describe cannot be verified. TML-3271 is canceled. A column type Prisma 8 cannot describe needs a codec. |
-| `relationMode = "prisma"` | Never. Prisma 8 will not imitate foreign keys in the client. The upgrade guide tells those users to add foreign keys. |
+| `relationMode = "prisma"` | Prisma 8 will not imitate foreign keys in the client. Changed on 2026-12-24 (TML-4404): the Prisma 7 reader accepts such a schema and describes the database as it is, with its relations and no foreign keys, so that these users can upgrade. `onDelete` and `onUpdate` are not carried out and not stored in the contract. The earlier decision was never to support the mode, and to tell users to add foreign keys. |
 | Referential actions on MongoDB | After GA. |
 
 Adopting a Prisma 7 database must not require a database change before cutover, and must not weaken what signing guarantees. Rejected on 2026-09-30: marking the contract as not managed during side-by-side running, so that no derived CHECK constraints are expected. Will: it compromises the guarantees that signing makes, and a user may well move to Prisma 8 migrations while still running Prisma 7 queries. The task stays open in the plan.
