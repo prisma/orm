@@ -56,6 +56,8 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
+- **6a and prisma/orm#31625:** whichever merges second moves `refuseOptionalUniquePaths` into `prepareIndexes`, before the step that merges indexes, and takes it out of the public API list. `add-relation-indexes.ts` calls `defaultIndexNameOf` with the old parameters, so the merge won't compile at first.
+- **6b** also fills a new required list with `[]` when `sparse: true` or the filter leaves an empty list out.
 - `nested-indexes` has its [slice spec](specs/nested-indexes.spec.md), reviewed by an architect. `literal-defaults` starts with one, with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### After slice 7
