@@ -326,7 +326,7 @@ await withRetries(() =>
 );
 ```
 
-One of the two then gets a write conflict, runs again and sees what the other stored (tried on a replica set, not on a sharded cluster). A post needs such a field too when comments refer to it. The cost: posts added to one user at the same time now conflict as well, and when the loop runs out of attempts, the call rejects with `WriteConflict`.
+One of the two then gets a write conflict, runs again and sees what the other stored (tried on a replica set, not on a sharded cluster). A post needs such a field too when comments refer to it. The field protects only if every program that gives a user a post increments it, also a Prisma 6 application that still writes to the same database. So move the deletion to Prisma 8 only when the code that creates posts has moved too. The cost: posts added to one user at the same time now conflict as well, and when the loop runs out of attempts, the call rejects with `WriteConflict`.
 
 MongoDB contracts have no `@default`, so pass `postsVersion: 0` when you create a user. The migration that adds the field sets it to 0 in existing users.
 
