@@ -2,7 +2,7 @@
 
 Spec: [spec.md](./spec.md). Coordinator: ragnar-94.
 
-Merge policy: the MongoDB GA coordinator judges each pull request and takes it to Will; it stays a draft until then.
+Merge policy: nothing merges before the product manager and the MongoDB GA coordinator have approved the design as a whole. The coordinator then judges each pull request and takes it to Will; it stays a draft until then. Anything left to do at the release goes to the coordinator for `planning/rollout.md` on the branch `planning/mongodb-ga`.
 
 | Order | Slice | Outcome | Spec | Documents it updates | State |
 | --- | --- | --- | --- | --- | --- |
