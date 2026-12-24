@@ -1,0 +1,24 @@
+== text in a String @db.ObjectId (post 2)
+  read               [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  filter on the key  [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  filter by parent   [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  include the parent [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa","author":{"id":"64aa64aa64aa64aa64aa64aa"}},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa","author":{"id":"64aa64aa64aa64aa64aa64aa"}}]
+  include the list   [{"id":"64aa64aa64aa64aa64aa64aa","posts":[{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"}]}]
+== after converting it to an ObjectId
+  read               [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  filter on the key  [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  filter by parent   [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa"}]
+  include the parent [{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa","author":{"id":"64aa64aa64aa64aa64aa64aa"}},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa","author":{"id":"64aa64aa64aa64aa64aa64aa"}}]
+  include the list   [{"id":"64aa64aa64aa64aa64aa64aa","posts":[{"id":1,"authorId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"authorId":"64aa64aa64aa64aa64aa64aa"}]}]
+== an ObjectId in a String (item 2)
+  read               [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  filter on the key  [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  filter by parent   [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  include the parent [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa","owner":{"id":"64aa64aa64aa64aa64aa64aa"}},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa","owner":{"id":"64aa64aa64aa64aa64aa64aa"}}]
+  include the list   [{"id":"64aa64aa64aa64aa64aa64aa","items":[{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"}]}]
+== after converting it to text
+  read               [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  filter on the key  [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  filter by parent   [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa"}]
+  include the parent [{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa","owner":{"id":"64aa64aa64aa64aa64aa64aa"}},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa","owner":{"id":"64aa64aa64aa64aa64aa64aa"}}]
+  include the list   [{"id":"64aa64aa64aa64aa64aa64aa","items":[{"id":1,"ownerId":"64aa64aa64aa64aa64aa64aa"},{"id":2,"ownerId":"64aa64aa64aa64aa64aa64aa"}]}]

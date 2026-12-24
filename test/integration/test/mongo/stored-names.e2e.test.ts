@@ -164,8 +164,8 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
             { display_name: 'Cy', email: null, visit_count: 0, user_addresses: [] },
             { bypassDocumentValidation: true },
           );
-        const names = async (users: { all(): { toArray(): Promise<unknown[]> } }) =>
-          (await users.all().toArray()).map((row) => (row as { displayName: string }).displayName);
+        const names = async (users: typeof db.users) =>
+          (await users.select('displayName').all()).map(({ displayName }) => displayName);
         expect([
           await names(db.users.where({ id })),
           await names(db.users.where(MongoFieldFilter.eq('home.city', 'London'))),

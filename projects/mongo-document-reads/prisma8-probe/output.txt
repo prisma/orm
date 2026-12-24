@@ -1,0 +1,36 @@
++ mongodb 7.10.1 (8.0.0 is available)
+
+Done in 1.7s using pnpm v10.27.0
+s <- missing: [ { s: undefined } ]
+s <- null: [ { s: null } ]
+s <- int: [ { s: 5 } ]
+s <- objectId: [ { s: new ObjectId('6b2cebc7da84c18cd83ad198') } ]
+i <- string: [ { i: '5' } ]
+i <- double 5.5: [ { i: 5.5 } ]
+i <- double 5.0: [ { i: 5 } ]
+i <- long 2^40: [ { i: 1099511627776 } ]
+f <- int: [ { f: 5 } ]
+f <- string: [ { f: 5 } ]
+f <- text: [ { f: NaN } ]
+f <- date: [ { f: 5 } ]
+b <- int 1: [ { b: 1 } ]
+big <- int: [ { big: 5n } ]
+big <- string: ERROR RUNTIME.DECODE_FAILED Failed to decode field big in collection 'T' with codec 'mongo/int64@1': mongo/int64@1 wire value must be a Long or a safe integer
+dt <- string: [ { dt: '2024-01-01T00:00:00.000Z' } ]
+oid <- string: ERROR RUNTIME.DECODE_FAILED Failed to decode field oid in collection 'T' with codec 'mongo/objectId@1': wire.toHexString is not a function
+tags <- missing: [ { tags: undefined } ]
+tags <- null: [ { tags: null } ]
+tags <- one string: [ { tags: 'a' } ]
+tags <- [1]: [ { tags: [ 1 ] } ]
+tags <- ['a', null]: [ { tags: [ 'a', null ] } ]
+point <- missing: [ { point: undefined } ]
+point <- string: [ { point: 'x' } ]
+point <- without its list: [ { point: { x: 1, s: undefined } } ]
+point <- array: [
+  { point: [ { x: 1, s: [] } ] }
+]
+points <- missing: [ { points: undefined } ]
+points <- one document: [ { points: { x: 1, s: [] } } ]
+points <- [null]: [ { points: [ null ] } ]
+embedded models and a missing author:
+[ { author: { id: '6b2cebc7da84c18cd83ad1b6', name: 'Ada' }, cover: { imageId: new ObjectId('6b2cebc7da84c18cd83ad1b7') }, comments: [ { byId: new ObjectId('6b2cebc7da84c18cd83ad1b8') } ], id: '6b2cebc7da84c18cd83ad1ba', authorId: '6b2cebc7da84c18cd83ad1b6' }, { author: null, id: '6b2cebc7da84c18cd83ad1bb', authorId: '6b2cebc7da84c18cd83ad1b9' } ]

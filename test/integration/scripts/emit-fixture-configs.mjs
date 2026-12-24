@@ -30,6 +30,7 @@ const fixtureRoots = [
   'test/mongo/temporal-generators',
   'test/mongo/convenience-date-time-types',
   'test/mongo/prisma6-source',
+  'test/mongo/document-reads',
   'test/mongo/recursive-value-objects',
   'test/value-objects/fixtures',
   'test/orm-known-failures/fixtures',

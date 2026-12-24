@@ -52,7 +52,7 @@ const kmsSecretCodec = mongoCodec({
 });
 ```
 
-> **Note.** Mongo's read path doesn't go through `codec.fromWire` (per ADR 204 cross-family scope notes), so the `fromWire` signature above accepts `ctx` for parity with the codec interface but the runtime doesn't currently invoke `fromWire` on the Mongo read side. Encode-side `ctx.signal` is observed at every recursion level of `resolveValue` so a mid-encode abort surfaces as `RUNTIME.ABORTED { phase: 'encode' }`.
+A read calls `fromWire` for each stored value of a field that the plan's result shape names, with the same `ctx`. MongoDB does not enforce the contract, so `fromWire` can be given any BSON value, and it throws when its type does not hold the value: the runtime turns that into a `RUNTIME.DECODE_FAILED` that names the document and the field ([ADR 356](../../../../docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md)). On the way in, `ctx.signal` is checked at every recursion level of `resolveValue`, so an abort while values are encoded surfaces as `RUNTIME.ABORTED { phase: 'encode' }`.
 
 Codec bodies that ignore `ctx.signal` complete in the background (cooperative cancellation); aborts still surface to the caller as `RUNTIME.ABORTED`.
 

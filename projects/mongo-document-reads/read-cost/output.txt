@@ -1,0 +1,3 @@
+before median 213.7 ms, min 145.1 ms
+after median 197.4 ms, min 154.1 ms
+driver only median 51.7 ms, min 33.3 ms

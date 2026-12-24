@@ -197,8 +197,8 @@ describe('include() of a relation whose name a stored field has', () => {
     await posts(withField.executor).select('title', 'authorId').include('author').all().toArray();
 
     expect([without.pipeline().at(-1), withField.pipeline().at(-1)]).toEqual([
-      new MongoProjectStage({ title: 1, author_2: 1, _id: 0 }),
-      new MongoProjectStage({ title: 1, author: 1, author_2: 1, _id: 0 }),
+      new MongoProjectStage({ title: 1, author_2: 1, _id: 1 }),
+      new MongoProjectStage({ title: 1, author: 1, author_2: 1, _id: 1 }),
     ]);
   });
 

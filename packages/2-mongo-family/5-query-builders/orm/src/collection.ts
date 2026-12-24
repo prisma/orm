@@ -29,6 +29,7 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -77,6 +78,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
+import { decodeFailureBeforeDelete } from './decode-failure-before-delete';
 import { fixesDocumentId, matchesNullDocumentId } from './document-id';
 import {
   compileFieldOperations,
@@ -813,6 +815,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAll');
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const { resultShape } = self.#compile();
+      if (resultShape !== undefined) {
+        assertShapeCodecs(resultShape, self.#ctx.context.codecs, self.#collectionName);
+      }
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
@@ -825,7 +831,15 @@ export class MongoCollectionImpl<
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      yield* self.#clone({ filters: [idFilter] }).#query();
+      async function* changed() {
+        try {
+          yield* self.#clone({ filters: [idFilter] }).#query();
+        } catch (error) {
+          throw failureAfterWrite(error);
+        }
+      }
+      // Not `yield*`, which would hand an error the caller throws into this generator to the catch above.
+      for await (const row of changed()) yield row;
     }
     return new AsyncIterableResult(gen());
   }
@@ -870,8 +884,12 @@ export class MongoCollectionImpl<
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
       const docs: SelectedRow<TContract, ModelName, TIncludes, TSelected>[] = [];
-      for await (const row of self.#query()) {
-        docs.push(row);
+      try {
+        for await (const row of self.#query()) {
+          docs.push(row);
+        }
+      } catch (error) {
+        throw decodeFailureBeforeDelete(error);
       }
       const filter = self.#mergeFilters();
       const command = new DeleteManyCommand(self.#collectionName, filter);
@@ -1058,6 +1076,7 @@ export class MongoCollectionImpl<
   > {
     const plan = this.#compile();
     const rowOf = this.#rowMapper();
+    const kept = keptStoredKeys(this.#state);
     return {
       plan,
       consume: (documents) => {
@@ -1068,7 +1087,7 @@ export class MongoCollectionImpl<
             yield blindCast<
               SelectedRow<TContract, ModelName, TIncludes, TSelected>,
               'a document of the model read as its fields is a row of the model'
-            >(rowOf(document));
+            >(rowOf(projectDocument(document, kept)));
           }
         }
         return new AsyncIterableResult(rows());
@@ -1161,7 +1180,8 @@ export class MongoCollectionImpl<
       this.#state,
       this.#contract.storage.storageHash,
       model,
-      this.#contract.storage,
+      this.#contract,
+      this.#modelName,
     );
   }
 
@@ -1295,7 +1315,10 @@ export class MongoCollectionImpl<
   #idFieldShape(): MongoFieldShape {
     const idField = this.#documentIdField()?.field;
     return idField
-      ? contractFieldToMongoFieldShape(idField)
+      ? contractFieldToMongoFieldShape(idField, {
+          contract: this.#contract,
+          collection: this.#collectionName,
+        })
       : Object.freeze({ kind: 'unknown' as const });
   }
 
@@ -1332,7 +1355,8 @@ export class MongoCollectionImpl<
     const kept = keptStoredKeys(this.#state);
     return contractModelToMongoResultShape(model, {
       ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
-      storage: this.#contract.storage,
+      modelName: this.#modelName,
+      source: { contract: this.#contract, collection: this.#collectionName },
     });
   }
 
@@ -1587,7 +1611,7 @@ export class MongoCollectionImpl<
   }
 
   /**
-   * A contract without a collection validator (TypeScript builder, Prisma 6 schema) stores whatever reaches the driver, so a value outside the field's enum is refused here.
+   * A contract without a collection validator (one read from a Prisma 6 schema) stores whatever reaches the driver, so a value outside the field's enum is refused here.
    */
   #assertEnumValues(field: ContractField, value: unknown, path: string): void {
     const valueSet = field.valueSet;

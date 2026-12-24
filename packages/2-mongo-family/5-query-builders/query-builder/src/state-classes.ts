@@ -580,7 +580,11 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
-      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
+      resultShape: modelDocumentResultShape(
+        asMongoContract(this.#ctx.contract),
+        this.#modelName,
+        this.#ctx.collection,
+      ),
     };
   }
 
@@ -601,7 +605,11 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
-      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
+      resultShape: modelDocumentResultShape(
+        asMongoContract(this.#ctx.contract),
+        this.#modelName,
+        this.#ctx.collection,
+      ),
     };
   }
 }

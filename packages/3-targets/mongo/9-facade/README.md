@@ -136,7 +136,9 @@ Code that moves from the Prisma 6 client to the Prisma 8 client reads the same d
 - **The id is `_id`.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is the field `_id` in Prisma 8 (a hex string, as in Prisma 6), not `id`.
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
-- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, so a document it wrote can read with the field absent rather than `null`; test for it with `== null`, which covers both.
+- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, and it reads as `null`, as in Prisma 6.
+- **A list Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value Prisma 6 returns `null` for it and Prisma 8 `[]`, so code that checks such a list for `null` has to change. It is not stored, so `where({ tags: [] })` does not find it, and with a Prisma 8 schema the read fails: write `[]` into those documents before that move.
+- **A document that does not fit the schema fails the read** with `RUNTIME.DECODE_FAILED`, naming the document and the field. Prisma 6 fails in most of the same cases. It reads a few values that Prisma 8 refuses, such as an ObjectId in a `String` without `@db.ObjectId`; the `prisma-8` skill's `references/scripts/find-unreadable-documents.ts` finds such documents before the application meets them.
 - **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`.
 - **`BigInt` is a `bigint`**, as in Prisma 6, with no precision lost above 2^53.
 - **`Int` stays a `number`.** Prisma 6 stores a plain `Int` (and `Int @db.Long`) as a BSON long and presents it as a `number`. Prisma 8 does the same through `BigInt(as: number)`, the `Int64Number` type (`mongo/int64Number@1`): it reads a stored long as a `number` and writes a `number` back as a long. A value outside ±(2^53 − 1), or a stored fractional number, fails with `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED` instead of being rounded. `Int @db.Int` is a BSON int (`Int32`), also a `number`.
@@ -227,7 +229,10 @@ const shoutCodec = mongoCodec({
   typeId: 'shout/text@1',
   dataType: shoutText,
   toWire: (value: string) => value.toUpperCase(),
-  fromWire: (wire: string) => wire.toLowerCase(),
+  fromWire: (wire: unknown) => {
+    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    return wire.toLowerCase();
+  },
   fromDataTypeValue: (value) => String(value.value),
 });
 
@@ -238,6 +243,9 @@ const shoutMeta = {
   targetId: 'mongo',
   version: '0.0.1',
   dataTypes: [shoutText],
+  authoring: {
+    type: { shout: { Text: { kind: 'typeConstructor', output: { codecId: 'shout/text@1' } } } },
+  },
   types: { codecTypes: { codecDescriptors: [mongoCodecDescriptor(shoutCodec, { traits: ['equality'] })] } },
 } as const;
 
@@ -252,6 +260,7 @@ export const shoutRuntime: MongoRuntimeExtensionDescriptor<'mongo'> = {
 ```
 
 - `dataTypes`: the data types the extension's codecs represent, built with `mongoDataType`, which names the BSON types a value is stored as.
+- `authoring.type`: the types a contract gives a field to use a codec. Here `text: field.scalar(type.shout.Text())` in TypeScript, with the `field` and `type` that `defineContract({ extensions: { shout: shoutPack } }, ({ field, model, type }) => …)` passes to its callback, or `text shout.Text` in PSL.
 - `types.codecTypes.codecDescriptors`: one `mongoCodecDescriptor(codec, { traits })` per codec. Contract authoring reads the metadata; the runtime and the migration runner take the codec from it, to encode writes and decode reads. A codec whose data type has parameters is registered once, as its descriptor builds it without parameters, so it never sees a field's parameters; per-field parameterised codecs are follow-up work (Linear TML-3793).
 - `__codecTypes`: a type-only field that gives each codec id its TypeScript input and output types, so fields that use the codec are typed in the contract and in `db.orm` results.
 - The pack goes in `defineContract({ extensions: { shout: shoutPack } })`, and the runtime descriptor in `mongo({ extensions: [shoutRuntime] })` and `mongoStatic({ extensions: [shoutRuntime] })`. The control descriptor for `extensions` in `prisma.config.ts` spreads the same metadata and adds `create()`, as the runtime descriptor does.
