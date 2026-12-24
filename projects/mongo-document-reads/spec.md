@@ -19,7 +19,7 @@ MongoDB does not enforce a schema, so a stored document can differ from the cont
 
 ## The policy
 
-**A read returns a value the field's type holds, or it fails and names the document and the field.** A type holds the values a write of it accepts. The contract says what the application may rely on, and MongoDB does not check it, so the read does. TML-3243 and TML-3384 left three options open: refuse, coerce, or report. We refuse, with two exceptions that change no meaning:
+**A read returns a value the field's type holds, or it fails and names the document and the field.** A type holds the values a write of it stores. The contract says what the application may rely on, and MongoDB does not check it, so the read does. TML-3243 and TML-3384 left three options open: refuse, coerce, or report. We refuse, with two exceptions that change no meaning:
 
 1. **The same value in another form is accepted.** A `Float` reads a stored `int` or `long` that a JavaScript number holds exactly, a `BigInt` reads an `int`. MongoDB compares numbers by value, so a filter finds them too. Text is never read as a number, and an `ObjectId` is never read as a `String`: a filter would not find the document by the value the read showed.
 2. **A gap that an earlier Prisma left on purpose is filled.** Next section.
@@ -86,6 +86,7 @@ Each codec's `fromWire` checks the BSON type it is given, as the SQL codecs do. 
 - A codec the runtime does not know is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING`, as in a prepared statement, before the command is sent. Otherwise a `create` would be applied and then fail. Today the raw value comes through.
 - A field typed by an enum refuses a value that is not a member, because its type is the union of the members. A new member is therefore rolled out in order: deploy the contract that has it everywhere, then write the value. An old instance that still runs would otherwise fail on the first document that holds it. The skill's migration guide and the error reference say so. A field whose values another program extends is a `String`. Prisma 6 refuses it too. The contract keeps members in the form the codec stores in JSON, so the walk compares the decoded value through the codec's own conversion to that form. A discriminator is left to project 1.5, also when an enum types it.
 - `Vector(n)` refuses a list of another length, on read and on write, because its type is `Vector<n>`. The runtime holds one codec per id and "a MongoDB client does not use type parameters" (ADR 331), so this needs a new mechanism for both directions, and a slice of its own.
+- `Time` takes only the text its write stores, `09:30:00.000`. A stored `09:30` is refused: a filter for that time would not find it, because it looks for the stored text.
 - `Bson` takes anything; `Json` stays as it is.
 
 ### Embedded models are decoded, and may be absent
