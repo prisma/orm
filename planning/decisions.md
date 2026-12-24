@@ -35,6 +35,8 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | `uuid()`, `cuid()` defaults | Translated to `@onCreate(...)` once MongoDB registers those generators | It is the current form on SQL, and new users with text ids need it |
 | Literal defaults such as `@default(false)` | Refused | In Prisma 8 `@default` means a database default, and MongoDB has none |
 | `@map` inside a composite type | Refused | The contract has no place for it |
+| Fields of every collection are part of `storage` | Yes, with the field shape value objects use. Any change to a stored field changes the storage hash, also where Prisma can change nothing in the database | A change the migration system can't see is worse than a migration with no operations (ADR 309). It amends a sentence in ADR 267. The spec still has to say what verify reports on a collection without a validator |
+| `upsert` on insert | Stores the `create` values. Built by 1.4, not 1.10 | PostgreSQL and Prisma 6 do so |
 
 ## Considered and rejected
 
@@ -46,6 +48,7 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 
 | Question | Where it stands |
 | --- | --- |
+| What names on the client refer to (project 1.4) | Asked Will on 2026-12-24. Proposal: `db.orm.User` by model name, a builder at `db.mql` by collection name, and `db.query(plan)` runs a plan, as on PostgreSQL. ADR 174 and ADR 238 disagree about the ORM's names |
 | Nested writes (TML-4186) | Not discussed. They need transactions to be atomic. PostgreSQL has them. They only add to the API |
 | `whereUnique` (TML-4100), relation filters, cursors, query fragments, cache support (TML-4213, TML-4216) | Not discussed. All only add something. PostgreSQL has them |
 | `contract infer`, for a database with no Prisma schema | Not discussed. It would have to sample documents |
