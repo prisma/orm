@@ -1164,7 +1164,6 @@ function readModelField(
       field,
       storedName,
       isAutoWithoutObjectId: isAutoId && nativeType?.name !== 'db.ObjectId',
-      isUpdatedAt: updatedAt !== undefined,
     });
     if (problem !== undefined) {
       diagnostics.push(idInvalid(label, problem, sourceId, idAttribute.span));
@@ -1206,12 +1205,11 @@ function readModelField(
   if (phases !== undefined) build.generatedValues.set(field.name, phases);
 }
 
-/** Why a model's `@id` cannot be the `_id` of its documents, whatever its type stores, and the edit to make. Prisma 6 refuses each of these except `@updatedAt`. */
+/** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
 function prisma6IdProblem(id: {
   readonly field: FieldSymbol;
   readonly storedName: string;
   readonly isAutoWithoutObjectId: boolean;
-  readonly isUpdatedAt: boolean;
 }): string | undefined {
   if (id.storedName !== '_id') {
     return 'it is not stored as "_id", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map("_id").';
@@ -1228,9 +1226,6 @@ function prisma6IdProblem(id: {
   if (id.isAutoWithoutObjectId) {
     return 'it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto()).';
   }
-  if (id.isUpdatedAt) {
-    return 'it has @updatedAt, and MongoDB never changes the "_id" of a document. Write @default(now()) in place of @updatedAt: the Prisma 6 client then still fills the id on create, and no longer sets it on update.';
-  }
   return undefined;
 }
 
@@ -1241,7 +1236,6 @@ function ignoredIdProblem(field: FieldSymbol): string | undefined {
     field,
     storedName: (map === undefined ? undefined : stringArgument(map)) ?? field.name,
     isAutoWithoutObjectId: false,
-    isUpdatedAt: false,
   });
   if (problem !== undefined) return problem;
   if (field.attributes.some((attribute) => attribute.name === 'db.ObjectId')) return undefined;
