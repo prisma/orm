@@ -1,7 +1,7 @@
 
 # Prisma 8 — Migration Authoring
 
-> **Do people use this app, and does the change touch what they have stored?** Unless the owner said that nobody uses it, assume that people do. Existing records (rows) that need a new form, unit or value (a backfill, data migration, data transform, raw SQL), or a field that is renamed, retyped, turned into an enum, removed, or made required or unique: start with `references/migrations-live-app.md`. It has the whole route and a complete `migration.ts`. A migration written from this page alone can break the version of the app that is running. **The owner said that nobody uses the app yet, or only new tables and optional fields are added: stay here.**
+> **Do people use this app, and does the change touch what they have stored?** Unless the owner said that nobody uses it, assume that people do. Existing records (rows) that need a new form, unit or value (a backfill, data migration, data transform, raw SQL), or a field or model that is renamed, retyped, turned into an enum, removed, or made required or unique: start with `references/migrations-live-app.md`. It has the whole route and a complete `migration.ts`. A migration written from this page alone can break the version of the app that is running. **The owner said that nobody uses the app yet, or only new tables and optional fields are added: stay here.**
 
 ## Existing records in an app people use (backfill, data migration, raw SQL): `references/migrations-live-app.md`
 
@@ -752,7 +752,11 @@ If self-emit itself fails (e.g. the contract has moved on and the operations no 
 
 ## Workflow — Answer the data-loss questions (`migration plan` and `db update`)
 
-The concept: the planner cannot tell whether a dropped model or field was meant to go, or was renamed. So before `migration plan` writes a package, or `db update` applies, the command asks one question per model, field or storage name an operation would lose data from. `db update` also asks one per model whose rows an operation would open up, such as dropping a row-level-security policy. Each question is answered by a statement:
+The concept: the planner cannot tell whether a dropped model or field was meant to go, or was renamed. So before `migration plan` writes a package, or `db update` applies, the command asks one question per model, field or storage name an operation would lose data from. `db update` also asks one per model whose rows an operation would open up, such as dropping a row-level-security policy. Each question is answered by a statement.
+
+**Before `--delete` on a database that holds real records,** tell its owner what goes and how many records, and wait for a yes: the answer is theirs, also when the command prints the flag. If people use the app, start with `references/migrations-live-app.md`.
+
+The statements:
 
 - `--delete <subject>` lets the data go: `--delete Legacy`, `--delete User.nickname`. A subject no model stores is named by its storage name (`public.audit_log` on Postgres, `audit_log` on SQLite, `profiles.nickname` for a MongoDB field when `db update` has no snapshot of the origin contract) and can only be deleted. On MongoDB, removing a field from a model is asked about, and `--delete` removes it from every document that holds it.
 - To keep the data of a storage name that was renamed, follow the steps the question prints. They record the contract the database is at, then you run the command again and answer with `--rename`:
@@ -785,7 +789,7 @@ pnpm prisma migration plan --name tidy_points --rename GeoPoint.lat:GeoPoint.lat
 pnpm prisma db update --db $DATABASE_URL --convert Bug
 ```
 
-In a terminal the command asks each question in turn; type `delete`, `allow`, or `rename <subject>:<new name>`. Where nobody can answer (CI, `--no-interactive`, `--yes`), it fails with `CLI.CONSENT_REQUIRED`; read `meta.unanswered[]` or the `nextActions`, decide what each subject means, and re-run with those flags. `--confirm` and `--yes` answer none of these questions. Don't reach for `--delete` by reflex: if the model or field was renamed, `--rename` keeps its rows.
+In a terminal the command asks each question in turn; type `delete`, `allow`, or `rename <subject>:<new name>`. Where nobody can answer (CI, `--no-interactive`, `--yes`), it fails with `CLI.CONSENT_REQUIRED`; read `meta.unanswered[]` or the `nextActions`, find out what each subject means, ask the owner before a `--delete` as above, and re-run with those flags. `--confirm` and `--yes` answer none of these questions. Don't reach for `--delete` by reflex: if the model or field was renamed, `--rename` keeps its rows.
 
 `db migrate` does *not* ask: whatever the package contains runs, so review the plan or call `migration show` before `db migrate`.
 

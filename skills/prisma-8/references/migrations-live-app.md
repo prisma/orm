@@ -8,7 +8,7 @@ A deploy runs its migrations while the previous version of the app still serves 
 
 | Deploy | Migration | App |
 | --- | --- | --- |
-| 1 | Adds the new field, optional | Reads the old field, writes both |
+| 1 | Adds the new field, optional | Reads the old field, writes both; people can't edit the new one yet |
 | 2 | Converts the existing records (the backfill) and makes the old field optional | Reads the new field, people can edit it, writes both |
 | 3 | None: the drop is planned, but the deploy's ref stays where it is | Uses only the new field |
 | 4 | Drops the old field | No change |
@@ -35,11 +35,11 @@ Each deploy starts when the one before has replaced every instance of the old ve
 
 Change the contract, run `prisma contract emit`, plan with `prisma migration plan --from <ref> --name <name>`, and point the deploy's ref at it in the same commit as the code: `prisma migration ref set <ref> <migration dir>`. Without that, the new version starts without its column.
 
-**One of the two fields decides, and the app computes the other from it.** Until deploy 2 that is the old field: nobody can enter or correct the new one yet. On every create, and whenever the old field changes, the app computes the new one by the same rules as the conversion in deploy 2, and never as NULL if deploy 2 makes it required.
+**One of the two fields decides, and the app computes the other from it.** Until deploy 2 that is the old field. Don't let people edit the new one yet, although it is what the owner asked for: the conversion would overwrite what they enter. If they already can, deploy 2 must fill only what is empty (`references/migrations-live-app-cases.md` § *People can already edit the new field*). On every create, and whenever the old field changes, the app computes the new one by the same rules as the conversion in deploy 2, and never as NULL if deploy 2 makes it required.
 
 ## Deploy 2: convert the existing records (backfill, data transform, data migration)
 
-First list the old values that don't convert, and ask the owner what to do with them. They become empty without a warning if the new field is optional, and stop the migration if it is required.
+First list the old values that don't convert, and ask the owner what to do with them. They become empty without a warning if the new field is optional, and stop the migration if it is required. When a conversion can only guess, fill in the best guess and don't wait: the old field still holds the original, and people can correct the new one. Keep a list of the records you guessed: a guess isn't empty, so no count finds it.
 
 **No field changes,** because the old field is optional already and the new one stays optional. `migration plan` finds nothing, so:
 
@@ -67,6 +67,7 @@ const { sql: db } = postgres({
 type Args = Parameters<Parameters<ReturnType<typeof db.public.Event.update>['where']>[0]>;
 const newValue = (...[f, fns]: Args) =>
   fns.raw`substring(${f.duration} from '^\\s*(\\d+)\\s*min\\s*$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
+// not when people can already edit the new field: see references/migrations-live-app-cases.md
 const differs = (...[f, fns]: Args) =>
   fns.raw`${f.durationMinutes} IS DISTINCT FROM ${newValue(f, fns)}`.returns({ codecId: 'pg/bool@1', nullable: false });
 
@@ -106,17 +107,17 @@ Keep the lines the command wrote, and add the client, the three definitions and 
 
 If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`. In both cases run the file with `node` and check it with `migration show`, as above: until then, its `ops.json` doesn't have your conversion.
 
-- **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone. If people could already edit the new field, convert only the empty rows, and tell the owner that rows the old version changed need checking.
+- **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: a pattern that matches only the start turns `1.5 h` into 1, and no check notices.
 - **Several new fields:** compare each of them, and join the conditions with `fns.or`.
-- **Try it on a local database** with awkward rows (empty, NULL, in an unexpected form, already changed), and read them afterwards. Nothing checks the SQL before a database runs it.
+- **Try it on an empty Postgres database,** in a container, on a local server, or, if the owner agrees, a temporary hosted one (`references/database-connection.md`), because nothing checks the SQL before a database runs it. `prisma db migrate --to <migration dir>^ --db <url>` brings it to the point before the conversion. Insert made-up awkward rows (empty, NULL, in an unexpected form, already changed). Then make a temporary ref, `prisma migration ref set try <ref>`, which takes the ids of your ref but not its policies, run `prisma db migrate --to try --db <url>`, read the rows, and remove it with `prisma migration ref delete try`.
 - **Deploy it when few people write to the table.** A request that updates a row being converted can deadlock with the migration, and Postgres then stops one of the two. A stopped migration changes nothing: deploy again.
 
 From this deploy on, the new field decides, and people can edit it. The app still writes the old one for deploy 1's version: the closest value it can hold, and never NULL if it was required.
 
 ## Is it done?
 
-Use the running app, read some rows, and count what didn't convert, on the live database or by giving the owner the query to run: `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty. Each such row was missed, didn't convert, or was cleared since. Then tell the owner that it is done, and which records need a value from them.
+Use the running app, read some rows, and count what didn't convert, on the live database or by giving the owner the query to run: `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty. Each such row was missed, didn't convert, or was cleared since. Then tell the owner that it is done, which records need a value from them, and which were guessed.
 
 ## Clean up: deploys 3 and 4
 
@@ -124,7 +125,7 @@ The old field does no harm while it waits. Before it leaves the contract, settle
 
 1. **Does its policy allow the drop?** `prisma migration status --db <url>` or `prisma migration ref policy show <ref>` shows it. A database with `data-loss-forbidden` refuses the drop, and every later migration with it. Don't suggest changing the policy: whoever set it chose to keep the data.
 2. **What would be lost?** Run the count above again, and look at the rows.
-3. **Does the owner agree?** Tell them, in their words, which old values will be deleted for good and what holds them now, show them any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
+3. **Does the owner agree?** Tell them, in their words, which old values will be deleted for good and what holds them now, show them the records you guessed and any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
 
 If the policy forbids it or the owner says no, stop here: keep the old field in the contract as optional, stop writing it in the next deploy, and tell the owner that the column stays.
 
