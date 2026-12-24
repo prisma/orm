@@ -627,8 +627,13 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       calls,
       originSchemaName: (name) => schemaNameBeforeRenames(name, options.statements),
     });
-    if (views.conflicts.length > 0) {
-      return plannerFailure(views.conflicts);
+    const allowed = options.policy.allowedOperationClasses;
+    const refusedSteps = views.steps.filter((step) => !allowed.includes(step.operationClass));
+    if (views.conflicts.length > 0 || refusedSteps.length > 0) {
+      return plannerFailure([
+        ...views.conflicts,
+        ...refusedSteps.map((step) => conflictForDisallowedCall(step, allowed)),
+      ]);
     }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a

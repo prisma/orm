@@ -128,7 +128,7 @@ function plan(
 }
 
 /** As `migration plan` plans: from the schema the origin contract describes. */
-export function planMigration(input: PlanInput) {
+export function planMigration(input: PlanInput & { readonly additive?: boolean }) {
   return plan({ ...input, schema: postgresContractToSchema(input.from, postgresTypeComponents) });
 }
 

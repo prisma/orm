@@ -146,7 +146,7 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database had a contract signature for the space before the run. */
   readonly signed: boolean;
-  /** The schemas the session looks in, in order; read only when the contract declares a view. */
+  /** The schemas the session looks in, in order, as the operation starts: an earlier one can change them. Read only when the contract declares a view. */
   readonly searchPath: readonly string[];
 }
 
@@ -425,6 +425,15 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return ok({ perSpaceResults, removedSignatures });
   }
 
+  private async readSearchPath(
+    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
+  ): Promise<readonly string[]> {
+    const { rows } = await driver.query<{ schema: string }>(
+      'SELECT unnest(current_schemas(false))::text AS schema',
+    );
+    return rows.map(({ schema }) => schema);
+  }
+
   private async applyPlan(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
@@ -438,18 +447,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
-    const searchPath = Object.keys(options.destinationContract.storage.namespaces).some((id) =>
+    const { destinationContract } = options;
+    const declaresView = Object.keys(destinationContract.storage.namespaces).some((id) =>
       declaresViewIn(
-        options.destinationContract,
-        resolveDdlSchemaForNamespaceStorage(options.destinationContract.storage, id),
+        destinationContract,
+        resolveDdlSchemaForNamespaceStorage(destinationContract.storage, id),
       ),
-    )
-      ? (
-          await driver.query<{ schema: string }>(
-            'SELECT unnest(current_schemas(false))::text AS schema',
-          )
-        ).rows.map(({ schema }) => schema)
-      : [];
+    );
     for (const operation of ops) {
       options.callbacks?.onOperationStart?.(operation);
       try {
@@ -471,7 +475,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operations: ops,
           edges: options.migrationEdges,
           signed,
-          searchPath,
+          searchPath: declaresView ? await this.readSearchPath(driver) : [],
         };
 
         // Prechecks: only run if enabled

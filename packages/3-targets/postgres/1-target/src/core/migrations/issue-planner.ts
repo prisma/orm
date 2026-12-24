@@ -105,6 +105,7 @@ import {
   SetDefaultCall,
   SetExtensionSchemaCall,
   SetNotNullCall,
+  ViewSqlCall,
 } from './op-factory-call';
 import type { ForeignKeySpec } from './operations/shared';
 import { stackDataTypes } from './planner-sql-checks';
@@ -340,11 +341,14 @@ function locationForCall(call: PostgresOpFactoryCall): SqlPlannerConflict['locat
 }
 
 export function conflictForDisallowedCall(
-  call: PostgresOpFactoryCall,
+  call: PostgresOpFactoryCall | ViewSqlCall,
   allowed: readonly string[],
 ): SqlPlannerConflict {
   const summary = `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`;
-  const location = locationForCall(call);
+  const location =
+    call instanceof ViewSqlCall
+      ? { entityKind: 'view', entityName: call.viewName }
+      : locationForCall(call);
   return {
     kind: 'MIGRATION.POLICY_VIOLATION',
     summary,

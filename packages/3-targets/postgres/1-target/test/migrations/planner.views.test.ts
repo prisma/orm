@@ -105,6 +105,23 @@ describe('migration plan', () => {
     },
   );
 
+  it('refuses the step of a changed view, and not of a new one, where the policy allows additive operations alone', async () => {
+    const changed = contractOf({
+      public: { table: { customer }, view: { totals: viewOf({ customer_id: int8 }) } },
+    });
+
+    expect(conflictsOf(planMigration({ from: withView, to: changed, additive: true }))).toEqual([
+      expect.objectContaining({
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        refusedOperationClass: 'widening',
+        location: { entityKind: 'view', entityName: 'totals' },
+      }),
+    ]);
+    expect(
+      await operationIds(planMigration({ from: withTable, to: withView, additive: true })),
+    ).toEqual(['unfilled view."public"."totals"']);
+  });
+
   it('gives each view a step with an id of its own', async () => {
     const to = contractOf({
       a: { view: { 'b.c': totals, totals } },
