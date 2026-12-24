@@ -1,10 +1,10 @@
 import type { NormalizeStorage } from '@internal/contract/hashing';
 import { compareCodeUnits, createStorageSort } from '@internal/contract/hashing-utils';
 import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { FALSE_BY_DEFAULT_COLLATION_FLAGS } from './collation';
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
-const FALSE_BY_DEFAULT_COLLATION_FLAGS = new Set(['caseLevel', 'numericOrdering']);
 const FALSE_BY_DEFAULT_INDEX_FLAGS = new Set(['unique', 'sparse']);
 const SUBSCHEMA_KEYWORDS = new Set(['items', 'not', 'additionalProperties', 'additionalItems']);
 const SUBSCHEMA_LIST_KEYWORDS = new Set(['oneOf', 'anyOf', 'allOf', 'items']);

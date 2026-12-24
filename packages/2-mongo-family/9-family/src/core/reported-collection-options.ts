@@ -12,11 +12,6 @@ export function isDisabledChangeStream(value: { readonly enabled: boolean } | un
   return value !== undefined && value.enabled === false;
 }
 
-/** Whether a collation is the `simple` one, which MongoDB reports as no collation. */
-export function isSimpleCollation(value: { readonly locale: string } | undefined): boolean {
-  return value?.locale === 'simple';
-}
-
 /** Whether MongoDB reports a validator given as `validator`: it reports none for an empty one. */
 export function reportsValidator(
   validator: Readonly<Record<string, unknown>> | undefined,

@@ -1,6 +1,7 @@
 export { RelationKeys } from '@internal/framework-components/runtime';
 export { buildMongoStorage } from '../build-mongo-storage';
 export { canonicalize } from '../canonicalize';
+export { isSimpleCollation, writtenCollationsMatch } from '../collation';
 export type { CollectionControlPolicies } from '../collection-control-policies';
 export {
   collectionControlPoliciesOf,

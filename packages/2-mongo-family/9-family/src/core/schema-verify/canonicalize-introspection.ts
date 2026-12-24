@@ -14,7 +14,7 @@
  * so either authoring style verifies.
  */
 
-import { canonicalize } from '@internal/mongo-contract';
+import { canonicalize, isSimpleCollation } from '@internal/mongo-contract';
 import type {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
@@ -33,7 +33,6 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   isDisabledChangeStream,
-  isSimpleCollation,
   reportedCappedMax,
   reportedCappedSize,
 } from '../reported-collection-options';
