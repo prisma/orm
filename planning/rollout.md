@@ -59,6 +59,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 44 | The upgrade guide says, among the steps before an upgrade, how to find documents that hold `null` where an `upsert` would increment or push | 1.4, in the upgrade instructions of prisma/orm#31621 | The published text |
 | 45 | `db update` never offers to drop a collection that an extension's contract declares | 1.9 (TML-4511) | A test with an extension that has a collection |
 | 46 | The new contract format records a field marked `@ignore` in a Prisma 6 schema, so no plan removes its values | 1.1, part of prisma/orm#31647 | A test in that pull request |
+| 47 | `db update` and `db migrate` say so before they replace a unique index under the same name, because equal values make the new one fail after the old one is gone | 1.11, with the filter for optional fields | A test with two equal values |
 
 ## 2. The release
 
