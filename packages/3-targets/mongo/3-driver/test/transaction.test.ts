@@ -17,6 +17,7 @@ import mongoRuntimeDriver from '../src/exports/runtime';
 import {
   collect,
   dbName,
+  delayAnswersTo,
   loseConnectionOn,
   type ObservedDriver,
   observedDriver,
@@ -103,7 +104,7 @@ describe('requests in one transaction', () => {
     expect(await items.countDocuments({ n: 1 })).toBe(1);
   });
 
-  it.each(['commit', 'rollback'] as const)('closes an open cursor before the %s', async (end) => {
+  it.each(['commit', 'rollback'] as const)('closes an open cursor after the %s', async (end) => {
     await seed(250);
     const transaction = await observed.driver.beginTransaction();
     const rows = transaction.execute(readAll())[Symbol.asyncIterator]();
@@ -116,9 +117,24 @@ describe('requests in one transaction', () => {
     });
     expect(observed.sent).toEqual([
       'aggregate',
-      'killCursors',
       end === 'commit' ? 'commitTransaction' : 'abortTransaction',
+      'killCursors',
     ]);
+  });
+
+  it('aborts first after a failure, and does not wait long to close the open cursors', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+    const streams = [1, 2].map(() => transaction.execute(readAll())[Symbol.asyncIterator]());
+    for (const stream of streams) await stream.next();
+    await delayAnswersTo(observed.client, 'killCursors', 2, 4000);
+    observed.sent.length = 0;
+
+    const start = performance.now();
+    await expect(run(transaction, unknownStage())).rejects.toThrow(/nope/);
+
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(observed.sent).toEqual(['aggregate', 'abortTransaction', 'killCursors', 'killCursors']);
   });
 
   it('sends statements that arrived before the commit, and commits them', async () => {

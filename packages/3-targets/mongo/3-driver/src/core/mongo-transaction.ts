@@ -11,6 +11,9 @@ import {
   transactionUnsupportedError,
 } from './transaction-errors';
 
+/** A cursor can only be closed on the server that opened it. When that server is gone, `mongodb` would wait 30 seconds for it by default, for each cursor. */
+const CLOSE_CURSOR_LIMIT_MS = 1000;
+
 export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTransaction {
   readonly #session: ClientSession;
   readonly #openCursors = new Set<AbstractCursor<Document>>();
@@ -39,7 +42,6 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       this.#assertUsable();
       this.#closed = true;
       try {
-        await this.#closeCursors();
         await this.#session.commitTransaction();
       } catch (error) {
         throw isTransactionGone(error) ? endedByServerError(error) : error;
@@ -81,7 +83,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       }
     } finally {
       this.#openCursors.delete(cursor);
-      await this.#inTurn(() => cursor.close());
+      await this.#inTurn(() => cursor.close({ timeoutMS: CLOSE_CURSOR_LIMIT_MS }));
     }
   }
 
@@ -117,14 +119,18 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     for (const document of documents) BSON.serialize(document, this.db.bsonOptions);
   }
 
-  /** MongoDB keeps the cursor of an unfinished stream open after the transaction ends. */
-  async #closeCursors(): Promise<void> {
-    for (const cursor of this.#openCursors) await cursor.close();
-  }
-
-  /** Aborts the transaction unless a commit was attempted. An abort that doesn't arrive is no error, because the server then ends the transaction at its time limit. */
+  /**
+   * Aborts the transaction unless a commit was attempted. An abort that doesn't arrive is no error, because the server then ends the transaction at its time limit.
+   *
+   * The abort goes first, because it frees the documents the transaction changed. MongoDB keeps the cursor of an unfinished stream open after that, so each is closed too, before the session it needs ends.
+   */
   async #end(): Promise<void> {
-    await this.#closeCursors();
+    if (this.#session.inTransaction()) {
+      await this.#session.abortTransaction().catch(() => undefined);
+    }
+    await Promise.allSettled(
+      Array.from(this.#openCursors, (cursor) => cursor.close({ timeoutMS: CLOSE_CURSOR_LIMIT_MS })),
+    );
     await this.#session.endSession().catch(() => undefined);
   }
 }

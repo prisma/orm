@@ -139,7 +139,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 | Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED` |
 | Runtime | `transaction(fn)`. It owns the transaction activity, the refusal of work after the end, and the two `RUNTIME.*` errors |
 
-`rollback()` never rejects, and does nothing after a commit attempt or an abort. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.
+`rollback()` never rejects, and does nothing after a commit attempt or an abort. The driver sends the abort first, and then closes the cursors of open row streams, for at most one second. When no primary can be reached, the abort waits for one as long as the client's `serverSelectionTimeoutMS` says, 30 seconds by default, so a failed statement, `rollback()` and a call whose `fn` threw reject only after that. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.
 
 `inTransaction()` is `false` on a runtime and `true` on `tx`. Code that is given either, such as the ORM, uses it to decide whether it can send a second statement after a failure, or has to open a transaction of its own.
 

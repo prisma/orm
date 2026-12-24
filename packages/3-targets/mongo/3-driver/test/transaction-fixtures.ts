@@ -73,6 +73,20 @@ export async function loseConnectionOn(client: MongoClient, command: string, tim
   });
 }
 
+/** Makes the server answer the next `times` commands with this name only after `delay` milliseconds. */
+export async function delayAnswersTo(
+  client: MongoClient,
+  command: string,
+  times: number,
+  delay: number,
+) {
+  await client.db('admin').command({
+    configureFailPoint: 'failCommand',
+    mode: { times },
+    data: { failCommands: [command], blockConnection: true, blockTimeMS: delay },
+  });
+}
+
 /** A second copy of the `mongodb` package, as an application that also uses Mongoose can have. Its classes are not those of the first. */
 export function secondCopyOfMongodb(): typeof import('mongodb') {
   const require = createRequire(import.meta.url);
