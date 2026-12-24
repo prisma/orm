@@ -2715,13 +2715,25 @@ Follow these steps for the collection the error names, if it holds documents you
 
 #### Checking that a MongoDB copy has ended
 
-MongoDB can keep running an aggregate that ends in `$out` or `$merge` after the connection that sent it drops, so a count taken while it runs shows a copy that has not finished yet. In `mongosh`, connected to the database the copy runs on, this lists the copies into `items` that are still running. It lists only aggregates of that database whose last stage writes into `items`, so it does not list the application's reads of `items` or a copy in another database:
+MongoDB can keep running an aggregate that ends in `$out` or `$merge` after the connection that sent it drops, so a count taken while it runs shows a copy that has not finished yet. This is how to check, for a copy into `items`:
 
-```js
-db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["items", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }])
-```
+1. Stop the application's writes.
+2. In `mongosh`, connected to the database the copy runs on, on the primary of its replica set, run this query. If the copy writes into another database, add that database's name after `db.getName()`, as in `[db.getName(), "archive"]`.
 
-Put the name of the collection the copy writes into in place of `"items"`. The `$currentOp` stage shows each operation's command in full, however long. `db.currentOp()` cuts a command over 1 KB down to a string under `$truncated`, without its database or its pipeline, so use this query, not `db.currentOp()`. Wait until it lists nothing. Or end the copy with `db.killOp(<the opid it lists>)`, then run the query again until it lists nothing: `killOp` only marks the operation to end, and it can run on for a moment.
+   ```js
+   db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ op: "none", lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [db.getName()]] }, op: { $nin: ["query", "getmore"] }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }] }] } }])
+   ```
+
+3. When it lists nothing, run it again after a few seconds. Go on only if it still lists nothing.
+4. Compare `items` with the collections the copy reads. An empty answer shows that the copy has ended, not that it is complete: it may have failed. **Never empty or drop a collection the copy reads because the query lists nothing.** Do that only when the comparison shows that `items` holds every document it should.
+
+**What the query lists.** While a `$merge` writes a document, MongoDB can show that write, an update of `items`, in place of the aggregate, and between two writes an operation without a namespace or a command. So the query lists every operation on the database that is not a read, and any operation of the kind `none` that has a session. It therefore lists the application's writes too, to any collection, and never becomes empty for long while they go on. Use this query, not `db.currentOp()`, which cuts a command over 1 KB down to a string under `$truncated`.
+
+**To end the copy instead of waiting**, run the query until it shows the aggregate that ends in `$out` or `$merge` into `items`. The same copy can also appear as an update, and the application's writes look like that too, so take the `opid` from the aggregate. Then run `db.killOp(<that opid>)` and continue with step 3: `killOp` only marks the operation to end, and it can run on for a moment. A `$merge` that is ended keeps the documents it has already written.
+
+**If the server refuses the query** because you lack the `inprog` privilege, connect as the database user that ran the copy, and put `allUsers: false` in place of `allUsers: true`. MongoDB lets every user see their own operations that way, except on a sharded cluster, where the query always needs `inprog`. As any other user, the query then lists nothing even while the copy runs.
+
+**If the server does not support `$currentOp`**, as on [Atlas Free](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) and [Atlas Flex](https://www.mongodb.com/docs/atlas/reference/flex-limitations/) clusters, you cannot see whether the copy has ended. Then only the comparison in step 4 protects the documents. While `items` is not complete, the copy may still be filling it, and an `$out` shows nothing in `items` until it has finished.
 
 ### MIGRATION.PRISMA_TABLES_MISSING
 

@@ -7,6 +7,7 @@ import { dataTransform, deleteDocuments, rawAggregate } from '@internal/target-m
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { outInterruptingClient } from './out-interruption-proxy';
+import { printedQueryOf } from './printed-query';
 import { contract, NS, useStatementsDatabase } from './runner-statements-fixtures';
 
 const live = useStatementsDatabase('runner_statements_time_series_moves_test');
@@ -52,8 +53,9 @@ const UNSURE = (source: string) =>
 const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
-const COPY_ENDED =
-  'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
+const copyEnded = (into: string, stage: string, databases = 'db.getName()') =>
+  `first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes. In mongosh, connected to this database on the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ op: "none", lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [${databases}]] }, op: { $nin: ["query", "getmore"] }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }] }] } }]). It lists the copy while it runs, at times as an update or with an empty command, and any other write to the database. When it lists nothing, run it again after a few seconds, and go on only if it still lists nothing. To end the copy instead of waiting, run the query until it shows the aggregate that ends in ${stage} into collection ${into}, pass the opid of that operation to db.killOp(), and wait for the query to list nothing in the same way: killOp only marks the copy to end. If the server refuses the query because you lack the inprog privilege, connect as the database user this command ran as, and put allUsers: false in the query. As any other user, it then lists nothing even while the copy runs. If the server does not support $currentOp, as on Atlas Free and Flex clusters, you cannot see whether the copy has ended, and a target that is not complete may still be filling. Never empty a collection the copy reads because the query lists nothing: do that only when a comparison shows that collection ${into} holds every document it should.`;
+const COPY_ENDED = copyEnded('measurements', '$out');
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
@@ -370,27 +372,12 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
         .command({ killOp: 1, op: Reflect.get(Object(op), 'opid') });
     }
   };
-  /** The copies into collection measurements that the server is running, as the advice's $currentOp lists them. */
-  const runningCopies = () =>
-    currentOps({
-      'command.$db': live.db().databaseName,
-      $expr: {
-        $let: {
-          vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: '$command.pipeline' } }, 0] } },
-          in: {
-            $and: [
-              { $in: ['$$last.k', [{ $literal: '$out' }, { $literal: '$merge' }]] },
-              {
-                $in: [
-                  'measurements',
-                  ['$$last.v', '$$last.v.coll', '$$last.v.into', '$$last.v.into.coll'],
-                ],
-              },
-            ],
-          },
-        },
-      },
-    });
+  /** What the server lists for the query the advice prints. */
+  const runningCopies = async (): Promise<readonly unknown[]> => {
+    const pipeline = printedQueryOf(COPY_ENDED, live.db().databaseName);
+    return (await live.db().admin().command({ aggregate: 1, pipeline, cursor: {} }))['cursor']
+      .firstBatch;
+  };
 
   it(
     'says to check that the copy is no longer running before counting, since MongoDB can finish the $out after the connection drops',
