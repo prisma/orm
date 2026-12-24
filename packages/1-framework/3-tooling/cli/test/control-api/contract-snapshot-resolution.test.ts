@@ -116,29 +116,34 @@ describe('resolveContractRefToSnapshot', () => {
     }
   });
 
-  it('falls back to the emitted contract when its storage hash matches', async () => {
-    await seedBaselineMigration();
-    await writeRef(refsDir, 'floating', { hash: HASH_FLOAT, invariants: [] });
-    const result = await resolveContractRefToSnapshot({
-      config,
-      migrationsDir,
-      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
-      refInput: 'floating',
-      contractPathAbsolute,
-      argument: 'the contract argument',
-      fallbackToEmitted: true,
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value).toEqual({
-        hash: HASH_FLOAT,
-        contractJson: contractJsonForHash(HASH_FLOAT),
-        contractJsonPath: contractPathAbsolute,
-        source: 'emitted',
-        ref: { name: 'floating', hash: HASH_FLOAT, invariants: [] },
+  it.each([1, 2])(
+    'falls back to the emitted contract in format version %i when its storage hash matches, keeping that version',
+    async (formatVersion) => {
+      const emitted = { ...contractJsonForHash(HASH_FLOAT), formatVersion };
+      await writeFile(contractPathAbsolute, JSON.stringify(emitted));
+      await seedBaselineMigration();
+      await writeRef(refsDir, 'floating', { hash: HASH_FLOAT, invariants: [] });
+      const result = await resolveContractRefToSnapshot({
+        config,
+        migrationsDir,
+        migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
+        refInput: 'floating',
+        contractPathAbsolute,
+        argument: 'the contract argument',
+        fallbackToEmitted: true,
       });
-    }
-  });
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toEqual({
+          hash: HASH_FLOAT,
+          contractJson: emitted,
+          contractJsonPath: contractPathAbsolute,
+          source: 'emitted',
+          ref: { name: 'floating', hash: HASH_FLOAT, invariants: [] },
+        });
+      }
+    },
+  );
 
   it('refuses to fall back to an emitted contract a release candidate wrote', async () => {
     await seedBaselineMigration();

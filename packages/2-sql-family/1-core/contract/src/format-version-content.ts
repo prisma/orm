@@ -7,7 +7,7 @@ export const SQL_CONTRACT_FORMAT_VERSIONS = [1, 2] as const;
 
 export type SqlContractFormatVersion = (typeof SQL_CONTRACT_FORMAT_VERSIONS)[number];
 
-/** The part of a contract that an entry looks at, as plain JSON: no namespace, table or index in it is a class instance. On writing it is in the normal form the file will have. */
+/** The part of a contract that an entry looks at, as plain JSON: no namespace, table or index in it is a class instance. The answer that counts is the one for the family's normal form, which leaves out fields that equal their absence; a file is first looked at as it is. */
 export interface SqlContractJson {
   readonly storage: {
     readonly namespaces: Readonly<
@@ -27,7 +27,7 @@ export interface SqlContractJson {
 export interface FormatVersionContent {
   /** The version that added the content. */
   readonly version: SqlContractFormatVersion;
-  /** Names the content in `contract`, such as `the view "public.totals"`, or gives undefined when it has none. */
+  /** The text a refusal uses for the content in `contract`, such as `the view "public.totals"`, or undefined when it has none. */
   readonly nameIn: (contract: SqlContractJson) => string | undefined;
 }
 
