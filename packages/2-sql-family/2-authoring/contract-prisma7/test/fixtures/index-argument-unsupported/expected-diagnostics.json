@@ -75,7 +75,7 @@
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 22,
-    "message": "\"Post\": @index argument \"ops\" on field \"title\" names the operator class with its schema, \"pg_catalog.text_pattern_ops\", which Prisma 8 cannot describe. Write ops: raw(\"text_pattern_ops\"). Prisma 7 plans no change for that edit when the class is the one the database uses."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" names the operator class with its schema, \"pg_catalog.text_pattern_ops\", which Prisma 8 cannot describe. Write ops: raw(\"text_pattern_ops\"). Prisma 7 plans no change for that edit when the class is the one the database uses. On a new database, the class's schema must then be on the search path when the index is created."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",

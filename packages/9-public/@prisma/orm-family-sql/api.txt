@@ -1237,10 +1237,18 @@
 ./contract-prisma7/provider: interface Prisma7ExtensionPack, readonly required property importPath: string
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping extends Prisma7TypeMapping
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping, readonly required property extension: string
+./contract-prisma7/provider: interface Prisma7IndexComparison
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property column: Prisma7ColumnType
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property columnName: string
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property list: boolean
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property nativeEnum: undefined | { readonly namespaceId: string; readonly typeName: string; readonly members: readonly { readonly value: string; }[]; }
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property not: boolean
+./contract-prisma7/provider: interface Prisma7IndexComparison, readonly required property value: Prisma7IndexValue
 ./contract-prisma7/provider: interface Prisma7OperatorClasses
 ./contract-prisma7/provider: interface Prisma7OperatorClasses, readonly required property named: Readonly<Record<string, string>>
 ./contract-prisma7/provider: interface Prisma7OperatorClasses, readonly required property raw: (sql: string) => Prisma7RawOperatorClass
 ./contract-prisma7/provider: interface Prisma7TargetBinding
+./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property indexPredicate?: (comparisons: readonly Prisma7IndexComparison[]) => string | undefined
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property operatorClasses?: Prisma7OperatorClasses
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property orderedIndexTypes?: readonly string[]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
@@ -1262,6 +1270,7 @@
 ./contract-prisma7/provider: interface Prisma7TypeMapping
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property args: readonly unknown[]
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property constructorPath: readonly string[]
+./contract-prisma7/provider: type Prisma7IndexValue = { readonly kind: 'boolean'; readonly value: boolean; } | { readonly kind: 'null'; } | { readonly kind: 'number'; readonly value: string; } | { readonly kind: 'string'; readonly value: string; }
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
 ./contract-prisma7/provider: type Prisma7RawOperatorClass = { readonly kind: 'class'; readonly name: string; } | { readonly kind: 'notAClass'; } | { readonly kind: 'parameterized'; } | { readonly kind: 'schemaQualified'; readonly unqualified: string; }
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
@@ -1360,6 +1369,7 @@
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property databaseTypes?: Record<string, AuthoredStorageTypeInstance>
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property enums?: Record<string, EnumTypeHandle>
+./contract-ts/contract-builder: interface ContractDefinition, readonly optional property exactIndexNamesOnly?: boolean
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property extensions?: Record<string, ExtensionPackRef<'sql', string>>
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property foreignKeyDefaults?: ForeignKeyDefaultsState
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property namespaces?: readonly string[]
