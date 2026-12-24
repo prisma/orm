@@ -108,6 +108,8 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
 
+**Wait for the review bot after a pull request is marked ready.** It reviews again by itself then. On 2026-12-24 that sent three pull requests back to draft after Will had been asked, one of them after he had approved it.
+
 **When you ask Will to approve one,** set its tickets to "In Review" in Linear and link the pull request. He has a view of the tickets in that state, so it means exactly "waits for Will". Set them back to "In Progress" when a pull request becomes a draft again or he has approved it.
 
 **Before you ask Will,** run the `write-pr-description` skill's `scripts/cold-read.sh <number> prisma/orm` on the final page. A reader without context says what it learned from the title and the opening. If it missed what changes, for whom, why, or what approving means accepting, the session rewrites the opening first. On 2026-12-24 the first three pages that were waiting for him all failed this.
