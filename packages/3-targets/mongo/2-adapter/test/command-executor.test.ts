@@ -412,15 +412,4 @@ describe('MongoInspectionExecutor', () => {
     expect(names).toContain('alpha');
     expect(names).toContain('beta');
   });
-
-  it('listCollections returns only the collection the command names', async () => {
-    await db.createCollection('alpha');
-    await db.createCollection('beta');
-
-    const results = await new ListCollectionsCommand('beta').accept(
-      new MongoInspectionExecutor(db),
-    );
-
-    expect(results.map((doc) => doc['name'])).toEqual(['beta']);
-  });
 });

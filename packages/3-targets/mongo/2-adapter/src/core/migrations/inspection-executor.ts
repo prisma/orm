@@ -25,8 +25,7 @@ export class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Pr
     }
   }
 
-  async listCollections(cmd: ListCollectionsCommand): Promise<Document[]> {
-    const filter = cmd.collection === undefined ? {} : { name: cmd.collection };
-    return this.db.listCollections(filter).toArray();
+  async listCollections(_cmd: ListCollectionsCommand): Promise<Document[]> {
+    return this.db.listCollections().toArray();
   }
 }

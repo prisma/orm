@@ -1456,8 +1456,7 @@
 ./query-ast/control: class DropIndexCommand, readonly required property name: string
 ./query-ast/control: class DropIndexCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
 ./query-ast/control: class ListCollectionsCommand extends MongoAstNode
-./query-ast/control: class ListCollectionsCommand, constructor(collection?: string)
-./query-ast/control: class ListCollectionsCommand, readonly optional property collection?: string
+./query-ast/control: class ListCollectionsCommand, constructor()
 ./query-ast/control: class ListCollectionsCommand, readonly required property kind: "listCollections"
 ./query-ast/control: class ListCollectionsCommand, required method accept<R>(visitor: MongoInspectionCommandVisitor<R>): R
 ./query-ast/control: class ListIndexesCommand extends MongoAstNode
@@ -2330,8 +2329,7 @@
 ./query-ast: class InsertOneCommand, readonly required property document: Record<string, MongoValue>
 ./query-ast: class InsertOneCommand, readonly required property kind: "insertOne"
 ./query-ast: class ListCollectionsCommand extends MongoAstNode
-./query-ast: class ListCollectionsCommand, constructor(collection?: string)
-./query-ast: class ListCollectionsCommand, readonly optional property collection?: string
+./query-ast: class ListCollectionsCommand, constructor()
 ./query-ast: class ListCollectionsCommand, readonly required property kind: "listCollections"
 ./query-ast: class ListCollectionsCommand, required method accept<R>(visitor: MongoInspectionCommandVisitor<R>): R
 ./query-ast: class ListIndexesCommand extends MongoAstNode

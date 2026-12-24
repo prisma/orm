@@ -3250,7 +3250,7 @@ export class MongoMigrationRunner {
     for (const index of documents) {
       const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
       const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
-      // Reading the collection costs a round trip, so only an index whose match depends on it pays.
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
       if (whenInherited === whenOwn) {
         if (whenOwn) return true;
         continue;
@@ -3271,9 +3271,7 @@ export class MongoMigrationRunner {
     collection: string,
     inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
   ): Promise<CollationOptions | undefined> {
-    const collections = await inspectionExecutor.listCollections(
-      new ListCollectionsCommand(collection),
-    );
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
     return collectionCollationIn(collections, collection);
   }
 
