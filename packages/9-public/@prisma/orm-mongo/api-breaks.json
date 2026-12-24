@@ -1,20 +1,20 @@
 [
   {
     "path": "./runtime",
-    "export": "MongoClient",
-    "test": "type",
-    "kind": "allowed",
-    "lastRelease": "8.0.1",
-    "fingerprint": "bcfb3a896b323f0f",
-    "reason": "The shape of a query plan gains optional properties. The result type of `prepare` asks whether the callback returned a plan, and TypeScript compares two such conditional types only when the plan type in them is identical, so it reports a difference. A call of `prepare` compiles and is typed as before."
-  },
-  {
-    "path": "./runtime",
     "export": "MongoPrepareMember",
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "9d5e76fbd0dceaad",
-    "reason": "The shape of a query plan gains optional properties. The result type of `prepare` asks whether the callback returned a plan, and TypeScript compares two such conditional types only when the plan type in them is identical, so it reports a difference. A call of `prepare` compiles and is typed as before."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoClient",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "bcfb3a896b323f0f",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   }
 ]
