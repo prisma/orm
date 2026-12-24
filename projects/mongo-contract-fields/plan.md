@@ -5,7 +5,7 @@
 ## How it reaches `main`
 
 - **Group A changes no storage hash and no stored file format.** These slices start from `main` and merge as soon as they are approved.
-- **Group B changes hashes.** It ships in one release with the slices of the migration-values project that change stored files, and with the client API's change to `roots` if that is ready. It does not wait for other projects. B1 starts from `main`, or from A2's branch while that is not merged; the others are stacked on it.
+- **Group B changes hashes.** It ships in one release with the slices of the migration-values project that change stored files. It does not wait for other projects. The client API's change to `roots` moves no hash and merges on its own; whoever merges second regenerates the fixtures. B1 starts from `main`, or from A2's branch while that is not merged; the others are stacked on it.
 
 Will approves each pull request. It stays a draft until the coordinator of the MongoDB GA work has judged it.
 
@@ -130,3 +130,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: slice 0 ran on the published packages. Every defect was confirmed. 8.0.1-ea.0 refuses the new files, and commands handle a migration with no operations, so the design stands.
 - 2026-12-24: slice A5 added. Two data types can share a BSON type and still refuse each other's values; the ORM wrong-data project found it.
 - 2026-12-24: after the plan's review, the derivation (A2) and Prisma's own collections (B2) became slices of their own, the slices were numbered again, and group B got its routine for the time it waits.
+- 2026-12-24: the client API's change to `roots` left group B, because it changes no hash and no format.
