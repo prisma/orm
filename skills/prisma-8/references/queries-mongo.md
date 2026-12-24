@@ -215,7 +215,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **A filter that came out empty is refused when the write runs.** After `.where({})`, or a filter object built from data with no fields, the six writes and `upsert` throw `ORM.WHERE_MISSING` before anything is sent. `.where({ tenantId }).where({})` still runs. A `.variant(...)` is not a filter: `.variant('bug').deleteAll()` and `.variant('bug').upsert(...)` are refused, and `.variant('bug').where(all()).deleteAll()` deletes every bug.
 
-**Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the count. An update counts the documents that matched, whether or not they changed, so 0 means that no document matched; `db.execute(plan)` counts the same way.
+**Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the count. An update counts the documents that matched, whether or not they changed, so 0 means that no document matched. `db.execute(plan)` counts the same way, except that a builder's `upsertOne`, or a raw update with `upsert: true`, that inserts a document counts it as 1 although nothing matched.
 
 **Do something once.** To let only one caller claim a job or send a mail, put the old value in the filter and check for 1:
 
