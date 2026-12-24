@@ -372,8 +372,7 @@ describe('decodeMongoRow', () => {
         ),
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
-        message:
-          `Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
+        message: `Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: {
           documentId: '65f0000000000000000000a1',
           wirePreview: '{"owner":"65f0000000000000000000a1","at":"1970-01-01T00:00:00.000Z"}',
@@ -387,7 +386,7 @@ describe('decodeMongoRow', () => {
         kind: 'document',
         nullable: false,
         row: true,
-        fields: shape.fields,
+        fields: { f: { kind: 'leaf', codecId: 'throws@1', nullable: true } },
       };
       const insertResult: MongoResultShape = {
         kind: 'document',
@@ -404,8 +403,7 @@ describe('decodeMongoRow', () => {
           'items',
         ),
       ).rejects.toMatchObject({
-        message:
-          `Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
+        message: `Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { path: 'f', documentId: '65f0000000000000000000a2' },
       });
     });
@@ -414,8 +412,7 @@ describe('decodeMongoRow', () => {
       await expect(
         decodeMongoRow({ _id: 7, f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
-        message:
-          `Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
+        message: `Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { documentId: '7' },
       });
     });
@@ -445,8 +442,7 @@ describe('decodeMongoRow', () => {
       await expect(
         decodeMongoRow({ _id: 'order-7', f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
-        message:
-          `Failed to decode field f of the document with _id "order-7" in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
+        message: `Failed to decode field f of the document with _id "order-7" in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { documentId: '"order-7"' },
       });
     });
@@ -634,8 +630,7 @@ describe('decodeMongoRow', () => {
       if (!isRuntimeError(e)) return;
       expect({ code: e.code, message: e.message, details: e.details }).toEqual({
         code: 'RUNTIME.DECODE_FAILED',
-        message:
-          `Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. ${REPAIR}`,
+        message: `Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. ${REPAIR}`,
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',

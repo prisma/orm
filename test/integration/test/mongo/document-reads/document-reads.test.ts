@@ -1,5 +1,3 @@
-import { all } from '@internal/mongo-orm';
-import { MongoAggFieldRef, MongoExistsExpr, MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import {
   defineContract,
   enumType,
@@ -11,6 +9,9 @@ import {
   valueObject,
 } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
+import { all } from '@internal/mongo-orm';
+import { MongoExistsExpr, MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import { MongoParamRef } from '@internal/mongo-value';
 import { timeouts } from '@repo/test-utils';
 import { Int32, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -41,9 +42,15 @@ const userFields = {
 };
 const User = model('User', { collection: 'users', fields: userFields });
 
-const contract = defineContract({
-  roots: { users: 'User', guests: 'Guest', posts: 'Post', shops: 'Shop', people: 'Person', customers: 'Customer' },
-  enums: { Role },
+const contract = defineContract({ enums: { Role } }, () => ({
+  roots: {
+    users: 'User',
+    guests: 'Guest',
+    posts: 'Post',
+    shops: 'Shop',
+    people: 'Person',
+    customers: 'Customer',
+  },
   valueObjects: { Address },
   models: {
     User,
@@ -74,7 +81,7 @@ const contract = defineContract({
       fields: { _id: field.scalar(type.ObjectId()), company: field.scalar(type.String()) },
     }),
   },
-});
+}));
 
 const fits = { _id: id, name: 'Ada', tags: ['a'] };
 const row = {
@@ -182,7 +189,7 @@ describe('a required field with no value fails', () => {
     const runtime = await db.runtime();
     const users = db.query.from('users');
     for (const plan of [
-      users.match(MongoFieldFilter.eq('_id', id)).build(),
+      users.match(MongoFieldFilter.eq('_id', new MongoParamRef(id))).build(),
       users.project('name').build(),
       users.addFields((f) => ({ copy: f.name })).build(),
     ]) {
@@ -214,7 +221,7 @@ describe('a required field with no value fails', () => {
         .query(
           db.query
             .from('users')
-            .match(MongoFieldFilter.eq('_id', id))
+            .match(MongoFieldFilter.eq('_id', new MongoParamRef(id)))
             .findOneAndUpdate((f) => [f.hits.set(4)]),
         )
         .toArray(),
@@ -311,13 +318,11 @@ describe('a time stored in another form than a write stores', () => {
                   $concat: [
                     '$opensAt',
                     {
-                      $switch: {
-                        branches: [
-                          { case: { $eq: [{ $strLenCP: '$opensAt' }, 5] }, then: ':00.000' },
-                          { case: { $eq: [{ $strLenCP: '$opensAt' }, 8] }, then: '.000' },
-                        ],
-                        default: '00',
-                      },
+                      $cond: [
+                        { $eq: [{ $strLenCP: '$opensAt' }, 5] },
+                        ':00.000',
+                        { $cond: [{ $eq: [{ $strLenCP: '$opensAt' }, 8] }, '.000', '00'] },
+                      ],
                     },
                   ],
                 },
@@ -383,7 +388,7 @@ describe('a dotted key a pipeline writes', () => {
     const runtime = await db.runtime();
     const plan = db.query
       .from('users')
-      .addFields(() => ({ 'home.label': MongoAggFieldRef.of('name') }) as never)
+      .addFields((f) => ({ 'home.label': f.name }))
       .build();
     expect(await runtime.query(plan).toArray()).toMatchObject([
       { name: 'Ada', home: { city: 'Paris', tags: [], label: 'Ada' } },

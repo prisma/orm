@@ -18,7 +18,8 @@ import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
 const HEX = '64aa64aa64aa64aa64aa64aa';
-const MISSING = Symbol('no key');
+const ID = new ObjectId(HEX);
+const MISSING: unique symbol = Symbol('no key');
 
 type Field = Exclude<
   keyof Contract['domain']['namespaces']['unbound']['models']['T']['fields'],
@@ -30,7 +31,9 @@ let client: MongoClient;
 
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({
-    instanceOpts: [{ launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' }],
+    instanceOpts: [
+      { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
+    ],
     replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
   client = await new MongoClient(replSet.getUri()).connect();
@@ -41,7 +44,7 @@ afterAll(async () => {
   await replSet?.stop();
 }, timeouts.spinUpMongoMemoryServer);
 
-const stored = () => client.db('prisma6').collection<{ _id: number }>('T');
+const stored = () => client.db('prisma6').collection<{ _id: ObjectId }>('T');
 const database = () =>
   mongo({
     contract: contractFromJson<Contract>(contractJson),
@@ -55,7 +58,7 @@ beforeEach(async () => {
 
 /** What a read of `field` alone gives for a document that stores `value` in it: the value, or the problem its error names. */
 async function readOf(field: Field, value: unknown): Promise<unknown> {
-  await stored().insertOne({ _id: 1, ...(value === MISSING ? {} : { [field]: value }) });
+  await stored().insertOne({ _id: ID, ...(value === MISSING ? {} : { [field]: value }) });
   return database()
     .orm.T.select(field)
     .first()
@@ -64,7 +67,7 @@ async function readOf(field: Field, value: unknown): Promise<unknown> {
       (error: { code: string; details: Record<string, unknown> }) => {
         expect(error).toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          details: { collection: 'T', documentId: '1' },
+          details: { collection: 'T', documentId: HEX },
         });
         return error.details['problem'];
       },
@@ -153,18 +156,18 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
   });
 
   it('does not find a filled list by a filter until it is written', async () => {
-    await stored().insertOne({ _id: 1 });
+    await stored().insertOne({ _id: ID });
     const db = database();
     const found = () => db.orm.T.where({ tags: [] }).select('id', 'tags').all().toArray();
     const read = () => db.orm.T.select('id', 'tags').all().toArray();
 
     expect(await found()).toEqual([]);
-    expect(await read()).toEqual([{ id: 1, tags: [] }]);
+    expect(await read()).toEqual([{ id: HEX, tags: [] }]);
 
     await stored().updateMany({ tags: null }, { $set: { tags: [] } });
 
-    expect(await found()).toEqual([{ id: 1, tags: [] }]);
-    expect(await read()).toEqual([{ id: 1, tags: [] }]);
+    expect(await found()).toEqual([{ id: HEX, tags: [] }]);
+    expect(await read()).toEqual([{ id: HEX, tags: [] }]);
   });
 
   it.each<[Field, unknown, Document, readonly Document[] | Document, unknown]>([
@@ -193,17 +196,20 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
       [{ $set: { dt: { $toDate: '$dt' } } }],
       new Date(1700000000000),
     ],
-  ])('reads %s once a query of the upgrade instructions has repaired it: %#', async (field, value, filter, update, read) => {
-    expect(await readOf(field, value)).toEqual(expect.any(String));
-    const { modifiedCount } = await stored().updateMany(filter, update as Document);
-    expect(modifiedCount).toBe(1);
-    expect(await database().orm.T.select(field).first()).toEqual({ [field]: read });
-  });
+  ])(
+    'reads %s once a query of the upgrade instructions has repaired it: %#',
+    async (field, value, filter, update, read) => {
+      expect(await readOf(field, value)).toEqual(expect.any(String));
+      const { modifiedCount } = await stored().updateMany(filter, update as Document);
+      expect(modifiedCount).toBe(1);
+      expect(await database().orm.T.select(field).first()).toEqual({ [field]: read });
+    },
+  );
 
   it('writes nothing back when it fills a list', async () => {
-    await stored().insertOne({ _id: 1 });
+    await stored().insertOne({ _id: ID });
     await database().orm.T.select('tags').all();
-    expect(await stored().find().toArray()).toEqual([{ _id: 1 }]);
+    expect(await stored().find().toArray()).toEqual([{ _id: ID }]);
   });
 
   it('reads bytes', async () => {

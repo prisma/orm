@@ -51,13 +51,11 @@ If a collection stores several models without a discriminator, the script also r
 
 ```js
 db.shops.updateMany({ opensAt: /^\d{2}:\d{2}(:\d{2}(\.(\d{1,2}|\d{3}0+))?)?$/ }, [
-  { $set: { opensAt: { $substrCP: [{ $concat: ['$opensAt', { $switch: {
-    branches: [
-      { case: { $eq: [{ $strLenCP: '$opensAt' }, 5] }, then: ':00.000' },
-      { case: { $eq: [{ $strLenCP: '$opensAt' }, 8] }, then: '.000' },
-    ],
-    default: '00',
-  } }] }, 0, 12] } } },
+  { $set: { opensAt: { $substrCP: [{ $concat: ['$opensAt', { $cond: [
+    { $eq: [{ $strLenCP: '$opensAt' }, 5] },
+    ':00.000',
+    { $cond: [{ $eq: [{ $strLenCP: '$opensAt' }, 8] }, '.000', '00'] },
+  ] }] }, 0, 12] } } },
 ])
 ```
 

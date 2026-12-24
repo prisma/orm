@@ -10,12 +10,14 @@ import {
   defaultMongoDomainNamespaceId,
   type MongoContract,
   type MongoModelStorage,
+  type MongoNamespaceEntries,
   missingListMeansEmpty,
   mongoModelsOf,
   ownStoredNamesOf,
 } from '@internal/mongo-contract';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
 import { freezeMongoFieldShape, freezeMongoResultShape } from '@internal/mongo-query-ast/execution';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
@@ -61,7 +63,16 @@ function enumMembersOf(
       (member) => member.value,
     );
   }
-  return ownEntry(contract.storage.namespaces[namespaceId]?.entries.valueSet, entityName)?.values;
+  const entries = contract.storage.namespaces[namespaceId]?.entries;
+  return ownEntry(
+    entries === undefined
+      ? undefined
+      : blindCast<
+          MongoNamespaceEntries,
+          'a validated MongoDB contract holds MongoDB value sets under valueSet'
+        >(entries).valueSet,
+    entityName,
+  )?.values;
 }
 
 function valueObjectFields(

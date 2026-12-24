@@ -3,7 +3,20 @@ const { PrismaClient } = require('@prisma/client');
   const p = new PrismaClient();
   if (process.argv[2] === 'create') {
     await p.t.create({
-      data: { id: 1, s: 'a', i: 1, i32: 1, f: 1, b: true, big: 1n, dt: new Date(0), oid: '64aa64aa64aa64aa64aa64aa', bytes: Buffer.from('a'), role: 'USER', json: {}, point: { x: 1 } },
+      data: {
+        s: 'a',
+        i: 1,
+        i32: 1,
+        f: 1,
+        b: true,
+        big: 1n,
+        dt: new Date(0),
+        oid: '64aa64aa64aa64aa64aa64aa',
+        bytes: Buffer.from('a'),
+        role: 'USER',
+        json: {},
+        point: { x: 1 },
+      },
     });
   }
   const select = { id: true, tags: true, point: true, points: true };

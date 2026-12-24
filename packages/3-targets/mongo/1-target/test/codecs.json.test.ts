@@ -3,7 +3,6 @@ import {
   Binary,
   BSON,
   BSONRegExp,
-  BSONSymbol,
   Code,
   DBRef,
   Decimal128,

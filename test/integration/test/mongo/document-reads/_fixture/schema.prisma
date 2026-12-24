@@ -14,7 +14,7 @@ type Point {
 }
 
 model T {
-  id     Int       @id @map("_id")
+  id     String    @id @default(auto()) @map("_id") @db.ObjectId
   s      String
   so     String?
   i      Int
