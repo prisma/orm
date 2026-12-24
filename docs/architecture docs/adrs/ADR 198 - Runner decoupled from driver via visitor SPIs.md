@@ -53,6 +53,7 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
         this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),
+    readDatabaseVersionText: () => readDatabaseVersionText(controlDriver.db),
   };
 }
 ```

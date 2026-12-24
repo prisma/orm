@@ -26,8 +26,26 @@ A schema built from a contract stays as it is, `{ fromDatabase: false }`. A sche
 new MongoSchemaIR(collections, { fromDatabase: true });
 
 // After
-const { version } = await db.command({ buildInfo: 1 });
-new MongoSchemaIR(collections, { fromDatabase: true, databaseVersionText: version });
+const databaseVersionText = await readDatabaseVersionText(db);
+new MongoSchemaIR(collections, { fromDatabase: true, databaseVersionText });
+```
+
+`readDatabaseVersionText` is a function of your own. It returns `undefined` when the server refuses to give its version or answers without one, and lets every other error through. A server refuses when it does not allow the command (code 13) or does not know it (code 59):
+
+```ts
+import { type Db, MongoServerError } from 'mongodb';
+
+async function readDatabaseVersionText(db: Db): Promise<string | undefined> {
+  try {
+    const { version } = await db.command({ buildInfo: 1 });
+    return typeof version === 'string' ? version : undefined;
+  } catch (error) {
+    if (error instanceof MongoServerError && (error.code === 13 || error.code === 59)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
 ```
 
 `db sign` and `db verify` refuse a schema whose `databaseVersionText` is `undefined` or older than 7.0. Where code copies a schema with other collections, replace the constructor:
@@ -42,18 +60,12 @@ schema.withCollections(collections);
 
 ## `mongo-runner-dependencies-read-database-version`
 
-Skip this if you use the control adapter of `@prisma/orm-target-mongo`. If you construct `MongoMigrationRunner` yourself, it does not refuse an old server: use the runner that `mongoTargetDescriptor.migrations.createRunner` returns, or check the version yourself. In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns. Return `undefined` when the server refuses to give its version or answers without one, and let every other error through. A server refuses when it does not allow the command (code 13) or does not know it (code 59):
+Skip this if you use the control adapter of `@prisma/orm-target-mongo`. Otherwise:
 
-```ts
-readDatabaseVersionText: async () => {
-  try {
-    const { version } = await db.command({ buildInfo: 1 });
-    return typeof version === 'string' ? version : undefined;
-  } catch (error) {
-    if (error instanceof MongoServerError && (error.code === 13 || error.code === 59)) {
-      return undefined;
-    }
-    throw error;
-  }
-},
-```
+- In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns, with the function from the section above:
+
+  ```ts
+  readDatabaseVersionText: () => readDatabaseVersionText(db),
+  ```
+
+- If you construct `MongoMigrationRunner` yourself, it does not refuse an old server. Use the runner that `mongoTargetDescriptor.migrations.createRunner` returns, or check the version yourself.

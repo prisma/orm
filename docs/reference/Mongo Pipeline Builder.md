@@ -312,7 +312,7 @@ On 7.0, `fn.convert` takes these values of `to`: `double`, `string`, `objectId`,
 A few corner cases give another result on MongoDB 7.0 than on 8.0 and later:
 
 - A filter for null or not null, a `lookup` and an `include` treat a stored value of the old BSON type `undefined` as null. The driver does not write such values.
-- `.densify()` with two equal bounds adds a document for the bound; later versions add none.
+- `.densify()` with two equal bounds adds a document for the bound when no document has that value; later versions add none.
 - `.densify()` with `partitionByFields` and `bounds: 'full'` gives the right documents. On later versions, a group that starts after the smallest value gets a second document for its own first value.
 - `$rank` and `$denseRank` in `.setWindowFields()` rank a null and a missing field apart; later versions rank them the same.
 - `.geoNear()` accepts a malformed GeoJSON type, such as `Pt`; later versions refuse it.
