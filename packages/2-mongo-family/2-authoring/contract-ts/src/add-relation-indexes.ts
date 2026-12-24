@@ -4,7 +4,6 @@ import {
   type CollectionControlPolicies,
   collectionControlPolicyOf,
   DOCUMENT_ID,
-  type MongoCollationOptionsInput,
   type MongoIndex,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
@@ -148,7 +147,7 @@ const DEFAULT_COLLATION_OPTIONS: Readonly<Record<string, unknown>> = {
 };
 
 /** A collation as text to compare, without the options written with their default. MongoDB stores the locale `simple` as no collation. */
-function collationContent(collation: MongoCollationOptionsInput | undefined): string | undefined {
+function collationContent(collation: { readonly locale: string } | undefined): string | undefined {
   if (collation === undefined || collation.locale === 'simple') return undefined;
   return canonicalStringify(
     Object.fromEntries(

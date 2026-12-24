@@ -423,9 +423,9 @@
 ./contract-ts/contract-builder: function index<const Fields extends MongoIndexFields, const Options>(fields: Fields, options: StrictShape<Options, MongoIndexOptionsInput>): { readonly fields: Fields; readonly options: Options & MongoIndexOptionsInput; }
 ./contract-ts/contract-builder: function index<const Fields extends MongoIndexFields>(fields: Fields): { readonly fields: Fields; }
 ./contract-ts/contract-builder: function mergeRedundantIndexes(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): MergedIndexes
+./contract-ts/contract-builder: function missingRelationIndexesOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly MissingRelationIndex[]
 ./contract-ts/contract-builder: function model<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>, const Relations extends Record<string, AnyRelationBuilder> | undefined = undefined, const Collection extends string | undefined = undefined, const Indexes extends readonly MongoIndexAuthoringInput[] | undefined = undefined, const CollectionOptions = undefined, const Owner extends ModelNameInput | undefined = undefined, const Base extends ModelNameInput | undefined = undefined, const StorageRelations extends Record<string, StorageRelationSpec> | undefined = undefined, const Discriminator extends ModelDiscriminatorInput<Record<string, VariantSpec>> | undefined = undefined>(name: Name, input: ModelInput<Fields, Relations, Collection, Indexes, CollectionOptions, Owner, Base, StorageRelations, Discriminator>): ModelBuilder<Name, Fields, Relations extends Record<string, AnyRelationBuilder> ? Relations : Record<never, never>, Collection, NormalizeModelNameOrUndefined<Owner>, NormalizeModelNameOrUndefined<Base>, StorageRelations, Discriminator extends { readonly field: infer Field extends string; } ? { readonly field: Field; } : undefined, Discriminator extends { readonly variants: infer Variants extends Record<string, VariantSpec>; } ? Variants : undefined>
 ./contract-ts/contract-builder: function nameIndexes(definition: AuthoredContractDefinition): AuthoredContractDefinition
-./contract-ts/contract-builder: function unindexedRelationsOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly UnindexedRelation[]
 ./contract-ts/contract-builder: function valueObject<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>>(name: Name, input: ValueObjectInput<Fields>): ValueObjectBuilder<Name, Fields>
 ./contract-ts/contract-builder: interface AuthoredContractDefinition extends ContractDefinition
 ./contract-ts/contract-builder: interface AuthoredContractDefinition, readonly required property models: readonly AuthoredModelNode[]
@@ -489,6 +489,10 @@
 ./contract-ts/contract-builder: interface MergedIndexes
 ./contract-ts/contract-builder: interface MergedIndexes, readonly required property definition: ContractDefinition
 ./contract-ts/contract-builder: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
+./contract-ts/contract-builder: interface MissingRelationIndex
+./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property fields: readonly string[]
+./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property model: string
+./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property relations: readonly RelationKey[]
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __base: Base
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __collection: Collection
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __collectionOptions: MongoCollectionOptionsAuthoringInput | undefined
@@ -529,19 +533,18 @@
 ./contract-ts/contract-builder: interface RelationBuilder<To extends string = string, Cardinality extends '1:1' | '1:N' | 'N:1' = '1:1' | '1:N' | 'N:1', On extends RelationOn | undefined = RelationOn | undefined, Nullable extends boolean | undefined = boolean | undefined>
 ./contract-ts/contract-builder: interface RelationIndexRefusal
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property collection: string
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property fields: readonly string[]
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property name: string
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts/contract-builder: interface RelationIndexes
 ./contract-ts/contract-builder: interface RelationIndexes, readonly required property definition: ContractDefinition
 ./contract-ts/contract-builder: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
 ./contract-ts/contract-builder: interface RemovedIndex
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property model: string
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property position: number
-./contract-ts/contract-builder: interface UnindexedRelation
-./contract-ts/contract-builder: interface UnindexedRelation, readonly required property fields: readonly string[]
-./contract-ts/contract-builder: interface UnindexedRelation, readonly required property key: RelationKey
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __fields: Fields
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __kind: 'valueObject'
 ./contract-ts/contract-builder: interface ValueObjectBuilder, readonly required property __name: Name
@@ -578,11 +581,11 @@
 ./contract-ts: function index<const Fields extends MongoIndexFields, const Options>(fields: Fields, options: StrictShape<Options, MongoIndexOptionsInput>): { readonly fields: Fields; readonly options: Options & MongoIndexOptionsInput; }
 ./contract-ts: function index<const Fields extends MongoIndexFields>(fields: Fields): { readonly fields: Fields; }
 ./contract-ts: function mergeRedundantIndexes(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): MergedIndexes
+./contract-ts: function missingRelationIndexesOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly MissingRelationIndex[]
 ./contract-ts: function model<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>, const Relations extends Record<string, AnyRelationBuilder> | undefined = undefined, const Collection extends string | undefined = undefined, const Indexes extends readonly MongoIndexAuthoringInput[] | undefined = undefined, const CollectionOptions = undefined, const Owner extends ModelNameInput | undefined = undefined, const Base extends ModelNameInput | undefined = undefined, const StorageRelations extends Record<string, StorageRelationSpec> | undefined = undefined, const Discriminator extends ModelDiscriminatorInput<Record<string, VariantSpec>> | undefined = undefined>(name: Name, input: ModelInput<Fields, Relations, Collection, Indexes, CollectionOptions, Owner, Base, StorageRelations, Discriminator>): ModelBuilder<Name, Fields, Relations extends Record<string, AnyRelationBuilder> ? Relations : Record<never, never>, Collection, NormalizeModelNameOrUndefined<Owner>, NormalizeModelNameOrUndefined<Base>, StorageRelations, Discriminator extends { readonly field: infer Field extends string; } ? { readonly field: Field; } : undefined, Discriminator extends { readonly variants: infer Variants extends Record<string, VariantSpec>; } ? Variants : undefined>
 ./contract-ts: function nameIndexes(definition: AuthoredContractDefinition): AuthoredContractDefinition
 ./contract-ts: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts: function typescriptContractFromPath(contractPath: string, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
-./contract-ts: function unindexedRelationsOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly UnindexedRelation[]
 ./contract-ts: function valueObject<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>>(name: Name, input: ValueObjectInput<Fields>): ValueObjectBuilder<Name, Fields>
 ./contract-ts: interface AuthoredContractDefinition extends ContractDefinition
 ./contract-ts: interface AuthoredContractDefinition, readonly required property models: readonly AuthoredModelNode[]
@@ -646,6 +649,10 @@
 ./contract-ts: interface MergedIndexes
 ./contract-ts: interface MergedIndexes, readonly required property definition: ContractDefinition
 ./contract-ts: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
+./contract-ts: interface MissingRelationIndex
+./contract-ts: interface MissingRelationIndex, readonly required property fields: readonly string[]
+./contract-ts: interface MissingRelationIndex, readonly required property model: string
+./contract-ts: interface MissingRelationIndex, readonly required property relations: readonly RelationKey[]
 ./contract-ts: interface ModelBuilder, readonly required property __base: Base
 ./contract-ts: interface ModelBuilder, readonly required property __collection: Collection
 ./contract-ts: interface ModelBuilder, readonly required property __collectionOptions: MongoCollectionOptionsAuthoringInput | undefined
@@ -686,19 +693,18 @@
 ./contract-ts: interface RelationBuilder<To extends string = string, Cardinality extends '1:1' | '1:N' | 'N:1' = '1:1' | '1:N' | 'N:1', On extends RelationOn | undefined = RelationOn | undefined, Nullable extends boolean | undefined = boolean | undefined>
 ./contract-ts: interface RelationIndexRefusal
 ./contract-ts: interface RelationIndexRefusal, readonly required property collection: string
+./contract-ts: interface RelationIndexRefusal, readonly required property fields: readonly string[]
 ./contract-ts: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts: interface RelationIndexRefusal, readonly required property name: string
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
+./contract-ts: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts: interface RelationIndexes
 ./contract-ts: interface RelationIndexes, readonly required property definition: ContractDefinition
 ./contract-ts: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
 ./contract-ts: interface RemovedIndex
 ./contract-ts: interface RemovedIndex, readonly required property model: string
 ./contract-ts: interface RemovedIndex, readonly required property position: number
-./contract-ts: interface UnindexedRelation
-./contract-ts: interface UnindexedRelation, readonly required property fields: readonly string[]
-./contract-ts: interface UnindexedRelation, readonly required property key: RelationKey
 ./contract-ts: interface ValueObjectBuilder, readonly required property __fields: Fields
 ./contract-ts: interface ValueObjectBuilder, readonly required property __kind: 'valueObject'
 ./contract-ts: interface ValueObjectBuilder, readonly required property __name: Name
