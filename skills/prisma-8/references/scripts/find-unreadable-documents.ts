@@ -5,8 +5,11 @@
  *
  * Usage, from the root of the application, after installing the release you are moving to:
  *
- *   DATABASE_URL='mongodb://.../<database>' node find-unreadable-documents.ts <contract.json>
+ *   node --env-file=.env find-unreadable-documents.ts <contract.json>
  *     [--collection <name>] [--ids <count>] [--values] [--extensions <module>]
+ *
+ * `DATABASE_URL` holds the URL, with the name of the database. Leave `--env-file` out when the
+ * variable is already set.
  *
  * An application that still uses its Prisma 6 schema runs it too: the contract is the one
  * `prisma contract emit` writes from that schema.
@@ -14,7 +17,8 @@
  * It only reads. It passes every document of each collection in the contract through the Prisma
  * client of the application, so what it reports is what the installed version refuses. For each
  * field it prints how many documents are refused, why, the stored type, and the first ids (5, or
- * `--ids`). It counts a field once per document, by the first problem in it. It also reports a
+ * `--ids`). Documents whose values have different stored types are counted apart. It counts a field
+ * once per document, by the first problem in it. It also reports a
  * relation whose two fields the contract stores as different types: every document can fit, and an
  * include still finds nothing. It prints a stored value only with `--values`.
  *
@@ -138,7 +142,7 @@ export interface FieldFinding {
   readonly field: string;
   /** Why a read refuses the documents. */
   readonly reason?: string;
-  /** The BSON type of the first value that was refused. */
+  /** The BSON type of the refused values, which are counted apart from those of another type. */
   readonly stored?: string;
   /** The message of the first refusal. */
   readonly message?: string;
@@ -245,9 +249,12 @@ function missingLists(value: unknown, shape: Shape | undefined, path = ''): Read
   );
 }
 
+/** The `_id` in the form a read's error gives it: an ObjectId as hex, anything else as JSON text. */
 function idOf(document: Document): string {
   const id = document['_id'];
-  return typeof id === 'string' ? JSON.stringify(id) : id === undefined ? 'no _id' : String(id);
+  if (id === undefined) return 'no _id';
+  if (isRecord(id) && id['_bsontype'] === 'ObjectId') return String(id);
+  return JSON.stringify(id, (_key, value) => (typeof value === 'bigint' ? `${value}n` : value));
 }
 
 const TYPE_OF_TAG: Readonly<Record<string, string>> = {
@@ -287,6 +294,7 @@ interface Refusal {
   readonly message: string;
   readonly path: string;
   readonly reason: string;
+  readonly id: string | undefined;
 }
 
 /** The first refusal of a read, or `undefined` when the read succeeds. Any other error is thrown. */
@@ -301,6 +309,7 @@ async function refusalOf(read: () => PromiseLike<unknown>): Promise<Refusal | un
       message: messageOf(error),
       path: String(details['path']),
       reason: String(details['reason']),
+      id: typeof details['documentId'] === 'string' ? details['documentId'] : undefined,
     };
   }
 }
@@ -327,16 +336,22 @@ export async function findUnreadableDocuments(
   const result = (): Result => ({ read, findings: [...found.values(), ...relations] });
 
   const add = (
-    place: Pick<FieldFinding, 'kind' | 'root' | 'collection' | 'field' | 'reason'>,
-    document: Document,
-    first: () => Pick<FieldFinding, 'stored' | 'message'> = () => ({}),
+    place: Pick<FieldFinding, 'kind' | 'root' | 'collection' | 'field' | 'reason' | 'stored'>,
+    id: string,
+    message?: string,
   ): void => {
-    const key = JSON.stringify([place.kind, place.root, place.field, place.reason]);
-    const earlier = found.get(key) ?? { ...place, ...first(), documents: 0, ids: [] };
+    const { kind, root, field, reason, stored } = place;
+    const key = JSON.stringify([kind, root, field, reason, stored]);
+    const earlier = found.get(key) ?? {
+      ...place,
+      ...(message === undefined ? {} : { message }),
+      documents: 0,
+      ids: [],
+    };
     found.set(key, {
       ...earlier,
       documents: earlier.documents + 1,
-      ids: earlier.ids.length < idCount ? [...earlier.ids, idOf(document)] : earlier.ids,
+      ids: earlier.ids.length < idCount ? [...earlier.ids, id] : earlier.ids,
     });
   };
 
@@ -366,10 +381,12 @@ export async function findUnreadableDocuments(
         return;
       }
       const field = refusal.path.replace(/\.\d+(?=\.|$)/g, '[]');
-      add({ kind: 'refused', root, collection, field, reason: refusal.reason }, document, () => ({
-        stored: storedTypeAt(document, refusal.path),
-        ...(options.values ? { message: refusal.message } : {}),
-      }));
+      const stored = storedTypeAt(document, refusal.path);
+      add(
+        { kind: 'refused', root, collection, field, reason: refusal.reason, stored },
+        refusal.id ?? idOf(document),
+        options.values ? refusal.message : undefined,
+      );
     };
 
     const readerFor = (
@@ -398,7 +415,7 @@ export async function findUnreadableDocuments(
       readers.set(kind, { reading, fields, shape });
       for (const document of documents) {
         for (const field of missingLists(document, shape)) {
-          add({ kind: 'missing-list', root, collection, field }, document);
+          add({ kind: 'missing-list', root, collection, field }, idOf(document));
         }
       }
       given = documents;
@@ -437,10 +454,18 @@ function section(title: string, entries: readonly string[]): readonly string[] {
   return entries.length === 0 ? [] : [title, ...entries];
 }
 
+function relationSection(findings: readonly Finding[]): readonly string[] {
+  return section(
+    'These relations join fields of different types, so an include over them finds nothing, without an error:',
+    findings
+      .filter((finding) => finding.kind === 'relation-types')
+      .map(({ model, relation, message }) => `${model}: ${relation}\n  ${message}`),
+  );
+}
+
 export function report({ read, findings }: Result): string {
   const refused = findings.filter((finding) => finding.kind === 'refused');
   const filled = findings.filter((finding) => finding.kind === 'missing-list');
-  const joined = findings.filter((finding) => finding.kind === 'relation-types');
   return [
     [
       'Documents read:',
@@ -456,10 +481,7 @@ export function report({ read, findings }: Result): string {
       'These lists are not stored. They read as [], and a filter such as where({ tags: [] }) does not find them:',
       filled.map(describe),
     ),
-    ...section(
-      'These relations join fields of different types, so an include over them finds nothing, without an error:',
-      joined.map(({ model, relation, message }) => `${model}: ${relation}\n  ${message}`),
-    ),
+    ...relationSection(findings),
     'Not checked: embedded models, the length of a vector, and relations whose document is gone.',
   ].join('\n\n');
 }
@@ -478,7 +500,7 @@ const REFUSED = 1;
 const DID_NOT_FINISH = 2;
 
 const USAGE =
-  "Usage: DATABASE_URL='mongodb://.../<database>' node find-unreadable-documents.ts <contract.json> [--collection <name>] [--ids <count>] [--values] [--extensions <module>]";
+  'Usage: node [--env-file=.env] find-unreadable-documents.ts <contract.json> [--collection <name>] [--ids <count>] [--values] [--extensions <module>]\nDATABASE_URL holds the URL of the database: mongodb://host:27017/<database>';
 
 const NEEDS_EXTENSIONS: ReadonlySet<unknown> = new Set([
   'RUNTIME.MISSING_EXTENSION_PACK',
@@ -497,6 +519,17 @@ async function extensionsOf(path: string | undefined): Promise<readonly unknown[
   const module = await import(pathToFileURL(resolve(path)).href);
   const extensions: unknown = module.extensions ?? module.default;
   return Array.isArray(extensions) ? extensions : undefined;
+}
+
+function resolveFrom(application: NodeJS.Require, name: string): string {
+  try {
+    return application.resolve(name);
+  } catch (error) {
+    throw new Error(
+      `${name} is not installed in ${process.cwd()}. Run the script from the root of the application.`,
+      { cause: error },
+    );
+  }
 }
 
 function stop(message: string): number {
@@ -530,7 +563,7 @@ async function main(args: readonly string[]): Promise<number> {
   const database = databaseOf(url);
   if (database === undefined) {
     return stop(
-      'DATABASE_URL names no database. Add it to the end of the URL, before any options: mongodb://host:27017/<database>',
+      'DATABASE_URL names no database. Add it to the end of the URL, before any options: mongodb://host:27017/<database>. If the login then fails, add authSource=admin to the options: the driver looks for the user in the database the URL names.',
     );
   }
   const json: ContractJson = JSON.parse(readFileSync(resolve(contractPath), 'utf8'));
@@ -543,7 +576,7 @@ async function main(args: readonly string[]): Promise<number> {
   }
 
   const application = createRequire(join(process.cwd(), 'package.json'));
-  const runtime = application.resolve('@prisma/orm-mongo/runtime');
+  const runtime = resolveFrom(application, '@prisma/orm-mongo/runtime');
   const loadFrom =
     (from: NodeJS.Require): Load =>
     <Module>(name: string): Promise<Module> =>
@@ -607,6 +640,8 @@ async function main(args: readonly string[]): Promise<number> {
     await client.close();
   }
   if (result.read.every(({ documents }) => documents === 0)) {
+    const relations = relationSection(result.findings);
+    if (relations.length > 0) console.log(relations.join('\n\n'));
     return stop(
       `No documents were found in the database "${database}". Check the name in DATABASE_URL, and that the contract is of this database.`,
     );
@@ -617,5 +652,7 @@ async function main(args: readonly string[]): Promise<number> {
 
 const invoked = process.argv[1];
 if (invoked !== undefined && realpathSync(invoked) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2)).catch((error: unknown) =>
+    stop(`The check did not run: ${messageOf(error)}`),
+  );
 }

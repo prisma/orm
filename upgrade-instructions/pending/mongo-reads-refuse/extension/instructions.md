@@ -22,7 +22,7 @@ changes:
 
 ## `mongo-reads-refuse`
 
-**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so `fromWire` has to refuse a stored value the codec's type does not hold. Any error it throws becomes a `RUNTIME.DECODE_FAILED` that names the document and the field.
+**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so `fromWire` has to refuse a stored value the codec's type does not hold. An error it throws becomes a `RUNTIME.DECODE_FAILED` that names the document and the field. When that error is itself a `RUNTIME.DECODE_FAILED`, its details are kept, except `reason`, `collection`, `path`, `documentId`, `codec` and `wirePreview`, which are the read's own; the original is on `cause`.
 
 - Check the type of the wire value before you use it, and throw when it is another one. An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint` objects, so accept those where the codec reads a number.
 

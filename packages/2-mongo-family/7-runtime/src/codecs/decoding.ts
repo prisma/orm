@@ -54,8 +54,8 @@ interface DocumentLocation {
   /** The `_id` as the driver read it; `undefined` when the row has none. */
   readonly id: unknown;
   readonly otherModels: readonly string[];
-  /** The included relation the field is inside, if any. Its documents are in another collection. */
-  readonly relation: string | undefined;
+  /** The included relation the field is inside, if any, and the collection that stores its documents. */
+  readonly relation: { readonly name: string; readonly collection: string } | undefined;
   /** Whether the command that returned the document has deleted it. */
   readonly deleted: boolean;
 }
@@ -67,7 +67,7 @@ const DELETED = 'The document is deleted, so there is nothing to repair.';
 
 function adviceFor({ collection, otherModels, relation, deleted }: DocumentLocation): string {
   if (relation !== undefined) {
-    return `The value is in a document that the relation '${relation}' refers to, not in this one. Read that collection itself to find the document and repair it, or leave the relation out of the read.`;
+    return `The value is in a document of collection '${relation.collection}', which the relation '${relation.name}' refers to, not in this one. Read '${relation.collection}' itself to find it and repair it, or leave the relation out of the read.`;
   }
   if (otherModels.length === 0) return deleted ? DELETED : REPAIR;
   const mixed = `Collection '${collection}' also stores ${otherModels.join(', ')}, and nothing tells their documents apart, so the document may be one of those.`;
@@ -323,7 +323,7 @@ export async function decodeMongoRow(
         const inside: DocumentLocation = {
           ...location,
           ...(row ? { id: value['_id'] } : {}),
-          ...(relation === undefined ? {} : { relation: relation.name }),
+          ...(relation === undefined ? {} : { relation }),
         };
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
           walkField(ownValue(value, fk), fShape, row ? fk : `${path}.${fk}`, inside, (v) =>

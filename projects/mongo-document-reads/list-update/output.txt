@@ -1,11 +1,13 @@
 == Prisma 6.19.3 creates a document without its lists
-Prisma 6 reads [{"id":"6b2d0797f00838d5c10cd6df","tags":[],"point":{"x":1,"s":null},"points":[]}]
-stored keys    _id s i i32 f b big dt oid bytes role json point
-Prisma 8 reads [{"tags":[],"point":{"x":1,"s":[]},"points":[],"id":"6b2d0797f00838d5c10cd6df"}]
+Prisma 6 reads [{"id":"6b2d5d8e732197fc9106bfa3","tags":[],"point":{"x":1,"s":null},"points":[{"x":1,"s":null},{"x":2,"s":[]}]}]
+stored keys    _id s i i32 f b big dt oid bytes role json point points
+stored points  [{"x":1},{"x":2,"s":null}]
+Prisma 8 reads [{"tags":[],"point":{"x":1,"s":[]},"points":[{"x":1,"s":[]},{"x":2,"s":[]}],"id":"6b2d5d8e732197fc9106bfa3"}]
 Prisma 8 where({ tags: [] }) finds 0
 == after the update
-updateMany({ tags: null }, { $set: { tags: [] } }) changed 1
-stored keys    _id s i i32 f b big dt oid bytes role json point tags
-Prisma 8 reads [{"tags":[],"point":{"x":1,"s":[]},"points":[],"id":"6b2d0797f00838d5c10cd6df"}]
+the update of the upgrade instructions changed 1
+stored keys    _id s i i32 f b big dt oid bytes role json point points tags
+stored points  [{"x":1},{"x":2,"s":null}]
+Prisma 8 reads [{"tags":[],"point":{"x":1,"s":[]},"points":[{"x":1,"s":[]},{"x":2,"s":[]}],"id":"6b2d5d8e732197fc9106bfa3"}]
 Prisma 8 where({ tags: [] }) finds 1
-Prisma 6 reads [{"id":"6b2d0797f00838d5c10cd6df","tags":[],"point":{"x":1,"s":null},"points":[]}]
+Prisma 6 reads [{"id":"6b2d5d8e732197fc9106bfa3","tags":[],"point":{"x":1,"s":null},"points":[{"x":1,"s":null},{"x":2,"s":[]}]}]

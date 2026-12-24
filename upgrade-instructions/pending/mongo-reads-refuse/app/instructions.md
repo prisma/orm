@@ -18,12 +18,14 @@ MongoDB does not enforce the contract, so a stored document can lack a required 
 Run the script `references/scripts/find-unreadable-documents.ts` of the `prisma-8` skill after you have installed this release and before you deploy it: it reads through the installed `@prisma/orm-mongo`, and an earlier one accepts these documents. Run it from the root of the application, for every database the application uses.
 
 ```bash
-DATABASE_URL='mongodb://…/<database>' node <skill>/references/scripts/find-unreadable-documents.ts <path to contract.json>
+node --env-file=.env <skill>/references/scripts/find-unreadable-documents.ts <path to contract.json>
 ```
+
+`DATABASE_URL` holds the URL, with the name of the database. Leave `--env-file=.env` out when the variable is already set; written into the command, the password would stay in the shell history.
 
 It only reads, but it reads every document. For production use a copy, or a secondary with `readPreference=secondary` in the URL, and ask the user before you run it there. `--collection <name>` reads one collection. If the application passes `extensions` to its client, add `--extensions <module>`, a module whose default export, or whose export `extensions`, is the same array; Node loads it as it is, without a bundler.
 
-It prints how many documents it read, and for each field how many of them a read refuses, why, the stored type and the first ids. Stored values can be personal data, so it shows one only with `--values`.
+It prints how many documents it read, and for each field how many of them a read refuses, why, the stored type and the first ids. It counts each stored type of a field apart. Stored values can be personal data, so it shows one only with `--values`.
 
 ```text
 users: age (collection users): value-refused in 12 documents
@@ -49,23 +51,23 @@ For each finding:
 
 1. Read some of the documents the script names, as they are stored, and show them to the user.
 2. Let the user choose: which value to write, or a change to the contract. Do not make one up.
-3. Keep a copy of every document you are about to change, so that the change can be undone.
-4. Write by `_id`, all the broken fields of a document in one update, and run the script again. The script and the errors name fields as they are stored; `select` and the ORM's writes take the name in the contract, so `full_name` in an error is `name` for `name String @map("full_name")`. It reports the first problem in each field, so another can follow.
+3. Copy every document you are about to change into another collection, so that the change can be undone: `db.users.aggregate([{ $match: <the filter> }, { $merge: { into: 'users_before_repair', whenMatched: 'keepExisting' } }])`. `keepExisting` keeps the original when you copy a document again after a first repair. A JSON file loses the BSON types.
+4. Write by `_id`, all the broken fields of a document in one update, and run the script again. For a field inside an embedded document, set only its path: `updateAndCount((u) => [u('home.city').set('Rome')])`, or `{ $set: { 'home.city': 'Rome' } }`. `updateAndCount({ home: { city: 'Rome' } })` replaces the whole embedded document, with keys the contract does not name. The script and the errors name fields as they are stored; `select` and the ORM's writes take the name in the contract, so `full_name` in an error is `name` for `name String @map("full_name")`. It reports the first problem in each field, so another can follow.
 
 When there are too many documents to write one by one, write an update for them, try it on a copy of the database, and follow these rules:
 
 - Filter on the stored type of the wrong value, such as `{ age: { $type: 'string' } }`. `{ age: null }` also matches documents that lack the field, and lists that hold a `null`.
-- Compare `countDocuments` of the filter with the number the script printed. When they differ, the filter is wrong.
+- Compare `countDocuments` of the filter with the number the script printed. If it finds more, it catches documents the script did not name: stop. If it finds fewer, the rest differ in some way, and need an update of their own; do not widen the filter to reach them.
 - For a field of a variant, add the discriminator to the filter, or the update writes the field into other variants. Use the stored names of fields.
 - For a field of an embedded document, require that the document is there, such as `home: { $type: 'object' }`, or the update creates it.
 - For a path with `[]`, rebuild the list with `$map`.
-- Convert with `$convert` and its `onError`, which keeps a value that cannot be converted. `$toInt` and the like stop the update halfway.
+- Convert with `$convert`, and give the field itself as `onError`, so that a value that cannot be converted stays: `{ $convert: { input: '$age', to: 'int', onError: '$age' } }`. With `onError: null` it would be lost. `to: 'int'` also cuts off a fraction without an error. `$toInt` and the like stop the update halfway.
 - If the collection has a validator, write all the broken fields of a document in one update. Otherwise MongoDB refuses it with error 121, `Document failed validation`, `updateAndCount` included, and an `updateMany` stops at that document with the ones before it changed. Only when one update can't repair them all, pass `{ bypassDocumentValidation: true }` to the driver's command.
-- MongoDB cannot change an `_id`. Insert the document again under the new id, change what refers to it, and delete the old one.
+- MongoDB cannot change an `_id`; ask the user.
 
 If a collection stores several models without a discriminator, the script also reports each model's documents under the other models. Nothing is wrong with those documents; do not change them. Reading one of the models now fails on them, so give the models a discriminator, or store them in separate collections. Until then, add a filter to each query on a field that only its own documents have: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. Do so even where a read succeeds, because a document of the other model that happens to have every required field comes back as a row.
 
-**A `Time` field** refuses text in another form than Prisma writes, such as `09:30` or `09:30:00`, which other programs may have stored. A write stores `09:30:00.000`, and a filter looks for that text, so it never found the other forms. Rewrite them, here for the field `opensAt` of `shops`:
+**A `Time` field** refuses text in another form than Prisma writes, such as `09:30` or `09:30:00`, which other programs may have stored. A write stores `09:30:00.000`, and a filter looks for that text, so it never found the other forms. If another program reads this field, ask the user before you change it; `String` may be the right type then. Otherwise rewrite them, here for the field `opensAt` of `shops`:
 
 ```js
 db.shops.updateMany({ opensAt: /^\d{2}:\d{2}(:\d{2}(\.(\d{1,2}|\d{3}0+))?)?$/ }, [
@@ -93,9 +95,9 @@ Your code can go on writing and filtering with `09:30`.
 
 ### With a Prisma 6 schema
 
-A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. A list missing inside a composite value is the exception: Prisma 6.19.3 returns `null` for it, although its type says a list, and Prisma 8 returns `[]`. So change code that checks such a list for `null`, as in `row.address.tags === null`, to check for an empty list.
+A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. A list whose key is missing inside a composite value, or inside one of a list of them, is the exception: Prisma 6.19.3 returns `null` for it, although its type says a list, and Prisma 8 returns `[]`. A `null` stored there reads as `[]` in both. So change code that checks such a list for `null`, as in `row.address.tags === null`, to check for an empty list.
 
-This ends when you move to a Prisma 8 schema: from then on a read fails on a document that lacks a required list, inside a composite value too. On the collections Prisma manages, the migration that makes the move writes the missing lists, also inside composite values. On a collection you give another control policy, such as `tolerated`, write them yourself before you deploy the new contract, or declare the lists optional.
+This ends when you move to a Prisma 8 schema: from then on a read fails on a document that lacks a required list, inside a composite value too. On the collections Prisma manages, the migration that makes the move writes the missing lists, also inside composite values. There is one exception: where a composite type contains itself, it does not fill the lists below that point. Write those yourself before you deploy the new contract, or declare them optional. On a collection you give another control policy, such as `tolerated`, write them yourself before you deploy the new contract, or declare the lists optional.
 
 **A list you read is not always stored.** Prisma 6 and Prisma 8 (with your Prisma 6 schema) both read a missing list as `[]`, and neither writes it. A filter looks at what is stored, so `where({ tags: [] })` does not find a document that lacks `tags`. Write the lists into the old documents before you rely on such a filter:
 

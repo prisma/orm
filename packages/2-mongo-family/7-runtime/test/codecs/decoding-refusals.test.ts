@@ -278,7 +278,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
             kind: 'document',
             nullable: false,
             fields: { title: text },
-            relation: { name: 'posts', collection: 'posts' },
+            relation: { name: 'posts', collection: 'articles' },
           },
         },
       },
@@ -286,7 +286,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(
       await failureOf(decodeMongoRow({ _id: 1, posts: [{ _id: 2 }] }, shape, registry(), 'users')),
     ).toMatchObject({
-      message: `Failed to decode field posts.0.title of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. The value is in a document that the relation 'posts' refers to, not in this one. Read that collection itself to find the document and repair it, or leave the relation out of the read.`,
+      message: `Failed to decode field posts.0.title of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. The value is in a document of collection 'articles', which the relation 'posts' refers to, not in this one. Read 'articles' itself to find it and repair it, or leave the relation out of the read.`,
       details: { ...at, path: 'posts.0.title' },
     });
   });

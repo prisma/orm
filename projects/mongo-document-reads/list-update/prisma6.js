@@ -16,7 +16,13 @@ const { PrismaClient } = require('@prisma/client');
         role: 'USER',
         json: {},
         point: { x: 1 },
+        points: [{ x: 1 }],
       },
+    });
+    // Prisma 6 stores no null for a list, so another program does.
+    await p.$runCommandRaw({
+      update: 'T',
+      updates: [{ q: {}, u: { $push: { points: { x: 2, s: null } } } }],
     });
   }
   const select = { id: true, tags: true, point: true, points: true };

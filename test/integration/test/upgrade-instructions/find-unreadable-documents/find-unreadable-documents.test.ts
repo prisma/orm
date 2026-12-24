@@ -191,6 +191,26 @@ Not checked: embedded models, the length of a vector, and relations whose docume
     );
   });
 
+  it('counts each stored type of a field apart', async () => {
+    const hits = (n: number, value: unknown) => user(n, { hits: value });
+    expect(await find({ users: [hits(1, 'x'), hits(2, { a: 1 }), hits(3, 'y')] })).toMatchObject([
+      { field: 'hits', stored: 'string', documents: 2, ids: [hex(1), hex(3)] },
+      { field: 'hits', stored: 'object', documents: 1, ids: [hex(2)] },
+    ]);
+  });
+
+  it('prints an id that is an object or text as JSON', async () => {
+    const id = { shop: 'a', number: 7 };
+    const texts = { users: [user(1, { _id: id, hits: 'x' }), user(2, { _id: 'b-1', hits: 'x' })] };
+    expect(await find(texts)).toContainEqual(
+      expect.objectContaining({ field: 'hits', ids: ['{"shop":"a","number":7}', '"b-1"'] }),
+    );
+    const lists = { T: [{ _id: id }] };
+    expect(await find(lists, {}, prisma6ContractJson)).toContainEqual(
+      expect.objectContaining({ kind: 'missing-list', field: 'tags', ids: [JSON.stringify(id)] }),
+    );
+  });
+
   it('shows a stored value only when asked to', async () => {
     const stored = { users: [user(1, { hits: 'secret' })] };
     expect(report(await resultOf(stored))).not.toContain('secret');

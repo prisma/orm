@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
+import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient, ObjectId } from 'mongodb';
@@ -45,6 +45,20 @@ const shop = contractFile(
     },
   }),
 );
+const Owner = model('User', { collection: 'users', fields: { _id } });
+const joined = contractFile(
+  'joined',
+  defineContract({
+    models: {
+      User: Owner,
+      Order: model('Order', {
+        collection: 'orders',
+        fields: { _id, userId: field.scalar(type.String()) },
+        relations: { user: rel.belongsTo(Owner, { from: 'userId', to: Owner.ref('_id') }) },
+      }),
+    },
+  }),
+);
 const shouting = contractFile(
   'shouting',
   defineContract({ extensions: { shout: shoutPack } }, ({ field, model, type }) => ({
@@ -72,10 +86,19 @@ afterAll(async () => {
 }, timeouts.spinUpMongoMemoryServer);
 
 function run(database: string, ...args: string[]) {
+  return runIn(application, database, ...args);
+}
+
+function runIn(cwd: string, database: string, ...args: string[]) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
     const child = spawn(process.execPath, [script, ...args], {
-      cwd: application,
-      env: { ...process.env, DATABASE_URL: `${server.getUri()}${database}` },
+      cwd,
+      // pnpm sets NODE_PATH, and packages would then resolve from any folder.
+      env: {
+        ...process.env,
+        NODE_PATH: '',
+        DATABASE_URL: `${server.getUri()}${database}`,
+      },
     });
     let stdout = '';
     let stderr = '';
@@ -151,11 +174,31 @@ Not checked: embedded models, the length of a vector, and relations whose docume
       'no collection "x"',
     ],
     ['no contract', 'damaged', [], 'Usage: '],
+    ['a contract file that is not there', 'damaged', [join(files, 'none.json')], 'none.json'],
+    ['an unknown option', 'damaged', [shop, '--limit', '5'], '--limit'],
+    ['a missing module', 'damaged', [shop, '--extensions', join(files, 'none.ts')], 'none.ts'],
+    ['an option the driver does not know', 'damaged?nonsense=1', [shop], 'nonsense'],
   ])('exits with 2 for %s', async (_what, database, args, message) => {
     expect(await run(database, ...args)).toEqual({
       status: 2,
       stdout: '',
       stderr: expect.stringContaining(message),
+    });
+  });
+
+  it('exits with 2 in a folder without the client, and says where to run it', async () => {
+    expect(await runIn(files, 'damaged', shop)).toEqual({
+      status: 2,
+      stdout: '',
+      stderr: expect.stringContaining('Run the script from the root of the application.'),
+    });
+  });
+
+  it('names a relation of different types although the database is empty', async () => {
+    expect(await run('mispelt', joined)).toEqual({
+      status: 2,
+      stdout: expect.stringContaining('Order.userId is stored as string, and User._id as objectId'),
+      stderr: expect.stringContaining('No documents were found'),
     });
   });
 

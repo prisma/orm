@@ -222,26 +222,41 @@ MongoDB does not enforce the contract, so a document can lack a required field, 
   ```typescript
   import { ObjectId } from '@prisma/orm-mongo/bson';
 
+  const _id = new ObjectId(documentId);
   const runtime = await db.runtime();
   const [stored] = await runtime.query(
-    db.raw.collection('users').aggregate([{ $match: { _id: new ObjectId(documentId) } }]).build(),
+    db.raw.collection('users').aggregate([{ $match: { _id } }]).build(),
   );
-  await db.orm.users.where({ id: documentId }).updateAndCount({ name: 'Ada' });
+  // Keep a copy first; `keepExisting` never replaces an earlier one. JSON text would lose the BSON types.
+  await runtime
+    .query(
+      db.raw
+        .collection('users')
+        .aggregate([
+          { $match: { _id } },
+          { $merge: { into: 'users_before_repair', whenMatched: 'keepExisting' } },
+        ])
+        .build(),
+    )
+    .toArray();
+  await db.orm.users
+    .where({ id: documentId })
+    .updateAndCount((u) => [u.name.set('Ada'), u('address.city').set('Rome')]);
   ```
 
-  The raw filter takes stored names and the stored type of the id; `documentId` is its text. If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error names one field, so look for others in `stored`. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
+  - `documentId` is the hex text of an ObjectId. An id that is text has quotes around it: use `JSON.parse(documentId)`. Check that the update returned 1.
+  - For a field inside an embedded document, set only its path, as above. An object, as in `updateAndCount({ address: { city: 'Rome' } })`, replaces the whole embedded document.
+  - If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error of the read names one field, so look for others in `stored`. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
 - **To delete it,** use `deleteAndCount`. `deleteAll` reads the documents first, and deletes nothing when one does not fit.
 - **To find every such document,** from the root of the application:
 
   ```bash
-  DATABASE_URL='mongodb://…/<database>' node <this skill's folder>/references/scripts/find-unreadable-documents.ts <path to contract.json>
+  node --env-file=.env <this skill's folder>/references/scripts/find-unreadable-documents.ts <path to contract.json>
   ```
 
-  It only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
+  `DATABASE_URL` holds the URL, with the name of the database; leave `--env-file=.env` out when it is already set. The script only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
 - **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
 - **With a Prisma 6 schema,** a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`.
-
-`select` always asks MongoDB for `_id` too, so an index answers a query alone only when it holds `_id`.
 
 ## Workflow — Aggregates
 

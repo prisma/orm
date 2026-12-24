@@ -30,7 +30,7 @@ CASES=[
  (TG,'time in the stored form','src/core/date-time-values.ts',rep('if (written === text) return text;','return written;')),
  (OR,'updateAll says applied','src/collection.ts',rep('throw failureAfterWrite(error)','throw error')),
  (OR,'updateAll checks codecs first','src/collection.ts',rep('assertShapeCodecs(resultShape, self.#ctx.context.codecs, self.#collectionName);','')),
- (RT,'advice inside an include',D,rep('{ relation: relation.name }','{}')),
+ (RT,'advice inside an include',D,rep('{ relation }','{}')),
  (QA,'an error of the application passes through',E,rep(' && PRISMA_ERROR_NAMES.has(error.name)','')),
  (RT,'advice for a deleted document',R,rep("exec.command.kind === 'findOneAndDelete'",'false')),
  (QA,'the original is the cause',E,rep('failure.cause = error;','')),
@@ -54,6 +54,10 @@ CASES=[
  (SC,'script: grouped by variant',None,rep("kind === undefined ? undefined : own(model.variants, kind);","undefined;")),
  (SC,'script: both halves',None,rep('        await checkField(documents.slice(half), reading);\n','')),
  (SC,'script: missing lists',None,rep("'empty-list' ? [path] : []","'empty-list' ? [] : []")),
+ (SC,'script: a check that did not run',None,rep('stop(`The check did not run: ${messageOf(error)}`)','Promise.reject(error)')),
+ (SC,'script: stored types apart',None,rep('reason, stored]);','reason]);')),
+ (SC,'script: an id that is an object',None,rep('refusal.id ?? idOf(document)',"String(document['_id'])")),
+ (SC,'script: relations of an empty database',None,rep('if (relations.length > 0)','if (relations.length < 0)')),
  (SC,'script: relation types',None,rep('if (here.some((type) => there.includes(type))) return [];','return [];')),
 ]
 CASES=[(pk,'BASELINE','package.json',None) for pk in (RT,TG,OR,QB,QA,CT,SC)]+CASES
