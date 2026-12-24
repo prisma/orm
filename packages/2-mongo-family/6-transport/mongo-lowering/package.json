@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Adapter and driver interfaces for Prisma 8 MongoDB lowering",
+  "description": "Lowering of MongoDB queries, and the adapter and driver interfaces around it, for Prisma 8",
   "scripts": {
     "build": "tsdown",
     "test": "vitest run --passWithNoTests",
@@ -18,7 +18,9 @@
   "dependencies": {
     "@internal/framework-components": "workspace:8.0.1",
     "@internal/mongo-query-ast": "workspace:8.0.1",
-    "@internal/mongo-wire": "workspace:8.0.1"
+    "@internal/mongo-value": "workspace:8.0.1",
+    "@internal/mongo-wire": "workspace:8.0.1",
+    "@internal/utils": "workspace:8.0.1"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.1",

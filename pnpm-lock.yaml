@@ -2631,9 +2631,15 @@ importers:
       '@internal/mongo-query-ast':
         specifier: workspace:8.0.1
         version: link:../../4-query/query-ast
+      '@internal/mongo-value':
+        specifier: workspace:8.0.1
+        version: link:../../1-foundation/mongo-value
       '@internal/mongo-wire':
         specifier: workspace:8.0.1
         version: link:../mongo-wire
+      '@internal/utils':
+        specifier: workspace:8.0.1
+        version: link:../../../1-framework/0-foundation/utils
     devDependencies:
       '@repo/tsconfig':
         specifier: workspace:8.0.1
