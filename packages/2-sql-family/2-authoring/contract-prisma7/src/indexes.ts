@@ -24,11 +24,12 @@ export type IndexWhereValue =
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'number'; readonly value: string }
   | { readonly kind: 'string'; readonly value: string }
-  | { readonly kind: 'null' }
-  | { readonly kind: 'enum'; readonly member: string };
+  | { readonly kind: 'null' };
 
 export interface IndexWhereEntry {
   readonly field: string;
+  /** Whether the value is written as `{ not: value }`. */
+  readonly not: boolean;
   readonly value: IndexWhereValue;
 }
 
@@ -169,7 +170,7 @@ export function parseIndexAttribute(
         const parsedWhere = parseWhereClause(expression);
         if (parsedWhere === undefined) {
           return unsupported(
-            'argument "where" must be a non-empty object literal of field values (e.g. { deleted: false }) or raw("...").',
+            'argument "where" must be raw("...") or a non-empty object that gives each field true, false, null, a number, a string (for an enum, the value as the database has it), or { not: ... } with one of these.',
             arg.span,
           );
         }
@@ -219,11 +220,18 @@ function parseWhereClause(expression: ExpressionAst | undefined): IndexWhereClau
   const entries: IndexWhereEntry[] = [];
   for (const entry of object.fields()) {
     const field = entry.keyName();
-    const value = parseWhereValue(entry.value());
+    const negated = negatedValue(entry.value());
+    const value = parseWhereValue(negated ?? entry.value());
     if (field === undefined || value === undefined) return undefined;
-    entries.push({ field, value });
+    entries.push({ field, not: negated !== undefined, value });
   }
   return entries.length === 0 ? undefined : { kind: 'fields', entries };
+}
+
+function negatedValue(expression: ExpressionAst | undefined): ExpressionAst | undefined {
+  if (expression === undefined) return undefined;
+  const fields = [...(ObjectLiteralExprAst.cast(expression.syntax)?.fields() ?? [])];
+  return fields.length === 1 && fields[0]?.keyName() === 'not' ? fields[0].value() : undefined;
 }
 
 function parseWhereValue(expression: ExpressionAst | undefined): IndexWhereValue | undefined {
@@ -236,7 +244,6 @@ function parseWhereValue(expression: ExpressionAst | undefined): IndexWhereValue
   if (strValue !== undefined) return { kind: 'string', value: strValue };
   const ident = IdentifierAst.cast(expression.syntax)?.name();
   if (ident === 'null') return { kind: 'null' };
-  if (ident !== undefined) return { kind: 'enum', member: ident };
   return undefined;
 }
 

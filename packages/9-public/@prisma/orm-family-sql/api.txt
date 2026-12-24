@@ -309,6 +309,13 @@
 (not exported) interface Prisma7FinerThanColumn
 (not exported) interface Prisma7FinerThanColumn, readonly required property heldDigits: number
 (not exported) interface Prisma7FinerThanColumn, readonly required property stored: string
+(not exported) interface Prisma7IndexComparison
+(not exported) interface Prisma7IndexComparison, readonly required property column: Prisma7ColumnType
+(not exported) interface Prisma7IndexComparison, readonly required property columnName: string
+(not exported) interface Prisma7IndexComparison, readonly required property list: boolean
+(not exported) interface Prisma7IndexComparison, readonly required property nativeEnum: undefined | { readonly namespaceId: string; readonly typeName: string; readonly members: readonly { readonly value: string; }[]; }
+(not exported) interface Prisma7IndexComparison, readonly required property not: boolean
+(not exported) interface Prisma7IndexComparison, readonly required property value: IndexWhereValue
 (not exported) interface RelationMutationConnect, readonly optional property state?: CollectionState
 (not exported) interface RelationMutationConnect, readonly required property criteria: readonly RelationConnectCriterion<TContract, ModelName, NsId>[]
 (not exported) interface RelationMutationConnect, readonly required property kind: 'connect'
@@ -764,6 +771,7 @@
 (not exported) type IndexTypeMap_2 = Record<string, { readonly options: unknown; }>
 (not exported) type IndexTypeOf<I> = I extends { readonly type: infer Type extends string; } ? Type : undefined
 (not exported) type IndexUnique<Constraint> = IndexSpecOfConstraint<Constraint> extends { readonly unique: infer Unique; } ? [Unique] extends [true] ? true : [Unique] extends [false | undefined] ? false : boolean : boolean
+(not exported) type IndexWhereValue = { readonly kind: 'boolean'; readonly value: boolean; } | { readonly kind: 'null'; } | { readonly kind: 'number'; readonly value: string; } | { readonly kind: 'string'; readonly value: string; }
 (not exported) type IndexesNamed<I, Key> = I extends unknown ? AuthoredIndexName<I> extends Key ? I : never : never
 (not exported) type InferRootRow<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = VariantRow<TContract, ModelName, NsId>
 (not exported) type InlineIdFieldName<Definition, ModelName extends ModelNames<Definition>> = { [FieldName in ModelFieldNames<Definition, ModelName>]: [FieldInlineIdSpecOf<ModelFieldState<Definition, ModelName, FieldName>>] extends [never] ? never : FieldName; }[ModelFieldNames<Definition, ModelName>]
@@ -1238,6 +1246,7 @@
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping extends Prisma7TypeMapping
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping, readonly required property extension: string
 ./contract-prisma7/provider: interface Prisma7TargetBinding
+./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property indexPredicate?: (comparisons: readonly Prisma7IndexComparison[]) => string | undefined
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property orderedIndexTypes?: readonly string[]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property defaultConstraintNames: { readonly primaryKey: (tableName: string) => string; readonly foreignKey: (tableName: string, columns: readonly string[]) => string; }

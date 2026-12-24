@@ -87,6 +87,7 @@ describe('Prisma 7 fixtures', () => {
       'implicit-many-to-many',
       'index-argument-unsupported',
       'index-sort',
+      'index-where',
       'indexes',
       'integer-default-not-whole-number',
       'json-null-default',

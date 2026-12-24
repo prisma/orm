@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { interpretSchemaText, interpretSchemaTextResult, serializedTable } from './support';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const schema = (body: string) => `generator client {
   provider        = "prisma-client"
@@ -31,7 +36,7 @@ describe('partial indexes (where)', () => {
         columns: ['code'],
         name: 'Item_code_active_key',
         unique: true,
-        where: 'deleted = false',
+        where: '(deleted = false)',
       },
     ]);
   });
@@ -40,7 +45,7 @@ describe('partial indexes (where)', () => {
     const contract = await interpretSchemaText(
       schema(`enum Status {
   ACTIVE
-  ARCHIVED
+  ARCHIVED @map("old one")
 }
 
 model Post {
@@ -52,7 +57,7 @@ model Post {
   kind      String
   status    Status
 
-  @@index([slug], where: { isDeleted: false, deletedAt: null, priority: 0, kind: "news", status: ACTIVE })
+  @@index([slug], where: { isDeleted: false, deletedAt: null, priority: 0, kind: "news", status: "old one" })
 }`),
     );
     const indexes = serializedTable(contract, 'Post').indexes;
@@ -61,7 +66,7 @@ model Post {
         columns: ['slug'],
         name: 'Post_slug_idx',
         unique: false,
-        where: `is_deleted = false AND "deletedAt" IS NULL AND priority = 0 AND kind = 'news' AND status = 'ACTIVE'`,
+        where: `((is_deleted = false) AND ("deletedAt" IS NULL) AND (priority = 0) AND (kind = 'news'::text) AND (status = 'old one'::"Status"))`,
       },
     ]);
   });
@@ -108,7 +113,7 @@ model Post {
         columns: ['email'],
         name: 'User_email_key',
         unique: true,
-        where: 'deleted = false',
+        where: '(deleted = false)',
       },
     ]);
   });
@@ -136,15 +141,127 @@ model Child {
         columns: ['code'],
         name: 'Parent_code_key',
         unique: true,
-        where: 'deleted = false',
+        where: '(deleted = false)',
       },
     ]);
+  });
+
+  it('reads { not: ... }', async () => {
+    const contract = await interpretSchemaText(
+      schema(`model Item {
+  id      Int     @id
+  code    String?
+  deleted Boolean
+
+  @@index([id], where: { deleted: { not: true }, code: { not: null } })
+}`),
+    );
+    expect(serializedTable(contract, 'Item').indexes).toEqual([
+      {
+        columns: ['id'],
+        name: 'Item_id_idx',
+        unique: false,
+        where: '((deleted <> true) AND (code IS NOT NULL))',
+      },
+    ]);
+  });
+
+  it('reads the columns of @ignore and Unsupported fields', async () => {
+    const contract = await interpretSchemaText(
+      schema(`model Item {
+  id     Int                      @id
+  hidden Boolean                  @ignore
+  search Unsupported("tsvector")? @map("search_text")
+
+  @@index([id], where: { hidden: false, search: { not: null } })
+}`),
+    );
+    expect(serializedTable(contract, 'Item').indexes).toEqual([
+      {
+        columns: ['id'],
+        name: 'Item_id_idx',
+        unique: false,
+        where: '((hidden = false) AND (search_text IS NOT NULL))',
+      },
+    ]);
+  });
+
+  it('gives no warning that advises name:, which a Prisma 7 schema cannot use for the database name', () => {
+    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    interpretSchemaText(
+      schema(`model Item {
+  id      Int     @id
+  deleted Boolean
+
+  @@index([id], where: { deleted: false })
+  @@index([id], map: "Item_raw", where: raw("deleted"))
+}`),
+    );
+    expect(emitWarning.mock.calls).toEqual([]);
+  });
+
+  it('refuses a singular back-relation over a partial unique index', () => {
+    const result = interpretSchemaTextResult(
+      schema(`model Parent {
+  id    Int    @id
+  child Child?
+}
+
+model Child {
+  id       Int     @id
+  live     Boolean
+  parentId Int     @unique(where: { live: true })
+  parent   Parent  @relation(fields: [parentId], references: [id])
+}`),
+    );
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      {
+        code: 'PSL.PRISMA7_RELATION_UNRESOLVED',
+        message: expect.stringMatching(
+          /is not unique\..* A unique index with "where" does not count, because it covers only some rows\.$/,
+        ),
+      },
+    ]);
+  });
+
+  it('reports a field that did not load once', () => {
+    const result = interpretSchemaTextResult(
+      schema(`model Item {
+  id   Int     @id
+  kind Unknown
+
+  @@index([id], where: { kind: null })
+}`),
+    );
+    expect(result.ok ? [] : result.failure.diagnostics.map(({ code }) => code)).toEqual([
+      'PSL.PRISMA7_UNSUPPORTED_TYPE',
+    ]);
+  });
+
+  it('reads only raw("...") with a binding that states no predicate', () => {
+    const { indexPredicate: _stated, ...binding } = prisma7PostgresBinding;
+    const loads = (where: string) =>
+      interpretSchemaTextResult(
+        schema(`model Item {
+  id      Int     @id
+  deleted Boolean
+
+  @@index([id], where: ${where})
+}`),
+        binding,
+      ).ok;
+    expect([loads('raw("(deleted = false)")'), loads('{ deleted: false }')]).toEqual([true, false]);
   });
 
   it.each([
     ['empty object', '@@index([code], where: {})'],
     ['empty raw string', '@@index([code], where: raw("   "))'],
     ['non-scalar field in where', '@@index([code], where: { missing: false })'],
+    ['unquoted enum member', '@@index([code], where: { status: ACTIVE })'],
+    ['operator other than not', '@@index([code], where: { code: { gt: "a" } })'],
+    ['nested not', '@@index([code], where: { code: { not: { not: "a" } } })'],
+    ['string', '@@index([code], where: "deleted = false")'],
+    ['column type without a stated text', '@@index([code], where: { at: "2020-01-01T00:00:00Z" })'],
     ['where on primary key', '@@id([id], where: { deleted: false })'],
   ])('refuses invalid where (%s) with PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED', (_label, attr) => {
     const result = interpretSchemaTextResult(
@@ -152,8 +269,14 @@ model Child {
   id      Int     @id
   code    String
   deleted Boolean @default(false)
+  status  Status
+  at      DateTime
 
   ${attr}
+}
+
+enum Status {
+  ACTIVE
 }`),
     );
     expect(result.ok).toBe(false);

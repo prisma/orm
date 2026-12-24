@@ -801,6 +801,10 @@ export function lowerRelations(
           ? {
               ...diagnostic,
               code: 'PSL.PRISMA7_RELATION_UNRESOLVED' satisfies Prisma7DiagnosticCode,
+              message:
+                diagnostic.code === 'PSL_NON_UNIQUE_BACKRELATION'
+                  ? `${diagnostic.message} A unique index with "where" does not count, because it covers only some rows.`
+                  : diagnostic.message,
             }
           : diagnostic,
       );

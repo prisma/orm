@@ -1,0 +1,26 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  ACTIVE
+  ARCHIVED
+}
+
+model Item {
+  id         String    @id @default(uuid()) @db.Uuid
+  code       String    @db.Text
+  deleted    Boolean   @default(false)
+  archivedAt DateTime? @map("archived_at")
+  status     Status
+
+  @@unique([code], map: "Item_code_active_key", where: { deleted: false })
+  @@index([code], map: "Item_raw_nullable", where: raw("(archived_at IS NULL)"))
+  @@index([code], map: "Item_raw_enum", where: raw("(status = 'ACTIVE'::\"Status\")"))
+}

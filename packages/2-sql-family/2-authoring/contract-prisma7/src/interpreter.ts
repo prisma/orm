@@ -114,7 +114,7 @@ import {
   type RelationField,
   type RelationModel,
 } from './relations';
-import type { Prisma7TargetBinding } from './target-binding';
+import type { Prisma7IndexComparison, Prisma7TargetBinding } from './target-binding';
 
 /** The generator `now()` resolves to for a column, which `@updatedAt` writes on create and on update; `undefined` when no generator function binds `now` to its codec. */
 function nowGeneratorFor(
@@ -568,6 +568,8 @@ export function interpretPrisma7Documents(
       );
     }
     const id = keyColumns(model, model.idFields);
+    const nativeEnumOf = (fieldName: string) =>
+      enums.get(build.declaration.symbol.fields[fieldName]?.typeName ?? '');
     const indexes = [
       ...build.uniqueIndexes.map((attribute) => ({ attribute, unique: true })),
       ...build.declaration.indexes.map((attribute) => ({ attribute, unique: false })),
@@ -586,7 +588,7 @@ export function interpretPrisma7Documents(
         );
         return [];
       }
-      const whereSql = lowerIndexWhere(model, attribute, diagnostics);
+      const whereSql = lowerIndexWhere(model, attribute, nativeEnumOf, input, diagnostics);
       if (attribute.where !== undefined && whereSql === undefined) return [];
       return [
         indexNode(
@@ -665,6 +667,7 @@ export function interpretPrisma7Documents(
         target: binding.target,
         requiredCapabilities: input.requiredCapabilities,
         warnings: undefined,
+        exactIndexNamesOnly: true,
         createNamespace,
         ...ifDefined(
           'extensions',
@@ -805,20 +808,19 @@ function keyColumns(
   return columns;
 }
 
-function sqlColumnReference(column: string): string {
-  return /^[a-z_][a-z0-9_]*$/.test(column) ? column : `"${column.replaceAll('"', '""')}"`;
-}
-
 function lowerIndexWhere(
   model: RelationModel,
   attribute: IndexAttribute,
+  nativeEnumOf: (fieldName: string) => EnumDeclaration | undefined,
+  input: InterpretPrisma7DocumentsInput,
   diagnostics: ContractSourceDiagnostic[],
 ): string | undefined {
   const where = attribute.where;
   if (where === undefined) return undefined;
   if (where.kind === 'raw') return where.sql;
-  const predicates: string[] = [];
+  const comparisons: Prisma7IndexComparison[] = [];
   for (const entry of where.entries) {
+    if (model.rejectedFields.has(entry.field)) return undefined;
     const column = model.columns.get(entry.field) ?? model.unmappedColumns.get(entry.field);
     if (column === undefined) {
       diagnostics.push(
@@ -831,26 +833,28 @@ function lowerIndexWhere(
       );
       return undefined;
     }
-    const colRef = sqlColumnReference(column.columnName);
-    switch (entry.value.kind) {
-      case 'null':
-        predicates.push(`${colRef} IS NULL`);
-        break;
-      case 'boolean':
-        predicates.push(`${colRef} = ${entry.value.value ? 'true' : 'false'}`);
-        break;
-      case 'number':
-        predicates.push(`${colRef} = ${entry.value.value}`);
-        break;
-      case 'string':
-        predicates.push(`${colRef} = '${entry.value.value.replaceAll("'", "''")}'`);
-        break;
-      case 'enum':
-        predicates.push(`${colRef} = '${entry.value.member.replaceAll("'", "''")}'`);
-        break;
-    }
+    const { codecId, typeParams } = column.descriptor;
+    const lookups = { codecLookup: input.codecLookup, dataTypeLookup: input.dataTypes.lookup };
+    comparisons.push({
+      columnName: column.columnName,
+      column: { codecId, dataType: sqlDataTypeOfCodec(codecId, lookups).id, typeParams },
+      list: column.many === true,
+      nativeEnum: nativeEnumOf(entry.field),
+      not: entry.not,
+      value: entry.value,
+    });
   }
-  return predicates.join(' AND ');
+  const predicate = input.binding.indexPredicate?.(comparisons);
+  if (predicate !== undefined) return predicate;
+  diagnostics.push(
+    prisma7Diagnostic(
+      'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+      `Model "${model.modelName}": Prisma 8 cannot work out from the schema the text the database stores for index argument "where". Write the predicate as raw("...") with that text, which Prisma 7's \`prisma db pull --print\` shows. Prisma 7 plans no migration for this edit.`,
+      model.sourceId,
+      attribute.span,
+    ),
+  );
+  return undefined;
 }
 
 function readModelDeclaration(

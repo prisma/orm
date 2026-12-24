@@ -65,6 +65,8 @@ Two rules follow, and they are what separate this reader from a compatibility la
 - **Prisma 8's own checks are not loosened to admit a construct.** Where Prisma 8's schema language cannot express a shape, for example a column type with no Prisma 8 codec such as `@db.Citext`, the reader reports an error rather than relaxing the parser or interpreter that refuses it.
 - **A construct Prisma 8 cannot express is a reason to build the feature.** Each refusal records a gap in Prisma 8's own authoring surface, to be designed on its own terms. It is not a defect of the reader.
 
+SQL text the schema states itself is the one thing the reader takes as written: `where: raw("...")` on an index, and `Unsupported("...")` ([ADR 273](<./ADR 273 - A column of a type no data type claims is a raw column.md>)). The database may print such a text in another form, and without a database the reader cannot tell which form it has. Refusing it would also refuse the text `prisma db pull` writes. This does not bring back the harm above: a text that is not the stored one fails `db sign` at once, and the finding shows both texts.
+
 The set of refusals is therefore a standing list of Prisma 8 features to build, each with a real user behind it.
 
 ## "Exactly" means what `db verify` compares
@@ -78,7 +80,7 @@ Fidelity is defined by the comparison `db verify` makes against the database the
 | primary key columns | unique constraint name |
 | foreign key referential actions | |
 | unique constraints, by columns | |
-| indexes, by name, uniqueness, type, and columns | |
+| indexes, by name, uniqueness, type, columns, and predicate | |
 | check constraints, by name | |
 | native enums, by type name and ordered member list | |
 
@@ -116,7 +118,7 @@ flowchart LR
 
 **Rules of the language live in the family authoring package.** `@internal/sql-contract-prisma7` holds everything that is true of the Prisma 7 language for the SQL family: blocks and attributes, relation pairing, junction tables, defaults, and the diagnostics. It knows nothing about a particular database and depends on no Prisma 7 package.
 
-**Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, which of those index types accept a column order (optional; when absent, only an index without a `type` can be sorted), the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
+**Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, which of those index types accept a column order (optional; when absent, only an index without a `type` can be sorted), the text the database stores for a partial index's predicate (optional; when absent, only `raw("...")` is read), the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
 
 **The facade publishes one function**, `prisma7Schema(path, options)`, which calls the family factory with the target's binding:
 
