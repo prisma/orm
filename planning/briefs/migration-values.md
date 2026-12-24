@@ -6,7 +6,7 @@ Linear project: https://linear.app/prisma-company/project/mongodb-ga-migration-f
 
 Write a data transform with `new ObjectId(...)` or `new Date(...)`. It is written to `ops.json` without an error, stored as plain text, and `db migrate` then refuses it for ever. A transform written with the typed query builder cannot be applied either. A collection with a default collation and an index cannot be migrated, and `db verify --strict` misses an extra validator condition.
 
-The first two change the stored format of `ops.json`, which later releases must keep reading, so they have to happen before GA. Evidence: `contract-and-upgrade.md`, W3, M1 to M4 and F4.
+The first two change the stored format of `ops.json`, which later releases must keep reading, so they have to happen before GA. Evidence: `contract-and-upgrade.md`, W2, W3, M1 to M4 and F4, without TML-3795.
 
 ## What Will knows
 

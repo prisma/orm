@@ -6,7 +6,7 @@ Linear project: https://linear.app/prisma-company/project/mongodb-ga-the-contrac
 
 On a MongoDB collection without a validator, the contract's storage section says nothing about the documents' fields. Every collection read from a Prisma 6 schema is like that. Rename a field's stored name or change its type, and the storage hash stays the same: `db verify` passes, `db update` plans nothing, and existing documents read as if the field were missing.
 
-The fix changes every MongoDB storage hash, and so every signature, migration and ref, which is why it has to happen before GA and before the other projects that build on the format. Settle the format first. Evidence: `contract-and-upgrade.md`, W1, W2, W5, W6, U10, U11 and F1 to F7.
+The fix changes every MongoDB storage hash, and so every signature, migration and ref, which is why it has to happen before GA and before the other projects that build on the format. Settle the format first. Evidence: `contract-and-upgrade.md`, W1, W5, W6, U10, U11 and F1 to F7.
 
 ## What Will knows
 
