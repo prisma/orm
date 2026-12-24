@@ -138,7 +138,7 @@ Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `awa
 - When another program, or Prisma 6, writes to the same collections, find such documents before the application does: run `references/scripts/find-unreadable-documents.ts` of this skill from the root of the application, with the path of `contract.json` and a database URL. It only reads. Pass `--extensions <module>` when the client takes `extensions`.
 - When two models share a collection without a discriminator, reading one fails on a document of the other. Filter on a field only one of them has: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof: a document of the other model with the same required fields comes back as a row.
 - When you add a required field to a collection that has documents, backfill it before you deploy the new contract. When you add an enum member, do the reverse: deploy the contract everywhere, then write the value.
-- With a Prisma 6 schema, a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it.
+- With a Prisma 6 schema, a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`.
 
 ## Workflow — Eager-loading relations (`.include`)
 

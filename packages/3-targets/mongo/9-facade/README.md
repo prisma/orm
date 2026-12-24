@@ -137,7 +137,7 @@ Code that moves from the Prisma 6 client to the Prisma 8 client reads the same d
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
 - **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, and it reads as `null`, as in Prisma 6.
-- **A list Prisma 6 left out reads as `[]`,** as in Prisma 6. It is not stored, so `where({ tags: [] })` does not find it.
+- **A list Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value Prisma 6 returns `null` for it and Prisma 8 `[]`, so code that checks such a list for `null` has to change. It is not stored, so `where({ tags: [] })` does not find it.
 - **A document that does not fit the schema fails the read** with `RUNTIME.DECODE_FAILED`, naming the document and the field. Prisma 6 fails in most of the same cases. It reads a few values that Prisma 8 refuses, such as an ObjectId in a `String` without `@db.ObjectId`; the upgrade guide step `mongo-reads-refuse` lists them, with a script that finds such documents.
 - **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`.
 - **`BigInt` is a `bigint`**, as in Prisma 6, with no precision lost above 2^53.

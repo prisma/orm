@@ -73,7 +73,7 @@ Your code can go on writing and filtering with `09:30`.
 
 ### With a Prisma 6 schema
 
-A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. This holds for collections Prisma manages. If you give a collection the control policy `tolerated`, or move it to a Prisma 8 schema under that policy, the read fails instead: run the update below first, or declare the list optional.
+A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. A list missing inside a composite value is the exception: Prisma 6.19.3 returns `null` for it, although its type says a list, and Prisma 8 returns `[]`. So change code that checks such a list for `null`, as in `row.address.tags === null`, to check for an empty list. Filling holds for collections Prisma manages. If you give a collection the control policy `tolerated`, or move it to a Prisma 8 schema under that policy, the read fails instead: run the update below first, or declare the list optional.
 
 **A list you read is not always stored.** Prisma 6 and Prisma 8 (with your Prisma 6 schema) both read a missing list as `[]`, and neither writes it. A filter looks at what is stored, so `where({ tags: [] })` does not find a document that lacks `tags`. Write the lists into the old documents before you rely on such a filter:
 
@@ -81,7 +81,7 @@ A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. 
 db.users.updateMany({ tags: null }, { $set: { tags: [] } })
 ```
 
-`null` matches a missing field and a stored `null`. Both Prisma versions read these documents the same before and after, so you can do this while Prisma 6 is still running. Do it only for required lists: in an optional field, a missing value means `null`. It does not last while Prisma 6 writes, because Prisma 6 leaves out a list that your code does not set, so run it again once Prisma 6 has stopped writing. The migration to a Prisma 8 schema also writes these lists, but only on collections that Prisma manages.
+`null` matches a missing field and a stored `null`. Both Prisma versions read these documents the same before and after, so you can do this while Prisma 6 is still running. It writes only lists of the document itself, not those inside composite values. Do it only for required lists: in an optional field, a missing value means `null`. It does not last while Prisma 6 writes, because Prisma 6 leaves out a list that your code does not set, so run it again once Prisma 6 has stopped writing. The migration to a Prisma 8 schema also writes these lists, but only on collections that Prisma manages.
 
 Prisma 6 also fails on most documents that do not fit its schema. These it reads, and Prisma 8 refuses:
 

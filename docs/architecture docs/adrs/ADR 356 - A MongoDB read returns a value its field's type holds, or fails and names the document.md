@@ -59,7 +59,7 @@ A `Float` reads a stored `int`, and a `long` that a JavaScript number holds exac
 
 ### A list that Prisma 6 left out reads as empty
 
-Prisma 6 leaves an unset list out of the document and reads it as `[]`. With a contract read from a Prisma 6 schema, a missing or `null` required list therefore reads as `[]`, also inside an embedded document. The type promises a list, Prisma 6 made the gap on purpose, and the exception ends when the project moves to a Prisma 8 schema, whose migration writes `[]` into those documents.
+Prisma 6 leaves an unset list out of the document and reads it as `[]`. With a contract read from a Prisma 6 schema, a missing or `null` required list therefore reads as `[]`, also inside an embedded document. There we differ from Prisma 6.19.3, which returns `null` for a missing list although its own type says a list. The type promises a list, Prisma 6 made the gap on purpose, and the exception ends when the project moves to a Prisma 8 schema, whose migration writes `[]` into those documents.
 
 `missingListMeansEmpty(contract, collection)` in `@internal/mongo-contract` decides where this holds: the collection is `managed`, the contract holds no validator for it, and it is not a time series. Only the Prisma 6 reader writes such a contract, and `contract-prisma6/test/missing-list-means-empty.test.ts` checks that no contract from Prisma 8 PSL or TypeScript meets the condition, under any policy and with any collection option. **A later setting that leaves out a validator must also say what a missing list means,** or it will turn this exception on by accident.
 
