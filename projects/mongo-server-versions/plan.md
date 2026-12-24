@@ -13,6 +13,7 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 - Slice 2b carries the riskiest assumption, that the BSON classes can be handed over at run time, so it begins with a trial. Only one implementer runs at a time, so slice 2 follows as soon as slice 1 is in review.
 - The feature audit of requirement 7 is done: [audit-7.0.md](audit-7.0.md). It confirms 7.0, which compound wildcard indexes need. Slice 4 writes the notes it asks for into the documentation: three uses need a newer server, six corner cases differ, and `$out` into a time-series collection needs 7.0.3. The minimum stays `7.0`, because one documented step is no reason to refuse a server.
 - Slice 2 was split after its review: the types can start at once, the values wait for another branch. Both land before the release that makes MongoDB GA.
+- Until slice 4, every ordinary job runs 8.2.6, so tests of index use run on an 8.x server already. Slice 4 moves those jobs to 7.0, and adds the `explain` tests on 8.0 in the same pull request, so that no gap opens between.
 - Slices 2 and 3 change what the three packages publish, so the project that reduces the published names has to know about them.
 
 ## Close-out
