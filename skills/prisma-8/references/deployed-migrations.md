@@ -79,7 +79,7 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
 
 ## Workflow — `ops.json` is out of date
 
-`MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was last written from it, so `db migrate` would not run the edit. If no deployed database has passed the migration, run `node <package dir>/migration.ts` and commit the folder. If your own development database has already run the migration, bring it along as in step 3.
+`MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was last written from it, so `db migrate` would not run the edit. If no deployed database has passed the migration, run `node <package dir>/migration.ts` and commit the folder. If your own development database has already run the migration, bring it along as in step 3. If you gave the CLI `--config`, give the same `--config <path>` to `migration.ts` and to each `prisma` command below.
 
 If one may have passed it, go through these in order and stop at the first that fits:
 
