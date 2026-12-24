@@ -139,6 +139,8 @@ function withStoredQueries<T>(operation: T, owner: string): T {
   );
 }
 
+const FILTER_IMPORT = 'import the class from "@prisma/orm-mongo/query-ast/execution"';
+
 const CHECK_FILTER_KINDS: ReadonlySet<unknown> = new Set(['and', 'exists', 'field', 'not', 'or']);
 
 /** The path of the first part of a check's filter that the reader of `ops.json` does not know, if it has one. */
@@ -175,8 +177,8 @@ function refuseUnreadableFilters(operation: unknown, owner: string): void {
             ? 'a check without a filter'
             : 'a filter that a check cannot evaluate',
         fix: readsDocuments
-          ? `${filter === undefined ? '' : "put the condition in the $match of the check's query, where MongoDB evaluates it, and "}write MongoExistsExpr.exists("_id") as the filter, which every document matches. The check of a dataTransform has that filter when you leave it out`
-          : 'write a filter that compares a field, such as MongoFieldFilter.eq("name", "email_1")',
+          ? `${filter === undefined ? '' : "put the condition in the $match of the check's query, where MongoDB evaluates it, and "}write MongoExistsExpr.exists("_id") as the filter, which every document matches (${FILTER_IMPORT}). The check of a dataTransform has that filter when you leave it out`
+          : `write a filter that compares a field, such as MongoFieldFilter.eq("name", "email_1") (${FILTER_IMPORT})`,
         kind: 'other',
       });
     }

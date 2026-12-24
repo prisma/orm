@@ -419,7 +419,7 @@ Keep the class and the contract imports of the rendered file; the example is a f
 - **Write an id as `new ObjectId(id)`, not as text.** In a migration the builder sends a value as you wrote it, and MongoDB does not take a string for an ObjectId. With `f.customerId.eq('64b0…')` the check finds no document, so `db migrate` skips the transform and reports success. The same holds for a date and for a `Decimal128`.
 - **The builder names fields as the documents store them:** `f._id` for `id ObjectId @id @map("_id")`.
 - **`match()` takes a callback, not an object.** `.match({ state: 'open' })` is refused when `migration.ts` runs, and the message shows the callback to write.
-- **For `insertMany` and `upsertOne`, the work is a document that is missing, so turn the check round** with `expect: 'notExists'`. It finds the document that `run` inserts, and the transform is skipped when it is there. With the default, `expect: 'exists'`, the transform would be skipped exactly when the document is missing, and `db migrate` would report success:
+- **To insert a document, use `upsertOne`, and turn the check round** with `expect: 'notExists'`, because the work is a document that is missing. The check looks for that document, and the transform is skipped when it is there. With the default, `expect: 'exists'`, the transform would be skipped exactly when the document is missing, and `db migrate` would report success:
 
   ```typescript
   const depot = query.from('locations').match((f) => f._id.eq(new ObjectId('64b000000000000000000002')));
@@ -430,8 +430,12 @@ Keep the class and the contract imports of the rendered file; the example is a f
   });
   ```
 
+  For several documents, write one such transform for each. That is right in every database, also where some of the documents exist or a run stopped half way.
+
+  Use `insertMany` only for documents that no database has yet. It has one check for all of them: if that finds the first document, the next run after a stop half way skips the rest, and nothing reports it. So give every document a fixed `_id`, and let the check find the last one, because MongoDB inserts them in order. After a stop half way, the next run then stops with a duplicate key, and somebody has to delete the documents that were inserted before it can go on.
+
   An upsert that must also change documents that are already there needs two transforms: this one, and an `updateMany` with the usual check.
-- **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `insertMany`, `upsertOne`, `deleteMany`, an update pipeline, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
+- **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `upsertOne`, `insertMany`, `deleteMany`, an update pipeline, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
 - **For a field the end contract no longer has, use `f.rawPath('old')`,** as in `f.rawPath('old').exists()` or `f.rawPath('old').unset()`.
 - **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)` when the write has to skip the collection's validator,** with `{ bypassDocumentValidation: true }`, or when an update sets a list or an embedded document that holds an `ObjectId` or another BSON class, which the types of `set` and `push` do not take yet. Both take stored names. `migration plan` writes them with the filter filled in and `placeholder(…)` where your update goes.
 - **`dataTransform` returns a promise,** which `operations` takes as it is. To change the operation: `dataTransform(…).then((operation) => ({ ...operation, label: 'Mine' }))`.

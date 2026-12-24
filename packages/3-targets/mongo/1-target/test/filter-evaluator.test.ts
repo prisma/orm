@@ -331,11 +331,24 @@ describe('FilterEvaluator', () => {
         }
       });
 
+      it.each<readonly [op: string, value: unknown]>([
+        ['$eq', { part: null }],
+        ['$ne', [{ part: null }]],
+        ['$in', ['a', [{ part: null }]]],
+      ])('is not compared with null inside a document or an array by %s', (op, value) => {
+        for (const stored of [{ part: undefined }, [{ part: undefined }]]) {
+          expect(() => evaluate(comparing('value', op, value), { value: stored })).toThrow(
+            /holds the deprecated BSON type Undefined/,
+          );
+        }
+      });
+
       it('exists, and equals no other value', () => {
         for (const [index, doc] of docs.entries()) {
           const path = paths[index] ?? '';
           expect(evaluate(MongoExistsExpr.exists(path), doc)).toBe(true);
           expect(evaluate(comparing(path, '$eq', 'a'), doc)).toBe(false);
+          expect(evaluate(comparing('value', '$eq', { part: 1 }), doc)).toBe(false);
           expect(evaluate(comparing(path, '$ne', 'a'), doc)).toBe(true);
           expect(evaluate(comparing(path, '$lt', 5), doc)).toBe(false);
         }

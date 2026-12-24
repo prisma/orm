@@ -1203,12 +1203,12 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
     );
   });
 
-  it('does not say so when MongoDB could not confirm the write', async () => {
-    const unconfirmed = Object.assign(new Error('waiting for replication timed out'), {
-      code: 64,
-      result: { writeConcernError: { code: 64 } },
-    });
-    expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: unconfirmed })).toMatch(
+  it.each<readonly [name: string, error: object]>([
+    ['could not confirm the write', { code: 64, result: { writeConcernError: { code: 64 } } }],
+    ['was sent the write twice', { code: 10107, errorLabels: ['RetryableWriteError'] }],
+  ])('does not say so when MongoDB %s', async (_name, fields) => {
+    const failure = Object.assign(new Error('failed'), fields);
+    expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: failure })).toMatch(
       /^MongoDB may have made the change/,
     );
   });

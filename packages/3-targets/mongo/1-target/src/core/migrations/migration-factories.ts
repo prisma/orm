@@ -118,7 +118,7 @@ function storedAt<Options extends object>(
       );
 }
 
-/** Every option of the factories that rewrite documents, apart from their `filter`. */
+/** Every option of the factories that rewrite documents, apart from their `filter`. A factory whose options have another one does not compile until it is here. */
 const REWRITE_OPTIONS = [
   'collection',
   'field',
@@ -131,12 +131,14 @@ const REWRITE_OPTIONS = [
   'enumValue',
 ] as const;
 
+type UnlistedOption<Options> = Exclude<keyof Options, (typeof REWRITE_OPTIONS)[number] | 'filter'>;
+
 /**
  * The options of a factory that rewrites documents, with `filter` and the values at `encoded` in stored form. Each is read by name, so that one the object inherits, such as a getter of its class, counts too: without its filter an operation would act on every document. For the same reason a filter that is there and `undefined` is refused.
  */
 function rewriteOptions<Options extends { readonly filter?: Document }>(
   documents: DocumentEncoder,
-  options: Options,
+  options: Options & Record<UnlistedOption<Options>, never>,
   ...encoded: readonly ('value' | 'to')[]
 ): Options {
   const read: Record<string, unknown> = Object.fromEntries(
@@ -166,7 +168,7 @@ interface DataTransformOptions {
     source: () => MongoQueryPlan | Buildable;
     filter?: MongoFilterExpr;
     /**
-     * What `source` finds while there is work to do. `'exists'`, the default, is for changing documents: it finds one still to change. `'notExists'` is for inserting one, with `insertMany` or `upsertOne`: it finds nothing yet. The transform is skipped when `source` finds the opposite, and fails when it does not find the opposite after `run`.
+     * What `source` finds while there is work to do. `'exists'`, the default, is for changing documents: it finds one still to change. `'notExists'` is for inserting one, with `upsertOne`: it finds nothing yet. For several documents, write one transform with an `upsertOne` for each. An `insertMany` has one check for all of them, so a check that finds the first would skip the rest after a run that stopped half way: let it find the last one, and give each document a fixed `_id`. The transform is skipped when `source` finds the opposite, and fails when it does not find the opposite after `run`.
      */
     expect?: 'exists' | 'notExists';
     description?: string;
@@ -175,7 +177,7 @@ interface DataTransformOptions {
 }
 
 /**
- * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. For a `run` that inserts, `check` finds the document it inserts, with `expect: 'notExists'`. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
+ * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. A `run` that inserts needs a check with `expect: 'notExists'`; see `expect`. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
  */
 export function dataTransform(
   name: string,

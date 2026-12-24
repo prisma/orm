@@ -52,7 +52,7 @@ export function requireFilterOption(
     method,
     `a filter expression as ${option}`,
     filter,
-    'MongoFieldFilter.eq("status", "active")',
+    'MongoFieldFilter.eq("status", "active"), and import the class from "@prisma/orm-mongo/query-ast/execution"',
   );
 }
 

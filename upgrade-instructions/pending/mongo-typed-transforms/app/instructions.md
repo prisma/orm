@@ -35,6 +35,6 @@ When a `check` reads with the typed query builder, such as `query.from('users').
 `run` and `check` take every query of the typed query builder, writes such as `updateMany` and every pipeline stage. `db migrate` of 8.0.1 refused most of them, with `Unknown DML command kind` or `Unknown pipeline stage kind`.
 
 - **A pending migration that 8.0.1 refused this way.** Run its `migration.ts` with the new release, and commit what it writes.
-- **A new transform that inserts,** with `insertMany` or `upsertOne`. Its check has to expect nothing: `check: { source: …, expect: 'notExists' }`. With the default, the transform is skipped exactly when the document is missing.
+- **A new transform that inserts.** Write one `upsertOne` for each document. Its check has to expect nothing: `check: { source: …, expect: 'notExists' }`. With the default, the transform is skipped exactly when the document is missing.
 - **A migration written with `rawUpdateMany` or `rawAggregate` instead.** It stays as it is.
 - **`upsertOne`.** 8.0.1 refuses a migration that has it, with `upsert must be removed`. Upgrade everyone who runs migrations, and the deploy, before you write one.

@@ -1847,6 +1847,12 @@ function isWriteConcernError(error: object): boolean {
   );
 }
 
+/** Whether the driver sent the write twice: the first try can have made the change although its answer was lost. */
+function isRetryableWriteError(error: object): boolean {
+  const labels: unknown = Reflect.get(error, 'errorLabels');
+  return Array.isArray(labels) && labels.includes('RetryableWriteError');
+}
+
 /** What a failed write of a data transform left behind, and what a re-run does with it. */
 function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: object): string {
   switch (plan.command.kind) {
@@ -1861,8 +1867,8 @@ function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: ob
     case 'rawDeleteMany':
       return 'Documents the delete removed before the error stay removed.';
     default:
-      return isWriteConcernError(error)
-        ? 'MongoDB may have made the change, because the error is about confirming it. Look before you run the command again.'
+      return isWriteConcernError(error) || isRetryableWriteError(error)
+        ? 'MongoDB may have made the change, because the error does not say that it did not. Look before you run the command again.'
         : 'The query changed no document.';
   }
 }
