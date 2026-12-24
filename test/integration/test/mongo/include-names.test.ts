@@ -1,12 +1,8 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
 import mongoStatic from '@internal/mongo/static';
-import { createMongoCollection } from '@internal/mongo-orm';
-import type {
-  MongoPipelineStage,
-  MongoQueryExecutor,
-  MongoQueryPlan,
-} from '@internal/mongo-query-ast/execution';
+import { createMongoCollection, type MongoOrmRuntime } from '@internal/mongo-orm';
+import type { MongoPipelineStage, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import {
   MongoLookupStage,
   MongoProjectStage,
@@ -96,7 +92,7 @@ const { context } = mongoStatic({
 
 function recordingExecutor(...documents: unknown[]) {
   const plans: MongoQueryPlan[] = [];
-  const executor: MongoQueryExecutor = {
+  const executor: MongoOrmRuntime = {
     query<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
       plans.push(plan as MongoQueryPlan);
       async function* gen(): AsyncGenerator<Row> {
@@ -107,6 +103,7 @@ function recordingExecutor(...documents: unknown[]) {
     async execute() {
       return { affectedRows: 0 };
     },
+    inTransaction: () => false,
   };
   const pipeline = (): readonly MongoPipelineStage[] => {
     const command = plans[0]?.command;
@@ -191,7 +188,7 @@ describe('include() of a relation whose name a stored field has', () => {
   it('keeps the field in the projection only when it is selected', async () => {
     const without = recordingExecutor();
     const withField = recordingExecutor();
-    const posts = (executor: MongoQueryExecutor) =>
+    const posts = (executor: MongoOrmRuntime) =>
       createMongoCollection({ context, runtime: executor }, 'Post');
     await posts(without.executor).select('title').include('author').all().toArray();
     await posts(withField.executor).select('title', 'authorId').include('author').all().toArray();

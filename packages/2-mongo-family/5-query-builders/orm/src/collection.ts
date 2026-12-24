@@ -364,7 +364,13 @@ export function buildEnumAccessors(context: MongoExecutionContext): MongoEnumAcc
 /** What a collection runs against: the execution context, whose contract, codecs and mutation defaults it uses, and the runtime that executes its plans. Mirrors the SQL ORM's `CollectionContext`. */
 export interface MongoCollectionContext<TContract extends MongoContract> {
   readonly context: MongoExecutionContext<TContract>;
-  readonly runtime: MongoQueryExecutor;
+  readonly runtime: MongoOrmRuntime;
+}
+
+/** What the ORM runs its plans on: a `MongoRuntime`, or the context of its transaction. */
+export interface MongoOrmRuntime extends MongoQueryExecutor {
+  /** Whether the plans run in a transaction. `upsert` then lets a duplicate-key error through, because the error has ended the transaction. */
+  inTransaction(): boolean;
 }
 
 function describeValue(value: unknown): string {
@@ -429,7 +435,7 @@ export class MongoCollectionImpl<
   readonly #modelName: ModelName;
   readonly #ctx: MongoCollectionContext<TContract>;
   readonly #enums: MongoEnumAccessors;
-  readonly #executor: MongoQueryExecutor;
+  readonly #executor: MongoOrmRuntime;
   readonly #mutationDefaults: MutationDefaults;
   #collectionName: string;
   #state: MongoCollectionState;
@@ -963,13 +969,17 @@ export class MongoCollectionImpl<
     >(this.#rowOf(results[0]));
   }
 
-  /** Sends the command once more after the server refused it with a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. A duplicate-key error that middleware throws is not a refusal of this command, which may have been stored. */
+  /** Outside a transaction, sends the command once more after the server refused it with a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. A duplicate-key error that middleware throws is not a refusal of this command, which may have been stored. */
   async #drainUpsert(command: FindOneAndUpdateCommand): Promise<unknown[]> {
     const plan = this.#wrapCommand(command, this.#modelResultShape());
     try {
       return await this.#drain(plan);
     } catch (error) {
-      if (!isDuplicateKeyError(error) || !isDriverErrorOf(error, plan)) throw error;
+      const canSendAgain =
+        !this.#executor.inTransaction() &&
+        isDuplicateKeyError(error) &&
+        isDriverErrorOf(error, plan);
+      if (!canSendAgain) throw error;
       return this.#drain(plan);
     }
   }

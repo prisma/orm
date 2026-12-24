@@ -4,7 +4,7 @@ import type {
   MongoExecutionContext,
   MongoQueryExecutor,
 } from '@internal/mongo-query-ast/execution';
-import type { MongoCollectionContext } from '../src/collection';
+import type { MongoCollectionContext, MongoOrmRuntime } from '../src/collection';
 
 const noCodecs = { get: () => undefined, has: () => false };
 const noMutationDefaults: MutationDefaults = { applyMutationDefaults: () => [] };
@@ -21,11 +21,14 @@ export function contextOf<TContract extends MongoContract>(
   };
 }
 
-/** A collection context over a contract without enums. */
+/** A collection context over a contract without enums. An executor that does not say otherwise is outside a transaction. */
 export function collectionContext<TContract extends MongoContract>(
   contract: TContract,
-  runtime: MongoQueryExecutor,
+  executor: MongoQueryExecutor & Partial<MongoOrmRuntime>,
   mutationDefaults?: MutationDefaults,
 ): MongoCollectionContext<TContract> {
-  return { context: contextOf(contract, mutationDefaults), runtime };
+  return {
+    context: contextOf(contract, mutationDefaults),
+    runtime: { inTransaction: () => false, ...executor },
+  };
 }

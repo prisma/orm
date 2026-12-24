@@ -4,7 +4,7 @@ export type {
   MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
 export { all } from '../all';
-export type { MongoCollection, MongoCollectionContext } from '../collection';
+export type { MongoCollection, MongoCollectionContext, MongoOrmRuntime } from '../collection';
 export { createMongoCollection } from '../collection';
 export { compileMongoQuery } from '../compile';
 export type {
