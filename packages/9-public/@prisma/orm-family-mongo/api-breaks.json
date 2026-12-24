@@ -84,18 +84,27 @@
     "path": "./runtime",
     "export": "MongoRuntime",
     "test": "type",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "3206f4b0d62d3694",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "fingerprint": "30545c8132047131",
+    "reason": "It has a new required method, `transaction(fn)`; code that implements the interface itself must add it. See upgrade-instructions/pending/mongo-transactions. Its `prepare` also changed, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
     "path": "./runtime",
     "export": "createMongoRuntime",
     "test": "value",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "c4afdbfeaa1d8207",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "fingerprint": "d81fa22ecc64ddc5",
+    "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions. The runtime it returns also has a changed `prepare`, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoExecutionStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "3417c23fb59794b0",
+    "reason": "The driver of the stack it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
   }
 ]

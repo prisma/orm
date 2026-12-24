@@ -1,1 +1,47 @@
-[]
+[
+  {
+    "path": "./driver",
+    "export": "MongoControlDriver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "45dbee64f2e1f2ab",
+    "reason": "Its protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that extends the class calls `execute()` with the command. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./driver",
+    "export": "MongoControlDriver",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "45dbee64f2e1f2ab",
+    "reason": "Its protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that extends the class calls `execute()` with the command. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./driver/control",
+    "export": "MongoControlDriver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "45dbee64f2e1f2ab",
+    "reason": "Its protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that extends the class calls `execute()` with the command. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./driver/control",
+    "export": "MongoControlDriver",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "45dbee64f2e1f2ab",
+    "reason": "Its protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that extends the class calls `execute()` with the command. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./driver/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "a113c248e8b01604",
+    "reason": "It creates a `MongoControlDriver`, whose protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that only uses the driver it creates needs no change. See upgrade-instructions/pending/mongo-transactions."
+  }
+]
