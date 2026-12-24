@@ -74,7 +74,7 @@ The storage hash tells the migration system which contract a database matches. A
 - **Fields are keyed by stored name,** and a field has the form a value object's field has in storage: `nullable`, `type`, and `many`, `dict` and `valueSet` where they apply. A field typed by an enum refers to the storage value set, and one that holds a value object refers to its storage entry. A union type is refused for now.
 - **An embedded model is written in place,** as a field of type `document`. It is a tree, because an embedded model belongs to the one model that embeds it. It is `nullable`, since the contract cannot say that an embedded model is required. In this family `nullable` means that a value may be absent or null.
 - **`discriminator` is the stored name of the field that tells variants apart, and `variants` holds the fields each variant adds,** by discriminator value. The two are written together or not at all. A field that a variant only restates from its base is not repeated.
-- **A field that no model maps is listed like any other,** such as one a Prisma 6 schema marks `@ignore` ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md#mongodb)). Nothing in the list marks it: whether the application sees a field is no fact about the database. So adding or removing `@ignore` changes nothing here.
+- **A field that no model maps is listed like any other,** such as one a Prisma 6 schema marks `@ignore` ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md#mongodb)). Nothing in the list marks it: whether the application sees a field is no fact about the database. So adding or removing `@ignore` changes nothing here. The model names it instead, in its `storage.unmappedFields` in the domain plane, which the hash does not cover.
 - **`_id` is always there.** A model that declares none gets the ObjectId that MongoDB adds. Some contracts have no document that fits, and the builder refuses them: an `_id` that only a variant declares, a list of embedded models stored as `_id`, and a value object stored as `_id` that is optional or a list.
 - **No model name appears.** Storage never refers to the domain plane. So renaming a model that keeps its collection, or an embedded model whose field keeps its stored name, changes nothing in storage. Enums and value objects are storage entries with names of their own, and a field refers to them by name. Renaming one changes the hash, as it did before.
 
@@ -98,7 +98,7 @@ A contract without the key was written by 8.0.1 or earlier, and is read, planned
 2. A field is not both a list and a dictionary.
 3. Every entry has an `_id` that is required and not a list.
 4. `discriminator` names a required field of the entry that holds one scalar value, `variants` is not empty, and no variant repeats a field of the entry. CLI commands also check that the discriminator is text.
-5. For each root model, one entry of its collection holds all of the model's stored fields, embedded models and variants, with the same types, nullability and list settings. The entry may hold more, because documents may hold fields no model maps ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)). Its `_id` may have any type when no model declares one.
+5. Each root model has an entry in its collection with exactly the fields it stores: those that it maps, with the same types, nullability and list settings at every depth, and those that its `unmappedFields` lists. The entry has the same variants, each with exactly the fields that variant adds. A model that neither maps nor lists `_id` has the ObjectId that MongoDB adds. Every entry is that of at least one root model. A later release can loosen this, but could not add it. For `unmappedFields` itself: the model and its base map none of its names, a variant neither lists nor maps a name that its base lists, and an embedded model has no list.
 6. CLI commands check that each type accepts its parameters.
 7. No stored name is `__proto__`.
 8. Each embedded model belongs to the model that embeds it, each variant is in the same namespace of the same contract as its base, and each root and reference is to a model with a collection, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
@@ -113,6 +113,7 @@ A later release may accept a contract that readers refuse today, or add a key, a
 
 - **A required embedded model** is written as `"nullable": false`. An embedded model stays optional unless the schema says otherwise.
 - **An embedded model with variants** uses the `discriminator` and `variants` of an entry, because an entry and a `document` type have one definition. **A variant that embeds a model** holds a field of type `document`.
+- **An embedded model with fields it does not map** lists them in `unmappedFields`, as a root model does.
 - **A field of a union type** uses the `union` type that a value object's field can already have in storage. The order of its members still has to be settled.
 
 ## Consequences

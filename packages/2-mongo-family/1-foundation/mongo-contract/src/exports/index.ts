@@ -161,7 +161,6 @@ export {
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
-export { unmappedStoredNamesOf } from '../unmapped-fields';
 export { validateMongoStorage } from '../validate-storage';
 export {
   validatorEnumMemberRefusalOf,

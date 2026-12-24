@@ -123,18 +123,99 @@ describe('validateMongoStorage() on documentShapes', () => {
     ).toEqual([]);
   });
 
-  it('accepts fields and entries no model maps', () => {
-    const address = { nullable: true, type: { ...post.fields['home']?.type } };
-    expect(
-      errorsOfShapes([
-        ...withPostField('legacy', address),
-        { fields: { _id: { ...id, type: { ...id.type, codecId: 'mongo/string@1' } }, old: text } },
-      ]),
-    ).toEqual([]);
-  });
+  describe('with fields a model lists as unmapped', () => {
+    const { Post, Article, Draft } = models as Record<'Post' | 'Article' | 'Draft', Model>;
+    const listing = (each: Model, ...unmappedFields: readonly string[]): Model => ({
+      ...each,
+      storage: { ...each.storage, unmappedFields },
+    });
+    const withLegacy = { ...draft, fields: { ...draft.fields, legacy: text } };
+    const errorsWith = (changed: Record<string, Model>, posts: unknown = written) =>
+      errorsOf(contractOf({ ...models, ...changed }, { posts }));
+    const differs = (name: string, what: string) => [
+      `Collection "posts" has no entry in documentShapes with exactly the fields that model "${name}" maps and those its unmappedFields list; the closest one differs in ${what}`,
+    ];
 
-  it('accepts an _id of another type that no model declares', () => {
-    expect(errorsOfShapes([post, { fields: { ...draft.fields, _id: text } }])).toEqual([]);
+    it('accepts the field in the entry of the model or the variant that lists it', () => {
+      const ofVariant = {
+        ...post,
+        variants: {
+          article: { fields: { ...post.variants['article']?.fields, old: text } },
+        },
+      };
+      expect([
+        errorsWith({ Draft: listing(Draft, 'legacy') }, [withLegacy, post]),
+        errorsWith({ Post: listing(Post, 'legacy') }, withPostField('legacy', text)),
+        errorsWith({ Article: listing(Article, 'old') }, [draft, ofVariant]),
+      ]).toEqual([[], [], []]);
+    });
+
+    it('accepts an _id of another type than MongoDB gives only when the model lists it', () => {
+      const shapes = [post, { fields: { ...draft.fields, _id: text } }];
+      expect([
+        errorsWith({ Draft: listing(Draft, '_id') }, shapes),
+        errorsWith({}, shapes),
+      ]).toEqual([[], differs('Draft', 'field "_id"')]);
+    });
+
+    it('refuses a field no model lists, and a listed one no entry has', () => {
+      expect([
+        errorsWith({}, [withLegacy, post]),
+        errorsWith({ Draft: listing(Draft, 'legacy') }),
+      ]).toEqual([differs('Draft', 'field "legacy"'), differs('Draft', 'field "legacy"')]);
+    });
+
+    it('refuses an entry that is the documents of no model', () => {
+      expect([
+        errorsWith({}, [...written, withLegacy]),
+        errorsOf(contractOf(models, { posts: written, logs: [{ fields: { _id: id } }] })),
+      ]).toEqual([
+        ['Collection "posts" documentShapes[2] is the documents of no model'],
+        ['Collection "logs" documentShapes[0] is the documents of no model'],
+      ]);
+    });
+
+    it.each<[string, Record<string, Model>, string]>([
+      [
+        'a name the model maps',
+        { Draft: listing(Draft, 'body') },
+        'Model "Draft" lists "body" in unmappedFields, which a field or embedded model of it or its base is stored under',
+      ],
+      [
+        'a name the base maps',
+        { Article: listing(Article, 'title') },
+        'Model "Article" lists "title" in unmappedFields, which a field or embedded model of it or its base is stored under',
+      ],
+      [
+        'a name the base lists too',
+        { Post: listing(Post, 'old'), Article: listing(Article, 'old') },
+        'Model "Article" lists "old" in unmappedFields, which its base "Post" lists too',
+      ],
+      [
+        'a name a variant maps',
+        { Post: listing(Post, 'summary') },
+        'Model "Article" maps "summary", which its base "Post" lists in unmappedFields',
+      ],
+      [
+        'a name that is no key',
+        { Draft: listing(Draft, '__proto__') },
+        'Model "Draft" lists "__proto__" in unmappedFields, which JavaScript reads as the prototype of an object rather than as a key',
+      ],
+      [
+        'a name on an embedded model',
+        { Author: listing(models['Author'] as Model, 'old') },
+        'Model "Author" has unmappedFields, but it is stored inside another model',
+      ],
+    ])('refuses %s', (_label, changed, expected) => {
+      expect(errorsWith(changed)).toEqual([expected]);
+    });
+
+    it('refuses them in a contract that records no documentShapes', () => {
+      const listed = { ...models, Draft: listing(Draft, 'legacy') };
+      expect(errorsOf(contractOf(listed, { posts: undefined }))).toEqual([
+        'Model "Draft" has unmappedFields, but the contract has no documentShapes',
+      ]);
+    });
   });
 
   it('refuses a contract that records them for some collections only', () => {
@@ -194,7 +275,7 @@ describe('validateMongoStorage() on documentShapes', () => {
       'Collection "posts" documentShapes[1].fields.extra.type.fields.__proto__ is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key',
     ],
   ])('refuses %s', (_label, posts, expected) => {
-    expect(errorsOfShapes(posts)).toEqual([expected]);
+    expect(errorsOfShapes(posts)).toContain(expected);
   });
 
   it.each([
@@ -202,9 +283,9 @@ describe('validateMongoStorage() on documentShapes', () => {
     ['an optional _id', { ...draft.fields, _id: { ...id, nullable: true } }],
     ['a list as _id', { ...draft.fields, _id: { ...id, many: { elementNullable: false } } }],
   ])('refuses an entry with %s', (_label, fields) => {
-    expect(errorsOfShapes([{ fields }, post])).toEqual([
+    expect(errorsOfShapes([{ fields }, post])).toContain(
       'Collection "posts" documentShapes[0] must have a field "_id" that is required and not a list, since every document has an _id',
-    ]);
+    );
   });
 
   it.each<readonly [string, unknown, string]>([
@@ -256,7 +337,7 @@ describe('validateMongoStorage() on documentShapes', () => {
 
   describe('against the models', () => {
     const lacks = (what: string) => [
-      `Collection "posts" has no entry in documentShapes that holds the documents of model "Post" as the model declares them; the closest one differs in ${what}`,
+      `Collection "posts" has no entry in documentShapes with exactly the fields that model "Post" maps and those its unmappedFields list; the closest one differs in ${what}`,
     ];
 
     it.each([
@@ -290,7 +371,10 @@ describe('validateMongoStorage() on documentShapes', () => {
       expect([
         errorsOfShapes([draft, { ...post, variants: { other } }]),
         errorsOfShapes([draft, { ...post, variants: { article: { fields: {} } } }]),
-      ]).toEqual([lacks('variant "article"'), lacks('field "summary" of variant "article"')]);
+      ]).toEqual([
+        lacks('variant "article", variant "other"'),
+        lacks('field "summary" of variant "article"'),
+      ]);
     });
 
     it('refuses fields spread over two entries', () => {
@@ -308,7 +392,7 @@ describe('validateMongoStorage() on documentShapes', () => {
       expect(errorsOfShapes([])).toEqual(
         ['Draft', 'Post'].map(
           (name) =>
-            `Collection "posts" has no entry in documentShapes that holds the documents of model "${name}" as the model declares them`,
+            `Collection "posts" has no entry in documentShapes with exactly the fields that model "${name}" maps and those its unmappedFields list`,
         ),
       );
     });
@@ -419,6 +503,7 @@ describe('validateMongoStorage() on documentShapes', () => {
         }),
       ).toEqual([
         'Model "Item" is in namespace "other", but its collection "posts" is in namespace "unbound"',
+        'Collection "posts" documentShapes[0] is the documents of no model',
       ]);
     });
   });

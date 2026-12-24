@@ -72,7 +72,12 @@ describe('deriveContractValidators', () => {
   it('leaves out a stored field that no field of the model maps', () => {
     const string = scalarField('mongo/string@1');
     const contract = contractWith(
-      { Post: model({ _id: objectId(), title: string }, { storage: { collection: 'posts' } }) },
+      {
+        Post: model(
+          { _id: objectId(), title: string },
+          { storage: { collection: 'posts', unmappedFields: ['legacy'] } },
+        ),
+      },
       {
         posts: {
           documentShapes: [{ fields: { _id: objectId(), title: string, legacy: string } }],

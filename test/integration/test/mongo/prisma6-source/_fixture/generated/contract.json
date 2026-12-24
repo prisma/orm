@@ -108,7 +108,10 @@
                 "title": {
                   "field": "title"
                 }
-              }
+              },
+              "unmappedFields": [
+                "views"
+              ]
             }
           },
           "Tally": {

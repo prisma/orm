@@ -84,7 +84,7 @@ export interface DiscriminatorNode {
   readonly listedVariants?: readonly string[];
 }
 
-/** A field that documents store and no field of their model maps, such as one a Prisma 6 schema marks `@ignore` (ADR 267). When the model or its base maps a field stored under the same name, that field describes it. A variant may not map a name that its base keeps unmapped. */
+/** A field that documents store and no field of their model maps, such as one a Prisma 6 schema marks `@ignore` (ADR 267). When the model or its base maps a field stored under the same name, or the base has an unmapped one, that field describes it. A variant may not map a name that its base keeps unmapped. */
 export interface UnmappedFieldNode
   extends Pick<FieldNode, 'type' | 'nullable' | 'many' | 'enumName'> {
   readonly storedName: string;

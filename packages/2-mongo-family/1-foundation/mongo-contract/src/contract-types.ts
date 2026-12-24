@@ -40,6 +40,8 @@ export type MongoModelStorage = {
   readonly collection?: string;
   readonly fields: Readonly<Record<string, MongoModelFieldStorage>>;
   readonly relations?: Record<string, { readonly field: string }>;
+  /** The stored names of the fields the model's documents hold and no field of the model maps, sorted. A variant's leave out its base's. */
+  readonly unmappedFields?: readonly string[];
 };
 
 /**

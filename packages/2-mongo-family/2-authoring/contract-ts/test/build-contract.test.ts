@@ -846,7 +846,7 @@ describe('stored fields that no model maps', () => {
       ?.documentShapes?.[0];
   }
 
-  it('are in the documents of their root model or variant, and in no model', () => {
+  it('are in the documents of their root model or variant, which list their names', () => {
     const models = [
       { ...task, unmappedFields: [legacy] },
       { ...bug, unmappedFields: [{ ...legacy, storedName: 'older' }] },
@@ -857,9 +857,10 @@ describe('stored fields that no model maps', () => {
       fields: { legacy: stored },
       variants: { bug: { fields: { older: stored } } },
     });
-    expect(
-      JSON.stringify(contractOf({ models }).domain.namespaces[UNBOUND_NAMESPACE_ID]?.models),
-    ).not.toMatch(/legacy|older/);
+    expect(contractOf({ models }).domain.namespaces[UNBOUND_NAMESPACE_ID]?.models).toMatchObject({
+      Task: { storage: { unmappedFields: ['legacy'] } },
+      Bug: { storage: { unmappedFields: ['older'] } },
+    });
   });
 
   it('are described by the field of the model or its base that has the same stored name', () => {
@@ -868,6 +869,16 @@ describe('stored fields that no model maps', () => {
       { ...bug, unmappedFields: [{ ...legacy, storedName: 't' }] },
     ];
     expect(itemShape({ models })).toEqual(itemShape({}));
+    expect(contractOf({ models }).domain).toEqual(contractOf({}).domain);
+  });
+
+  it('are listed by the base alone when a variant has them too', () => {
+    const models = [
+      { ...task, unmappedFields: [legacy] },
+      { ...bug, unmappedFields: [legacy] },
+    ];
+    const contract = contractOf({ models });
+    expect(contract).toEqual(contractOf({ models: [{ ...task, unmappedFields: [legacy] }, bug] }));
   });
 
   it('are refused when a variant maps a name that its base keeps unmapped', () => {

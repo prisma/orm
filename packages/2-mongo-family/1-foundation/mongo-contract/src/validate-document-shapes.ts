@@ -5,6 +5,7 @@ import {
   type MongoDocumentField,
   type MongoDocumentFields,
   type MongoDocumentShape,
+  withoutRestatedFields,
 } from './collection-document-shapes';
 import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoContract, MongoModelStorage } from './contract-types';
@@ -19,8 +20,8 @@ import { isSameStoredField } from './normal-form';
 import { isEmbedRelation } from './relation-fields';
 import {
   DOCUMENT_ID,
-  hasOwnFieldStoredAs,
   ownEmbedStoredNamesOf,
+  ownStoredNamesOf,
   unsupportedStoredNameReason,
 } from './stored-names';
 
@@ -156,99 +157,208 @@ function isSameField(a: MongoDocumentField, b: MongoDocumentField): boolean {
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 /**
- * The stored names under which `stored` lacks a field of `declared`, or holds it with another type, nullability or list setting. `stored` may hold more, since documents may hold fields no model maps.
+ * The stored names under which `stored` and `declared` differ: one of them lacks the field, or it has another type, nullability or list setting. `unmapped` are the names that `stored` holds beside `declared`, of any type.
  */
-function* fieldsNotHeld(
+function* differingFields(
   declared: MongoDocumentFields,
   stored: MongoDocumentFields,
+  unmapped: ReadonlySet<string> = NONE,
 ): Generator<string> {
   for (const [name, field] of Object.entries(declared)) {
+    if (unmapped.has(name)) continue;
     const held = entryIn(stored, name);
     if (held === undefined) {
       yield name;
     } else if (field.type.kind !== 'document' || held.type.kind !== 'document') {
       if (!isSameField(field, held)) yield name;
     } else if (isSameStoredField({ ...field, type: held.type }, held)) {
-      for (const nested of fieldsNotHeld(field.type.fields, held.type.fields)) {
+      for (const nested of differingFields(field.type.fields, held.type.fields)) {
         yield `${name}.${nested}`;
       }
     } else {
       yield name;
     }
   }
+  for (const name of unmapped) {
+    if (!Object.hasOwn(stored, name)) yield name;
+  }
+  for (const name of Object.keys(stored)) {
+    if (!Object.hasOwn(declared, name) && !unmapped.has(name)) yield name;
+  }
 }
 
-/** Where the entry `stored` does not hold the documents a root model declares: each place is missing from the entry or differs from the model. */
+/** The documents of a root model: what its fields and embedded models declare, and the names it and its variants store unmapped, a variant's by its discriminator value. */
+interface ModelDocuments {
+  readonly declared: MongoDocumentShape;
+  readonly unmapped: ReadonlySet<string>;
+  readonly unmappedOfVariants: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+/** Undefined for a model embedded inside itself, which the ownership rule refuses. */
+function documentsOf(models: Models, name: string): ModelDocuments | undefined {
+  const declared = declaredDocumentShapeOf(models, name);
+  if (!declared.ok) return undefined;
+  const unmappedOf = (model: string) =>
+    new Set(entryIn(models, model)?.storage.unmappedFields ?? []);
+  return {
+    declared: withoutRestatedFields(declared.value),
+    unmapped: unmappedOf(name),
+    unmappedOfVariants: new Map(
+      Object.entries(entryIn(models, name)?.variants ?? {}).map(([value, { model }]) => [
+        value,
+        unmappedOf(model),
+      ]),
+    ),
+  };
+}
+
+/** Where the entry `stored` is not exactly the documents of a root model. */
 function* differencesFrom(
-  declared: MongoDocumentShape,
+  { declared, unmapped, unmappedOfVariants }: ModelDocuments,
   stored: MongoDocumentShape,
 ): Generator<string> {
   if (declared.discriminator !== stored.discriminator) yield 'its discriminator';
-  for (const name of fieldsNotHeld(declared.fields, stored.fields)) yield `field "${name}"`;
+  for (const name of differingFields(declared.fields, stored.fields, unmapped)) {
+    yield `field "${name}"`;
+  }
   if (declared.discriminator !== stored.discriminator) return;
-  for (const [value, { fields }] of Object.entries(declared.variants ?? {})) {
-    const variant = entryIn(stored.variants, value);
-    if (variant === undefined) {
+  const [ofModel, ofEntry] = [declared.variants ?? {}, stored.variants ?? {}];
+  for (const value of new Set([...Object.keys(ofModel), ...Object.keys(ofEntry)])) {
+    const [variant, held] = [entryIn(ofModel, value), entryIn(ofEntry, value)];
+    if (variant === undefined || held === undefined) {
       yield `variant "${value}"`;
-    } else {
-      for (const name of fieldsNotHeld(fields, { ...stored.fields, ...variant.fields })) {
-        yield `field "${name}" of variant "${value}"`;
-      }
+      continue;
+    }
+    for (const name of differingFields(
+      variant.fields,
+      held.fields,
+      unmappedOfVariants.get(value),
+    )) {
+      yield `field "${name}" of variant "${value}"`;
     }
   }
 }
 
-/** Whether `stored` holds everything `declared` does, and perhaps more. */
-export function holdsDocuments(stored: MongoDocumentShape, declared: MongoDocumentShape): boolean {
-  return differencesFrom(declared, stored).next().done === true;
+function isEntryOf(stored: MongoDocumentShape, documents: ModelDocuments): boolean {
+  return differencesFrom(documents, stored).next().done === true;
 }
 
-/** The documents root model `name` declares, without the `_id` MongoDB adds when the model declares none; undefined for a model embedded inside itself, which the ownership rule refuses. */
-export function documentsDeclaredBy(models: Models, name: string): MongoDocumentShape | undefined {
-  const model = entryIn(models, name);
-  const declared = declaredDocumentShapeOf(models, name);
-  if (model === undefined || !declared.ok) return undefined;
-  const declaresId =
-    hasOwnFieldStoredAs(model, DOCUMENT_ID) ||
-    Object.values(ownEmbedStoredNamesOf(model)).includes(DOCUMENT_ID);
-  if (declaresId) return declared.value;
-  const { [DOCUMENT_ID]: _, ...fields } = declared.value.fields;
-  return { ...declared.value, fields };
+/** Each root model whose documents are no entry of its collection. When every one has its entry, each entry that is no model's. */
+function entryErrors(
+  models: Models,
+  collection: string,
+  names: readonly string[],
+  shapes: DocumentShapes,
+): readonly string[] {
+  const documents = names.map((name) => ({ name, documents: documentsOf(models, name) }));
+  const ownEntries = new Set<MongoDocumentShape>();
+  const errors = documents.flatMap(({ name, documents }) => {
+    if (documents === undefined) return [];
+    const own = shapes.find((shape) => isEntryOf(shape, documents));
+    if (own !== undefined) {
+      ownEntries.add(own);
+      return [];
+    }
+    const [closest] = shapes
+      .map((shape) => [...differencesFrom(documents, shape)])
+      .sort((a, b) => a.length - b.length);
+    const why = closest === undefined ? '' : `; the closest one differs in ${closest.join(', ')}`;
+    return [
+      `Collection "${collection}" has no entry in documentShapes with exactly the fields that model "${name}" maps and those its unmappedFields list${why}`,
+    ];
+  });
+  if (errors.length > 0) return errors;
+  return shapes.flatMap((shape, index) =>
+    ownEntries.has(shape) ||
+    documents.some(({ documents }) => documents !== undefined && isEntryOf(shape, documents))
+      ? []
+      : [`Collection "${collection}" documentShapes[${index}] is the documents of no model`],
+  );
 }
 
-/** Each root model of namespace `namespaceId` whose stored fields no single entry of its collection holds. */
+/** Each way the entries of the collections of namespace `namespaceId` do not match its models. */
 function modelErrors(contract: MongoContract, namespaceId: string): readonly string[] {
   const models = mongoModelsOf(contract.domain, namespaceId);
   const { [namespaceId]: own, ...others } = contract.storage.namespaces;
-  return Object.entries(collectionRootModelsOf(models)).flatMap(([collection, names]) => {
-    const stored = entryIn(own?.entries.collection, collection);
-    if (stored === undefined) {
-      const other = Object.entries(others).find(
-        ([, { entries }]) => entryIn(entries.collection, collection) !== undefined,
-      )?.[0];
-      return other === undefined
-        ? []
-        : names.map(
-            (name) =>
-              `Model "${name}" is in namespace "${namespaceId}", but its collection "${collection}" is in namespace "${other}"`,
-          );
-    }
-    const shapes = stored.documentShapes;
-    if (shapes === undefined) return [];
-    return names.flatMap((name) => {
-      const declared = documentsDeclaredBy(models, name);
-      if (declared === undefined || shapes.some((shape) => holdsDocuments(shape, declared)))
-        return [];
-      const [closest] = shapes
-        .map((shape) => [...differencesFrom(declared, shape)])
-        .sort((a, b) => a.length - b.length);
-      const why = closest === undefined ? '' : `; the closest one differs in ${closest.join(', ')}`;
-      return [
-        `Collection "${collection}" has no entry in documentShapes that holds the documents of model "${name}" as the model declares them${why}`,
-      ];
-    });
+  const rootModels = collectionRootModelsOf(models);
+  const elsewhere = Object.entries(rootModels).flatMap(([collection, names]) => {
+    if (entryIn(own?.entries.collection, collection) !== undefined) return [];
+    const other = Object.entries(others).find(
+      ([, { entries }]) => entryIn(entries.collection, collection) !== undefined,
+    )?.[0];
+    return other === undefined
+      ? []
+      : names.map(
+          (name) =>
+            `Model "${name}" is in namespace "${namespaceId}", but its collection "${collection}" is in namespace "${other}"`,
+        );
   });
+  return [
+    ...elsewhere,
+    ...Object.entries(own?.entries.collection ?? {}).flatMap(([collection, { documentShapes }]) =>
+      documentShapes === undefined
+        ? []
+        : entryErrors(models, collection, entryIn(rootModels, collection) ?? [], documentShapes),
+    ),
+  ];
+}
+
+/** Each name in a model's `unmappedFields` that cannot be there. */
+function unmappedFieldErrors(contract: MongoContract, namespaceId: string): readonly string[] {
+  const models = mongoModelsOf(contract.domain, namespaceId);
+  const mappedBy = (model: ContractModel<MongoModelStorage> | undefined) =>
+    model === undefined
+      ? []
+      : [...Object.values(ownStoredNamesOf(model)), ...Object.values(ownEmbedStoredNamesOf(model))];
+  return Object.entries(models).flatMap(([name, model]) => {
+    const base = model.base && entryIn(models, model.base.model);
+    const ofBase = new Set(base?.storage.unmappedFields ?? []);
+    const mapped = new Set([...mappedBy(model), ...mappedBy(base)]);
+    const listed = model.storage.unmappedFields ?? [];
+    const errors = mappedBy(model)
+      .filter((storedName) => ofBase.has(storedName))
+      .map(
+        (storedName) =>
+          `Model "${name}" maps "${storedName}", which its base "${model.base?.model}" lists in unmappedFields`,
+      );
+    if (listed.length === 0) return errors;
+    if (model.base === undefined && model.storage.collection === undefined) {
+      return [
+        ...errors,
+        `Model "${name}" has unmappedFields, but it is stored inside another model`,
+      ];
+    }
+    return [
+      ...errors,
+      ...listed.flatMap((storedName) => {
+        const unsupported = unsupportedStoredNameReason(storedName);
+        const why = mapped.has(storedName)
+          ? 'which a field or embedded model of it or its base is stored under'
+          : ofBase.has(storedName)
+            ? `which its base "${model.base?.model}" lists too`
+            : unsupported === undefined
+              ? undefined
+              : 'which JavaScript reads as the prototype of an object rather than as a key';
+        return why === undefined
+          ? []
+          : [`Model "${name}" lists "${storedName}" in unmappedFields, ${why}`];
+      }),
+    ];
+  });
+}
+
+/** Each model that has `unmappedFields` in a contract that records no `documentShapes`, which give their types. */
+function unmappedFieldsAlone(contract: MongoContract): readonly string[] {
+  return Object.keys(contract.domain.namespaces).flatMap((namespaceId) =>
+    Object.entries(mongoModelsOf(contract.domain, namespaceId)).flatMap(([name, { storage }]) =>
+      storage.unmappedFields === undefined
+        ? []
+        : [`Model "${name}" has unmappedFields, but the contract has no documentShapes`],
+    ),
+  );
 }
 
 function embeds(owner: ContractModel<MongoModelStorage>, name: string): boolean {
@@ -370,7 +480,9 @@ export function documentShapeErrors(
   storedNamesAreComplete: boolean,
 ): readonly string[] {
   const collections = collectionsOf(contract);
-  if (collections.every(({ documentShapes }) => documentShapes === undefined)) return [];
+  if (collections.every(({ documentShapes }) => documentShapes === undefined)) {
+    return unmappedFieldsAlone(contract);
+  }
   const namespaceIds = Object.keys(contract.domain.namespaces);
   const ownership = namespaceIds.flatMap((namespaceId) => ownershipErrors(contract, namespaceId));
   const errors = [
@@ -383,5 +495,13 @@ export function documentShapeErrors(
     ...rootErrors(contract),
   ];
   if (!storedNamesAreComplete || ownership.length > 0) return errors;
-  return [...errors, ...namespaceIds.flatMap((namespaceId) => modelErrors(contract, namespaceId))];
+  const unmapped = namespaceIds.flatMap((namespaceId) =>
+    unmappedFieldErrors(contract, namespaceId),
+  );
+  if (unmapped.length > 0) return [...errors, ...unmapped];
+  const withStorage = new Set([...namespaceIds, ...Object.keys(contract.storage.namespaces)]);
+  return [
+    ...errors,
+    ...[...withStorage].flatMap((namespaceId) => modelErrors(contract, namespaceId)),
+  ];
 }

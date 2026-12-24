@@ -200,8 +200,25 @@ export const normalizeMongoStorage: NormalizeStorage = (storage) => {
   return sortIndexes({ ...plain, namespaces: mapValues(plain['namespaces'], normalNamespace) });
 };
 
+function normalModelStorage(storage: JsonRecord): JsonRecord {
+  const { unmappedFields, ...others } = storage;
+  if (!Array.isArray(unmappedFields)) return storage;
+  const names = [...new Set<string>(unmappedFields)].sort(compareCodeUnits);
+  return names.length === 0 ? others : { ...others, unmappedFields: names };
+}
+
+function normalModel(model: JsonRecord): JsonRecord {
+  return {
+    ...model,
+    ...(model['fields'] !== undefined
+      ? { fields: mapValues(model['fields'], withoutManyFalse) }
+      : {}),
+    ...(isPlainRecord(model['storage']) ? { storage: normalModelStorage(model['storage']) } : {}),
+  };
+}
+
 /**
- * The MongoDB family's normal form of the domain section: a model field's `many: false` is left out, as the family's readers restore it.
+ * The MongoDB family's normal form of the domain section: a model field's `many: false` is left out, as the family's readers restore it, and a model's `unmappedFields` are sorted, written once each, and left out when there are none.
  */
 export function normalizeMongoDomain(domain: unknown): unknown {
   if (!isPlainRecord(domain)) return domain;
@@ -210,14 +227,7 @@ export function normalizeMongoDomain(domain: unknown): unknown {
     namespaces: mapValues(domain['namespaces'], (namespace) =>
       namespace['models'] === undefined
         ? namespace
-        : {
-            ...namespace,
-            models: mapValues(namespace['models'], (model) =>
-              model['fields'] === undefined
-                ? model
-                : { ...model, fields: mapValues(model['fields'], withoutManyFalse) },
-            ),
-          },
+        : { ...namespace, models: mapValues(namespace['models'], normalModel) },
     ),
   };
 }
