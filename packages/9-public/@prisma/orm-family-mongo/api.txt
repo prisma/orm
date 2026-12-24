@@ -1159,7 +1159,7 @@
 ./family/migration: class Migration, readonly required property get startContract(): MongoContractView<Start> | null
 ./family/migration: class Migration, readonly required property targetId: "mongo"
 ./family/migration: function createDocumentEncoder(owner: string): DocumentEncoder
-./family/migration: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
+./family/migration: function decodeBsonValues<T>(operation: T, bson: BsonLibrary): T
 ./family/migration: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family/migration: interface DocumentEncoder
 ./family/migration: interface DocumentEncoder, required method encode<T>(place: string, document: T): T
@@ -1221,7 +1221,7 @@
 ./family: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
 ./family: function createDocumentEncoder(owner: string): DocumentEncoder
 ./family: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
-./family: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
+./family: function decodeBsonValues<T>(operation: T, bson: BsonLibrary): T
 ./family: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
 ./family: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family: function errorPrismaCollectionsAtEarlierContract(locations: PrismaCollectionsLocations): CliStructuredError
