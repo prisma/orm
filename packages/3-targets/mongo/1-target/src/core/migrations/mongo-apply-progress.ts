@@ -1,5 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import type { MigrationStep } from './mongo-migration-steps';
+import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
  * The document counts the runner reads just before an `$out` copy that the planner prints: the
@@ -31,13 +31,19 @@ export interface ApplyProgress {
   copyCounts: CopyCounts | undefined;
   /** Whether a command changed the database, its signature and ledger included. */
   changedDatabase: boolean;
-  migrations: readonly MigrationStep[];
+  /** Whether a command of an operation changed the database. */
+  operationsChangedDatabase: boolean;
+  /** Whether the space had no signature when the run began. */
+  unsignedAtStart: boolean;
+  migrations: readonly PlannedMigration[];
   /** The position in `migrations` of the one being applied; their number once all are done. */
   current: number;
   /** How many operations of the current migration this run found done and skipped. */
   skipped: number;
   /** The migrations this run recorded in the ledger and the signature, which no later run repeats. */
-  recorded: readonly MigrationStep[];
+  recorded: readonly PlannedMigration[];
+  /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
+  recording: readonly PlannedMigration[];
 }
 
 export function newApplyProgress(): ApplyProgress {
@@ -49,11 +55,20 @@ export function newApplyProgress(): ApplyProgress {
     recordWriteUnresolved: false,
     copyCounts: undefined,
     changedDatabase: false,
+    operationsChangedDatabase: false,
+    unsignedAtStart: false,
     migrations: [],
     current: 0,
     skipped: 0,
     recorded: [],
+    recording: [],
   };
+}
+
+/** Notes that a command of an operation changed the database. */
+export function noteOperationChange(progress: ApplyProgress): void {
+  progress.changedDatabase = true;
+  progress.operationsChangedDatabase = true;
 }
 
 /** The index of the current migration's first operation: the next run repeats none before it. */

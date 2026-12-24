@@ -21,6 +21,7 @@ import {
   parseJsonOutput,
   parseMigrationStatusJson,
   runContractEmit,
+  runDbSign,
   runMigrate,
   runMigrationLog,
   runMigrationPlan,
@@ -53,12 +54,13 @@ dataTransform('fill-b', {
 ${countRun('second')}
 createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_unique', unique: true }),`;
 
-describe('Journeys (MongoDB): the second of two migrations stops', {
+describe('Journeys (MongoDB): a db migrate of several migrations stops', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
   let replSet: MongoMemoryReplSet;
   let client: MongoClient;
   let ctx: JourneyContext;
+  const created = new Set<string>();
 
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({
@@ -72,10 +74,27 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
   }, timeouts.spinUpMongoMemoryServer);
 
   afterAll(async () => {
-    if (ctx !== undefined) await rm(ctx.testDir, { recursive: true, force: true }).catch(() => {});
+    for (const dir of created) await rm(dir, { recursive: true, force: true }).catch(() => {});
     await client?.close().catch(() => {});
     await replSet?.stop().catch(() => {});
   }, timeouts.spinUpMongoMemoryServer);
+
+  function startProject(dbName: string): void {
+    const url = new URL(replSet.getUri());
+    url.pathname = `/${dbName}`;
+    const testDir = join(
+      fixtureAppDir,
+      `test-mongo-stopped-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+    created.add(testDir);
+    mkdirSync(join(testDir, 'output'), { recursive: true });
+    writeProjectManifest(testDir);
+    ctx = {
+      testDir,
+      configPath: writeMongoPslConfig(testDir, url.toString()),
+      outputDir: join(testDir, 'output'),
+    };
+  }
 
   async function emitContract(fields: string): Promise<void> {
     writeFileSync(join(ctx.testDir, 'contract.prisma'), contract(fields), 'utf-8');
@@ -134,19 +153,7 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
   }
 
   it('shows the first as applied, names it in the failure, and finishes once the cause is fixed without running it again', async () => {
-    const url = new URL(replSet.getUri());
-    url.pathname = '/stopped_migrations';
-    const testDir = join(
-      fixtureAppDir,
-      `test-mongo-stopped-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    );
-    mkdirSync(join(testDir, 'output'), { recursive: true });
-    writeProjectManifest(testDir);
-    ctx = {
-      testDir,
-      configPath: writeMongoPslConfig(testDir, url.toString()),
-      outputDir: join(testDir, 'output'),
-    };
+    startProject('stopped_migrations');
     const initial = await planMigration('initial', '', '', []);
     expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
     const db = client.db('stopped_migrations');
@@ -183,5 +190,32 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'applied' },
       log: [initial, first, second],
     });
+  });
+
+  it('advises db sign on every run for a database that is ahead and has no signature', async () => {
+    startProject('ahead_without_signature');
+    const from = () => ['--from', latestMigrationToHash(ctx)];
+    await planMigration('initial', '', '', []);
+    await planMigration('index', '\n  @@index([name])', '', from());
+    await planMigration('unique', '\n  @@unique([name])', '', from());
+    const applied = await runMigrate(ctx);
+    expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
+    const db = client.db('ahead_without_signature');
+    const signatures = db.collection<{ _id: string }>('prisma_signatures');
+    await signatures.deleteOne({ _id: 'app' });
+
+    for (const run of ['first', 'second']) {
+      const stopped = engineError(await runMigrate(ctx, ['--json']));
+      expect({
+        run,
+        code: stopped?.code,
+        signature: await signatures.findOne({ _id: 'app' }),
+      }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
+      expect(JSON.stringify(stopped?.nextActions)).toContain('db sign');
+    }
+
+    const signed = await runDbSign(ctx);
+    expect(signed.exitCode, `db sign: ${signed.stdout}\n${signed.stderr}`).toBe(0);
+    expect((await runMigrate(ctx)).exitCode).toBe(0);
   });
 });

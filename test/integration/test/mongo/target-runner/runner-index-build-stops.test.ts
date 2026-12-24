@@ -1,5 +1,6 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
+import type { MongoRunnerDependencies } from '@internal/family-mongo/control-adapter';
 import { MongoCollection } from '@internal/mongo-contract';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
 import { createIndex } from '@internal/target-mongo/migration';
@@ -55,10 +56,16 @@ describe('a run killed while MongoDB builds an index', {
     await replSet?.stop();
   }, timeouts.spinUpMongoMemoryServer);
 
-  const run = (using: MongoClient) =>
-    new MongoMigrationRunner(
-      adapter.createRunnerDependencies(new MongoControlDriver(using.db(DB_NAME), using)),
-    ).execute({
+  function run(
+    using: MongoClient,
+    override: (
+      dependencies: MongoRunnerDependencies,
+    ) => Partial<MongoRunnerDependencies> = () => ({}),
+  ) {
+    const dependencies = adapter.createRunnerDependencies(
+      new MongoControlDriver(using.db(DB_NAME), using),
+    );
+    return new MongoMigrationRunner({ ...dependencies, ...override(dependencies) }).execute({
       plan: {
         targetId: 'mongo',
         origin: { storageHash: START },
@@ -73,48 +80,75 @@ describe('a run killed while MongoDB builds an index', {
       frameworkComponents: [],
       strictVerification: false,
     });
+  }
 
   const hangIndexBuilds = (mode: 'alwaysOn' | 'off') =>
     client.db('admin').command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
 
-  const signedAt = async () =>
-    (await adapter.readSignature(new MongoControlDriver(db, client), 'app'))?.storageHash;
+  /** Whether the server lists the index as one it still builds; undefined while it lists none. */
+  async function building(): Promise<boolean | undefined> {
+    const { cursor } = await db.command({ listIndexes: 'users', includeBuildUUIDs: true });
+    const listed: readonly { name?: string; buildUUID?: unknown; spec?: { name: string } }[] =
+      cursor.firstBatch;
+    const index = listed.find((entry) => (entry.spec?.name ?? entry.name) === INDEX);
+    return index === undefined ? undefined : index.buildUUID !== undefined;
+  }
 
-  /** The contract the database is signed at after a second run met the unfinished index. */
-  let whileBuilding: string | undefined;
+  const waitUntil = (expected: boolean) =>
+    vi.waitFor(
+      async () => {
+        if ((await building()) !== expected) throw new Error(`building is not ${expected}`);
+      },
+      { timeout: timeouts.databaseOperation },
+    );
+
+  /** Whether the server was still building the index when the second run moved the signature. */
+  let signedWhileBuilding: boolean | undefined;
 
   beforeAll(async () => {
     const killed = new MongoClient(replSet.getUri());
     await killed.connect();
     await hangIndexBuilds('alwaysOn');
     const first = run(killed).catch(() => undefined);
-    let second: ReturnType<typeof run> | undefined;
     try {
-      await vi.waitFor(
-        async () => {
-          const indexes = await db.collection('users').listIndexes().toArray();
-          if (indexes.length !== 2) throw new Error('MongoDB does not list the index yet');
-        },
-        { timeout: timeouts.databaseOperation },
-      );
+      await waitUntil(true);
       await killed.close(true);
       await first;
-      second = run(client);
-      await Promise.race([
-        second,
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, 2000);
-        }),
-      ]);
-      whileBuilding = await signedAt();
+
+      let endWait = () => {};
+      const signedOrWaiting = new Promise<void>((resolve) => {
+        endWait = resolve;
+      });
+      let inspections = 0;
+      const second = run(client, ({ inspectionExecutor, prismaCollectionOps }) => ({
+        inspectionExecutor: {
+          listCollections: (command) => inspectionExecutor.listCollections(command),
+          listIndexes: (command) => {
+            inspections += 1;
+            if (inspections > 1) endWait();
+            return inspectionExecutor.listIndexes(command);
+          },
+        },
+        prismaCollectionOps: {
+          ...prismaCollectionOps,
+          updateSignature: async (...args) => {
+            signedWhileBuilding = await building();
+            endWait();
+            return prismaCollectionOps.updateSignature(...args);
+          },
+        },
+      })).catch(() => undefined);
+      await Promise.race([signedOrWaiting, second]);
+      await hangIndexBuilds('off');
+      await waitUntil(false);
+      await second;
     } finally {
       await hangIndexBuilds('off');
-      await second?.catch(() => undefined);
     }
   }, timeouts.spinUpMongoMemoryServer);
 
   // TML-4483: the runner takes an index that MongoDB is still building as done. Its fix makes this pass.
   it.fails('is not recorded by the next run while the build goes on', () => {
-    expect(whileBuilding).toBe(START);
+    expect(signedWhileBuilding).not.toBe(true);
   });
 });

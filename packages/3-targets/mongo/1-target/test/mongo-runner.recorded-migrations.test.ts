@@ -3,6 +3,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { describe, expect, it } from 'vitest';
 import {
+  collMod,
   createIndex,
   dataTransform,
   dropCollection,
@@ -118,7 +119,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       message: 'Operation data_transform.second failed: connection dropped',
     });
     expect(failure.why).toContain(
-      'Migration "001" finished and is recorded, so the next run starts at migration "002".',
+      'Migration "001" finished and is recorded, so the next run starts at migration "002". The database had no contract signature before this run and has one now, so do not run db sign.',
     );
   });
 
@@ -129,17 +130,53 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     '%s when every operation of the first was found done and there is no signature',
     async (_name, space, expected) => {
       const { harness, written } = harnessWithSignature();
-      harness.driver.failUpdateManyWith(
-        Object.assign(new Error('refused'), { name: 'MongoServerError', code: 2 }),
+
+      const result = await runMigrations(
+        harness,
+        [[checked('first')], [renameCollection('missing', 'renamed')]],
+        space,
       );
 
-      await runMigrations(harness, [[checked('first')], [unchecked('second')]], space).catch(
-        () => undefined,
-      );
-
-      expect(written).toEqual(expected);
+      expect({ code: result.assertNotOk().code, written }).toEqual({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        written: expected,
+      });
     },
   );
+
+  it('names what it skipped when a command of the second run throws', async () => {
+    const { harness } = harnessWithSignature(new Error('connection dropped'));
+
+    const failure = (
+      await runMigrations(harness, [
+        [checked('fill'), createIndex('users', [{ field: 'n', direction: 1 }])],
+      ])
+    ).assertNotOk();
+
+    expect(failure.why).toContain('This run skipped 1 of the 2 operations of migration "001"');
+  });
+
+  it('does not say where the next run starts, or how to repair a migration, when the write of its record got no answer', async () => {
+    const { harness, written } = harnessWithSignature();
+    const ops = harness.deps.prismaCollectionOps;
+    const answered = ops.updateSignature;
+    Object.assign(ops, {
+      updateSignature: async (...args: Parameters<typeof answered>) => {
+        await answered(...args);
+        throw new Error('connection dropped');
+      },
+    });
+
+    const failure = (
+      await runMigrations(harness, [[unchecked('first')], [unchecked('second')]])
+    ).assertNotOk();
+
+    expect(written).toEqual(['c1', 'dest']);
+    expect(failure.why).toContain(
+      'The error came while this run recorded migration "002", so it cannot tell whether it is recorded. See which migrations are applied with migration status before you change one or run the command again.',
+    );
+    expect(failure.why).not.toMatch(/the next run starts|edit its migration\.ts/);
+  });
 });
 
 describe('the advice after a stop', () => {
@@ -169,19 +206,22 @@ describe('the advice after a stop', () => {
     });
   });
 
-  it('names a collection whose validator changed by its name at the end, and not one that was dropped', () => {
-    const first = step('001', 0, 4);
-    const second = step('002', 4, 4);
+  it('names a collection with a new validator by its name at the end, and not one whose validator was removed, only warns or went with the collection', () => {
+    const first = step('001', 0, 7);
+    const second = step('002', 7, 7);
     const text = recordedMigrationsText(
       {
         ...newApplyProgress(),
         operations: [
           setValidation('users', { bsonType: 'object' }),
+          collMod('emptied', { validator: { $jsonSchema: { bsonType: 'object' } } }),
+          collMod('emptied', { validator: {} }),
+          setValidation('warned', { bsonType: 'object' }, { validationAction: 'warn' }),
           setValidation('gone', { bsonType: 'object' }),
           renameCollection('users', 'members'),
           dropCollection('gone'),
         ],
-        finished: 4,
+        finished: 7,
         migrations: [first, second],
         current: 1,
         recorded: [first],
@@ -191,7 +231,7 @@ describe('the advice after a stop', () => {
     );
 
     expect(text).toBe(
-      'Migration "001" finished and is recorded, so the next run starts at migration "002". It changed the validator of collection members: MongoDB now refuses writes that do not fit it, also from a version of the application that still runs.',
+      'Migration "001" finished and is recorded, so the next run starts at migration "002". MongoDB now refuses writes that do not fit the validator it gave collection members, also from a version of the application that still runs.',
     );
   });
 });

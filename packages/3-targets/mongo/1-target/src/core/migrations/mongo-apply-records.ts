@@ -13,10 +13,11 @@ import {
   migrationRunnerFailure,
 } from '@internal/framework-components/control';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
-import type { MigrationStep } from './mongo-migration-steps';
+import type { PlannedMigration } from './mongo-planned-migrations';
 
 /** A failure of the Mongo runner: one of the codes it returns. */
 export interface MongoMigrationRunnerFailure extends MigrationRunnerFailure {
@@ -28,14 +29,18 @@ export interface SpaceApply {
   readonly options: {
     readonly plan: MigrationPlan;
     readonly destinationContract: Pick<MongoContract, 'profileHash'>;
+    readonly policiesInForce?: DatabasePolicies;
   };
   readonly space: string;
   readonly progress: ApplyProgress;
   /** The space's signature as this run last read or wrote it. */
   signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
-  /** Migrations of a database without a signature whose every operation was found done, to be recorded with the first one that runs an operation. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
-  foundDone: readonly MigrationStep[];
+  /** Migrations of a database without a signature whose every operation was found done, to be recorded once an operation of a later one changes the database. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
+  foundDone: readonly PlannedMigration[];
 }
+
+const PLANNED_ELSEWHERE_WHY =
+  'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. Run the command again: it plans from where the database is now.';
 
 /** What the run that finds its signature moved tells the user, by whether its own operations changed the database. */
 function signatureMovedWhy(
@@ -47,7 +52,11 @@ function signatureMovedWhy(
   if (isPrismaContractSpace(space)) {
     return 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice.';
   }
-  const moved = `Another command moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'} while this run was applying migrations, so this run stopped.`;
+  const change =
+    expectedFrom === found
+      ? `recorded another migration at ${found} in the contract signature of space "${space}"`
+      : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
+  const moved = `Another command ${change} while this run was applying migrations, so this run stopped.`;
   return operationsChangedDatabase
     ? `${moved} Both ran operations at the same time, so this run may have undone part of the other's work. When the other command has ended, check the database with db verify and migration status before you run anything else.`
     : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
@@ -97,6 +106,49 @@ function signatureChangedFailure(
   );
 }
 
+/**
+ * Refuses, before the first operation, a run that was planned from another contract than the one the signature records: another command may have applied migrations in between, and running them again could undo what a later one did. A plan states where it starts as its origin or, when it has none, as the start of its first migration, which is the empty contract for a database without a signature. A first migration that starts and ends at one contract is planned only for an invariant the signature lacks, so a signature that has them all shows that another command has applied it.
+ */
+export function signatureNotAtPlanStart(
+  signature: ContractSignatureRecord | null,
+  plan: MigrationPlan,
+  progress: Readonly<ApplyProgress>,
+): MongoMigrationRunnerFailure | undefined {
+  const [first] = progress.migrations;
+  const edge = first?.edge;
+  const origin = plan.origin?.storageHash;
+  if (origin === undefined && edge === undefined) return undefined;
+  const expected = origin ?? ledgerOriginFromStored(edge?.from ?? null);
+  const found =
+    origin === undefined
+      ? ledgerOriginFromStored(signature?.storageHash ?? null)
+      : (signature?.storageHash ?? null);
+  const refusal = (message: string) =>
+    migrationRunnerFailure('MIGRATION.SIGNATURE_ORIGIN_MISMATCH', message, {
+      why: PLANNED_ELSEWHERE_WHY,
+      meta: {
+        ...(found === null ? {} : { signature: { storageHash: found } }),
+        expectedOriginStorageHash: expected,
+      },
+    });
+  if (found !== expected) {
+    return refusal(
+      found === null
+        ? `Missing contract signature: expected origin storage hash ${expected}.`
+        : expected === null
+          ? `The database has a contract signature (${found}), but the plan starts from a database without one.`
+          : `Existing contract signature (${found}) does not match plan origin (${expected}).`,
+    );
+  }
+  if (first === undefined || edge === undefined || edge.from !== edge.to) return undefined;
+  const provided = invariantsOf([first], progress);
+  return provided.length > 0 && provided.every((id) => signature?.invariants.includes(id))
+    ? refusal(
+        `The contract signature already records what the first migration provides (${provided.join(', ')}).`,
+      )
+    : undefined;
+}
+
 /** What another command changed, when that is why the run stopped. */
 export function concurrentChangeOf(
   failure: MongoMigrationRunnerFailure,
@@ -126,23 +178,25 @@ export function signatureHolds(
 }
 
 /**
- * Whether another run moved the signature since this one last read or wrote it. MongoDB has no lock to hold, so two runs can work at once; reading the signature before each operation stops the one that is behind early, before it undoes more of what the other did.
+ * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does. MongoDB has no lock to hold, so two runs can work at once; reading the signature before each operation stops the one that is behind early, before it undoes more of what the other did.
  */
-export async function signatureMovedByAnotherRun(
+export async function signatureMovedBeforeOperation(
   prismaCollectionOps: PrismaCollectionOperations,
   run: SpaceApply,
-  migration: MigrationStep,
+  migration: PlannedMigration,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   const { space, options, progress } = run;
   const expected = run.signature?.storageHash ?? null;
+  const known = run.signature?.invariants ?? [];
   const found = await prismaCollectionOps.readSignature(space);
-  if ((found?.storageHash ?? null) === expected) return undefined;
+  const sameInvariants = (found?.invariants ?? []).every((id) => known.includes(id));
+  if ((found?.storageHash ?? null) === expected && sameInvariants) return undefined;
   return storageHashMovedFailure(
     space,
     expected,
     found,
     migration.edge?.to ?? options.plan.destination.storageHash,
-    progress.changedDatabase,
+    progress.operationsChangedDatabase,
   );
 }
 
@@ -258,42 +312,48 @@ export async function recordDatabasePolicies(
   );
 }
 
+/** The invariants `migrations` provide, sorted. The plan carries only those of all its migrations together. */
+function invariantsOf(
+  migrations: readonly PlannedMigration[],
+  { operations }: Readonly<ApplyProgress>,
+): readonly string[] {
+  const ids = migrations.flatMap(({ start, end }) =>
+    deriveProvidedInvariants(operations.slice(start, end)),
+  );
+  return [...new Set(ids)].sort();
+}
+
 /**
- * The signature once `migration` is recorded. The runner knows the profile hash of the contract the run ends at only, so that is the one a signature in between carries too; `db sign` corrects it.
+ * The signature once `migrations` are recorded. The runner knows the profile hash of the contract the run ends at only, so that is the one a signature in between carries too; `db sign` corrects it.
  */
 export function signatureAfter(
   run: SpaceApply,
-  migration: MigrationStep,
-  last: boolean,
+  migrations: readonly PlannedMigration[],
 ): ContractSignatureInsert & { readonly invariants: readonly string[] } {
   const { plan, destinationContract } = run.options;
   const end = plan.destination.storageHash;
+  const last = migrations.at(-1);
+  const endsRun = last === run.progress.migrations.at(-1);
   return {
-    storageHash: last ? end : (migration.edge?.to ?? end),
+    storageHash: endsRun ? end : (last?.edge?.to ?? end),
     profileHash: destinationContract.profileHash ?? end,
-    invariants: last
-      ? (plan.providedInvariants ?? [])
-      : [
-          ...new Set(
-            [...run.foundDone, migration].flatMap((step) =>
-              deriveProvidedInvariants(run.progress.operations.slice(step.start, step.end)),
-            ),
-          ),
-        ].sort(),
+    invariants:
+      last?.edge === undefined
+        ? (plan.providedInvariants ?? [])
+        : invariantsOf(migrations, run.progress),
   };
 }
 
 /**
- * Writes a ledger entry for each of `migrations`, then moves the signature to `destination`, so a signature never records a migration whose entry is missing: the Prisma contract space's commands skip the runner once its signature is at the head. The entries go with the storage hash the signature holds until then, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`.
+ * Writes a ledger entry for each of `migrations`, then moves the signature past the last of them, so a signature never records a migration whose entry is missing: the Prisma contract space's commands skip the runner once its signature is at the head. The entries go with the storage hash the signature holds until then, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`.
  */
 export async function recordMigrations(
   prismaCollectionOps: PrismaCollectionOperations,
   run: SpaceApply,
-  migrations: readonly MigrationStep[],
-  destination: ContractSignatureInsert & { readonly invariants: readonly string[] },
+  migrations: readonly PlannedMigration[],
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   const { options, space, progress, signature } = run;
-  const operationsChangedDatabase = progress.changedDatabase;
+  const destination = signatureAfter(run, migrations);
   const entries = migrations.flatMap(({ edge, start, end }) =>
     edge === undefined
       ? []
@@ -308,21 +368,28 @@ export async function recordMigrations(
         ],
   );
   progress.recordWriteUnresolved = true;
+  progress.recording = migrations;
   if (entries.length > 0) {
     await prismaCollectionOps.writeLedgerEntries(space, signature?.storageHash ?? null, entries);
     progress.changedDatabase = true;
   }
   const failure =
     signature === null
-      ? await initSignature(prismaCollectionOps, space, destination, operationsChangedDatabase)
+      ? await initSignature(
+          prismaCollectionOps,
+          space,
+          destination,
+          progress.operationsChangedDatabase,
+        )
       : await updateSignature(
           prismaCollectionOps,
           space,
           signature.storageHash,
           destination,
-          operationsChangedDatabase,
+          progress.operationsChangedDatabase,
         );
   progress.recordWriteUnresolved = false;
+  progress.recording = [];
   if (failure !== undefined) return failure;
   progress.changedDatabase = true;
   progress.recorded = [...progress.recorded, ...migrations];
@@ -332,4 +399,17 @@ export async function recordMigrations(
   };
   run.foundDone = [];
   return undefined;
+}
+
+/**
+ * Records the migrations found done on a database without a signature, once an operation of a later one has changed the database: their checks may not hold any more, so the next run must not start at them again.
+ */
+export async function recordFoundDone(
+  prismaCollectionOps: PrismaCollectionOperations,
+  run: SpaceApply,
+): Promise<MongoMigrationRunnerFailure | undefined> {
+  if (run.foundDone.length === 0) return undefined;
+  const failure = await recordMigrations(prismaCollectionOps, run, run.foundDone);
+  if (failure !== undefined || run.options.policiesInForce === undefined) return failure;
+  return policiesMovedAfterSignature(prismaCollectionOps, run.options.policiesInForce);
 }

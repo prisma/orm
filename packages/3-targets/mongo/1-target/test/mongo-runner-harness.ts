@@ -305,6 +305,7 @@ export function executeFromMigrationDirectory(
 
 export interface Harness {
   readonly runner: MongoMigrationRunner;
+  readonly deps: MongoRunnerDependencies;
   readonly driver: StubMongoDriver;
   readonly adapter: StubMongoAdapter;
   readonly inspectionExecutor: StubInspectionExecutor;
@@ -337,6 +338,7 @@ export function makeHarness(
   };
   return {
     runner: new MongoMigrationRunner(deps),
+    deps,
     driver,
     adapter,
     inspectionExecutor,
