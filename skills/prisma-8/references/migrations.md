@@ -322,17 +322,7 @@ node migrations/app/20260515T1200_add_user_name/migration.ts
 
 ### A required field of a variant that shares its base model's table
 
-On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a fill that already limits the rows, with one slot for the value, before the check:
-
-```typescript
-this.fillVariantColumn({
-  schema: 'public',
-  table: 'task',
-  column: 'severity',
-  variants: { discriminatorColumn: 'type', values: ['bug'] },
-  value: placeholder('Bug.severity:value'),
-}),
-```
+On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a `this.fillVariantColumn({ … })` before the check, which already limits the rows with `variants` and has one slot for the value.
 
 Replace `placeholder('Bug.severity:value')` with the value, self-emit, then `db migrate`. Leave `variants` as written: it keeps the other variants' rows unchanged. When several variants require the same column, each `--backfill` writes its own fill for its own variant, and a variant whose field no statement names stops the apply at the check, naming that field.
 
