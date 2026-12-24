@@ -12,10 +12,11 @@ export interface MongoRunnerDependencies {
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
   readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
+  readonly readDatabaseVersionText: () => Promise<string | undefined>;
 }
 ```
 
-Every dependency is an abstract interface or a function over family-layer types. `MongoInspectionCommandVisitor` is the visitor SPI from `@internal/mongo-query-ast`. `MongoAdapter` and `MongoDriver` are the runtime query-execution abstractions already used by the rest of the system. `executeDdl` runs one DDL command from the `@internal/mongo-query-ast` command union, and `introspectSchema` reads the live database as a `MongoSchemaIR`. `PrismaCollectionOperations` is a small interface covering the four signature-ledger calls. The runner has zero imports from `mongodb`.
+Every dependency is an abstract interface or a function over family-layer types. `MongoInspectionCommandVisitor` is the visitor SPI from `@internal/mongo-query-ast`. `MongoAdapter` and `MongoDriver` are the runtime query-execution abstractions already used by the rest of the system. `executeDdl` runs one DDL command from the `@internal/mongo-query-ast` command union, and `introspectSchema` reads the live database as a `MongoSchemaIR`. `readDatabaseVersionText` reads the server's version, which the runner that the target descriptor creates checks before it hands anything to `MongoMigrationRunner` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). `PrismaCollectionOperations` is a small interface covering the four signature-ledger calls. The runner has zero imports from `mongodb`.
 
 The concrete implementations live in the adapter (`@internal/adapter-mongo`). The `MongoControlAdapter` SPI in the family layer (`@internal/family-mongo/control-adapter`) declares the method that builds them for one control driver, and `MongoControlAdapterImpl` implements it:
 
@@ -73,7 +74,7 @@ The adapter's `createRunnerDependencies` is the only place in the system where t
 
 ## Decision
 
-The runner depends on `MongoRunnerDependencies`, not on `mongodb`'s `Db` type: the inspection visitor, the runtime `MongoAdapter` and `MongoDriver`, the `executeDdl` function, the `PrismaCollectionOperations` interface, and `introspectSchema`. Every member is typed by the family layer (`@internal/mongo-query-ast`, `@internal/mongo-lowering`, `@internal/family-mongo`). Concrete implementations stay in the adapter, which builds them behind the family's `MongoControlAdapter` SPI; the target reaches them through the family instance.
+The runner depends on `MongoRunnerDependencies`, not on `mongodb`'s `Db` type: the inspection visitor, the runtime `MongoAdapter` and `MongoDriver`, the `executeDdl` function, the `PrismaCollectionOperations` interface, `introspectSchema` and `readDatabaseVersionText`. Every member is typed by the family layer (`@internal/mongo-query-ast`, `@internal/mongo-lowering`, `@internal/family-mongo`). Concrete implementations stay in the adapter, which builds them behind the family's `MongoControlAdapter` SPI; the target reaches them through the family instance.
 
 This gives the runner a clean package-layer position. It lives in the target package (`@internal/target-mongo`), which sits above the family-layer types but below the adapter. A target-layer module must not import adapter or driver code, and the runner's dependencies are the only way it reaches the database.
 

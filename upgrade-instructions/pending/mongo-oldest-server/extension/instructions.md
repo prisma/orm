@@ -9,7 +9,7 @@ changes:
         - '\bnew\s+MongoSchemaIR\b'
   - id: mongo-runner-dependencies-read-database-version
     summary: |
-      `MongoRunnerDependencies` from `@prisma/orm-family-mongo/family/control-adapter` has a new required method, `readDatabaseVersionText`. The runner refuses a server older than MongoDB 7.0, or one that does not give its version, so a control adapter of your own must provide it.
+      `MongoRunnerDependencies` from `@prisma/orm-family-mongo/family/control-adapter` has a new required method, `readDatabaseVersionText`. The runner that `mongoTargetDescriptor.migrations.createRunner` returns uses it to refuse a server older than MongoDB 7.0, so a control adapter of your own must provide it. `MongoMigrationRunner` used by itself needs the method too, but does not check the server.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -42,7 +42,7 @@ schema.withCollections(collections);
 
 ## `mongo-runner-dependencies-read-database-version`
 
-Skip this if you use the control adapter of `@prisma/orm-target-mongo`. In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns. Return `undefined` when the server refuses to give its version or answers without one, and let every other error through. This example treats a missing permission (code 13) and an unknown command (code 59) as refusals:
+Skip this if you use the control adapter of `@prisma/orm-target-mongo`. If you construct `MongoMigrationRunner` yourself, it does not refuse an old server: use the runner that `mongoTargetDescriptor.migrations.createRunner` returns, or check the version yourself. In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns. Return `undefined` when the server refuses to give its version or answers without one, and let every other error through. A server refuses when it does not allow the command (code 13) or does not know it (code 59):
 
 ```ts
 readDatabaseVersionText: async () => {

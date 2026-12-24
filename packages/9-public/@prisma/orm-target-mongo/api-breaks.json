@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "`MongoRunnerDependencies` has the new required method `readDatabaseVersionText`, because the runner refuses a server older than MongoDB 7.0. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target",
@@ -69,7 +69,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "`MongoRunnerDependencies` has the new required method `readDatabaseVersionText`, because the runner refuses a server older than MongoDB 7.0. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target/control",

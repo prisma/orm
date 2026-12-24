@@ -17,9 +17,15 @@ describe('readDatabaseVersionText', () => {
     ['answers without a version', async () => ({ ok: 1 })],
     ['answers with a version that is not text', async () => ({ version: 7 })],
     [
-      'refuses the command',
+      'does not allow the command',
       async () => {
         throw new MongoServerError({ message: 'not authorized', code: 13 });
+      },
+    ],
+    [
+      'does not know the command',
+      async () => {
+        throw new MongoServerError({ message: 'no such command', code: 59 });
       },
     ],
   ])('returns nothing when the server %s', async (_name, command) => {
@@ -30,12 +36,8 @@ describe('readDatabaseVersionText', () => {
     ['the connection fails', new MongoNetworkError('connection closed')],
     ['the server shuts down', new MongoServerError({ message: 'shutting down', code: 11600 })],
     [
-      'the server changes its primary',
-      new MongoServerError({ message: 'primary stepped down', code: 189 }),
-    ],
-    [
-      'the server is overloaded',
-      new MongoServerError({ message: 'overloaded', code: 462, errorLabels: ['RetryableError'] }),
+      'the server runs out of time',
+      new MongoServerError({ message: 'operation exceeded time limit', code: 262 }),
     ],
   ])('throws the error when %s', async (_name, error) => {
     const db = dbAnswering(async () => {
