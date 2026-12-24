@@ -9,7 +9,7 @@
 (not exported) type ArktypeJsonSchema = StandardSchemaV1<unknown, unknown> & { readonly expression: string; readonly json: object; }
 ./codec-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
-./codec-types: type CodecTypes = { readonly 'arktype/json@1': { readonly input: unknown; readonly output: unknown; readonly traits: 'equality'; }; }
+./codec-types: type CodecTypes = { readonly 'arktype/json@1': { readonly input: unknown; readonly output: unknown; readonly json: JsonValue; readonly traits: 'equality'; }; }
 ./codecs: class ArktypeJsonDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 ./codecs: class ArktypeJsonDescriptor, readonly required property codecId: "arktype/json@1"
 ./codecs: class ArktypeJsonDescriptor, readonly required property dataType: DataTypeId
