@@ -514,6 +514,7 @@
 ./contract-ts/contract-builder: interface ModelNode, readonly required property modelName: string
 ./contract-ts/contract-builder: interface OptionalUniquePathRefusal
 ./contract-ts/contract-builder: interface OptionalUniquePathRefusal, readonly required property cause: ValuelessPart
+./contract-ts/contract-builder: interface OptionalUniquePathRefusal, readonly required property filterFits: boolean
 ./contract-ts/contract-builder: interface OptionalUniquePathRefusal, readonly required property key: IndexKey
 ./contract-ts/contract-builder: interface OptionalUniquePathRefusal, readonly required property partPath: string
 ./contract-ts/contract-builder: interface OptionalUniquePathRefusal, readonly required property path: string
@@ -551,12 +552,12 @@
 ./contract-ts/contract-builder: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts/contract-builder: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
 ./contract-ts/contract-builder: type IndexPathObstacle = NonExhaustive<{ readonly kind: 'anyValue'; readonly wildcardFits: boolean; } | { readonly kind: 'otherCollection'; readonly model: string; } | { readonly kind: 'value'; }, 'kind'>
-./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-list' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-list' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'sparse-with-filter' | 'text-with-collation' | 'ttl-several-fields' | 'ttl-with-wildcard' | 'unique-hashed' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts/contract-builder: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts/contract-builder: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts/contract-builder: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts/contract-builder: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
-./contract-ts/contract-builder: type ValuelessPart = NonExhaustive<'embeddedModel' | 'list' | 'optional'>
+./contract-ts/contract-builder: type ValuelessPart = NonExhaustive<'embeddedModel' | 'list' | 'nullableElements' | 'optional'>
 ./contract-ts: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
 ./contract-ts: const rel: { readonly belongsTo: typeof belongsTo; readonly hasMany: typeof hasMany; readonly hasOne: typeof hasOne; }
 ./contract-ts: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(family: F, target: T, definition: Definition, factory: (helpers: ContractAuthoringHelpers<F, T, NonNullable<Definition['extensions']>>) => Built): MongoContractResult<WithFamilyTarget<Definition & Built, F, T>>
@@ -661,6 +662,7 @@
 ./contract-ts: interface ModelNode, readonly required property modelName: string
 ./contract-ts: interface OptionalUniquePathRefusal
 ./contract-ts: interface OptionalUniquePathRefusal, readonly required property cause: ValuelessPart
+./contract-ts: interface OptionalUniquePathRefusal, readonly required property filterFits: boolean
 ./contract-ts: interface OptionalUniquePathRefusal, readonly required property key: IndexKey
 ./contract-ts: interface OptionalUniquePathRefusal, readonly required property partPath: string
 ./contract-ts: interface OptionalUniquePathRefusal, readonly required property path: string
@@ -698,12 +700,12 @@
 ./contract-ts: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
 ./contract-ts: type IndexPathObstacle = NonExhaustive<{ readonly kind: 'anyValue'; readonly wildcardFits: boolean; } | { readonly kind: 'otherCollection'; readonly model: string; } | { readonly kind: 'value'; }, 'kind'>
-./contract-ts: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-list' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-list' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'sparse-with-filter' | 'text-with-collation' | 'ttl-several-fields' | 'ttl-with-wildcard' | 'unique-hashed' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
-./contract-ts: type ValuelessPart = NonExhaustive<'embeddedModel' | 'list' | 'optional'>
+./contract-ts: type ValuelessPart = NonExhaustive<'embeddedModel' | 'list' | 'nullableElements' | 'optional'>
 ./contract/data-type: function bsonTypesOfCodec(codecId: string, lookups: TypeLookups): readonly string[] | undefined
 ./contract/data-type: function codecStoresValue(codecId: string, json: JsonValue, lookups: TypeLookups): boolean
 ./contract/data-type: function codecTypeParamsProblem(codecId: string, typeParams: Readonly<Record<string, unknown>>, lookups: TypeLookups): DataTypeParamsProblem | undefined
