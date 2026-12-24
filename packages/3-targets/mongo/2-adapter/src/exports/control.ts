@@ -4,7 +4,11 @@ import { assembleMongoCodecRegistry } from '@internal/mongo-codec';
 export { introspectSchema } from '../core/introspect-schema';
 export { MongoInspectionExecutor } from '../core/migrations/inspection-executor';
 export { MongoControlAdapterImpl } from '../core/migrations/mongo-control-adapter';
-export { extractDb, isMongoControlDriver } from '../core/migrations/mongo-control-driver';
+export {
+  extractDb,
+  isMongoControlDriver,
+  type MongoControlDriverWithDb,
+} from '../core/migrations/mongo-control-driver';
 export { createMongoAdapter } from '../mongo-adapter';
 
 import { MongoControlAdapterImpl } from '../core/migrations/mongo-control-adapter';

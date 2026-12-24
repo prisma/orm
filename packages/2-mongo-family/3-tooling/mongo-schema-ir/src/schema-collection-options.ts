@@ -1,5 +1,5 @@
 import { freezeNode } from '@internal/framework-components/ir';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { MongoSchemaIRNode } from './schema-node';
 import type { MongoSchemaVisitor } from './visitor';
 
@@ -10,7 +10,7 @@ export interface MongoSchemaCollectionOptionsInput {
     metaField?: string;
     granularity?: 'seconds' | 'minutes' | 'hours';
   };
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
   readonly changeStreamPreAndPostImages?: { enabled: boolean };
   readonly clusteredIndex?: { name?: string };
 }
@@ -23,7 +23,7 @@ export class MongoSchemaCollectionOptions extends MongoSchemaIRNode {
   readonly timeseries?:
     | { timeField: string; metaField?: string; granularity?: 'seconds' | 'minutes' | 'hours' }
     | undefined;
-  readonly collation?: CollationOptions | undefined;
+  readonly collation?: MongoCollation | undefined;
   readonly changeStreamPreAndPostImages?: { enabled: boolean } | undefined;
   readonly clusteredIndex?: { name?: string } | undefined;
 
