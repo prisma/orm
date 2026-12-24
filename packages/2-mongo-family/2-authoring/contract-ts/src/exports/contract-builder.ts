@@ -42,6 +42,7 @@ export type {
   FieldBuilder,
   FieldReference,
   ModelBuilder,
+  ModelNameInput,
   RelationBuilder,
   ValueObjectBuilder,
 } from '../contract-dsl';

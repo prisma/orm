@@ -22,7 +22,7 @@ u("specs.featureVector").cosineDistance([1, 0, 0]).lt(0.5)
 u("workAddress").isNull()
 
 // Mutation — per-field operations via the same accessor
-db.users.where({ id }).updateFirst(u => [
+db.orm.User.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("stats.loginCount").inc(1),
   u("tags").push("premium"),
@@ -41,7 +41,7 @@ Two things to notice:
 The existing query builder accesses scalar fields as properties on a model proxy:
 
 ```typescript
-db.users.where((u, fns) => fns.and(
+db.orm.User.where((u, fns) => fns.and(
   u.email.eq("alice@example.com"),
   u.age.gte(18),
 ))
@@ -130,18 +130,18 @@ The same dot-path accessor serves mutations. The key design principle is that **
 
 ```typescript
 // create — complete object, defaults fill in optional fields
-db.users.create({
+db.orm.User.create({
   email: "alice@example.com",
   homeAddress: { street: "123 Main", city: "NYC" }
 })
 
 // update — partial: only city changes, everything else untouched
-db.users.where({ id }).updateFirst({
+db.orm.User.where({ id }).updateFirst({
   homeAddress: { city: "LA" }
 })
 
 // field accessor — explicit per-field operations
-db.users.where({ id }).updateFirst(u => [
+db.orm.User.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("homeAddress.country").unset(),
   u("stats.loginCount").inc(1),

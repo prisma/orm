@@ -513,7 +513,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         },
       ]);
       const upsert = (filter: { id?: string; key: string }) =>
-        orm.pages.where(filter).upsert({
+        orm.Page.where(filter).upsert({
           create: { key: filter.key, visits: 100, title: 'created', updatedAt: given },
           update: (u) => [u.visits.inc(1)],
         });

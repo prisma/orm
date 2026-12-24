@@ -26,7 +26,7 @@ function hashesOf(contract: {
 describe('the hashes of a contract', () => {
   it('are the same whether its roots have model names or the collection names of earlier releases', () => {
     const byModel = defineContract({ models });
-    const byCollection = defineContract({}, () => ({ models, roots: { owners: 'Owner' } }));
+    const byCollection = defineContract({ models, roots: { owners: 'Owner' } });
 
     expect([Object.keys(byModel.roots), Object.keys(byCollection.roots)]).toEqual([
       ['Owner'],

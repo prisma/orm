@@ -2,6 +2,7 @@ import { type CrossReference, crossRef, type StorageHashBase } from '@internal/c
 import type {
   MongoContract,
   MongoContractWithTypeMaps,
+  MongoModelsMap,
   MongoTypeMaps,
 } from '@internal/mongo-contract';
 import { blindCast } from '@internal/utils/casts';
@@ -51,7 +52,12 @@ type FieldTypes = {
 };
 
 /** Typed like an emitted contract. `Cat` and `Dog` share a collection, `Bug` is a variant of `Task`, and `Address` is embedded. Its author named the roots, and `owners`, which is also a collection, is not the model stored there. */
-export type SharedCollectionContract = MongoContractWithTypeMaps<
+export type SharedCollectionContract = ContractOf<Models>;
+
+/** The same contract with `animals` as its only collection. */
+export type SharedOnlyContract = ContractOf<Pick<Models, 'Cat' | 'Dog'>>;
+
+type ContractOf<TModels extends MongoModelsMap<MongoContract>> = MongoContractWithTypeMaps<
   Omit<
     MongoContract<{
       readonly storageHash: StorageHashBase<'shared'>;
@@ -63,7 +69,7 @@ export type SharedCollectionContract = MongoContractWithTypeMaps<
       readonly owners: CrossReference & { readonly model: 'Cat' };
       readonly bugs: CrossReference & { readonly model: 'Bug' };
     };
-    readonly domain: { readonly namespaces: { readonly unbound: { readonly models: Models } } };
+    readonly domain: { readonly namespaces: { readonly unbound: { readonly models: TModels } } };
   },
   MongoTypeMaps<
     { readonly 'mongo/string@1': { readonly input: string; readonly output: string } },

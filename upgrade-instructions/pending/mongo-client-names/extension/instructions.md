@@ -15,7 +15,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
-        - '\.query\s*\.\s*(?:from|rawCommand)\b'
+        - '\bquery\s*\.\s*(?:from|rawCommand)\b'
         - '\bmongoStatic\s*[<(]'
         - '\bmongoQuery\s*[<(]'
         - '\bmongoRaw\s*[<(]'

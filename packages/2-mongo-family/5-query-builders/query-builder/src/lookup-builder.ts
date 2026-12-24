@@ -106,6 +106,8 @@ export interface LookupBuilder<
  * inference is what makes `foreign` resolve narrowly to the foreign
  * model's `FieldAccessor` (verified in the R1.5 spike — see spec § Open
  * Questions / Resolved decisions).
+ *
+ * A collection that stores several root models is refused, because nothing in its documents tells them apart: add the `$lookup` stage with `.pipe(stage)`.
  */
 export type LookupFrom<
   TContract extends MongoContract,

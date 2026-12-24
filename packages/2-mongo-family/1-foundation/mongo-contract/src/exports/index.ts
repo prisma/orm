@@ -9,7 +9,7 @@ export {
 export type {
   CollectionName,
   CollectionRootModelName,
-  CollectionStoresSeveralModels,
+  CollectionStoresSeveralModelsUseTheOrmOrARawCommand,
   OneRootModel,
   RootCollectionName,
 } from '../collection-names';

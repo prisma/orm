@@ -287,3 +287,18 @@ test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
 test('mongo() takes the same log as the SQL clients', () => {
   expectTypeOf<MongoOptions<Contract>['log']>().toEqualTypeOf<RuntimeLog | undefined>();
 });
+
+test('from() accepts collection names that are computed, and leaves the check to run time', () => {
+  const prefix: string = 'app_';
+  const id = field.scalar(type.ObjectId());
+  const contract = defineContract({
+    models: {
+      Cat: model('Cat', { collection: `${prefix}cats`, fields: { _id: id } }),
+      Dog: model('Dog', { collection: `${prefix}dogs`, fields: { _id: id } }),
+    },
+  });
+  const computed = {} as MongoClient<typeof contract>;
+  computed.mql.from(`${prefix}cats`);
+  computed.mql.from('app_cats');
+  computed.raw.collection(`${prefix}cats`);
+});

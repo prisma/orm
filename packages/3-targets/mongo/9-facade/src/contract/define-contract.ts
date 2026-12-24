@@ -4,6 +4,7 @@ import type {
   ContractFactory,
   ContractInput,
   ContractScaffold,
+  ModelNameInput,
   MongoContractResult,
 } from '@internal/mongo-contract-ts/contract-builder';
 import { buildBoundContract } from '@internal/mongo-contract-ts/contract-builder';
@@ -11,6 +12,7 @@ import mongoTargetPack, { type MongoTargetPack } from '@internal/target-mongo/pa
 
 type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>;
 type ExtensionsConstraint = MongoExtensionPacks | undefined;
+type Roots = Record<string, ModelNameInput>;
 
 // Helpers type derived from the exported ContractFactory rather than the
 // un-exported ContractAuthoringHelpers, so we stay inside the public surface.
@@ -34,7 +36,8 @@ type MongoContractInput<Extensions extends ExtensionsConstraint> = Omit<
     MongoTargetPack,
     Record<never, never>,
     Record<never, never>,
-    Extensions
+    Extensions,
+    Roots | undefined
   >,
   'family' | 'target'
 > & {
@@ -67,7 +70,7 @@ export function defineContract<
   const Built extends {
     readonly models?: Record<string, unknown>;
     readonly valueObjects?: Record<string, unknown>;
-    readonly roots?: Record<string, string>;
+    readonly roots?: Roots;
   },
 >(
   scaffold: Scaffold & { readonly extensions?: Extensions },
@@ -84,7 +87,7 @@ export function defineContract(
   factory?: ContractFactory<
     Record<string, never>,
     Record<string, never>,
-    undefined,
+    Roots | undefined,
     MongoFamilyPack,
     MongoTargetPack,
     MongoExtensionPacks

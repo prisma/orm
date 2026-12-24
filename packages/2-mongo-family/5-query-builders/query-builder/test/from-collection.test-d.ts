@@ -2,12 +2,16 @@ import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { expectTypeOf } from 'vitest';
 import type { QueryRoot } from '../src/query';
-import type { SharedCollectionContract } from './fixtures/shared-collection-contract';
+import type {
+  SharedCollectionContract,
+  SharedOnlyContract,
+} from './fixtures/shared-collection-contract';
 import type { TContract } from './fixtures/test-contract';
 
 type PlanRow<P extends MongoQueryPlan> = P extends MongoQueryPlan<infer R> ? R : never;
 
 declare const query: QueryRoot<SharedCollectionContract>;
+declare const sharedOnlyQuery: QueryRoot<SharedOnlyContract>;
 declare const testQuery: QueryRoot<TContract>;
 declare const plainQuery: QueryRoot<MongoContract>;
 
@@ -39,6 +43,15 @@ describe('from()', () => {
     // @ts-expect-error -- 'animals' stores Cat and Dog
     query.from('animals' as 'animals' | 'owners');
     query.from('tasks' as 'tasks' | 'owners');
+  });
+
+  it('leaves the union of all collections to the check at run time', () => {
+    query.from('animals' as 'animals' | 'owners' | 'tasks');
+  });
+
+  it('refuses a shared collection that is the only one', () => {
+    // @ts-expect-error -- 'animals' stores Cat and Dog
+    sharedOnlyQuery.from('animals');
   });
 
   it('takes any string for a plain MongoContract', () => {

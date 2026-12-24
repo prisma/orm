@@ -173,6 +173,7 @@
 (not exported) type EnumHandleMemberTypes<Enums, CodecTypes> = { readonly [K in keyof Enums as HandleName<Enums[K]>]: Enums[K] extends EnumTypeHandle<string, infer Values, infer Names, Record<string, unknown>, infer CodecId> ? { readonly [I in keyof Values]: { readonly name: I extends keyof Names ? Names[I] : never; readonly value: EnumMemberValueType<CodecTypes, CodecId, Values[I]>; }; } : never; }
 (not exported) type EnumHandleMembers<Handle, Stored extends boolean> = Handle extends EnumTypeHandle<string, infer Values, infer Names> ? { readonly [I in keyof Values]: { readonly name: I extends keyof Names ? Names[I] : never; readonly value: Stored extends true ? StoredEnumValue<Values[I]> : Values[I]; }; } : never
 (not exported) type EnumKey = Extract<RefusalKey, { readonly kind: 'enum'; }>
+(not exported) type EveryCollection<TContract extends MongoContract, Collection extends string> = [RootCollectionName<TContract>, IsUnion<Collection>] extends [Collection, true] ? true : false
 (not exported) type ExecutionDefaultEntry<TContract extends MongoContract> = NonNullable<TContract['execution']> extends { readonly mutations: { readonly defaults: ReadonlyArray<infer Entry>; }; } ? Entry : never
 (not exported) type ExecutionDefaultsFromDefinition<Definition> = { [ModelKey in keyof DefinitionModels<Definition>]: ModelExecutionDefaults<DefinitionModels<Definition>[ModelKey]>; }[keyof DefinitionModels<Definition>]
 (not exported) type ExecutionSectionFromDefinition<Definition> = [ExecutionDefaultsFromDefinition<Definition>] extends [never] ? ContractExecutionSection : { readonly executionHash: ExecutionHashBase<string>; readonly mutations: { readonly defaults: ReadonlyArray<Extract<Flatten_2<ExecutionDefaultsFromDefinition<Definition>>, ExecutionMutationDefault>>; }; }
@@ -226,7 +227,6 @@
 (not exported) type ModelInput<Fields extends Record<string, AnyFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> | undefined, Collection extends string | undefined, Indexes extends readonly MongoIndexAuthoringInput[] | undefined, CollectionOptions, Owner extends ModelNameInput | undefined, Base extends ModelNameInput | undefined, StorageRelations extends Record<string, StorageRelationSpec> | undefined, Discriminator extends ModelDiscriminatorInput<Record<string, VariantSpec>> | undefined> = { readonly collection?: Collection; readonly indexes?: Indexes; readonly collectionOptions?: StrictShape<CollectionOptions, MongoCollectionOptionsAuthoringInput>; readonly controlPolicy?: ControlPolicy; readonly storageRelations?: StorageRelations; readonly fields: Fields; readonly relations?: Relations; readonly owner?: Owner; readonly base?: Base; readonly discriminator?: Discriminator; }
 (not exported) type ModelInputRow<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string> = ModelName extends keyof MongoUnboundFieldInputTypes<TContract> ? MongoUnboundFieldInputTypes<TContract>[ModelName] : Record<never, never>
 (not exported) type ModelKey = Extract<RefusalKey, { readonly kind: 'model'; }>
-(not exported) type ModelNameInput = AnyModelBuilder | string
 (not exported) type ModelOriginBrand = typeof ModelOriginBrand
 (not exported) type ModelOriginBranded<ModelName extends string> = { readonly [ModelOriginBrand]?: ModelName; }
 (not exported) type ModelRelations<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = NonNullable<MongoModelsMap<TContract>[ModelName]['relations']>
@@ -544,6 +544,7 @@
 ./contract-ts/contract-builder: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts/contract-builder: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
 ./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts/contract-builder: type ModelNameInput = AnyModelBuilder | string
 ./contract-ts/contract-builder: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts/contract-builder: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts/contract-builder: type RelationNode = EmbedRelationNode | ReferenceRelationNode
@@ -680,6 +681,7 @@
 ./contract-ts: type ExtractCodecTypesFromPack<P> = P extends { __codecTypes?: infer CodecTypes; } ? CodecTypes extends Record<string, { output: unknown; }> ? CodecTypes : Record<string, never> : Record<string, never>
 ./contract-ts: type FieldKey = Extract<RefusalKey, { readonly kind: 'field'; }>
 ./contract-ts: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
+./contract-ts: type ModelNameInput = AnyModelBuilder | string
 ./contract-ts: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
@@ -872,8 +874,8 @@
 ./contract: interface CollectionControlPolicies
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
-./contract: interface CollectionStoresSeveralModels, readonly required property queryEachModelThroughTheOrm: Models
-./contract: interface CollectionStoresSeveralModels<Models extends string>
+./contract: interface CollectionStoresSeveralModelsUseTheOrmOrARawCommand, readonly required property models: Models
+./contract: interface CollectionStoresSeveralModelsUseTheOrmOrARawCommand<Models extends string>
 ./contract: interface CollectionValidatorsInput extends ModelValidatorSources
 ./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
@@ -1056,11 +1058,11 @@
 ./contract: type MongoValidatorValidationAction = 'error' | 'warn'
 ./contract: type MongoValidatorValidationLevel = 'moderate' | 'strict'
 ./contract: type MongoWildcardProjection = Readonly<Record<string, 0 | 1>>
-./contract: type OneRootModel<TContract extends MongoContract, Collection extends string> = [SharedCollection<TContract, Collection>] extends [never] ? unknown : CollectionStoresSeveralModels<CollectionRootModelName<TContract, SharedCollection<TContract, Collection>>>
+./contract: type OneRootModel<TContract extends MongoContract, Collection extends string> = string extends RootCollectionName<TContract> ? unknown : EveryCollection<TContract, Collection> extends true ? unknown : [SharedCollection<TContract, Collection>] extends [never] ? unknown : CollectionStoresSeveralModelsUseTheOrmOrARawCommand<CollectionRootModelName<TContract, SharedCollection<TContract, Collection>>>
 ./contract: type OwnFieldStoredAs<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>, StoredName extends string> = { [K in keyof MongoModelsMap<TContract>[ModelName]['storage']['fields'] & string]: MongoModelsMap<TContract>[ModelName]['storage']['fields'][K] extends { readonly field: StoredName; } ? K : never; }[keyof MongoModelsMap<TContract>[ModelName]['storage']['fields'] & string]
 ./contract: type OwnStoredNameOf<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>, Field> = MongoModelsMap<TContract>[ModelName] extends { readonly storage: { readonly fields: infer StorageFields; }; } ? Field extends keyof StorageFields ? StorageFields[Field] extends { readonly field: infer StoredName extends string; } ? StoredName : never : never : never
 ./contract: type PolymorphicIndexScope = { readonly discriminatorField: string; readonly discriminatorValue: boolean | number | string; }
-./contract: type RootCollectionName<TContract extends MongoContract> = keyof CollectionRootModels<TContract> & string
+./contract: type RootCollectionName<TContract extends MongoContract> = [keyof CollectionRootModels<TContract> & string] extends [infer Name extends string] ? Name : never
 ./contract: type RootModelName<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = TContract['roots'][RootName] extends { readonly model: infer M extends string; } ? M & keyof MongoModelsMap<TContract> : never
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
 ./family/control-adapter: interface LedgerEntryInsert

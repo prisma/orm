@@ -13,6 +13,9 @@ import type { SharedCollectionContract } from './fixtures/shared-collection-cont
 
 declare const query: QueryRoot<SharedCollectionContract>;
 query.from('animals');
+query.from('Owner');
+query.from('owner');
+query.from('owners').lookup((from) => from('Owner').on((local, foreign) => ({ local: local._id, foreign: foreign._id })).as('owners'));
 query.from('owners').lookup((from) => from('animals').on((local, foreign) => ({ local: local._id, foreign: foreign._id })).as('pets'));
 `;
 
@@ -47,13 +50,25 @@ function firstMessageOfEachLine(): readonly string[] {
   return [...messages.values()];
 }
 
-describe('the compile error for a collection that stores several root models', () => {
+const sharedCollection =
+  'Argument of type \'"animals"\' is not assignable to parameter of type \'"animals" & CollectionStoresSeveralModelsUseTheOrmOrARawCommand<"Cat" | "Dog">\'.';
+const noCollection = (name: string) =>
+  `Argument of type '"${name}"' is not assignable to parameter of type '"animals" | "owners" | "tasks"'.`;
+/** The compiler lists the names of a union in no fixed order. */
+const withSortedUnion = (message: string) =>
+  message.replace(/"\w+"(?: \| "\w+")+/g, (union) => union.split(' | ').sort().join(' | '));
+
+describe('the first line of the compile error, in from() and inside lookup()', () => {
   it(
-    'names the models first, in from() and inside lookup()',
+    'names the models of a shared collection, and the collections for any other name',
     () => {
-      const refusal =
-        'Argument of type \'"animals"\' is not assignable to parameter of type \'"animals" & CollectionStoresSeveralModels<"Cat" | "Dog">\'.';
-      expect(firstMessageOfEachLine()).toEqual([refusal, refusal]);
+      expect(firstMessageOfEachLine().map(withSortedUnion)).toEqual([
+        sharedCollection,
+        noCollection('Owner'),
+        noCollection('owner'),
+        noCollection('Owner'),
+        sharedCollection,
+      ]);
     },
     timeouts.typeScriptCompilation,
   );
