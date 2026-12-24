@@ -464,6 +464,7 @@ The init contribution `prisma orm init` loads after installing the package. Its 
 
 - **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference and README (the `init-*.md` files in `src/init/`, copied into `dist/`).
 - **A project that keeps its Prisma 7 schema:** its own quick reference. Init writes that project's config itself, around `@internal/postgres/config`, whose `prisma7Schema` export is what tells init the package takes a Prisma 7 schema.
+- **What the quick references leave out:** the required capabilities and the text of `prisma.config.ts`. A project changes both after `init`, so a printed copy would become wrong; the quick references link to the files.
 - **Server version:** the minimum server version, from `@internal/target-postgres/server-version-range` (which, unlike `./server-version`, imports nothing), and the `--probe-db` probe, which reads `SELECT version()` through `pg` and answers `version-unreadable` when the row holds no PostgreSQL version.
 - **The config's `contract:` entry,** as a `TsExpression` node (`src/init/contract-entry.ts`):
   - For a new contract, its path, because the PSL starter contract lists its required capabilities in a `capabilities` block after `// use prisma-8` (`+postgres18` and `+postgresDriver`), and the TypeScript one in `defineContract`.
@@ -471,8 +472,8 @@ The init contribution `prisma orm init` loads after installing the package. Its 
   - Both name the newest version the target's table knows.
   - The entry's `contractValue(configModule)` builds the value the text computes, from the exports of `@internal/postgres/config` that `init` has loaded, by the names the text imports. `init` runs it to check a Prisma 7 schema. It throws an `InvariantError` naming any export the module lacks.
 - **How the list is written:**
-  - Where the list is TypeScript, `[...postgres18, ...postgresDriver]` is one node, `RequiredCapabilitiesList` from `@internal/family-sql/contract-entry`. The `prisma7Schema` entry and its quick reference and the TypeScript starter contract share it.
-  - For a Prisma 8 schema, the starter contract, its quick reference and the refusal of a schema that lists none show the `capabilities` block, written by `capabilitiesBlockSource` from `@internal/sql-contract/required-capabilities`.
+  - Where the list is TypeScript, `[...postgres18, ...postgresDriver]` is one node, `RequiredCapabilitiesList` from `@internal/family-sql/contract-entry`. The `prisma7Schema` entry and the TypeScript starter contract share it.
+  - For a Prisma 8 schema, the starter contract and the refusal of a schema that lists none show the `capabilities` block, written by `capabilitiesBlockSource` from `@internal/sql-contract/required-capabilities`.
 - **Imports:** every module it names, such as `prisma.config.ts`'s `defineConfig` import, is this package's own published name. The only framework code it loads when it is imported is `@internal/ts-render`, for the node, the `@internal/utils/invariant-error`, `@internal/utils/structured-error` and `@internal/contract/hashing-utils` modules it imports, and `InvariantError`; `test/integration/test/cli.init-facade-imports.e2e.test.ts` checks that list. The CLI recognises the node by its methods and an error by its shape, never by class.
 
 ### `@internal/postgres/static`

@@ -2,18 +2,20 @@
 
 Prisma ORM lets you query your database in simple, easy-to-read TypeScript. This project keeps its Prisma 7 schema and migrations, and Prisma 8 reads that schema as its contract source, so both run side by side while you move your code over.
 
+**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill, which leads to the page for each task. It is in this project's skills folder, such as `.agents/skills/prisma-8/`; if it is missing, `{{pkgRun}} init` installs it.
+
 {{requirements}}
 
 ## Your contract source
 
-Your contract source is your Prisma 7 schema at [`{{schemaPath}}`]({{schemaPath}}). Prisma 7 keeps owning it: edit it as before and migrate with `prisma7 migrate dev`. Prisma 8 compiles it into two companion files under `{{outputDir}}/`:
+Your contract source is your Prisma 7 schema at [`{{schemaPath}}`]({{schemaPath}}). Prisma 7 keeps owning it: edit it as before and migrate with `prisma7 migrate dev`. `{{pkgRun}} contract emit` compiles it into two files for Prisma 8. They go under `{{outputDir}}/`, unless `output` in `prisma.config.ts` names another folder:
 
 - **`contract.json`** — this tells your application what models exist, just like `package-lock.json` tells your package manager what dependencies your project has
 - **`contract.d.ts`** — this powers autocomplete and type checking in your editor
 
-Commit both files to git. When the schema changes, run `{{pkgRun}} contract emit` to update them.
+Commit both files to git. When the schema changes, run the command again.
 
-Every model in your schema can be queried from your app through the Prisma 8 client:
+Every model in your schema can be queried from your app through the Prisma 8 client. For example, with a `User` model that has an `email` field, from a file in the project's root folder:
 
 ```typescript
 import { db } from '{{dbImportPath}}';
@@ -25,24 +27,9 @@ const user = await db.orm.public.User
 
 ## Configuration
 
-[`prisma.config.ts`](prisma.config.ts) tells the Prisma 8 CLI where your contract source lives and how to connect to your database.{{prisma7ConfigSentence}}
+[`prisma.config.ts`](prisma.config.ts) tells the Prisma 8 CLI where your contract source is. A command that needs a database uses the connection set there, or the one you pass with `--db`.{{prisma7ConfigSentence}}
 
-```typescript
-import 'dotenv/config';
-{{configImports}}
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: {{contractEntry}},
-    output: '{{outputDir}}',
-    db: {
-      connection: process.env['DATABASE_URL']!,
-    },
-  }),
-});
-```
-
-`DATABASE_URL` is read from your [`.env`](./.env) file:
+Set `DATABASE_URL` in the environment or in a `.env` file. Files that import `dotenv/config` read the `.env` file. The value looks like this:
 
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
@@ -71,9 +58,9 @@ prisma7 migrate dev            # Migrate with Prisma 7, as before
 | [`{{schemaPath}}`]({{schemaPath}}) | Your Prisma 7 schema — the contract source |
 | [`prisma.config.ts`](prisma.config.ts) | Prisma 8 CLI configuration |{{prisma7ConfigRow}}
 | [`{{outputDir}}/db.ts`]({{outputDir}}/db.ts) | Database client — `import { db } from '{{dbImportPath}}'` |
-| `{{outputDir}}/contract.json` | Compiled contract (generated) |
-| `{{outputDir}}/contract.d.ts` | Contract types (generated) |
+| `contract.json` | Compiled contract (generated) |
+| `contract.d.ts` | Contract types (generated) |
 
 ## Monorepo notes (pnpm workspaces)
 
-If this project lives inside a pnpm workspace, `pnpm-workspace.yaml` catalogs for `prisma` or `{{pkg}}` take precedence over `latest`; update or remove the catalog entry and re-run `pnpm install` if you wanted the published version.
+When `pnpm-workspace.yaml` sets `catalogMode` to `prefer` or `strict` and its catalog lists `prisma` or `{{pkg}}`, pnpm installs the version from the catalog, which can differ from the one `init` asks for. To use another version, change the catalog entry and run `pnpm install`.

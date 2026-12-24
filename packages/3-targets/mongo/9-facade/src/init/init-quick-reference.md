@@ -4,15 +4,17 @@ Prisma ORM lets you query your database in simple, easy-to-read TypeScript. Defi
 
 This project is set up for MongoDB. Prisma ORM also supports other databases.
 
+**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill, which leads to the page for each task. It is in this project's skills folder, such as `.agents/skills/prisma-8/`; if it is missing, `{{pkgRun}} init` installs it.
+
 {{requirements}}
 
 ## Your data contract
 
-Your data contract is the heart of your application. It lives at [`{{schemaPath}}`]({{schemaPath}}) and describes your models:
+Your data contract is the heart of your application. It lives at [`{{schemaPath}}`]({{schemaPath}}) and describes your models. This is an example of a model; the ones in your contract can differ:
 
 {{schemaSample}}
 
-Every model you define in your contract can be queried from your app. Your editor will autocomplete the query methods and show you what type each field is:
+Every model you define in your contract can be queried from your app. Your editor will autocomplete the query methods and show you the type of each field. With the example model above, from a file in the project's root folder:
 
 ```typescript
 import { db } from '{{dbImportPath}}';
@@ -21,47 +23,28 @@ const user = await db.orm.users
   .where({ email: 'alice@example.com' })
   .first();
 
-// Your editor will show the type of user as
-// { id: ObjectId; email: string; username: string | null; name: string | null; posts: Post[] } | null
+// The type of user is
+// { id: string; email: string; username: string | null; name: string | null } | null
 ```
 
 `db` connects to MongoDB lazily on the first query, so there is no manual `connect(...)` step in your application code. Call `await db.close()` if you need to release the underlying connection (typically only in tests or short-lived scripts). After `close()` the client is single-shot — any further query, `connect()`, or `runtime()` call rejects with `"Mongo client is closed"`. Construct a new `mongo({...})` if you need to use it again.
 
-Your contract has two companion files in the same directory:
+`{{pkgRun}} contract emit` writes two files from your contract. They go beside it, unless `output` in `prisma.config.ts` names another folder:
 
 - **`contract.json`** — this tells your application what models exist, just like `package-lock.json` tells your package manager what dependencies your project has
 - **`contract.d.ts`** — this powers autocomplete and type checking in your editor
 
-Commit both files to git. When you change your contract, run `{{pkgRun}} contract emit` to update them.
-
-If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this for you automatically.
+Commit both files to git, and run the command again when you change your contract. If you use Vite, `prismaVitePlugin` from `{{pkg}}/vite-plugin-contract-emit` can run it for you while the dev server is running.
 
 ## Configuration
 
-[`prisma.config.ts`](prisma.config.ts) tells the CLI where your contract lives and how to connect to your database. It loads environment variables from `.env` automatically:
+[`prisma.config.ts`](prisma.config.ts) tells the CLI where your contract is. A command that needs a database uses the connection set there, or the one you pass with `--db`.
 
-```typescript
-import 'dotenv/config';
-import { definePrismaConfig } from 'prisma/config';
-import { defineConfig as ormConfig } from '{{configEntrypoint}}';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './{{schemaPath}}',
-    db: {
-      connection: process.env['DATABASE_URL']!,
-    },
-  }),
-});
-```
-
-Notice the `DATABASE_URL` above? It's defined in your [`.env`](./.env) file:
+Set `DATABASE_URL` in the environment or in a `.env` file. Files that import `dotenv/config` read the `.env` file. The value looks like this:
 
 ```env
 DATABASE_URL="mongodb://localhost:27017/mydb"
 ```
-
-You can customize how your environment variables are loaded by changing or removing the `import 'dotenv/config'` line.
 
 ## Quick reference
 
@@ -69,7 +52,7 @@ You can customize how your environment variables are loaded by changing or remov
 
 ```bash
 {{pkgRun}} contract emit       # Update contract.json and contract.d.ts
-{{pkgRun}} db init             # Create collections in the database
+{{pkgRun}} db init             # Create your contract's collections in a new database
 {{pkgRun}} migration status    # Show migration status
 ```
 
@@ -80,14 +63,15 @@ You can customize how your environment variables are loaded by changing or remov
 | [`{{schemaPath}}`]({{schemaPath}}) | Your data contract — define your models here |
 | [`prisma.config.ts`](prisma.config.ts) | CLI configuration |
 | [`{{schemaDir}}/db.ts`]({{schemaDir}}/db.ts) | Database client — `import { db } from '{{dbImportPath}}'` |
-| `{{schemaDir}}/contract.json` | Compiled contract (generated) |
-| `{{schemaDir}}/contract.d.ts` | Contract types (generated) |
+| `contract.json` | Compiled contract (generated) |
+| `contract.d.ts` | Contract types (generated) |
 
 ### Workflow
 
 1. Edit [`{{schemaPath}}`]({{schemaPath}}) to add or change models.
 2. Run `{{pkgRun}} contract emit` to regenerate the contract.
-3. Query your models — your IDE will autocomplete everything.
+3. Bring your database up to date: `{{pkgRun}} db update` for one whose migration history you don't need, such as a local one, or `{{pkgRun}} migration plan` and then `{{pkgRun}} db migrate` for one that changes through migrations.
+4. Query your models — your IDE will autocomplete everything.
 
 ## Transactions and change streams (Mongo)
 
@@ -110,7 +94,4 @@ The ORM covers the common cases. For the rest, two escape hatches are designed i
 
 ## Monorepo notes (pnpm workspaces)
 
-If this project lives inside a pnpm workspace, a few things are worth knowing:
-
-- **Catalogs.** When the workspace's `pnpm-workspace.yaml` defines a `catalogs` entry for `prisma` or `{{pkg}}`, pnpm uses the catalog version everywhere — `init` does too. If you wanted the published `latest` instead, update or remove the catalog entry, then re-run `pnpm install`.
-- **`pnpm dlx`.** `pnpm dlx prisma@latest orm init …` works in any directory. Inside a workspace, pnpm still resolves dependencies through the workspace's catalog/overrides rather than the registry; expect the installed Prisma ORM packages to reflect the workspace's catalog rather than the release that runs `init`.
+When `pnpm-workspace.yaml` sets `catalogMode` to `prefer` or `strict` and its catalog lists `prisma` or `{{pkg}}`, pnpm installs the version from the catalog, which can differ from the one `init` asks for. To use another version, change the catalog entry and run `pnpm install`.

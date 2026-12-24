@@ -36,8 +36,6 @@ export function starterIdType(mode: ContractSourceFormat): string {
 
 function contractSamplePsl(): string {
   return `\`\`\`prisma
-${capabilitiesBlock}
-
 model User {
   id       Int     @id @default(autoincrement())
   email    String  @unique
@@ -49,23 +47,15 @@ model User {
 
 function contractSampleTs(): string {
   return `\`\`\`typescript
-${builderImports('defineContract')}
-
-export const contract = defineContract(
-  ${contractOptions},
-  ({ field, model, gen, type }) => ({
-    models: {
-      User: model('User', {
-        fields: {
-          id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
-          email: field.column(type.String()).unique(),
-          username: field.column(type.String()).optional(),
-          name: field.column(type.String()).optional(),
-        },
-      }),
-    },
-  }),
-);
+// in the function you pass to defineContract
+const User = model('User', {
+  fields: {
+    id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
+    email: field.column(type.String()).unique(),
+    username: field.column(type.String()).optional(),
+    name: field.column(type.String()).optional(),
+  },
+});
 \`\`\``;
 }
 
