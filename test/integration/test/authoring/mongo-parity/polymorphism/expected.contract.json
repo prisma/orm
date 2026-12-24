@@ -162,6 +162,76 @@
         "entries": {
           "collection": {
             "tasks": {
+              "documentShapes": [
+                {
+                  "discriminator": "type",
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "assignee": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "title": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "type": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  },
+                  "variants": {
+                    "bug": {
+                      "fields": {
+                        "severity": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/int32@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    },
+                    "chore": {
+                      "fields": {
+                        "dueOn": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/date@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    },
+                    "feature": {
+                      "fields": {
+                        "priority": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/int32@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -296,7 +366,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "897fe75528634bcb365514924947a19c71ad09010c2df34e64c2bd880350d4f3"
+    "storageHash": "7eaf99f3851c9aa7c864b49750082c6dfe6e7b5e264c867d79a20c0653f266ab"
   },
   "requiredCapabilities": [],
   "extensions": {},

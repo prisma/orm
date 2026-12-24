@@ -51,7 +51,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "9d655b9d13f0551cd12146a1feab61907efa3409e498a12b26b0f6bbfe8998d9",
+    "storageHash": "2c1958ccb804c4418c5cb479792d7403cccae7ee9e322b8ab876b19e4e4b4145",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -59,7 +59,27 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "title": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             }
           }
         }

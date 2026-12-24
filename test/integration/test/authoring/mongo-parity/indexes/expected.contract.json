@@ -123,6 +123,75 @@
         "entries": {
           "collection": {
             "users": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "body": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "expiresAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "metadata": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/json@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "status": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "tenantId": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "title": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -293,7 +362,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "76292097b37ddd403315798aaec98b2bf50908b600240f99b60f1757eb852238"
+    "storageHash": "5ea182c18d20a273625d9558822875794a22477bb073b00a475d68fed0316adf"
   },
   "requiredCapabilities": [],
   "extensions": {},

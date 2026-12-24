@@ -101,7 +101,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "a7df9dd270cfe539e9b271a5a76b84dcd842cc517a9a312252bc73a009884476",
+    "storageHash": "b765d20b4feb030690150ccf3b0026f6afa734e9ec45fbf0afef6d0ea45181b7",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -109,7 +109,46 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "status": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false,
+                      "valueSet": {
+                        "plane": "storage",
+                        "entityKind": "valueSet",
+                        "namespaceId": "unbound",
+                        "entityName": "Status"
+                      }
+                    },
+                    "role": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": true,
+                      "valueSet": {
+                        "plane": "storage",
+                        "entityKind": "valueSet",
+                        "namespaceId": "unbound",
+                        "entityName": "Role"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueSet": {
