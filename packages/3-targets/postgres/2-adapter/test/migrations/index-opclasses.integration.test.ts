@@ -31,6 +31,7 @@ const INDEX = 'item_exact';
 
 interface ItemIndex {
   readonly columns: readonly IndexColumn[];
+  readonly opclasses?: Readonly<Record<string, string>>;
   readonly type?: string;
 }
 
@@ -162,7 +163,7 @@ describe('index columns with an operator class against Postgres', { concurrent: 
   it.each([
     {
       label: 'a class that is not the default',
-      index: { columns: [{ name: 'tags', opclass: 'jsonb_path_ops' }], type: 'gin' },
+      index: { columns: ['tags'], opclasses: { tags: 'jsonb_path_ops' }, type: 'gin' },
       live: {
         definition: 'gin (tags jsonb_path_ops)',
         columns: ['tags'],
@@ -171,16 +172,14 @@ describe('index columns with an operator class against Postgres', { concurrent: 
     },
     {
       label: 'the default class',
-      index: { columns: [{ name: 'tags', opclass: 'jsonb_ops' }], type: 'gin' },
+      index: { columns: ['tags'], opclasses: { tags: 'jsonb_ops' }, type: 'gin' },
       live: { definition: 'gin (tags)', columns: ['tags'], opclasses: ['jsonb_ops'] },
     },
     {
       label: 'a class with an ordering, beside a plain column',
       index: {
-        columns: [
-          { name: 'title', direction: 'desc', nulls: 'last', opclass: 'text_pattern_ops' },
-          'slug',
-        ],
+        columns: [{ name: 'title', direction: 'desc', nulls: 'last' }, 'slug'],
+        opclasses: { title: 'text_pattern_ops' },
       },
       live: {
         definition: 'btree (title text_pattern_ops DESC NULLS LAST, slug)',
@@ -207,7 +206,8 @@ describe('index columns with an operator class against Postgres', { concurrent: 
   }, async () => {
     await driver.query(`CREATE INDEX ${INDEX} ON item (slug, title)`);
     const contract = contractWith({
-      columns: ['slug', { name: 'title', opclass: 'text_pattern_ops' }],
+      columns: ['slug', 'title'],
+      opclasses: { title: 'text_pattern_ops' },
     });
 
     expect(await verify(contract)).toEqual([
@@ -248,7 +248,10 @@ describe('index columns with an operator class against Postgres', { concurrent: 
   it('fails the schema verification after a migration that finds the index in place with another class', {
     timeout: testTimeout,
   }, async () => {
-    const contract = contractWith({ columns: [{ name: 'title', opclass: 'text_pattern_ops' }] });
+    const contract = contractWith({
+      columns: ['title'],
+      opclasses: { title: 'text_pattern_ops' },
+    });
     const planned = await plan(contract);
     await driver.query(`CREATE INDEX ${INDEX} ON item (title)`);
 

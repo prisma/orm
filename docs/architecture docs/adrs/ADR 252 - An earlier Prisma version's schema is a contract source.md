@@ -190,10 +190,10 @@ An operator class on an index column is the second case:
 is read as
 
 ```json
-{ "name": "Doc_tags_idx", "unique": false, "type": "gin", "columns": [{ "name": "tags", "opclass": "jsonb_path_ops" }] }
+{ "name": "Doc_tags_idx", "unique": false, "type": "gin", "columns": ["tags"], "opclasses": { "tags": "jsonb_path_ops" } }
 ```
 
-`opclass` is the class's name in PostgreSQL's catalog, without a schema. A class written with its schema, or with parameters such as `gist_trgm_ops(siglen=32)`, is refused, because the contract cannot describe it.
+`opclasses` gives each class by its name in PostgreSQL's catalog, without a schema. A class written with its schema, or with parameters such as `gist_trgm_ops(siglen=32)`, is refused, because the contract cannot describe it.
 
 A schema that states no class is compared without one, so `db verify` does not report a class that only the database has. Two cases follow:
 

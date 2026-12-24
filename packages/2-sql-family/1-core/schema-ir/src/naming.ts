@@ -1,69 +1,66 @@
 import { createHash } from 'node:crypto';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { ifDefined } from '@internal/utils/defined';
 import { structuredError } from '@internal/utils/structured-error';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 
-/** What an index states about one of its columns. */
-export interface IndexColumnOptions {
-  readonly direction?: 'asc' | 'desc';
-  readonly nulls?: 'first' | 'last';
-  /** The operator class, by its name in the database's catalog, without a schema. */
-  readonly opclass?: string;
-}
-
-type AtLeastOneOf<T> = { [K in keyof T]-?: T & { readonly [P in K]-?: T[P] } }[keyof T];
-
-/** A column of an index: its name, or its name with at least one option. */
-export type IndexColumn = string | ({ readonly name: string } & AtLeastOneOf<IndexColumnOptions>);
+export type IndexColumn =
+  | string
+  | {
+      readonly name: string;
+      readonly direction: 'asc' | 'desc';
+      readonly nulls?: 'first' | 'last';
+    }
+  | {
+      readonly name: string;
+      readonly direction?: 'asc' | 'desc';
+      readonly nulls: 'first' | 'last';
+    };
 
 export function indexColumnName(column: IndexColumn): string {
   return typeof column === 'string' ? column : column.name;
 }
 
-/** The index column with exactly the stated options of `options`: the bare name when it states none. */
-export function indexColumnWith(
-  name: string,
-  options: { readonly [K in keyof IndexColumnOptions]: IndexColumnOptions[K] | undefined },
-): IndexColumn {
-  const { direction, nulls, opclass } = options;
-  if (direction !== undefined) {
-    return { name, direction, ...ifDefined('nulls', nulls), ...ifDefined('opclass', opclass) };
-  }
-  if (nulls !== undefined) return { name, nulls, ...ifDefined('opclass', opclass) };
-  return opclass === undefined ? name : { name, opclass };
-}
-
-/** The index column with its keys in one order and no key without a value, so equal columns serialize the same. */
-export function canonicalIndexColumn(column: IndexColumn): IndexColumn {
-  return typeof column === 'string' ? column : indexColumnWith(column.name, column);
-}
-
-/** The operator class the column states. */
-export function indexColumnOpclass(column: IndexColumn): string | undefined {
-  return typeof column === 'string' ? undefined : column.opclass;
-}
-
-/** Whether the column states a direction or a nulls placement. */
-export function isOrderedIndexColumn(column: IndexColumn): boolean {
-  return (
-    typeof column !== 'string' && (column.direction !== undefined || column.nulls !== undefined)
-  );
-}
-
-const INDEX_COLUMN_KEYS: ReadonlySet<string> = new Set(['name', 'direction', 'nulls', 'opclass']);
+const INDEX_COLUMN_KEYS: ReadonlySet<string> = new Set(['name', 'direction', 'nulls']);
 
 export function isIndexColumn(value: unknown): value is IndexColumn {
   if (typeof value === 'string') return true;
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const candidate: Record<string, unknown> = { ...value };
   if (!Object.keys(candidate).every((key) => INDEX_COLUMN_KEYS.has(key))) return false;
-  const { name, direction, nulls, opclass } = candidate;
+  const { name, direction, nulls } = candidate;
   if (typeof name !== 'string') return false;
   if (direction !== undefined && direction !== 'asc' && direction !== 'desc') return false;
   if (nulls !== undefined && nulls !== 'first' && nulls !== 'last') return false;
-  if (opclass !== undefined && (typeof opclass !== 'string' || opclass === '')) return false;
-  return direction !== undefined || nulls !== undefined || opclass !== undefined;
+  return direction !== undefined || nulls !== undefined;
+}
+
+/** The operator class of each index column that states one, by column name. A class is named as the database's catalog names it, without a schema. Never empty. */
+export type IndexOpclasses = Readonly<Record<string, string>>;
+
+/** The operator class `opclasses` states for `column`. */
+export function indexOpclassOf(
+  opclasses: IndexOpclasses | undefined,
+  column: string,
+): string | undefined {
+  return opclasses !== undefined && Object.hasOwn(opclasses, column)
+    ? opclasses[column]
+    : undefined;
+}
+
+/** Whether `value` states a non-empty operator class for at least one of `columns`, and for nothing else. */
+export function isIndexOpclasses(
+  value: unknown,
+  columns: readonly IndexColumn[],
+): value is IndexOpclasses {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const names = new Set(columns.map(indexColumnName));
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(value);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ([column, opclass]) => names.has(column) && typeof opclass === 'string' && opclass !== '',
+    )
+  );
 }
 
 export function defaultIndexName(tableName: string, columns: readonly IndexColumn[]): string {
@@ -283,6 +280,7 @@ export interface IndexContentHashParts {
   readonly expression?: string;
   readonly where?: string;
   readonly columns?: readonly IndexColumn[];
+  readonly opclasses?: IndexOpclasses;
   readonly unique: boolean;
   readonly type?: string;
   readonly options?: Record<string, unknown>;
@@ -293,6 +291,8 @@ export interface IndexContentHashParts {
  * canonical content tuple for an index:
  *
  *   [normalizeSqlBody(expression), normalizeSqlBody(where), columns, unique, type, sortedOptions]
+ *
+ * An index that states operator classes adds one more element, its `[column, class]` pairs sorted by column.
  *
  * Columns hash in authored order — column order is semantic in an index.
  * Option values are `String()`-coerced (matching the loose option equality
@@ -323,6 +323,19 @@ function withSortedKeys(value: unknown): unknown {
   );
 }
 
+function canonicalIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string') return column;
+  return {
+    name: column.name,
+    ...(column.direction !== undefined && { direction: column.direction }),
+    ...(column.nulls !== undefined && { nulls: column.nulls }),
+  };
+}
+
+function sortedEntries(record: IndexOpclasses): readonly (readonly [string, string])[] {
+  return Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const sortedOptions = Object.entries(parts.options ?? {})
     .map(([key, value]): readonly [string, string] => [key, normalizeIndexOptionValue(value)])
@@ -335,6 +348,7 @@ export function computeIndexContentHash(parts: IndexContentHashParts): string {
     parts.unique,
     parts.type ?? '',
     sortedOptions,
+    ...(parts.opclasses === undefined ? [] : [sortedEntries(parts.opclasses)]),
   ]);
   return createHash('sha256').update(tuple).digest('hex').slice(0, 8);
 }

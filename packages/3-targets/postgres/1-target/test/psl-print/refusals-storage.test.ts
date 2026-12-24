@@ -31,11 +31,12 @@ describe('parts of the contract no model carries', () => {
         table: {
           indexes: [
             { name: 'widget_plain', unique: false, columns: ['id'] },
-            { name: 'widget_id', unique: false, columns: [{ name: 'id', opclass: 'int4_ops' }] },
+            { name: 'widget_id', unique: false, columns: ['id'], opclasses: { id: 'int4_ops' } },
             {
               name: 'widget_brin',
               unique: false,
-              columns: [{ name: 'id', opclass: 'int4_bloom_ops' }],
+              columns: ['id'],
+              opclasses: { id: 'int4_bloom_ops' },
               type: 'brin',
             },
           ],

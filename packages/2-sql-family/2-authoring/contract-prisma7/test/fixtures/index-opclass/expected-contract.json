@@ -181,7 +181,7 @@
   "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
   "meta": {},
   "storage": {
-    "storageHash": "651df7c41f20b6fffbd43032dd2ad69d3d2fe3ad96ff4c45dbd4434265944048",
+    "storageHash": "5f6f1a0dff80d6723412b4e245c415949b6b70064987149c413215f91500bb78",
     "namespaces": {
       "public": {
         "id": "public",
@@ -258,72 +258,60 @@
                 {
                   "name": "Doc_tags_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "tags",
-                      "opclass": "jsonb_path_ops"
-                    }
-                  ],
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
                   "type": "gin",
                   "options": {}
                 },
                 {
                   "name": "Doc_tags_default",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "tags",
-                      "opclass": "jsonb_ops"
-                    }
-                  ],
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_ops"
+                  },
                   "type": "gin",
                   "options": {}
                 },
                 {
                   "name": "Doc_tags_raw",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "tags",
-                      "opclass": "jsonb_path_ops"
-                    }
-                  ],
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
                   "type": "gin",
                   "options": {}
                 },
                 {
                   "name": "Doc_tags_raw_upper",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "tags",
-                      "opclass": "jsonb_path_ops"
-                    }
-                  ],
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
                   "type": "gin",
                   "options": {}
                 },
                 {
                   "name": "Doc_labels_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "labels",
-                      "opclass": "array_ops"
-                    }
-                  ],
+                  "columns": ["labels"],
+                  "opclasses": {
+                    "labels": "array_ops"
+                  },
                   "type": "gin",
                   "options": {}
                 },
                 {
                   "name": "Doc_title_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "title",
-                      "opclass": "text_pattern_ops"
-                    }
-                  ]
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_pattern_ops"
+                  }
                 },
                 {
                   "name": "Doc_title_sorted",
@@ -331,21 +319,21 @@
                   "columns": [
                     {
                       "name": "title",
-                      "direction": "desc",
-                      "opclass": "text_pattern_ops"
+                      "direction": "desc"
                     },
                     "views"
-                  ]
+                  ],
+                  "opclasses": {
+                    "title": "text_pattern_ops"
+                  }
                 },
                 {
                   "name": "Doc_title_default",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "title",
-                      "opclass": "text_ops"
-                    }
-                  ]
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_ops"
+                  }
                 },
                 {
                   "name": "Doc_title_plain",
@@ -355,86 +343,69 @@
                 {
                   "name": "Doc_slug_code_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "slug",
-                      "opclass": "varchar_pattern_ops"
-                    },
-                    {
-                      "name": "code",
-                      "opclass": "bpchar_pattern_ops"
-                    }
-                  ]
+                  "columns": ["slug", "code"],
+                  "opclasses": {
+                    "slug": "varchar_pattern_ops",
+                    "code": "bpchar_pattern_ops"
+                  }
                 },
                 {
                   "name": "Doc_address_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "address",
-                      "opclass": "inet_ops"
-                    }
-                  ],
+                  "columns": ["address"],
+                  "opclasses": {
+                    "address": "inet_ops"
+                  },
                   "type": "gist",
                   "options": {}
                 },
                 {
                   "name": "Doc_title_spgist",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "title",
-                      "opclass": "text_ops"
-                    }
-                  ],
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_ops"
+                  },
                   "type": "spgist",
                   "options": {}
                 },
                 {
                   "name": "Doc_views_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "views",
-                      "opclass": "int4_minmax_ops"
-                    }
-                  ],
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_minmax_ops"
+                  },
                   "type": "brin",
                   "options": {}
                 },
                 {
                   "name": "Doc_views_bloom",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "views",
-                      "opclass": "int4_bloom_ops"
-                    }
-                  ],
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_bloom_ops"
+                  },
                   "type": "brin",
                   "options": {}
                 },
                 {
                   "name": "Doc_views_hash",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "views",
-                      "opclass": "int4_ops"
-                    }
-                  ],
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_ops"
+                  },
                   "type": "hash",
                   "options": {}
                 },
                 {
                   "name": "Doc_authorId_idx",
                   "unique": false,
-                  "columns": [
-                    {
-                      "name": "authorId",
-                      "opclass": "int4_ops"
-                    }
-                  ]
+                  "columns": ["authorId"],
+                  "opclasses": {
+                    "authorId": "int4_ops"
+                  }
                 }
               ],
               "foreignKeys": [

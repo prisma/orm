@@ -383,6 +383,20 @@ describe('MysqlMigrationPlanner', () => {
     );
   });
 
+  it('refuses an index with operator classes', () => {
+    const to = contractOf('to', {
+      User: {
+        ...user,
+        indexes: [
+          { columns: ['email'], opclasses: { email: 'text_pattern_ops' }, name: 'User_email_idx' },
+        ],
+      },
+    });
+    expect(() => plan(contractOf('from', { User: user }), to)).toThrow(
+      'Index "User_email_idx" on table "User" states operator classes, but MySQL and MariaDB have none.',
+    );
+  });
+
   it('adds a column with a default through the lowerer', async () => {
     const from = contractOf('from', { User: user });
     const to = contractOf('to', {

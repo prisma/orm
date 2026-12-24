@@ -602,6 +602,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "Prisma7RawOperatorClass",
+      "status": "input",
+      "reason": "A target's binding returns it to say what the text of `ops: raw(\"...\")` names, and only the Prisma 7 contract source reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "ProjectionExpr",
       "status": "closed",
       "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."

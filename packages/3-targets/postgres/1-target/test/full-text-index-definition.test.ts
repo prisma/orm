@@ -159,17 +159,13 @@ describe('assertFullTextIndexes', () => {
     );
   });
 
-  it('refuses a column with an operator class, naming the column and the class', () => {
+  it('refuses operator classes', () => {
     expect(() =>
-      assertFullTextIndexes(
-        tableWith({ columns: [{ name: 'title', opclass: 'gin_trgm_ops' }, 'body'] }),
-      ),
+      assertFullTextIndexes(tableWith({ opclasses: { title: 'gin_trgm_ops' } })),
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.INDEX_INVALID',
-        message: expect.stringContaining(
-          '"post_search" gives the column "title" the operator class "gin_trgm_ops"',
-        ),
+        message: expect.stringContaining('"post_search" states operator classes'),
       }),
     );
   });

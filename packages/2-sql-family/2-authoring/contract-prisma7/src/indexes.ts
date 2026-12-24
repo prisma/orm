@@ -9,7 +9,7 @@ import {
   PathExprAst,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
-import { type IndexColumn, indexColumnWith } from '@internal/sql-contract/index-naming';
+import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexNode } from '@internal/sql-contract-ts/contract-builder';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
@@ -278,15 +278,17 @@ export function indexNode(
   unique: boolean,
   maxBytes: number,
 ): IndexNode {
-  const indexColumns: readonly IndexColumn[] = columns.map((name, position) =>
-    indexColumnWith(name, {
-      direction: attribute.directions[position],
-      nulls: undefined,
-      opclass: attribute.operatorClasses[position],
-    }),
-  );
+  const indexColumns: readonly IndexColumn[] = columns.map((name, position) => {
+    const direction = attribute.directions[position];
+    return direction === undefined ? name : { name, direction };
+  });
+  const opclasses = columns.flatMap((name, position) => {
+    const operatorClass = attribute.operatorClasses[position];
+    return operatorClass === undefined ? [] : [[name, operatorClass] as const];
+  });
   return {
     columns: indexColumns,
+    ...(opclasses.length === 0 ? {} : { opclasses: Object.fromEntries(opclasses) }),
     ...(attribute.type === undefined
       ? { type: undefined, options: undefined }
       : { type: attribute.type, options: {} }),

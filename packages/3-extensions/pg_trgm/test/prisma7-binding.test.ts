@@ -81,7 +81,8 @@ describe('a Prisma 7 schema that lists pg_trgm', () => {
       {
         name: 'Post_title_idx',
         unique: false,
-        columns: [{ name: 'title', opclass: 'gin_trgm_ops' }],
+        columns: ['title'],
+        opclasses: { title: 'gin_trgm_ops' },
         type: 'gin',
         options: {},
       },

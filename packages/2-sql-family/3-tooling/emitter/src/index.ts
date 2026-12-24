@@ -44,9 +44,6 @@ function serializeIndexColumn(column: IndexColumn): string {
     parts.push(`readonly direction: ${serializeValue(column.direction)}`);
   }
   if (column.nulls !== undefined) parts.push(`readonly nulls: ${serializeValue(column.nulls)}`);
-  if (column.opclass !== undefined) {
-    parts.push(`readonly opclass: ${serializeValue(column.opclass)}`);
-  }
   return `{ ${parts.join('; ')} }`;
 }
 
@@ -472,6 +469,9 @@ function generateTableLiteralType(table: StorageTable): string {
         parts.push(
           `readonly columns: readonly [${i.columns.map(serializeIndexColumn).join(', ')}]`,
         );
+      }
+      if (i.opclasses !== undefined) {
+        parts.push(`readonly opclasses: ${serializeValue(i.opclasses)}`);
       }
       if (i.expression !== undefined) {
         parts.push(`readonly expression: ${serializeValue(i.expression)}`);

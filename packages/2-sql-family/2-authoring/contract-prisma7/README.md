@@ -103,7 +103,7 @@ Explicit relations keep their fields, references, and actions; an omitted `onDel
 
 Operator classes:
 
-- `ops` on a field of `@@index` becomes that column's `opclass`, the class's name in the database's catalog: `ops: JsonbPathOps` and `ops: raw("jsonb_path_ops")` both give `{ "name": "tags", "opclass": "jsonb_path_ops" }`. It combines with `sort`. Prisma 7 accepts `ops` nowhere else.
+- `ops` on a field of `@@index` becomes that column's entry in the index's `opclasses`, the class's name in the database's catalog: `tags(ops: JsonbPathOps)` and `tags(ops: raw("jsonb_path_ops"))` both give `"columns": ["tags"], "opclasses": { "tags": "jsonb_path_ops" }`. It combines with `sort`. Prisma 7 accepts `ops` nowhere else.
 - Prisma 7 writes the text of `raw("...")` into its SQL unquoted, so the Postgres binding reads it as PostgreSQL does: letters outside double quotes become lower case.
 - The index name ignores `ops`, and an index with a class on a foreign key's own columns backs the foreign key.
 - `db verify` compares a class the schema states with the one the database has. It does not report a class the schema leaves out. So removing `ops` reports nothing and plans nothing, and neither does a schema `prisma db pull` wrote, which leaves out the class of a B-tree index.

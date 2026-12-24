@@ -16,17 +16,8 @@ test('a column with both is representable', () => {
   expect(column).toEqual({ name: 'a', direction: 'asc', nulls: 'first' });
 });
 
-test('a column with an operator class is representable, alone and with an ordering', () => {
-  const alone: IndexColumn = { name: 'a', opclass: 'x_ops' };
-  const ordered: IndexColumn = { name: 'a', direction: 'desc', opclass: 'x_ops' };
-  expect([alone, ordered]).toEqual([
-    { name: 'a', opclass: 'x_ops' },
-    { name: 'a', direction: 'desc', opclass: 'x_ops' },
-  ]);
-});
-
-test('a column object with only a name is unrepresentable', () => {
-  // @ts-expect-error — a column without an option is a bare string
+test('a column object with neither is unrepresentable', () => {
+  // @ts-expect-error — a column without ordering is a bare string
   const column: IndexColumn = { name: 'a' };
   expect(column).toEqual({ name: 'a' });
 });

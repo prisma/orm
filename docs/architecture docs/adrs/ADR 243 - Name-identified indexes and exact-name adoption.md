@@ -96,7 +96,7 @@ The index content tuple is a stability commitment — changing it re-suffixes ev
   columns ?? [] /* authored order */, unique, type ?? '', sortedOptions ]
 ```
 
-A column with a direction, a nulls placement or an operator class is an object in `columns`, with the keys `name`, `direction`, `nulls`, `opclass` in that order and only those it states; a column with none is its name.
+An index that states operator classes adds a seventh element, its `[column, class]` pairs sorted by column (added December 24, 2026). An index that states none hashes to the value it always had.
 
 `sortedOptions` is `[key, String(value)]` pairs sorted by key. Prefix, schema, and table are excluded, for ADR 234's reasons. The RLS tuple is unchanged. A table of literal content-to-hash pairs is pinned in the naming tests, so a change to the tuple encoding fails the suite rather than silently renaming every user's indexes.
 
@@ -113,7 +113,7 @@ The differ calls `expected.isEqualTo(actual)`, so the expected node's own proper
 | Wire-named policy | wire name | nothing: id equality is content equality, because the hash covers the full tuple | bodies |
 | Exact-named policy | verbatim name | `operation`, `permissive`, sorted `roles`, `using ?? ''`, `withCheck ?? ''` byte-for-byte | — |
 
-An operator class is compared in one direction (added December 24, 2026). PostgreSQL gives every index column a class, and a contract column may state one (`opclass`) or none:
+An operator class is compared in one direction (added December 24, 2026). PostgreSQL gives every index column a class, and a contract index may state one for a column (in `opclasses`) or none:
 
 | Expected column | Actual column | Result |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ An operator class is compared in one direction (added December 24, 2026). Postgr
 | states X | the database has Y, or the other contract states Y | different |
 | states X | the other contract states none | different |
 
-"States none" means unspecified, not the default, because contracts written before `opclass` existed, and those `contract infer` writes, leave the class out and must keep verifying. Introspection therefore keeps the live classes beside the columns (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them. For an exact-named index, adding a class between two contracts is a change that cannot be planned, like any other change to it, even when the class is the default: without a database nothing knows the default. Removing one plans nothing, and the database keeps its class. A check that two indexes of one contract are the same index, used to remove duplicates, does not use this rule: there a stated and an unstated class differ in both directions.
+"States none" means unspecified, not the default, because contracts written before `opclasses` existed, and those `contract infer` writes, leave the class out and must keep verifying. Introspection therefore keeps the live classes in a field of their own (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them. For an exact-named index, adding a class between two contracts is a change that cannot be planned, like any other change to it, even when the class is the default: without a database nothing knows the default. Removing one plans nothing, and the database keeps its class. A check that two indexes of one contract are the same index, used to remove duplicates, does not use this rule: there a stated and an unstated class differ in both directions.
 
 Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift.
 

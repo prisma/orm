@@ -500,16 +500,34 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
 });
 
 describe('CreateIndexCall rendering of ordered columns', () => {
-  it('writes an object column as an object literal with name, direction, nulls and opclass in that order', () => {
+  it('writes an object column as an object literal with name, direction and nulls in that order', () => {
     const call = new CreateIndexCall('public', 'note', 'note_ordered_idx', {
-      columns: [
-        'kind',
-        { opclass: 'x_ops', nulls: 'last', direction: 'desc', name: 'created' },
-        { name: 'tags', opclass: 'jsonb_path_ops' },
-      ],
+      columns: ['kind', { nulls: 'last', direction: 'desc', name: 'created' }],
     });
     expect(call.renderTypeScript()).toContain(
-      'columns: [\n  "kind",\n  { name: "created", direction: "desc", nulls: "last", opclass: "x_ops" },\n  { name: "tags", opclass: "jsonb_path_ops" },\n]',
+      'columns: ["kind", { name: "created", direction: "desc", nulls: "last" }]',
     );
+  });
+});
+
+describe('CreateIndexCall with operator classes', () => {
+  it('writes them beside the columns', () => {
+    const call = new CreateIndexCall('public', 'note', 'note_tags_idx', {
+      columns: ['tags'],
+      opclasses: { tags: 'jsonb_path_ops' },
+    });
+    expect(call.renderTypeScript()).toContain(
+      'columns: ["tags"], opclasses: { tags: "jsonb_path_ops" }',
+    );
+  });
+
+  it('refuses a class for a column the index does not have', () => {
+    expect(
+      () =>
+        new CreateIndexCall('public', 'note', 'note_tags_idx', {
+          columns: ['tags'],
+          opclasses: { tag: 'jsonb_path_ops' },
+        }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.INDEX_INVALID' }));
   });
 });

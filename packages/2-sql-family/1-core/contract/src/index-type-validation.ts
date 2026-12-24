@@ -1,11 +1,7 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract } from '@internal/contract/types';
 import { contributedSchemaIssues } from '@internal/framework-components/codec';
-import {
-  type IndexColumn,
-  indexColumnName,
-  isOrderedIndexColumn,
-} from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import { accessMethodOf, type IndexTypeEntry, type IndexTypeRegistry } from './index-types';
 import type { SqlStorage } from './types';
@@ -55,7 +51,7 @@ function assertColumnOrder(
   index: { readonly name: string; readonly columns?: readonly IndexColumn[] | undefined },
 ): void {
   if (entry.ordered === true) return;
-  const ordered = (index.columns ?? []).find(isOrderedIndexColumn);
+  const ordered = (index.columns ?? []).find((column) => typeof column !== 'string');
   if (ordered === undefined) return;
   const column = indexColumnName(ordered);
   throw contractError(

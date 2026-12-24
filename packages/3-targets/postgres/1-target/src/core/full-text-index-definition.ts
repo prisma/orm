@@ -1,9 +1,5 @@
 import type { Index as StorageIndex, StorageTable } from '@internal/sql-contract/types';
-import {
-  indexColumnName,
-  indexColumnOpclass,
-  isOrderedIndexColumn,
-} from '@internal/sql-schema-ir/naming';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
@@ -194,7 +190,7 @@ export function assertFullTextIndexes(
 }
 
 function assertFullTextIndex(
-  index: Pick<StorageIndex, 'name' | 'unique' | 'columns' | 'type' | 'options'>,
+  index: Pick<StorageIndex, 'name' | 'unique' | 'columns' | 'opclasses' | 'type' | 'options'>,
   codecs: FullTextColumnCodecs | undefined,
 ): void {
   if (index.type !== FULL_TEXT_INDEX_TYPE) return;
@@ -218,7 +214,7 @@ function assertFullTextIndex(
       'A full-text index is a gin index over text columns, in one to four weight groups that name each column once.',
     );
   }
-  const ordered = (index.columns ?? []).find(isOrderedIndexColumn);
+  const ordered = (index.columns ?? []).find((column) => typeof column !== 'string');
   if (ordered !== undefined) {
     throw invalidFullTextIndex(
       index,
@@ -226,11 +222,10 @@ function assertFullTextIndex(
       'A full-text index is a gin index, which has no column order: the search document is rendered from the weight groups, so a direction or nulls placement on a column would be dropped.',
     );
   }
-  const classed = (index.columns ?? []).find((column) => indexColumnOpclass(column) !== undefined);
-  if (classed !== undefined) {
+  if (index.opclasses !== undefined) {
     throw invalidFullTextIndex(
       index,
-      `Full-text index "${index.name}" gives the column "${indexColumnName(classed)}" the operator class "${indexColumnOpclass(classed)}".`,
+      `Full-text index "${index.name}" states operator classes.`,
       'A full-text index is a gin index over a search document rendered from the weight groups, not over its columns, so an operator class on a column would be dropped.',
     );
   }

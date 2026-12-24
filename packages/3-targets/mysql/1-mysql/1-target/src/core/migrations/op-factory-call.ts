@@ -17,7 +17,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { createTable } from '../../contract-free/ddl';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
-import { indexColumnList, refuseUnsupportedIndexColumns } from './index-column-ordering';
+import { indexColumnList, refuseIndexNulls } from './index-column-ordering';
 import {
   columnChecks,
   columnDefinitionSql,
@@ -354,7 +354,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
     readonly unique: boolean,
   ) {
     super();
-    refuseUnsupportedIndexColumns(indexName, columns);
+    refuseIndexNulls(indexName, columns);
     this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }

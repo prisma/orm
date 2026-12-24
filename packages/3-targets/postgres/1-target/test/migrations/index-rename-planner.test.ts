@@ -15,7 +15,7 @@ import type { MigrationOperationClass } from '@internal/framework-components/con
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { SerializedIndex } from '@internal/sql-contract/types';
 import { indexInputFromSerialized, SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import { type IndexColumn, parseNaming } from '@internal/sql-schema-ir/naming';
+import { parseNaming } from '@internal/sql-schema-ir/naming';
 import type { SqlIndexIRInput } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -42,7 +42,8 @@ const ADDITIVE_ONLY_POLICY = { allowedOperationClasses: ['additive'] as const };
 type LooseIndexInput = {
   readonly name: string;
   readonly prefix?: string;
-  readonly columns?: readonly IndexColumn[];
+  readonly columns?: readonly string[];
+  readonly opclasses?: Readonly<Record<string, string>>;
   readonly liveOpclasses?: readonly string[];
   readonly expression?: string;
   readonly where?: string;
@@ -119,6 +120,7 @@ function actualSchema(indexes: readonly LiveIndex[]): PostgresDatabaseSchemaNode
                   partial: idx.where !== undefined,
                   type: idx.type,
                   options: idx.options,
+                  opclasses: idx.opclasses,
                   liveOpclasses: idx.liveOpclasses,
                   annotations: undefined,
                   dependsOn: undefined,
@@ -327,7 +329,7 @@ describe('content pairing (exact→wire convergence)', () => {
   it('pairs an index with an operator class only against a live one of that class', async () => {
     const contract = buildContract([
       wireNamedIndex('items_email_idx', 'ab12cd34', {
-        columns: [{ name: 'email', opclass: 'text_pattern_ops' }],
+        opclasses: { email: 'text_pattern_ops' },
       }),
     ]);
     const live = (opclass: string) =>
@@ -399,7 +401,8 @@ describe('an exact-named index whose operator class changes between two contract
   const plain = { name: 'items_email_exact', columns: ['email'] } as const;
   const classed = {
     name: 'items_email_exact',
-    columns: [{ name: 'email', opclass: 'text_pattern_ops' }],
+    columns: ['email'],
+    opclasses: { email: 'text_pattern_ops' },
   } as const;
 
   it('cannot be planned when the new contract states a class and the old one states none', () => {

@@ -216,16 +216,6 @@ describe('validateIndexTypes', () => {
       ).not.toThrow();
     });
 
-    it('accepts an operator class on an index of an unordered type', () => {
-      expect(() =>
-        validateIndexTypes(
-          contractWithOrderedIndex([{ name: 'body', opclass: 'x_ops' }], 'unsorted_am'),
-          registry,
-          () => [],
-        ),
-      ).not.toThrow();
-    });
-
     it('accepts plain columns on an index of an unordered type', () => {
       expect(() =>
         validateIndexTypes(

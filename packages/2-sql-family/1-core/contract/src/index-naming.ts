@@ -8,8 +8,11 @@ import {
   assertWireNamePrefixLength,
   computeIndexContentHash,
   type IndexColumn,
+  type IndexOpclasses,
   isIndexColumn,
+  isIndexOpclasses,
 } from '@internal/sql-schema-ir/naming';
+import { ifDefined } from '@internal/utils/defined';
 import { contractError } from './contract-errors';
 import { type IndexTypeRegistry, rendersIndexBody } from './index-types';
 import type { IndexInput } from './ir/sql-index';
@@ -19,8 +22,12 @@ import type { IndexInput } from './ir/sql-index';
  * expression index carries `expression` — exactly one, never both.
  */
 export type AuthoredIndexElements =
-  | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
-  | { readonly columns?: never; readonly expression: string };
+  | {
+      readonly columns: readonly IndexColumn[];
+      readonly opclasses?: IndexOpclasses | undefined;
+      readonly expression?: never;
+    }
+  | { readonly columns?: never; readonly opclasses?: never; readonly expression: string };
 
 /**
  * The authored access method: options only exist as options *of a type*, so
@@ -60,9 +67,15 @@ export function isAuthoredIndexInput(value: unknown): value is AuthoredIndexInpu
   if (typeof value !== 'object' || value === null) return false;
   const candidate: Record<string, unknown> = { ...value };
   const hasExpression = typeof candidate['expression'] === 'string';
-  const hasColumns =
-    Array.isArray(candidate['columns']) && candidate['columns'].every(isIndexColumn);
+  const columns = candidate['columns'];
+  const hasColumns = Array.isArray(columns) && columns.every(isIndexColumn);
   if (hasExpression === hasColumns) return false;
+  if (
+    candidate['opclasses'] !== undefined &&
+    !(hasColumns && isIndexOpclasses(candidate['opclasses'], columns))
+  ) {
+    return false;
+  }
   if (!isOptionalString(candidate['where'])) return false;
   if (!isOptionalString(candidate['map'])) return false;
   if (!isOptionalString(candidate['name'])) return false;
@@ -196,13 +209,18 @@ export function lowerAuthoredIndex(
     };
     return authored.expression !== undefined
       ? { ...carried, expression: authored.expression }
-      : { ...carried, columns: authored.columns ?? [] };
+      : {
+          ...carried,
+          columns: authored.columns ?? [],
+          ...ifDefined('opclasses', authored.opclasses),
+        };
   }
 
   const prefix = authored.name ?? defaultIndexName(tableName, authored.columns ?? []);
   assertWireNamePrefixLength(prefix, 'index prefix');
   const hash = computeIndexContentHash({
     ...(authored.columns !== undefined && { columns: authored.columns }),
+    ...ifDefined('opclasses', authored.opclasses),
     ...(authored.expression !== undefined && { expression: authored.expression }),
     ...(authored.where !== undefined && { where: authored.where }),
     unique,
@@ -218,5 +236,9 @@ export function lowerAuthoredIndex(
   };
   return authored.expression !== undefined
     ? { ...carried, expression: authored.expression }
-    : { ...carried, columns: authored.columns ?? [] };
+    : {
+        ...carried,
+        columns: authored.columns ?? [],
+        ...ifDefined('opclasses', authored.opclasses),
+      };
 }

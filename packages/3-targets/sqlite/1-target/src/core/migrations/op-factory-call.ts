@@ -68,7 +68,7 @@ import {
 import * as contractFreeDdl from '../../contract-free/ddl';
 import { sqliteError } from '../errors';
 import { quoteIdentifier, SQLITE_QUOTING } from '../sql-utils';
-import { refuseUnsupportedIndexColumns, writtenIndexColumn } from './index-column-ordering';
+import { refuseIndexNulls, writtenIndexColumn } from './index-column-ordering';
 import { addColumn, dropColumnExecuteSql, renameColumn } from './operations/columns';
 import type { SqliteColumnSpec, SqliteIndexSpec, SqliteTableSpec } from './operations/shared';
 import { INLINE_AUTOINCREMENT_PRIMARY_KEY, step } from './operations/shared';
@@ -757,7 +757,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       args.copyExpressions ?? {},
       args.temporaryValues ?? {},
     );
-    for (const index of args.indexes) refuseUnsupportedIndexColumns(index.name, index.columns);
+    for (const index of args.indexes) refuseIndexNulls(index.name, index.columns);
     this.copyExpressions = Object.freeze({ ...args.copyExpressions });
     this.temporaryValues = Object.freeze({ ...args.temporaryValues });
     this.retypedColumns = Object.freeze([...(args.retypedColumns ?? [])]);
@@ -1008,7 +1008,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
     this.indexName = indexName;
     this.columns = columns;
     this.unique = unique;
-    refuseUnsupportedIndexColumns(indexName, columns);
+    refuseIndexNulls(indexName, columns);
     this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }

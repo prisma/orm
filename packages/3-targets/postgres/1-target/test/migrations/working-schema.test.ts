@@ -18,6 +18,7 @@ import { postgresContractToSchema } from '../../src/core/migrations/postgres-con
 import {
   createWorkingSchema,
   moveTableInPostgresSchema,
+  renameColumnInPostgresSchema,
   renameTableInPostgresSchema,
 } from '../../src/core/migrations/working-schema';
 import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
@@ -74,6 +75,29 @@ function tableIn(schema: PostgresDatabaseSchemaNode, table: string): PostgresTab
   return found;
 }
 
+/** The start schema with `index` as the only index of the table `userProfile`. */
+function schemaWithIndex(index: SqlIndexIR): PostgresDatabaseSchemaNode {
+  const before = startSchema();
+  const live = tableIn(before, 'userProfile');
+  const namespace = before.namespaces['public'];
+  if (namespace === undefined) throw new Error('public missing');
+  return new PostgresDatabaseSchemaNode({
+    namespaces: {
+      public: new PostgresNamespaceSchemaNode({
+        schemaName: 'public',
+        tables: {
+          ...namespace.tables,
+          userProfile: new PostgresTableSchemaNode({ ...live, indexes: [index] }),
+        },
+      }),
+    },
+    roles: before.roles,
+    extensions: before.extensions,
+    existingSchemas: before.existingSchemas,
+    serverVersionNumber: before.serverVersionNumber,
+  });
+}
+
 const tableRef = (table: string): SchemaNodeRef => [
   { nodeKind: PostgresSchemaNodeKind.database, id: 'database' },
   { nodeKind: PostgresSchemaNodeKind.namespace, id: 'public' },
@@ -124,8 +148,6 @@ describe('renameTableInPostgresSchema', () => {
   });
 
   it('keeps the operator class each live index column has', () => {
-    const before = startSchema();
-    const live = tableIn(before, 'userProfile');
     const index = new SqlIndexIR({
       naming: { kind: 'exact', name: 'profile_handle' },
       columns: ['handle'],
@@ -138,26 +160,38 @@ describe('renameTableInPostgresSchema', () => {
       dependsOn: undefined,
       liveOpclasses: ['text_pattern_ops'],
     });
-    const namespace = before.namespaces['public'];
-    if (namespace === undefined) throw new Error('public missing');
-    const withLiveIndex = new PostgresDatabaseSchemaNode({
-      namespaces: {
-        public: new PostgresNamespaceSchemaNode({
-          schemaName: 'public',
-          tables: {
-            ...namespace.tables,
-            userProfile: new PostgresTableSchemaNode({ ...live, indexes: [index] }),
-          },
-        }),
-      },
-      roles: before.roles,
-      extensions: before.extensions,
-      existingSchemas: before.existingSchemas,
-      serverVersionNumber: before.serverVersionNumber,
+    const after = renameTableInPostgresSchema(schemaWithIndex(index), RENAME);
+    expect(tableIn(after, 'UserProfile').indexes[0]?.liveOpclasses).toEqual(['text_pattern_ops']);
+  });
+
+  it('keeps the operator classes a contract index states, also when their column is renamed', () => {
+    const index = new SqlIndexIR({
+      naming: { kind: 'exact', name: 'profile_handle' },
+      columns: ['handle'],
+      opclasses: { handle: 'text_pattern_ops' },
+      where: undefined,
+      unique: false,
+      partial: false,
+      type: undefined,
+      options: undefined,
+      annotations: undefined,
+      dependsOn: undefined,
+    });
+    const after = renameTableInPostgresSchema(schemaWithIndex(index), RENAME);
+    expect(tableIn(after, 'UserProfile').indexes[0]?.opclasses).toEqual({
+      handle: 'text_pattern_ops',
     });
 
-    const after = renameTableInPostgresSchema(withLiveIndex, RENAME);
-    expect(tableIn(after, 'UserProfile').indexes[0]?.liveOpclasses).toEqual(['text_pattern_ops']);
+    const renamed = renameColumnInPostgresSchema(after, {
+      schemaName: 'public',
+      table: 'UserProfile',
+      from: 'handle',
+      to: 'nick',
+    });
+    expect(tableIn(renamed, 'UserProfile').indexes[0]).toMatchObject({
+      columns: ['nick'],
+      opclasses: { nick: 'text_pattern_ops' },
+    });
   });
 
   it('moves the dependencies of the objects on the table to its new name', () => {

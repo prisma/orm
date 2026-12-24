@@ -22,6 +22,22 @@ async function executeSql(call: {
 }
 
 describe('CreateIndexCall DDL rendering', () => {
+  it.each([
+    ['a class', { email: 'x_ops' }, ['email', 'name'], '("email" "x_ops", "name")'],
+    ['a class whose name has a quote', { email: 'my"Ops' }, ['email'], '("email" "my""Ops")'],
+    [
+      'a class before the ordering',
+      { email: 'x_ops' },
+      [{ name: 'email', direction: 'desc', nulls: 'last' }],
+      '("email" "x_ops" DESC NULLS LAST)',
+    ],
+  ] as const)('renders %s', async (_label, opclasses, columns, elementList) => {
+    const call = new CreateIndexCall('public', 'user', 'user_email_idx', { columns, opclasses });
+    expect(await executeSql(call)).toBe(
+      `CREATE INDEX "user_email_idx" ON "public"."user" ${elementList}`,
+    );
+  });
+
   it('renders a plain CREATE INDEX when no extras are supplied', async () => {
     const call = new CreateIndexCall('public', 'user', 'user_email_idx', { columns: ['email'] });
     expect(await executeSql(call)).toBe(
@@ -31,17 +47,6 @@ describe('CreateIndexCall DDL rendering', () => {
 
   it.each([
     ['a bare column', ['email'], '("email")'],
-    ['an operator class', [{ name: 'email', opclass: 'x_ops' }], '("email" "x_ops")'],
-    [
-      'an operator class whose name has a quote',
-      [{ name: 'email', opclass: 'my"Ops' }],
-      '("email" "my""Ops")',
-    ],
-    [
-      'an operator class before the ordering',
-      [{ name: 'email', direction: 'desc', nulls: 'last', opclass: 'x_ops' }],
-      '("email" "x_ops" DESC NULLS LAST)',
-    ],
     ['ASC', [{ name: 'email', direction: 'asc' }], '("email" ASC)'],
     ['DESC', [{ name: 'email', direction: 'desc' }], '("email" DESC)'],
     ['NULLS FIRST', [{ name: 'email', nulls: 'first' }], '("email" NULLS FIRST)'],

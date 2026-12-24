@@ -19,8 +19,6 @@ describe('IndexSchema columns', () => {
         { name: 'b', direction: 'desc' },
         { name: 'c', nulls: 'first' },
         { name: 'd', direction: 'asc', nulls: 'last' },
-        { name: 'e', opclass: 'jsonb_path_ops' },
-        { name: 'f', direction: 'desc', nulls: 'last', opclass: 'text_pattern_ops' },
       ]),
     ).toBe(true);
   });
@@ -33,11 +31,6 @@ describe('IndexSchema columns', () => {
     expect(accepts([{ name: 'a', direction: 'desc', collate: 'C' }])).toBe(false);
   });
 
-  it('refuses an operator class that is empty or not a string', () => {
-    expect(accepts([{ name: 'a', opclass: '' }])).toBe(false);
-    expect(accepts([{ name: 'a', opclass: 1 }])).toBe(false);
-  });
-
   it('refuses an unknown direction or nulls value', () => {
     expect(accepts([{ name: 'a', direction: 'up' }])).toBe(false);
     expect(accepts([{ name: 'a', nulls: 'middle' }])).toBe(false);
@@ -46,11 +39,7 @@ describe('IndexSchema columns', () => {
 
 describe('index column hydration', () => {
   it('round-trips a mixed column array through the serialized form', () => {
-    const columns = [
-      'a',
-      { name: 'b', direction: 'desc' as const, nulls: 'last' as const },
-      { name: 'c', opclass: 'x_ops' },
-    ];
+    const columns = ['a', { name: 'b', direction: 'desc' as const, nulls: 'last' as const }];
     const index = Index.from(
       indexInputFromSerialized({ name: 'item_idx', columns, unique: false }),
     );
@@ -64,7 +53,7 @@ describe('index column hydration', () => {
 });
 
 describe('Index column shape', () => {
-  it('refuses an object column with no option', () => {
+  it('refuses an object column with neither direction nor nulls', () => {
     expect(() =>
       Index.from(
         indexInputFromSerialized({

@@ -195,7 +195,7 @@ function indexInputOf(index: Index): IndexInput {
   };
   return index.expression !== undefined
     ? { ...shape, expression: index.expression }
-    : { ...shape, columns: index.columns ?? [] };
+    : { ...shape, columns: index.columns ?? [], opclasses: index.opclasses };
 }
 
 /** The name the printed source gives what backs a foreign key: the written name of an index, unless another index shares it, or the name of the primary key or of the unique constraint with the stored columns. */

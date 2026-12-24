@@ -210,10 +210,7 @@ export function createIndex(options: {
   const { elements, where, ...rest } = options;
   return new PostgresCreateIndex({
     ...rest,
-    elements:
-      'columns' in elements
-        ? { columns: elements.columns }
-        : { expression: opaqueSql(elements.expression) },
+    elements: 'columns' in elements ? elements : { expression: opaqueSql(elements.expression) },
     where: where === undefined ? undefined : opaqueSql(where),
   });
 }

@@ -71,7 +71,13 @@ import {
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
 import type { ColumnDescriptor, ExcludedProxy } from '@internal/sql-relational-core/contract-free';
-import { type IndexColumn, namingOfLiveName } from '@internal/sql-schema-ir/naming';
+import {
+  type IndexColumn,
+  type IndexOpclasses,
+  indexColumnName,
+  indexOpclassOf,
+  namingOfLiveName,
+} from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlCheckConstraintIRInput,
@@ -96,6 +102,7 @@ import type {
   AlterColumnTypeAction,
   AlterTableActionVisitor,
   AnyAlterTableAction,
+  DdlIndexElements,
   DropDefaultAction,
   PostgresAlterIndexRename,
   PostgresAlterPolicyRename,
@@ -2311,18 +2318,25 @@ function indexColumnOf(name: string, indoption: number): IndexColumn {
   return withoutDefaultNulls({ name, ...(direction !== undefined && { direction }), nulls });
 }
 
-function pgRenderIndexColumn(column: IndexColumn): string {
-  if (typeof column === 'string') return quoteIdentifier(column);
-  const opclass = column.opclass === undefined ? '' : ` ${quoteIdentifier(column.opclass)}`;
+function pgRenderIndexColumn(column: IndexColumn, opclasses: IndexOpclasses | undefined): string {
+  const stated = indexOpclassOf(opclasses, indexColumnName(column));
+  const opclass = stated === undefined ? '' : ` ${quoteIdentifier(stated)}`;
+  if (typeof column === 'string') return `${quoteIdentifier(column)}${opclass}`;
   const direction = column.direction === undefined ? '' : ` ${column.direction.toUpperCase()}`;
   const nulls = column.nulls === undefined ? '' : ` NULLS ${column.nulls.toUpperCase()}`;
   return `${quoteIdentifier(column.name)}${opclass}${direction}${nulls}`;
 }
 
+function renderIndexColumns(elements: Extract<DdlIndexElements, { readonly columns: unknown }>) {
+  return elements.columns
+    .map((column) => pgRenderIndexColumn(column, elements.opclasses))
+    .join(', ');
+}
+
 function pgRenderCreateIndex(node: PostgresCreateIndex): SqlExecuteRequest {
   const elementList =
     'columns' in node.elements
-      ? node.elements.columns.map(pgRenderIndexColumn).join(', ')
+      ? renderIndexColumns(node.elements)
       : renderOpaqueSql(node.elements.expression);
   const unique = node.unique ? 'UNIQUE ' : '';
   const using = node.type !== undefined ? ` USING ${quoteIdentifier(node.type)}` : '';

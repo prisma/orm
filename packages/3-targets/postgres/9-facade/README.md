@@ -191,7 +191,7 @@ To leave Prisma 7 now, declare each of these indexes as an expression index, who
    @@index(expression: sql`"tags" jsonb_path_ops`, type: "gin", name: "doc_tags")
    ```
 
-   Write the class as the contract has it: `opclass` in `contract.json`. Put a sort order after it, as in `"title" text_pattern_ops DESC`.
+   Write the class as the contract has it: under `opclasses` in `contract.json`. Put a sort order after it, as in `"title" text_pattern_ops DESC`.
 4. Point `contract` at the printed file, and run `prisma contract emit` and `prisma migration plan --name operator-class-indexes`. For each index it plans two operations: it drops the old index, and creates the new one under the name you gave with a hash added.
 5. Compare the `CREATE INDEX` statement in the plan with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'Doc_tags_idx'`. Everything but the name and the quotes must be the same. Prisma does not compare the operator class inside an expression.
 6. On each database, production included, rename the index just before you run `prisma db migrate`:

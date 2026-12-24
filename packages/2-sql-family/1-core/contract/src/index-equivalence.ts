@@ -1,4 +1,8 @@
-import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
+import {
+  type IndexColumn,
+  type IndexOpclasses,
+  indexColumnName,
+} from '@internal/sql-schema-ir/naming';
 import { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import type { IndexInput } from './ir/sql-index';
 
@@ -23,10 +27,10 @@ export function identicalIndexes(a: SqlIndexIR, b: SqlIndexIR): boolean {
 
 /** The index the contract build derives to back a foreign key on `columns`, as the planner sees it. */
 export function derivedBackingIndexNode(columns: readonly string[]): SqlIndexIR {
-  return plainIndexNode(columns, false);
+  return plainIndexNode({ columns }, false);
 }
 
-/** Whether `index` is a plain non-unique index on exactly `columns` by name, in any ordering: it serves the lookups of a foreign key on `columns` as the derived backing index does. */
+/** Whether `index` is a plain non-unique index on exactly `columns` by name, in any ordering and with any operator classes: it serves the lookups of a foreign key on `columns` as the derived backing index does. */
 export function plainIndexOnColumns(index: SqlIndexIR, columns: readonly string[]): boolean {
   return (
     !index.unique &&
@@ -89,7 +93,10 @@ export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Ke
       node.columns !== undefined &&
       (uniqueIndexOrdering === 'ignored'
         ? sameColumns(node.columns.map(indexColumnName), columns)
-        : identicalIndexes(plainIndexNode(node.columns, false), index))
+        : identicalIndexes(
+            plainIndexNode({ columns: node.columns, opclasses: node.opclasses }, false),
+            index,
+          ))
     );
   });
   return uniqueIndex === undefined ? undefined : { kind: 'index', index: uniqueIndex };
@@ -112,16 +119,23 @@ export function derivedBackingIndexIsRedundant<
 
 type NamedKey = Keyed & { readonly name?: string | undefined };
 
-/** Whether the planner sees `index` as a plain index: its columns, uniqueness and nothing else. */
+/** Whether the planner sees `index` as a plain index: its columns, their operator classes, uniqueness and nothing else. */
 function isPlainIndexNode(index: SqlIndexIR): boolean {
   if (index.columns === undefined) return false;
-  return identicalIndexes(index, plainIndexNode(index.columns, index.unique));
+  const { columns, opclasses } = index;
+  return identicalIndexes(index, plainIndexNode({ columns, opclasses }, index.unique));
 }
 
-function plainIndexNode(columns: readonly IndexColumn[], unique: boolean): SqlIndexIR {
+function plainIndexNode(
+  elements: {
+    readonly columns: readonly IndexColumn[];
+    readonly opclasses?: IndexOpclasses | undefined;
+  },
+  unique: boolean,
+): SqlIndexIR {
   return new SqlIndexIR({
     naming: { kind: 'exact', name: 'plain index' },
-    columns,
+    ...elements,
     where: undefined,
     unique,
     type: undefined,

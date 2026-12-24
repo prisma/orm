@@ -27,7 +27,6 @@ import {
   type SqlStorage,
   StorageColumn,
 } from '@internal/sql-contract/types';
-import { indexColumnOpclass } from '@internal/sql-schema-ir/naming';
 import { ifDefined } from '@internal/utils/defined';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
 import { postgresError } from '../errors';
@@ -591,9 +590,7 @@ export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
   const indexes = Object.entries(contract.storage.namespaces).flatMap(([namespaceId, namespace]) =>
     Object.entries(namespace.entries.table ?? {}).flatMap(([table, { indexes }]) =>
       indexes
-        .filter((index) =>
-          index.columns?.some((column) => indexColumnOpclass(column) !== undefined),
-        )
+        .filter((index) => index.opclasses !== undefined)
         .map((index) => ({ namespaceId, table, index: index.name })),
     ),
   );

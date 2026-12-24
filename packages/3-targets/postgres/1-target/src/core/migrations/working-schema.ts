@@ -1,6 +1,7 @@
 import type { SchemaNodeRef } from '@internal/framework-components/control';
 import {
   type IndexColumn,
+  type IndexOpclasses,
   namingOf,
   namingOfLiveName,
   type SqlObjectNaming,
@@ -158,6 +159,18 @@ function renamedIndexColumn(column: IndexColumn, columnName: ColumnMap): IndexCo
     : { ...column, name: columnName(column.name) };
 }
 
+function renamedOpclasses(
+  opclasses: IndexOpclasses | undefined,
+  columnName: ColumnMap,
+): IndexOpclasses | undefined {
+  return (
+    opclasses &&
+    Object.fromEntries(
+      Object.entries(opclasses).map(([column, opclass]) => [columnName(column), opclass]),
+    )
+  );
+}
+
 /**
  * An index whose definition carries SQL text, an expression or a predicate, keeps its columns as
  * they are: a column named inside the text cannot be renamed here, so the diff plans the index.
@@ -188,6 +201,9 @@ function withIndex(
           columns: (index.columns ?? []).map((c) =>
             columnsFollow ? renamedIndexColumn(c, columnName) : c,
           ),
+          opclasses: columnsFollow
+            ? renamedOpclasses(index.opclasses, columnName)
+            : index.opclasses,
         },
   );
 }

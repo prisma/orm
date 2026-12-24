@@ -128,6 +128,7 @@ export function authoredIndexInput(index: IndexNode): AuthoredIndexInput {
     'the definition tree already carries both unions; the spread loses the correlation, and lowerAuthoredIndex re-checks at runtime'
   >({
     ...ifDefined('columns', index.columns),
+    ...ifDefined('opclasses', index.opclasses),
     ...ifDefined('expression', index.expression),
     where: index.where,
     unique: index.unique,
