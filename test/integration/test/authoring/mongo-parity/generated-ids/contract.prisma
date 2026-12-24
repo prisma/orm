@@ -1,0 +1,34 @@
+// use prisma-8
+
+types {
+  Token = String @onCreate(nanoid(32))
+}
+
+model Uuid {
+  id       String  @id @map("_id") @onCreate(uuid())
+  sortable String  @onCreate(uuid(7))
+  explicit String? @onCreate(uuid(4)) @map("explicit_uuid")
+
+  @@map("uuids")
+}
+
+model Cuid {
+  id    String @id @map("_id") @onCreate(cuid(2))
+  token Token
+
+  @@map("cuids")
+}
+
+model Ulid {
+  id       String @id @map("_id") @onCreate(ulid())
+  revision String @onCreate(ksuid()) @onUpdate(ksuid())
+
+  @@map("ulids")
+}
+
+model Nanoid {
+  id   String @id @map("_id") @onCreate(nanoid())
+  slug String @onCreate(nanoid(8))
+
+  @@map("nanoids")
+}

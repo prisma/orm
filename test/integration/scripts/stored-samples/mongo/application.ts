@@ -63,6 +63,9 @@ export const rows = {
     },
   ],
   searches: [{ ...search, type: 'search' as const }],
+  sessions: [
+    { id: '0b8f5c9e-3a55-4c0e-9d2f-6f5a1c7e2b10', token: 'V1StGXR8_Z5jdHi6B-myT4kq0LwNc7Ea' },
+  ],
 };
 
 /** Writes every row but the first user's, which a migration filled in. */
@@ -73,6 +76,7 @@ export async function writeRows(url: string) {
     await db.orm.products.createAll(rows.products);
     await db.orm.orders.createAll(rows.orders);
     await db.orm.events.variant('search').create(search);
+    await db.orm.sessions.createAll(rows.sessions);
   } finally {
     await db.close();
   }
@@ -100,6 +104,7 @@ export async function readRows(url: string, log: Log) {
       products: await db.orm.products.all(),
       orders: await db.orm.orders.all(),
       searches: await db.orm.events.variant('search').all(),
+      sessions: await db.orm.sessions.all(),
     };
   } finally {
     await db.close();

@@ -1,0 +1,48 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @map("_id")
+  posts    Post[]
+  comments Comment[]
+  profile  Profile?
+  written  Letter[]  @relation("author")
+  received Letter[]  @relation("reader")
+  keys     Key[]
+}
+
+model Post {
+  id       String @id @map("_id")
+  authorId String @map("author_id")
+  author   User   @relation(fields: [authorId], references: [id]) @ignore
+}
+
+model Comment {
+  id       String @id @map("_id")
+  authorId String @ignore
+  author   User   @relation(fields: [authorId], references: [id]) @ignore
+}
+
+model Profile {
+  id     String @id @map("_id")
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id]) @ignore
+}
+
+model Letter {
+  id       String @id @map("_id")
+  authorId String
+  readerId String
+  author   User   @relation("author", fields: [authorId], references: [id]) @ignore
+  reader   User   @relation(name: "reader", fields: [readerId], references: [id])
+}
+
+model Key {
+  id     String @id @map("_id")
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@ignore
+}

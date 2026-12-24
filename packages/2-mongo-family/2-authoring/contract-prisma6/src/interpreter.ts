@@ -22,8 +22,12 @@ import {
   type WrittenValue,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionCall,
+  GeneratorFunctionRegistry,
+} from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { CUID_VERSION } from '@internal/ids';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
@@ -63,6 +67,7 @@ import {
   dottedPathsIn,
   FunctionCallAst,
   IdentifierAst,
+  NumberLiteralExprAst,
   printSyntax,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
@@ -126,7 +131,7 @@ interface ModelBuild {
   readonly rejectedFields: Set<string>;
   readonly fields: Map<string, ContractField>;
   readonly relations: Map<string, ContractReferenceRelation>;
-  /** The generators `@default(now())` and `@updatedAt` resolve to, by field name. */
+  /** The generators a `@default` that generates a value and `@updatedAt` resolve to, by field name. */
   readonly generatedValues: Map<string, ExecutionMutationDefaultPhases>;
   readonly uniqueFields: IndexAttribute[];
   readonly modelIndexes: IndexAttribute[];
@@ -134,6 +139,8 @@ interface ModelBuild {
     readonly field: FieldSymbol;
     readonly relation: ResolvedAttribute | undefined;
   }[];
+  /** The relation fields marked `@ignore`. The contract has none of them, but one may hold the key of a relation field on the other model. */
+  readonly ignoredRelations: FieldSymbol[];
   hasId: boolean;
   /** The one field a model's `@@id` names, which Prisma 6 reads as `@id` on that field. */
   blockId: { readonly fieldName: string; readonly span: PslSpan } | undefined;
@@ -187,13 +194,50 @@ function defaultFunction(attribute: ResolvedAttribute): string | undefined {
     : FunctionCallAst.cast(expression.syntax)?.path().join('.');
 }
 
-/** `auto()` and `now()` with no arguments; any other `@default` value is `other`. */
-function defaultKind(attribute: ResolvedAttribute): 'auto' | 'now' | 'other' {
+/** Whether a `@default` is `auto()`, the ObjectId MongoDB generates. */
+function isAutoDefault(attribute: ResolvedAttribute): boolean {
   const expression = defaultExpression(attribute);
   const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
-  if (call === undefined || [...call.args()].length > 0) return 'other';
-  const path = call.path().join('.');
-  return path === 'auto' ? 'auto' : path === 'now' ? 'now' : 'other';
+  return call?.path().join('.') === 'auto' && [...call.args()].length === 0;
+}
+
+/** The functions the Prisma 6 client generates a value with on MongoDB, each with the name of the integer argument it may take. */
+const PRISMA6_GENERATORS: ReadonlyMap<string, string | undefined> = new Map([
+  ['now', undefined],
+  ['uuid', 'version'],
+  ['cuid', 'version'],
+  ['ulid', undefined],
+  ['nanoid', 'size'],
+]);
+
+/**
+ * The generator function a `@default` calls, or `undefined` for another value or an argument of another form. Prisma 6 writes a version 1 CUID for `cuid()` and `cuid(1)`. Prisma 8 has only version 2, so both are read as `cuid(2)`, as the Prisma 7 reader reads `cuid()`.
+ */
+function generatorCallOf(attribute: ResolvedAttribute): GeneratorFunctionCall | undefined {
+  const expression = defaultExpression(attribute);
+  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
+  const name = call?.path().join('.');
+  if (call === undefined || name === undefined || !PRISMA6_GENERATORS.has(name)) return undefined;
+  const parameter = PRISMA6_GENERATORS.get(name);
+  const [argument, ...others] = [...call.args()];
+  if (argument === undefined) {
+    return { name, args: name === 'cuid' ? { version: CUID_VERSION } : {} };
+  }
+  const value = argument.value();
+  const written =
+    value === undefined ? undefined : NumberLiteralExprAst.cast(value.syntax)?.value();
+  if (
+    parameter === undefined ||
+    others.length > 0 ||
+    argument.name() !== undefined ||
+    written === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    name,
+    args: { [parameter]: name === 'cuid' && written === 1 ? CUID_VERSION : written },
+  };
 }
 
 function unknownAttribute(
@@ -1009,15 +1053,27 @@ function isDefaultRefusedByPrisma6(
     case undefined:
       return false;
     case 'now':
-      return field.typeName !== 'DateTime';
+      return field.typeName !== 'DateTime' || !isGeneratorCallAccepted(attribute, ctx);
     case 'uuid':
     case 'cuid':
     case 'ulid':
     case 'nanoid':
-      return field.typeName !== 'String';
+      return field.typeName !== 'String' || !isGeneratorCallAccepted(attribute, ctx);
     default:
       return true;
   }
+}
+
+/** Whether a generator function takes the written arguments. Prisma 6 and Prisma 8 take the same ones, except `cuid(1)`, which is read as `cuid(2)`. */
+function isGeneratorCallAccepted(attribute: ResolvedAttribute, ctx: TypeContext): boolean {
+  const call = generatorCallOf(attribute);
+  if (call === undefined) return false;
+  const { DateTime, String: text } = ctx.binding.scalarCodecIds;
+  return ctx.generatorFunctions.resolve(call, {
+    codecId: call.name === 'now' ? DateTime : text,
+    typeParams: undefined,
+    length: undefined,
+  }).ok;
 }
 
 /** The stored value of the enum member a `@default` names, when `@map` makes it differ from the member's name. */
@@ -1045,12 +1101,16 @@ function defaultProblem(
     return ', and Prisma 6 refuses it on this field on MongoDB too. Remove it.';
   }
   const isGenerated = defaultFunction(attribute) !== undefined;
+  if (isGenerated && owner.kind === 'model' && !field.list && isStoredAsObjectId(field)) {
+    const edit = isId ? 'Write @default(auto()) instead' : 'Remove the default';
+    return `. It generates no ObjectId, so every Prisma 6 create call that relies on it fails already. ${edit}.`;
+  }
   const reason =
     owner.kind === 'type'
       ? 'Prisma 8 fills no value inside a composite type'
       : isGenerated && field.list
         ? 'Prisma 8 generates no value for a list'
-        : 'MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields';
+        : 'MongoDB has no stored defaults, and Prisma 8 fills only a value a function generates, such as `now()` or `uuid()`';
   const consequence = defaultRemovalConsequence(owner, field);
   if (isGenerated || field.optional || field.list || isId) {
     return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
@@ -1102,6 +1162,7 @@ function readModel(
     uniqueFields: [],
     modelIndexes: [],
     relationFields: [],
+    ignoredRelations: [],
     hasId: false,
     blockId: undefined,
   };
@@ -1200,6 +1261,7 @@ function readModelField(
   const isIgnored = field.attributes.some((attribute) => attribute.name === 'ignore');
   if (isIgnored) {
     build.ignoredFields.add(field.name);
+    if (isRelationField) build.ignoredRelations.push(field);
     const unique = field.attributes.find((attribute) => attribute.name === 'unique');
     if (unique !== undefined) {
       diagnostics.push(
@@ -1286,7 +1348,7 @@ function readModelField(
   const isAutoId =
     idSpan !== undefined &&
     defaultAttribute !== undefined &&
-    defaultKind(defaultAttribute) === 'auto';
+    isAutoDefault(defaultAttribute);
   if (idSpan !== undefined) {
     const problem = prisma6IdProblem(field, storedName);
     if (problem !== undefined) {
@@ -1309,8 +1371,11 @@ function readModelField(
     );
     return;
   }
-  const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
-  if (generatedDefault !== undefined && (!defaultIsNow || !isDateTime)) {
+  const onCreate =
+    generatedDefault === undefined
+      ? undefined
+      : defaultGenerator(generatedDefault, field, codecId, ctx.generatorFunctions);
+  if (generatedDefault !== undefined && onCreate === undefined) {
     diagnostics.push(
       defaultUnsupported(
         label,
@@ -1324,19 +1389,29 @@ function readModelField(
     );
     return;
   }
-  const generator =
-    updatedAt !== undefined || defaultIsNow
-      ? dateTimeNowGenerator(ctx.generatorFunctions, binding.scalarCodecIds.DateTime)
-      : undefined;
-  const phases: ExecutionMutationDefaultPhases | undefined =
-    generator === undefined
-      ? undefined
-      : updatedAt !== undefined
-        ? { onCreate: generator, onUpdate: generator }
-        : defaultIsNow
-          ? { onCreate: generator }
-          : undefined;
-  if (phases !== undefined) build.generatedValues.set(field.name, phases);
+  if (updatedAt !== undefined) {
+    const now = dateTimeNowGenerator(ctx.generatorFunctions, binding.scalarCodecIds.DateTime);
+    build.generatedValues.set(field.name, { onCreate: now, onUpdate: now });
+  } else if (onCreate !== undefined) {
+    build.generatedValues.set(field.name, { onCreate });
+  }
+}
+
+/** The generator a `@default` resolves to on its field, or `undefined` when Prisma 8 fills no such value. */
+function defaultGenerator(
+  attribute: ResolvedAttribute,
+  field: FieldSymbol,
+  codecId: string | undefined,
+  generatorFunctions: GeneratorFunctionRegistry,
+): ExecutionMutationDefaultValue | undefined {
+  const call = generatorCallOf(attribute);
+  if (call === undefined || codecId === undefined || field.list) return undefined;
+  const resolution = generatorFunctions.resolve(call, {
+    codecId,
+    typeParams: undefined,
+    length: undefined,
+  });
+  return resolution.ok ? resolution.generator : undefined;
 }
 
 /** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
@@ -1354,7 +1429,7 @@ function prisma6IdProblem(field: FieldSymbol, storedName: string): string | unde
     return 'it is optional. Prisma 6 refuses this too, because every document has an "_id". Remove "?".';
   }
   const isAuto = field.attributes.some(
-    (attribute) => attribute.name === 'default' && defaultKind(attribute) === 'auto',
+    (attribute) => attribute.name === 'default' && isAutoDefault(attribute),
   );
   if (isAuto && !isStoredAsObjectId(field)) {
     const edit =
@@ -1393,7 +1468,7 @@ function idInvalid(
   );
 }
 
-/** The generator `now()` resolves to on the DateTime codec, which `@default(now())` and `@updatedAt` write. */
+/** The generator `now()` resolves to on the DateTime codec, which `@updatedAt` writes. */
 function dateTimeNowGenerator(
   generatorFunctions: GeneratorFunctionRegistry,
   codecId: string,
@@ -1573,6 +1648,9 @@ function readRelationFields(
   namespaceId: string,
 ): void {
   const { symbol, sourceId, sources } = build.located;
+  for (const field of build.ignoredRelations) {
+    readIgnoredKey(field, build, builds.get(field.typeName), out);
+  }
   for (const { field, relation } of build.relationFields) {
     const label = `Relation field "${symbol.name}.${field.name}"`;
     const reject = (): void => {
@@ -1706,6 +1784,48 @@ function readRelationFields(
       targetFields: targetNames,
     });
   }
+}
+
+/**
+ * Gives the other side of an ignored relation field its key, so that the contract has that side. When a field of the key is not in the contract either, the other side is left out too: the Prisma 6 client has neither side of a relation when one is marked `@ignore`.
+ */
+function readIgnoredKey(
+  field: FieldSymbol,
+  build: ModelBuild,
+  target: ModelBuild | undefined,
+  out: {
+    readonly foreignKeys: MongoForeignKeyRelation[];
+    readonly invalidFkPairings: InvalidFkPairing[];
+  },
+): void {
+  const relation = field.attributes.find(({ name }) => name === 'relation');
+  if (relation === undefined || target === undefined || field.list) return;
+  const namesIn = (key: string) => {
+    const argument = relation.args.find(({ name }) => name === key);
+    return argument === undefined ? undefined : identifierList(argument);
+  };
+  const localFields = namesIn('fields');
+  const targetFields = namesIn('references');
+  if (localFields === undefined || targetFields === undefined) return;
+  const declaringModel = build.located.symbol.name;
+  const relationName = ifDefined('relationName', stringArgument(relation));
+  if (
+    localFields.every((name) => build.fields.has(name) && !build.rejectedFields.has(name)) &&
+    targetFields.every((name) => target.fields.has(name) && !target.rejectedFields.has(name))
+  ) {
+    out.foreignKeys.push({
+      declaringModel,
+      targetModel: field.typeName,
+      ...relationName,
+      localFields,
+      targetFields,
+    });
+    return;
+  }
+  out.invalidFkPairings.push({
+    pairKey: fkRelationPairKey(declaringModel, field.typeName),
+    ...relationName,
+  });
 }
 
 /**

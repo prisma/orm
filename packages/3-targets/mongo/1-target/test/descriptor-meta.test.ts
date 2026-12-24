@@ -33,7 +33,7 @@ describe('mongoTargetDescriptorMeta', () => {
 });
 
 describe('mongo control-plane generators', () => {
-  it('registers the timestampNow generator for control-plane checks', () => {
+  it('registers the now and identifier generators for control-plane checks', () => {
     expect(
       mongoTargetDescriptorMeta.controlMutationDefaults.generatorDescriptors.map((d) => d.id),
     ).toEqual([
@@ -44,6 +44,12 @@ describe('mongo control-plane generators', () => {
       'instantStringNow',
       'dateStringNow',
       'timeStringNow',
+      'ulid',
+      'nanoid',
+      'uuidv7',
+      'uuidv4',
+      'cuid2',
+      'ksuid',
     ]);
   });
 

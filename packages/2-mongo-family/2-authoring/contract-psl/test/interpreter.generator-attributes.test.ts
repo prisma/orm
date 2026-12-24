@@ -174,6 +174,42 @@ model Click {
   });
 });
 
+describe('Mongo PSL @default with a function that generates a value', () => {
+  it.each([
+    ['uuid()', '@onCreate(uuid())'],
+    ['uuid(7)', '@onCreate(uuid(7))'],
+    ['cuid(2)', '@onCreate(cuid(2))'],
+    ['cuid()', '@onCreate(cuid(2))'],
+    ['ulid()', '@onCreate(ulid())'],
+    ['nanoid(8)', '@onCreate(nanoid(8))'],
+    ['ksuid()', '@onCreate(ksuid())'],
+  ])('%s names %s', (written, replacement) => {
+    expect(
+      diagnostics(`model Post {
+  id String @id @map("_id") @default(${written})
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+        message: `Field "Post.id" uses unsupported attribute "@default". Use ${replacement} instead; MongoDB has no database defaults.`,
+      },
+    ]);
+  });
+
+  it.each(['autoincrement()', '"text"'])('%s names no replacement', (written) => {
+    expect(
+      diagnostics(`model Post {
+  id String @id @map("_id") @default(${written})
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+        message: 'Field "Post.id" uses unsupported attribute "@default"',
+      },
+    ]);
+  });
+});
+
 describe('Mongo PSL generated values keyed by collection', () => {
   it('emit one ref for a generator on the base model, shared by its variants', () => {
     const result = interpret(`model Event {

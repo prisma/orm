@@ -70,3 +70,10 @@ model SearchEvent {
 
   @@base(Event, "search")
 }
+
+model Session {
+  id    String @id @map("_id") @onCreate(uuid())
+  token String @onCreate(nanoid(32))
+
+  @@map("sessions")
+}

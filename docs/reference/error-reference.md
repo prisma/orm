@@ -1047,11 +1047,12 @@ The Prisma 6 MongoDB schema gives a contract that Prisma 8 rejects, for a cause 
 
 ### PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED
 
-A `@default` other than `now()` on a `DateTime` field and `auto()` on the id.
+A `@default` other than `auto()` on the id, `now()` on a `DateTime` field, and `uuid()`, `cuid()`, `ulid()` or `nanoid()` on a `String` field. Those are read, and Prisma 8 generates the value on create. For `cuid()` and `cuid(1)` it writes a version 2 CUID, where Prisma 6 writes version 1.
 
-- **Prisma 6 refuses it too:** `dbgenerated(...)`, `null`, `auto()` on another field, `now()` on another type, or any default on a field whose type is `Unsupported("...")` or a composite type. Remove it.
+- **Prisma 6 refuses it too:** `dbgenerated(...)`, `autoincrement()`, `null`, `auto()` on another field, `now()` or an id function on another type, an argument the function does not take, such as `nanoid(1)`, or any default on a field whose type is `Unsupported("...")` or a composite type. Remove it.
 - **A literal on a required field.** The Prisma 6 client fills it on create, and also when it reads a document that lacks the field. Without the default that read fails. So first write the value into every document that lacks it (filters on the value then find those documents, which they do not today), then set it in the application code that creates documents, and only then remove the default. The same holds for a field of a composite type, in every stored value of that type. The `$type` condition in the second update below keeps it from creating an embedded value where there is none. For an enum member with `@map`, write the stored value, not the member's name; Prisma 6 already fails to read a document that lacks such a field.
-- **A generated value such as `uuid()` or `cuid()`, or any default on an optional or list field.** The Prisma 6 client fills it on create only. Set the value in application code, then remove the default: a required field must then be passed to every Prisma 6 create call, and an optional or list field no longer gets the default.
+- **`uuid()`, `cuid()`, `ulid()` or `nanoid()` on an `@db.ObjectId` field.** None of them generates an ObjectId, so each Prisma 6 create call that relies on the default already fails (P2023). Write `@default(auto())` on the id, and remove the default from any other field.
+- **A generated value on a list or in a composite type, or a literal on an optional or list field.** The Prisma 6 client fills it on create only. Set the value in application code, then remove the default: a required field must then be passed to every Prisma 6 create call, and an optional or list field no longer gets the default.
 
 These updates write a literal default into the documents that lack it, for a field of a model, of an embedded value, and of a list of them:
 
