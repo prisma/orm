@@ -43,6 +43,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 28 | The Supported versions page on prisma.io says MongoDB 7.0 or later, that 7.0 ends on 31 August 2027, that drivers 7.6 and later or 8 are accepted, and that older servers are refused. The MongoDB pages carry the notes from the 7.0 audit, and the `mongodb` line for an application that shares a connection with Mongoose | 1.8 opens the pull request in prisma/web | The live pages say so once the release is out |
 | 29 | The release notes say that drivers 7.0 to 7.5 are no longer accepted, and that signing and migrating refuse a server older than 7.0 | Whoever writes the notes, from the upgrade instructions of 1.8 | The published notes have both |
 | 30 | An error about a result that couldn't be read says `in-transaction`, not `applied`, for a write inside `db.transaction` | Whichever of 1.6 and 3.1 merges second | A test in that pull request |
+| 31 | The filter of an optional `@unique` ships in the same release as the new contract format, with the value converter of 1.2. An older release would misread an `ObjectId` or a date in it | 1.11, after 1.1 and 1.2; the coordinator lines them up | All three are in one release |
 
 ## 2. The release
 
