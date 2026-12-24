@@ -11,7 +11,7 @@ changes:
         - '\btype\.(?:Bytes|Binary)\('
   - id: mongo-raw-results-hold-binary
     summary: |
-      Prisma opens a MongoDB database with `promoteBuffers: false`, whatever the client passed in or the connection URL says. A codec's `fromWire`, rows of `db.raw` and values a `db.query` pipeline computes get the driver's `Binary`, never a `Buffer`.
+      Prisma opens a MongoDB database with `promoteBuffers: false`, whatever the client passed in or the connection URL says. A codec's `fromWire`, rows of `db.raw`, and rows of `db.query` after a stage such as `group` or `lookup`, get the driver's `Binary`, never a `Buffer`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:

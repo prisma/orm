@@ -1,22 +1,15 @@
-import { MongoContractSerializer } from '@internal/family-mongo/ir';
-import {
-  defineContract,
-  field,
-  model,
-  rel,
-  type,
-  valueObject,
-} from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
 import { contractFromJson } from '@internal/mongo/static';
 import { all } from '@internal/mongo-orm';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import { acc } from '@internal/mongo-query-builder';
 import { MongoParamRef } from '@internal/mongo-value';
 import { Binary, type Db, MongoClient, type MongoClientOptions, ObjectId, UUID } from 'mongodb';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { timeouts, withMongoPort } from '../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
+import typescriptJson from './_typescript/generated/contract.json' with { type: 'json' };
 
 const ada = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
 const bob = 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
@@ -331,7 +324,7 @@ describe.each<[string, MongoClientOptions]>([
         }
       }));
 
-    it('is read by the field`s type in the query builder, and as a Binary in db.raw and computed values', () =>
+    it('is read by the field`s type in the query builder, and as a Binary in db.raw and after a group', () =>
       withClient(options, async (db) => {
         const bytes = bytesOf(bob);
         await db.orm.owners.create({ id: ada, name: 'Ada', tokens: [] });
@@ -340,11 +333,11 @@ describe.each<[string, MongoClientOptions]>([
 
         const [owner] = await runtime.query(db.query.from('owners').build()).toArray();
         const [blob] = await runtime.query(db.query.from('blobs').build()).toArray();
-        const [computed] = await runtime
+        const [grouped] = await runtime
           .query(
             db.query
               .from('owners')
-              .addFields((f) => ({ copy: f._id }))
+              .group((f) => ({ _id: null, latest: acc.max(f._id) }))
               .build(),
           )
           .toArray();
@@ -358,7 +351,7 @@ describe.each<[string, MongoClientOptions]>([
           .toArray();
 
         expect({ id: owner?._id, data: blob?.data }).toEqual({ id: ada, data: bytes });
-        expect([stored(computed?.copy), stored(raw?.['_id'])]).toEqual([
+        expect([stored(grouped?.latest), stored(raw?.['_id'])]).toEqual([
           [4, ada],
           [4, ada],
         ]);
@@ -385,55 +378,14 @@ describe.each<[string, MongoClientOptions]>([
   },
 );
 
-const Device = valueObject('Device', {
-  fields: { serial: field.scalar(type.Uuid()), slots: field.scalar(type.Uuid()).many() },
-});
-const Part = valueObject('Part', { fields: { data: field.scalar(type.Bytes()) } });
-const Owner = model('Owner', {
-  collection: 'owners',
-  fields: {
-    id: field.scalar(type.Uuid()).mongo({ field: '_id' }),
-    name: field.scalar(type.String()),
-    badge: field.scalar(type.Uuid()).optional(),
-    tokens: field.scalar(type.Uuid()).many(),
-    device: field.valueObject(Device).optional(),
-  },
-  relations: { posts: rel.hasMany('Post', { from: 'id', to: 'ownerId' }) },
-});
-const Post = model('Post', {
-  collection: 'posts',
-  fields: {
-    id: field.scalar(type.Uuid()).mongo({ field: '_id' }),
-    title: field.scalar(type.String()),
-    ownerId: field.scalar(type.Uuid()),
-  },
-  relations: { owner: rel.belongsTo(Owner, { from: 'ownerId', to: Owner.ref('id') }) },
-});
-const Blob = model('Blob', {
-  collection: 'blobs',
-  fields: {
-    id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
-    data: field.scalar(type.Bytes()).optional(),
-    parts: field.scalar(type.Bytes()).many(),
-    part: field.valueObject(Part).optional(),
-    raw: field.scalar(type.Bson()).optional(),
-  },
-});
-const authoredInTypeScript = defineContract({
-  valueObjects: { Device, Part },
-  models: { Owner, Post, Blob },
-});
-
 describe('a contract with Uuid fields', () => {
   it('is the same written in PSL and in TypeScript', () => {
-    const { domain, storage, roots } = contractJson;
-    const authored = new MongoContractSerializer().serializeContract(authoredInTypeScript);
-
-    expect({
-      domain: authored['domain'],
-      storage: authored['storage'],
-      roots: authored['roots'],
-    }).toEqual({ domain, storage, roots });
+    const parts = ({ domain, storage, roots }: typeof contractJson | typeof typescriptJson) => ({
+      domain,
+      storage,
+      roots,
+    });
+    expect(parts(typescriptJson)).toEqual(parts(contractJson));
   });
 });
 
@@ -450,7 +402,7 @@ describe('a write that returns a document it cannot read', {
     withClient({}, async ({ orm }, mongoDb) => {
       const blobs = mongoDb.collection('blobs');
       await blobs.insertOne({ data: new UUID(ada), parts: [] });
-      const every = orm.blobs.where(all());
+      const every = orm.blobs.where({ part: null });
       const parts = [bytesOf(bob)];
       const write = {
         updateFirst: () => every.updateFirst({ parts }),

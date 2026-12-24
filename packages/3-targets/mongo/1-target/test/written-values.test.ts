@@ -230,7 +230,7 @@ describe('written Mongo values', () => {
 
   it('refuses a binary tag for a UUID, whose bytes are another value', () => {
     expect(readInto('mongo/uuid@1', tag('binary', 'oO68mZwLTvi7bWu5vTgKEQ=='))).toMatchObject(
-      notOk({ code: 'PSL_INVALID_LITERAL' }),
+      notOk({ code: 'PSL_VALUE_TYPE_INCOMPATIBLE' }),
     );
   });
 

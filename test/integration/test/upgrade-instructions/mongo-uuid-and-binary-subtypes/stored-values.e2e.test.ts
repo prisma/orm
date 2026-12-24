@@ -54,6 +54,7 @@ interface Collection {
   all(): Promise<Row[]>;
   first(): Promise<Row | null>;
   create(data: Row): Promise<Row>;
+  updateFirst(data: Row): Promise<Row | null>;
 }
 
 interface UntypedClient {
@@ -150,6 +151,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       configPath: writeMongoPslConfig(testDir, url),
     };
     let origin: string | undefined;
+    let steps = 0;
 
     async function emit(psl: string): Promise<void> {
       writeFileSync(join(testDir, 'contract.prisma'), psl);
@@ -160,8 +162,9 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     /** Emits the contract, plans the change from the last migration, and applies it. `convert` names a field whose values are already rewritten: its data transform is deleted from the plan, as the instructions say. */
     async function migrateTo(psl: string, options: { readonly convert?: string } = {}) {
       await emit(psl);
+      steps += 1;
       const planned = await runMigrationPlan(ctx, [
-        ...['--name', `step${projects}`],
+        ...['--name', `step-${steps}`],
         ...(origin === undefined ? [] : ['--from', origin]),
         ...(options.convert === undefined ? [] : ['--convert', options.convert]),
       ]);

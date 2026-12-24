@@ -9,7 +9,7 @@ changes:
         - '\b(?:Bytes|Binary)\b'
   - id: mongo-raw-results-hold-binary
     summary: |
-      On MongoDB, Prisma's own commands ignore the driver option `promoteBuffers: true`, set on a `MongoClient` you pass in or in the connection URL. Rows of `db.raw`, and values a `db.query` pipeline computes, hold the driver's `Binary` where they held a `Buffer`.
+      On MongoDB, Prisma's own commands ignore the driver option `promoteBuffers: true`, set on a `MongoClient` you pass in or in the connection URL. Rows of `db.raw`, and of `db.query` after a stage such as `group` or `lookup`, hold the driver's `Binary` where they held a `Buffer`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,env,env.*}"
       matches:
@@ -156,4 +156,4 @@ When the project moves to a Prisma 8 schema, change `Bytes` to `Uuid` there and 
 
 ## `mongo-raw-results-hold-binary`
 
-This applies only when `promoteBuffers: true` is set on the `MongoClient` the application passes to `mongo({ mongoClient })`, or as `?promoteBuffers=true` in the connection URL. In the rows of `db.raw`, and in values that a `db.query` pipeline computes, such as a field added with `addFields`, binary data is now the driver's `Binary`. Read its bytes with `value.value()`, and its subtype with `value.sub_type`. The model's own fields in `db.query` rows and the ORM's results are unchanged, and so is the application's own use of the client.
+This applies only when `promoteBuffers: true` is set on the `MongoClient` the application passes to `mongo({ mongoClient })`, or as `?promoteBuffers=true` in the connection URL. In the rows of `db.raw`, and in rows of `db.query` after a stage that builds new documents, such as `group` or `lookup`, binary data is now the driver's `Binary`. Read its bytes with `value.value()`, and its subtype with `value.sub_type`. Rows of other `db.query` pipelines, whose fields are read by their types, and the ORM's results are unchanged, and so is the application's own use of the client.

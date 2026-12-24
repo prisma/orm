@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "path": "./contract-builder",
+    "export": "enumType",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "60719b1f9b5dd668",
+    "reason": "It accepts one more codec, `mongo/uuid@1`, so every call that compiled still does."
+  }
+]
