@@ -3,7 +3,7 @@
  * `prisma.config.ts` points `defineConfig` from the Postgres config entry at
  * `prisma7Schema('./schema.prisma')` runs `contract emit`, `db sign`, and
  * `db verify` through the real command family against a database built by the
- * SQL Prisma 7.10.0 generated, with exit 0 and zero findings. Prisma 7 creates no check on a list column, so a `String[]` column reads as a list whose elements may be null, and verifies with no migration. The contract keeps the columns of `@ignore` fields and the tables of `@@ignore` models, so `db verify --strict` reports no findings either. A schema with a `view` fails `contract emit` with one diagnostic and writes nothing.
+ * SQL Prisma 7.10.0 generated, with exit 0 and zero findings. Prisma 7 creates no check on a list column, so a `String[]` column reads as a list whose elements may be null, and verifies with no migration. The contract keeps the columns of `@ignore` fields and the tables of `@@ignore` models, so `db verify --strict` reports no findings either. A schema with `relationMode = "prisma"` emits with one warning, and `contract print` refuses it. A schema with a `view` fails `contract emit` with one diagnostic and writes nothing.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { computeProfileHash } from '@prisma/orm-framework/contract/hashing';
@@ -15,6 +15,7 @@ import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
   type JourneyContext,
   runContractEmit,
+  runContractPrint,
   runDbSign,
   runDbVerify,
   runFormat,
@@ -279,6 +280,45 @@ withTempDir(({ createTempDir }) => {
             'view ActiveUsers {\n  id    Int    @unique\n  email String @map("user_email")\n}\n',
           ),
         );
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'a schema with relationMode = "prisma" emits with one warning, and contract print refuses it',
+      async () => {
+        const ctx = setupPrisma7Project(createTempDir, db.connectionString, {
+          copyFrom: join(PRISMA7_FIXTURES, 'relation-mode/schema.prisma'),
+        });
+        const warningStart =
+          './schema.prisma:3:3 relationMode = "prisma": the database has no foreign keys';
+        const relations =
+          'Relations: Post.author (onDelete: Cascade, onUpdate: Cascade), Comment.author (onDelete: SetNull, onUpdate: Cascade), Profile.user (onDelete: Restrict, onUpdate: Cascade).';
+
+        const terminalRun = await runContractEmit(ctx);
+        expect(terminalRun.exitCode, `contract emit\n${output(terminalRun)}`).toBe(0);
+        const terminalText = stripAnsi(terminalRun.stderr);
+        expect(terminalText.split('[PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED]')).toHaveLength(2);
+        expect(terminalText).toContain(warningStart);
+        expect(terminalText).toContain(relations);
+
+        const emit = await runContractEmit(ctx, ['--json']);
+        expect(emit.exitCode, `contract emit --json\n${output(emit)}`).toBe(0);
+        expect(emit.envelope).toMatchObject({
+          ok: true,
+          diagnostics: [
+            {
+              code: 'PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED',
+              severity: 'warn',
+              summary: expect.stringContaining(warningStart),
+              where: { path: './schema.prisma', line: 3 },
+            },
+          ],
+        });
+
+        const print = await runContractPrint(ctx);
+        expect(print.exitCode, `contract print\n${output(print)}`).toBe(2);
+        expect(stripAnsi(print.stderr)).toContain('has no foreign key in storage');
       },
       timeouts.spinUpPpgDev,
     );

@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "file": "schema.prisma",
+    "line": 16,
+    "message": "Relation field \"Post.author\" is optional, but its foreign key field is required. The database has no foreign key, so the related row can be missing, and Prisma 8 cannot yet describe an optional relation over required fields. Remove the \"?\" from the relation field: Prisma 7's next migration is then empty, and the Prisma 7 client types the relation as never null, although it still reads null where the related row is missing."
+  },
+  {
+    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "file": "schema.prisma",
+    "line": 45,
+    "message": "Relation field \"Visit.place\" is optional, but its foreign key fields are required. The database has no foreign key, so the related row can be missing, and Prisma 8 cannot yet describe an optional relation over required fields. Remove the \"?\" from the relation field: Prisma 7's next migration is then empty, and the Prisma 7 client types the relation as never null, although it still reads null where the related row is missing."
+  }
+]

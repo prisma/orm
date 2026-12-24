@@ -1,0 +1,152 @@
+import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
+import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { join } from 'pathe';
+import { describe, expect, it } from 'vitest';
+import { prisma7Contract } from '../src/provider';
+import {
+  fixtureSchemaText,
+  fixturesDir,
+  interpretSchemaText,
+  interpretSchemaTextResult,
+  postgresSourceContext,
+  requiredCapabilities,
+} from './support';
+
+const actionsList =
+  'User.manager (onDelete: Restrict, onUpdate: Restrict), ' +
+  'Post.author (onDelete: Cascade, onUpdate: Cascade), ' +
+  'Comment.author (onDelete: SetNull, onUpdate: Cascade), ' +
+  'Comment.post (onDelete: Restrict, onUpdate: Cascade), ' +
+  'Profile.user (onDelete: Cascade, onUpdate: Restrict), ' +
+  'Draft.author (onDelete: Cascade, onUpdate: Cascade), ' +
+  'Audit.user (onDelete: Cascade, onUpdate: Cascade)';
+
+function warningMessage(property: string, relations: string): string {
+  return `${property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. Check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time; only a foreign key prevents it. Relations: ${relations}.`;
+}
+
+async function loadWithWarnings(caseName: string): Promise<{
+  readonly ok: boolean;
+  readonly warnings: readonly ContractSourceDiagnostic[];
+}> {
+  const warnings: ContractSourceDiagnostic[] = [];
+  const schemaPath = join(fixturesDir, caseName, 'schema.prisma');
+  const result = await prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities,
+  }).source.load({
+    ...postgresSourceContext([schemaPath]),
+    reportWarning: (warning) => warnings.push(warning),
+  });
+  return { ok: result.ok, warnings };
+}
+
+function warningsFor(text: string): readonly ContractSourceDiagnostic[] {
+  const warnings: ContractSourceDiagnostic[] = [];
+  interpretSchemaTextResult(text, undefined, undefined, undefined, undefined, (warning) =>
+    warnings.push(warning),
+  );
+  return warnings;
+}
+
+function withoutForeignKeysAndHashes(text: string): unknown {
+  const serialized = new PostgresContractSerializer().serializeContract(interpretSchemaText(text));
+  return JSON.parse(
+    JSON.stringify(serialized, (key, value: unknown) => {
+      if (key === 'foreignKeys') return [];
+      return key.endsWith('Hash') ? undefined : value;
+    }),
+  );
+}
+
+const parentAndChild = (datasourceLine: string, relation: string) => `datasource db {
+  provider = "postgresql"
+  ${datasourceLine}
+}
+
+model User {
+  id    Int    @id
+  posts Post[]
+}
+
+model Post {
+  id       Int  @id
+  authorId Int
+  author   User @relation(${relation})
+}
+`;
+
+describe('relationMode = "prisma"', () => {
+  it.each([
+    { caseName: 'relation-mode', property: 'relationMode', endColumn: 26 },
+    { caseName: 'referential-integrity', property: 'referentialIntegrity', endColumn: 34 },
+  ])(
+    '$property warns once, at the property, with the actions of every relation',
+    async ({ caseName, property, endColumn }) => {
+      const { ok, warnings } = await loadWithWarnings(caseName);
+      expect(ok).toBe(true);
+      expect(warnings).toEqual([
+        {
+          code: 'PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED',
+          severity: 'warning',
+          message: warningMessage(property, actionsList),
+          sourceId: join(fixturesDir, caseName, 'schema.prisma'),
+          span: {
+            start: expect.objectContaining({ line: 3, column: 3 }),
+            end: expect.objectContaining({ line: 3, column: endColumn }),
+          },
+        },
+      ]);
+    },
+  );
+
+  it('gives the contract of the same schema without the setting, less its foreign keys', () => {
+    const text = fixtureSchemaText('relation-mode');
+    const withForeignKeys = text.replace(/^ *relationMode.*\n/m, '');
+    expect(withForeignKeys).not.toContain('relationMode');
+    expect(JSON.stringify(interpretSchemaText(withForeignKeys))).toContain('post_written_by');
+
+    expect(withoutForeignKeysAndHashes(text)).toEqual(withoutForeignKeysAndHashes(withForeignKeys));
+  });
+
+  it('reads an action no foreign key over the same fields could have', () => {
+    const text = parentAndChild(
+      'relationMode = "prisma"',
+      'fields: [authorId], references: [id], onDelete: SetNull',
+    );
+    expect(interpretSchemaTextResult(text).ok).toBe(true);
+    expect(warningsFor(text).map(({ message }) => message)).toEqual([
+      warningMessage('relationMode', 'Post.author (onDelete: SetNull, onUpdate: Cascade)'),
+    ]);
+  });
+
+  it.each([['relationMode = "foreignKeys"'], ['referentialIntegrity = "foreignKeys"'], ['']])(
+    'keeps the foreign keys and does not warn with "%s"',
+    (datasourceLine) => {
+      const text = parentAndChild(datasourceLine, 'fields: [authorId], references: [id]');
+      expect(JSON.stringify(interpretSchemaText(text))).toContain('"onDelete":"restrict"');
+      expect(warningsFor(text)).toEqual([]);
+    },
+  );
+
+  it('does not warn when no relation holds foreign key fields', () => {
+    expect(
+      warningsFor(`datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model Post {
+  id   Int   @id
+  tags Tag[]
+}
+
+model Tag {
+  id    Int    @id
+  posts Post[]
+}
+`),
+    ).toEqual([]);
+  });
+});

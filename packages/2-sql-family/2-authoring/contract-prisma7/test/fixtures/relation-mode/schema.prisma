@@ -4,5 +4,64 @@ datasource db {
 }
 
 model User {
-  id Int
+  id        Int       @id
+  posts     Post[]
+  comments  Comment[]
+  profile   Profile?
+  managerId Int?
+  manager   User?     @relation("Management", fields: [managerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reports   User[]    @relation("Management")
+  drafts    Draft[]
+  audits    Audit[]   @ignore
+}
+
+model Post {
+  id       Int       @id
+  authorId Int
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade, map: "post_written_by")
+  comments Comment[]
+  tags     Tag[]
+  labels   Label[]   @ignore
+}
+
+model Comment {
+  id       Int   @id
+  authorId Int?
+  author   User? @relation(fields: [authorId], references: [id])
+  postId   Int
+  post     Post  @relation(fields: [postId], references: [id])
+
+  @@index([authorId])
+}
+
+model Profile {
+  id     Int  @id
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+}
+
+model Draft {
+  id       Int  @id
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade) @ignore
+}
+
+model Audit {
+  id     Int  @id
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@ignore
+}
+
+model Tag {
+  id    Int    @id
+  posts Post[]
+}
+
+model Label {
+  id    Int    @id
+  posts Post[]
+
+  @@ignore
 }

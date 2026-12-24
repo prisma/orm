@@ -15,4 +15,6 @@ With `relationMode = "prisma"`, Prisma 7 imitates foreign keys in the client. Th
 
 ## Consequences
 
+A Prisma 7 schema with `relationMode = "prisma"` can still be Prisma 8's contract source ([ADR 252](<./ADR 252 - An earlier Prisma version's schema is a contract source.md>)). Such a source describes the database, and this database has relations between its rows but no foreign keys, so the contract has the relations and no foreign keys. That lets a team run Prisma 8 beside Prisma 7 without changing its database. It does not make Prisma 8 imitate foreign keys: deleting a row through Prisma 8 leaves the rows that point at it, whatever `onDelete` says, and `contract emit` warns about it. Adding foreign keys is the advice for these teams, not a condition for starting.
+
 No revisit-if condition is recorded.

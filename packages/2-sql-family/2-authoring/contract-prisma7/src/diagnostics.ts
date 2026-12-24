@@ -1,11 +1,11 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan } from '@internal/psl-parser';
+import type { ReferentialAction } from '@internal/sql-contract/types';
 
 export type Prisma7DiagnosticCode = `PSL.${Prisma7Subcode}`;
 
 type Prisma7Subcode =
   | 'PRISMA7_PROVIDER_MISMATCH'
-  | 'PRISMA7_RELATION_MODE_UNSUPPORTED'
   | 'PRISMA7_VIEW_UNSUPPORTED'
   | 'PRISMA7_UNSUPPORTED_TYPE'
   | 'PRISMA7_NATIVE_TYPE_UNSUPPORTED'
@@ -19,6 +19,7 @@ type Prisma7Subcode =
   | 'PRISMA7_RELATION_NAME_SHARED'
   | 'PRISMA7_TABLE_COLLISION'
   | 'PRISMA7_REFERENTIAL_ACTION_UNSUPPORTED'
+  | 'PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED'
   | 'PRISMA7_JSON_NULL_DEFAULT_UNSUPPORTED'
   | 'PRISMA7_UNKNOWN_DEFAULT'
   | 'PRISMA7_GENERATOR_REFUSED'
@@ -118,4 +119,45 @@ export function unmappedFieldDiagnostics(
     const names = fieldNames.filter((name) => unmapped.get(name) === reason);
     return names.length === 0 ? [] : [diagnostic(names, reason)];
   });
+}
+
+const ACTION_NAMES: Readonly<Record<ReferentialAction, string>> = {
+  noAction: 'NoAction',
+  restrict: 'Restrict',
+  cascade: 'Cascade',
+  setNull: 'SetNull',
+  setDefault: 'SetDefault',
+};
+
+export interface ReferentialActionsNotApplied {
+  /** The datasource property that says `prisma`. */
+  readonly property: string;
+  readonly actions: readonly {
+    readonly relationField: string;
+    readonly onDelete: ReferentialAction;
+    readonly onUpdate: ReferentialAction;
+  }[];
+  readonly sourceId: string;
+  readonly span: PslSpan;
+}
+
+/** The warning for a schema whose referential actions only the Prisma 7 client carries out. */
+export function referentialActionsNotApplied(
+  input: ReferentialActionsNotApplied,
+): ContractSourceDiagnostic {
+  const relations = input.actions
+    .map(
+      ({ relationField, onDelete, onUpdate }) =>
+        `${relationField} (onDelete: ${ACTION_NAMES[onDelete]}, onUpdate: ${ACTION_NAMES[onUpdate]})`,
+    )
+    .join(', ');
+  return {
+    ...prisma7Diagnostic(
+      'PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED',
+      `${input.property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. Check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time; only a foreign key prevents it. Relations: ${relations}.`,
+      input.sourceId,
+      input.span,
+    ),
+    severity: 'warning',
+  };
 }
