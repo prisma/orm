@@ -12,7 +12,7 @@ Each is a public name, type or documented behaviour, so none can change after GA
 
 He agreed the MongoDB GA bar on 2026-12-24 and knows this project exists, with its one-line purpose. He then told me to get on with the work. He has not seen or agreed any design for it, and has not read this brief. Which differences are right for MongoDB and which are accidents is a real design question, so settle it with him, one decision at a time.
 
-## Where the design is written
+## What the design says
 
 The shared ORM Collection interface (175), dot-path field accessor (180), pipeline-only reads (183), and state-machine builders (201) decision records; `docs/Public API Compatibility.md`; `docs/reference/mongodb-user-promise.md`, which describes some of these differences as intended; the PostgreSQL facade and its README for what the names mean there.
 

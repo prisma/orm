@@ -12,7 +12,7 @@ These are independent slices, not one design. Evidence: `queries.md`, sections 1
 
 He agreed the MongoDB GA bar on 2026-12-24 and knows this project exists, with its one-line purpose. He then told me to get on with the work. He has not seen or agreed any design for it, and has not read this brief. For most of these the intended behaviour is plain, so you should not need him before the pull requests are ready.
 
-## Where the design is written
+## What the design says
 
 "10. MongoDB Family" (mutation operators, includes), the dot-path field accessor (180), the codec decision records for the binary subtype, and the doc comments on the ORM's methods. The user promise says that one update takes one operation per field; decide whether to combine operations or refuse, and correct that text to match. Which values `upsert` stores on insert belongs to the client API session, not to you.
 

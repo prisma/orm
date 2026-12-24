@@ -12,7 +12,7 @@ Its job is to translate the old format into the current contract of the database
 
 We agreed the direction with him on 2026-12-24: the Prisma 7 source is the model, and an old way of writing something in a schema is no reason to build a feature into the framework. He agreed that referential actions stay refused, because we don't imitate foreign keys in the client. I told him the sorting in the Linear project and he raised no objection; he has not discussed each row.
 
-## Where the design is written
+## What the design says
 
 An earlier Prisma version's schema is a contract source (252), the model for this work; client generators as field attributes (275); a table may hold columns its model does not map (267); aggregate roots (174); no relationMode (301). The READMEs of `contract-prisma7` and `contract-prisma6`. TML-3339 for why `NoAction` is refused. The contract-fields session may change the storage format under you; the upgrade guide for MongoDB needs updating with what you change.
 

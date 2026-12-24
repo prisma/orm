@@ -12,7 +12,7 @@ The first two change the stored format of `ops.json`, which later releases must 
 
 He agreed the MongoDB GA bar on 2026-12-24 and knows this project exists, with its one-line purpose. He then told me to get on with the work. He has not seen or agreed any design for it, and has not read this brief. The form for a BSON value in `ops.json` is a stored format we then keep; check it against the test for public interfaces in the global guidance and go to him if it leaves you unsure.
 
-## Where the design is written
+## What the design says
 
 "7. Migration System" and "10. MongoDB Family"; the decision records on ops.json as the migration contract (192), data migrations (176), the MongoDB operation model (188), the runner's visitor interfaces (198), and hashes that don't change within a major (332). Look at how `mongo/bson@1` already writes values as Extended JSON.
 

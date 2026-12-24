@@ -12,7 +12,7 @@ The fix changes every MongoDB storage hash, and so every signature, migration an
 
 He agreed the MongoDB GA bar on 2026-12-24 and knows this project exists, with its one-line purpose. He then told me to get on with the work. He has not seen or agreed any design for it, and has not read this brief. This one changes a stored format that we then keep for all of Prisma 8, so bring him the problem and the format before building.
 
-## Where the design is written
+## What the design says
 
 "1. Data Contract" and "10. MongoDB Family"; the decision records on canonicalization (010), domain and storage separation (172), value objects as storage entities (309), hashes that don't change within a major (332), and an earlier Prisma version's schema as a contract source (252). ADR 267 says that MongoDB's storage plane declares collections and indexes, not fields; this work would reverse that sentence, so check why it was so.
 

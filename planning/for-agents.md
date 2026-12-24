@@ -37,13 +37,13 @@ Nothing in the plan needs them; they only save steps.
 
 ## Starting a project's session
 
-Use `scripts/start-piece.sh` of the `drive` skill. It adds the standard text and [briefs/every-brief.md](briefs/every-brief.md) to a brief from [briefs/](briefs/), and refuses a brief that lacks the problem, what Will knows, or where the design is written:
+Use `scripts/start-piece.sh` of the `drive` skill. It adds the standard text and [briefs/every-brief.md](briefs/every-brief.md) to a brief from [briefs/](briefs/), and refuses a brief that lacks the problem, what Will knows, or what the design says at that point:
 
 ```bash
 bash ~/.claude/skills/drive/scripts/start-piece.sh planning/briefs/<project>.md --environment local --worktree new-child --name mongo-<project> --base-branch origin/main --task-title 'MongoDB GA: <project>'
 ```
 
-A brief names the problem as a user meets it, the evidence, and where the design is written. It says that the design in it is a best effort, open to challenge. It gives a decision with its reason, never as an order from Will.
+A brief names the problem as a user meets it, the evidence, and the passages of the design that say what should happen. It says that the design in it is a best effort, open to challenge. It gives a decision with its reason, never as an order from Will.
 
 Six sessions at once is a lot when several are designing. The machine has 23 GB of memory, and heavy commands share one lock. What runs out first is Will's attention and yours.
 
