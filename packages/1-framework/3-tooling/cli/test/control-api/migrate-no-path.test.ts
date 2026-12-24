@@ -620,7 +620,7 @@ describe('executeMigrate with no path to the target', () => {
       command: 'node <migration directory>/migration.ts',
     };
     const MOVE_REF =
-      'If your deploy goes to a ref, such as `production`, point it at the new migration';
+      'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration';
     const MOVE_REF_ACTION = {
       kind: 'run-command',
       label: MOVE_REF,

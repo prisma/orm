@@ -128,7 +128,8 @@ describe('errorPathUnreachable', () => {
       },
       {
         kind: 'run-command',
-        label: 'If your deploy goes to a ref, such as `production`, point it at the new migration',
+        label:
+          'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration',
         command: '{bin} migration ref set <ref> <new migration>',
       },
       { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate' },
@@ -138,7 +139,7 @@ describe('errorPathUnreachable', () => {
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${fromHash}`,
         '  2. If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file: node <migration directory>/migration.ts',
-        '  3. If your deploy goes to a ref, such as `production`, point it at the new migration: {bin} migration ref set <ref> <new migration>',
+        '  3. Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration: {bin} migration ref set <ref> <new migration>',
         '  4. {bin} db migrate',
       ].join('\n'),
     );
@@ -192,7 +193,8 @@ describe('errorPathUnreachable', () => {
       },
       {
         kind: 'run-command',
-        label: 'If your deploy goes to a ref, such as `production`, point it at the new migration',
+        label:
+          'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration',
         command: '{bin} migration ref set <ref> <new migration>',
       },
       { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate' },

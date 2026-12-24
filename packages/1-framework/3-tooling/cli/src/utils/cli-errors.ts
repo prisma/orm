@@ -57,6 +57,7 @@ import {
   cliCommand,
   dbMigrateRerun,
   dbMigrateToEmitted,
+  MOVE_THE_DEPLOYED_REF,
   noSignatureText,
   onlyWhenEmpty,
   planAction,
@@ -1444,8 +1445,6 @@ const RENAMES_AND_DATA_NEED_MORE =
 
 const CARRY_DATA_CHANGES =
   'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file';
-const MOVE_THE_DEPLOYED_REF =
-  'If your deploy goes to a ref, such as `production`, point it at the new migration';
 
 /**
  * The `meta` of `MIGRATION.PATH_UNREACHABLE`: no path joins the two hashes in the space's graph

@@ -256,7 +256,7 @@ describe('a contract space whose signature is outside its migration graph', () =
         nextActions: expect.arrayContaining([
           expect.objectContaining({
             label: expect.stringContaining(
-              'deploy to it without `--to`: `prisma-test db migrate --no-advance-ref`',
+              'deploy without `--to`: `prisma-test db migrate --no-advance-ref`',
             ),
           }),
         ]),

@@ -14,6 +14,7 @@ import {
   type CliInvocation,
   cliCommand,
   dbMigrateToEmitted,
+  MOVE_THE_DEPLOYED_REF,
   printedPath,
   refSetToNewMigration,
 } from './printed-command';
@@ -227,7 +228,7 @@ function mergeThenPlanAgain(
   { names, newest, endsAtNewest }: MissingMigrations,
 ): readonly NextAction[] {
   const { invocation, targetRefName } = found;
-  const merge = `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner. The commit that added ${newest} has all that the database needs. Keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost. Then run \`${cliCommand(invocation, 'contract emit')}\``;
+  const merge = `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner.${endsAtNewest ? ` The commit that added ${newest} has all that the database needs.` : ''} Keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost. Then run \`${cliCommand(invocation, 'contract emit')}\``;
   const onlyDbUpdate = found.change?.includes('migrate') === false;
   if (found.signatureHash === found.targetHash) {
     if (onlyDbUpdate) {
@@ -257,11 +258,17 @@ function mergeThenPlanAgain(
     refToMove === undefined
       ? undefined
       : `point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
+  const moveAnyRef =
+    targetRefName === undefined
+      ? [`${MOVE_THE_DEPLOYED_REF} with \`${refSetToNewMigration(invocation)}\``]
+      : [];
   if (onlyDbUpdate) {
     return [
       chooseAction(merge),
       runCommandAction(
-        pointTheRef === undefined ? planAgain : `${planAgain}, then ${pointTheRef}`,
+        pointTheRef === undefined
+          ? [planAgain, ...moveAnyRef].join('. ')
+          : `${planAgain}, then ${pointTheRef}`,
         plan,
       ),
       runCommandAction(
@@ -278,16 +285,19 @@ function mergeThenPlanAgain(
     targetRefName === DATABASE_REF ||
     found.targetHash !== owner.emittedContractHash ||
     invocation.rerunArgs?.includes('--to') === true;
-  const last =
-    pointTheRef ??
-    (namedAnotherTarget
-      ? `deploy to it without \`--to\`: \`${dbMigrateToEmitted(invocation)}\``
-      : undefined);
+  const deployWithoutTo = namedAnotherTarget
+    ? `deploy without \`--to\`: \`${dbMigrateToEmitted(invocation)}\``
+    : undefined;
+  const last = pointTheRef ?? (targetRefName === DATABASE_REF ? deployWithoutTo : undefined);
   return [
     chooseAction(merge),
     runCommandAction(
       [
         `${planAgain}. Before you deploy, ${last === undefined ? `${copy} and run that file` : `${copy}, run that file, and ${last}`}`,
+        ...moveAnyRef,
+        ...(targetRefName === undefined && deployWithoutTo !== undefined
+          ? [`Then ${deployWithoutTo}`]
+          : []),
         ...(endsAtNewest
           ? []
           : [

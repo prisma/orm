@@ -339,21 +339,28 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     label: 'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
     command: `git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
-  const mergeKeeping = (added: string) =>
-    `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner. The commit that added ${MISSING} has all that the database needs. Keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
+  const mergeKeeping = (
+    added: string,
+    all = ` The commit that added ${MISSING} has all that the database needs.`,
+  ) =>
+    `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner.${all} Keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
   const MERGE = mergeKeeping(MISSING);
   const EMIT = 'Then run `{bin} contract emit`';
   const COPY = 'copy your data changes into its migration.ts';
   const REF_SET =
     'point the ref at the new migration with `{bin} migration ref set production <new migration>`';
   const PLAN_ON_TOP = `Plan your change again on top, from ${MISSING} or the last migration the merge brought after it`;
+  const MERGE_MOVED = mergeKeeping(MISSING, '');
+  const MERGE_MOVED_STEP = { kind: 'user-choice', label: `${MERGE_MOVED} ${EMIT}` };
+  const MOVE_ANY_REF =
+    'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration with `{bin} migration ref set <ref> <new migration>`';
   const MERGE_STEP = { kind: 'user-choice', label: `${MERGE} ${EMIT}` };
   const planStep = (rest: string) => ({
     kind: 'run-command',
     label: `${PLAN_ON_TOP}${rest}`,
     command: `{bin} migration plan --from ${MISSING} --name <name>`,
   });
-  const PLAN_STEP = planStep(`. Before you deploy, ${COPY} and run that file`);
+  const PLAN_STEP = planStep(`. Before you deploy, ${COPY} and run that file. ${MOVE_ANY_REF}`);
   const NOT_ON_A_BRANCH = `Only if ${MISSING} was planned again under another name, or deleted on purpose`;
   const dropLabel = (condition: string) =>
     `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
@@ -436,11 +443,10 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   });
 
   it.each([
-    { case: 'the db ref', overrides: { targetRefName: 'db' }, flags: ['--to', 'db'] },
     { case: 'another hash', overrides: { targetHash: HASH_A }, flags: ['--to', HASH_A] },
     { case: 'the hash of the emitted contract', overrides: {}, flags: ['--to', HASH_B] },
   ])(
-    'says to deploy without --to when the command was given $case, which stays where it is',
+    'says to move the ref that deploys here, then to deploy without --to, when the command was given $case',
     ({ overrides, flags }) => {
       const envelope = mismatch(ledger, {
         ...overrides,
@@ -449,11 +455,24 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
       expect(envelope.nextActions?.[3]).toEqual(
         planStep(
-          `. Before you deploy, ${COPY}, run that file, and deploy to it without \`--to\`: \`{bin} db migrate --no-advance-ref --db <url>\``,
+          `. Before you deploy, ${COPY} and run that file. ${MOVE_ANY_REF}. Then deploy without \`--to\`: \`{bin} db migrate --no-advance-ref --db <url>\``,
         ),
       );
     },
   );
+
+  it('says only to deploy without --to when the command was given the db ref, which records where the database is', () => {
+    const envelope = mismatch(ledger, {
+      targetRefName: 'db',
+      invocation: { ...invocation, rerunArgs: ['--to', 'db', '--no-advance-ref'] },
+    });
+
+    expect(envelope.nextActions?.[3]).toEqual(
+      planStep(
+        `. Before you deploy, ${COPY}, run that file, and deploy without \`--to\`: \`{bin} db migrate --no-advance-ref --db <url>\``,
+      ),
+    );
+  });
 
   it.each([
     {
@@ -490,7 +509,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions?.slice(0, 4)).toEqual([
       FETCH,
       FIND,
-      MERGE_STEP,
+      MERGE_MOVED_STEP,
       planStep(
         `. Before you deploy, ${COPY}, run that file, and ${REF_SET}. The deploy may still be refused, because the database was moved again after that migration; the error then says what is left`,
       ),
@@ -522,7 +541,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       { targetHash: HASH_DELETED },
     );
 
-    expect(envelope.nextActions?.[2]).toEqual(choice(`${MERGE} ${EMIT} and deploy again`));
+    expect(envelope.nextActions?.[2]).toEqual(choice(`${MERGE_MOVED} ${EMIT} and deploy again`));
   });
 
   it('names a migration the ledger records twice once, as one missing migration', () => {
@@ -592,30 +611,45 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     });
 
     it.each([
-      { case: 'without a ref', rows: ledger, targetRefName: undefined },
-      { case: 'with the db ref', rows: ledger, targetRefName: 'db' },
-      { case: 'when the database was moved again', rows: moved, targetRefName: undefined },
+      {
+        case: 'without a ref',
+        rows: ledger,
+        targetRefName: undefined,
+        merge: MERGE_STEP,
+        rest: `. ${MOVE_ANY_REF}`,
+      },
+      { case: 'with the db ref', rows: ledger, targetRefName: 'db', merge: MERGE_STEP, rest: '' },
+      {
+        case: 'when the database was moved again',
+        rows: moved,
+        targetRefName: undefined,
+        merge: MERGE_MOVED_STEP,
+        rest: `. ${MOVE_ANY_REF}`,
+      },
     ])(
       'plans, then previews db update to the emitted contract, $case',
-      ({ rows, targetRefName }) => {
+      ({ rows, targetRefName, merge, rest }) => {
         expect(mergeSteps(rows, { targetRefName })).toEqual([
-          MERGE_STEP,
-          planStep(''),
+          merge,
+          planStep(rest),
           previewStep('{bin} db update --dry-run --db <url>'),
         ]);
       },
     );
 
     it.each([
-      { case: 'by the missing migration', rows: ledger },
-      { case: 'by a later db update', rows: moved },
-    ])('has nothing to apply when the database was brought to the target $case', ({ rows }) => {
-      expect(mergeSteps(rows, { targetHash: HASH_DELETED })).toEqual([
-        choice(
-          `${MERGE} ${EMIT}. The database is already at the target, so there is nothing to apply`,
-        ),
-      ]);
-    });
+      { case: 'by the missing migration', rows: ledger, merge: MERGE },
+      { case: 'by a later db update', rows: moved, merge: MERGE_MOVED },
+    ])(
+      'has nothing to apply when the database was brought to the target $case',
+      ({ rows, merge }) => {
+        expect(mergeSteps(rows, { targetHash: HASH_DELETED })).toEqual([
+          choice(
+            `${merge} ${EMIT}. The database is already at the target, so there is nothing to apply`,
+          ),
+        ]);
+      },
+    );
   });
 
   it('gives the authored migrations last when db update cannot reach the target', () => {
@@ -626,7 +660,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       FIND,
       MERGE_STEP,
       planStep(
-        `. Before you deploy, ${COPY}, run that file, and deploy to it without \`--to\`: \`{bin} db migrate --db <url>\``,
+        `. Before you deploy, ${COPY} and run that file. ${MOVE_ANY_REF}. Then deploy without \`--to\`: \`{bin} db migrate --db <url>\``,
       ),
       choice(
         `${NOT_ON_A_BRANCH}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`,
