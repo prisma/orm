@@ -367,6 +367,38 @@ describe('FilterEvaluator', () => {
     }
   });
 
+  describe('a reference to a collection with a dot in its name, which the driver splits', () => {
+    const id = new ObjectId('64b000000000000000000001');
+    const refused = /to the collection "fs\.files" and one to "files" in the database "fs" alike/;
+
+    it.each<readonly [name: string, owner: DBRef]>([
+      ['stored as fs.files', new DBRef('fs.files', id)],
+      ['stored as files with the database fs', new DBRef('files', id, 'fs')],
+    ])('refuses its collection, its database and the whole, %s', (_name, owner) => {
+      const whole = { $ref: 'fs.files', $id: id };
+      for (const [filter, doc] of [
+        [comparing('owner.$ref', '$eq', 'fs.files'), { owner }],
+        [comparing('owner.$db', '$eq', null), { owner: [owner] }],
+        [MongoExistsExpr.exists('owner.$db'), { owner }],
+        [comparing('owner', '$ne', whole), { owner }],
+        [comparing('owner', '$in', [whole]), { owner }],
+        [comparing('a', '$eq', { owner: whole }), { a: { owner } }],
+      ] as const) {
+        expect(() => evaluate(filter, doc)).toThrow(refused);
+      }
+    });
+
+    it('compares what is not in doubt', () => {
+      const doc = { owner: new DBRef('fs.files', id, undefined, { note: 'a' }) };
+      expect(evaluate(comparing('owner.$id', '$eq', id), doc)).toBe(true);
+      expect(evaluate(comparing('owner.note', '$eq', 'a'), doc)).toBe(true);
+      expect(evaluate(comparing('owner', '$ne', null), doc)).toBe(true);
+      const dotted = { owner: new DBRef('a.b.c', id, 'x') };
+      expect(evaluate(comparing('owner.$ref', '$eq', 'a.b.c'), dotted)).toBe(true);
+      expect(evaluate(comparing('owner.$db', '$eq', 'x'), dotted)).toBe(true);
+    });
+  });
+
   describe('null at the path a.b, as MongoDB 8 answers it', () => {
     const equal = [
       {},

@@ -53,7 +53,9 @@ function dbRefEntries(value: object): [string, unknown][] {
   return entries;
 }
 
-/** The entries of a document, in order; for a `DBRef`, those of the document the driver read it from. */
+/**
+ * The entries of a document, in order; for a `DBRef`, those of the document the driver read it from. The exception is a reference to a collection with one dot in its name: `DBRef` splits the name, so `{ $ref: 'fs.files' }` gives `$ref: 'files'` and `$db: 'fs'`.
+ */
 export function documentEntries(value: object): [string, unknown][] {
   return bsonClassTag(value) === 'DBRef' ? dbRefEntries(value) : Object.entries(value);
 }

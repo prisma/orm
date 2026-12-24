@@ -521,6 +521,7 @@ describe('encodeBsonValues', () => {
     ['NaN', Number.NaN],
     ['undefined in an array', [undefined]],
     ['Extended JSON written by hand', { $date: '2020-01-01T00:00:00Z' }],
+    ['an array with a toJSON method', Object.assign([1], { toJSON: () => 'x' })],
   ])(
     'refuses %s outside the documents of an operation, where ops.json would lose it',
     (_name, note) => {
@@ -599,6 +600,12 @@ describe('reading ops.json', () => {
         message: expect.stringMatching(reason),
       }),
     );
+  });
+
+  it('keeps a key named __proto__ in a document it rebuilds without undefined members', () => {
+    const document = Object.fromEntries([['__proto__', { a: undefined, b: 1 }]]);
+    const read = deserializeMongoOp(stored(undefined, document));
+    expect(JSON.stringify(read)).toContain('"filter":{"__proto__":{"b":1}}');
   });
 
   it('names the place of a refused value', () => {
