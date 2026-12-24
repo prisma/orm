@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "The filter of model \"Doc\" index {\"fields\":{\"authorId\":1}} holds, at address.street, the name \"address.street\", which documents store as \"addr.street\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "The filter of an index on model \"Doc\" holds at address.street the name \"address.street\", which documents store as \"addr.street\". In the filter, write \"addr.street\" instead.",
+      "spanText": "\"{\\\"address.street\\\": \\\"Elm St\\\"}\""
+    }
+  ]
+}

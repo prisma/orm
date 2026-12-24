@@ -362,7 +362,7 @@ export function refusalDiagnostic(
         `Mongo variant "${refusal.key.model}" cannot use a different collection than its base "${refusal.baseModel}". Mongo only supports single-collection polymorphism.`,
       );
     }
-    case 'indexFilterValue': {
+    case 'indexFilter': {
       const site = indexSiteOf(sites, refusal.key.model, refusal.key.position);
       const { path, found, fix, spelling } = refusal.refusal;
       // The filter is a string in the schema, so the quotes of the JSON in it are escaped.

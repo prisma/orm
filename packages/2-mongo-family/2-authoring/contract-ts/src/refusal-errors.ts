@@ -412,7 +412,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
-    case 'indexFilterValue': {
+    case 'indexFilter': {
       const { path, found, fix, spelling } = refusal.refusal;
       const at = path === '' ? 'holds' : `holds, at ${path},`;
       return contractError(
@@ -427,7 +427,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
             modelName: refusal.key.model,
             indexSignature: refusal.signature,
             path,
-            reason: 'filter-value',
+            reason: 'filter',
           },
         },
       );

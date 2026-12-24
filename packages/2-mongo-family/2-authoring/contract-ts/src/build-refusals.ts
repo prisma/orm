@@ -150,7 +150,7 @@ export type BuildRefusal = NonExhaustive<
       readonly signature: string;
     }
   | {
-      readonly kind: 'indexFilterValue';
+      readonly kind: 'indexFilter';
       readonly key: IndexKey;
       readonly refusal: IndexFilterRefusal;
       /** The index without its filter. */

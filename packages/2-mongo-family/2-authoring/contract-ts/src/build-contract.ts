@@ -22,6 +22,7 @@ import { checkFields } from './build-fields';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
+import { checkIndexFilterNames } from './check-index-filter-names';
 import type { ContractDefinition } from './contract-definition';
 import { ownEntry } from './own-keys';
 
@@ -85,6 +86,7 @@ export function buildMongoContractFromDefinition(
     warnings,
   });
   const collections = buildCollections({ models, variantValues, refusals });
+  checkIndexFilterNames({ models, valueObjects: definition.valueObjects, refusals });
   checkValueObjectExecutionDefaults(definition.valueObjects, refusals);
   const executionDefaults = buildExecutionDefaults({
     models,

@@ -434,7 +434,7 @@ describe('buildMongoContractFromDefinition refusals', () => {
           }),
         ],
       },
-      [{ kind: 'indexFilterValue', key: { kind: 'index', model: 'User', position: 0 } }],
+      [{ kind: 'indexFilter', key: { kind: 'index', model: 'User', position: 0 } }],
     ],
     [
       'a variant index whose filter contradicts its discriminator value',

@@ -181,7 +181,7 @@ function withStoredFilter(
   const stored = storedIndexFilter(filter);
   if (!stored.ok) {
     const signature = indexSignature({ fields: index.fields, options: others }, fields);
-    return notOk({ kind: 'indexFilterValue', key, refusal: stored.failure, signature });
+    return notOk({ kind: 'indexFilter', key, refusal: stored.failure, signature });
   }
   const partialFilterExpression = blindCast<
     MongoIndexFilter,
