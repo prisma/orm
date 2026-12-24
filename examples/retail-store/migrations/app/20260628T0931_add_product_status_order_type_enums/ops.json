@@ -53,9 +53,7 @@
                             "bsonType": "string"
                           }
                         },
-                        "required": [
-                          "url"
-                        ]
+                        "required": ["url"]
                       },
                       "name": {
                         "bsonType": "string"
@@ -71,23 +69,13 @@
                             "bsonType": "string"
                           }
                         },
-                        "required": [
-                          "amount",
-                          "currency"
-                        ]
+                        "required": ["amount", "currency"]
                       },
                       "productId": {
                         "bsonType": "string"
                       }
                     },
-                    "required": [
-                      "amount",
-                      "brand",
-                      "image",
-                      "name",
-                      "price",
-                      "productId"
-                    ]
+                    "required": ["amount", "brand", "image", "name", "price", "productId"]
                   }
                 },
                 "shippingAddress": {
@@ -106,31 +94,18 @@
                         "bsonType": "date"
                       }
                     },
-                    "required": [
-                      "status",
-                      "timestamp"
-                    ]
+                    "required": ["status", "timestamp"]
                   }
                 },
                 "type": {
                   "bsonType": "string",
-                  "enum": [
-                    "delivery",
-                    "pickup"
-                  ]
+                  "enum": ["delivery", "pickup"]
                 },
                 "userId": {
                   "bsonType": "objectId"
                 }
               },
-              "required": [
-                "_id",
-                "items",
-                "shippingAddress",
-                "statusHistory",
-                "type",
-                "userId"
-              ]
+              "required": ["_id", "items", "shippingAddress", "statusHistory", "type", "userId"]
             }
           },
           "validationLevel": "strict",
@@ -197,9 +172,7 @@
                                 "bsonType": "string"
                               }
                             },
-                            "required": [
-                              "url"
-                            ]
+                            "required": ["url"]
                           },
                           "name": {
                             "bsonType": "string"
@@ -215,23 +188,13 @@
                                 "bsonType": "string"
                               }
                             },
-                            "required": [
-                              "amount",
-                              "currency"
-                            ]
+                            "required": ["amount", "currency"]
                           },
                           "productId": {
                             "bsonType": "string"
                           }
                         },
-                        "required": [
-                          "amount",
-                          "brand",
-                          "image",
-                          "name",
-                          "price",
-                          "productId"
-                        ]
+                        "required": ["amount", "brand", "image", "name", "price", "productId"]
                       }
                     },
                     "shippingAddress": {
@@ -250,31 +213,18 @@
                             "bsonType": "date"
                           }
                         },
-                        "required": [
-                          "status",
-                          "timestamp"
-                        ]
+                        "required": ["status", "timestamp"]
                       }
                     },
                     "type": {
                       "bsonType": "string",
-                      "enum": [
-                        "delivery",
-                        "pickup"
-                      ]
+                      "enum": ["delivery", "pickup"]
                     },
                     "userId": {
                       "bsonType": "objectId"
                     }
                   },
-                  "required": [
-                    "_id",
-                    "items",
-                    "shippingAddress",
-                    "statusHistory",
-                    "type",
-                    "userId"
-                  ]
+                  "required": ["_id", "items", "shippingAddress", "statusHistory", "type", "userId"]
                 }
               }
             }
@@ -344,9 +294,7 @@
                       "bsonType": "string"
                     }
                   },
-                  "required": [
-                    "url"
-                  ]
+                  "required": ["url"]
                 },
                 "name": {
                   "bsonType": "string"
@@ -362,21 +310,14 @@
                       "bsonType": "string"
                     }
                   },
-                  "required": [
-                    "amount",
-                    "currency"
-                  ]
+                  "required": ["amount", "currency"]
                 },
                 "primaryCategory": {
                   "bsonType": "string"
                 },
                 "status": {
                   "bsonType": "string",
-                  "enum": [
-                    "active",
-                    "discontinued",
-                    "out-of-stock"
-                  ]
+                  "enum": ["active", "discontinued", "out-of-stock"]
                 },
                 "subCategory": {
                   "bsonType": "string"
@@ -467,9 +408,7 @@
                           "bsonType": "string"
                         }
                       },
-                      "required": [
-                        "url"
-                      ]
+                      "required": ["url"]
                     },
                     "name": {
                       "bsonType": "string"
@@ -485,21 +424,14 @@
                           "bsonType": "string"
                         }
                       },
-                      "required": [
-                        "amount",
-                        "currency"
-                      ]
+                      "required": ["amount", "currency"]
                     },
                     "primaryCategory": {
                       "bsonType": "string"
                     },
                     "status": {
                       "bsonType": "string",
-                      "enum": [
-                        "active",
-                        "discontinued",
-                        "out-of-stock"
-                      ]
+                      "enum": ["active", "discontinued", "out-of-stock"]
                     },
                     "subCategory": {
                       "bsonType": "string"
