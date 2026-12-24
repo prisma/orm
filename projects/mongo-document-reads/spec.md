@@ -128,15 +128,15 @@ Every read that knows its fields: ORM reads, includes, prepared reads, the docum
 
 ### The error
 
-`RUNTIME.DECODE_FAILED`, the code every such failure has today, so an application catches one code. It keeps its payload: `collection`, `path`, `documentId`, `codec`, `wirePreview`. On MongoDB it gains `problem`, and the message ends with what to do:
+`RUNTIME.DECODE_FAILED`, the code every such failure has today, so an application catches one code. It keeps its payload: `collection`, `path`, `documentId`, `codec`, `wirePreview`. On MongoDB it gains `reason`, the word most of our errors use, and the message ends with what to do:
 
-| `problem` | When | Also in the payload |
+| `reason` | When | Also in the payload |
 | --- | --- | --- |
 | `missing-value` | A required field has no key | No `wirePreview` |
 | `null-value` | A required field, or a member of a list, is `null` | |
 | `not-a-list`, `not-a-document` | The structure differs | No `codec` |
 | `value-refused` | The codec refused the value | What the codec reports, as today |
-| `not-an-enum-member` | | `members` |
+| `not-an-enum-member` | | `allowed`, as on a write |
 | `related-document-missing` | A required relation matched nothing | `relation`, `relatedModel`, `relatedField`, `key`; no `codec` |
 
 When the read of a write's result fails, the write itself has happened, and code that retries must be able to tell. The payload says so in `write`, and the message in words:
