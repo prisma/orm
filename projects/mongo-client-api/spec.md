@@ -137,8 +137,8 @@ We looked for a reason in how MongoDB works to differ, and found none. Mongoose 
 `roots` is in no hash, and a file with the old names still loads. An application that emits its contract meets the new names in `db.orm` when it next emits; one that passes a contract written in TypeScript to `mongo()` meets them when it upgrades the package. Usually `db.orm.users` then stops compiling. The upgrade instructions say what holds between the upgrade and the next emit: `db.mql`, `from()`, `db.raw`, `db.query` and `db.execute` change at once, while an emitted `contract.json` still loads and keeps the old names in `db.orm`. They put first the cases that still compile and mean something else:
 
 - A model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`. `db.orm.users` is then the other model.
-- A contract names its own `roots`, and one of those names is another model's collection. `db.raw.collection(...)`, `mongoQuery(...).from(...)` and `from(...)` inside `lookup` then use that collection, also to update and delete.
-- Code reads the keys of `contract.roots` as collection names.
+- A contract names its own `roots`, and one of those names is another model's collection. `db.raw.collection(...)`, `mongoQuery(...).from(...)` and `from(...)` inside `lookup` then use that collection, also to update and delete. Where the root named a variant under its base's collection name, the collection stays the same and the fields become the base's.
+- Code reads the keys of `contract.roots` or `db.orm` as collection names.
 
 They also say that running an old `migration.ts` again throws where it uses an author's root name or a collection with several root models, and that `from()` no longer reaches a variant through a root. Applying a migration uses its recorded operations, which do not change.
 
@@ -166,9 +166,9 @@ Rejected: collection names in the ORM with a separate fix for TML-4377, because 
 6. Type tests for ADR 265: a custom class keeps its methods after each keeping method; the declarations of a library with such a class compile in a consumer; a conditional between a filtered and an unfiltered collection refuses `deleteAll`; each of the seven writes is refused without `where`.
 7. A registered custom class works at run time from `db.orm` and through a chain. A class for an unknown or unreachable model is refused.
 8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server the value given to `create` finds the document it stored.
-9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection. They say how to find the calls, and that documents stored earlier are not corrected.
+9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection, and the three cases section 8 lists. They say how to find the calls, and that documents stored earlier are not corrected.
 10. Every break has an upgrade instruction and an API record. Middleware authors are told that most upserts are now a pipeline. The skill, the user promise, the package README and the examples use the new forms.
-11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, and throws with both names in the message. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`.
+11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, with both names in the type error, and throws with both in the message; so do `from` inside `lookup` and `mongoQuery(...).from`. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`, `lookup` and `db.raw`. With a contract typed as plain `MongoContract`, `from()` accepts any string and checks it when it runs.
 12. `db.query(plan)` returns rows and `db.execute(plan)` statistics, as the first statement of a client that has not connected. A prepared handle given `db` fails with an error that names `db.runtime()`.
 13. A `contract.json` with the old root names loads, and `db.orm` serves those names. The same contract built with old and with new root names has the same storage, profile and execution hashes. A migration emitted earlier applies unchanged.
 

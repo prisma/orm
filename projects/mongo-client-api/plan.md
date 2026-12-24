@@ -24,6 +24,8 @@ One slice is built at a time, because the machine is shared. The next starts whi
 
 **Names** starts with failing tests for two models in one collection. The compiler has to find a collection's root model from the contract's types, so the slice measures type instantiations on `examples/mongo-demo` before and after. Fixtures are regenerated, never edited by hand.
 
+It lands before slice 4, so until then the skill and the error for a prepared handle given `db` say `await db.runtime()`, and `db.query` connects as the ORM does today. Its manual QA takes a project emitted by 8.0.1-ea.0 through the upgrade: run on the old `contract.json`, emit, `migration plan` finds nothing to do, `db verify` passes.
+
 **Collection type** builds a subclass directly to prove at run time that it survives the chain, because registration comes a slice later.
 
 **Releases.** `main` can be released after any slice, so each is complete: code, docs, skill and upgrade instructions. Holding a release for MongoDB would hold back PostgreSQL fixes. No line of a user's code should change twice for the same reason, which gives two rules:
