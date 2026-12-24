@@ -129,4 +129,4 @@ id DateTime @id @map("_id") @onCreate(now())
 
 Then emit the contract again.
 
-To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`, as a separate change. Plan it with `migration plan --backfill <Model>.updatedAt` and give the value for existing documents: without `--backfill` they get the date 1970-01-01. *Type changes and new required fields* in `references/migrations.md` of the `prisma-8` skill says how.
+To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`, as a separate change. Plan it with `migration plan --backfill <Model>.updatedAt` and replace the placeholder it writes with a whole update, such as `[{ $set: { updatedAt: '$_id' } }]` when the id holds the time of creation. Without `--backfill`, existing documents get the date 1970-01-01. *Type changes and new required fields* in `references/migrations.md` of the `prisma-8` skill says how.
