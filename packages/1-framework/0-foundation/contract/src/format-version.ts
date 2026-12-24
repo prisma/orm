@@ -226,7 +226,7 @@ export type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FO
 /**
  * Always 1, although this release reads later versions too. Families built against 8.0 write this value into every contract, and a later version would make 8.0 refuse those contracts.
  *
- * @deprecated Write the oldest version that holds the contract, as a literal number: 1, unless the contract has content a later version added.
+ * @deprecated Write the literal number 1. A family built outside Prisma has no way to add content of its own to a later version.
  */
 export const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion = newestFormatVersion(
   CONTRACT_FORMAT_VERSIONS_READ,
