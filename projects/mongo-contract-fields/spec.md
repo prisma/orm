@@ -223,7 +223,20 @@ To go back, a team restores the project's files and signs each database with the
 
 8.0.1-ea.0 refuses the new `contract.json` and a new snapshot because its reader rejects unknown keys. A run of the published release confirmed it, and that it writes nothing. Format version 1 may change this way for MongoDB until GA; the migration-values project records that in ADR 331. Both projects ship in one release, with one set of upgrade instructions.
 
+## How BSON values are written in `contract.json`
+
+`documents` holds names, types and settings, never a value. Other projects add places that hold values JSON has no type for, such as an ObjectId in an index filter. There are two kinds of place, and each has one written form, because the text is in the hash:
+
+| Place | Form |
+| --- | --- |
+| **A value of a field's type:** an enum member, a value set, a literal default | The form the field's data type defines, as today. For `mongo/date` that is `"2024-01-01T00:00:00.000Z"`, for `mongo/int64` the text `"7"`, and for `mongo/bson` canonical Extended JSON |
+| **A MongoDB document that Prisma passes on:** an index's `partialFilterExpression` | The form the migration-values project's converter writes. Text, booleans, `null` and ordinary numbers are plain JSON, as today. A date from 1970 to 9999 is `{ "$date": "2024-01-01T00:00:00Z" }`. Every other BSON value is canonical Extended JSON |
+
+A filter is not a value of a field, so no data type decides its form. It is one document that appears in three places: the schema a person writes, `contract.json`, and the `createIndex` operation in `ops.json`. All three hold the same text. A reader refuses any other spelling of the same value, because two spellings would give one index two hashes.
+
 ## Alternatives considered
+
+- **Canonical Extended JSON in an index filter,** as `mongo/bson@1` writes it. It would not give the file one form: canonical writes `18` as `{ "$numberInt": "18" }`, so plain numbers, which filters hold today, would need an exception, and `mongo/bson@1` refuses a bare number. What would remain is dates as milliseconds since 1970, which a person has to write in the schema and cannot check in a review, and which would differ from the same filter in `ops.json`.
 
 - **Feed the models' stored names and types into the hash without storing them.** The planner compares storage, so it could not say what changed. ADR 309 rejected the same for value objects.
 - **Store the validator's JSON Schema for every collection, marked "not enforced".** It records BSON types and not codecs, repeats a nested value object at every place that uses it, and puts a validator in the contract that no database holds.
@@ -249,7 +262,7 @@ To go back, a team restores the project's files and signs each database with the
 - Reading a missing list as `[]` in the ORM.
 - Collection options the contract accepts and drops, index options that never reach it, and using a time-series collection beyond creating it (project 1.9).
 - A validator in the database that holds no `$jsonSchema`, or more than one (TML-4138): the migration-values project owns both.
-- BSON values in `contract.json`, such as a date in a partial filter or an `ObjectId` enum member (TML-3470). `documents` holds names, types and settings, never a value. Whoever adds such values uses the migration-values project's converter and records which form is written where.
+- BSON values in `contract.json`, such as a date in a partial filter or an `ObjectId` enum member (TML-3470). `documents` holds names, types and settings, never a value. "How BSON values are written in `contract.json`" gives the form for whoever adds them.
 - Reading an index over an `@ignore` field, which the Prisma 6 reader refuses today.
 - Letting Prisma 6 keep writing after the move to Prisma 8's schema.
 
