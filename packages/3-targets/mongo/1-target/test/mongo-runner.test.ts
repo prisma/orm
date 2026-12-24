@@ -1113,15 +1113,15 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
     });
     const plan = makePlan([createCollection('orders')]);
 
-    await expect(
-      runner.execute({
-        plan,
-        migrationEdges: synthEdges(plan),
-        destinationContract: makeContract('dest'),
-        policy: ALL_POLICY,
-        frameworkComponents: [],
-        executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
-      }),
-    ).rejects.toBe(ddlError);
+    const result = await runner.execute({
+      plan,
+      migrationEdges: synthEdges(plan),
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+    });
+
+    expect(result.assertNotOk().cause).toBe(ddlError);
   });
 });

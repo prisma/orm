@@ -44,6 +44,8 @@ export interface ApplyProgress {
   recorded: readonly PlannedMigration[];
   /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
   recording: readonly PlannedMigration[];
+  /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
+  changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
 }
 
 export function newApplyProgress(): ApplyProgress {
@@ -62,6 +64,7 @@ export function newApplyProgress(): ApplyProgress {
     skipped: 0,
     recorded: [],
     recording: [],
+    changeFoundAfterStop: undefined,
   };
 }
 

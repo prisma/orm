@@ -54,9 +54,9 @@ function signatureMovedWhy(
   }
   const change =
     expectedFrom === found
-      ? `recorded another migration at ${found} in the contract signature of space "${space}"`
+      ? `recorded a migration that starts and ends at contract ${found} in the contract signature of space "${space}"`
       : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
-  const moved = `Another command ${change} while this run was applying migrations, so this run stopped.`;
+  const moved = `Another command ${change} while this run was applying migrations.`;
   return operationsChangedDatabase
     ? `${moved} When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.`
     : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
@@ -178,9 +178,9 @@ export function signatureHolds(
 }
 
 /**
- * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does. MongoDB has no lock to hold, so two runs can work at once; reading the signature before each operation stops the one that is behind early, before it undoes more of what the other did.
+ * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does. MongoDB has no lock to hold, so two runs can work at once. Read before each operation, this stops the one that is behind early, before it undoes more of what the other did. Read again before a migration that starts and ends at one contract is recorded, it finds two runs inside the same transform, which the swap can't.
  */
-export async function signatureMovedBeforeOperation(
+export async function signatureMovedSinceRead(
   prismaCollectionOps: PrismaCollectionOperations,
   run: SpaceApply,
   migration: PlannedMigration,

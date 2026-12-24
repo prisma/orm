@@ -192,6 +192,32 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     });
   });
 
+  it('lets db sign record a migration whose data transform never finished, since db sign compares only the schema', async () => {
+    startProject('signed_unfinished');
+    await planMigration('initial', '', '', []);
+    await planMigration(
+      'transform',
+      '  a Int?',
+      `dataTransform('unfinished', {
+        check: { source: () => rawAggregate('counters', [{ $match: { done: false } }]) },
+        run: () => rawUpdateMany('counters', {}, { $inc: { runs: 1 } }),
+      }),`,
+      ['--from', latestMigrationToHash(ctx)],
+    );
+    const counters = client.db('signed_unfinished').collection('counters');
+    await counters.insertOne({ done: false });
+
+    expect(engineError(await runMigrate(ctx, ['--json']))?.code).toBe('MIGRATION.POSTCHECK_FAILED');
+    const signed = await runDbSign(ctx);
+    const migrated = await runMigrate(ctx);
+
+    expect({
+      signed: signed.exitCode,
+      migrated: migrated.exitCode,
+      counters: await counters.findOne({}, { projection: { _id: 0 } }),
+    }).toEqual({ signed: 0, migrated: 0, counters: { done: false, runs: 1 } });
+  });
+
   it('advises db sign on every run for a database that is ahead and has no signature', async () => {
     startProject('ahead_without_signature');
     const from = () => ['--from', latestMigrationToHash(ctx)];
@@ -212,7 +238,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         signature: await signatures.findOne({ _id: 'app' }),
       }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
       expect(stopped?.why).toMatch(
-        /^The database has no contract signature\. If it already matches the contract, run prisma db sign/,
+        /^The database has no contract signature\. If it was set up another way than with db migrate and already matches the contract, adopt it with db sign/,
       );
     }
 

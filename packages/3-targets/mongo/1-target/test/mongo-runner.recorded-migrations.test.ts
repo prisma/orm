@@ -1,6 +1,11 @@
-import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
+import {
+  type DatabasePolicies,
+  DEFAULT_DATABASE_POLICIES,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import {
   collMod,
@@ -38,6 +43,7 @@ async function runMigrations(
   harness: Harness,
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
   spaceId = 'app',
+  policiesInForce?: DatabasePolicies,
 ) {
   const contracts = [EMPTY_CONTRACT_HASH, ...migrations.map((_, index) => `c${index + 1}`)];
   contracts[contracts.length - 1] = 'dest';
@@ -52,6 +58,7 @@ async function runMigrations(
     })),
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
+    ...ifDefined('policiesInForce', policiesInForce),
     frameworkComponents: [],
   });
 }
@@ -143,6 +150,71 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       });
     },
   );
+
+  it.each([
+    [
+      'the policies changed',
+      { policies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate' as const] }, signs: true },
+      /policies changed.*change moved from/,
+    ],
+    [
+      'another run signed the database first',
+      { policies: DEFAULT_DATABASE_POLICIES, signs: false },
+      /Another command moved the contract signature of space "app" from nothing to elsewhere/,
+    ],
+  ])(
+    'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
+    async (_name, { policies, signs }, expected) => {
+      const { harness } = harnessWithSignature();
+      const ops = harness.deps.prismaCollectionOps;
+      const { initSignature, readSignature } = ops;
+      let other = false;
+      Object.assign(ops, {
+        readDatabaseConfig: async () => ({
+          policies: other ? policies : DEFAULT_DATABASE_POLICIES,
+        }),
+        initSignature: async (...args: Parameters<typeof initSignature>) => {
+          other = true;
+          return signs ? initSignature(...args) : false;
+        },
+        readSignature: async (space: string) =>
+          other && !signs
+            ? {
+                storageHash: 'elsewhere',
+                profileHash: 'dest',
+                updatedAt: new Date(0),
+                invariants: [],
+              }
+            : readSignature(space),
+      });
+      harness.driver.failUpdateManyWith(new Error('connection dropped'));
+
+      const failure = (
+        await runMigrations(
+          harness,
+          [[checked('first')], [unchecked('second')]],
+          'app',
+          DEFAULT_DATABASE_POLICIES,
+        )
+      ).assertNotOk();
+
+      expect(failure.message).toBe('Operation data_transform.second failed: connection dropped');
+      expect(failure.why).toMatch(expected);
+    },
+  );
+
+  it('names the operation an error stopped, also when it has nothing to add', async () => {
+    const { harness } = harnessWithSignature(new Error('connection dropped'));
+
+    const failure = (
+      await runMigrations(harness, [[createIndex('users', [{ field: 'n', direction: 1 }])]])
+    ).assertNotOk();
+
+    expect(failure.code).toBe('MIGRATION.EXECUTION_FAILED');
+    expect(failure.message).toMatch(
+      /^Operation index\.users\.create.* failed: connection dropped$/,
+    );
+  });
 
   it('names what it skipped when a command of the second run throws', async () => {
     const { harness } = harnessWithSignature(new Error('connection dropped'));

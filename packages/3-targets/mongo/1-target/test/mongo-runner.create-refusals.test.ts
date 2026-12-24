@@ -12,6 +12,7 @@ import {
   makeContract,
   makeHarness,
   makePlan,
+  REPORT_FIRST,
   rememberingSignatureOps,
   synthEdges,
 } from './mongo-runner-harness';
@@ -174,7 +175,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toBe(
-      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${REPORT_FIRST} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} The failed apply changed nothing.`,
     );
     expect(why).not.toMatch(/db sign|permit-policy-change|reconcile|policy/);
   });

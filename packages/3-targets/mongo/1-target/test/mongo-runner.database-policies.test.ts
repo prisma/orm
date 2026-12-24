@@ -991,9 +991,14 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
   });
 
   it("leaves an application space's thrown error to the runner's other handling", async () => {
-    await expect(
-      failingWith(Object.assign(new Error('raced'), { code: 48 }), 'app'),
-    ).rejects.toThrow('raced');
+    const raced = Object.assign(new Error('raced'), { code: 48 });
+
+    const failure = (await failingWith(raced, 'app')).assertNotOk();
+
+    expect({ code: failure.code, cause: failure.cause }).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      cause: raced,
+    });
   });
 });
 

@@ -755,9 +755,11 @@ If the failure was an out-of-band side-effect that left external systems half-ch
 
 Do not change a recorded migration: no run applies it again to this database.
 
-On a database that had no contract signature before the run, the error may offer `db sign`. If it also says that the database has a signature now, don't sign: go on as above. If the error starts by naming `db sign`, nothing was changed yet: when the database already has the contract's schema, for example because it was set up another way, sign it, and otherwise go on with the rest of the message.
+On a database that had no contract signature before the run, the error may offer `db sign`. If it also says that the database has a signature now, don't sign: go on as above. If the error starts by naming `db sign`, this run changed nothing: when the database was set up another way than with `db migrate` and already has the contract's schema, sign it, with the same `--db` and `--config`. Don't sign a database on which a `db migrate` stopped. `db sign` compares only the schema, so it can succeed while a data transform is unfinished or an index the contract doesn't name is missing; `db migrate` then says "Already up to date", and the rest never runs. Go on with the rest of the message instead.
 
-If the error says that it can't tell whether a migration is recorded, the connection failed while its record was written. Look with `migration status` first.
+If the error says that the run stopped while it recorded a migration, look with `migration status` first whether it is applied.
+
+If the process was killed during the first run on a database without a signature, every later run can stop at the first migration, although it has finished. Then write the signature by hand, as the upgrade instructions `mongo-recorded-migrations` describe for a database that 8.0.1 stopped.
 
 Deploying the old version of the application again undoes nothing, so go forward. While the migration is half done, the version that still runs keeps writing the old shape. MongoDB refuses such a write when a migration has given the collection a new validator, also the one that stopped; the error names those collections. Where a write gets through, a recorded data transform doesn't run again to convert it. So once the old version has stopped, look for documents in the old shape: run the query of each transform's `check` again, and for a transform without one, write a query that finds what it should have changed. Convert what you find with a new migration. It starts and ends at the same contract, so `db migrate` runs it only with an `invariantId` and a ref that requires it: follow *Workflow — Author a migration by hand*.
 

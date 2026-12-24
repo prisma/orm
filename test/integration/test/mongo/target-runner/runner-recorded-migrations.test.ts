@@ -467,9 +467,48 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           counts: { only: 1 },
         });
         expect(whyOf(loser)).toContain(
-          'Another command recorded another migration at start in the contract signature of space "app"',
+          'Another command recorded a migration that starts and ends at contract start in the contract signature of space "app"',
         );
       });
+    });
+
+    it('says that a transform may have run twice when the other run records the same migration during it', async () => {
+      await sign(START);
+      let reads = 0;
+
+      const loser = await run(
+        [
+          {
+            name: '000_count',
+            from: START,
+            to: START,
+            operations: [countRun('only', 'counted-only')],
+          },
+        ],
+        {
+          destinationFields: [],
+          override: ({ readSignature }) => ({
+            readSignature: async (space) => {
+              reads += 1;
+              if (reads === 3) {
+                await adapter.updateSignature(
+                  driver,
+                  APP_SPACE_ID,
+                  { storageHash: START },
+                  { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
+                );
+              }
+              return readSignature(space);
+            },
+          }),
+        },
+      );
+
+      expect({ outcome: outcome(loser), completed: loser.completed.length }).toEqual({
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
+        completed: 1,
+      });
+      expect(whyOf(loser)).toContain('such a transform may have run twice');
     });
 
     it('says that its operations changed nothing when it had only recorded a migration found done', async () => {
@@ -522,7 +561,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: {},
       });
       expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations, so this run stopped. When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice. The operations that ran before the failure stay applied.`,
+        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice. The operations that ran before the failure stay applied.`,
       );
     });
 

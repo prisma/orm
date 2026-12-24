@@ -119,7 +119,7 @@ import {
   signatureAfter,
   signatureHolds,
   signatureMovedAfterPolicies,
-  signatureMovedBeforeOperation,
+  signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
 import { deserializeMongoOps } from './mongo-ops-serializer';
@@ -129,7 +129,13 @@ import {
   unionCopyOf,
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
-import { byHandRenamePlacement, joinedList, quotedList, thenEmit } from './mongo-plan-text';
+import {
+  byHandRenamePlacement,
+  joinedClauses,
+  joinedList,
+  quotedList,
+  thenEmit,
+} from './mongo-plan-text';
 import {
   migrationNameOf,
   type PlannedMigration,
@@ -1948,6 +1954,21 @@ function keepRemovedValueEdit(options: RemoveStoredValueOptions): KeepDataEdit {
   };
 }
 
+/** What a failure that stopped a run says after its own why. `concurrentChange` names what another command changed when that is the failure. */
+function adviceAfterStop(
+  progress: Readonly<ApplyProgress>,
+  space: string,
+  concurrentChange?: 'signature' | 'policies',
+): string | undefined {
+  const { changeFoundAfterStop } = progress;
+  const signatureMoved = changeFoundAfterStop?.of === 'signature' ? 'signature' : undefined;
+  return joinedSentences([
+    outCopyRerunText(progress),
+    recordedMigrationsText(progress, space, concurrentChange ?? signatureMoved),
+    changeFoundAfterStop?.why,
+  ]);
+}
+
 /** The same failure, with `lead` before its why. */
 function withLead(
   failure: MongoMigrationRunnerFailure,
@@ -2043,17 +2064,16 @@ export class MongoMigrationRunner {
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
       const copyText = outCopyRerunText(progress);
-      const text =
-        copyText === undefined &&
-        !progress.inFlight &&
-        progress.recorded.length === 0 &&
-        progress.recording.length === 0
-          ? undefined
-          : joinedSentences([copyText, recordedMigrationsText(progress, space, undefined)]);
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
       const error = namingOperation(thrown, stopped);
+      // An error between two operations, such as one of a callback, is passed on as it is, unless the run leaves something the user has to know: a recorded migration, or a copy that would run twice.
+      const reported =
+        inFlight ||
+        progress.recording.length > 0 ||
+        progress.recorded.length > 0 ||
+        copyText !== undefined;
       const copy =
         copyText === undefined && inFlight && !isStructuredError(error)
           ? copyTargetOfTransform(stopped)
@@ -2065,10 +2085,11 @@ export class MongoMigrationRunner {
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
       } else if (copy !== undefined) {
         result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
-      } else if (text === undefined) {
+      } else if (!reported) {
         throw error;
       } else if (isStructuredError(error)) {
-        throw rewritten(error, { why: withSentence(error.why, text) });
+        const text = adviceAfterStop(progress, space);
+        throw text === undefined ? error : rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
@@ -2084,10 +2105,7 @@ export class MongoMigrationRunner {
       withDatabaseUnchanged(
         withAdvice(
           withLead(failure, adoptText(failure, progress, space, options.policiesInForce)),
-          joinedSentences([
-            outCopyRerunText(progress),
-            recordedMigrationsText(progress, space, concurrentChangeOf(failure)),
-          ]),
+          adviceAfterStop(progress, space, concurrentChangeOf(failure)),
         ),
         options.databaseChangedBefore !== true &&
           !progress.changedDatabase &&
@@ -2173,6 +2191,11 @@ export class MongoMigrationRunner {
     if (foundDone) {
       run.foundDone = [...run.foundDone, migration];
     } else if (!isNoOp) {
+      const { edge } = migration;
+      if (edge !== undefined && edge.from === edge.to) {
+        const moved = await signatureMovedSinceRead(prismaCollectionOps, run, migration);
+        if (moved !== undefined) return notOk(moved);
+      }
       const failure = await recordMigrations(prismaCollectionOps, run, [
         ...run.foundDone,
         migration,
@@ -2218,7 +2241,7 @@ export class MongoMigrationRunner {
     let operationsExecuted = 0;
     for (const [position, operation] of operations.entries()) {
       const operationIndex = start + position;
-      const signatureMoved = await signatureMovedBeforeOperation(
+      const signatureMoved = await signatureMovedSinceRead(
         this.deps.prismaCollectionOps,
         run,
         migration,
@@ -2254,12 +2277,16 @@ export class MongoMigrationRunner {
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
-  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so an error of this write does not replace it. */
+  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it, does not replace it. */
   private async recordFoundDoneAfterStop(run: SpaceRun): Promise<void> {
     const { operationsChangedDatabase, inFlight, inFlightMayHaveWritten } = run.progress;
     if (!operationsChangedDatabase && !(inFlight && inFlightMayHaveWritten)) return;
     try {
-      await recordFoundDone(this.deps.prismaCollectionOps, run);
+      const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
+      const of = failure === undefined ? undefined : concurrentChangeOf(failure);
+      if (failure?.why !== undefined && of !== undefined) {
+        run.progress.changeFoundAfterStop = { of, why: failure.why };
+      }
     } catch (error) {
       if (isInvariantError(error)) throw error;
     }
@@ -2684,7 +2711,7 @@ export class MongoMigrationRunner {
       `${touchedSentence(touched, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(shownProblems.length === 0
         ? []
-        : [`That document ${joinedList(shownProblems.map(({ text }) => text))}.`]),
+        : [`That document ${joinedClauses(shownProblems.map(({ text }) => text))}.`]),
       `Find them all with ${query} in mongosh.`,
     ];
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);

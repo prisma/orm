@@ -726,7 +726,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       options: { bypassDocumentValidation: true },
     },
   ])(
-    'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
+    'says nothing of a copy that may run twice when a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
     async ({ pipeline, options }) => {
       const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
@@ -734,7 +734,10 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
-      await expect(execute(harness, [copy, deletion])).rejects.toBe(LOST);
+      const failure = (await execute(harness, [copy, deletion])).assertNotOk();
+
+      expect(failure.cause).toBe(LOST);
+      expect(failure.why).not.toMatch(/a second time|may have finished|compare/);
     },
   );
 

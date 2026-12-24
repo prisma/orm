@@ -11,6 +11,7 @@ import {
   isMongoDmlOperation,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -63,7 +64,7 @@ function repairText(stopped: string, from: string): string {
 }
 
 /**
- * What to try first when a check stops `db migrate` on a database without a signature before anything changed: the database may be ahead of the migrations, and `db sign` adopts it. `db sign` needs `reconcile` (ADR 320).
+ * What to consider first when a check stops `db migrate` on a database without a signature before anything changed. The database may be ahead of the migrations, and `db sign` adopts it, where the change policy permits `reconcile` (ADR 320). Or an earlier run stopped on it. `db sign` compares only the schema, so it would then record a migration whose data changes never finished. The text names options and not a whole command, which only the CLI can print; it goes when the CLI says this (TML-4499).
  */
 export function adoptText(
   failure: MigrationRunnerFailure,
@@ -76,12 +77,15 @@ export function adoptText(
     progress.startedAt !== null ||
     progress.operationsChangedDatabase ||
     space !== APP_SPACE_ID ||
-    migrationNameOf(progress.migrations[progress.current]) === undefined ||
-    (policies !== undefined && !policies.change.includes('reconcile'))
+    migrationNameOf(progress.migrations[progress.current]) === undefined
   ) {
     return undefined;
   }
-  return 'The database has no contract signature. If it already matches the contract, run prisma db sign, which adopts it as it is. Otherwise go on as follows.';
+  const signPermitted = policies === undefined || policies.change.includes('reconcile');
+  const adopt = signPermitted
+    ? 'adopt it with db sign, with the same --db and --config as this command. Do not sign it if an earlier db migrate stopped on it: the data changes that are left would never run.'
+    : 'change nothing, and report it to whoever owns the database.';
+  return `The database has no contract signature. If it was set up another way than with db migrate and already matches the contract, ${adopt} If db migrate of Prisma 8.0.1 stopped on it, first follow the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
 }
 
 /**
