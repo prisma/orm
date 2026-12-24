@@ -59,7 +59,7 @@ and the model says that it is read from a view, where a model stored in a table 
 
 [The data contract page](../subsystems/1.%20Data%20Contract.md) says how much of the following the current release does, and for which databases.
 
-Queries read the model like any other. The write methods of the ORM client and the SQL query builder don't compile on it, because its type says that it is a view, and are refused at run time before anything is sent. Prisma never creates, changes or drops the view.
+Queries read the model like any other. The write methods of the ORM client and the SQL query builder don't compile on it, because its type says that it is a view. A write that gets past the types is refused at run time before anything is sent. Prisma never creates, changes or drops the view.
 
 `db verify` and `db sign` check that the view exists, that it is a view, and that it has every declared column with the declared type. They compare a type's parameters, such as the precision of a `numeric`, only where the declared type has one (decision 6). They don't compare nullability, unique keys or relations.
 

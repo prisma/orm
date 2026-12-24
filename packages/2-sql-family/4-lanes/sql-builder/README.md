@@ -105,7 +105,7 @@ An index's columns are bound to the alias of the proxy it was read from, so read
 
 ### Views
 
-`db.<namespace>.<name>` also gives each database view of the contract. A view is selected from, joined and aliased like a table, and its `columns` serve a raw row spec. Its `indexes` are empty. `insert`, `update` and `delete` don't compile on it, with an error that says it is a database view, although completion still lists them. A write forced past the types throws `ORM.OPERATION_UNSUPPORTED`, naming the view.
+`db.<namespace>.<name>` also gives each database view of the contract. A view is selected from, joined and aliased like a table, and its `columns` serve a raw row spec. Its `indexes` are empty. `insert`, `update` and `delete` don't compile on it, with an error that says it is a database view, although completion still lists them. `insert([])` compiles, because the types refuse the rows. A write that gets past the types throws `ORM.OPERATION_UNSUPPORTED`, naming the view.
 
 ### Numeric functions
 
