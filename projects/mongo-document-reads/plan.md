@@ -54,4 +54,4 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 The test files it touches, typecheck and lint of the packages it changes. CI runs the rest, with `integration.yml` started on the branch when the code is final.
 
-When both passes of `drive-review` are clean, and while the pull request is still a draft, comment `@coderabbitai review` on it, because the bot skips drafts by itself. Fix or answer what it finds and resolve its threads before telling the coordinator that the pull request is finished. If the comment starts no review, tell the coordinator.
+The last step, while the pull request is still a draft: after both passes of `drive-review`, manual QA and the last code change, comment `@coderabbitai review` on it once, because the bot skips drafts by itself. Fix or answer what it finds and resolve its threads. Ask again only if its findings changed the code, because all pull requests share a small allowance. If it answers "Review limit reached", ask again at the time it names. If it still refuses, tell the coordinator that the pull request is finished and that the bot has not looked at it.
