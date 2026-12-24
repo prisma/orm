@@ -283,14 +283,14 @@ export function relationIndexDiagnostic(
   refusal: RelationIndexRefusal,
   sites: SchemaSites,
 ): PslDiagnostic {
-  const { key, collection, name, takenBy, fields } = refusal;
+  const { key, collection, name, takenBy, fields, separateIndexName } = refusal;
   const label = `${key.model}.${key.relation}`;
   const holder =
     takenBy.kind === 'index'
       ? indexSiteOf(sites, takenBy.model, takenBy.position).label
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
-  const wayOut = refusal.takenByUnique
-    ? `Write @@index([${fields.join(', ')}], map: "${fields.join('_')}_lookup") on model "${key.model}" for the relation, which leaves the unique index as it is`
+  const wayOut = separateIndexName
+    ? `Write @@index([${fields.join(', ')}], map: "${separateIndexName}") on model "${key.model}" for the relation, which leaves the unique index as it is`
     : takenBy.kind === 'index'
       ? 'Give that index another name with `map`'
       : 'Write an @@index with `map` for one of the two relations';

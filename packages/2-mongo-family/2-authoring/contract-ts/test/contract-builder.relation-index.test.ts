@@ -69,6 +69,60 @@ describe('defineContract with a unique index that has the name a relation implie
   });
 });
 
+describe('defineContract with a unique index on one of two variants with the same relation', () => {
+  const ownerRelation = () => ({
+    owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }),
+  });
+  const ownerField = () => ({ ownerId: field.scalar(type.ObjectId()) });
+
+  const define = (names: { readonly article?: string; readonly video?: string }) => {
+    const Post = model('Post', {
+      collection: 'posts',
+      fields: {
+        id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+        kind: field.scalar(type.String()),
+      },
+      discriminator: {
+        field: 'kind',
+        variants: { Article: { value: 'article' }, Video: { value: 'video' } },
+      },
+    });
+    const named = (name: string | undefined) =>
+      name === undefined ? [] : [index({ ownerId: 1 }, { name })];
+    return defineContract({
+      family: mongoFamilyPack,
+      target: mongoTargetPack,
+      models: {
+        User,
+        Post,
+        Article: model('Article', {
+          base: Post,
+          fields: ownerField(),
+          relations: ownerRelation(),
+          indexes: [index({ ownerId: 1 }, { unique: true, sparse: true }), ...named(names.article)],
+        }),
+        Video: model('Video', {
+          base: Post,
+          fields: ownerField(),
+          relations: ownerRelation(),
+          indexes: named(names.video),
+        }),
+      },
+    });
+  };
+
+  it('offers each variant an index with a name of its own, and both are accepted together', () => {
+    expect(() => define({})).toThrow(
+      'Write index({ ownerId: 1 }, { name: \'Article_ownerId_lookup\' }) on model "Article"',
+    );
+    const article = 'Article_ownerId_lookup';
+    expect(() => define({ article })).toThrow(
+      'Write index({ ownerId: 1 }, { name: \'Video_ownerId_lookup\' }) on model "Video"',
+    );
+    expect(() => define({ article, video: 'Video_ownerId_lookup' })).not.toThrow();
+  });
+});
+
 describe('defineContract with a relation on a tolerated collection', () => {
   afterEach(() => {
     vi.restoreAllMocks();

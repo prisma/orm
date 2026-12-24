@@ -29,8 +29,8 @@ export interface RelationIndexRefusal {
   readonly name: string;
   /** The index that has the name: one a model writes, at its written position, or one another relation gets. */
   readonly takenBy: IndexKey | RelationKey;
-  /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
-  readonly takenByUnique: boolean;
+  /** The name for a plain index the user can write for the relation when the index that has the name is unique, since renaming that one would leave its uniqueness unenforced until it is built again; undefined when it is not unique. */
+  readonly separateIndexName: string | undefined;
   /** The relation's join fields, by their names in the source. */
   readonly fields: readonly string[];
 }
@@ -51,6 +51,8 @@ interface IndexableRelation {
   /** The `index` the source wrote. */
   readonly choice: boolean | undefined;
   readonly name: string;
+  /** A name for an index the user writes for this relation. It holds the model's name on a variant, whose indexes hold only its own documents, so two variants need two. */
+  readonly separateIndexName: string;
   readonly index: IndexNode;
 }
 
@@ -96,6 +98,11 @@ function indexableRelations(checked: CheckedModel): readonly IndexableRelation[]
         variantScope,
         choice: relation.index,
         name,
+        separateIndexName: [
+          ...(model.base === undefined ? [] : [model.modelName]),
+          ...localFields,
+          'lookup',
+        ].join('_'),
         index: {
           fields,
           options: { name },
@@ -232,7 +239,7 @@ function decideCollection(
         collection,
         name,
         takenBy,
-        takenByUnique: holder?.index.unique === true,
+        separateIndexName: holder?.index.unique ? refused.separateIndexName : undefined,
         fields: refused.localFields,
       });
     }

@@ -237,7 +237,7 @@ describe('addRelationIndexes', () => {
         collection: 'posts',
         name: 'authorId_1',
         takenBy: { kind: 'index', model: 'Post', position: 0 },
-        takenByUnique: false,
+        separateIndexName: undefined,
         fields: ['authorId'],
       },
     ]);
@@ -258,7 +258,7 @@ describe('addRelationIndexes', () => {
     const unique: IndexNode = { fields: { authorId: 1 }, options: { unique: true, sparse: true } };
 
     expect(outcomeOf([post({ indexes: [unique] })]).refusals).toMatchObject([
-      { name: 'authorId_1', takenByUnique: true },
+      { name: 'authorId_1', separateIndexName: 'authorId_lookup' },
     ]);
     expect(
       indexNamesOf([

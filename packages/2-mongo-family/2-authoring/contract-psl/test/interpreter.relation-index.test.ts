@@ -129,6 +129,46 @@ model Profile {
     ]);
     expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);
   });
+
+  it('offers each variant an index with a name of its own, and both are accepted together', () => {
+    const variants = (article: string, video: string) => `model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+  @@map("posts")
+}
+
+model Article {
+  ownerId ObjectId
+  owner   User @relation(fields: [ownerId], references: [id])
+  @@unique([ownerId], sparse: true)
+  ${article}
+  @@base(Post, "article")
+}
+
+model Video {
+  ownerId ObjectId
+  owner   User @relation(fields: [ownerId], references: [id])
+  ${video}
+  @@base(Post, "video")
+}
+`;
+    const offered = refusalsOf(variants('', '')).map(
+      ({ message }) => /Write (@@index\(.*?\)) on model/.exec(message)?.[1] ?? message,
+    );
+
+    expect(offered).toEqual([
+      '@@index([ownerId], map: "Article_ownerId_lookup")',
+      '@@index([ownerId], map: "Video_ownerId_lookup")',
+    ]);
+    const [article = '', video = ''] = offered;
+    expect(refusalsOf(variants(article, video))).toEqual([]);
+  });
 });
 
 describe('a refusal of an index the user wrote beside a relation index', () => {
