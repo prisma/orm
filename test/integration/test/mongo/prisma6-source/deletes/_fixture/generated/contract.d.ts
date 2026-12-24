@@ -60,7 +60,7 @@ export namespace Models {
   export type unbound_Domain = {
     id: FieldOutputTypes['unbound']['Domain']['id'];
     teamSlug: FieldOutputTypes['unbound']['Domain']['teamSlug'];
-    team: unbound_Team;
+    team: unbound_Team | null;
     readonly [RelationKeys]?: 'team';
   };
   export type unbound_Invoice = {
@@ -72,7 +72,7 @@ export namespace Models {
   export type unbound_Member = {
     id: FieldOutputTypes['unbound']['Member']['id'];
     teamSlug: FieldOutputTypes['unbound']['Member']['teamSlug'];
-    team: unbound_Team;
+    team: unbound_Team | null;
     readonly [RelationKeys]?: 'team';
   };
   export type unbound_Post = {
@@ -250,7 +250,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
               };
               readonly teamSlug: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
             };
@@ -261,7 +261,7 @@ type ContractBase = Omit<
                   readonly model: 'Team';
                 };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['teamSlug'];
                   readonly targetFields: readonly ['slug'];
@@ -316,7 +316,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
               };
               readonly teamSlug: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
             };
@@ -327,7 +327,7 @@ type ContractBase = Omit<
                   readonly model: 'Team';
                 };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['teamSlug'];
                   readonly targetFields: readonly ['slug'];
@@ -437,7 +437,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
               };
               readonly slug: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
             };
