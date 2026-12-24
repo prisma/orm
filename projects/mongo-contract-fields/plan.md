@@ -49,7 +49,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
 - **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Notes:** starts with a failing test for the wrong comparison. The old planner did not carry out a wrong cast: it refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
