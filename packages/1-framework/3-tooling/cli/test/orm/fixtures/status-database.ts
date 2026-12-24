@@ -47,6 +47,7 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
   const familyInstance = {
     databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
+    accessChangesOf: () => [],
     readAllSignatures: async () => {
       if (script.readSignaturesError !== undefined) {
         throw script.readSignaturesError;

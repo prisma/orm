@@ -1,7 +1,9 @@
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
+import { computeMigrationHash } from '../src/hash';
 import type { MigrationMetadata } from '../src/metadata';
 import { buildMigrationArtifacts, Migration } from '../src/migration-base';
+import type { MigrationOps } from '../src/package';
 
 describe('Migration', () => {
   describe('operations + describe() contract', () => {
@@ -341,6 +343,72 @@ describe('buildMigrationArtifacts', () => {
     ];
     const { metadata } = await buildMigrationArtifacts(makeMigration(ops), null);
     expect(metadata.providedInvariants).toEqual([]);
+  });
+
+  describe('a migration that starts and ends at one contract', () => {
+    const dataChange = (invariantId?: string) => ({
+      id: 'data.fill',
+      label: 'Data: fill',
+      operationClass: 'data',
+      ...(invariantId === undefined ? {} : { invariantId }),
+    });
+    const structural = { id: 'op1', label: 'Op', operationClass: 'additive' };
+    function migrationOf(ops: unknown, from: string | null): Migration {
+      class M extends Migration {
+        readonly targetId = 'test';
+        override get operations() {
+          return ops as never;
+        }
+        override describe() {
+          return { from, to: 'same' };
+        }
+      }
+      return new M();
+    }
+
+    it('is refused when its data change has no invariantId, because no route can run it', async () => {
+      await expect(
+        buildMigrationArtifacts(migrationOf([structural, dataChange()], 'same'), null),
+      ).rejects.toMatchObject({
+        code: 'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT',
+        fix: expect.stringContaining('an `invariantId`'),
+        meta: { storageHash: 'same' },
+      });
+    });
+
+    it('is written again without an invariantId when it is what is already on disk', async () => {
+      const ops = [dataChange()];
+      const base = {
+        from: 'same',
+        to: 'same',
+        providedInvariants: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      };
+      const onDisk = {
+        ...base,
+        migrationHash: computeMigrationHash(base, ops as unknown as MigrationOps),
+      };
+
+      const { metadata, dataOnly } = await buildMigrationArtifacts(
+        migrationOf(ops, 'same'),
+        onDisk,
+      );
+
+      expect({ metadata, dataOnly }).toEqual({ metadata: onDisk, dataOnly: true });
+      await expect(
+        buildMigrationArtifacts(migrationOf([...ops, structural], 'same'), onDisk),
+      ).rejects.toMatchObject({ code: 'MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT' });
+    });
+
+    it.each([
+      ['one operation provides an invariant', [dataChange(), dataChange('filled')], 'same'],
+      ['it changes the contract', [dataChange()], 'other'],
+      ['it starts from the empty database', [dataChange()], null],
+      ['it is the empty scaffold migration new writes', [], 'same'],
+    ])('is written when %s', async (_name, ops, from) => {
+      const { metadata } = await buildMigrationArtifacts(migrationOf(ops, from), null);
+      expect(metadata).toMatchObject({ from, to: 'same' });
+    });
   });
 
   it('rejects a malformed invariantId at emit time', async () => {

@@ -412,7 +412,13 @@ A database created under 0.13 still has the native enum type and columns typed w
 2. Add the value-set CHECK constraint the contract now declares (name it as the contract does, e.g. `<table>_<col>_check`).
 3. Drop the native type: `DROP TYPE "<schema>"."<type>"`.
 
-Because the contract hash does not change (the schema conversion in step 1 and the emitted contract are the end state), scaffold the migration as a data-only edge on the current hash: `prisma-next migration new --name convert-<type>-to-value-set --from <current-storage-hash>`, give the ALTER op `operationClass: 'data'`, and self-emit by running the scaffolded `migration.ts`. The `DROP TYPE` has no op builder — express it as an inline `rawSql` op.
+Because the contract hash does not change (the schema conversion in step 1 and the emitted contract are the end state), scaffold the migration as a data-only edge on the current hash: `prisma-next migration new --name convert-<type>-to-value-set --from <current-storage-hash>`, give the ALTER op `operationClass: 'data'` and an `invariantId`, such as `invariantId: 'convert-<type>-to-value-set'`, and self-emit by running the scaffolded `migration.ts`. The `DROP TYPE` has no op builder — express it as an inline `rawSql` op.
+
+`prisma-next migrate` runs a migration that starts and ends at the same hash only when the ref it goes to requires an invariant the migration provides. Without one it reports the database as up to date, and the conversion never runs. So apply it through a ref:
+
+1. Run `prisma-next ref set <ref> <current-storage-hash>`, for the ref your deploys use or a new one. It writes `migrations/app/refs/<ref>.json`.
+2. Add the id to the `invariants` in that file by hand: `"invariants": ["convert-<type>-to-value-set"]`. This release has no command for it; from `8.0.0-rc.30`, `prisma migration ref invariant add <ref> <invariantId>` does it.
+3. Run `prisma-next migrate --to <ref> --db $DATABASE_URL` against each database.
 
 A complete worked example ships in the Prisma 8 repo: `examples/prisma-8-demo/migrations/app/20260611T1856_convert_user_type_to_value_set/migration.ts` — three ops (data-class ALTER … USING, `addCheckConstraint`, rawSql `DROP TYPE`), each with pre/postchecks that make replay idempotent.
 

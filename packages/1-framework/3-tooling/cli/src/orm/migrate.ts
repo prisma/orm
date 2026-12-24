@@ -50,6 +50,7 @@ import {
   resolveContractRef,
   retryCommandFor,
 } from '../control-api/operations/ref-resolution';
+import { skippedDataMigrations } from '../control-api/operations/skipped-data-migrations';
 import type { CreateControlClient, MigrateSuccess, MigrateTarget } from '../control-api/types';
 import { errorAdvanceRefArgConflict, errorContractValidationFailed } from '../utils/cli-errors';
 import {
@@ -98,6 +99,7 @@ import {
   REF_ADVANCEMENT_HELP,
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
+import { skippedDataMigrationDiagnostics } from './migration/skipped-data-migration';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -585,9 +587,25 @@ export function createMigrateCommand(
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
           signaturesToRemove: plan.signaturesToRemove,
         });
+        const diagnostics = skippedDataMigrationDiagnostics(
+          skippedDataMigrations(plan.aggregate.app, {
+            databaseHash: plan.databaseContract,
+            targetHash: plan.targetHash,
+            refName: plan.targetRefName,
+            recorded: plan.databaseInvariants,
+            migrations: plan.migrations.filter(
+              ({ spaceId }) => spaceId === plan.aggregate.app.spaceId,
+            ),
+          }),
+          {
+            refName: plan.targetRefName,
+            invocation: cliInvocation(ctx, args.flags.db),
+            deploy: 'planned',
+          },
+        );
         return ok(
           ctx.present(
-            { data: output },
+            { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
             showPresentations({
               invocation: cliInvocation(ctx, args.flags.db),
               configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
@@ -845,6 +863,23 @@ export function createMigrateCommand(
         ) {
           diagnostics.push(refNotAdvancedToEmptyDiagnostic(invocation, staleDbRef.hash));
         }
+
+        diagnostics.push(
+          ...skippedDataMigrationDiagnostics(
+            skippedDataMigrations(aggregate.app, {
+              databaseHash: appSignature?.storageHash,
+              targetHash,
+              refName: target.refName,
+              recorded: appSignature?.invariants ?? [],
+              migrations: value.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
+            }),
+            {
+              refName: target.refName,
+              invocation,
+              deploy: 'applied',
+            },
+          ),
+        );
 
         document = { success: value, advancedRef };
       } catch (error) {

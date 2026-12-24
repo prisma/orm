@@ -17,7 +17,7 @@ export function createRefInvariantAddCommand(
       summary: 'Add invariants a ref requires',
       description:
         'Adds ids to the invariants field of migrations/app/refs/<ref>.json, sorted.\n' +
-        'Each id must be the invariantId of a dataTransform in a migration on disk;\n' +
+        'Each id must be the invariantId of an operation in a migration on disk;\n' +
         'a migration provides it once its migration.ts has been run with node. A\n' +
         'deploy to the ref then takes a route that runs each data change the\n' +
         'database has not had. It never connects to a database.',

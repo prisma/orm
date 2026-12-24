@@ -89,6 +89,17 @@ describe('findPathWithInvariants — states that can no longer cover a required 
     ]);
   });
 
+  it('runs only the older of two self-edges on one contract that provide the same invariant', () => {
+    const graph = reconstructGraph([
+      pkg(E, 'H', 'm_init'),
+      pkg('H', 'H', 'm_corrected', ['a'], '2026-03-02T00:00:00.000Z'),
+      pkg('H', 'H', 'm_original', ['a'], '2026-03-01T00:00:00.000Z'),
+    ]);
+    expect(dirNames(findPathWithInvariants(graph, 'H', 'H', new Set(['a'])))).toEqual([
+      'm_original',
+    ]);
+  });
+
   it('skips a self-edge provider when a later migration on the route provides the invariant', () => {
     const graph = reconstructGraph([
       pkg(E, 'H1', 'm1'),

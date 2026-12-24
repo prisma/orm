@@ -1,3 +1,4 @@
+import { andList, dataOperationsText } from '@internal/migration-tools/migration-writing';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -447,7 +448,7 @@ export function printedWayToTarget(
       const provide =
         missingInvariants.length === 0
           ? ''
-          : `add to it ${transformsText(missingInvariants)}; then `;
+          : `add to it ${dataOperationsText(missingInvariants)}; then `;
       const run = `${provide}run the migration.ts that plan writes with \`${writtenMigrationRunCommand(invocation)}\``;
       return {
         ...printed,
@@ -551,23 +552,9 @@ function dataMigrationName(invariants: readonly string[]): string {
   return name.length > 0 ? name : 'data_changes';
 }
 
-/** `"a"`, `"a" and "b"`, or `"a", "b" and "c"`. */
-function andList(invariants: readonly string[]): string {
-  const quoted = invariants.map((id) => JSON.stringify(id));
-  const last = quoted.pop();
-  return quoted.length === 0 ? (last ?? '') : `${quoted.join(', ')} and ${last}`;
-}
-
-/** The `dataTransform` operations a migration adds to provide `invariants`, one for each. */
-function dataTransformsText(invariants: readonly string[]): string {
-  return invariants.length === 1
-    ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
-    : `one \`dataTransform\` for each of ${andList(invariants)}, with that name as its \`invariantId\``;
-}
-
 /**
  * The steps that write a migration from `target`, the contract the database is at or must reach, to
- * itself that runs a `dataTransform` for each of `invariants`, then apply it with `apply`, one action
+ * itself that provides each of `invariants`, then apply it with `apply`, one action
  * per sentence. `reason` follows the first sentence. The last sentence has no full stop.
  */
 export function selfDataMigrationText(
@@ -586,7 +573,7 @@ export function selfDataMigrationText(
     ...(migration.reason === undefined ? [] : [migration.reason]),
   ];
   const finish = (migrationTs: string) => [
-    `In ${migrationTs}, add ${dataTransformsText(invariants)}.`,
+    `In ${migrationTs}, add ${dataOperationsText(invariants)}.`,
     `Run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`.`,
     `Then run \`${apply}\``,
   ];
@@ -631,13 +618,6 @@ function targetText(to: MigrationPlanTargetArgument): string {
 
 export function quotedInvariants(invariants: readonly string[]): string {
   return invariants.map((id) => JSON.stringify(id)).join(', ');
-}
-
-/** The `dataTransform` operations that provide `invariants`: each carries one `invariantId`. */
-export function transformsText(invariants: readonly string[]): string {
-  return invariants.length === 1
-    ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
-    : `a \`dataTransform\` for each of the invariants ${quotedInvariants(invariants)}, with that invariant as its \`invariantId\``;
 }
 
 const STATEMENT_FLAGS: ReadonlySet<string> = new Set([

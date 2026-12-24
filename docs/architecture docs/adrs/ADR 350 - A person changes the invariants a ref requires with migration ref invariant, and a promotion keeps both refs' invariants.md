@@ -6,7 +6,7 @@
 
 ## At a glance
 
-A ref is a file under `migrations/app/refs/` that names the contract a database must reach, by its hash, and the data changes it must have had on the way. Each id in its `invariants` is the `invariantId` of a `dataTransform` in some migration. A deploy to the ref (`db migrate --to <ref>`) takes a route through the migrations that runs each of those data changes the database has not had yet:
+A ref is a file under `migrations/app/refs/` that names the contract a database must reach, by its hash, and the data changes it must have had on the way. Each id in its `invariants` is the `invariantId` of an operation, usually a `dataTransform`, in some migration. A deploy to the ref (`db migrate --to <ref>`) takes a route through the migrations that runs each of those data changes the database has not had yet:
 
 ```json
 { "formatVersion": 1, "hash": "…", "invariants": ["backfill-user-phone"] }
@@ -40,7 +40,7 @@ Production now requires `backfill-user-phone` and `hotfix-null-emails`. The list
 
 - Summary: "No migration provides this invariant"
 - Why: "No migration provides "backfill-user-fone", so the ref cannot require it. Migrations provide "backfill-user-phone"."
-- Fix: "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run prisma migration ref invariant add staging backfill-user-fone again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run prisma migration new --from staging --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node, then run prisma migration ref invariant add staging backfill-user-fone again. If an id is misspelt, name the id a migration provides."
+- Fix: "If you just wrote the operation with this invariantId in a migration no database has applied, run its migration.ts with node, then run prisma migration ref invariant add staging backfill-user-fone again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run prisma migration new --from staging --name <name>, in the migration.ts it writes, add an operation whose class is `data`, usually a `dataTransform`, with `invariantId` "backfill-user-fone" (if its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: "backfill-user-fone" }`); then run that file with node, then run prisma migration ref invariant add staging backfill-user-fone again. If an id is misspelt, name the id a migration provides."
 
 **A promotion keeps both refs' invariants.** `migration ref set <a> <b>`, where `<b>` names a ref, writes `<b>`'s contract hash into `<a>` and the union of both refs' invariants, and keeps `<a>`'s policies. Its output names the ids it added, and `--json` returns them as `addedInvariants`. When `<a>` does not exist yet, it gets `<b>`'s invariants. When `<b>` is a hash, a migration directory, or `<dir>^` (the contract that migration starts from), the invariants stay as they are.
 
@@ -56,7 +56,7 @@ An id in a ref means "a database reaching this contract must have had this data 
 
 **Why a promotion takes the union.** A promotion should never silently drop a data change production requires. Taking only staging's ids would drop the ones only production had, such as a hotfix's data change. Deleting an id is always a separate, explicit act.
 
-**Why `add` checks the id.** A ref that requires an id no migration provides makes every deploy to it refuse with `MIGRATION.UNKNOWN_INVARIANT`. Refusing the id when it is added catches a typo where it is made, and tells an agent that wrote the `dataTransform` but has not run `migration.ts` what is missing.
+**Why `add` checks the id.** A ref that requires an id no migration provides makes every deploy to it refuse with `MIGRATION.UNKNOWN_INVARIANT`. Refusing the id when it is added catches a typo where it is made, and tells an agent that wrote the operation but has not run `migration.ts` what is missing.
 
 **Why no advice suggests deleting an id.** A deploy that refuses because no route provides a data change is protecting the data. An agent that has just been refused acts on whatever the error offers it, so advice to delete the id would become a way to deploy without the data change. A misspelt id is the one exception: no migration provides it, so deleting it skips nothing.
 

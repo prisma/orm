@@ -58,6 +58,10 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
+import {
+  type SkippedDataMigration,
+  skippedDataMigrations,
+} from '../../control-api/operations/skipped-data-migrations';
 import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
@@ -102,6 +106,7 @@ import {
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
+import { skippedDataMigrationDiagnostics } from './skipped-data-migration';
 import {
   contractUnreadableFinding,
   missingInvariantsFinding,
@@ -661,6 +666,7 @@ export const migrationStatusCommand = defineOrmCommand({
       /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
       let extensionFailure: MigrationToolsError | undefined;
       let appDataRunsAgain = false;
+      let skipped: readonly SkippedDataMigration[] = [];
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -773,7 +779,7 @@ export const migrationStatusCommand = defineOrmCommand({
             ? activeRefEntry.invariants
             : (space.headRef?.invariants ?? []);
         const required = lackedInvariants(targetInvariants, signature);
-        const { annotations, unsatisfied } = deriveStatusOverlay({
+        const { annotations, route, unsatisfied } = deriveStatusOverlay({
           graph,
           targetHash,
           originHash,
@@ -817,6 +823,15 @@ export const migrationStatusCommand = defineOrmCommand({
         totalPending += pending;
         if (isAppSpace) {
           appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+          if (!signatureDiverged && !hasNoPath) {
+            skipped = skippedDataMigrations(space, {
+              databaseHash: signature?.storageHash,
+              targetHash,
+              refName: activeRefName,
+              recorded: signature?.invariants ?? [],
+              migrations: route,
+            });
+          }
         }
 
         statusSpaces.push({
@@ -882,6 +897,14 @@ export const migrationStatusCommand = defineOrmCommand({
       if (extensionFailure !== undefined) {
         return notOk(normalizeError(extensionFailure));
       }
+
+      findings.push(
+        ...skippedDataMigrationDiagnostics(skipped, {
+          refName: activeRefName,
+          invocation,
+          deploy: 'planned',
+        }),
+      );
 
       const declaredPolicies = activeRefEntry?.policies;
       const policiesToCompare =

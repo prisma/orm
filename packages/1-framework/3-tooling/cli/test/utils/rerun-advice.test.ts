@@ -86,7 +86,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
       ],
     },
     failed: FAILED,
-    reruns: [true, true, false, false, false],
+    reruns: [true, true, false, false],
   },
   {
     kind: 'rows that hold a removed enum value',
@@ -287,7 +287,9 @@ describe('advice after a failed db update --to a ref whose invariant no migratio
   )('plans a migration that provides it: %s', (_, adviceOf) => {
     const advice = adviceOf(GIVEN);
     expect(advice).toContain(`{bin} migration plan --from ${FROM} --to production`);
-    expect(advice).toContain('add to it a `dataTransform` with `invariantId` "seeded"');
+    expect(advice).toContain(
+      'add to it an operation whose class is `data`, usually a `dataTransform`, with `invariantId` "seeded" (if its `dataTransform` takes no `invariantId`, add it to the operation it returns: `{ ...dataTransform({ … }), invariantId: "seeded" }`)',
+    );
     expect(new Set(commandsIn(advice, 'db migrate'))).toEqual(
       new Set(['{bin} db migrate --to production --permit-policy-change']),
     );
@@ -309,7 +311,7 @@ describe('advice after a failed db update --to a ref whose invariant no migratio
       const advice = adviceOf(GIVEN);
       expect(advice).not.toContain('{bin} migration plan');
       expect(advice).toContain(
-        `Write a migration from \`production\` to itself that provides "seeded". Run \`{bin} migration new --from ${FROM} --name seeded\`. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "seeded".`,
+        `Write a migration from \`production\` to itself that provides "seeded". Run \`{bin} migration new --from ${FROM} --name seeded\`. In the new migration.ts, add an operation whose class is \`data\`, usually a \`dataTransform\`, with \`invariantId\` "seeded" (if its \`dataTransform\` takes no \`invariantId\`, add it to the operation it returns: \`{ ...dataTransform({ … }), invariantId: "seeded" }\`).`,
       );
       expect(new Set(commandsIn(advice, 'db migrate'))).toEqual(
         new Set(['{bin} db migrate --to production --permit-policy-change']),
