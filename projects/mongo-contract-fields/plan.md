@@ -104,7 +104,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 6, and a case in the fixed-hash test for a field no model maps.
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
-- **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so. And one rule finds a model's entry in both `unmapped-fields.ts` (B1) and `modelsOfShapes` (A3), at the latest in B4 and before GA: a message names a model only when that is certain, and a plan keeps a field when it is not.
+- **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so.
 - **From the QA of B1:** removing `@ignore` from a required field says nothing about documents without the field. When a Prisma 8 schema leaves an ignored field out, the document check offers `checkDocuments: false`, with which the next update of such a document fails; it should name the three answers of the spec, declaring the field first. Whether the plan asks or stops there depends today on whether the saved contract already lists the field as ignored; it has to be the same in both cases.
 
 ### B6. The upgrade, proved together with the migration-values project
@@ -144,3 +144,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: the key in `contract.json` is `documentShapes`, not `documents`, after the system design review of A2.
 - 2026-12-24: B2 moved behind B3 and B5. The CI of B1 did not need it, and B3 can change the validators of Prisma's own collections again.
 - 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 records these fields, and a plan removes nothing the new contract still records. The question at the move to Prisma 8 stays in B5.
+- 2026-12-24: a model lists the stored fields it does not map (`unmappedFields`, in its domain storage block). The first rule had to guess which model holds an ignored field, and refused renames in shared collections without any `@ignore`.

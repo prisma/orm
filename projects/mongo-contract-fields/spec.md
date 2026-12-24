@@ -100,7 +100,7 @@ Both are kept for all of Prisma 8, so they are complete from the start.
 2. `many` and `dict` are well formed and not both present;
 3. every entry has an `_id` that is required and not a list;
 4. `discriminator` names a required scalar field of the entry that is not a list, `variants` is not empty, and no variant repeats a base field. Commands also check that its type is text, when the configuration registers its codec; a client at startup has no codecs to check it with;
-5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting. An entry may hold more than the models declare, inside embedded models too, because `@ignore` fields are recorded there, and its `_id` may have any type when no model declares one. The check stays inside one contract: it never follows a relation to another contract space, and an extension's contract is checked on its own;
+5. each root model has an entry of its collection with exactly the fields it stores: those it maps and those its `unmappedFields` lists, at every depth, with the same type, nullability and list setting, and with the same variants. Every entry is that of at least one root model. Both rules can be loosened later and not added. The check stays inside one contract, and an extension's contract is checked on its own. An embed relation or a variant that points into another contract space is refused, because nothing records its fields;
 6. type parameters are ones their type accepts;
 7. no stored name is `__proto__`;
 8. embedded models follow the ownership rule above;
@@ -164,7 +164,7 @@ A write in step 4 can still make two documents equal in a unique index that stay
 **How the planner pairs documents of two contracts**
 
 1. Models pair by statement, then by name, then by where they are stored, as they do today (ADR 324, "The same coordinate is the same object").
-2. A model's entry is the one with exactly the fields it stores. If there is none, because the entry also holds an `@ignore` field, it is the only entry that holds them all and that no other model matches exactly. Otherwise the model has no entry, and rule 3 applies.
+2. A model's entry is the one with exactly the fields it stores, mapped and unmapped.
 3. Entries no pair of models accounts for go through the rules for two validators below. This happens when several root models of one collection were renamed in an earlier change that left the hash alone.
 4. In a pair of entries, stored fields that no model maps are compared by stored name. This finds an `@ignore` field.
 5. If entries of an unmanaged collection still do not pair, the plan warns that its fields changed and names the collection.
@@ -177,7 +177,7 @@ A write in step 4 can still make two documents equal in a unique index that stay
 
 ADR 267 says a SQL table may hold columns its model does not map, and leaves MongoDB out because its storage "declares collections and indexes, not fields". With `documentShapes` that reason is gone, and the decision applies to MongoDB fields:
 
-- The Prisma 6 reader puts an `@ignore` field into `ContractDefinition` as a stored field without a model field, as ADR 267 does for a column, and the shared builder writes it into `documentShapes`. The ORM and its types never see it.
+- The Prisma 6 reader puts an `@ignore` field into `ContractDefinition` as a stored field without a model field, as ADR 267 does for a column, and the shared builder writes it into `documentShapes`. The model's `storage` block in the domain plane, beside `collection` and `fields`, lists its stored name under `unmappedFields`: sorted, each name once, left out when empty, and for a variant only what it adds to its base. Without that list nobody can tell which of several models in a collection holds the field, and a rule that guesses refuses renames in schemas that never used `@ignore`. On SQL the table settles it. The list is in no hash, and `contract.d.ts` leaves it out. An embedded model cannot have one for now. A plan asks the new contract, never the old one alone, what is still held, because a saved contract is not rewritten when only `@ignore` changes. The ORM and its types never see the field.
 - The reader still accepts what it accepts today. A default or a generated value on an ignored field says nothing about storage and is not read. A type with no Prisma 8 codec is recorded as `mongo/bson@1`, which holds any value. An ignored relation field stores nothing.
 - Removing `@ignore` from a field whose type has a codec leaves storage unchanged.
 
