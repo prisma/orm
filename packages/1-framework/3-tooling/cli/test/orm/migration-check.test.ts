@@ -5,6 +5,7 @@ import type { MigrationPlanOperation } from '@internal/framework-components/cont
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { writeOpsSource } from '@internal/migration-tools/migration-writing';
 import { blindCast } from '@internal/utils/casts';
 import type { PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
@@ -253,6 +254,48 @@ describe('migration check', () => {
         },
       ]);
     });
+
+    it.each([
+      { form: 'the project', target: [] },
+      { form: 'the migration alone', target: ['20250101T0000_initial'] },
+    ])(
+      'reports a migration.ts edited after ops.json was written, checking $form',
+      async ({ target }) => {
+        const dir = await projectDir();
+        const packageDir = await seedMigration(join(dir, 'migrations'));
+        const manifest = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
+        await writeOpsSource(packageDir, {
+          migrationHash: manifest.migrationHash,
+          migrationTs: 'export default [a()];\n',
+        });
+        await writeFile(join(packageDir, 'migration.ts'), 'export default [a(), b()];\n');
+
+        const run = await harness(ormConfig()).run(['migration', 'check', ...target, '--json'], {
+          cwd: dir,
+        });
+
+        const migration = 'migrations/app/20250101T0000_initial';
+        expect(run.exitCode).toBe(4);
+        expect(diagnosticsOf(run)).toEqual([
+          {
+            code: 'MIGRATION.CHECK_OPS_OUT_OF_DATE',
+            severity: 'error',
+            summary: `${migration}/migration.ts failed the check`,
+            why: `migration.ts has changed since ops.json was written from it. db migrate runs ${migration}/ops.json, so a change to the operations in migration.ts would not run.`,
+            where: { path: `${migration}/migration.ts` },
+            meta: { spaceId: 'app' },
+            nextActions: [
+              { kind: 'user-choice', label: expect.stringMatching(/^If a deployed database/) },
+              {
+                kind: 'run-command',
+                label: 'Otherwise write ops.json again',
+                command: `node ${migration}/migration.ts`,
+              },
+            ],
+          },
+        ]);
+      },
+    );
 
     it('reports a dangling ref under its own code', async () => {
       const dir = await projectDir();
