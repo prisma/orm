@@ -95,6 +95,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
 - **Also:** `documentFitOf` and `usesKnownKeywords` (A3) learn the patterns, so that the advice for a document that does not fit still names the reason. And once a `Float` accepts `double` and `int`, a plan without contracts finds no cast from `String` to `Float` and refuses; it has to go by the type Prisma writes.
+- **A bug that is on `main` already:** for a list with nullable elements whose codec has several BSON types, such as `Json?[]`, `derive-json-schema.ts` writes a list inside a list, `['null', ['array', …]]`. Read in the code, not run; MongoDB probably refuses it. This slice gives `Float` and `BigInt` several types, so every such list would meet it. Start with a test on a server, then use `withNull` as for a nullable field.
 
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
