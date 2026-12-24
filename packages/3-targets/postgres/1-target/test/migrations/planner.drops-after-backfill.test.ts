@@ -282,17 +282,10 @@ function dropsFirst(planned: ReturnType<typeof plan>) {
 }
 
 describe('Postgres planner, drops in a plan with a --backfill', () => {
-  it('drops a column after the backfill, and says when that matters', () => {
+  it('drops a column after the backfill, with no warning', () => {
     expect(plan({ user: userWithNick }, { user: userWithName }, backfillName)).toEqual({
       steps: [...nameSteps, 'dropColumn user nick'],
-      notices: [
-        {
-          kind: 'MIGRATION.DROP_AFTER_BACKFILL',
-          summary:
-            'If the new values come from column "nick" of "user", prefer two migrations: this plan drops it right after the backfill.',
-          why: `A running version of the app may still use it, and in this migration only raw SQL can read it, because the query builder is built over the end contract. Keep it in the contract while one migration adds and fills the new field, and remove it in a later one. ${OTHERWISE}`,
-        },
-      ],
+      notices: [],
     });
   });
 
@@ -313,20 +306,28 @@ describe('Postgres planner, drops in a plan with a --backfill', () => {
       'dropNativeEnumType status',
       'disableRowLevelSecurity user',
     ]);
-    expect(planned.notices.map(({ summary }) => summary)).toEqual([
-      'If the new values come from table "note" or column "state" of "user", prefer two migrations: this plan drops them right after the backfill.',
-    ]);
+    expect(planned.notices).toEqual([]);
+  });
+
+  it.each(['billing', UNBOUND_NAMESPACE_ID])('orders the drops of namespace %s', (namespace) => {
+    expect(
+      plan({ user: userWithNick }, { user: userWithName }, backfillName, { namespace }),
+    ).toEqual({ steps: [...nameSteps, 'dropColumn user nick'], notices: [] });
   });
 
   it.each([
-    ['a named schema', 'billing', 'column "nick" of "billing"."user"'],
-    ['the unbound namespace', UNBOUND_NAMESPACE_ID, 'column "nick" of "user"'],
-  ])('orders and names the drops of %s', (_name, namespace, dropped) => {
-    const planned = plan({ user: userWithNick }, { user: userWithName }, backfillName, {
-      namespace,
-    });
-    expect(planned.steps).toEqual([...nameSteps, 'dropColumn user nick']);
-    expect(planned.notices[0]?.summary).toContain(`come from ${dropped}, prefer`);
+    ['billing', 'table "billing"."note" or column "nick" of "billing"."user"'],
+    [UNBOUND_NAMESPACE_ID, 'table "note" or column "nick" of "user"'],
+  ])('names every drop the backfill cannot read, in namespace %s', (namespace, dropped) => {
+    const planned = plan(
+      { user: userWithNick, note: noteOfUser },
+      { user: userWithName },
+      backfillName,
+      { namespace, droppedExtension: 'vector' },
+    );
+    expect(planned.notices.map(({ summary }) => summary)).toEqual([
+      `If the new values come from ${dropped}, use two migrations: this plan drops them before the backfill, which cannot read them.`,
+    ]);
   });
 
   it('keeps the order, with no warning, when nothing is backfilled', () => {

@@ -2259,14 +2259,6 @@ Runner-level failure during apply (`db init`, `db update`, `db migrate`): the pl
 
 A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: none.
 
-### MIGRATION.DROP_AFTER_BACKFILL
-
-A `warn` diagnostic of `migration plan` on PostgreSQL. The plan has a `--backfill` whose query you write, and it drops a column or table right after that step. The `summary` names what is dropped.
-
-If the new values come from what is dropped, prefer two migrations. Keep the old column or table in the contract while one migration adds and fills the new field, and remove it in a later one, once no running version of the app uses it. In a single migration the backfill can read it only through raw SQL, because the query builder is built over the end contract.
-
-If the new values come from elsewhere, there is nothing to do. What is dropped is still there while the backfill runs, with its `NOT NULL` and foreign keys, so an insert that leaves out a required column, or a delete of a row a dropped table references, fails. Payload: none.
-
 ### MIGRATION.DROP_BEFORE_BACKFILL
 
 A `warn` diagnostic of `migration plan` on PostgreSQL. The plan has a `--backfill` whose query you write, and it drops a column or table before that step, because another step needs one of the drops first. The `summary` names what is dropped, and the `why` gives the reason: a new table or its primary key takes a name the drops free, the plan drops an extension, or a dropped table's foreign key blocks a change to the table it references.

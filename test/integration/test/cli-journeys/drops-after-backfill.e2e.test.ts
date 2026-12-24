@@ -123,17 +123,7 @@ withTempDir(({ createTempDir }) => {
           'model Room {\n  id    Int @id\n  width Int\n  @@map("room")\n}\n',
           ['--delete', 'Room.size', '--backfill', 'Room.width'],
         );
-        expect(warnings).toEqual([
-          {
-            code: 'MIGRATION.DROP_AFTER_BACKFILL',
-            severity: 'warn',
-            summary:
-              'If the new values come from column "size" of "room", prefer two migrations: this plan drops it right after the backfill.',
-            why: expect.stringContaining('only raw SQL can read it'),
-            nextActions: [],
-            meta: {},
-          },
-        ]);
+        expect(warnings).toEqual([]);
 
         fillBackfill(
           ctx,
@@ -199,9 +189,7 @@ namespace billing {
           'model User {\n  id      Int    @id\n  code    String @unique\n  summary String\n  @@map("user")\n}\n',
           ['--delete', 'public.User.status', '--delete', 'billing', '--backfill', 'User.summary'],
         );
-        expect(warnings.map(({ summary }) => summary)).toEqual([
-          'If the new values come from table "billing"."note" or column "status" of "user", prefer two migrations: this plan drops them right after the backfill.',
-        ]);
+        expect(warnings).toEqual([]);
         fillBackfill(
           ctx,
           'User.summary',
@@ -246,11 +234,15 @@ namespace billing {
           'Entry',
           ...backfillName,
         ]);
-        expect(warnings.map(({ code, summary }) => ({ code, summary }))).toEqual([
+        expect(warnings).toEqual([
           {
             code: 'MIGRATION.DROP_BEFORE_BACKFILL',
+            severity: 'warn',
             summary:
               'If the new values come from table "entry", use two migrations: this plan drops it before the backfill, which cannot read it.',
+            why: expect.stringContaining('they free the name "entry_pkey"'),
+            nextActions: [],
+            meta: {},
           },
         ]);
 

@@ -53,7 +53,7 @@ export function dropOrder(input: DropOrderInput): DropOrder {
   }
   const reason = whyDropsGoFirst(input);
   return reason === undefined
-    ? { afterBackfill: true, notices: [dropAfterBackfill(drops)] }
+    ? { afterBackfill: true, notices: [] }
     : { afterBackfill: false, notices: [dropBeforeBackfill(drops, reason)] };
 }
 
@@ -188,15 +188,6 @@ function dropsText(drops: readonly DataDropCall[]): string {
   return names.length === 1
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} or ${names.slice(-1).join('')}`;
-}
-
-function dropAfterBackfill(drops: readonly DataDropCall[]): SqlPlannerConflict {
-  const them = drops.length === 1 ? 'it' : 'them';
-  return {
-    kind: 'MIGRATION.DROP_AFTER_BACKFILL',
-    summary: `If the new values come from ${dropsText(drops)}, prefer two migrations: this plan drops ${them} right after the backfill.`,
-    why: `A running version of the app may still use ${them}, and in this migration only raw SQL can read ${them}, because the query builder is built over the end contract. Keep ${them} in the contract while one migration adds and fills the new field, and remove ${them} in a later one. If the new values come from elsewhere, there is nothing to do.`,
-  };
 }
 
 function dropBeforeBackfill(drops: readonly DataDropCall[], reason: string): SqlPlannerConflict {
