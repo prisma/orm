@@ -10,7 +10,7 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 | 2 | Our published types no longer depend on one driver major (TML-4102) | Requirement 4 | | Merged in prisma/orm#31630 |
 | 2b | Our packages bring no `bson` of their own (TML-4102) | Requirement 11, and one `bson` in requirement 1 | The project on migration values, which builds BSON values in the family package | Drafted |
 | 3 | Drivers 7 and 8 are accepted (TML-4265) | Requirements 1, 2, 3 and 5, and the drivers in 9 and 10 | 2, 2b | Not started |
-| 4 | 7.0 is the oldest server, and older ones are refused (TML-4180, TML-4018) | Requirements 6 and 7, and the servers in 9 and 10 | 1 | Merged in prisma/orm#PRNUMBER |
+| 4 | 7.0 is the oldest server, and older ones are refused (TML-4180, TML-4018) | Requirements 6 and 7, and the servers in 9 and 10 | 1 | Merged in prisma/orm#31655 |
 
 - Slice 2b carries the riskiest assumption, that the BSON classes can be handed over at run time, so it begins with a trial.
 - The feature audit of requirement 7 is done: [audit-7.0.md](audit-7.0.md). It confirms 7.0, which compound wildcard indexes need. Slice 4 wrote the notes it asks for into the documentation: three uses need a newer server, six corner cases differ, and `$out` into a time-series collection needs 7.0.3. The minimum stays `7.0`, because one documented step is no reason to refuse a server.
