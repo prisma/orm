@@ -24,7 +24,6 @@
     "@internal/mongo-value": "workspace:8.0.1",
     "@internal/psl-parser": "workspace:8.0.1",
     "@internal/utils": "workspace:8.0.1",
-    "mongodb": "catalog:",
     "pathe": "^2.0.3"
   },
   "devDependencies": {

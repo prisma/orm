@@ -1,5 +1,5 @@
 import { freezeNode, IRNodeBase } from '@internal/framework-components/ir';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import type { MongoIndexKey } from '../contract-types';
 
 /**
@@ -16,7 +16,7 @@ export interface MongoIndexInput {
   readonly expireAfterSeconds?: number;
   readonly partialFilterExpression?: Record<string, unknown>;
   readonly wildcardProjection?: Record<string, 0 | 1>;
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
   readonly weights?: Record<string, number>;
   readonly default_language?: string;
   readonly language_override?: string;
@@ -45,7 +45,7 @@ export class MongoIndex extends IRNodeBase {
   declare readonly expireAfterSeconds?: number;
   declare readonly partialFilterExpression?: Record<string, unknown>;
   declare readonly wildcardProjection?: Record<string, 0 | 1>;
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
   declare readonly weights?: Record<string, number>;
   declare readonly default_language?: string;
   declare readonly language_override?: string;
