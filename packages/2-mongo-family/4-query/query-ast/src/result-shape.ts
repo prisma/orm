@@ -39,6 +39,18 @@ export type MongoFieldShape =
     }
   | { readonly kind: 'unknown' };
 
+function frozenJson(value: JsonValue): JsonValue {
+  if (typeof value !== 'object' || value === null) return value;
+  if (isJsonList(value)) return Object.freeze(value.map(frozenJson));
+  return Object.freeze(
+    Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, frozenJson(entry)])),
+  );
+}
+
+function isJsonList(value: JsonValue): value is readonly JsonValue[] {
+  return Array.isArray(value);
+}
+
 export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
   switch (shape.kind) {
     case 'unknown':
@@ -50,7 +62,7 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         nullable: shape.nullable,
         ...ifDefined(
           'members',
-          shape.members === undefined ? undefined : Object.freeze([...shape.members]),
+          shape.members === undefined ? undefined : Object.freeze(shape.members.map(frozenJson)),
         ),
       });
     case 'document':

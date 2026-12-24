@@ -21,15 +21,15 @@ model User {
 MongoDB stores whatever it is given, so a document can lack `tags`, or hold a number in `name`:
 
 ```js
-{ _id: ObjectId('65f0…a1'), name: 5 }
+{ _id: ObjectId('65f0000000000000000000a1'), name: 5 }
 ```
 
 The type of a row says `name: string` and `tags: string[]`. So the read fails:
 
 ```ts
 await db.orm.users.all();
-// RUNTIME.DECODE_FAILED: Failed to decode field name of the document with _id 65f0…a1 in
-// collection 'users' with codec 'mongo/string@1': mongo/string@1 wire value must be a string;
+// RUNTIME.DECODE_FAILED: Failed to decode field name of the document with _id
+// 65f0000000000000000000a1 in collection 'users' with codec 'mongo/string@1': mongo/string@1 wire value must be a string;
 // received 5. Repair the stored value, change the type of the field to one that holds it, or
 // leave the field out of the read. db.raw reads the document as it is stored.
 ```

@@ -47,6 +47,13 @@ describe('missingListMeansEmpty', () => {
     },
   );
 
+  it('does not hold when another namespace has a validator for the same collection', () => {
+    const { storage } = contractWith({});
+    const other = contractWith({ validator }).storage.namespaces.unbound;
+    const namespaces = { ...storage.namespaces, other };
+    expect(missingListMeansEmpty({ storage: { namespaces } }, 'posts')).toBe(false);
+  });
+
   it('does not hold for a collection the contract does not have', () => {
     expect(missingListMeansEmpty(contractWith({}), 'constructor')).toBe(false);
   });

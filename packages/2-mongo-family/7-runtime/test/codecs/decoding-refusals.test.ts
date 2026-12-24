@@ -1,5 +1,5 @@
 import { type DataTypeValue, dataType, readJsonString } from '@internal/framework-components/codec';
-import { isRuntimeError } from '@internal/framework-components/runtime';
+import { isRuntimeError, runtimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { assertShapeCodecs } from '@internal/mongo-query-ast/document-reads';
@@ -166,6 +166,28 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
       await failureOf(decodeMongoRow({ _id: 1, f: 1 }, documentOf({ f }), codecs, 'users')),
     ).toMatchObject({
       message: `Failed to decode field f of the document with _id 1 in collection 'users' with codec 'test/refuses@1': Not today. ${REPAIR}`,
+    });
+  });
+
+  it('keeps the details of a codec that refuses with a runtime error, under other names than its own', async () => {
+    const refusal = runtimeError('RUNTIME.DECODE_FAILED', 'Too loud.', { loud: 1, reason: 'loud' });
+    const codecs = newMongoCodecRegistry();
+    codecs.register(
+      mongoCodec({
+        typeId: 'test/quiet@1',
+        dataType: dataType('test/quiet', { read: (json) => json }),
+        toWire: (value: string) => value,
+        fromWire: (): string => {
+          throw refusal;
+        },
+        fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+      }),
+    );
+    const f: MongoFieldShape = { kind: 'leaf', codecId: 'test/quiet@1', nullable: false };
+    const read = decodeMongoRow({ _id: 1, f: 'HI' }, documentOf({ f }), codecs, 'users');
+    await expect(read).rejects.toMatchObject({
+      details: { ...at, loud: 1, reason: 'value-refused', path: 'f', codec: 'test/quiet@1' },
+      cause: refusal,
     });
   });
 

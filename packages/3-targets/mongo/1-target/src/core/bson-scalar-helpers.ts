@@ -26,15 +26,13 @@ import { mongoTargetError } from './mongo-target-errors';
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
- * Checks the BSON type tag rather than `instanceof`: the driver deserialises with its own load of `bson` (CommonJS, where this module may be loaded as ESM), so a value read from the database need not be an instance of the class imported here.
+ * Checks the BSON type tag rather than `instanceof`: the driver deserialises with its own load of `bson` (CommonJS, where this module may be loaded as ESM), so a value read from the database need not be an instance of the class imported here. A stored document with a `_bsontype` key is not one.
  */
 function hasBsonTypeTag(
   value: unknown,
   tag: 'Long' | 'Decimal128' | 'Binary' | 'ObjectId' | 'Int32' | 'Double' | 'BSONSymbol',
 ): boolean {
-  return (
-    typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === tag
-  );
+  return typeof value === 'object' && value !== null && bsonClassTag(value) === tag;
 }
 
 function isLong(value: unknown): value is Long {

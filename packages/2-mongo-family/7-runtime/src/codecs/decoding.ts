@@ -1,6 +1,10 @@
 import type { JsonValue } from '@internal/contract/types';
 import type { CodecCallContext } from '@internal/framework-components/codec';
-import { type RuntimeErrorEnvelope, runtimeError } from '@internal/framework-components/runtime';
+import {
+  isRuntimeError,
+  type RuntimeErrorEnvelope,
+  runtimeError,
+} from '@internal/framework-components/runtime';
 import type { MongoCodec } from '@internal/mongo-codec';
 import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import { shapeCodecMissing } from '@internal/mongo-query-ast/document-reads';
@@ -122,6 +126,7 @@ function valueRefused(
     ` with codec '${codecId}': ${message}`,
     {
       ...(isStructuredError(error) ? error.meta : undefined),
+      ...(isRuntimeError(error) ? error.details : undefined),
       codec: codecId,
       wirePreview: previewWireValue(wireValue),
     },

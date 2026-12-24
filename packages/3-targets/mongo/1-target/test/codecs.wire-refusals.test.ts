@@ -229,3 +229,18 @@ describe('codecs read a value the driver made', () => {
     expect(await mongoVectorCodec.fromWire(vector, {})).toBe(vector);
   });
 });
+
+describe('a stored document with a _bsontype key', () => {
+  it.each([
+    ['String', mongoStringCodec, 'BSONSymbol'],
+    ['Float', mongoDoubleCodec, 'Double'],
+    ['Int', mongoInt32Codec, 'Int32'],
+    ['BigInt', mongoInt64Codec, 'Long'],
+    ['ObjectId', mongoObjectIdCodec, 'ObjectId'],
+  ])('is refused as a document by %s', async (_type, codec, _bsontype) => {
+    await expect(codec.fromWire({ _bsontype } as never, {})).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      message: expect.stringContaining('received a document'),
+    });
+  });
+});

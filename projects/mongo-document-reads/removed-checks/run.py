@@ -6,7 +6,7 @@ RT=(F+'7-runtime',['test/codecs','test/mongo-runtime.decode.test.ts'])
 TG=('packages/3-targets/mongo/1-target',['test/codecs.wire-refusals.test.ts','test/date-time-codecs.test.ts'])
 OR=(F+'5-query-builders/orm',['test/collection.unreadable-documents.test.ts','test/compile.test.ts'])
 QB=(F+'5-query-builders/query-builder',['test/result-shape.test.ts','test/pipeline-result-shape.test.ts'])
-QA=(F+'4-query/query-ast',['test/decode-failures.test.ts'])
+QA=(F+'4-query/query-ast',['test/decode-failures.test.ts','test/result-shape.test.ts'])
 SC=('test/integration/test/upgrade-instructions/find-unreadable-documents',['find-unreadable-documents.test.ts','command-line.test.ts'])
 SCRIPT='skills/prisma-8/references/scripts/find-unreadable-documents.ts'
 E='src/decode-failures.ts'
@@ -50,7 +50,7 @@ CASES=[
  (SC,'script: nothing read',None,rep('if (result.read.every(','if (!result.read.every(() => true) && result.read.every(')),
  (SC,'script: values only with --values',None,rep('options.values ?','true ?')),
  (SC,'script: exit code of refused documents',None,rep('? REFUSED : 0','? 0 : 0')),
- (SC,'script: a check that did not finish',None,rep('if (result.read.some(','if (!result.read.some(')),
+ (SC,'script: a check that did not finish',None,rep('if (result.findings.length > 0 ||','if (result.findings.length < 0 &&')),
  (SC,'script: grouped by variant',None,rep("kind === undefined ? undefined : own(model.variants, kind);","undefined;")),
  (SC,'script: both halves',None,rep('        await checkField(documents.slice(half), reading);\n','')),
  (SC,'script: missing lists',None,rep("'empty-list' ? [path] : []","'empty-list' ? [] : []")),
@@ -58,6 +58,12 @@ CASES=[
  (SC,'script: stored types apart',None,rep('reason, stored]);','reason]);')),
  (SC,'script: an id that is an object',None,rep('refusal.id ?? idOf(document)',"String(document['_id'])")),
  (SC,'script: relations of an empty database',None,rep('if (relations.length > 0)','if (relations.length < 0)')),
+ (SC,'script: findings of the batch that stopped',None,rep('      } finally {\n        options.onProgress?.(result());','        options.onProgress?.(result());\n      } finally {')),
+ (CT,'every namespace of the collection',M,rep('entriesOfCollection.every(','entriesOfCollection.some(')),
+ (QA,'enum members copied to any depth',Q,rep('shape.members.map(frozenJson)','[...shape.members]')),
+ (TG,'a document with a _bsontype key','src/core/bson-scalar-helpers.ts',rep('bsonClassTag(value) === tag',"Reflect.get(value, '_bsontype') === tag")),
+ (RT,'details of a runtime error',D,rep('...(isRuntimeError(error) ? error.details : undefined),','')),
+ (OR,'an error the caller throws into updateAll','src/collection.ts',rep('for await (const row of changed()) yield row;','yield* changed();')),
  (SC,'script: relation types',None,rep('if (here.some((type) => there.includes(type))) return [];','return [];')),
 ]
 CASES=[(pk,'BASELINE','package.json',None) for pk in (RT,TG,OR,QB,QA,CT,SC)]+CASES

@@ -831,11 +831,15 @@ export class MongoCollectionImpl<
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      try {
-        yield* self.#clone({ filters: [idFilter] }).#query();
-      } catch (error) {
-        throw failureAfterWrite(error);
+      async function* changed() {
+        try {
+          yield* self.#clone({ filters: [idFilter] }).#query();
+        } catch (error) {
+          throw failureAfterWrite(error);
+        }
       }
+      // Not `yield*`, which would hand an error the caller throws into this generator to the catch above.
+      for await (const row of changed()) yield row;
     }
     return new AsyncIterableResult(gen());
   }

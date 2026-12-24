@@ -128,7 +128,7 @@ export interface Options {
   readonly values?: boolean;
   /** Reads only this collection. */
   readonly collection?: string;
-  /** Called after each batch with everything found so far. */
+  /** Called after each batch, and when a batch cannot be finished, with everything found so far. */
   readonly onProgress?: (result: Result) => void;
 }
 
@@ -430,9 +430,12 @@ export async function findUnreadableDocuments(
         const kind = discriminator === undefined ? undefined : document[discriminator];
         return typeof kind === 'string' && own(model.variants, kind) ? kind : undefined;
       });
-      for (const [kind, documents] of groups) await checkGroup(kind, documents);
-      count.documents += batch.length;
-      options.onProgress?.(result());
+      try {
+        for (const [kind, documents] of groups) await checkGroup(kind, documents);
+        count.documents += batch.length;
+      } finally {
+        options.onProgress?.(result());
+      }
     }
   }
   return result();
@@ -463,14 +466,17 @@ function relationSection(findings: readonly Finding[]): readonly string[] {
   );
 }
 
-export function report({ read, findings }: Result): string {
+export function report({ read, findings }: Result, finished = true): string {
   const refused = findings.filter((finding) => finding.kind === 'refused');
   const filled = findings.filter((finding) => finding.kind === 'missing-list');
   return [
     [
       'Documents read:',
       ...read.map(({ root, collection, documents }) => {
-        const count = documents === 0 ? 'none. Is the collection empty or misspelt?' : documents;
+        const none = finished
+          ? 'none. Is the collection empty or misspelt?'
+          : 'none, or it stopped in the first batch';
+        const count = documents === 0 ? none : documents;
         return `  ${root} (collection ${collection}): ${count}`;
       }),
     ].join('\n'),
@@ -641,7 +647,9 @@ async function main(args: readonly string[]): Promise<number> {
       },
     );
   } catch (error) {
-    if (result.read.some(({ documents }) => documents > 0)) console.log(report(result));
+    if (result.findings.length > 0 || result.read.some(({ documents }) => documents > 0)) {
+      console.log(report(result, false));
+    }
     const needsExtensions = NEEDS_EXTENSIONS.has(codeOf(error)) && values.extensions === undefined;
     return stop(
       `\nThe check did not finish: ${messageOf(error)}${

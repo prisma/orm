@@ -217,6 +217,10 @@ Not checked: embedded models, the length of a vector, and relations whose docume
         .collection('greetings')
         .insertMany([{ text: 'HI' }, { text: 'no' }]);
       await client
+        .db('early')
+        .collection('greetings')
+        .insertMany([{ text: 'no' }, { text: 'BREAK' }]);
+      await client
         .db('broken')
         .collection('greetings')
         .insertMany([...Array.from({ length: 500 }, () => ({ text: 'no' })), { text: 'BREAK' }]);
@@ -238,12 +242,18 @@ Not checked: embedded models, the length of a vector, and relations whose docume
       });
     });
 
-    it('prints what it had found when it cannot finish, and exits with 2', async () => {
-      expect(await run('broken', shouting, '--extensions', extensionModule)).toMatchObject({
-        status: 2,
-        stdout: expect.stringContaining('value-refused in 500 documents'),
-        stderr: expect.stringContaining('The check did not finish: The codec broke.'),
-      });
-    });
+    it.each([
+      ['a later batch', 'broken', 'value-refused in 500 documents'],
+      ['the first batch', 'early', 'value-refused in 1 document'],
+    ])(
+      'prints what it had found when it stops in %s, and exits with 2',
+      async (_what, database, found) => {
+        expect(await run(database, shouting, '--extensions', extensionModule)).toMatchObject({
+          status: 2,
+          stdout: expect.stringContaining(found),
+          stderr: expect.stringContaining('The check did not finish: The codec broke.'),
+        });
+      },
+    );
   });
 });

@@ -62,6 +62,17 @@ describe('a read whose select leaves out the id', () => {
 });
 
 describe('updateAll()', () => {
+  it('returns an error the caller throws into the iterator as it is', async () => {
+    const document = { _id: 'u1', display_name: 'Eve' };
+    const rows = users([{ _id: 'u1' }], [], [document, document])
+      .updateAll({ displayName: 'Eve' })
+      [Symbol.asyncIterator]();
+    await rows.next();
+    const error = decodeFailed();
+    const failure = await rows.throw?.(error).catch((thrown: unknown) => thrown);
+    expect(failure).toBe(error);
+  });
+
   it('says that the write was applied when a document it changed cannot be read', async () => {
     const failure = decodeFailed();
     await expect(
