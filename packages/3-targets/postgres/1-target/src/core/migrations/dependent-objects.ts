@@ -34,16 +34,32 @@ function nameParts(printed: string): readonly string[] {
 
 const VIEW_KINDS: ReadonlySet<string> = new Set(['view', 'materialized view']);
 
-/** Which of the objects are views a contract declares. Postgres prints a name without its schema when `searchPath`, the session's schemas in order, finds it. */
+/** A view that a session finds by its name alone, with the schema it is in. */
+export interface VisibleView {
+  readonly schema: string;
+  readonly name: string;
+}
+
+export const VISIBLE_VIEWS_SQL = `SELECT n.nspname::text AS "schema", c.relname::text AS "name"
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('v', 'm')
+  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND pg_catalog.pg_table_is_visible(c.oid)`;
+
+/** Which of the objects are views a contract declares. Postgres prints the name of a visible view without its schema, so such a name is looked up in `visibleViews`. */
 export function declaredViewsAmong(
   objects: readonly BlockingObject[],
   contract: Contract<SqlStorage>,
-  searchPath: readonly string[],
+  visibleViews: readonly VisibleView[],
 ): { readonly views: readonly DeclaredView[]; readonly others: readonly BlockingObject[] } {
   const found = objects.map((object) => {
     const parts = nameParts(object.name);
     const name = parts.at(-1);
-    const candidates = parts.length > 1 ? parts.slice(0, 1) : searchPath;
+    const candidates =
+      parts.length > 1
+        ? parts.slice(0, 1)
+        : visibleViews.filter((visible) => visible.name === name).map(({ schema }) => schema);
     const view =
       name === undefined || !VIEW_KINDS.has(object.kind)
         ? undefined

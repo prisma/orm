@@ -66,7 +66,7 @@ describe('a declared view that depends on what an operation changes', () => {
         { kind: 'function', name: 'totals()' },
       ],
       contract,
-      ['public'],
+      [{ schema: 'public', name: 'My "view"' }],
     );
 
     expect(views.map(({ sqlName }) => sqlName)).toEqual([
@@ -79,14 +79,14 @@ describe('a declared view that depends on what an operation changes', () => {
     ]);
   });
 
-  it('is found through the search path when its name has no schema', () => {
-    const found = (searchPath: readonly string[]) =>
-      declaredViewsAmong([{ kind: 'view', name: 'totals' }], contract, searchPath).views.map(
-        ({ sqlName }) => sqlName,
-      );
+  it('is the visible one when its name has no schema, and none when that one is not declared', () => {
+    const found = (schema: string) =>
+      declaredViewsAmong([{ kind: 'view', name: 'totals' }], contract, [
+        { schema, name: 'totals' },
+      ]).views.map(({ sqlName }) => sqlName);
 
-    expect(found(['billing', 'public'])).toEqual(['"billing"."totals"']);
-    expect(found(['public', 'billing'])).toEqual(['"public"."totals"']);
-    expect(found(['other'])).toEqual([]);
+    expect(found('billing')).toEqual(['"billing"."totals"']);
+    expect(found('public')).toEqual(['"public"."totals"']);
+    expect(found('other')).toEqual([]);
   });
 });

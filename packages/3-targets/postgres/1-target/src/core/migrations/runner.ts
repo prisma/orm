@@ -76,6 +76,8 @@ import {
   FEATURE_NOT_SUPPORTED,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
+  VISIBLE_VIEWS_SQL,
+  type VisibleView,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
@@ -146,8 +148,8 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database had a contract signature for the space before the run. */
   readonly signed: boolean;
-  /** The schemas the session looks in, in order, as the operation starts: an earlier one can change them. Read only when the contract declares a view. */
-  readonly searchPath: readonly string[];
+  /** The views the session finds without a schema as the operation starts; read only when the contract declares a view. */
+  readonly visibleViews: readonly VisibleView[];
 }
 
 /** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -425,15 +427,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return ok({ perSpaceResults, removedSignatures });
   }
 
-  private async readSearchPath(
-    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-  ): Promise<readonly string[]> {
-    const { rows } = await driver.query<{ schema: string }>(
-      'SELECT unnest(current_schemas(false))::text AS schema',
-    );
-    return rows.map(({ schema }) => schema);
-  }
-
   private async applyPlan(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
@@ -475,7 +468,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operations: ops,
           edges: options.migrationEdges,
           signed,
-          searchPath: declaresView ? await this.readSearchPath(driver) : [],
+          visibleViews: declaresView
+            ? (await driver.query<VisibleView>(VISIBLE_VIEWS_SQL)).rows
+            : [],
         };
 
         // Prechecks: only run if enabled
@@ -819,7 +814,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           const details = operation.target.details;
           const readers =
             error.sqlState === FEATURE_NOT_SUPPORTED ? dependentsOf(error.detail) : dependents;
-          const { views, others } = declaredViewsAmong(readers, plan.contract, plan.searchPath);
+          const { views, others } = declaredViewsAmong(readers, plan.contract, plan.visibleViews);
           if (views.length > 0 && details !== undefined) {
             return runnerFailure(
               'MIGRATION.EXECUTION_FAILED',
