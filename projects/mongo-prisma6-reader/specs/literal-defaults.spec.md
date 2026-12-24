@@ -27,13 +27,30 @@ A create that leaves the field out stores the literal, and the field is optional
 
 ADR 275 decides the attribute: "the attribute names who writes the value: `@default` is the database, `@onCreate` and `@onUpdate` are the client". `@default(false)` stays refused on MongoDB, with the message naming `@onCreate(false)`. On PostgreSQL, SQLite and MySQL `@onCreate` keeps taking functions only, because there the database fills a literal.
 
-`@onUpdate` takes no literal: a value that every update resets is not a default, and nobody asked for it. A type alias may carry `@onCreate(false)`, as it may carry a generator.
+`@onUpdate` takes no literal: a value that every update resets is not a default, and nobody asked for it. Its message says that a literal belongs in `@onCreate`. A type alias may carry `@onCreate(false)`, as it may carry a generator.
+
+The literal also decides what a document written before the field existed reads as (the project on document reads). The attribute's name doesn't suggest that, so its documentation says it.
 
 ## How a literal is read
 
-As any written value is: by the authoring entry for its syntax and the cast rule of ADR 254, into the field's codec (`readWrittenValueIntoCodec`, which enum members use). An enum field takes a member's name. A list field takes a list of element literals; today a list may not generate a value, and that stays true for functions. A `Json` field takes a `json` literal. A field holding a value object takes none. An optional field takes one. The field stored as `_id` takes none, because a second document would collide.
+**PSL.** As any written value is: by the authoring entry for its syntax and the cast rule of ADR 254, into the field's codec (`readWrittenValueIntoCodec`, once per element for a list). An enum field takes a member's name, a `Json` field a `json` literal, a list field a list of element literals. A function still may not fill a list. The MongoDB attribute registry gives `onCreate` its own spec, which sends a call to the framework's generator arm, so today's precise messages stay, and everything else to literal arms. Those arms exist only in the SQL family, so MongoDB has its own, and a test reads the same literals through both.
 
-In PSL the MongoDB attribute registry gives `onCreate` its own spec, which tries a literal beside the framework's generator arm. In TypeScript the MongoDB field builder's `.onCreate` takes a value or a `gen` call. Neither changes `packages/1-framework`.
+**TypeScript.** `.onCreate` takes an application value (`Date`, `bigint`, `Uint8Array`) or a `gen` call, and the value goes through the codec. A `Json` value may look like a call (`{ name: 'now', args: {} }`), so the MongoDB builder marks the calls its own `gen` makes and treats everything unmarked as a value. An enum field takes what `.default()` takes on SQL. `.many()` must come before `.onCreate([])`; the other order gets a message that says so.
+
+Neither changes `packages/1-framework`.
+
+### Refused, in the builder, for every source
+
+| Case | Why |
+| --- | --- |
+| The field stored as `_id`, also through an alias | A second document would collide |
+| A field of a value object, or a field that holds one | An execution default names a collection's field |
+| A variant's own field | As for generators today: a default applies to every document of the collection |
+| The discriminator field | A create on the base could store a variant without its fields |
+| A `Bson` field | PSL has no way to write a BSON value |
+| `null`, and `Json`'s JSON null | The client can't tell it from a missing value. `null` is allowed only as an element of a list whose elements are nullable |
+| A scalar literal from an alias on a list field | It is not a list |
+| A field that another model of the same collection also stores, unless that model gives it the same type, list form, enum and default | The default is stored by collection and field name, so it would fill the other model's documents too |
 
 ## What the contract stores
 
@@ -44,16 +61,28 @@ In PSL the MongoDB attribute registry gives `onCreate` its own spec, which tries
 }
 ```
 
-- `id` is `literal`, registered by the MongoDB target and served by its adapter, like every other generator.
-- `params.value` is the value in the form the field's codec writes to `contract.json` (`encodeJson`), as an enum member's `value` is. A date is its JSON text. For a list it is an array of such values. `null` never appears.
+- `id` is `literal`. The id and its generator belong to the MongoDB family, as `timestampNow` does, and the adapter registers it. Its stability is `'field'`.
 - `field` is the stored name.
+- `params.value` is the value in the contract form of the field's data type: `codec.dataType.toContract(codec.toDataTypeValue(value))`. `readContractValue(codec, value, typeParams)` reads it back.
+
+| Codec | `params.value` |
+| --- | --- |
+| Boolean, String, Int32, Double | The JSON value: `false`, `"anon"`, `7`, `1.5` |
+| Int64, read as `bigint` or `number` (a Prisma 6 `Int` is one) | Digits as text: `"7"` |
+| Decimal128, dates and times | Text |
+| Binary | Base64 text |
+| ObjectId | 24 hex digits |
+| Json | The JSON value. Object keys come back in sorted order |
+| Enum | The member's stored value |
+| Any list | An array of the above. The field's `many`, not the value, says that it is a list |
+
 - The entry is part of `execution`, so it changes `executionHash` and not the storage hash. A Prisma 6 database's signature does not change when a default does.
 
-A reader that needs the application value decodes `params.value` with the codec of the field stored under that name in that collection. The MongoDB execution context does it once, when it is created, and hands the generator the decoded value. A value the codec cannot decode fails there, before any query.
+**One function reads it.** It lives in `@internal/mongo-contract`, takes the contract, a collection, a stored name and the codecs, and returns the application value, or nothing when the field has no literal default. The execution context, the read side and the migration operation all call it. It returns a fresh value each time, copying the JSON before it decodes, because a caller may change what it gets: a `Date` handed to a user must not be the default of the next read. The execution context calls it once per default when it is created, so a value the codec refuses fails before any query. The first of the three projects to merge adds it, with the id.
 
 ## The Prisma 6 reader
 
-`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. A literal inside a composite type stays refused, because `ref.field` names a collection's field. `@id @default(5)` stays refused.
+`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. The slice first checks whether Prisma 6 accepts two models with one `@@map`; if it does, the rule about a shared collection needs a message in the reader. A literal inside a composite type stays refused, because `ref.field` names a collection's field. `@id @default(5)` stays refused.
 
 What Prisma 6 does on read with a document that lacks the field is in [the run](../prisma6-probe/missing-fields/output.txt); the project on document reads owns doing the same.
 
@@ -62,6 +91,7 @@ What Prisma 6 does on read with a document that lacks the field is in [the run](
 - **A new kind in the execution section, `{ kind: 'literal', value }`.** It says what it is, but the section's type and its reader are the framework's, and every family would have to handle it.
 - **A named function, `@onCreate(value(false))`.** It would fit the function-only rule, and it adds a word that says nothing.
 - **`@default(false)` on MongoDB meaning a client value.** Familiar, but it gives one attribute two meanings, which ADR 275 removed.
+- **Text for a `Json` literal.** It would keep the order of object keys, which canonicalization sorts, but break the rule that a value has its data type's contract form. The guide says that Prisma 8 stores such an object with sorted keys.
 - **Decoding in the generator.** A generator gets only its params, not the field's codec, so the codec's id would have to be repeated in them.
 
 ## Acceptance
@@ -69,5 +99,10 @@ What Prisma 6 does on read with a document that lacks the field is in [the run](
 1. The parity suite writes each kind of literal above in PSL and TypeScript, with byte-identical contracts.
 2. Every create method, and the insert half of `upsert`, stores the literal with the BSON type the field's codec stores, on a real server, for each MongoDB scalar type that has a literal form.
 3. A literal the field's type does not admit is refused at the literal, in PSL and TypeScript.
-4. The reader's fixtures cover each Prisma 6 literal, and a create through Prisma 6 and through Prisma 8 stores the same document.
-5. `packages/1-framework` is unchanged.
+4. The reader's fixtures cover each Prisma 6 literal, and a create through Prisma 6 and through Prisma 8 stores the same document, except for the order of keys inside a `Json` object.
+5. Each refusal is tested from PSL and TypeScript, where both can write the case.
+6. A value read from the contract and then changed does not change the next one.
+7. ADR 275 and ADR 158 are amended: the literal, its stored form, the reserved id, what it means on read, and why SQL keeps functions only.
+8. `packages/1-framework` is unchanged.
+
+`contract print` can write the literal back from the field's type, not through the generator registry. The project that builds it for MongoDB is told.
