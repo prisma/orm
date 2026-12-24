@@ -57,7 +57,15 @@ function numericOf(value: unknown): Numeric | undefined {
  */
 export function numericKey(value: unknown): string | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
-  const numeric = numericOf(value);
+  return keyOfNumeric(numericOf(value));
+}
+
+/** The `numericKey` of the number that decimal text spells. */
+export function numericKeyOfText(text: string): string | undefined {
+  return keyOfNumeric(numericOfDecimalText(text));
+}
+
+function keyOfNumeric(numeric: Numeric | undefined): string | undefined {
   if (numeric === undefined || typeof numeric === 'string') return numeric;
   const { digits, exponent } = numeric;
   const nearest = Number(`${digits}e${exponent}`);

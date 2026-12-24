@@ -30,6 +30,17 @@ export function isDecimal128Text(text: string): boolean {
   );
 }
 
+/** How `Decimal128.toString()` writes the number that `text` spells in some other way, or `undefined` when a Decimal128 does not hold it exactly. */
+export function usualDecimal128Text(text: string): string | undefined {
+  const parts = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+  if (parts === null) return undefined;
+  const [, sign, whole = '', fraction = '', power = '0'] = parts;
+  if (`${whole}${fraction}` === '') return undefined;
+  const coefficient = `${whole}${fraction}`.replace(/^0+(?=\d)/, '');
+  const written = `${sign === '-' ? '-' : ''}${decimalText(coefficient, Number(power) - fraction.length)}`;
+  return isDecimal128Text(written) ? written : undefined;
+}
+
 /** Whether `bytes`, in BSON's order, are the ones `Decimal128.fromString` gives. A decimal can be encoded in other ways, which have the same text and other bytes. */
 export function hasUsualDecimal128Bytes(bytes: Uint8Array): boolean {
   if (bytes.length !== 16) return false;

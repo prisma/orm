@@ -38,6 +38,7 @@ export function codeInsteadOf(document: object, key: string): string | undefined
     : KEY_MEANINGS.get(key)?.code;
 }
 
+/** The first key of `document` that Extended JSON gives a meaning, if it has one. */
 export function extendedJsonKeyOf(document: object): string | undefined {
   return Object.keys(document).find((key) => KEY_MEANINGS.has(key));
 }
@@ -240,6 +241,7 @@ export function checkLeaf(json: object, key: string, path: string): void {
       `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
       `write ${codeInsteadOf(json, key)} instead`,
       'extendedJsonKey',
+      json,
     );
   }
   if (Object.hasOwn(json, '$scope')) check(Reflect.get(json, '$scope'), child(path, '$scope'));

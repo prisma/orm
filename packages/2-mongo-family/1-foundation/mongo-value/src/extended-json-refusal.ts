@@ -1,3 +1,4 @@
+import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { NonExhaustive } from '@internal/utils/types';
 
@@ -15,6 +16,8 @@ export interface ExtendedJsonRefusal {
   /** What to write instead. */
   readonly fix: string;
   readonly kind: ExtendedJsonRefusalKind;
+  /** The document with a key of Extended JSON, when that is what is refused; `rightExtendedJson` says how to write it. */
+  readonly document?: object;
 }
 
 class Refused extends Error {
@@ -28,8 +31,9 @@ export function refuse(
   found: string,
   fix: string,
   kind: ExtendedJsonRefusalKind = 'other',
+  document?: object,
 ): never {
-  throw new Refused({ path, found, fix, kind });
+  throw new Refused({ path, found, fix, kind, ...ifDefined('document', document) });
 }
 
 export function resultOf<T>(run: () => T): Result<T, ExtendedJsonRefusal> {
