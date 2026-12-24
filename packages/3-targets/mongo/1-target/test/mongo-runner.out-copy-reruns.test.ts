@@ -665,6 +665,19 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       stage: '$merge',
     },
     {
+      shape: 'a $merge into the collection it reads, which a second run would change again',
+      copy: dataTransform('raise the levels', {
+        run: () =>
+          rawAggregate('members', [
+            { $match: FILTER },
+            { $set: { level: { $add: ['$level', 1] } } },
+            { $merge: { into: 'members' } },
+          ]),
+      }),
+      into: 'members',
+      stage: '$merge',
+    },
+    {
       shape: 'a $merge copy into another database',
       copy: dataTransform('move Member to members', {
         run: () =>

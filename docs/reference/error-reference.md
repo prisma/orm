@@ -2297,7 +2297,8 @@ db.getSiblingDB("shop").getCollection("orders").aggregate([{ $lookup: { from: "o
 ```
 
 - Equal counts do not show that the copy is complete when `orders_copy` held other documents before.
-- If the copy selects or changes documents, put its other stages before the `$lookup`.
+- If the copy selects or changes documents, put its other stages before the `$lookup`. A move into a time-series collection has them in the `pipeline` of its `$unionWith`.
+- A time-series collection can hold several documents under one `_id`. For one with the time field `at`, use `{ $match: { $expr: { $not: [{ $in: ["$at", "$copied.at"] }] } } }` in place of the `$match`, and compare documents that share both by hand.
 - If its `$merge` matches `on` another field, use that field in place of both `_id`s.
 - If `orders_copy` already held a document, its `_id` does not show that the copy updated it. Compare the fields the copy sets.
 - `$lookup` cannot read another database. For a copy into `archive`, use `db.getMongo().setReadPref("primary"); db.getSiblingDB("shop").getCollection("orders").find({}, { _id: 1 }).forEach(({ _id }) => { if (!db.getSiblingDB("archive").getCollection("orders_copy").findOne({ _id }, { _id: 1 })) print(_id); })`.

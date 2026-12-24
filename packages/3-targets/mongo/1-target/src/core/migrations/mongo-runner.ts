@@ -399,7 +399,7 @@ function copyTargetOfTransform(
 /**
  * Whether `run` is the copy the planner prints for a move into a collection that is not
  * time-series: an aggregate of a `$match`, then `$set` and `$unset` stages that keep each
- * document's `_id`, ending in `$merge` with only its `into` collection.
+ * document's `_id`, ending in `$merge` with only its `into`, another collection than it reads.
  */
 function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
   const [plan, ...more] = run;
@@ -410,6 +410,8 @@ function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
   const renames = (stage: Record<string, unknown>) =>
     (Object.hasOwn(stage, '$set') || Object.hasOwn(stage, '$unset')) && keepsId(stage);
   const merge: unknown = last?.['$merge'];
+  const into: unknown =
+    typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'into') : undefined;
   return (
     first !== undefined &&
     Object.keys(first).join() === '$match' &&
@@ -418,7 +420,8 @@ function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
     typeof merge === 'object' &&
     merge !== null &&
     Object.keys(merge).join() === 'into' &&
-    typeof Reflect.get(merge, 'into') === 'string' &&
+    typeof into === 'string' &&
+    into !== command.collection &&
     rest.slice(0, -1).every(renames)
   );
 }
