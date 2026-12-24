@@ -37,7 +37,7 @@ Dates from MongoDB's [lifecycle schedule](https://www.mongodb.com/legal/support-
 ## The rules that apply
 
 - The version support policy (ADR 222): we claim only versions our tests run. A minimum rises only in a new major version, or once its maker stops supporting it. Lowering one is always possible.
-- The driver record (ADR 219): one driver major at a time, and a new driver major is a breaking release. It rejects `^N || ^N+1` because the two majors' classes differ. Not yet checked: whether that still holds when an application installs only one copy.
+- The driver record (ADR 219): one driver major at a time, and a new driver major is a breaking release. It rejects `^N || ^N+1` because the two majors' classes differ. With one copy installed there is only one set of classes, and our build passed its tests on either major (see the trials).
 - Required capabilities (ADR 335): every SQL target refuses a server older than its minimum when signing and migrating. A check of whether the server is a replica set would need a new kind of refusal in the framework.
 
 ## Trials, run on 2026-12-24
@@ -52,7 +52,7 @@ Dates from MongoDB's [lifecycle schedule](https://www.mongodb.com/legal/support-
 
 - **Driver 8 at run time.** The build made with driver 7 passed unchanged with `mongodb` and `bson` 8.0.0 installed.
 - **Driver 8 in type checking.** Two errors: `CreateIndexCommand` (`ddl-commands.ts`) and `CreateIndexWireCommand` (`wire-commands.ts`) implement the driver's `CreateIndexOptions`, which no longer holds index options. The other 17 MongoDB packages check clean.
-- **`bson`.** Driver 8 refuses an `ObjectId` made by driver 7. Both drivers export every BSON class our target imports from `bson`, so the target could take them from `mongodb` and an application would need only one copy.
+- **`bson`.** Drivers 7.10.1 and 8.0.0 each refuse an `ObjectId` made by the other. Both drivers export every BSON class our target imports from `bson`, so the target could take them from `mongodb` and an application would need only one copy.
 - **Server 9.0, a real defect.** 9.0 reports a new `fixedBucketing` value for a time-series collection. Our planner reads it as a change to an option that cannot change, and refuses to plan, even when nothing changed. It accounts for most of the failures.
 - **Server 9.0, other failures.** Dropping an index that does not exist succeeds, where 8.0 refuses it. One test expects a different document id in a validation failure; not looked into yet.
 - **Test library.** `mongodb-memory-server` 11.2.0 cannot start a 9.0 replica set; 12.1.0 can.
