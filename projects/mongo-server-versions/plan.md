@@ -17,6 +17,8 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 - Slice 2 was split after its review: the types can start at once, the values wait for another branch. Both land before the release that makes MongoDB GA.
 - Until slice 4, every ordinary job runs 8.2.6, so tests of index use run on an 8.x server already. Slice 4 moves those jobs to 7.0, and adds the `explain` tests on 8.0 in the same pull request, so that no gap opens between.
 - Slice 3 tells extension authors that the driver's `CreateIndexesOptions` no longer holds index options in version 8, and that `IndexOptions` does. The upgrade trial of slice 2 ran into it.
+- Slice 3 also runs the transaction tests on version 8 of the driver. They come with prisma/orm#31627.
+- The upsert tests of prisma/orm#31621 start a replica set that MongoDB 9.0 refuses. The transaction fixtures of prisma/orm#31627 have a `startReplicaSet` that works there. The job for 9.0 needs the upsert tests to use it, so whichever of slice 1 and prisma/orm#31621 merges second makes that change.
 - Slices 2 and 3 change what the three packages publish, so the project that reduces the published names has to know about them.
 
 ## Close-out
