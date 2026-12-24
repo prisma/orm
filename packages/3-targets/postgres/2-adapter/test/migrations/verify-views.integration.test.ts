@@ -97,7 +97,10 @@ const findings = (issues: VerifyDatabaseSchemaResult['schema']['issues']) =>
     explanation: issue.explanation?.text,
   }));
 
-describe('db verify of the views a contract declares', { concurrent: false }, () => {
+describe('db verify of the views a contract declares', {
+  concurrent: false,
+  timeout: testTimeout,
+}, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
   let driver: PostgresControlDriver;
 

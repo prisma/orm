@@ -1069,6 +1069,7 @@
 ./target/types: class PostgresExtensionSchemaNode, static required method is(node: SqlSchemaIRNode): node is PostgresExtensionSchemaNode
 ./target/types: class PostgresNamespaceSchemaNode extends SqlSchemaIRNode implements DiffableNode
 ./target/types: class PostgresNamespaceSchemaNode, constructor(input: PostgresNamespaceSchemaNodeInput)
+./target/types: class PostgresNamespaceSchemaNode, readonly optional property views?: Readonly<Record<string, SqlViewIR>>
 ./target/types: class PostgresNamespaceSchemaNode, readonly required property get id(): string
 ./target/types: class PostgresNamespaceSchemaNode, readonly required property nativeEnums: readonly PostgresNativeEnumSchemaNode[]
 ./target/types: class PostgresNamespaceSchemaNode, readonly required property nodeKind: "postgres-namespace"
@@ -1211,6 +1212,7 @@
 ./target/types: interface PostgresExtensionSchemaNodeInput, readonly required property name: string
 ./target/types: interface PostgresNamespaceSchemaNodeInput
 ./target/types: interface PostgresNamespaceSchemaNodeInput, readonly optional property nativeEnums?: readonly PostgresNativeEnumSchemaNode[]
+./target/types: interface PostgresNamespaceSchemaNodeInput, readonly optional property views?: Readonly<Record<string, SqlViewIR>>
 ./target/types: interface PostgresNamespaceSchemaNodeInput, readonly required property schemaName: string
 ./target/types: interface PostgresNamespaceSchemaNodeInput, readonly required property tables: Readonly<Record<string, PostgresTableSchemaNode>>
 ./target/types: interface PostgresNativeEnumInput, readonly optional property control?: ControlPolicy
