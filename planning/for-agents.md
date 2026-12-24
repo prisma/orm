@@ -49,7 +49,7 @@ bash ~/.claude/skills/drive/scripts/start-piece.sh planning/briefs/<project>.md 
 
 A brief names the problem as a user meets it, the evidence, and the passages of the design that say what should happen. It says that the design in it is a best effort, open to challenge. It gives a decision with its reason, never as an order from Will.
 
-Six sessions at once is a lot when several are designing. The machine has 23 GB of memory, and heavy commands share one lock. What runs out first is Will's attention and yours.
+Nine projects at once, each with its own implementers, reviewers and QA, was too much: on 2026-12-24 the machine ran out of memory and had to end agents. Keep about ten agents of this work running at once, and start no project until two or three have finished. Six sessions at once is a lot when several are designing. The machine has 23 GB of memory, and heavy commands share one lock. What runs out first is Will's attention and yours.
 
 ## Between the sessions and Will
 
