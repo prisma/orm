@@ -2223,8 +2223,7 @@ export class MongoMigrationRunner {
     // Divergence from the SQL runners (postgres/sqlite): those runners gate the no-op skip on
     // `isSelfEdge` (origin === destination) only, so a non-self-edge `db update` that introspects
     // as a no-op still writes a ledger entry. Mongo skips even those.
-    const isNoOp =
-      ran.value.operationsExecuted === 0 && signatureHolds(run.signature, destination);
+    const isNoOp = ran.value.operationsExecuted === 0 && signatureHolds(run.signature, destination);
     const databasePolicies = last ? options.databasePolicies : undefined;
 
     if (last && !isPrismaContractSpace(space) && (!isNoOp || databasePolicies !== undefined)) {
@@ -2240,11 +2239,7 @@ export class MongoMigrationRunner {
     if (foundDone) {
       run.foundDone = [...run.foundDone, migration];
     } else if (!isNoOp) {
-      const failure = await this.recordMigrations(
-        run,
-        [...run.foundDone, migration],
-        destination,
-      );
+      const failure = await this.recordMigrations(run, [...run.foundDone, migration], destination);
       if (failure !== undefined) return notOk(failure);
     }
     progress.current += 1;
@@ -3384,10 +3379,7 @@ export class MongoMigrationRunner {
    */
   private ensureSignatureCompatibility(
     signature: ContractSignatureRecord | null,
-    {
-      plan,
-      migrationEdges,
-    }: Pick<MongoMigrationRunnerExecuteOptions, 'plan' | 'migrationEdges'>,
+    { plan, migrationEdges }: Pick<MongoMigrationRunnerExecuteOptions, 'plan' | 'migrationEdges'>,
   ): MongoMigrationRunnerResult | undefined {
     const [first] = migrationEdges;
     const origin = plan.origin?.storageHash;

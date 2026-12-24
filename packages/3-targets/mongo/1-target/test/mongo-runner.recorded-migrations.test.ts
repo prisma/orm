@@ -125,18 +125,21 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
   it.each([
     ['records it in the Prisma contract space', PRISMA_CONTRACT_SPACE_ID, ['c1']],
     ['writes no signature in the space of the application', 'app', []],
-  ])('%s when every operation of the first was found done and there is no signature', async (_name, space, expected) => {
-    const { harness, written } = harnessWithSignature();
-    harness.driver.failUpdateManyWith(
-      Object.assign(new Error('refused'), { name: 'MongoServerError', code: 2 }),
-    );
+  ])(
+    '%s when every operation of the first was found done and there is no signature',
+    async (_name, space, expected) => {
+      const { harness, written } = harnessWithSignature();
+      harness.driver.failUpdateManyWith(
+        Object.assign(new Error('refused'), { name: 'MongoServerError', code: 2 }),
+      );
 
-    await runMigrations(harness, [[checked('first')], [unchecked('second')]], space).catch(
-      () => undefined,
-    );
+      await runMigrations(harness, [[checked('first')], [unchecked('second')]], space).catch(
+        () => undefined,
+      );
 
-    expect(written).toEqual(expected);
-  });
+      expect(written).toEqual(expected);
+    },
+  );
 });
 
 describe('the advice after a stop', () => {
@@ -148,8 +151,7 @@ describe('the advice after a stop', () => {
 
   it('says nothing about a copy of a recorded migration, which no run repeats', () => {
     const copy = dataTransform('copy', {
-      run: () =>
-        rawAggregate('readings', [{ $unionWith: { coll: 'old' } }, { $out: 'readings' }]),
+      run: () => rawAggregate('readings', [{ $unionWith: { coll: 'old' } }, { $out: 'readings' }]),
     });
     const operations = [copy, dropCollection('old')];
     const progress = { ...newApplyProgress(), operations, finished: 1 };

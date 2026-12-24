@@ -237,7 +237,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     };
   }
 
-  const fixNames = () => db().collection('users').updateOne({ name: 'ada' }, { $set: { name: 'b' } });
+  const fixNames = () =>
+    db()
+      .collection('users')
+      .updateOne({ name: 'ada' }, { $set: { name: 'b' } });
 
   it.each([
     ['the application', APP_SPACE_ID],
@@ -371,21 +374,24 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     it.each([
       ['a database without a signature', true],
       ['a signed database', false],
-    ])('stops before its first operation when it was planned for %s that has moved since', async (_name, unsigned) => {
-      await sign(FIRST);
+    ])(
+      'stops before its first operation when it was planned for %s that has moved since',
+      async (_name, unsigned) => {
+        await sign(FIRST);
 
-      const late = await run([first, second], { unsigned });
+        const late = await run([first, second], { unsigned });
 
-      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
-        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        completed: [],
-        signature: FIRST,
-        invariants: [],
-        ledger: [],
-        counts: {},
-      });
-      expect(whyOf(late)).toContain('Run the command again');
-    });
+        expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
+          outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+          completed: [],
+          signature: FIRST,
+          invariants: [],
+          ledger: [],
+          counts: {},
+        });
+        expect(whyOf(late)).toContain('Run the command again');
+      },
+    );
 
     it('stops at its next operation when its signature is moved under it, and says to run db verify', async () => {
       await sign(START);
