@@ -777,6 +777,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/2-authoring/contract-ts',
           name: '@internal/mongo-contract-ts',
           entry: 'contract-ts',
+          subpaths: ['.', 'config-types', 'contract-builder'],
+          unpublished: {
+            'relation-indexes':
+              "only our PSL source and Prisma 6 reader word a relation's missing or refused index with it",
+          },
         },
         {
           dir: 'packages/2-mongo-family/3-tooling/emitter',

@@ -253,3 +253,4 @@ No capability changes how foreign keys are planned.
 **Out of scope:**
 - Runtime emulated referential integrity.
 - Cross-target rollout beyond Postgres.
+- MongoDB relations, which have no foreign keys: [ADR 358](ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md).

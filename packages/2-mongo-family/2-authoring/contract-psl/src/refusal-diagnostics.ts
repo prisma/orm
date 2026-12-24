@@ -10,8 +10,10 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  RelationIndexRefusal,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
+import { suggestedIndexNameOf } from '@internal/mongo-contract-ts/relation-indexes';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -292,6 +294,33 @@ function unsupportedNameDiagnostic(
         `A relation of model "${key.model}" is named "${name}", ${UNSUPPORTED_NAME_REASON}`,
       );
   }
+}
+
+/** The diagnostic for a relation whose index has a name another index already has, at the relation. `sites` lists each index at the position the schema writes it, also those merged away. */
+export function relationIndexDiagnostic(
+  refusal: RelationIndexRefusal,
+  sites: SchemaSites,
+): PslDiagnostic {
+  const { key, collection, name, takenBy, fields } = refusal;
+  const label = `${key.model}.${key.relation}`;
+  const holder =
+    takenBy.kind === 'index'
+      ? indexSiteOf(sites, takenBy.model, takenBy.position).label
+      : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
+  const wayOut = refusal.takenByUnique
+    ? `Write @@index([${fields.join(', ')}], map: "${suggestedIndexNameOf(refusal)}") on model "${key.model}" for the relation, which leaves the unique index as it is`
+    : takenBy.kind === 'index'
+      ? 'Give that index another name with `map`'
+      : 'Write an @@index with `map` for one of the two relations';
+  return atField(
+    fieldSiteOf(sites, {
+      kind: 'field',
+      owner: { kind: 'model', name: key.model },
+      field: key.relation,
+    }),
+    'PSL_INVALID_INDEX',
+    `Relation field "${label}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${wayOut}, or add \`index: false\` to @relation to do without its index.`,
+  );
 }
 
 /**

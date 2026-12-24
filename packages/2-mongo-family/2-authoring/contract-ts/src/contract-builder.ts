@@ -85,9 +85,9 @@ import {
 import { contractError } from './contract-errors';
 import { buildContractDefinition, type DslContractInput } from './contract-lowering';
 import type { EnumTypeHandle } from './enum-type';
-import { mergeRedundantIndexes, refusalAtWrittenPositions } from './merge-redundant-indexes';
-import { nameIndexes } from './name-indexes';
-import { authoringWarningOf, refusalError } from './refusal-errors';
+import { refusalAtWrittenPositions } from './merge-redundant-indexes';
+import { prepareIndexes } from './prepare-indexes';
+import { authoringWarningOf, refusalError, relationIndexError } from './refusal-errors';
 import { refuseScalarArgument, refusingRemovedFieldHelpers } from './removed-field-presets';
 import type { MongoTypeInstance, ScalarFieldType, TypeHelpersOfPacks } from './type-helpers';
 
@@ -1315,12 +1315,24 @@ type ReferenceOptions<
   readonly to: To;
 };
 
+type IndexedReferenceOptions<
+  Target extends ModelNameInput,
+  From extends StringListInput,
+  To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
+> = ReferenceOptions<Target, From, To> & {
+  /**
+   * Whether the `from` fields get an index, which `include` needs from the other
+   * side. Defaults to `true`; none is added when another index serves the relation.
+   */
+  readonly index?: boolean;
+};
+
 type BelongsToOptions<
   Target extends ModelNameInput,
   From extends StringListInput,
   To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
   Nullable extends boolean,
-> = ReferenceOptions<Target, From, To> & {
+> = IndexedReferenceOptions<Target, From, To> & {
   /**
    * Whether the related document may be absent. Defaults to whether any `from`
    * field is optional; an explicit value that contradicts them is rejected.
@@ -1472,15 +1484,22 @@ function belongsTo<
   const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
 >(
   target: Target,
-  options: ReferenceOptions<Target, From, To>,
+  options: IndexedReferenceOptions<Target, From, To>,
 ): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, undefined>;
 function belongsTo(
   target: ModelNameInput,
-  options: ReferenceOptions<ModelNameInput, StringListInput, RelationTargetFieldsInput<string>> & {
+  options: IndexedReferenceOptions<
+    ModelNameInput,
+    StringListInput,
+    RelationTargetFieldsInput<string>
+  > & {
     readonly optional?: boolean;
   },
 ) {
-  return createReferenceRelationBuilder(target, 'N:1', options, options.optional);
+  return {
+    ...createReferenceRelationBuilder(target, 'N:1', options, options.optional),
+    ...ifDefined('__index', options.index),
+  };
 }
 
 export const rel = {
@@ -1643,16 +1662,18 @@ function buildContractFromDsl<const Input extends DslContractInput>(
   const { codecLookup, dataTypes } =
     lookups ??
     stackLookupsOf([input.family, input.target, ...Object.values(input.extensions ?? {})]);
-  const merged = mergeRedundantIndexes(nameIndexes(definition), codecLookup, dataTypes);
-  const built = buildMongoContractFromDefinition(merged.definition, codecLookup, dataTypes);
+  const prepared = prepareIndexes(definition, codecLookup, dataTypes);
+  const built = buildMongoContractFromDefinition(prepared.definition, codecLookup, dataTypes);
   flushAuthoringWarnings(
     (built.ok ? built.value.warnings : built.failure.warnings).map(authoringWarningOf),
   );
   if (!built.ok) {
     const [first] = built.failure.refusals;
     assertDefined(first, 'a refused build has at least one refusal');
-    throw refusalError(refusalAtWrittenPositions(first, merged.removedIndexes));
+    throw refusalError(refusalAtWrittenPositions(first, prepared.removedIndexes));
   }
+  const [relationRefusal] = prepared.relationRefusals;
+  if (relationRefusal !== undefined) throw relationIndexError(relationRefusal);
   return blindCast<
     MongoContractResult<Input>,
     "the built contract's type erases the input's literal type parameters; MongoContractResult<Input> re-applies them so callers see the precise model/value-object/roots/namespace shapes"

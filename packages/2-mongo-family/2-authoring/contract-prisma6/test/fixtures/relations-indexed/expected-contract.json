@@ -1,0 +1,278 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "User": {
+      "namespace": "unbound",
+      "model": "User"
+    },
+    "Post": {
+      "namespace": "unbound",
+      "model": "Post"
+    },
+    "Profile": {
+      "namespace": "unbound",
+      "model": "Profile"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "User": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "email": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "posts": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Post"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["authorId"]
+                }
+              },
+              "profile": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Profile"
+                },
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["userId"]
+                }
+              },
+              "written": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Post"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["coauthorId"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "User",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "email": {
+                  "field": "email"
+                }
+              }
+            }
+          },
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "authorId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "coauthorId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "author": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "User"
+                },
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["authorId"],
+                  "targetFields": ["id"]
+                }
+              },
+              "coauthor": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "User"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["coauthorId"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "authorId": {
+                  "field": "authorId"
+                },
+                "coauthorId": {
+                  "field": "coauthor_id"
+                }
+              }
+            }
+          },
+          "Profile": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "userId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "user": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "User"
+                },
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["userId"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Profile",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "userId": {
+                  "field": "userId"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "54fc48b620b8f0da4f38725c2b9c74dbf560cdb4c2bc73beeef8cf9538ea9ecc",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "User": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "User_email_key",
+                  "keys": [
+                    {
+                      "field": "email",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            },
+            "Post": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_authorId_idx",
+                  "keys": [
+                    {
+                      "field": "authorId",
+                      "direction": -1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_coauthor_id_authorId_idx",
+                  "keys": [
+                    {
+                      "field": "coauthor_id",
+                      "direction": 1
+                    },
+                    {
+                      "field": "authorId",
+                      "direction": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "Profile": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Profile_userId_key",
+                  "keys": [
+                    {
+                      "field": "userId",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -234,6 +234,11 @@ export const relationFieldSpec = fieldAttribute('relation', {
       type: optional(list(referencedFieldRef(), { allowEmpty: false, unique: true })),
       documentation: 'The corresponding fields on the referenced model.',
     },
+    index: {
+      type: optional(oneOf(bool(), str())),
+      documentation:
+        'Whether the relation’s `fields` get an index, which reading the relation from the other side needs. Defaults to `true`; none is added when another index serves the relation. Write `false` for no index. An index name is refused: an index that serves the relation is used without naming it.',
+    },
   },
 });
 export type RelationFieldOutput = InferAttr<typeof relationFieldSpec>;

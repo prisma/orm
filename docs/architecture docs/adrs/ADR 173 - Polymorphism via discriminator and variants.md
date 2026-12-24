@@ -256,7 +256,7 @@ db.tasks.createIndex({ externalRef: 1 }, {
 
 | Target | Who writes the condition | How |
 |---|---|---|
-| MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. |
+| MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. The index a variant's relation gets has no condition and covers the collection ([ADR 358](ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md)). |
 | Postgres, SQLite | The user | ``@@index([externalRef], unique: true, where: sql`type = 'bug'`)`` on the variant. |
 | MySQL, MariaDB | Nobody | These targets refuse partial indexes. Declare the field and its index on the base model, where the index covers the rows of every variant, or give the variant its own table. The ORM client cannot create rows of such a variant there, so they are inserted with SQL. |
 

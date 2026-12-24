@@ -66,9 +66,19 @@ export interface ReferenceRelationNode extends RelationNodeBase {
     readonly localFields: readonly string[];
     readonly targetFields: readonly string[];
   };
+  /** An `index` choice belongs to an `AuthoredContractDefinition`, which `prepareIndexes` turns into this form. */
+  readonly index?: never;
 }
 
 export type RelationNode = EmbedRelationNode | ReferenceRelationNode;
+
+/** A relation as a Prisma 8 source writes it, with whether it asks for an index. */
+export type AuthoredRelationNode =
+  | EmbedRelationNode
+  | (Omit<ReferenceRelationNode, 'index'> & {
+      /** `false` leaves the relation without an index of its own. */
+      readonly index?: boolean;
+    });
 
 /** A variant's base model and the discriminator value that selects the variant, as the source wrote it. */
 export interface VariantBaseNode {
@@ -100,6 +110,11 @@ export interface ModelNode {
   readonly base?: VariantBaseNode;
 }
 
+/** A model as a Prisma 8 source writes it, before `prepareIndexes`. */
+export interface AuthoredModelNode extends Omit<ModelNode, 'relations'> {
+  readonly relations?: readonly AuthoredRelationNode[];
+}
+
 export interface ValueObjectNode {
   readonly name: string;
   readonly fields: readonly FieldNode[];
@@ -119,4 +134,9 @@ export interface ContractDefinition {
   readonly writesCollectionValidators: boolean;
   /** Warnings the source collected before the build, reported with the build's own. */
   readonly warnings: readonly AuthoringWarning[] | undefined;
+}
+
+/** A definition as a Prisma 8 source writes it. The builder does not take it: `prepareIndexes` turns it into the definition the builder takes. */
+export interface AuthoredContractDefinition extends Omit<ContractDefinition, 'models'> {
+  readonly models: readonly AuthoredModelNode[];
 }

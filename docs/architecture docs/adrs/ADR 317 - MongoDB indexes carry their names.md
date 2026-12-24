@@ -60,18 +60,23 @@ flowchart LR
     p6[Prisma 6 reader]
   end
   name[nameIndexes]
+  relation[addRelationIndexes]
   merge[mergeRedundantIndexes]
   builder[Builder]
   psl --> name
   ts --> name
-  name --> merge
+  name --> relation
+  relation --> merge
   merge --> builder
   p6 --> builder
 ```
 
-1. `nameIndexes` gives every index written without a name its default name. Prisma 8 PSL and `defineContract` call it. The Prisma 6 reader names its indexes itself.
-2. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. Two identical indexes with different names are both kept, because the user named them apart.
-3. The builder takes each name from the definition. It refuses two identical indexes in one collection, because MongoDB cannot hold both, and two indexes with one name in one collection (`indexNameDuplicate`).
+Prisma 8 PSL and `defineContract` call `prepareIndexes`, which runs the first three steps in this order.
+
+1. `nameIndexes` gives every index written without a name its default name. The Prisma 6 reader names its indexes itself.
+2. `addRelationIndexes` gives each relation that needs one an index with its default name, such as `authorId_1` ([ADR 358](ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md)). When an index that does not serve the relation has that name, the schema is refused at the relation.
+3. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. Two identical indexes with different names are both kept, because the user named them apart.
+4. The builder takes each name from the definition. It refuses two identical indexes in one collection, because MongoDB cannot hold both, and two indexes with one name in one collection (`indexNameDuplicate`).
 
 ## How the planner pairs indexes
 

@@ -311,6 +311,18 @@
         "entries": {
           "collection": {
             "posts": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "authorId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "authorId_1"
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -519,7 +531,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "247531eaeaefcfb185a8c392b36fee8a8066a9b85be7329f48517f6d362e54d2"
+    "storageHash": "0f98a30f8606be70b9ba45885704f278230a609c9bc5f30533ceb6f4f032bae5"
   },
   "requiredCapabilities": [],
   "extensions": {},

@@ -35,14 +35,14 @@ import {
   type MongoIndexOptionsInput,
 } from '@internal/mongo-contract';
 import {
+  type AuthoredContractDefinition,
+  type AuthoredRelationNode,
   type BuildRefusal,
   buildMongoContractFromDefinition,
-  type ContractDefinition,
   type FieldNode,
   type IndexNode,
   type ModelNode,
-  mergeRedundantIndexes,
-  nameIndexes,
+  prepareIndexes,
   type RelationNode,
   type RemovedIndex,
   type ValueObjectNode,
@@ -118,6 +118,7 @@ import {
   type IndexSite,
   type ModelSites,
   refusalDiagnostic,
+  relationIndexDiagnostic,
   type SchemaSites,
   type Site,
 } from './refusal-diagnostics';
@@ -1224,7 +1225,7 @@ export function interpretPslDocumentToMongoContract(
   const fieldSites = new Map<string, FieldSite>();
   const modelSites = new Map<string, ModelSites>();
   const droppedFields = new Set<string>();
-  const relationsByModel = new Map<string, RelationNode[]>();
+  const relationsByModel = new Map<string, AuthoredRelationNode[]>();
   const modelDrafts: {
     readonly symbol: ModelSymbol;
     readonly node: Omit<ModelNode, 'relations'>;
@@ -1233,7 +1234,7 @@ export function interpretPslDocumentToMongoContract(
   for (const pslModel of allModels) {
     const specContext = specContextFor(pslModel);
     const fields: FieldNode[] = [];
-    const relations: RelationNode[] = [];
+    const relations: AuthoredRelationNode[] = [];
     relationsByModel.set(pslModel.name, relations);
 
     for (const field of Object.values(pslModel.fields)) {
@@ -1272,6 +1273,13 @@ export function interpretPslDocumentToMongoContract(
           : undefined;
 
         if (field.list || !(relation?.fields && relation?.references)) {
+          if (relationNode !== undefined && relation?.index !== undefined) {
+            diagnostics.push({
+              code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+              message: `Relation field "${pslModel.name}.${field.name}" cannot declare index. Write it on the relation field of "${target.name}" that has fields and references.`,
+              ...source.at(nodePslSpan(relationNode.syntax, sources)),
+            });
+          }
           backrelationCandidates.push({
             modelName: pslModel.name,
             targetModelName: target.name,
@@ -1284,12 +1292,20 @@ export function interpretPslDocumentToMongoContract(
         }
 
         if (!physicalNames.has(target)) continue;
+        if (relationNode !== undefined && typeof relation.index === 'string') {
+          diagnostics.push({
+            code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+            message: `Relation field "${pslModel.name}.${field.name}" has index: "${relation.index}", but on MongoDB index takes true or false, not a name. An index that serves the relation is used without naming it. Remove index, or write index: false for no index.`,
+            ...source.at(nodePslSpan(relationNode.syntax, sources)),
+          });
+        }
         relations.push({
           relationName: field.name,
           toModel: target.name,
           cardinality: 'N:1',
           on: { localFields: relation.fields, targetFields: relation.references },
           nullable: field.optional,
+          ...(typeof relation.index === 'boolean' ? { index: relation.index } : {}),
         });
         const nullability = resolveToOneRelationNullable({
           declaredNullable: field.optional,
@@ -1498,7 +1514,7 @@ export function interpretPslDocumentToMongoContract(
     ...node,
     relations: relationsByModel.get(node.modelName) ?? [],
   }));
-  const written: ContractDefinition = {
+  const written: AuthoredContractDefinition = {
     target: input.target,
     ...ifDefined('extensions', input.extensionPacks),
     // Variants come last, so each collection lists a variant's indexes after its base's, as earlier releases did.
@@ -1511,8 +1527,8 @@ export function interpretPslDocumentToMongoContract(
     writesCollectionValidators: true,
     warnings: undefined,
   };
-  const { definition, removedIndexes } = mergeRedundantIndexes(
-    nameIndexes(written),
+  const { definition, relationRefusals, removedIndexes } = prepareIndexes(
+    written,
     codecLookup,
     input.dataTypes,
   );
@@ -1528,6 +1544,9 @@ export function interpretPslDocumentToMongoContract(
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);
+  }
+  for (const refusal of relationRefusals) {
+    diagnostics.push(relationIndexDiagnostic(refusal, { ...sites, models: modelSites }));
   }
 
   if (!built.ok || diagnostics.length > 0 || (input.seedDiagnostics?.length ?? 0) > 0) {

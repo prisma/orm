@@ -2,10 +2,8 @@ import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { indexLookupKey } from '@internal/mongo-contract';
 import { blindCast } from '@internal/utils/casts';
-import { checkModelIndexes } from './build-collections';
-import { buildEnums } from './build-enums';
-import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import type { BuildRefusal } from './build-refusals';
+import { checkedModelsOf } from './checked-models';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 
 /** An index the merge removed: the model that wrote it and its position in that model's indexes as written. */
@@ -31,32 +29,24 @@ function positionKey({ model, position }: RemovedIndex): string {
 }
 
 /**
- * Removes each identical or redundant index in a collection, for the Prisma 8 authoring sources to call after `nameIndexes` and before the builder. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
+ * Removes each identical or redundant index in a collection, which `prepareIndexes` calls last. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
  */
 export function mergeRedundantIndexes(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
 ): MergedIndexes {
-  const refusalsLeftToTheBuilder: BuildRefusal[] = [];
-  const models = inheritVariantCollections(definition.models, refusalsLeftToTheBuilder);
-  const variantValues = decidePolymorphism({
-    models,
-    enums: buildEnums(definition, codecLookup, refusalsLeftToTheBuilder),
-    codecLookup,
-    dataTypes,
-    refusals: refusalsLeftToTheBuilder,
-  });
-  const modelsByName = new Map(models.map((model) => [model.modelName, model]));
   const heldByCollection = new Map<string, HeldIndex[]>();
   const removedIndexes: RemovedIndex[] = [];
 
-  for (const model of models) {
-    const { collection } = model;
-    if (!collection) continue;
+  for (const { model, collection, indexes } of checkedModelsOf(
+    definition,
+    codecLookup,
+    dataTypes,
+  )) {
     const held = heldByCollection.get(collection) ?? [];
     heldByCollection.set(collection, held);
-    checkModelIndexes(model, modelsByName, variantValues).forEach((checked, position) => {
+    indexes.forEach((checked, position) => {
       if (checked.kind === 'refused') return;
       const index: HeldIndex = {
         model: model.modelName,

@@ -276,7 +276,9 @@ describe('buildMongoContractFromDefinition', () => {
         codecLookup,
         dataTypes,
       ),
-    ).toThrow('Call nameIndexes on the definition before building it.');
+    ).toThrow(
+      'Call prepareIndexes on the definition before building it, or name each index in the source.',
+    );
   });
 
   it('names each index as written, and an unnamed one after its stored keys', () => {

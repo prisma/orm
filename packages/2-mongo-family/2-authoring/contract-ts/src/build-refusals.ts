@@ -161,7 +161,7 @@ export type BuildRefusal = NonExhaustive<
       readonly firstPosition: number;
       readonly signature: string;
     }
-  /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
+  /** Two indexes of one collection with one name, written or given by `prepareIndexes`. */
   | {
       readonly kind: 'indexNameDuplicate';
       readonly key: IndexKey;

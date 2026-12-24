@@ -1618,6 +1618,12 @@ model Item {
                     }),
                   }),
                   posts: new MongoCollection({
+                    indexes: [
+                      new MongoIndex({
+                        name: 'authorId_1',
+                        keys: [{ field: 'authorId', direction: 1 }],
+                      }),
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',

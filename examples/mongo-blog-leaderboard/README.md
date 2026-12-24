@@ -13,10 +13,10 @@ The headline query ranks authors by post count, attaches the most recent post da
   - `Article` (`@@base(Post, "article")`) with a `summary`
   - `Tutorial` (`@@base(Post, "tutorial")`) with `difficulty` and `duration`
 
-`Post` declares two MongoDB indexes through PSL:
+The `posts` collection has two indexes:
 
-- `@@index([authorId])` — supports the `authorId` lookup join key
-- `@@index([sort(createdAt, Desc)])` — supports time-ordered reads
+- `authorId_1`, which the relation `author` gets without an `@@index`, so a lookup by `authorId` does not read the whole collection
+- `createdAt_-1`, from `@@index([sort(createdAt, Desc)])`, for time-ordered reads
 
 > Note on syntax: the function form `[sort(createdAt, Desc)]` is the supported PSL surface for sort direction; the alternate `[createdAt], { sort: -1 }` shorthand is not parsed.
 

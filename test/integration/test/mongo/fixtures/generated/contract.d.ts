@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966'>;
+  StorageHashBase<'18a503d62dfba2810671de27a76a09ad101b613741dd8c417cf20d28ed876616'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -120,6 +120,13 @@ type ContractBase = Omit<
         readonly entries: {
           readonly collection: {
             readonly tasks: {
+              readonly indexes: readonly [
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'assigneeId' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'assigneeId_1';
+                },
+              ];
               readonly kind: 'mongo-collection';
               readonly validator: {
                 readonly jsonSchema: {

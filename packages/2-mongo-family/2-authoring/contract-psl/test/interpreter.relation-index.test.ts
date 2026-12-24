@@ -1,0 +1,194 @@
+import { mongoCodecLookup } from '@internal/mongo-contract/test';
+import { describe, expect, it } from 'vitest';
+import { interpretMongoContract } from './interpreter-test-helpers';
+import { mongoDataTypeSupport } from './mongo-type-lookups';
+
+const lookups = {
+  scalarTypes: new Map([
+    ['String', 'mongo/string@1'],
+    ['ObjectId', 'mongo/objectId@1'],
+  ]),
+  defaultFunctionRegistry: new Map(),
+  codecLookup: mongoCodecLookup,
+  dataTypes: mongoDataTypeSupport,
+} as const;
+
+function refusalsOf(schema: string) {
+  const result = interpretMongoContract(schema, lookups);
+  return result.ok
+    ? []
+    : result.failure.diagnostics.map(({ code, message, span }) => ({
+        code,
+        message,
+        at: span === undefined ? undefined : schema.slice(span.start.offset, span.end.offset),
+      }));
+}
+
+function schemaWith(input: { readonly posts?: string; readonly author: string }): string {
+  return `model User {
+  id    ObjectId @id @map("_id")
+  posts Post[]${input.posts ?? ''}
+  @@map("users")
+}
+
+model Post {
+  id       ObjectId @id @map("_id")
+  authorId ObjectId
+  author   User @relation(${input.author})
+  @@map("posts")
+}
+`;
+}
+
+describe('the index argument of @relation', () => {
+  it('refuses an index name and says what to write', () => {
+    expect(
+      refusalsOf(
+        schemaWith({ author: 'fields: [authorId], references: [id], index: "by_author"' }),
+      ),
+    ).toEqual([
+      {
+        code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+        message:
+          'Relation field "Post.author" has index: "by_author", but on MongoDB index takes true or false, not a name. An index that serves the relation is used without naming it. Remove index, or write index: false for no index.',
+        at: '@relation(fields: [authorId], references: [id], index: "by_author")',
+      },
+    ]);
+  });
+
+  it('is refused on the side without the fields', () => {
+    expect(
+      refusalsOf(
+        schemaWith({
+          posts: ' @relation(index: false)',
+          author: 'fields: [authorId], references: [id]',
+        }),
+      ),
+    ).toEqual([
+      {
+        code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+        message:
+          'Relation field "User.posts" cannot declare index. Write it on the relation field of "Post" that has fields and references.',
+        at: '@relation(index: false)',
+      },
+    ]);
+  });
+});
+
+describe('a refusal of a relation whose index name is taken', () => {
+  it('names the written index when an index before it was merged into another', () => {
+    expect(
+      refusalsOf(`model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id       ObjectId @id @map("_id")
+  title    String   @unique
+  authorId ObjectId
+  author   User @relation(fields: [authorId], references: [id])
+  @@index([title])
+  @@index([authorId], sparse: true)
+  @@map("posts")
+}
+`),
+    ).toEqual([
+      {
+        code: 'PSL_INVALID_INDEX',
+        message:
+          'Relation field "Post.author" implies the index "authorId_1" in collection "posts", but @@index([authorId], sparse: true) on model "Post" has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation to do without its index.',
+        at: 'author   User @relation(fields: [authorId], references: [id])',
+      },
+    ]);
+  });
+});
+
+describe('a refusal of a relation whose index name a unique index has', () => {
+  const profile = (indexes: string) => `model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Profile {
+  id     ObjectId  @id @map("_id")
+  userId ObjectId?
+  user   User?     @relation(fields: [userId], references: [id])
+  @@unique([userId], sparse: true)
+  ${indexes}
+  @@map("profiles")
+}
+`;
+
+  it('offers a named plain index, which is accepted, so that uniqueness is not given up', () => {
+    expect(refusalsOf(profile(''))).toMatchObject([
+      {
+        message:
+          'Relation field "Profile.user" implies the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" has that name and does not serve the relation. Write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, which leaves the unique index as it is, or add `index: false` to @relation to do without its index.',
+      },
+    ]);
+    expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);
+  });
+
+  it('offers each variant an index with a name of its own, and both are accepted together', () => {
+    const variants = (article: string, video: string) => `model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+  @@map("posts")
+}
+
+model Article {
+  ownerId ObjectId
+  owner   User @relation(fields: [ownerId], references: [id])
+  @@unique([ownerId], sparse: true)
+  ${article}
+  @@base(Post, "article")
+}
+
+model Video {
+  ownerId ObjectId
+  owner   User @relation(fields: [ownerId], references: [id])
+  ${video}
+  @@base(Post, "video")
+}
+`;
+    const offered = refusalsOf(variants('', '')).map(
+      ({ message }) => /Write (@@index\(.*?\)) on model/.exec(message)?.[1] ?? message,
+    );
+
+    expect(offered).toEqual([
+      '@@index([ownerId], map: "Article_ownerId_lookup")',
+      '@@index([ownerId], map: "Video_ownerId_lookup")',
+    ]);
+    const [article = '', video = ''] = offered;
+    expect(refusalsOf(variants(article, video))).toEqual([]);
+  });
+});
+
+describe('a refusal of an index the user wrote beside a relation index', () => {
+  it('points at the written index', () => {
+    expect(
+      refusalsOf(`model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id       ObjectId @id @map("_id")
+  title    String   @unique
+  authorId ObjectId
+  author   User @relation(fields: [authorId], references: [id])
+  @@index([authorId])
+  @@index([title], sparse: true)
+  @@map("posts")
+}
+`),
+    ).toMatchObject([{ code: 'PSL_INVALID_INDEX', at: '@@index([title], sparse: true)' }]);
+  });
+});
