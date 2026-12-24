@@ -55,9 +55,18 @@ The driver is 7.5.0, from the lockfile, or 8.0.0.
 - **Driver 8 at run time.** The build made with driver 7 passed unchanged with `mongodb` and `bson` 8.0.0 installed.
 - **Driver 8 in type checking.** Two errors: `CreateIndexCommand` (`ddl-commands.ts`) and `CreateIndexWireCommand` (`wire-commands.ts`) implement the driver's `CreateIndexOptions`, which no longer holds index options. The other 17 MongoDB packages check clean.
 - **`bson`.** Drivers 7.10.1 and 8.0.0 each refuse an `ObjectId` made by the other. Both drivers export every BSON class our target imports from `bson`, and `EJSON` as `BSON.EJSON`. Importing them from `mongodb` would load the whole driver: 159 files and about 115 ms, against 2 files and 12 to 19 ms for `bson`.
-- **Server 9.0, a real defect.** 9.0 reports a new `fixedBucketing` value for a time-series collection. Our planner reads it as a change to an option that cannot change, and refuses to plan, even when nothing changed. It accounts for most of the failures.
+- **Server 9.0, time-series collections.** 9.0 reports a new `fixedBucketing` value. Our planner reads it as a change to an option that cannot change, and refuses to plan from the live database, even when nothing changed. It accounts for most of the failures. No user can meet it today: the contract builder gives every managed time-series collection a validator, which MongoDB refuses (TML-4131). Our tests build such contracts without one.
 - **Server 9.0, other failures.** Dropping an index that does not exist succeeds, where 8.0 refuses it. One test expects a different document id in a validation failure; not looked into yet.
 - **Test library.** `mongodb-memory-server` 11.2.0 cannot start a 9.0 replica set; 12.1.0 can.
+
+## A copy that outlives its connection (TML-4481)
+
+Run on 2026-12-24 on 7.0.50, 8.0.40, 8.2.6 and 9.0.9. When a migration's copy loses its connection, we print a query and say to wait until it lists nothing.
+
+- **That query misses a running `$merge` on every version.** On 7.0 to 8.2 it found one in 0.4% to 17% of the polls. On 9.0 it found simple ones always, and one with an update pipeline in 6%. It always found `$out` into a regular collection.
+- **The cause:** while the copy writes a document, `$currentOp` shows that inner update in place of the aggregate.
+- **A query that leaves out known reads, and lists everything else in the database, missed no copy** in 52,737 polls.
+- **Documents can be lost.** On 8.0.40, emptying the source after the empty answer lost 42,352 of 60,000 documents. Following our text to the letter lost none, because it also says to compare the two collections.
 
 ## Not run
 
