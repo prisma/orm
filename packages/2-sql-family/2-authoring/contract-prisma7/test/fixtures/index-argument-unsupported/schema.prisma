@@ -23,6 +23,7 @@ model Post {
   @@index([title(ops: raw("gist_trgm_ops(siglen=32)"))], type: Gist)
   @@index([title(ops: TextPatternOps)])
   @@index([title(ops: raw(text_pattern_ops))])
+  @@index([title(ops: raw("desc"))])
 }
 
 model Hashed {

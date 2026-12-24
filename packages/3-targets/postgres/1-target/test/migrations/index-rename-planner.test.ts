@@ -344,6 +344,23 @@ describe('content pairing (exact→wire convergence)', () => {
     ]);
   });
 
+  it('renames an index named with its class when the new contract states none, and rebuilds it when one is added', async () => {
+    const without = wireNamedIndex('items_email_idx', 'ab12cd34');
+    const withClass = wireNamedIndex('items_email_idx', '11111111', {
+      opclasses: { email: 'text_pattern_ops' },
+    });
+
+    expect(
+      await planOpIds(buildContract([without]), actualSchema([withClass]), ALL_CLASSES_POLICY),
+    ).toEqual([`index.public.${TABLE_NAME}.items_email_idx_11111111.rename`]);
+    expect(
+      await planOpIds(buildContract([withClass]), actualSchema([without]), ALL_CLASSES_POLICY),
+    ).toEqual([
+      `dropIndex.${TABLE_NAME}.items_email_idx_ab12cd34`,
+      `index.${TABLE_NAME}.items_email_idx_11111111`,
+    ]);
+  });
+
   it("an authored 'btree' index content-pairs with a typeless live index", async () => {
     const contract = buildContract([
       wireNamedIndex('items_email_idx', 'ab12cd34', { type: 'btree' }),

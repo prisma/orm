@@ -41,6 +41,14 @@ const modelInTwoNamespaces = (meta: Record<string, unknown>): ExpectedRefusal =>
   }),
 });
 
+const indexesWithOperatorClass = (count: number): ExpectedRefusal => ({
+  reason: 'an operator class has no Prisma 8 syntax yet',
+  error: expect.objectContaining({
+    code: 'CONTRACT.PRINT_UNSUPPORTED',
+    message: expect.stringContaining(`${count} indexes give a column an operator class`),
+  }),
+});
+
 const storageWithNoModel: ExpectedRefusal = {
   reason: 'storage with no model has no Prisma 8 syntax yet',
   error: expect.objectContaining({
@@ -60,16 +68,8 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map([
   ['ignored-models', storageWithNoModel],
   ['ignored-relation-back-relations', storageWithNoModel],
   ['ignored-relation-field', storageWithNoModel],
-  [
-    'index-opclass',
-    {
-      reason: 'an operator class has no Prisma 8 syntax yet',
-      error: expect.objectContaining({
-        code: 'CONTRACT.PRINT_UNSUPPORTED',
-        message: expect.stringContaining('15 indexes give a column an operator class'),
-      }),
-    },
-  ],
+  ['index-opclass', indexesWithOperatorClass(15)],
+  ['index-opclass-named', indexesWithOperatorClass(56)],
   [
     'junction-name-in-other-schema',
     modelInTwoNamespaces({ modelName: 'PostToTag', namespaces: ['one', 'two'] }),

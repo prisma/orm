@@ -203,6 +203,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/index-opclass-named/expected-contract.json',
+    {
+      reason: '56 indexes give a column an operator class',
+      meta: { indexes: expect.any(Array) },
+    },
+  ],
+  [
     'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/index-opclass/expected-contract.json',
     {
       reason: 'operator class',

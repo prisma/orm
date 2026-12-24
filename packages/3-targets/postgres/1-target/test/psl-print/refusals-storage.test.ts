@@ -48,6 +48,7 @@ describe('parts of the contract no model carries', () => {
         message:
           'contract print: 2 indexes give a column an operator class, which cannot be written in Prisma 8 PSL yet: "widget_id" on "public"."Widget", "widget_brin" on "public"."Widget".',
         fix: expect.stringContaining('Keep the Prisma 7 schema as the contract source for now.'),
+        docsUrl: expect.stringContaining('CONTRACT.PRINT_UNSUPPORTED'),
         meta: {
           indexes: [
             { namespaceId: 'public', table: 'Widget', index: 'widget_id' },

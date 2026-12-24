@@ -198,17 +198,21 @@ function operatorClassOf(
       return ok(read.name);
     case 'schemaQualified':
       return notOk(
-        `names the operator class with its schema, "${sql}", which Prisma 8 cannot describe. Write ops: raw(${JSON.stringify(read.unqualified)}). Prisma 7 plans no change for that edit when the class is the one the database uses. On a new database, the class's schema must then be on the search path when the index is created.`,
+        `names the operator class with its schema, "${sql}", which Prisma 8 cannot describe. Write ${rawOps(read.unqualified)}. The edit changes nothing in Prisma 7. On a new database, the class's schema must be on the search path when the index is created.`,
       );
     case 'parameterized':
       return notOk(
-        `gives the operator class parameters, "${sql}". Prisma 8 describes an operator class by its name alone, so it cannot describe this index, and no edit of "ops" keeps the index the same: without the parameters it is a different index, although Prisma 7 plans no change for it.`,
+        `gives the operator class parameters, "${sql}", which Prisma 8 cannot describe. Write ${rawOps(read.unqualified)}. The edit changes nothing in Prisma 7, and the index in an existing database stays as it is, but a new database gets the default parameters, and no command reports that difference.`,
       );
     default:
       return notOk(
-        'must name an operator class, as in ops: JsonbPathOps or ops: raw("text_pattern_ops").',
+        'must name an operator class, as in ops: JsonbPathOps or ops: raw("text_pattern_ops"). Write a sort order as sort: Asc or sort: Desc.',
       );
   }
+}
+
+function rawOps(name: string): string {
+  return `ops: raw(${JSON.stringify(name)})`;
 }
 
 function rawSqlOf(expression: ExpressionAst | undefined): string | undefined {

@@ -40,11 +40,11 @@ export interface Prisma7DatabaseExtensions {
   readonly packs: Readonly<Record<string, Prisma7ExtensionPack>>;
 }
 
-/** What the SQL text of `ops: raw("...")` names, as the database reads it: a class, by its name in the catalog; a class with its schema in front, with the text after the schema; a class with parameters, such as `gist_trgm_ops(siglen=32)`; or no class. */
+/** What the SQL text of `ops: raw("...")` names, as the database reads it: a class, by its name in the catalog; a class with its schema in front; a class with parameters, such as `gist_trgm_ops(siglen=32)`; or no class. `unqualified` is the text of the name alone, without schema and parameters. */
 export type Prisma7RawOperatorClass =
   | { readonly kind: 'class'; readonly name: string }
   | { readonly kind: 'schemaQualified'; readonly unqualified: string }
-  | { readonly kind: 'parameterized' }
+  | { readonly kind: 'parameterized'; readonly unqualified: string }
   | { readonly kind: 'notAClass' };
 
 /** How the target reads `ops` on an index field. */

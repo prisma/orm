@@ -63,6 +63,8 @@ const OPERATOR_CLASS = new RegExp(
   String.raw`^\s*(?:${IDENTIFIER}\s*\.\s*)?(${IDENTIFIER})\s*(\(.*\))?\s*$`,
   's',
 );
+/** In the place of an operator class, PostgreSQL reads these as a sort order. */
+const SORT_ORDER = /^\s*(?:asc|desc)\s*$/i;
 const UNQUALIFIED = new RegExp(String.raw`^\s*${IDENTIFIER}\s*$`);
 
 /** The name an identifier in SQL text stands for: PostgreSQL lowers the ASCII letters of an unquoted one. */
@@ -74,8 +76,8 @@ function catalogName(identifier: string): string {
 
 function raw(sql: string) {
   const [, identifier, parameters] = OPERATOR_CLASS.exec(sql) ?? [];
-  if (identifier === undefined) return { kind: 'notAClass' } as const;
-  if (parameters !== undefined) return { kind: 'parameterized' } as const;
+  if (identifier === undefined || SORT_ORDER.test(sql)) return { kind: 'notAClass' } as const;
+  if (parameters !== undefined) return { kind: 'parameterized', unqualified: identifier } as const;
   return UNQUALIFIED.test(sql)
     ? ({ kind: 'class', name: catalogName(identifier) } as const)
     : ({ kind: 'schemaQualified', unqualified: identifier } as const);
