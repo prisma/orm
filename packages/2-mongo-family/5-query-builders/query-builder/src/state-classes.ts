@@ -175,12 +175,11 @@ export class CollectionHandle<
 
   /**
    * Insert a single document. Document fields are passed straight through to
-   * the wire `InsertOneCommand` — codec normalisation happens at the
-   * adapter/driver boundary, identically to the SQL builder (see Open Item
-   * #14 confirmation in the design conversation).
+   * the wire `InsertOneCommand`: only a `MongoParamRef` with a `codecId` is
+   * encoded.
    *
    * Returns a `MongoQueryPlan<InsertOneResult>` whose row stream yields a
-   * single result document with the server-assigned `insertedId`.
+   * single result document with the `insertedId`, which the driver generates when the document has no `_id`.
    */
   insertOne(
     document: Record<string, MongoValue>,

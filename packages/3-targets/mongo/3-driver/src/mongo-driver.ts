@@ -44,6 +44,11 @@ function unreachableKind(value: never): string {
 }
 /* v8 ignore stop */
 
+/** Database `dbName` of `client`, with the driver making the `_id` of an inserted document whatever the client's `forceServerObjectId` says: an insert result carries the `_id`, and the server does not return one it made. */
+export function openDatabase(client: MongoClient, dbName: string): Db {
+  return client.db(dbName, { forceServerObjectId: false });
+}
+
 export class MongoDriverImpl implements MongoQueryable {
   protected readonly db: Db;
   protected readonly client: MongoClient | undefined;
@@ -61,7 +66,7 @@ export class MongoDriverImpl implements MongoQueryable {
       await client.close();
       throw error;
     }
-    return new MongoDriverImpl(client.db(dbName), client);
+    return new MongoDriverImpl(openDatabase(client, dbName), client);
   }
 
   static fromDb(db: Db): MongoDriverImpl {

@@ -25,7 +25,7 @@ The first call stores `visits: 0`. The second makes it `1`. Four simultaneous fi
 | No document matches | The `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
 | A document matches | The document with `update` and the generated update values applied. Nothing from `create` |
 
-When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert.
+When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert. When the filter fixes `_id`, no generated id is sent, and the document gets the filter's.
 
 On a match, each operation in `update` gives what `updateFirst` gives, and fails where `updateFirst` fails, such as `inc` or `push` on a stored `null`. Reading that `null` as 0 or as an empty list could not be taken back once applications rely on it, while a failure can be loosened later, for both methods together.
 
@@ -62,7 +62,7 @@ A condition of `null` also matches a document without the field, so every stored
 
 | Error | What happens |
 | --- | --- |
-| The server refuses the command with a duplicate-key error (11000) | The ORM sends the same command, with the same generated values, once more. Middleware sees two statements |
+| The server refuses the command with a duplicate-key error (11000) | The ORM sends the same command, with the same generated values, once more. Middleware sees two statements, and can change the values of each |
 | The server refuses the second attempt | The error reaches the caller. With 11000, another document usually holds the value of another unique field |
 | Middleware throws an 11000 itself, for example from an insert into an audit collection | The error reaches the caller. Such middleware can run after the command, when the document is already stored, and a second attempt would then apply the update twice |
 | Any other error | It reaches the caller |
@@ -71,7 +71,7 @@ To tell the first case from the third, our runtime records each error that the M
 
 ## Why
 
-**`create` means create.** Our SQL client inserts `create`, and so does Prisma 6: [its own test](../../../test/integration/test/ports/prisma/functional/methods-upsert-native-atomic/methods-upsert-native-atomic.test.ts), of which we ported the PostgreSQL case, asserts it. MongoDB's update operators cannot leave a field out of an insert. In the example, `$inc` starts from 0 on a missing field and stores 1, and `$setOnInsert` cannot add the 0 from `create`, because MongoDB refuses two operators on one field. The 0 would be lost with no error.
+**`create` means create.** Our SQL client inserts `create`, and so does Prisma 6: [its own test](../../../test/integration/test/ports/prisma/functional/methods-upsert-native-atomic/methods-upsert-native-atomic.test.ts) asserts it. MongoDB's update operators cannot leave a field out of an insert. In the example, `$inc` starts from 0 on a missing field and stores 1, and `$setOnInsert` cannot add the 0 from `create`, because MongoDB refuses two operators on one field. The 0 would be lost with no error.
 
 **Simultaneous first calls are the normal case for `upsert`.** MongoDB retries a refused insert itself, but [its manual](https://www.mongodb.com/docs/manual/reference/command/findAndModify/#upsert-with-unique-index) sets two conditions: the filter is nothing but equality on the fields of the unique index, and the update does not change those fields. The reserved field breaks the first one, and so does any other condition, such as the one on the discriminator that `variant(...)` adds to choose one variant of a polymorphic model. The second one made no difference in our measurement: a pipeline that writes the filter's field was retried as well. Measured on MongoDB 8.2.6, with four simultaneous upserts on each of 200 new keys:
 

@@ -309,6 +309,19 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'documentIdOnVariant':
+      return contractError(
+        'CONTRACT.COLLECTION_INVALID',
+        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as _id, but its base "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
+        {
+          meta: {
+            modelName: refusal.key.owner.name,
+            fieldName: refusal.key.field,
+            baseModel: refusal.baseModel,
+            reason: 'document-id-on-variant',
+          },
+        },
+      );
     case 'valueObjectFieldStoredName':
       return contractError(
         'CONTRACT.ARGUMENT_INVALID',
@@ -516,6 +529,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         refusal.key,
         'executionDefaults-on-variant',
         `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
+      );
+    case 'documentIdGeneratedOnUpdate':
+      return defaultError(
+        refusal.key,
+        'document-id-on-update',
+        'is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove .onUpdate(), or use a type that does not set it; .onCreate() can generate an _id.',
       );
     case 'generatedWithoutCollection':
       return defaultError(

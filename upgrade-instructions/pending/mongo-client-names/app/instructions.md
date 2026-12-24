@@ -81,13 +81,11 @@ This applies to a contract written in TypeScript that sets `roots`, such as `roo
 
 If a name is neither, its calls fail: `db.orm.<name>` does not compile, and `from(...)` and `db.raw.collection(...)` do not compile and throw `ORM.COLLECTION_UNKNOWN`.
 
-Three kinds of root need more than another name:
+Three kinds of root need more than another name, and an emitted `contract.json` with names an author chose [has limits](#an-old-contractjson-with-names-an-author-chose):
 
 - **A root that names a variant.** Its entry in `db.orm` was not limited to the variant: `db.orm.bugs.all()` read every task, and a bulk delete deleted every task. Use `db.orm.Task.variant('bug')`, which is limited to bugs, and check whether the code relied on getting more. `from(...)` on the collection gives the fields of the base model.
-- **A root whose model has no `collection`.** Nothing in the contract says where its documents are. The ORM and `db.raw` stored them in a collection with the model's name, and the query builder in one with the root's name. Without `roots`, the model has no entry in `db.orm` until you give it a collection. **Look in the database first,** and name the collection that holds the documents: for `roots: { comments: 'Comment' }`, that is `collection: 'Comment'`, or `'comments'` if only the query builder wrote them. With the wrong one, every query finds nothing, without an error. The entry `mongo-embedded-model-ownership` of this upgrade says, under "A root or a reference names a model without a collection", what to do if both hold documents, and how to apply the contract to a database that has the collection.
+- **A root whose model has no `collection`.** Without `roots` the model has no entry in `db.orm`, and with the wrong collection every query finds nothing, without an error. Follow [A root whose model has no collection](#a-root-whose-model-has-no-collection) before you emit.
 - **A model that `roots` left out,** to keep it out of `db.orm`. There is no replacement: every model with a collection is in `db.orm`.
-
-An emitted `contract.json` with such names still loads, and `db.orm` serves them until you emit again. There are two limits. `mongo()` refuses one whose root names a variant. For a root whose model has no collection, `db.orm` works as before, but `from(...)` and `db.raw.collection(...)` no longer reach its documents.
 
 ### `mongo-update-count-is-the-documents-matched`
 
@@ -122,7 +120,7 @@ Go through the keys of `roots` in the old `contract.json`. If the contract has a
 
 ### An old `migration.ts` that is run again
 
-Migrations that were written earlier apply unchanged, because applying one uses its recorded operations, in `ops.json`. Running its `migration.ts` writes `ops.json` anew, and `mongoQuery(...).from(...)` in it now takes a collection's name. If your team does run it again, first replace each name from `roots` with the name of the collection it stood for, then run it and compare `ops.json` with the committed one. **It has to come out the same.** If it differs, do not apply it: a name still means another collection.
+Migrations that were written earlier apply unchanged, because applying one uses its recorded operations, in `ops.json`. Running its `migration.ts` writes `ops.json` anew, and `mongoQuery(...).from(...)` and `raw.collection(...)` in it now take a collection's name. If your team does run it again, first replace each name from `roots` with the name of the collection it stood for, then run it and compare `ops.json` with the committed one. **It has to come out the same.** If it differs, do not apply it: a name still means another collection.
 
 Without that change, a name that is another model's collection gives no error, and the new operations change that collection. A name that is no collection throws `ORM.COLLECTION_UNKNOWN`. A collection that stores several root models throws `ORM.OPERATION_UNSUPPORTED`; use `rawCommand(...)` there.
 
@@ -162,3 +160,18 @@ For a contract that never named its `roots`, these calls take the same names as 
 - for a join, add the stage yourself: `.pipe(new MongoLookupStage({ from, localField, foreignField, as }))`, from `@prisma/orm-mongo/query-ast/execution`.
 
 In a contract with such a collection, a function that passes on a name of its own type parameter no longer compiles, such as `<K extends 'users' | 'posts'>(name: K) => db.mql.from(name)`. Declare the parameter as the union itself, `(name: 'users' | 'posts')`.
+
+## Only for a contract that sets `roots`
+
+### A root whose model has no collection
+
+Nothing in the contract says where such a model's documents are. The ORM and `db.raw` stored them in a collection with the model's name, and the query builder in one with the root's name. **Look in the database first,** and name the collection that holds them. For `roots: { comments: 'Comment' }`, write `collection: 'Comment'` on the model, or `'comments'` if only the query builder wrote them.
+
+The entry `mongo-embedded-model-ownership` of this upgrade says, under "A root or a reference names a model without a collection", what to do if both hold documents, and how to apply the contract to a database that has the collection.
+
+### An old `contract.json` with names an author chose
+
+It still loads, and `db.orm` serves the names until you emit again, with two limits:
+
+- `mongo()`, `mongoStatic()` and an old `migration.ts` that is run again refuse one whose root names a variant. Remove `roots` from the source and emit. For a migration, delete that root from the `contract.json` of the snapshot it imports; no hash covers `roots`, and this is the only reason to edit a snapshot.
+- For a root whose model has no collection, `db.orm` works as before, but `from(...)` and `db.raw.collection(...)` no longer reach its documents.

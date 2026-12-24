@@ -13,6 +13,7 @@ type OrmSubcode =
   | 'OPERATION_UNSUPPORTED'
   | 'INCLUDE_UNSUPPORTED'
   | 'FIELD_IMMUTABLE'
+  | 'FIELD_REQUIRED'
   | 'FIELD_UNKNOWN';
 
 export type OrmCode = `ORM.${OrmSubcode}`;
