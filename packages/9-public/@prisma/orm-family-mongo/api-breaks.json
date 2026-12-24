@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "0be247b0d0e43a40",
+    "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "6fca432051453fc0",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "935b35e26ae0ccce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "bd43480804d1042a",
+    "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "0be247b0d0e43a40",
+    "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -77,8 +77,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "6fca432051453fc0",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "935b35e26ae0ccce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "bd43480804d1042a",
+    "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
   }
 ]
