@@ -86,6 +86,7 @@
     "./schema-ir": "./dist/schema-ir.mjs",
     "./value": "./dist/value.mjs",
     "./value/extended-json": "./dist/value__extended-json.mjs",
+    "./value/extended-json-reader": "./dist/value__extended-json-reader.mjs",
     "./value/mongodb-types": "./dist/value__mongodb-types.mjs",
     "./wire": "./dist/wire.mjs",
     "./package.json": "./package.json"

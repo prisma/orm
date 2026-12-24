@@ -38,16 +38,30 @@ function eachOf(map: Mapped): Mapped {
   };
 }
 
-/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. */
-function typedPipeline(document: Mapped): Mapped {
+/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. The reader looks for values nowhere else, so a value in another place that JSON does not hold is refused. */
+function typedPipeline(document: Mapped, owner: string): Mapped {
+  const plain: Mapped = (value, path) => {
+    if (value === undefined) return value;
+    const written = toExtendedJson(value);
+    if (!written.ok || written.value.converted !== undefined) {
+      throw refusalError(owner, path, {
+        path: '',
+        found:
+          'a BSON value in a place where a stage of the typed query builder does not store one',
+        fix: 'write the query with rawAggregate(…), which takes a BSON value anywhere',
+        extendedJsonKey: false,
+      });
+    }
+    return value;
+  };
   const node: Mapped = (value, path) => {
     if (Array.isArray(value)) return eachOf(node)(value, path);
-    if (!isRecord(value)) return value;
+    if (!isRecord(value)) return plain(value, path);
     const { kind } = value;
     if (kind === 'field' || kind === 'literal') return mapMembers(value, path, { value: document });
     const prototype: unknown = Object.getPrototypeOf(value);
     if (typeof kind !== 'string' && prototype !== Object.prototype && prototype !== null) {
-      return value;
+      return plain(value, path);
     }
     return mapMembers(
       value,
@@ -60,7 +74,7 @@ function typedPipeline(document: Mapped): Mapped {
 
 /** Maps every document of an operation, given as the factories build it or as `ops.json` holds it: the one list of the places an operation keeps documents in. */
 function mapDocuments<T>(operation: T, document: Mapped): T {
-  const typed = typedPipeline(document);
+  const typed = typedPipeline(document, ownerOf(operation));
   const dmlCommand: Mapped = (command, path) => {
     const kind = isRecord(command) ? command['kind'] : undefined;
     return typeof kind === 'string' && kind.startsWith('raw')
@@ -125,8 +139,15 @@ function refusalError(owner: string, place: string, refusal: ExtendedJsonRefusal
   );
 }
 
+/** Whether an operation says that its documents are in stored form. */
 function isStored(operation: unknown): boolean {
-  return isRecord(operation) && operation['values'] !== undefined;
+  if (!isRecord(operation) || operation['values'] === undefined) return false;
+  if (operation['values'] === STORED_VALUES) return true;
+  throw invalidEntry(
+    `${ownerOf(operation)} has the field values with ${JSON.stringify(operation['values'])}, where only "${STORED_VALUES}" has a meaning.`,
+    'In migration.ts, leave the field out and pass the operation to storeBsonValues(…). Then run the file again.',
+    { context: ownerOf(operation), path: 'values' },
+  );
 }
 
 function marked<T extends AnyMongoMigrationOperation>(operation: T): T {

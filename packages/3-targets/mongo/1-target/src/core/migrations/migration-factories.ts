@@ -1377,7 +1377,7 @@ export function createIndex(
       {
         description: `create index ${name} on ${collectionName}`,
         command: collection(collectionName).createIndex(keys, {
-          ...options,
+          ...stored,
           name,
         }),
       },

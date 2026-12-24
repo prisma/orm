@@ -91,6 +91,18 @@ export function checkKey(key: string, path: string): void {
   }
 }
 
+/** Refuses a document with a `_bsontype` key: the driver takes it for a value of its library, and refuses to store it. */
+export function checkBsonTag(document: object, path: string): void {
+  const tag: unknown = Reflect.get(document, '_bsontype');
+  if (tag !== undefined && tag !== null) {
+    refuse(
+      path,
+      `a document with the key "_bsontype", ${JSON.stringify(tag)}`,
+      'write the document without that key, which the MongoDB driver keeps for its own classes',
+    );
+  }
+}
+
 function isDocument(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === 'object' && value !== null && !Array.isArray(value) && isPlainObject(value)
@@ -232,6 +244,7 @@ function check(json: unknown, path: string): void {
     refuse(path, `${String(json)}, which is not a JSON value`, 'write it in migration.ts');
     return;
   }
+  checkBsonTag(json, path);
   const key = extendedJsonKeyOf(json);
   if (key !== undefined) {
     checkLeaf(json, key, path);

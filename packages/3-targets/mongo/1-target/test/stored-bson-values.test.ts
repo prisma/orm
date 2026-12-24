@@ -8,14 +8,19 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  MongoAddFieldsStage,
+  MongoAggFieldRef,
+  MongoBucketStage,
+  MongoGeoNearStage,
   MongoMatchStage,
+  type MongoPipelineStage,
   RawFindOneAndUpdateCommand,
   RawInsertManyCommand,
   RawInsertOneCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
-import { BSONRegExp, Decimal128, Long, ObjectId } from 'bson';
+import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
   castField,
@@ -346,6 +351,57 @@ describe('storeBsonValues', () => {
         fix: expect.stringContaining('copy that operation\'s "values" field too'),
       }),
     );
+  });
+
+  it.each<readonly [stage: string, stages: readonly MongoPipelineStage[], path: string]>([
+    [
+      'the boundaries of a bucket',
+      [
+        new MongoBucketStage({
+          groupBy: MongoAggFieldRef.of('at'),
+          boundaries: [new Date(0), new Date(1)],
+        }),
+      ],
+      'pipeline[0].boundaries[0]',
+    ],
+    [
+      'the point of a geoNear',
+      [
+        new MongoGeoNearStage({
+          near: { type: 'Point', coordinates: [new Double(1), 2] },
+          distanceField: 'distance',
+        }),
+      ],
+      'pipeline[0].near.coordinates[0]',
+    ],
+    [
+      'a field added without an expression',
+      [new MongoAddFieldsStage({ a: new Date(0) } as never)],
+      'pipeline[0].fields.a',
+    ],
+  ])(
+    'refuses a BSON value in %s of a typed query, where it is not stored',
+    (_name, stages, path) => {
+      const source = () => ({
+        collection,
+        command: new AggregateCommand(collection, stages),
+        meta: rawMeta,
+      });
+      expect(() =>
+        dataTransform('t', { check: { source }, run: () => rawUpdateMany(collection, {}, {}) }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+          message: expect.stringContaining(`at precheck[0].source.command.${path}.`),
+          fix: expect.stringContaining('rawAggregate'),
+        }),
+      );
+    },
+  );
+
+  it.each(['other', null])('refuses the field values with %j', (values) => {
+    const operation = { ...deleteDocuments({ collection, filter: { a: 1 } }), values };
+    expect(() => storeBsonValues(operation as never)).toThrow(/has the field values with/);
   });
 
   it("is applied to the operation of another package's call", () => {

@@ -3,6 +3,7 @@ import { bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk'
 import { base64Of, bytesOfBinary } from './bytes';
 import { hasUsualDecimal128Bytes } from './decimal128-form';
 import {
+  checkBsonTag,
   checkKey,
   checkLeaf,
   checkText,
@@ -277,12 +278,20 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   if (!isPlainObject(value) || bsonTypeTag(value) !== undefined) {
     return converted(() => writeObject(value, path, writing), path, writing);
   }
+  checkBsonTag(value, path);
   const key = extendedJsonKeyOf(value);
   if (key === undefined) return writeMembers(value, path, writing);
   if (writing.mayBeStored) {
     checkLeaf(value, key, path);
     writing.holdsExtendedJson = true;
     return value;
+  }
+  if (/(?:^|\.)\$jsonSchema\.(?:.+\.)?properties$/.test(path)) {
+    return refuse(
+      path,
+      `a field with the name "${key}", which Prisma cannot store`,
+      'store the field under another name, since Extended JSON gives this one a meaning',
+    );
   }
   return refuse(
     path,

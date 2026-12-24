@@ -215,9 +215,9 @@ describe('toExtendedJson', () => {
     [
       'a NUL in a pattern',
       { a: new RegExp(String.fromCharCode(0)) },
-      /cannot contain null bytes/,
+      /a NUL character/,
       'a',
-      /can store/,
+      /write the pattern without it/,
     ],
   ])('refuses %s', (_name, value, found, path, fix) => {
     expect(refusalOf(value)).toEqual({
@@ -302,6 +302,43 @@ describe('fromExtendedJson', () => {
     expect(fromExtendedJson(toExtendedJson(/a.b/s).assertOk().json).assertOk()).toEqual(
       new BSONRegExp('a.b', 's'),
     );
+  });
+});
+
+describe('a document the driver takes for a value of its library', () => {
+  it.each(['ObjectId', 'Foo', 5, true])('is refused with the key _bsontype %j', (tag) => {
+    const document = { a: { _bsontype: tag, b: 1 } };
+    expect(toExtendedJson(document).assertNotOk()).toMatchObject({ path: 'a' });
+    expect(checkExtendedJson(document).assertNotOk()).toEqual({
+      path: 'a',
+      found: `a document with the key "_bsontype", ${JSON.stringify(tag)}`,
+      fix: 'write the document without that key, which the MongoDB driver keeps for its own classes',
+      extendedJsonKey: false,
+    });
+    expect(fromExtendedJson(document)).toEqual(checkExtendedJson(document));
+  });
+
+  it('is stored when the key holds null, which the driver stores', () => {
+    const document = { _bsontype: null };
+    expect(toExtendedJson(document).assertOk().json).toBe(document);
+    expect(fromExtendedJson(document).assertOk()).toEqual(document);
+  });
+});
+
+describe('a field in a $jsonSchema with a name Extended JSON gives a meaning', () => {
+  it.each<readonly [path: string, properties: object]>([
+    ['$jsonSchema.properties', { properties: { $date: {} } }],
+    [
+      '$jsonSchema.properties.home.items.properties',
+      { properties: { home: { items: { properties: { $date: {} } } } } },
+    ],
+  ])('is refused as a field name at %s', (path, schema) => {
+    expect(refusalOf({ $jsonSchema: schema })).toEqual({
+      path,
+      found: 'a field with the name "$date", which Prisma cannot store',
+      fix: 'store the field under another name, since Extended JSON gives this one a meaning',
+      extendedJsonKey: false,
+    });
   });
 });
 

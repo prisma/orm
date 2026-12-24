@@ -3408,15 +3408,14 @@
 ./schema-ir: interface MongoSchemaVisitor, required method validator(node: MongoSchemaValidator): R
 ./schema-ir: interface MongoSchemaVisitor<R>
 ./schema-ir: type AnyMongoSchemaNode = MongoSchemaCollection | MongoSchemaCollectionOptions | MongoSchemaIR | MongoSchemaIndex | MongoSchemaValidator
-./value/extended-json: const BSON_MAJOR: unknown
+./value/extended-json-reader: function fromExtendedJson(json: unknown): Result<unknown, ExtendedJsonRefusal>
 ./value/extended-json: function bsonClassTag(value: object): string | undefined
 ./value/extended-json: function bsonScalarText(value: unknown, dialect: Dialect): string | undefined
 ./value/extended-json: function bsonTypeTag(value: object): string | undefined
+./value/extended-json: function checkExtendedJson(json: unknown): Result<void, ExtendedJsonRefusal>
 ./value/extended-json: function child(path: string, key: number | string): string
 ./value/extended-json: function constructorName(value: object): string
-./value/extended-json: function createdByBsonMajor(value: object): boolean
 ./value/extended-json: function dbRefEntries(value: object): [string, unknown][]
-./value/extended-json: function fromExtendedJson(json: unknown): Result<unknown, ExtendedJsonRefusal>
 ./value/extended-json: function isPlainArray(value: object): value is readonly unknown[]
 ./value/extended-json: function isPlainObject(value: object): boolean
 ./value/extended-json: function mongoshText(value: unknown): string
