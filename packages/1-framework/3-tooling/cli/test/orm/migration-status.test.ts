@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import {
   errorDatabasePoliciesReadFailed,
   errorSignatureRowCorrupt,
@@ -184,10 +184,46 @@ describe('migration status', () => {
         ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
         : '';
       expect(statusHeadline(run)).toEqual(
-        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, or pass \`--to <contract>\` to pick a reachable target.`,
+        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
       );
     },
   );
+
+  it('says to repair a migration the database applied that could not be read, not that this checkout lacks it', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: DIR_HEAD, from: HASH_BASE, to: HASH_HEAD },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeFile(join(project.appMigrationsDir, DIR_HEAD, 'migration.json'), '{');
+    const row = (migrationName: string, from: string | null, to: string) => ({
+      space: 'app',
+      migrationName,
+      migrationHash: `sha256:${migrationName}`,
+      from,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [row(DIR_BASE, null, HASH_BASE), row(DIR_HEAD, HASH_BASE, HASH_HEAD)],
+    });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
+      cwd: project.dir,
+    });
+
+    expect(
+      run.presented?.diagnostics.find(({ code }) => code === 'MIGRATION.SIGNATURE_NOT_IN_GRAPH'),
+    ).toMatchObject({
+      summary: 'The database is at a contract that is not in the migration graph',
+      why: expect.stringContaining(`${DIR_HEAD}, which is on disk but could not be read.`),
+      nextActions: [{ label: expect.stringContaining('Repair the migration') }],
+    });
+  });
 
   it('stays quiet when the app space has no migrations and the signature is the emitted contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });

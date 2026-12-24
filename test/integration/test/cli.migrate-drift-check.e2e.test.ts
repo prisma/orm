@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
@@ -14,7 +14,9 @@ import {
   runDbUpdate,
   runMigrate,
   runOnEngine,
+  runRef,
   setupJourney,
+  sql,
   swapContract,
 } from './utils/journey-test-helpers';
 
@@ -126,7 +128,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
 }
 
 const NOT_ON_A_BRANCH = (migration: string) =>
-  `Only if you planned ${migration} again under another name, or deleted it on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
+  `Only if ${migration} was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
 
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
 function printedDbUpdateArgs(error: MigrateErrorJson, label: string): readonly string[] {
@@ -289,6 +291,69 @@ withTempDir(({ createTempDir }) => {
               parseJsonOutput<{ signature: { storageHash: string } }>(migrated).signature
                 .storageHash,
             ).toBe(targetHash);
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'keeps the rows of a branch deployed first when its migration is brought back and the printed plan is followed',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const deploy = ['--to', 'production', '--no-advance-ref'];
+            const planTo = async (
+              contract: Parameters<typeof swapContract>[1],
+              args: readonly string[],
+            ) => {
+              swapContract(ctx, contract);
+              expect((await runContractEmit(ctx)).exitCode).toBe(0);
+              const plan = await planMigrationAndSelfEmit(ctx, args);
+              expect(plan.exitCode, plan.stderr).toBe(0);
+              const planned = getLatestMigrationDir(ctx)!;
+              expect((await runRef(ctx, ['set', 'production', planned])).exitCode).toBe(0);
+              return planned;
+            };
+            const initial = await planTo('contract-base', ['--name', 'initial']);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+
+            const theirs = await planTo('contract-phone', ['--from', initial, '--name', 'a-phone']);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+            await sql(
+              connectionString,
+              `insert into "user" (id, email, phone) values (1, 'ada@example.com', '555')`,
+            );
+
+            const theirDir = join(appMigrationsDir(ctx), theirs);
+            const otherBranch = join(ctx.testDir, 'other-branch');
+            renameSync(theirDir, otherBranch);
+            await planTo('contract-bio', ['--from', initial, '--name', 'b-bio']);
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+            expect(refused.meta?.missingMigrations).toEqual([theirs]);
+
+            renameSync(otherBranch, theirDir);
+            swapContract(ctx, 'contract-phone-bio');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            const unreachable = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(unreachable.code).toBe('MIGRATION.PATH_UNREACHABLE');
+            expect(unreachable.why).toContain('each have migrations the other lacks');
+            const printedPlan = unreachable.nextActions?.[0]?.command ?? '';
+            expect(printedPlan).toMatch(/^prisma-test migration plan --from \S+ --name <name>$/);
+
+            await planTo('contract-phone-bio', [
+              ...printedPlan.replace('<name>', 'c-bio-again').split(' ').slice(3),
+            ]);
+            const deployed = await runMigrate(ctx, deploy);
+            expect(deployed.exitCode, deployed.stderr).toBe(0);
+            expect((await sql(connectionString, 'select * from "user"')).rows).toEqual([
+              { id: 1, email: 'ada@example.com', phone: '555', bio: null },
+            ]);
           });
         });
       },

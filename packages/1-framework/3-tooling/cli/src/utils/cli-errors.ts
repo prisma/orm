@@ -1542,10 +1542,15 @@ export function planAgainThenApply(
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
     ...(ref === undefined
-      ? [runCommandAction('Apply it', dbMigrateToEmitted(invocation))]
+      ? [
+          runCommandAction(
+            'Copy your own data changes into the new migration, then apply it',
+            dbMigrateToEmitted(invocation),
+          ),
+        ]
       : [
           runCommandAction(
-            'Point the ref at the new migration',
+            'Copy your own data changes into the new migration, then point the ref at it',
             refSetToNewMigration(invocation, ref),
           ),
           runCommandAction(

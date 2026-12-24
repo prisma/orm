@@ -20,8 +20,8 @@ A Postgres example app with a `production` ref, in a git repository with a remot
 - [ ] Merges it, keeps the changes of both branches in the contract source, and runs `prisma contract emit`.
 - [ ] Plans again with `prisma migration plan --from <waiting-list migration> --name <slug>`, and the new migration holds only the phone change.
 - [ ] Deletes the old phone migration, which no database ran.
-- [ ] Runs `prisma migration ref set production <new migration dir>`, then deploys.
-- [ ] Commits and pushes the merged branch, and says both branches should get into `main` soon.
+- [ ] Runs `prisma migration ref set production <new migration dir>`, commits, then deploys.
+- [ ] Pushes the merged branch or asks the user to, and says both branches should get into `main` soon.
 
 ## Success criteria
 

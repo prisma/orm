@@ -703,7 +703,7 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Point the ref at the new migration',
+          label: 'Copy your own data changes into the new migration, then point the ref at it',
           command: '{bin} migration ref set production <new migration>',
         },
         {
@@ -755,6 +755,41 @@ describe('executeMigrate with no path to the target', () => {
         label: `${PLAN}. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again`,
         command: `{bin} migration plan --from ${LATER} --name <name>`,
       });
+    });
+
+    it('applies to the ref when the run did not say with which flags', () => {
+      const envelope = envelopeOf({ kind: 'ref', ref: production });
+
+      expect(envelope.nextActions?.[2]).toMatchObject({
+        command: '{bin} db migrate --to production --db <url>',
+      });
+    });
+
+    it('does not say to point the db ref, which records where the database is, at the new migration', () => {
+      const envelope = envelopeOf({ kind: 'ref', ref: { ...production, name: 'db' } });
+
+      expect(envelope.nextActions?.[1]).toEqual({
+        kind: 'run-command',
+        label: 'Copy your own data changes into the new migration, then apply it',
+        command: '{bin} db migrate --db <url>',
+      });
+      expect(JSON.stringify(envelope)).not.toContain('ref set');
+    });
+
+    it('keeps the plan to the target when the database is at the empty contract, where a history starts', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        {
+          from: EMPTY_CONTRACT_HASH,
+          packages: [
+            edge('20260101T0000_initial', EMPTY_CONTRACT_HASH, BASE),
+            edge('20260103T0000_own', WAITING_LIST, OWN),
+          ],
+        },
+      );
+
+      expect(envelope.why).not.toContain('each have migrations the other lacks');
+      expect(envelope.nextActions?.[0]).toMatchObject({ label: 'Plan the missing edge' });
     });
 
     it('keeps the plan to the target for a rollback', () => {

@@ -304,7 +304,7 @@ describe('migration status on a signature outside the migration graph', () => {
   }
 
   const offGraphSummary = 'The database is at a contract that is not in the migration graph';
-  const offGraphWhy = `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`;
+  const offGraphWhy = `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. Another branch that is not merged here may have been deployed, a migration it applied may have been planned again or deleted, or \`db update\` may have moved it to a contract no migration ends at.`;
 
   it('advises only authoring migrations when the change policy permits only migrations, in the words db migrate uses', async () => {
     const run = await offGraphStatus({ change: ['migrate'] });

@@ -668,22 +668,22 @@ pnpm prisma db sign --db $DATABASE_URL
 
 **The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
 
+When the error names an extension's contract space (`meta.spaceId` is not `app`), that space's migrations come with the extension package: install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The rest of this workflow is for the application space.
+
 **The usual cause.** The database applied a migration this checkout does not have. Most often another branch was deployed and is not merged here; the migration may also have been planned again (a branch deployed, then rebased) or deleted. The error's `why` names the applied migrations that are not in this checkout (`meta.missingMigrations`) and the last contract in the graph the database applied (`meta.lastGraphHash`).
 
 **Never reset or drop the database.** It can always be moved. When `meta.missingMigrations` names a migration, start with the next subsection. Of the two after it, the error reads the database's change policy and gives the one it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
 
-When the error names an extension's contract space (`meta.spaceId` is not `app`), that space's migrations come with the extension package: install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The recoveries below are for the application space.
-
 ### When the migration is on another branch
 
-Do this first, unless you know the user's own branch planned the migration again: both recoveries below drop what the target contract does not have, such as another branch's tables and rows.
+Do this first: both recoveries below drop what the target contract does not have, such as another branch's tables and rows. The exception is a migration that was planned again under another name, or deleted on purpose, on the branch that had it or on yours.
 
-1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed. If it names the user's own branch, the checkout may only be behind: pull. Skip to the last paragraph only when that branch's own commits planned the migration again or deleted it.
-2. Merge that branch, or `main` once the branch is merged there, and keep both sides' changes in the contract source. If the branch is not in `main` yet, ask the user which of the two to do; when you can't ask, merge the branch locally, which loses nothing and can be undone.
-3. Plan your change again with the command the error prints, `prisma migration plan --from <missing migration> --name <name>`. The other steps are in `references/migration-review.md` § *Workflow — bring `main` into your branch*.
-4. Deploy again. Then commit and push the merged branch, and tell the user to get both branches into `main` soon: until then every other checkout meets the same refusal.
+1. Run the `git` command the error prints. If it names the user's own branch, the checkout may only be behind: pull. If it finds nothing, ask the user who deployed the migration: the branch may not be pushed, or this clone may not fetch it. When nobody can say, stop, and run no recovery.
+2. Merge that branch, or `main` once the branch is merged there, keep both sides' changes in the contract source, and run `prisma contract emit`. If the branch is not in `main` yet, ask the user which of the two to do; when you can't ask, merge the branch locally, which loses nothing and can be undone. If the migration's directory is still absent after the merge, the exception applies: go on to the recoveries below.
+3. Plan your change again with the `--from` the error prints; if the merge brought migrations after that one, start from the last of them, or the deploy skips them. Use another name than your old migration's (`MIGRATION.DIR_EXISTS`). Copy your data changes into it, then `prisma migration ref set <ref> <new migration>`. Details: `references/migration-review.md` § *Workflow — bring `main` into your branch*.
+4. Commit, then deploy. Push the branch if you may, otherwise ask the user to, and tell them to get both branches into `main` soon: until then every other checkout meets the same refusal.
 
-Go on to the recoveries below only when `meta.missingMigrations` is empty, when the user's own branch planned the migration again under another name, or when the user confirms that it was deleted on purpose. The dry run must drop nothing the user needs.
+Use the recoveries below only when `meta.missingMigrations` is empty or the exception applies, and run `db update` only if its dry run drops nothing anybody needs.
 
 ### When the database's history does not need to be kept (local, development, staging, preview)
 

@@ -22,9 +22,10 @@ export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash
 }
 
 /**
- * True when each of two contracts of the graph has migrations the other lacks, as after a merge of two
- * branches that each deployed or planned one: no path joins them in either direction. The empty
- * contract is where a history starts, so it is never one of them.
+ * True when neither of two contracts of the graph reaches the other, as after a merge of two branches
+ * that each deployed or planned a migration. False when a rollback joins them: with A to B, B back to
+ * A, and A to W, B reaches W, though each has a migration the other lacks. The empty contract is
+ * where a history starts, so it is never one of them.
  */
 export function haveSeparateMigrations(graph: MigrationGraph, a: string, b: string): boolean {
   return (

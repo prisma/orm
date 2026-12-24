@@ -41,6 +41,8 @@ export interface ContractSignatureOutsideGraph {
   readonly change: readonly ChangeStrategy[] | undefined;
   /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
+  /** The migrations of the space whose files are on disk but could not be read, so the graph lacks them. */
+  readonly unreadableMigrations?: readonly string[];
 }
 
 /** The ledger as `read` gives it, or undefined when the read fails: the error it explains must not fail with it. */
@@ -68,19 +70,27 @@ interface LedgerAfterGraph {
 function ledgerAfterGraph(
   ledger: readonly LedgerEntryRecord[],
   graph: MigrationGraph,
+  unreadableMigrations: readonly string[],
 ): LedgerAfterGraph {
   const lastOnGraph = ledger.findLastIndex((applied) => isGraphNode(applied.to, graph));
   const after = ledger.slice(lastOnGraph + 1);
-  const named = after.flatMap((applied) =>
-    applied.migrationName === '' ? [] : [applied.migrationName],
+  const named = inLastOrder(
+    after.flatMap((applied) => (applied.migrationName === '' ? [] : [applied.migrationName])),
   );
   const onDisk = new Set([...graph.migrationByHash.values()].map((edge) => edge.dirName));
   return {
     lastGraphHash: ledger[lastOnGraph]?.to,
-    missingMigrations: named.filter((name) => !onDisk.has(name)),
+    missingMigrations: named.filter(
+      (name) => !onDisk.has(name) && !unreadableMigrations.includes(name),
+    ),
     replannedMigrations: named.filter((name) => onDisk.has(name)),
     movedWithoutMigration: after.some((applied) => applied.migrationName === ''),
   };
+}
+
+/** Each name once, where it occurs last. */
+function inLastOrder(names: readonly string[]): readonly string[] {
+  return names.filter((name, index) => names.lastIndexOf(name) === index);
 }
 
 const NAMES_IN_WHY = 5;
@@ -103,7 +113,7 @@ const REPLANNED = [
 ] as const;
 
 const CAUSE_UNKNOWN =
-  'A migration it applied was planned again or deleted, or `db update` moved it to a contract no migration ends at.';
+  'Another branch that is not merged here may have been deployed, a migration it applied may have been planned again or deleted, or `db update` may have moved it to a contract no migration ends at.';
 
 function historySentence(history: LedgerAfterGraph): string {
   const { lastGraphHash, replannedMigrations, movedWithoutMigration } = history;
@@ -156,7 +166,9 @@ function missingMigrationsWhy(
       : [`The last contract it reached that is in the migration graph here is ${lastGraphHash}.`]),
     ...(replannedMigrations.length === 0
       ? []
-      : [`It also applied ${whichIs(replannedMigrations, ...REPLANNED)}.`]),
+      : [
+          `It also applied ${whichIs(replannedMigrations, 'is on disk here but ends at another contract hash', 'are on disk here but end at other contract hashes')}.`,
+        ]),
     ...(movedWithoutMigration
       ? ['`db update` or `db init` also moved it outside the migration graph.']
       : []),
@@ -194,7 +206,7 @@ function reconcileArgs(
 function findTheBranch(found: ContractSignatureOutsideGraph, { newest }: MissingMigrations) {
   const directory = printedPath(found.invocation, join(found.migrationsDir, found.spaceId, newest));
   return runCommandAction(
-    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless you planned ${newest} again or deleted it there. Find the branch`,
+    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless ${newest} was planned again or deleted there. Find the branch`,
     `git fetch --all && git log --all --source --oneline -- ${shellQuoted(directory)}`,
   );
 }
@@ -212,20 +224,20 @@ function mergeTheBranch(
     '--name',
     '<name>',
   ]);
-  const steps = [
-    emit,
-    `plan your change again on top of it${endsAtNewest ? ` with \`${plan}\`` : ''}`,
-    ...(targetRefName === undefined || targetRefName === DATABASE_REF
-      ? []
-      : [
-          `point the ref at the new migration with \`${refSetToNewMigration(invocation, targetRefName)}\``,
-        ]),
-    'and deploy again',
-  ];
+  const planAgain = endsAtNewest
+    ? `with \`${plan}\`, or from the last migration after ${newest} if the merge brought any`
+    : 'on top of it';
+  const copy = 'Copy your own data changes into the new migration';
+  const deploy =
+    targetRefName === undefined || targetRefName === DATABASE_REF
+      ? `${copy} and deploy again.`
+      : `${copy}, point the ref at it with \`${refSetToNewMigration(invocation, targetRefName)}\`, and deploy again.`;
   return chooseAction(
     [
       `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`,
-      atTarget ? `Then ${emit} and deploy again.` : `Then ${steps.join(', ')}.`,
+      atTarget
+        ? `Then ${emit} and deploy again.`
+        : `Then ${emit} and plan your change again ${planAgain}. ${deploy}`,
       ...(atTarget && endsAtNewest
         ? ['The database is already at the target, so it needs no new migration.']
         : []),
@@ -245,8 +257,8 @@ function whenPlannedAgainOrDeleted(
 ): NextAction {
   const condition =
     names.length === 1
-      ? `Only if you planned ${newest} again under another name, or deleted it on purpose`
-      : 'Only if you planned the missing migrations again under other names, or deleted them on purpose';
+      ? `Only if ${newest} was planned again under another name, or deleted on purpose`
+      : 'Only if the missing migrations were planned again under other names, or deleted on purpose';
   return advice.kind === 'reconcile'
     ? runCommandAction(
         `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`,
@@ -275,7 +287,7 @@ function missingMigrationsAdvice(
   };
 }
 
-/** How a database whose migrations are not missing gets back onto the graph, by its change policy. */
+/** How a database gets back onto the graph without the missing migrations, if any, by its change policy. */
 type ApplicationAdvice =
   | { readonly kind: 'reconcile'; readonly dryRun: string; readonly apply: string }
   | { readonly kind: 'author'; readonly text: string }
@@ -324,18 +336,28 @@ function applicationAdvice(
   };
 }
 
+const RECONCILE =
+  'Only if the preview drops nothing you or another branch needs, reconcile the database';
+
+/** The advice when the graph lacks a migration the database applied because its files could not be read: any other recovery would act on an incomplete graph. */
+function repairFirstAdvice(): Advice {
+  const repair =
+    'Repair the migration that could not be read first, as its own warning says, then run this command again';
+  return { fix: `${repair}.`, nextActions: [chooseAction(repair)] };
+}
+
 function printedAdvice(advice: ApplicationAdvice): Advice {
   switch (advice.kind) {
     case 'reconcile':
       return {
         fix: [
-          `${MOVE_WITHOUT_RESET} Preview the changes, then reconcile it:`,
+          `${MOVE_WITHOUT_RESET} Preview the changes, and ${lowerFirst(RECONCILE)}:`,
           `  ${advice.dryRun}`,
           `  ${advice.apply}`,
         ].join('\n'),
         nextActions: [
           runCommandAction(`${MOVE_WITHOUT_RESET} Preview the changes`, advice.dryRun),
-          runCommandAction('Reconcile the database', advice.apply),
+          runCommandAction(RECONCILE, advice.apply),
         ],
       };
     case 'author':
@@ -501,21 +523,28 @@ export function errorSignatureOutsideGraph(
 ): ActionableCliError {
   const { spaceId, signatureHash, targetHash, invocation, owner } = found;
   const history =
-    found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);
+    found.ledger === undefined
+      ? undefined
+      : ledgerAfterGraph(found.ledger, found.graph, found.unreadableMigrations ?? []);
+  const unreadable = inLastOrder(
+    (found.ledger ?? []).map((applied) => applied.migrationName),
+  ).filter((name) => found.unreadableMigrations?.includes(name) === true);
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
   const signed = signedByEarlierRelease(found);
   const earlier = earlierReleaseOf(found);
-  const missing = missingMigrationsOf(found, history);
+  const missing = unreadable.length > 0 ? undefined : missingMigrationsOf(found, history);
   const cause =
     signed !== undefined
       ? signed.cause
-      : earlier !== undefined
-        ? earlierReleaseCause(owner, earlier)
-        : owner.kind === 'extension'
-          ? extensionCause(spaceId)
-          : history === undefined
-            ? CAUSE_UNKNOWN
-            : historySentence(history);
+      : unreadable.length > 0
+        ? `The database applied ${whichIs(unreadable, 'is on disk but could not be read', 'are on disk but could not be read')}.`
+        : earlier !== undefined
+          ? earlierReleaseCause(owner, earlier)
+          : owner.kind === 'extension'
+            ? extensionCause(spaceId)
+            : history === undefined
+              ? CAUSE_UNKNOWN
+              : historySentence(history);
   const why =
     missing === undefined
       ? `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`
@@ -526,7 +555,13 @@ export function errorSignatureOutsideGraph(
       ? printedAdvice(recovery)
       : missingMigrationsAdvice(found, missing, recovery);
   };
-  const advice = signed ?? (owner.kind === 'extension' ? extensionAdvice(found) : adviceFor(owner));
+  const advice =
+    signed ??
+    (unreadable.length > 0
+      ? repairFirstAdvice()
+      : owner.kind === 'extension'
+        ? extensionAdvice(found)
+        : adviceFor(owner));
   return new ActionableCliError(
     'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     missing === undefined

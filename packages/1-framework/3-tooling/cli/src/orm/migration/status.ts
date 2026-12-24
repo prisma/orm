@@ -82,6 +82,7 @@ import type { MigrationListEntry } from '../../utils/formatters/migration-list-t
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
 import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
+import { DATABASE_REF } from '../../utils/next-actions';
 import {
   type CliInvocation,
   cliCommand,
@@ -92,6 +93,7 @@ import {
   printedPlan,
   quotedInvariants,
   quotedPlan,
+  refSetToNewMigration,
   rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -272,6 +274,8 @@ export type StatusTarget =
       readonly separateMigrations?: {
         readonly emitCommand: string;
         readonly mayBePlanned: boolean;
+        /** Points the ref `--to` named at the new migration; absent without a ref, and for the `db` ref. */
+        readonly refSetCommand?: string;
       };
     }
   | { readonly kind: 'extension'; readonly spaceId: string };
@@ -300,7 +304,7 @@ function firstPlanText(plan: PrintedPlan | undefined): string {
 function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): string {
   const { plan, separateMigrations } = target;
   if (separateMigrations !== undefined && plan.kind !== 'none') {
-    return `The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}${separateMigrations.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}`;
+    return `The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}${separateMigrations.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}${separateMigrations.refSetCommand === undefined ? '' : `, and point the ref at it with \`${separateMigrations.refSetCommand}\``}`;
   }
   switch (plan.kind) {
     case 'runs':
@@ -735,6 +739,9 @@ export const migrationStatusCommand = defineOrmCommand({
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
         }
+        const unreadableMigrations = unreadableFiles(aggregate).flatMap((file) =>
+          file.kind === 'packageUnloadable' && file.spaceId === entry.space ? [file.dirName] : [],
+        );
         const signatureDiverged =
           signature !== undefined &&
           !isInSpaceHistory(signature.storageHash, { graph, headHash: space.headRef?.hash });
@@ -755,6 +762,7 @@ export const migrationStatusCommand = defineOrmCommand({
               invocation,
               change: (await appPoliciesInForce())?.change,
               targetRefName: isAppSpace ? activeRefName : undefined,
+              unreadableMigrations,
             }),
           );
         }
@@ -766,9 +774,7 @@ export const migrationStatusCommand = defineOrmCommand({
           noPath = {
             signature,
             targetHash,
-            migrationsLeftOut: unreadableFiles(aggregate).some(
-              (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
-            ),
+            migrationsLeftOut: unreadableMigrations.length > 0,
             target: isAppSpace
               ? {
                   kind: 'app',
@@ -782,6 +788,9 @@ export const migrationStatusCommand = defineOrmCommand({
                           emitCommand: cliCommand(invocation, 'contract emit'),
                           mayBePlanned:
                             (await appPlanArguments(false)).startsAfterUnapplied === true,
+                          ...(activeRefName === undefined || activeRefName === DATABASE_REF
+                            ? {}
+                            : { refSetCommand: refSetToNewMigration(invocation, activeRefName) }),
                         },
                       }
                     : {}),

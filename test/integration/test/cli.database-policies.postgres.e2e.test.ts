@@ -71,7 +71,7 @@ withTempDir(({ createTempDir }) => {
           const drift = await runMigrate(ctx, ['--json']);
           const status = await runMigrationStatus(ctx, ['--json']);
 
-          const recovery = `Only if you planned ${deleted} again under another name, or deleted it on purpose: this database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
+          const recovery = `Only if ${deleted} was planned again under another name, or deleted on purpose: this database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
             code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             severity: 'error',

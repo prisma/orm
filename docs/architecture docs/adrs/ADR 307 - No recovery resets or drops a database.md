@@ -1,26 +1,32 @@
 # ADR 307 — No recovery resets or drops a database
 
-**Status:** Accepted. Which of the two ways applies to a database is recorded by the database itself, as its change policy, and the off-graph error gives only the way it permits, after the way back to a migration this checkout lacks, when there is one. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+**Status:** Accepted. The database records, as its change policy, which of the two ways below applies to it, and the off-graph error gives only that way. When the database applied a migration this checkout lacks, the error first says how to get that migration back. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 **Date:** 2026-10-23
 
 ## Decision
 
-No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation. A database can always be moved, in one of two ways:
+No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation.
+
+First check whether the database applied a migration that this checkout lacks. The usual reason is that another branch was deployed to it and is not merged here. Merging that branch brings the migration back, and the database keeps what it added.
+
+Otherwise the database can always be moved, in one of two ways:
 
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-Before either, look for the migration. The commonest case is a database whose signature names a contract that is not in the migration graph because another branch was deployed to it and is not merged here:
+The error for a database whose signature names a contract outside the migration graph follows that order. Here a staging database ran another branch's migration:
 
 ```text
 ✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database has a migration that this checkout does not have
   why: The database applied 20261013T0910_waiting_list, which is not in this checkout. Its contract signature names 267755c4…, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is 9f1e02ab….
-→ 20261013T0910_waiting_list is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless you planned 20261013T0910_waiting_list again or deleted it there. Find the branch: git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
-→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit`, plan your change again on top of it with `prisma migration plan --from 20261013T0910_waiting_list --name <name>`, point the ref at the new migration with `prisma migration ref set production <new migration>`, and deploy again.
-→ Only if you planned 20261013T0910_waiting_list again under another name, or deleted it on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes: prisma db update --to production --dry-run --db <url>
+→ 20261013T0910_waiting_list is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless 20261013T0910_waiting_list was planned again or deleted there. Find the branch: git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
+→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit` and plan your change again with `prisma migration plan --from 20261013T0910_waiting_list --name <name>`, or from the last migration after 20261013T0910_waiting_list if the merge brought any. Copy your own data changes into the new migration, point the ref at it with `prisma migration ref set staging <new migration>`, and deploy again.
+→ Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes: prisma db update --to staging --dry-run --db <url>
 ```
 
-Merging brings the migration back, so the database is on the graph again and keeps what the migration added. Both ways to move the database would take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. So they come last, for a migration no other branch has: one you planned again under another name, or deleted on purpose. Here the last action is `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, it says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
+The two ways to move the database come last because both take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. They are for a migration that no branch has any more, because it was planned again under another name or deleted on purpose.
+
+The last action here is `db update`, because this database's change policy permits it and `db update` can reach the target. On a database that changes only through migrations, it says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
 ## Why
 
