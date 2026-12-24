@@ -24,7 +24,7 @@ export interface AmbiguousModel {
 export type ModelLookup = FoundModel | MissingModel | AmbiguousModel;
 
 export function missingModelMessage(physicalName: string): string {
-  return `Model "${physicalName}" is not in your Prisma contract. Run \`npx auth@latest generate\` to see what to add.`;
+  return `Model "${physicalName}" is not in your Prisma contract. Run \`npx auth@1.7 generate\` to see what to add.`;
 }
 
 export function ambiguousModelMessage(name: string, namespaceIds: readonly string[]): string {
