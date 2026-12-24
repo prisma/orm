@@ -64,7 +64,7 @@ This project is set up for MongoDB. Prisma ORM also supports other databases.
 
 ## Requirements
 
-- **MongoDB 8.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
+- **MongoDB 7.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
 - The CLI never connects to your database without explicit consent. Pass \`--probe-db\` to \`pnpm prisma orm init\` if you want \`init\` to verify the server version itself.
 
 ## Your data contract
@@ -234,7 +234,7 @@ This project is set up for MongoDB. Prisma ORM also supports other databases.
 
 ## Requirements
 
-- **MongoDB 8.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
+- **MongoDB 7.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
 - The CLI never connects to your database without explicit consent. Pass \`--probe-db\` to \`pnpm prisma orm init\` if you want \`init\` to verify the server version itself.
 
 ## Your data contract

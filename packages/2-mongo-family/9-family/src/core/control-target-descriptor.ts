@@ -6,6 +6,7 @@ import type {
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import type { MongoControlFamilyInstance } from './control-instance';
+import type { MongoDatabaseCapabilitiesNotProvidedFn } from './schema-verify/database-capabilities-not-provided';
 
 /**
  * Mongo target control descriptor type. Extends the framework's
@@ -23,4 +24,8 @@ export interface MongoControlTargetDescriptor<TContract extends MongoContract = 
   extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance> {
   readonly contractSerializer: ContractSerializer<TContract>;
   readonly schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>;
+  /**
+   * What the introspected database does not provide of what Prisma and the contract require of it. The family's `verifySchema` fails on it with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and no control policy or strictness relaxes it. A target that implements it must also refuse the same database in its runner before any space runs, because the CLI then gives no advice that would change the database.
+   */
+  readonly databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn;
 }

@@ -37,7 +37,7 @@ import { describe, expect, it } from 'vitest';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
 import type { PlannerProducedMongoMigration } from '../src/exports/control';
-import { settledOperations } from './mongo-statement-fixtures';
+import { schemaSource, settledOperations } from './mongo-statement-fixtures';
 
 const ALL_CLASSES_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
@@ -609,7 +609,7 @@ describe('MongoMigrationPlanner', () => {
             ],
           }),
         ],
-        { fromDatabase },
+        schemaSource(fromDatabase),
       );
 
     it('pairs indexes as the verifier does, so server defaults plan nothing', () => {
@@ -617,7 +617,7 @@ describe('MongoMigrationPlanner', () => {
     });
 
     it('creates each index as the contract writes it, not in the form it compares', () => {
-      const empty = new MongoSchemaIR([], { fromDatabase: true });
+      const empty = new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '8.0.4' });
       const created = planSuccess(planner, contract, empty).operations.flatMap((op) =>
         (op as MongoMigrationPlanOperation).execute.map((step) => step.command),
       );
@@ -1993,7 +1993,7 @@ describe('MongoMigrationPlanner', () => {
                   : { options: new MongoSchemaCollectionOptions({ collation: live }) }),
               }),
             ],
-            { fromDatabase: true },
+            { fromDatabase: true, databaseVersionText: '8.0.4' },
           ),
           policy: ALL_CLASSES_POLICY,
           fromContract: null,
@@ -2062,7 +2062,7 @@ describe('MongoMigrationPlanner', () => {
                 options: new MongoSchemaCollectionOptions(origin),
               }),
             ],
-            { fromDatabase },
+            schemaSource(fromDatabase),
           ),
           policy: ALL_CLASSES_POLICY,
           fromContract: null,
@@ -2245,7 +2245,7 @@ describe('MongoMigrationPlanner', () => {
               options: new MongoSchemaCollectionOptions(before),
             }),
           ],
-          { fromDatabase: true },
+          { fromDatabase: true, databaseVersionText: '8.0.4' },
         ),
         policy: ALL_CLASSES_POLICY,
         fromContract: null,

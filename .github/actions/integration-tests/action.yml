@@ -18,6 +18,10 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile --ignore-scripts
     - uses: ./.github/actions/mongod-binary
+    # For cli.unsupported-mongo-server.e2e.test.ts, which starts this version itself.
+    - uses: ./.github/actions/mongod-binary
+      with:
+        version: 6.0.27
     - name: Build
       shell: bash
       run: pnpm build

@@ -10,6 +10,7 @@ import type { MongoCollation } from '@internal/mongo-value';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
+import { readDatabaseVersionText } from './database-version';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -100,6 +101,7 @@ function parseCollectionOptions(info: Document): MongoSchemaCollectionOptions | 
 }
 
 export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
+  const databaseVersionText = await readDatabaseVersionText(db);
   const collectionInfos = await db.listCollections().toArray();
 
   const collections: MongoSchemaCollection[] = [];
@@ -129,5 +131,5 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     );
   }
 
-  return new MongoSchemaIR(collections, { fromDatabase: true });
+  return new MongoSchemaIR(collections, { fromDatabase: true, databaseVersionText });
 }

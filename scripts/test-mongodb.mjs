@@ -46,6 +46,8 @@ export const integrationPaths = [
 
 /** Test files that import the test server and are left out, each with the reason. */
 export const leftOut = {
+  'test/integration/test/cli.unsupported-mongo-server.e2e.test.ts':
+    'starts MongoDB 6.0, whichever version the job names',
   'test/integration/test/cli-journeys/init-journey.e2e.test.ts':
     'too slow for a pull request: it runs every night, on the version in the root package.json',
   'test/integration/test/cross-package/cross-family-middleware.test.ts':

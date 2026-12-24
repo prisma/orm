@@ -25,7 +25,6 @@ import {
   MongoSchemaCollection as MongoSchemaCollectionCtor,
   MongoSchemaCollectionOptions as MongoSchemaCollectionOptionsCtor,
   MongoSchemaIndex as MongoSchemaIndexCtor,
-  MongoSchemaIR as MongoSchemaIRCtor,
 } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
@@ -61,8 +60,8 @@ export function canonicalizeSchemasForVerification(
   );
 
   return {
-    live: new MongoSchemaIRCtor(canonicalLive, { fromDatabase: live.fromDatabase }),
-    expected: new MongoSchemaIRCtor(canonicalExpected, { fromDatabase: expected.fromDatabase }),
+    live: live.withCollections(canonicalLive),
+    expected: expected.withCollections(canonicalExpected),
   };
 }
 

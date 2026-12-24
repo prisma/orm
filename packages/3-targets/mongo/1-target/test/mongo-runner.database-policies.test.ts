@@ -152,6 +152,7 @@ function makeDependencies(
     executeDdl,
     prismaCollectionOps: store.ops,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    readDatabaseVersionText: async () => '8.0.4',
   };
 }
 
@@ -772,7 +773,10 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
     const dependencies = {
       ...makeDependencies(store),
       introspectSchema: async () =>
-        new MongoSchemaIR([new MongoSchemaCollection({ name: 'stray' })], { fromDatabase: true }),
+        new MongoSchemaIR([new MongoSchemaCollection({ name: 'stray' })], {
+          fromDatabase: true,
+          databaseVersionText: '8.0.4',
+        }),
     };
     const options = (spaceId: string) => ({
       plan: { ...makePlan([], null), spaceId },

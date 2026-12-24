@@ -20,6 +20,7 @@ export {
 } from '../core/prisma-collections';
 export { diffMongoSchemas } from '../core/schema-diff';
 export { canonicalizeSchemasForVerification } from '../core/schema-verify/canonicalize-introspection';
+export type { MongoDatabaseCapabilitiesNotProvidedFn } from '../core/schema-verify/database-capabilities-not-provided';
 export {
   type ContractSignatureSwapFailure,
   signatureSwapFailure,

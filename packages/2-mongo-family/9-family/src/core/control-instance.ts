@@ -48,6 +48,7 @@ import type {
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,
 } from './control-adapter';
+import type { MongoControlTargetDescriptor } from './control-target-descriptor';
 import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
@@ -184,6 +185,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     MongoControlAdapterDescriptor<'mongo'> | undefined,
     'a Mongo control stack composes a Mongo adapter descriptor'
   >(controlStack.adapter);
+  const { databaseCapabilitiesNotProvided } = blindCast<
+    Pick<MongoControlTargetDescriptor, 'databaseCapabilitiesNotProvided'>,
+    'a Mongo control stack composes a Mongo target descriptor'
+  >(controlStack.target);
   const getControlAdapter = (): MongoControlAdapter<'mongo'> => {
     if (!adapter) {
       throw new InvariantError('Mongo family requires an adapter descriptor in ControlStack');
@@ -458,6 +463,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         schema: options.schema,
         strict: options.strict,
         frameworkComponents: options.frameworkComponents,
+        databaseCapabilitiesNotProvided,
       });
     },
 

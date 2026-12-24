@@ -1080,7 +1080,7 @@ MongoDB tests use `mongodb-memory-server` to run a real MongoDB instance in-proc
 
 ### The MongoDB version
 
-`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests run, locally and in CI. The CI job "MongoDB 9.0 Tests" overrides it with the environment variable `MONGOMS_VERSION`, and runs the tests that `scripts/test-mongodb.mjs` selects. To run a test file on another version locally, set the same variable: `MONGOMS_VERSION=9.0.9 pnpm test <file>` in the package's folder.
+`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests run, locally and in CI. The CI job "MongoDB 9.0 Tests" overrides it with the environment variable `MONGOMS_VERSION`, and runs the tests that `scripts/test-mongodb.mjs` selects. The version is a release of the oldest major version Prisma supports, `MONGO_MIN_SERVER_VERSION`. To run a test file on another version locally, set the same variable: `MONGOMS_VERSION=9.0.9 pnpm test <file>` in the package's folder.
 
 ### The `mongod` binary in CI
 

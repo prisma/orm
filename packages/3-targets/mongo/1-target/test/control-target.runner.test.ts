@@ -1,20 +1,25 @@
 import type { MongoControlFamilyInstance } from '@internal/family-mongo/control';
 import type { MongoRunnerDependencies } from '@internal/family-mongo/control-adapter';
-import type {
-  MigrationPlan,
-  MigrationRunnerPerSpaceOptions,
+import {
+  type DatabasePolicies,
+  type MigrationPlan,
+  type MigrationRunnerPerSpaceOptions,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 
-/** Dependencies with no members: the runner refuses the plan before it calls any. */
-const noDependencies = {} as MongoRunnerDependencies;
-
-const family = {
-  createRunnerDependencies: () => noDependencies,
-} as unknown as MongoControlFamilyInstance;
+/** A family whose database gives `versionText`, and which has nothing else to call: a run that gets past the version and reads or writes anything throws. */
+function familyOn(versionText: string | undefined): MongoControlFamilyInstance {
+  const dependencies = {
+    readDatabaseVersionText: async () => versionText,
+  } as Partial<MongoRunnerDependencies>;
+  return {
+    createRunnerDependencies: () => dependencies,
+  } as unknown as MongoControlFamilyInstance;
+}
 
 const plan: MigrationPlan = {
   targetId: 'mongo',
@@ -23,18 +28,19 @@ const plan: MigrationPlan = {
   operations: JSON.parse(serializeMongoOps([createCollection('orders')])),
 };
 
+const perSpace = {
+  space: 'audit',
+  plan,
+  driver: {},
+  destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
+  policy: { allowedOperationClasses: ['widening'] },
+  frameworkComponents: [],
+  migrationEdges: [],
+} as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+
 describe('the Mongo target runner across spaces', () => {
   it('attributes a failure to the space whose plan failed, keeping its code and message', async () => {
-    const runner = mongoTargetDescriptor.migrations.createRunner(family);
-    const perSpace = {
-      space: 'audit',
-      plan,
-      driver: {},
-      destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
-      policy: { allowedOperationClasses: ['widening'] },
-      frameworkComponents: [],
-      migrationEdges: [],
-    } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+    const runner = mongoTargetDescriptor.migrations.createRunner(familyOn('8.0.4'));
 
     const result = await runner.execute({
       driver: {} as never,
@@ -54,5 +60,62 @@ describe('the Mongo target runner across spaces', () => {
       failingSpace: 'audit',
       databaseUnchanged: true,
     });
+  });
+});
+
+describe('the Mongo target runner and the version of the server', () => {
+  const policies = {
+    change: ['migrate'],
+    dataProtection: { dataLoss: 'no-data-loss', accessWidening: 'no-access-widening' },
+  } as unknown as DatabasePolicies;
+
+  it.each([
+    {
+      server: 'older than MongoDB 7.0',
+      versionText: '6.0.27',
+      message:
+        'This release of Prisma requires MongoDB 7.0 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0 or later.',
+      finding: { kind: 'older-than-supported', databaseVersion: '6.0.27', oldestSupported: '7.0' },
+    },
+    {
+      server: 'that does not give its version',
+      versionText: undefined,
+      message:
+        "Prisma could not read this database's MongoDB version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a MongoDB database, and that db.runCommand({ buildInfo: 1 }) returns its version there.",
+      finding: { kind: 'version-not-read', versionQuery: 'db.runCommand({ buildInfo: 1 })' },
+    },
+  ])(
+    "refuses a server $server before it reads or writes any of Prisma's records",
+    async ({ versionText, message, finding }) => {
+      const result = await mongoTargetDescriptor.migrations
+        .createRunner(familyOn(versionText))
+        .execute({
+          driver: {} as never,
+          perSpaceOptions: [{ ...perSpace, databasePolicies: policies }],
+          expectedDatabasePolicies: policies,
+        });
+
+      const failure = result.assertNotOk();
+      expect({ code: failure.code, message: failure.message, meta: failure.meta }).toEqual({
+        code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
+        message,
+        meta: {
+          databaseCapabilitiesNotProvided: { database: 'MongoDB', findings: [finding] },
+          failingSpace: 'audit',
+          databaseUnchanged: true,
+        },
+      });
+    },
+  );
+
+  it("gives the reason as the why for Prisma's own collections, whose failure the CLI sums up itself", async () => {
+    const result = await mongoTargetDescriptor.migrations.createRunner(familyOn('6.0.27')).execute({
+      driver: {} as never,
+      perSpaceOptions: [{ ...perSpace, space: PRISMA_CONTRACT_SPACE_ID }],
+    });
+
+    expect(result.assertNotOk().why).toBe(
+      'This release of Prisma requires MongoDB 7.0 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0 or later. The failed apply changed nothing.',
+    );
   });
 });

@@ -162,6 +162,24 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       says: 'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again.',
     },
     {
+      stop: 'a compound wildcard index that the feature compatibility version does not allow',
+      harness: {
+        ddlError: mongoError(67, 'CannotCreateIndex', {
+          errmsg:
+            'Error in specification { name: "tenantId_1_metadata.$**_1" } :: caused by :: wildcard indexes do not allow compounding',
+        }),
+      },
+      operation: createIndex(
+        'orders',
+        [
+          { field: 'tenantId', direction: 1 },
+          { field: 'metadata.$**', direction: 1 },
+        ],
+        { name: 'tenantId_1_metadata.$**_1' },
+      ),
+      says: 'Once you do not need to go back to MongoDB 6.0, run db.adminCommand({ setFeatureCompatibilityVersion: "7.0", confirm: true }) on the server, then run the command again.',
+    },
+    {
       stop: 'a removed value that documents still hold',
       responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
       operation: removeStoredValue({
