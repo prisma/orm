@@ -229,15 +229,13 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       );
 
     it.each([
-      ['groups the documents', { $group: { _id: '$kind' } }],
-      ['counts by a field', { $sortByCount: '$kind' }],
+      ['groups the documents', [{ $group: { _id: '$kind' } }]],
+      ['counts by a field', [{ $sortByCount: '$kind' }]],
       [
         'drops _id and then groups the documents',
-        { $unset: '_id' },
-        { $group: { _id: '$kind' } },
-        { $project: { count: 1 } },
+        [{ $unset: '_id' }, { $group: { _id: '$kind' } }, { $project: { count: 1 } }],
       ],
-    ])('a pipeline that %s', async (_name, ...stages) => {
+    ])('a pipeline that %s', async (_name, stages) => {
       const harness = makeHarness();
       failWithId(harness);
 
