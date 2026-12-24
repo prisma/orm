@@ -310,8 +310,8 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   });
 
   it.each<[string, DocUpdate]>([
-    ['with fields', { int32: 7 }],
-    ['that is empty', {}],
+    ['with fields', (u) => [u.int32.set(7)]],
+    ['that is empty', () => []],
   ])('refuses a create whose _id differs from the filter, with an update %s', async (_, update) => {
     const { docs, orm } = setup('plain');
     const [filtered, given] = [uniqueId(), uniqueId()];
@@ -324,8 +324,8 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   });
 
   describe.each<[string, DocUpdate]>([
-    ['with fields', { int32: 7, place: { city: 'Oslo', zip: '2' } }],
-    ['that is empty', {}],
+    ['with fields', (u) => [u.int32.set(7), u.place.set({ city: 'Oslo', zip: '2' })]],
+    ['that is empty', () => []],
   ])('inserting for a filter on a dot path, with an update %s', (_, update) => {
     it.each<[string, Pick<DocCreate, 'place'>, Document]>([
       [
