@@ -28,7 +28,7 @@ On MySQL and MariaDB, the database itself drops an unknown backslash inside a st
 
 **Migrations your extension ships.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a published `migration.ts` has such a template and its `ops.json` differs from it, leave that migration as it is, because you can't tell which databases have run it, and put the repair in a new migration. Give the step that repairs the rows a new `invariantId` that starts with your extension's id, such as `cipherstash:repair-labels-v1`, run its `migration.ts` with `node`, and add the id to `invariants` in the `migrations/refs/head.json` your extension ships. Until that file lists the id, `db migrate` passes over the repair.
 
-On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, with `left` above the class and the step in `operations`:
+On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, add `rawSql` to the import from `@prisma/orm-sqlite/migration` (or `orm-mysql`, `orm-mariadb`), put `left` above the class and the step in `operations`:
 
 ```ts
 const left = `EXISTS (SELECT 1 FROM "File" WHERE instr("path", '\\') > 0)`;
@@ -38,11 +38,18 @@ rawSql({
   label: 'Repair File.path',
   operationClass: 'data',
   invariantId: 'cipherstash:repair-file-path-v1',
-  target: { id: 'sqlite' }, // or 'mysql'
+  target: { id: 'sqlite' }, // or 'mysql', 'mariadb'
   precheck: [{ description: 'a path needs the repair', sql: `SELECT ${left}` }],
   execute: [{ description: 'repair it', sql: `UPDATE "File" SET "path" = replace("path", '\\', '/') WHERE instr("path", '\\') > 0` }],
   postcheck: [{ description: 'no path needs it', sql: `SELECT NOT ${left}` }],
 }),
 ```
 
-On MySQL, quote names with backticks, written `` \` `` inside the template (``FROM \`File\` ``), and write the backslash four times, `'\\\\'`.
+On MySQL and MariaDB, the two lines with names and backslashes are:
+
+```ts
+const left = `EXISTS (SELECT 1 FROM \`File\` WHERE instr(\`path\`, '\\\\') > 0)`;
+  execute: [{ description: 'repair it', sql: `UPDATE \`File\` SET \`path\` = replace(\`path\`, '\\\\', '/') WHERE instr(\`path\`, '\\\\') > 0` }],
+```
+
+Quote every table and column name with backticks. MySQL reads `"path"` as a text and not as the column, so the check would find no row, and the deploy would skip the step, record its `invariantId` and never run it again.

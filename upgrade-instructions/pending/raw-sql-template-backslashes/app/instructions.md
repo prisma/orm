@@ -32,7 +32,7 @@ On MySQL and MariaDB, the database itself drops an unknown backslash inside a st
 - **Only databases whose change policy includes `reconcile` have run it**, as local, development, staging and preview databases usually do: correct the migration in the same way. That doesn't reach a database that has already run it, so if the rows there matter, make the repair on that database yourself.
 - **A database that changes only through migrations has run it**, such as production, or you can't tell: leave the migration as it is, and put the repair in a new one. A new migration at an unchanged contract runs only when the ref you deploy to requires it. Give the step that repairs the rows a new `invariantId`, run its `migration.ts` with `node`, then run `prisma migration ref invariant add <ref> <invariantId>`. Until the ref requires that id, deploys pass over the repair. *Change what a deployed migration did* in `references/deployed-migrations.md` of the Prisma 8 skill has every step.
 
-On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, with `left` above the class and the step in `operations`:
+On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, add `rawSql` to the import from `@prisma/orm-sqlite/migration` (or `orm-mysql`, `orm-mariadb`), put `left` above the class and the step in `operations`:
 
 ```ts
 const left = `EXISTS (SELECT 1 FROM "File" WHERE instr("path", '\\') > 0)`;
@@ -42,11 +42,18 @@ rawSql({
   label: 'Repair File.path',
   operationClass: 'data',
   invariantId: 'file-path-repaired',
-  target: { id: 'sqlite' }, // or 'mysql'
+  target: { id: 'sqlite' }, // or 'mysql', 'mariadb'
   precheck: [{ description: 'a path needs the repair', sql: `SELECT ${left}` }],
   execute: [{ description: 'repair it', sql: `UPDATE "File" SET "path" = replace("path", '\\', '/') WHERE instr("path", '\\') > 0` }],
   postcheck: [{ description: 'no path needs it', sql: `SELECT NOT ${left}` }],
 }),
 ```
 
-On MySQL, quote names with backticks, written `` \` `` inside the template (``FROM \`File\` ``), and write the backslash four times, `'\\\\'`.
+On MySQL and MariaDB, the two lines with names and backslashes are:
+
+```ts
+const left = `EXISTS (SELECT 1 FROM \`File\` WHERE instr(\`path\`, '\\\\') > 0)`;
+  execute: [{ description: 'repair it', sql: `UPDATE \`File\` SET \`path\` = replace(\`path\`, '\\\\', '/') WHERE instr(\`path\`, '\\\\') > 0` }],
+```
+
+Quote every table and column name with backticks. MySQL reads `"path"` as a text and not as the column, so the check would find no row, and the deploy would skip the step, record its `invariantId` and never run it again.

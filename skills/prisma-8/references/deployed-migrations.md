@@ -87,7 +87,7 @@ Use it when a column, table or stored value that a migration on `main` created h
 3. To give existing rows new values, add a data transform to the new migration (`references/migrations.md` § *Data changes go in a data transform*).
    - On SQLite the `dataTransform` takes no `invariantId`. With a contract change, write it without one and skip `migration ref invariant add` below, but still do step 4: the transform runs because the deploy's route goes through the new migration.
    - MySQL has no `dataTransform`: tell the user. With a contract change, if they choose a `rawSql` step instead, record that choice beside the step; it runs because the deploy's route goes through the new migration.
-   - When only rows change on SQLite or MySQL, write a `rawSql` step instead. Such a migration runs only when it provides an invariant the ref requires, and there only a `rawSql` step can carry the `invariantId`. Declare `left` above the class and put the step in `operations`. Then run the file and add the id to the refs, as the next item says for PostgreSQL:
+   - When only rows change on SQLite or MySQL, write a `rawSql` step instead. Such a migration runs only when it provides an invariant the ref requires, and there only a `rawSql` step can carry the `invariantId`. Add `rawSql` to the import from `@prisma/orm-sqlite/migration` (or `orm-mysql`, `orm-mariadb`), declare `left` above the class and put the step in `operations`. Then run the file and add the id to the refs, as the next item says for PostgreSQL:
 
      ```ts
      const left = `EXISTS (SELECT 1 FROM "User" WHERE "plan" IS NULL)`;
@@ -97,14 +97,21 @@ Use it when a column, table or stored value that a migration on `main` created h
        label: 'Fill User.plan',
        operationClass: 'data',
        invariantId: 'user-plan-filled',
-       target: { id: 'sqlite' }, // or 'mysql'
+       target: { id: 'sqlite' }, // or 'mysql', 'mariadb'
        precheck: [{ description: 'a row needs a plan', sql: `SELECT ${left}` }],
        execute: [{ description: 'fill it', sql: `UPDATE "User" SET "plan" = 'free' WHERE "plan" IS NULL` }],
        postcheck: [{ description: 'no row needs a plan', sql: `SELECT NOT ${left}` }],
      }),
      ```
 
-     On MySQL, quote names with backticks, written `` \` `` inside the template: ``FROM \`User\` ``.
+     On MySQL and MariaDB, the two lines with names are:
+
+     ```ts
+     const left = `EXISTS (SELECT 1 FROM \`User\` WHERE \`plan\` IS NULL)`;
+       execute: [{ description: 'fill it', sql: `UPDATE \`User\` SET \`plan\` = 'free' WHERE \`plan\` IS NULL` }],
+     ```
+
+     Quote every table and column name with backticks. MySQL reads `"plan"` as a text and not as the column, so the check would find no row, and the deploy would skip the step, record its `invariantId` and never run it again.
    - On Postgres and MongoDB, give the transform an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had. On Postgres, with `db` built at the top of `migration.ts` as `const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) });` (`references/migrations.md` § *Workflow — Fill a placeholder* shows the imports):
 
      ```ts
