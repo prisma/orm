@@ -2,6 +2,7 @@ import { type StructuredError, structuredError } from '@internal/utils/structure
 
 const JAVASCRIPT_ESCAPE =
   /\\?\$\\\{|\\(?:0(?!\d)|x[\da-fA-F]{2}|u[\da-fA-F]{4}|u\{0*(?:10[\da-fA-F]{4}|[\da-fA-F]{1,5})\}|[\\`$'"bfnrtv\n\u2028\u2029])/g;
+const ANY_ESCAPE = new RegExp(`${JAVASCRIPT_ESCAPE.source}|\\\\`, 'g');
 
 const CHARACTERS: Readonly<Record<string, string>> = {
   b: '\b',
@@ -25,30 +26,36 @@ function characterOf(written: string): string {
   return CHARACTERS[body] ?? body;
 }
 
-/** A backslash alone between two quotes, as in `ESCAPE '\'`, where neither quote belongs to a longer run of quotes. */
-const LONE_BACKSLASH = /(?<!['\\])'\\'(?!\\?')/g;
+/** A backslash alone between two quotes, as in `ESCAPE '\'`, where neither quote belongs to a longer run of quotes or, as in `'it'\'s'`, is followed by a word. */
+const LONE_BACKSLASH = /(?<!['\\])'\\'(?!\\?'|\w)/g;
 
 function readEscapes(raw: string): string {
   return raw.replace(JAVASCRIPT_ESCAPE, characterOf);
 }
 
-/** Whether `strings` holds a part as its author's text, with no separate raw form: a template part without a backslash, or an array built by hand. */
-function hasNoRawForm(strings: TemplateStringsArray, part: number): boolean {
+function readAsJavaScript(raw: string): string {
+  return raw.replace(ANY_ESCAPE, (written) => (written === '\\' ? '' : characterOf(written)));
+}
+
+/** The raw text of a part, or `undefined` when the array has none that belongs to the part: an array built by hand may lack `raw`, copy the text into it, or keep it from another text. */
+function rawTextOf(strings: TemplateStringsArray, part: number): string | undefined {
   const raw = strings.raw?.[part];
-  return raw === undefined || raw === strings[part];
+  const text = strings[part];
+  if (raw === undefined || text === undefined) return raw;
+  return readAsJavaScript(raw) === text ? raw : undefined;
 }
 
 /**
- * The text of literal part `part` of a tagged template. An escape JavaScript knows gives the character JavaScript makes of it. Any other backslash is kept, where `strings[part]` drops it. A part with no raw form is returned as it is. `undefined` only when the array holds no text for the part.
+ * The text of literal part `part` of a tagged template. An escape JavaScript knows gives the character JavaScript makes of it. Any other backslash is kept, where `strings[part]` drops it. A part without a raw text of its own is returned as it is. `undefined` only when the array holds no text for the part.
  */
 export function templatePartText(strings: TemplateStringsArray, part: number): string | undefined {
-  if (hasNoRawForm(strings, part)) return strings[part];
-  return readEscapes(strings.raw[part] ?? '');
+  const raw = rawTextOf(strings, part);
+  return raw === undefined ? strings[part] : readEscapes(raw);
 }
 
 function rawSqlText(strings: TemplateStringsArray, part: number): string | undefined {
-  if (hasNoRawForm(strings, part)) return strings[part];
-  const raw = strings.raw[part] ?? '';
+  const raw = rawTextOf(strings, part);
+  if (raw === undefined) return strings[part];
   const refused = raw.match(JAVASCRIPT_ESCAPE)?.find((written) => /^\\[bx]/.test(written));
   if (refused !== undefined) throw refusedEscape(refused, part);
   return readEscapes(raw.replace(LONE_BACKSLASH, () => String.raw`'\\'`));

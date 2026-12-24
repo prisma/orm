@@ -217,7 +217,12 @@ db.raw.sql`update r set a = regexp_replace(a, '\s+', '', 'g')`.affectedCount()
 
 **Why JavaScript's escapes keep their meaning.** An application on a Generally Available package upgrades within 8.x with no changes ([versioning policy](../../oss/versioning.md#what-stays-compatible)). `replace(body, '\n', ' ')` replaces line breaks in 8.0.1, so it has to go on doing so. The policy's exception for bugs covers a backslash that vanished or a part that was emptied. It does not cover an escape that did what a JavaScript author expects.
 
-**Why `\b` and `\x41` are refused.** In SQL, `\b` is almost always part of a regular expression, and `\x` with digits is bytea's hexadecimal form. 8.0.1 sent a backspace for the first, and for `'\x6869'::bytea` the text `h69`. That is the bug, not working code. Sending them as written instead would be right for most of these statements, but would silently change one that did want the character. The error says to double the backslash, and that `\u0008` or `\u0041` writes the character.
+**Why `\b` and `\x41` are refused.** In SQL, `\b` is almost always part of a regular expression, and `\x` with digits is bytea's hexadecimal form. 8.0.1 sent a backspace for the first, and for `'\x6869'::bytea` the text `h69`, with no error. Sending them as written instead would be right for most of these statements, but would silently change one that did want the character. The error says to double the backslash, and that `\u0008` or `\u0041` writes the character.
+
+**What this costs.** Two kinds of statement that gave the wanted result in 8.0.1 change:
+
+- `replace(body, '\xA0', ' ')` replaced non-breaking spaces, and now throws. We accept it because the tag cannot tell this from `'\x6869'::bytea`, which stored the wrong bytes with no error. The throw comes before anything is sent, and the rewrite is one step: `'\u00A0'`.
+- `'a\/b'` in an ordinary string sent `a/b`, and now sends `a\/b` with no error. We accept it because the tag cannot tell this from `'\s+'` without parsing SQL, and refusing both would refuse the statements this change repairs. The upgrade instructions say to look at each such backslash.
 
 **Why `'\'` is an exception.** ``LIKE 'a\_b' ESCAPE '\'`` looks for the text `a_b`. With rows `a_b` and `axb` on PostgreSQL:
 
@@ -227,11 +232,11 @@ db.raw.sql`update r set a = regexp_replace(a, '\s+', '', 'g')`.affectedCount()
 | `LIKE 'a\_b' ESCAPE ''`, if `\_` is kept and `\'` is still a quote | none, with no error |
 | `LIKE 'a\_b' ESCAPE '\'`, as written | `a_b` |
 
-Without the exception, keeping the first backslash would make a query that finds rows today find none. JavaScript reads `'\'` as the empty string `''`, which nobody writes that way. The exception holds only when neither quote is next to another quote, escaped or not, within the same literal part. So `'\'\''`, `''\'` and `\'\'` are read as in 8.0.1, and so is a backslash that ends a longer string: `'C:\'` has to be written `'C:\\'`.
+Without the exception, keeping the first backslash would make a query that finds rows today find none. JavaScript reads `'\'` as the empty string `''`, which nobody writes that way. The exception holds only when neither quote is next to another quote, escaped or not, within the same literal part, and no letter, digit or underscore follows. So `'\'\''`, `''\'`, `\'\'` and `'it'\'s'` are read as in 8.0.1, and so is a backslash that ends a longer string: `'C:\'` has to be written `'C:\\'`.
 
 **MySQL and MariaDB.** The rule covers the template only. These databases process backslashes inside a string literal themselves and drop one they do not know, so a regular expression there needs `'\\\\s+'` in the template, and the escape character is written `ESCAPE '\\\\'`.
 
-**An array built by hand.** Code that calls the tag as a function may pass a strings array with no `raw`, or with a `raw` that is a copy of the text. A part whose raw text is missing or the same as `strings[i]` is sent exactly as it is, with nothing resolved or refused. This is safe for a real template, where the two are the same only when the part has no backslash. A part with no text at all, which happens when a real template's array is copied without `raw`, throws `RUNTIME.ARGUMENT_INVALID`.
+**An array built by hand.** Code that calls the tag as a function may pass a strings array with no `raw`, with a `raw` that is a copy of the text, or with the `raw` of a template whose text it has changed. The tag uses a raw text only when JavaScript's reading of it is `strings[i]`, as it always is in a real template. Otherwise it sends `strings[i]` exactly as it is, with nothing resolved or refused. A part with no text at all, which happens when a real template's array is copied without `raw`, throws `RUNTIME.ARGUMENT_INVALID`.
 
 **The `tsquery` tag.** It had half of the fault: it refused a malformed escape, but `\:` lost its backslash. It now keeps that backslash. Its documented refusal of a malformed escape stays, and it reads every escape JavaScript knows as before, `\b` and `\x41` included. Both tags read a part with `templatePartText`, exported from `@internal/sql-relational-core/expression`.
 
@@ -260,4 +265,4 @@ Without the exception, keeping the first backslash would make a query that finds
 
 **Refusing every escape JavaScript knows.** Rejected for the same promise: `replace(body, '\n', ' ')` would throw after an ordinary update. The failure would be visible, but the application would still have to change.
 
-**Keeping JavaScript's meaning for `\b` and `\x41` too.** Rejected: it would change no working code, but `'\bword'` and `'\x6869'::bytea` would stay silently wrong, which is the fault being fixed.
+**Keeping JavaScript's meaning for `\b` and `\x41` too.** Rejected: it would spare the statements that wanted the character, but `'\bword'` and `'\x6869'::bytea` would stay silently wrong, which is the fault being fixed.

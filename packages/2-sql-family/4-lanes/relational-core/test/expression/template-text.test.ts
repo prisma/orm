@@ -50,6 +50,7 @@ b`,
     ['a quote after', texts`'\''`, ["'''"]],
     ['an escaped quote before', texts`\''\'`, ["'''"]],
     ['an escaped quote after', texts`'\'\''`, ["''''"]],
+    ['a word after', texts`'it'\'s'`, ["'it''s'"]],
     ['only escaped quotes', texts`\'\'`, ["''"]],
     ['a longer string', texts`'C:\'`, ["'C:'"]],
     ['an interpolation after the first quote', texts`'${1}\'`, ["'", "'"]],
@@ -87,6 +88,7 @@ b`,
       ['has no raw', handBuilt([sql, ''])],
       ['has a raw that is a copy', handBuilt([sql, ''], [sql, ''])],
       ['has a raw that is too short', handBuilt([sql, ''], [sql])],
+      ['keeps the raw of the text it changed', handBuilt([sql, ''], ["~ '\\\\s'", ''])],
     ])('keeps the text when it %s', (_name, strings) => {
       expect(rawSqlTexts(strings)).toEqual([sql, '']);
     });
