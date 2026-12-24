@@ -39,6 +39,8 @@ The plan lists every collection under "What changed", because each one now has i
 
 Operations in the plan come from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents. Check what the documents hold before you apply it or answer a question.
 
+A field that a Prisma 6 schema marks `@ignore` is now in the contract too, and the plan leaves its values alone, also when `@ignore` was added after the last migration.
+
 ### Before you sign
 
 `prisma db sign` does not look at the documents. If the documents hold a field under another name or type than the schema says, signing and `prisma db verify` still succeed, and the application reads the field as missing or fails to read it. Signing also replaces the saved copy of the contract, which could have shown the difference.

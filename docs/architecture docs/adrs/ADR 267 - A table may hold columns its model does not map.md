@@ -100,6 +100,16 @@ Who manages the storage is a separate question from whether the application sees
 
 A junction table that a many-to-many relation goes through is a model. The lowering requires it to be a declared model, the relation's `through` resolves by model, and the ORM joins through its fields; the Prisma 7 reader synthesises that model with its two key fields. ADR 174 left open whether a junction appears as a model, leaning towards not. It does when a relation goes through it. A junction no relation goes through, such as the one Prisma 7 created for a many-to-many relation with an ignored side, is a table with no model, declared as a table node. Whether a junction model is an aggregate root follows ADR 174's root rules, unchanged.
 
+## MongoDB
+
+A MongoDB collection has no columns, but its contract lists the documents it holds, under `documentShapes` ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)). A stored field that no field of a model maps is one more field in that list. `ContractDefinition` carries it as an `UnmappedFieldNode` on its root model or variant: the stored name, type, nullability and list setting. The Prisma 6 reader makes one from each `@ignore` field. The equation above holds here as well: adding or removing `@ignore` on a field leaves `storage` and its hash as they are.
+
+- **A type Prisma 8 cannot read is recorded as any value** (`mongo/bson@1`). The SQL reader refuses such a column, because a migration has to create it. No migration creates a MongoDB field, and refusing the schema would refuse one that was accepted before. Removing `@ignore` from such a field is still refused, as for any field of that type.
+- **A default and `@updatedAt` are not read,** because they say what the Prisma 6 client writes and nothing about what is stored. An ignored relation field stores nothing.
+- **No plan touches the field.** The migration planner reads from `documentShapes` which fields the documents hold beyond those the models map. It neither removes, renames nor converts one that the destination still lists, also when the origin is a contract of 8.0.1, which lists none. A change to another model of the same collection that would reach the field is refused, as it is when that model maps the field.
+- **A collection's documents are not all told apart.** When two models share a collection and neither has an entry with exactly its own fields, the planner takes a field that either entry holds as held by both, so it never removes one by mistake.
+- **A model with `@@ignore` stays out of the contract.** A field has to be recorded because it shares its documents, and later their closed validator, with a model. A collection of its own shares nothing: a plan from one contract to the next leaves it alone, and recording it would turn that into a question about dropping it.
+
 ## Consequences
 
 - Adding or removing `@ignore` or `@@ignore` in a Prisma 7 source changes no storage, no hash and no migration history.
@@ -109,7 +119,7 @@ A junction table that a many-to-many relation goes through is a model. The lower
 - A junction table a relation goes through is a model, which closes the question ADR 174 left open.
 - A column whose type has no codec is not covered. ADR 273 covers `Unsupported("...")` columns with a raw data type; a `@db.*` type with no codec is still refused.
 - Prisma 8 PSL and the TypeScript DSL cannot yet declare an extra column or a table with no model. That is its own decision.
-- MongoDB's storage plane declares collections and indexes, not fields, so a field the application must not see has no storage representation to declare; this decision is SQL-only.
+- The decision holds for the fields of a MongoDB collection too, since a contract lists the documents each collection holds ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)). See "MongoDB" above.
 
 ## Alternatives considered
 
