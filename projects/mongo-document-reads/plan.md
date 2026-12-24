@@ -13,6 +13,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 - **Criteria:** 1 to 4, 9 to 14 as far as they concern fields (without the length of `Vector(n)`), the script that finds documents a read refuses, the measurement, and TML-3384.
 - **Files:** codecs in `packages/3-targets/mongo/1-target/src/core/`, `7-runtime/src/codecs/decoding.ts`, `query-ast/src/result-shape.ts`, `query-builder/src/result-shape.ts` (all under `packages/2-mongo-family/` where not stated), the condition in `mongo-contract`.
+- **Merge order with transactions:** if the runtime slice of `wmadden-electric/mongo-transactions` is on `main` first, this pull request also ships `write: 'in-transaction'`. The runtime tells the two apart by `ctx.inTransaction()`: whether the statement has a transaction as its parent. Check `main` for it before the pull request is marked ready, and again before it merges.
 - **Risk:** the ORM wrong-data project changes the `Binary` codec's `fromWire` at the same time. Leave binary subtypes to it.
 
 ## 2. Relations

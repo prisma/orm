@@ -143,7 +143,7 @@ When the read of a write's result fails, the write itself has happened, and code
 - `write: 'applied'`: the write is stored. Don't repeat it.
 - `write: 'in-transaction'`: the write is part of a transaction that is still open. It is kept only if the transaction commits, and an error that leaves the callback rolls it back.
 
-The set may grow, and its type says so (ADR 341). There are no transactions on MongoDB yet, so only `applied` ships now; the transactions project adds the other. The runtime sets it for a command that returns documents, which includes the pipeline builder's `findOneAndUpdate` and `findOneAndDelete`, and the ORM for `updateAll`, which reads after it has written.
+The set may grow, and its type says so (ADR 341). There are no transactions on MongoDB yet. Once there are, `applied` would be false inside one, so whichever merges second, this work or the runtime slice of the transactions project, includes `in-transaction` in the same pull request. The runtime sets it for a command that returns documents, which includes the pipeline builder's `findOneAndUpdate` and `findOneAndDelete`, and the ORM for `updateAll`, which reads after it has written.
 
 The document is named also when `select` leaves out the id: the ORM keeps `_id` in the projection, and a relation's local key for an include, and removes them from the row again. What is kept only for the error is not decoded, so an unusual id does not fail a read that did not ask for it. When the local key itself is missing or `null`, the error is about the key, not the related document.
 
