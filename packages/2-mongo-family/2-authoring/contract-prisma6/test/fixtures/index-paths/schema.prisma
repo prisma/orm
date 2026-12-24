@@ -19,7 +19,7 @@ model Shop {
   @@unique([items.note])
   @@fulltext([items.note, name])
   @@index([id])
-  @@index([id(sort: Desc)])
+  @@index([id(sort: Desc)], map: "by_id")
   @@index([id, name])
 }
 
