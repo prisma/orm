@@ -38,9 +38,7 @@ const written: ReadonlyArray<readonly [name: string, value: unknown, json: unkno
   ['a Long', new Long(5), { $numberLong: '5' }],
   ['an unsigned Long', Long.MAX_UNSIGNED_VALUE, { $numberLong: '-1' }],
   ['a bigint', 2n ** 63n - 1n, { $numberLong: '9223372036854775807' }],
-  ['an Int32', new Int32(5), { $numberInt: '5' }],
   ['a Double', new Double(5), { $numberDouble: '5.0' }],
-  ['a large Double', new Double(1e300), { $numberDouble: '1e+300' }],
   ['a Decimal128', new Decimal128('1.50'), { $numberDecimal: '1.50' }],
   ['NaN', Number.NaN, { $numberDouble: 'NaN' }],
   ['Infinity', Number.POSITIVE_INFINITY, { $numberDouble: 'Infinity' }],
@@ -140,6 +138,28 @@ describe('toExtendedJson', () => {
     );
   });
 
+  it.each<readonly [value: unknown, json: number]>([
+    [new Int32(5), 5],
+    [new Int32(-0), 0],
+    [new Double(1.5), 1.5],
+    [new Double(1e300), 1e300],
+    [new Double(2 ** 31), 2 ** 31],
+    [new Double(-(2 ** 31) - 1), -(2 ** 31) - 1],
+  ])('writes %s as the plain number, which needs no Extended JSON', (value, json) => {
+    expect(toExtendedJson({ a: value }).assertOk()).toEqual({
+      json: { a: json },
+      holdsExtendedJson: false,
+      converted: 'a',
+    });
+  });
+
+  it.each([2 ** 31 - 1, -(2 ** 31)])(
+    'keeps the type of the Double %s, an int32 as a number',
+    (n) => {
+      expect(toExtendedJson(new Double(n)).assertOk().json).toEqual({ $numberDouble: `${n}.0` });
+    },
+  );
+
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
   class Money {}
@@ -172,6 +192,24 @@ describe('toExtendedJson', () => {
     ],
     ['the flag g', { a: /a/g }, /the flag "g"/, 'a', /only the flags i, m and s/],
     ['the flag u', { a: /a/u }, /the flag "u"/, 'a', /only the flags i, m and s/],
+    [
+      'half of a surrogate pair',
+      { a: 'x\ud800' },
+      /half of a surrogate pair/,
+      'a',
+      /valid Unicode/,
+    ],
+    ['it in a symbol', { a: new BSONSymbol('\udc00') }, /surrogate/, 'a', /valid Unicode/],
+    ['it in code', { a: new Code('\udc00') }, /surrogate/, 'a', /valid Unicode/],
+    ['it in a pattern', { a: new BSONRegExp('\udc00') }, /surrogate/, 'a', /valid Unicode/],
+    ['a NUL in a key', { 'a\0': 1 }, /a key with a NUL/, 'a\0', /without it/],
+    [
+      'a second encoding of a Decimal128',
+      { a: new Decimal128(new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7c])) },
+      /not the usual ones for NaN/,
+      'a',
+      /new Decimal128\("NaN"\)/,
+    ],
     [
       'a NUL in a pattern',
       { a: new RegExp(String.fromCharCode(0)) },
@@ -228,6 +266,9 @@ describe('toExtendedJson', () => {
 describe('fromExtendedJson', () => {
   it.each([
     [{ $numberInt: 'abc' }],
+    [{ $numberInt: '5' }],
+    [{ $numberDouble: '1.5' }],
+    [{ $numberDouble: '2147483648.0' }],
     [{ $numberInt: 5 }],
     [{ $numberLong: '1.5' }],
     [{ $numberDouble: '5' }],

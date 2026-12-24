@@ -318,6 +318,8 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | Value | Stored as |
 | --- | --- |
 | A plain number | A JSON number. The MongoDB driver chooses the same BSON type for it before and after it is stored |
+| An `Int32`, and a `Double` that the driver stores like the plain number, such as `new Double(1.5)` | The same JSON number, `5` or `1.5` |
+| Any other `Double`: a whole number that fits in 32 bits, which the driver would store as an `int` | `{ "$numberDouble": "5.0" }` |
 | `NaN`, the infinities and `-0`, which JSON loses | `{ "$numberDouble": "NaN" }` |
 | A date from 1970 to 9999 | `{ "$date": "2020-01-01T00:00:00Z" }`, which Extended JSON calls the relaxed form. A reviewer has to see in `ops.json` what will happen ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)) |
 | Any other date | `{ "$date": { "$numberLong": "-14182940000" } }`, the canonical form, in milliseconds since 1970 |
@@ -326,7 +328,9 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 
 **An operation without `values` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories now refuse a document with a `$date` key, as "What is refused" says.
 
-**The reader accepts only the form the writer writes.** The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
+**One BSON value has one written form.** Two values have the same text exactly when `bson` serializes them to the same bytes, and each value is read back as the same BSON type. `1` and `new Int32(1)` are one value to MongoDB, so they are stored alike, and `new Double(1)` is another. That makes the text safe to hash and compare. The one exception is a JavaScript regular expression with the flag `s`: the driver would drop the flag, and the stored form keeps it.
+
+**The reader accepts only the form the writer writes.** So `{ "$numberInt": "5" }` is refused. The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
 
 **Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `values`.
 
@@ -336,7 +340,8 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | --- | --- |
 | `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document. For the same reason a factory refuses an optional `filter` that is given as `undefined` |
 | An instance of a class that is not a BSON type, or that another major version of `bson` made | MongoDB cannot store it as what it is |
-| An invalid date, a `bigint` outside 64 bits, a circular reference | No BSON value stands for it |
+| An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
+| Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
 | A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB would store it as a subdocument. The message says to write `new ObjectId("…")` |
