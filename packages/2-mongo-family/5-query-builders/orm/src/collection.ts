@@ -296,6 +296,25 @@ type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
 
 type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
 
+function repeatedFieldOpsFix(
+  method: UpdateMethod | 'upsert',
+  field: string,
+  storedPath: string,
+  operators: readonly UpdateOperator[],
+): string {
+  const secondUpdate =
+    'Otherwise send a second update; the two updates are then two separate writes.';
+  const adder = (['$push', '$addToSet'] as const).find((added) =>
+    operators.every((operator) => operator === added),
+  );
+  if (adder !== undefined) {
+    const terminal = method === 'updateFirst' || method === 'upsert' ? 'updateOne' : 'updateMany';
+    const accessor = storedPath.includes('.') ? `f('${storedPath}')` : `f.${storedPath}`;
+    return `To add several items in one atomic command, use the query builder: db.query.from(...).match(...).${terminal}((f) => [${accessor}.${adder.slice(1)}({ $each: [...] })]). ${secondUpdate}`;
+  }
+  return `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list for several changes to a list. ${secondUpdate}`;
+}
+
 /** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
 function isValueObjectInput(value: unknown): value is Readonly<Record<string, unknown>> {
   return (
@@ -1140,7 +1159,7 @@ export class MongoCollectionImpl<
       const storedPath = this.#storedPath(op.field);
       opsByStoredPath.set(storedPath, [...(opsByStoredPath.get(storedPath) ?? []), op]);
     }
-    for (const [first, ...others] of opsByStoredPath.values()) {
+    for (const [storedPath, [first, ...others]] of opsByStoredPath) {
       if (first === undefined || others.length === 0) continue;
       const model = this.#modelName;
       const { field } = first;
@@ -1150,7 +1169,7 @@ export class MongoCollectionImpl<
         `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
         {
           why: 'One MongoDB update takes one operation per field.',
-          fix: `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list for several changes to a list. Otherwise send a second update; the two updates are then two separate writes.`,
+          fix: repeatedFieldOpsFix(method, field, storedPath, operators),
           meta: { problem: 'repeated-field-operation', model, method, field, operators },
         },
       );

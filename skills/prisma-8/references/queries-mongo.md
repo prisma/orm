@@ -199,7 +199,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
-**One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. Return one operation with the combined result, such as `u.loginCount.inc(3)`, or `u.tags.set([...])` when you know the whole list. To add several items to a list in one write without reading it, use the query builder, whose `push` takes `$each`:
+**One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. Return one operation with the combined result, such as `u.loginCount.inc(3)`, or `u.tags.set([...])` when you know the whole list. To add several items to a list in one write without reading it, use the query builder, whose `push` and `addToSet` take `$each`:
 
 ```typescript
 const runtime = await db.runtime();

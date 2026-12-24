@@ -110,3 +110,25 @@ describe.each(Object.entries(methods).filter(([method]) => method !== 'upsert'))
     });
   },
 );
+
+describe('the fix a refused callback names', () => {
+  const fixOf = async (method: keyof typeof methods, update: UpdateCallback): Promise<string> => {
+    const error = await methods[method](users(), update).catch((thrown: unknown) => thrown);
+    return (error as { fix: string }).fix;
+  };
+
+  it('adds several items in one command through the query builder', async () => {
+    expect(await fixOf('updateFirst', (u) => [u.tags.push('a'), u.tags.push('b')])).toContain(
+      'updateOne((f) => [f.tags.push({ $each: [...] })])',
+    );
+    expect(await fixOf('updateAll', (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')])).toContain(
+      'updateMany((f) => [f.tags.addToSet({ $each: [...] })])',
+    );
+  });
+
+  it('combines other operations into one', async () => {
+    expect(await fixOf('updateFirst', (u) => [u.loginCount.inc(1), u.loginCount.inc(2)])).toContain(
+      'inc(3) for inc(1) and inc(2)',
+    );
+  });
+});
