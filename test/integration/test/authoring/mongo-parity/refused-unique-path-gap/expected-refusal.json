@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"items.sku\":1},\"options\":{\"unique\":true}} is unique on \"items.sku\", but \"items.sku\" is optional. So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too. Make \"items.sku\" required."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Unique index field \"items.sku\" on model \"Shop\": \"items.sku\" is optional. So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too. Make \"items.sku\" required.",
+      "spanText": "items.sku"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import type {
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
+import type { OptionalUniquePathRefusal, ValuelessPart } from './refuse-optional-unique-paths';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -144,13 +145,113 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'wildcard-with-type':
     'combines a wildcard key with a hashed, 2d or 2dsphere key, which MongoDB does not allow.',
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
+  'hashed-list':
+    'is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element.',
+  'unique-hashed': 'is unique and hashed, which MongoDB does not allow. Use 1 or -1.',
+  'ttl-several-fields':
+    'sets expireAfterSeconds on several fields; MongoDB removes documents by an index on one field.',
+  'sparse-with-filter':
+    'combines sparse: true with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove sparse, and say in partialFilterExpression which documents the index covers.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
+  'document-id':
+    'has the field stored as _id as its only key. MongoDB has its own index on _id and creates no other. Only a time-series collection has none; there a descending index is supported. Remove this one.',
 };
+
+function indexPathBlockedError(
+  refusal: Extract<BuildRefusal, { kind: 'indexPathBlocked' }>,
+): StructuredError {
+  const { path, partPath, obstacle, signature } = refusal;
+  const modelName = refusal.key.model;
+  const subject = `Model "${modelName}" index ${signature} has key "${path}"`;
+  const meta = { modelName, path, partPath, indexSignature: signature };
+  switch (obstacle.kind) {
+    case 'value':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${subject}, but "${partPath}" is not an embedded document. Index "${partPath}" itself, or a field of an embedded document.`,
+        { meta: { ...meta, reason: 'path-into-value' } },
+      );
+    case 'anyValue': {
+      const wildcard = obstacle.wildcardFits
+        ? `, or index everything inside it with the key "${partPath}.$**"`
+        : '';
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${subject}, but "${partPath}" can hold any value, so nothing can check that the path exists. Declare what it holds as a valueObject${wildcard}.`,
+        { meta: { ...meta, reason: 'path-into-any-value' } },
+      );
+    }
+    case 'otherCollection':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${subject}, but "${partPath}" is stored in another collection. Put the index on model "${obstacle.model}".`,
+        { meta: { ...meta, relatedModel: obstacle.model, reason: 'path-into-other-collection' } },
+      );
+    default: {
+      const later: FutureCase = obstacle.kind;
+      throw new InvariantError(`An index path obstacle of kind "${later}" has no wording.`);
+    }
+  }
+}
+
+function valuelessPartWording(cause: ValuelessPart): string {
+  switch (cause) {
+    case 'optional':
+      return 'is optional';
+    case 'list':
+      return 'is a list, which may be empty';
+    case 'nullableElements':
+      return 'is a list whose elements may be null';
+    case 'embeddedModel':
+      return 'is an embedded model, which a contract cannot say is required';
+    default:
+      return 'may have no value';
+  }
+}
+
+/** What a unique index on a path that may have no value does, and what to write instead. */
+function uniquePathAdvice(refusal: OptionalUniquePathRefusal): string {
+  const { storedPath, partPath, cause, filterFits, sparseFits } = refusal;
+  const required =
+    cause === 'optional'
+      ? `Make "${partPath}" required`
+      : cause === 'nullableElements'
+        ? `Make the elements of "${partPath}" required`
+        : undefined;
+  if (filterFits) {
+    return `MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required === undefined ? 'Choose' : `${required}, or choose`} which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with sparse: true' : ''}.`;
+  }
+  const problem =
+    'So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too.';
+  const sparse = 'leave out what has no value with sparse: true';
+  if (required !== undefined) return `${problem} ${required}${sparseFits ? `, or ${sparse}` : ''}.`;
+  return sparseFits
+    ? `${problem} ${sparse.replace('leave', 'Leave')}.`
+    : `${problem} No unique index can do this yet, so remove it.`;
+}
+
+/** The error `defineContract` throws for a unique index on a path that may have no value. */
+export function optionalUniquePathError(refusal: OptionalUniquePathRefusal): StructuredError {
+  const { key, path, partPath, cause, signature } = refusal;
+  return contractError(
+    'CONTRACT.INDEX_INVALID',
+    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. ${uniquePathAdvice(refusal)}`,
+    {
+      meta: {
+        modelName: key.model,
+        path,
+        partPath,
+        indexSignature: signature,
+        reason: 'unique-path-optional',
+      },
+    },
+  );
+}
 
 function discriminatorFieldError(
   refusal: Extract<BuildRefusal, { kind: 'discriminatorField' }>,
@@ -401,18 +502,24 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
-    case 'indexFieldUnknown':
+    case 'indexFieldUnknown': {
+      const { key, path, owner, fieldName, signature } = refusal;
+      const isPath = path !== fieldName;
       return contractError(
         'CONTRACT.FIELD_UNKNOWN',
-        `Model "${refusal.key.model}" index ${refusal.signature} references unknown field "${refusal.fieldName}".`,
+        `Model "${key.model}" index ${signature} references unknown field "${path}"${isPath ? `: "${owner.name}" has no field "${fieldName}"` : ''}.`,
         {
           meta: {
-            modelName: refusal.key.model,
-            fieldName: refusal.fieldName,
-            indexSignature: refusal.signature,
+            modelName: key.model,
+            fieldName,
+            ...(isPath ? { path, ownerName: owner.name } : {}),
+            indexSignature: signature,
           },
         },
       );
+    }
+    case 'indexPathBlocked':
+      return indexPathBlockedError(refusal);
     case 'indexShape':
       return contractError(
         'CONTRACT.INDEX_INVALID',

@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"address.street\":1},\"options\":{\"unique\":true}} is unique on \"address.street\", but \"address.street\" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make \"address.street\" required, or choose which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here \"address.street\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Unique index field \"address.street\" on model \"Shop\": \"address.street\" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make \"address.street\" required, or choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here \"address.street\".",
+      "spanText": "address.street"
+    }
+  ]
+}

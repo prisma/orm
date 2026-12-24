@@ -24,6 +24,7 @@ import {
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { DOCUMENT_ID } from '@internal/mongo-contract';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
@@ -84,6 +85,7 @@ import {
 import {
   fieldSiteKey,
   type IndexSite,
+  isAboutRejectedCompositeField,
   type Prisma6Sites,
   refusalDiagnostic,
 } from './refusal-diagnostics';
@@ -476,6 +478,7 @@ export function interpretPrisma6Documents(
   if (!built.ok) {
     const fallbackSourceId = input.documents[0]?.sourceId ?? 'schema.prisma';
     for (const refusal of built.failure.refusals) {
+      if (isAboutRejectedCompositeField(refusal, sites)) continue;
       diagnostics.push(refusalDiagnostic(refusal, sites, fallbackSourceId));
     }
   }
@@ -1726,6 +1729,23 @@ function clashingIndexes(
   return clashes;
 }
 
+function rootOfPath(path: string): string {
+  return path.split('.')[0] ?? path;
+}
+
+/** The names documents store the parts of a path under. Only a model's own field can have another stored name. */
+function storedPathOf(build: ModelBuild, path: string): readonly string[] {
+  const [root = path, ...nested] = path.split('.');
+  return [build.storedNames.get(root) ?? root, ...nested];
+}
+
+/** Whether the only field of an index is the one stored as `_id`. Prisma 6 accepts such an index, but its `db push` fails to create it, so no database holds one. */
+function isDocumentIdAlone(build: ModelBuild, { fields }: IndexAttribute): boolean {
+  const [first, ...rest] = fields;
+  if (first === undefined || rest.length > 0) return false;
+  return storedPathOf(build, first.name).join('.') === DOCUMENT_ID;
+}
+
 /** A model's indexes as the builder takes them, with where each is written. */
 function buildIndexes(
   build: ModelBuild,
@@ -1740,11 +1760,11 @@ function buildIndexes(
     attribute.map ??
     prisma6IndexName(
       build.collection,
-      attribute.fields.map((field) => build.storedNames.get(field.name) ?? field.name),
+      attribute.fields.flatMap((field) => storedPathOf(build, field.name)),
       attribute.kind === 'unique',
     );
   for (const attribute of attributes) {
-    const names = attribute.fields.map((field) => field.name);
+    const names = attribute.fields.map((field) => rootOfPath(field.name));
     const usedBy: IgnoredFieldUse = {
       kind: 'index',
       text: build.uniqueFields.includes(attribute)
@@ -1816,6 +1836,7 @@ function buildIndexes(
         continue;
       }
     }
+    if (!text && isDocumentIdAlone(build, attribute)) continue;
     const keys = attribute.fields.map((field) => [
       field.name,
       field.direction ?? (text ? 'text' : 1),

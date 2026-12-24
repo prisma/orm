@@ -57,10 +57,26 @@ export type IndexShapeRule = NonExhaustive<
   | 'unique-wildcard'
   | 'wildcard-with-type'
   | 'hashed-several-fields'
+  /** Hashed, on a list or on a path through one. */
+  | 'hashed-list'
+  | 'unique-hashed'
+  | 'ttl-several-fields'
+  /** `sparse: true` beside a filter, the condition of a variant included. */
+  | 'sparse-with-filter'
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
   | 'second-text-index'
+  /** On the field stored as `_id` and nothing else, where MongoDB creates no such index. */
+  | 'document-id'
+>;
+
+/** Why a path cannot go on after one of its parts: it holds a plain `value`, it can hold `anyValue`, as `Json` and `Bson` fields do, or it is a relation to a model stored in an `otherCollection`. `wildcardFits` says whether the index could have a wildcard key over the part instead. */
+export type IndexPathObstacle = NonExhaustive<
+  | { readonly kind: 'value' }
+  | { readonly kind: 'anyValue'; readonly wildcardFits: boolean }
+  | { readonly kind: 'otherCollection'; readonly model: string },
+  'kind'
 >;
 
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
@@ -138,7 +154,20 @@ export type BuildRefusal = NonExhaustive<
   | {
       readonly kind: 'indexFieldUnknown';
       readonly key: IndexKey;
+      /** The path as the source wrote it, such as `address.town`. */
+      readonly path: string;
+      /** What does not declare `fieldName`, the part of the path that is wrong. */
+      readonly owner: FieldOwner;
       readonly fieldName: string;
+      readonly signature: string;
+    }
+  | {
+      readonly kind: 'indexPathBlocked';
+      readonly key: IndexKey;
+      readonly path: string;
+      /** The path up to and including the part that is no embedded document. */
+      readonly partPath: string;
+      readonly obstacle: IndexPathObstacle;
       readonly signature: string;
     }
   | {

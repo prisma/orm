@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"items.sku\":\"hashed\"}} is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: \"hashed\"`; an ordinary index covers each element.",
+      "spanText": "@@index([items.sku], type: \"hashed\")"
+    }
+  ]
+}

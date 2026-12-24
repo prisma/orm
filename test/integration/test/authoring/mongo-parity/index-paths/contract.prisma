@@ -1,0 +1,47 @@
+// use prisma-8
+
+type Geo {
+  lat Float
+  lng Float
+}
+
+type Address {
+  city   String
+  street String?
+  geo    Geo
+  meta   Json
+}
+
+type Item {
+  sku String
+}
+
+model Shop {
+  id      ObjectId @id @map("_id")
+  name    String
+  kind    String
+  address Address  @map("addr")
+  second  Address?
+  items   Item[]
+
+  @@discriminator(kind)
+  @@index([address.city])
+  @@index([sort(address.street, Desc), name])
+  @@index([address.geo.lng])
+  @@index([address.geo])
+  @@index([items.sku])
+  @@index([address.city], type: "hashed")
+  @@index([wildcard(address.meta)])
+  @@unique([address.geo.lat])
+  @@unique([second.city], sparse: true)
+  @@textIndex([name, address.city])
+  @@index([id, name])
+  @@map("shops")
+}
+
+model Kiosk {
+  spot Address @map("sp")
+
+  @@base(Shop, "kiosk")
+  @@index([spot.city])
+}

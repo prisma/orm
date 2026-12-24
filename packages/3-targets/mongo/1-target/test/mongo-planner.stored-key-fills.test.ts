@@ -257,6 +257,22 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]);
   });
 
+  it('gives a new required list inside a value object no empty list when a unique index covers a field inside it', () => {
+    const unique = { unique: ['addresses.phones.number'] };
+    const result = plan({
+      from: users('from', {}),
+      to: users('to', { phones: { codecId: 'mongo/string@1', many: true } }, unique),
+      schema: live,
+    });
+
+    expect(fillCalls(result)).toEqual([]);
+    expect(result).toMatchObject({
+      warnings: [
+        { summary: 'New required field "Address.phones" gets no value in the existing documents' },
+      ],
+    });
+  });
+
   it('warns for a new required field with no temporary value in a value object that contains itself', () => {
     const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
       contract(

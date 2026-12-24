@@ -7,6 +7,7 @@ import { buildEnums } from './build-enums';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import type { BuildRefusal } from './build-refusals';
 import type { ContractDefinition, ModelNode } from './contract-definition';
+import { indexPathScopeOf } from './index-paths';
 
 /** An index the merge removed: the model that wrote it and its position in that model's indexes as written. */
 export interface RemovedIndex {
@@ -47,7 +48,11 @@ export function mergeRedundantIndexes(
     dataTypes,
     refusals: refusalsLeftToTheBuilder,
   });
-  const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const checkInput = {
+    scope: indexPathScopeOf(models, definition.valueObjects),
+    variantValues,
+    lookups: { codecLookup, dataTypeLookup: dataTypes.lookup },
+  };
   const heldByCollection = new Map<string, HeldIndex[]>();
   const removedIndexes: RemovedIndex[] = [];
 
@@ -56,7 +61,7 @@ export function mergeRedundantIndexes(
     if (!collection) continue;
     const held = heldByCollection.get(collection) ?? [];
     heldByCollection.set(collection, held);
-    checkModelIndexes(model, modelsByName, variantValues).forEach((checked, position) => {
+    checkModelIndexes(model, checkInput).forEach((checked, position) => {
       if (checked.kind === 'refused') return;
       const index: HeldIndex = {
         model: model.modelName,

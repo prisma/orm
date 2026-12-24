@@ -130,14 +130,16 @@ function inOrigin(
   );
 }
 
-/** Whether a unique index covers the field, so that one value in every document would break it. */
-function underUniqueIndex(
+/** Whether a unique index covers the field at `path` or one inside it, so that one value in every document would break it. */
+export function underUniqueIndex(
   destination: MongoSchemaIR,
   collection: string,
-  storedName: string,
+  path: string,
 ): boolean {
   return (destination.collection(collection)?.indexes ?? []).some(
-    (index) => index.unique && index.keys.some((key) => key.field === storedName),
+    (index) =>
+      index.unique &&
+      index.keys.some(({ field }) => field === path || field.startsWith(`${path}.`)),
   );
 }
 

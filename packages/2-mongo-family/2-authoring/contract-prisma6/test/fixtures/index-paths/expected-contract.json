@@ -1,0 +1,290 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Shop": {
+      "namespace": "unbound",
+      "model": "Shop"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Shop": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "name": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              },
+              "address": {
+                "type": {
+                  "kind": "valueObject",
+                  "plane": "storage",
+                  "namespaceId": "unbound",
+                  "entityKind": "valueObject",
+                  "entityName": "Address"
+                },
+                "nullable": false
+              },
+              "second": {
+                "type": {
+                  "kind": "valueObject",
+                  "plane": "storage",
+                  "namespaceId": "unbound",
+                  "entityKind": "valueObject",
+                  "entityName": "Address"
+                },
+                "nullable": true
+              },
+              "items": {
+                "type": {
+                  "kind": "valueObject",
+                  "plane": "storage",
+                  "namespaceId": "unbound",
+                  "entityKind": "valueObject",
+                  "entityName": "Item"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Shop",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "name": {
+                  "field": "name"
+                },
+                "address": {
+                  "field": "addr"
+                },
+                "second": {
+                  "field": "second"
+                },
+                "items": {
+                  "field": "items"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "a294d7d721201d5fec5841e9008c99f6a17f612187291778a0d6f99a72c1031b",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Shop": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_addr_city_idx",
+                  "keys": [
+                    {
+                      "field": "addr.city",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_addr_city_name_idx",
+                  "keys": [
+                    {
+                      "field": "addr.city",
+                      "direction": -1
+                    },
+                    {
+                      "field": "name",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_addr_geo_idx",
+                  "keys": [
+                    {
+                      "field": "addr.geo",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_second_city_idx",
+                  "keys": [
+                    {
+                      "field": "second.city",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "by_sku",
+                  "keys": [
+                    {
+                      "field": "items.sku",
+                      "direction": 1
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_addr_geo_lng_key",
+                  "keys": [
+                    {
+                      "field": "addr.geo.lng",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_items_note_key",
+                  "keys": [
+                    {
+                      "field": "items.note",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop_items_note_name_idx",
+                  "keys": [
+                    {
+                      "field": "items.note",
+                      "direction": "text"
+                    },
+                    {
+                      "field": "name",
+                      "direction": "text"
+                    }
+                  ]
+                },
+                {
+                  "kind": "mongo-index",
+                  "name": "Shop__id_name_idx",
+                  "keys": [
+                    {
+                      "field": "_id",
+                      "direction": 1
+                    },
+                    {
+                      "field": "name",
+                      "direction": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "valueObject": {
+            "Address": {
+              "fields": {
+                "street": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/string@1"
+                  },
+                  "nullable": true,
+                  "many": false
+                },
+                "city": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/string@1"
+                  },
+                  "nullable": false,
+                  "many": false
+                },
+                "geo": {
+                  "type": {
+                    "kind": "valueObject",
+                    "plane": "storage",
+                    "namespaceId": "unbound",
+                    "entityKind": "valueObject",
+                    "entityName": "Geo"
+                  },
+                  "nullable": false,
+                  "many": false
+                }
+              }
+            },
+            "Geo": {
+              "fields": {
+                "lat": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/double@1"
+                  },
+                  "nullable": false,
+                  "many": false
+                },
+                "lng": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/double@1"
+                  },
+                  "nullable": false,
+                  "many": false
+                }
+              }
+            },
+            "Item": {
+              "fields": {
+                "sku": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/string@1"
+                  },
+                  "nullable": false,
+                  "many": false
+                },
+                "note": {
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/string@1"
+                  },
+                  "nullable": true,
+                  "many": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

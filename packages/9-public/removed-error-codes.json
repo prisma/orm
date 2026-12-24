@@ -1,5 +1,11 @@
 [
   {
+    "code": "PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED",
+    "lastRelease": "8.0.1",
+    "replacedBy": null,
+    "reason": "The Prisma 6 MongoDB source reads an index on a field inside a composite type, so nothing reports it; MongoDB is at Early Access."
+  },
+  {
     "code": "PSL.PRISMA6_MONGO_ID_NOT_OBJECTID",
     "lastRelease": "8.0.1",
     "replacedBy": "PSL.PRISMA6_MONGO_ID_INVALID",

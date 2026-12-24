@@ -100,6 +100,15 @@ function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): strin
   }
 }
 
+/** Whether a refusal is about a composite type's field the reader already reported: the schema declares it, but the definition leaves it out. */
+export function isAboutRejectedCompositeField(refusal: BuildRefusal, sites: Prisma6Sites): boolean {
+  return (
+    refusal.kind === 'indexFieldUnknown' &&
+    refusal.owner.kind === 'valueObject' &&
+    sites.fields.has(fieldSiteKey(refusal.owner.name, refusal.fieldName))
+  );
+}
+
 /**
  * The reader's diagnostic for one refusal of the builder, at the place in the schema it is about. A refusal the reader cannot place is reported as a bug in the reader, as a contract Prisma 8 rejects.
  */
@@ -139,6 +148,21 @@ export function refusalDiagnostic(
       return {
         code: 'PSL_DUPLICATE_STORED_NAME',
         message: `Fields "${model}.${refusal.firstField}" and "${model}.${refusal.key.field}" are both stored as "${refusal.storedName}".`,
+        sourceId: site.sourceId,
+        span: site.span,
+      };
+    }
+    case 'indexFieldUnknown':
+    case 'indexPathBlocked': {
+      const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
+      if (site === undefined) break;
+      const problem =
+        refusal.kind === 'indexFieldUnknown'
+          ? `"${refusal.owner.name}" has no field "${refusal.fieldName}"`
+          : `"${refusal.partPath}" is not a composite type`;
+      return {
+        code: 'PSL_INDEX_FIELD_NOT_FOUND',
+        message: `${site.label} lists "${refusal.path}", but ${problem}. Prisma 6 refuses this too.`,
         sourceId: site.sourceId,
         span: site.span,
       };

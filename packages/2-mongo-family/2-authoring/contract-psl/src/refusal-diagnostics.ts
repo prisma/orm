@@ -10,7 +10,9 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  OptionalUniquePathRefusal,
   RestatedFieldDifference,
+  ValuelessPart,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -39,6 +41,8 @@ export interface FieldSite {
 /** Where an index is written, and the index as the schema writes it, such as `@@index([email]) on model "User"`. */
 export interface IndexSite extends Site {
   readonly index: IndexNode;
+  /** Where each path into an embedded document is written, by the path. */
+  readonly pathSpans?: ReadonlyMap<string, PslSpan>;
   readonly label: string;
 }
 
@@ -177,13 +181,113 @@ const INDEX_SHAPE_MESSAGES: Readonly<
 > = {
   'unique-wildcard': () => 'Unique indexes cannot use wildcard() fields',
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
+  'hashed-list': () =>
+    'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
+  'unique-hashed': () =>
+    'A hashed index cannot be unique. Leave out `type: "hashed"`; an ordinary index can be unique.',
+  'ttl-several-fields': () =>
+    'expireAfterSeconds needs an index on exactly one field; MongoDB does not remove documents by an index on several',
+  'sparse-with-filter': (model: string) =>
+    `Index on model "${model}" combines \`sparse: true\` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove \`sparse\`, and say in \`filter\` which documents the index covers.`,
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
   'collation-without-locale': () => 'collationLocale is required when using collation options',
   'second-text-index': (model: string) =>
     `Only one @@textIndex is allowed per collection (model "${model}")`,
+  'document-id': (model: string) =>
+    `Model "${model}" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.`,
 };
+
+function atPath(site: IndexSite, path: string, code: string, message: string): PslDiagnostic {
+  return at({ source: site.source, span: site.pathSpans?.get(path) ?? site.span }, code, message);
+}
+
+function indexPathBlockedDiagnostic(
+  refusal: Extract<BuildRefusal, { kind: 'indexPathBlocked' }>,
+  site: IndexSite,
+): PslDiagnostic {
+  const { key, path, partPath, obstacle } = refusal;
+  const refused = (message: string) =>
+    atPath(
+      site,
+      path,
+      'PSL_INVALID_INDEX',
+      `Index field "${path}" on model "${key.model}": ${message}`,
+    );
+  switch (obstacle.kind) {
+    case 'value':
+      return refused(
+        `"${partPath}" is not an embedded document. Index "${partPath}" itself, or a field of a composite type.`,
+      );
+    case 'anyValue': {
+      const wildcard = obstacle.wildcardFits
+        ? `, or index everything inside it with wildcard(${partPath})`
+        : '';
+      return refused(
+        `"${partPath}" can hold any value, so nothing can check that the path exists. Declare what it holds as a \`type\`${wildcard}.`,
+      );
+    }
+    case 'otherCollection':
+      return refused(
+        `"${partPath}" is stored in another collection. Put the index on model "${obstacle.model}".`,
+      );
+    default: {
+      const later: FutureCase = obstacle.kind;
+      throw new InvariantError(`An index path obstacle of kind "${later}" has no wording.`);
+    }
+  }
+}
+
+function valuelessPartWording(cause: ValuelessPart): string {
+  switch (cause) {
+    case 'optional':
+      return 'is optional';
+    case 'list':
+      return 'is a list, which may be empty';
+    case 'nullableElements':
+      return 'is a list whose elements may be null';
+    default:
+      return 'may have no value';
+  }
+}
+
+/** What a unique index on a path that may have no value does, and what to write instead. */
+function uniquePathAdvice(refusal: OptionalUniquePathRefusal): string {
+  const { storedPath, partPath, cause, filterFits, sparseFits } = refusal;
+  const required =
+    cause === 'optional'
+      ? `Make "${partPath}" required`
+      : cause === 'nullableElements'
+        ? `Make the elements of "${partPath}" required`
+        : undefined;
+  if (filterFits) {
+    return `MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required === undefined ? 'Choose' : `${required}, or choose`} which documents the index covers with \`filter\`, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with `sparse: true`' : ''}.`;
+  }
+  const problem =
+    'So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too.';
+  const sparse = 'leave out what has no value with `sparse: true`';
+  if (required !== undefined) return `${problem} ${required}${sparseFits ? `, or ${sparse}` : ''}.`;
+  return sparseFits
+    ? `${problem} ${sparse.replace('leave', 'Leave')}.`
+    : `${problem} No unique index can do this yet, so remove it.`;
+}
+
+/** The diagnostic for a unique index on a path that may have no value. */
+export function optionalUniquePathDiagnostic(
+  refusal: OptionalUniquePathRefusal,
+  models: ReadonlyMap<string, ModelSites>,
+): PslDiagnostic {
+  const { key, path, partPath, cause } = refusal;
+  const site = models.get(key.model)?.indexes[key.position];
+  if (site === undefined) throw new InvariantError(`A refused index of "${key.model}" has a site.`);
+  return atPath(
+    site,
+    path,
+    'PSL_INVALID_INDEX',
+    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. ${uniquePathAdvice(refusal)}`,
+  );
+}
 
 function validatorDiagnostic(
   refusal: MongoContractRefusal,
@@ -384,6 +488,7 @@ export function refusalDiagnostic(
       );
     }
     case 'indexFieldUnknown':
+    case 'indexPathBlocked':
     case 'indexShape':
     case 'indexScopeConflict':
     case 'indexDuplicate': {
@@ -392,12 +497,19 @@ export function refusalDiagnostic(
       if (site === undefined)
         throw new InvariantError(`Index ${position} of "${model}" has a site.`);
       switch (refusal.kind) {
-        case 'indexFieldUnknown':
-          return at(
+        case 'indexFieldUnknown': {
+          const { path, owner, fieldName } = refusal;
+          return atPath(
             site,
+            path,
             'PSL_INDEX_FIELD_NOT_FOUND',
-            `Index on model "${model}" references unknown field "${refusal.fieldName}"`,
+            path === fieldName
+              ? `Index on model "${model}" references unknown field "${fieldName}"`
+              : `Index on model "${model}" references unknown field "${path}": "${owner.name}" has no field "${fieldName}"`,
           );
+        }
+        case 'indexPathBlocked':
+          return indexPathBlockedDiagnostic(refusal, site);
         case 'indexShape':
           return at(
             site,

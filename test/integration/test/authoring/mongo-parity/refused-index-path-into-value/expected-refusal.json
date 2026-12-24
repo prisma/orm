@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"name.city\":1}} has key \"name.city\", but \"name\" is not an embedded document. Index \"name\" itself, or a field of an embedded document."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Index field \"name.city\" on model \"Shop\": \"name\" is not an embedded document. Index \"name\" itself, or a field of a composite type.",
+      "spanText": "name.city"
+    }
+  ]
+}

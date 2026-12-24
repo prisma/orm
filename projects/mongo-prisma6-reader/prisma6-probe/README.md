@@ -6,11 +6,15 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `refusals/` holds the evidence for the reader's messages, run the same way with its own `go.sh`. `validate.js` runs `prisma validate` on one small schema per claim, and `run.js` stores and reads documents with an id of each type, an ignored id, optional generated fields and `Unsupported` fields. `refusals/output.txt` is the result, and the documents of the integration test (`test/integration/test/mongo/prisma6-source/ids`) come from it.
 
-`referential-actions/` holds the evidence for the warning about `onDelete` and `onUpdate`, run the same way. The Prisma 6 client refuses a delete or key change under `NoAction` as it does under `Restrict` (P2014), on required and optional keys and on self-relations. It also performs the actions of relation fields and models marked `@ignore`. With nothing written, it refuses the delete when any field of a compound key is required, and clears the key when all are optional. A delete that is refused changes nothing, also when it would cascade and the document that refuses it is one level down.
+`referential-actions/` holds the evidence for the warning about `onDelete` and `onUpdate`, run the same way. The Prisma 6 client refuses a delete or key change under `NoAction` as it does under `Restrict` (P2014), on required and optional keys and on self-relations. It also performs the actions of relation fields and models marked `@ignore`. With nothing written, it refuses the delete when any field of a compound key is required, and clears the key when all are optional. A delete that is refused changes nothing, also when it would cascade and the document that refuses it is one level down. `chains/` has the longer chains: a cascade goes on through an `@@ignore` model; a `SetNull` counts as a key change for a relation that refers to the cleared key; `Restrict` and `NoAction` refuse the delete even when the referring document would be deleted too; a key change to a taken value, and a delete of a missing document, change nothing. `updated-at/` shows that a `SetNull` in a delete and a `Cascade` of a key change leave the `@updatedAt` field of the related documents alone.
 
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
 
-`nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
+`key-type-actions/` holds what the client does when a document is deleted that others refer to with a text key, whether a `Bytes` key works, and the repair of a mapped id list in two passes. Run it the same way.
+
+`key-directions/` holds an ObjectId key to a text and to a `Bytes` id, a relation whose other side is `@ignore`, a key that is not the text of an ObjectId among others, and a mapped id list whose other side is `@ignore`.
+
+`nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has. `journey.js` pushes the whole schema of the end-to-end test (`prisma6-nested-indexes.prisma` in the fixtures of `mongo-cli-journeys`, copied to `journey.prisma`), without its index on the id alone, and `journey-output.txt` is the result.
 
 ## How common each construct is
 

@@ -302,6 +302,71 @@ Mongo scalar types, as PSL name / TS builder / application type: `String` / `fie
 
 Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now())` (set on create) or `updatedAt DateTime @onCreate(now()) @onUpdate(now())` (set on create and on every update with a non-empty payload), or type the field `temporal.CreatedAt` or `temporal.UpdatedAt`; in TS, use `field.scalar(type.DateTime()).onCreate(gen.now())` or `field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now())`. They store a BSON date read back as `Date`, one value per ORM operation, and an explicit value in the write wins. The fields are optional on create. A field with a generated value may be optional (`?`). It cannot be a list, a field of a composite type, or a variant's own field; put it on the base model instead. An `@id` can take `@onCreate(now())` but not `@onUpdate(...)` or `temporal.UpdatedAt`: MongoDB refuses to change an `_id`.
 
+## Workflow — Add an index (MongoDB)
+
+Start from the slow query. Index the fields it compares with `=` or `in`, then the field it sorts by, then those it compares with a range. After migrating, check it in `mongosh` with stored names: `db.shops.find({ "addr.city": "Rome" }).explain()` must name the index in its `winningPlan`; `COLLSCAN` there means that MongoDB still reads the whole collection.
+
+An index lists fields of the model, or paths to fields inside its embedded documents, named as in the schema. A list on the way needs no extra syntax.
+
+```prisma
+type Point {
+  type        String
+  coordinates Float[]
+}
+
+type Address {
+  city     String
+  street   String?
+  location Point
+  meta     Json
+}
+
+type Item {
+  sku  String
+  note String?
+}
+
+model Shop {
+  id      ObjectId @id @map("_id")
+  name    String
+  address Address  @map("addr")
+  items   Item[]
+
+  @@index([address.city])
+  @@index([address.city, sort(name, Desc)])
+  @@index([items.sku])
+  @@textIndex([name, address.city])
+  @@index([address.location], type: "2dsphere")
+  @@index([wildcard(address.meta)])
+}
+```
+
+In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index({ 'address.city': 1, name: -1 })`, `index({ name: 'text', 'address.city': 'text' })`.
+
+**Other kinds.** `@@textIndex` serves `$text` search. `type: "2dsphere"` serves queries by distance or area. Its path ends at the embedded point, which holds `type: "Point"` and `coordinates: [longitude, latitude]`. Don't store `{ lat, lng }`: MongoDB accepts it and reads the first number as the longitude. It refuses most other values, and one of them in the collection stops the build. `type: "hashed"` serves equality only, mostly as a shard key; it can't be on a list, on several fields, or unique. `wildcard(...)`, in TypeScript the key `'address.meta.$**'`, indexes everything inside a `Json` or `Bson` field, which a path can't lead into.
+
+**A unique index on a path.** It keeps two documents from sharing a value; one document may still hold the same value twice in its own list. Which case is it?
+
+- **Every part is required and none is a list:** `@@unique([address.city])`.
+- **A list or an optional document on the way, and a last part that is required and not a list:** `@@unique([items.sku], sparse: true)`. It leaves out what has no value. This works for a single field only, and not on a variant.
+- **The last part is optional or a list, or there are several fields, or the model is a variant:** a filter, `@@unique([address.street], filter: "{\"addr.street\": {\"$gte\": \"\"}}")`, in TypeScript `index({ 'address.street': 1 }, { unique: true, partialFilterExpression: { 'addr.street': { $gte: '' } } })`. With several fields, give a condition for each one that may have no value. Compare with `""` for text, `false` for a boolean, and `-1e308` for a number. A date or an ObjectId can't be written there yet: use `{"$type": "date"}` or `{"$type": "objectId"}`. Uniqueness holds, but equality queries don't use an index with a `$type` filter, so add `@@index` on the same path with a `map:` of its own. They do use one with a `$gte` filter, and a sparse one.
+- **The last part, inside a list, is optional, such as `items.note`:** no filter works. Make it required, and first give each existing item without one a real value, because a shared placeholder would repeat.
+
+**Before you add a unique index, look for values that repeat.** One stops the build. For a single value, and through a list:
+
+```js
+db.shops.aggregate([{ $sortByCount: "$addr.street" }, { $match: { _id: { $ne: null }, count: { $gt: 1 } } }])
+db.shops.aggregate([{ $unwind: "$items" }, { $group: { _id: "$items.sku", shops: { $addToSet: "$_id" } } }, { $match: { _id: { $ne: null }, "shops.1": { $exists: true } } }])
+```
+
+Afterwards `db.shops.getIndexes()` shows the index with `unique: true`. On a test database, a second document with the same value must be refused.
+
+**A filter, `weights`, `include` and `exclude` name fields as MongoDB stores them:** `addr.street`, not `address.street`. Nothing checks them. With the schema's name a filter matches no document, and a unique index with it enforces nothing.
+
+- Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `addr.city_1`. An index created by hand under that name is adopted as it is.
+- Index at most one list per index. MongoDB refuses a document that has values in two lists of one index. Two fields of the same list are fine.
+- MongoDB has its own index on the id, so an index on the id alone is refused.
+
 ## Workflow — Add an extension-typed scalar (pgvector)
 
 The concept: an extension package contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then declare the PostgreSQL extension the type needs, and reference the namespaced constructor from the contract. The package declares no PostgreSQL extension: the application's contract does, in the schema it chooses.

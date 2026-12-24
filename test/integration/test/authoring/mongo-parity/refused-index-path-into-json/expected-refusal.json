@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"address.meta.a\":1}} has key \"address.meta.a\", but \"address.meta\" can hold any value, so nothing can check that the path exists. Declare what it holds as a valueObject, or index everything inside it with the key \"address.meta.$**\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Index field \"address.meta.a\" on model \"Shop\": \"address.meta\" can hold any value, so nothing can check that the path exists. Declare what it holds as a `type`, or index everything inside it with wildcard(address.meta).",
+      "spanText": "address.meta.a"
+    }
+  ]
+}
