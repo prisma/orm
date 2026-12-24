@@ -126,6 +126,18 @@ These are well-trodden but worth listing in one place:
 - **No cross-reference links that drift.** When a reference file links to a sibling, link by reference path (`references/<topic>.md`), not by line range.
 - **Skill content ships in lockstep with the framework.** Stale skill content is worse than no skill. When a PR touches framework surface a skill references, the skill update is part of the PR scope, not follow-up work.
 
+## Page names that stay
+
+An app made by create-prisma has an `AGENTS.md` with a short index: for each thing a user may ask for, it names one page of this skill, such as `prisma-8/references/queries.md`. The app's owner has that file from then on, and nobody rewrites it. `prisma skills sync` replaces the skill with every upgrade, so a page that we rename or remove leaves the index of every such app pointing at nothing.
+
+The list of these paths is `INDEXED_SKILL_PAGES` in [`scripts/validate-skills.mjs`](../scripts/validate-skills.mjs), and `pnpm lint:skills` fails when one is missing.
+
+- **To move what a page covers,** keep a page at the old path that leads to the new one.
+- **To add a page to the list,** wait until a release has it and an index names it. An index can only name pages that a released version has.
+- **The folder keeps the name `prisma-8` for as long as we support Prisma 8,** because it is part of every one of these paths. The name carries the major version, so a Prisma 9 would bring its own folder beside it. If the name ever changes, leave a `SKILL.md` at the old path that leads on, and keep `prisma-8` out of `RETIRED_SKILL_NAMES` in [`skill-sources.ts`](../packages/1-framework/3-tooling/cli/src/commands/init/skill-sources.ts), because `prisma orm init` deletes the folders named there.
+
+**Agents reach these pages without the routing table.** Elsewhere, this guide has agents come through `SKILL.md` and its table. The index sends them to `SKILL.md` first and then straight to a page. `SKILL.md` comes first because it holds the warnings for every task, such as never to reset a database. The index names the page because agents read `AGENTS.md` without choosing to open it, while many opened a page of the skill and skipped `SKILL.md`. So a page on the list has to make sense to an agent that did not come through the table.
+
 ## Authoring workflow
 
 1. Read [`README.md`](./README.md) for the user-facing scope of the skills.

@@ -6,7 +6,8 @@
  * init` installs into consumer projects (`skills`). YAML must parse, and
  * `name` + `description`
  * must be non-empty strings. Also enforces the agentskills.io 1024-character
- * description limit used by `skills add` registry manifests.
+ * description limit used by `skills add` registry manifests, and that every
+ * skill page an index in users' apps names is still there.
  *
  * A skill whose frontmatter fails to parse is silently omitted from
  * discovery (by `skills add` or by `prisma orm init`) — this lint catches
@@ -26,6 +27,23 @@ const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 export const SKILLS_DIR = 'skills-contrib';
 export const SKILL_ROOTS = [SKILLS_DIR, 'skills'];
 export const MAX_DESCRIPTION_LENGTH = 1024;
+
+/** Paths that apps already created name in their `AGENTS.md`. See "Page names that stay" in `skills/DEVELOPING.md`. */
+export const INDEXED_SKILL_PAGES = [
+  'skills/prisma-8/SKILL.md',
+  'skills/prisma-8/references/contract.md',
+  'skills/prisma-8/references/migrations.md',
+  'skills/prisma-8/references/queries.md',
+  'skills/prisma-8/references/migration-review.md',
+  'skills/prisma-8/references/debug.md',
+  'skills/prisma-8/references/upgrade-app.md',
+];
+
+export function missingIndexedPages(root = repoRoot) {
+  return INDEXED_SKILL_PAGES.filter(
+    (page) => !statSync(join(root, page), { throwIfNoEntry: false })?.isFile(),
+  );
+}
 
 export function validateSkillMd(content) {
   const errors = [];
@@ -146,14 +164,7 @@ export function runCheck({ root = repoRoot, roots = SKILL_ROOTS, files } = {}) {
   return offences;
 }
 
-function main() {
-  const files = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
-  const offences = runCheck(files.length > 0 ? { files } : {});
-  if (offences.length === 0) {
-    console.log(`All skills passed validation (${SKILL_ROOTS.join(', ')}).`);
-    return 0;
-  }
-
+function reportOffences(offences) {
   console.error('Skill validation failed:\n');
   for (const { file, errors } of offences) {
     for (const error of errors) {
@@ -165,7 +176,30 @@ function main() {
       'and by `prisma orm init` when it installs the user-facing skills/ tree. ' +
       'Use a folded block scalar (description: >) when the description contains colons.',
   );
-  return 1;
+}
+
+function reportMissingPages(pages) {
+  console.error("Skill pages that users' apps name are missing:\n");
+  for (const page of pages) {
+    console.error(`  ${page}`);
+  }
+  console.error(
+    '\nApps made by create-prisma name these paths in their AGENTS.md, and nobody rewrites that file. ' +
+      'Keep a page at each path; it can lead on to a new one. ' +
+      'See "Page names that stay" in skills/DEVELOPING.md.',
+  );
+}
+
+function main() {
+  const files = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
+  const offences = runCheck(files.length > 0 ? { files } : {});
+  const missingPages = files.length > 0 ? [] : missingIndexedPages();
+  if (offences.length > 0) reportOffences(offences);
+  if (missingPages.length > 0) reportMissingPages(missingPages);
+  if (offences.length > 0 || missingPages.length > 0) return 1;
+
+  console.log(`All skills passed validation (${SKILL_ROOTS.join(', ')}).`);
+  return 0;
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

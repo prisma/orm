@@ -1,10 +1,12 @@
 import { deepStrictEqual, strictEqual } from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  INDEXED_SKILL_PAGES,
   MAX_DESCRIPTION_LENGTH,
+  missingIndexedPages,
   runCheck,
   SKILL_ROOTS,
   validateSkillMd,
@@ -193,5 +195,43 @@ description: Wire this skill with adapterPacks: [examplePack] for the example ta
 describe('SKILL_ROOTS', () => {
   it('covers skills-contrib plus the consolidated skills/ root prisma orm init installs from', () => {
     deepStrictEqual(SKILL_ROOTS, ['skills-contrib', 'skills']);
+  });
+});
+
+describe('missingIndexedPages', () => {
+  function skillsTree() {
+    const root = mkdtempSync(join(tmpdir(), 'validate-skills-indexed-'));
+    for (const page of INDEXED_SKILL_PAGES) {
+      mkdirSync(dirname(join(root, page)), { recursive: true });
+      writeFileSync(join(root, page), '# Page\n');
+    }
+    return root;
+  }
+
+  it('finds every page that apps name in this repository', () => {
+    deepStrictEqual(missingIndexedPages(), []);
+  });
+
+  it('names a page that was renamed', () => {
+    const root = skillsTree();
+    const references = join(root, 'skills/prisma-8/references');
+    renameSync(join(references, 'queries.md'), join(references, 'reading-data.md'));
+
+    deepStrictEqual(missingIndexedPages(root), ['skills/prisma-8/references/queries.md']);
+  });
+
+  it('names every page when the folder of the skill was renamed', () => {
+    const root = skillsTree();
+    renameSync(join(root, 'skills/prisma-8'), join(root, 'skills/prisma-9'));
+
+    deepStrictEqual(missingIndexedPages(root), INDEXED_SKILL_PAGES);
+  });
+
+  it('names a page that a folder took the place of', () => {
+    const root = skillsTree();
+    rmSync(join(root, 'skills/prisma-8/SKILL.md'));
+    mkdirSync(join(root, 'skills/prisma-8/SKILL.md'));
+
+    deepStrictEqual(missingIndexedPages(root), ['skills/prisma-8/SKILL.md']);
   });
 });
