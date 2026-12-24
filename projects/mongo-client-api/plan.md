@@ -31,7 +31,7 @@ It lands before slice 4, so until then the skill and the error for a prepared ha
 
 It also finishes two tickets whose defect is gone, as a type probe on 2026-12-24 showed. TML-2400: `from()` already refuses an unknown name on emitted and TypeScript contracts, so the README and the test comment that deny it are corrected, and the test contract that hid it is typed like an emitted one. TML-2633: `test/integration/test/mongo-runtime/query-builder.test.ts` and `test/integration/test/mongo/fixtures/contract.ts` move to the package's own `defineContract`.
 
-When Names (#31633) merges, tell the transactions session: its client slice, #31643, waits for #31621 and #31633. If its #31627 merges before #31633, the two conflict in ADR 318, `mongo-runtime.ts` and `api-breaks.json`; commit 795cccdf05 on `wmadden-electric/mongo-transactions-client` holds a reviewed resolution.
+Names (#31633) is stacked on #31621. It gets auto-merge only when its base is `main` and #31628 is on `main`, because its upgrade instructions refer to a section of #31628. When Names (#31633) merges, tell the transactions session: its client slice, #31643, waits for #31621 and #31633. If its #31627 merges before #31633, the two conflict in ADR 318, `mongo-runtime.ts` and `api-breaks.json`; commit 795cccdf05 on `wmadden-electric/mongo-transactions-client` holds a reviewed resolution.
 
 **Collection type** also settles `createMongoCollection(ctx, 'Bug')`, which extensions can call: for a variant it gives a collection without the variant's filter, so a bulk write through it reaches the whole base. It has to be refused or narrowed before GA. (Read in the code by the review of slice 2, not run.)
 
