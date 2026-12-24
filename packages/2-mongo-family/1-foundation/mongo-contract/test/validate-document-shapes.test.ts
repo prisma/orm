@@ -204,7 +204,7 @@ describe('validateMongoStorage() on documentShapes', () => {
       [
         'a name on an embedded model',
         { Author: listing(models['Author'] as Model, 'old') },
-        'Model "Author" has unmappedFields, but it is stored inside another model',
+        'Model "Author" has unmappedFields, but it has no collection and no base',
       ],
     ])('refuses %s', (_label, changed, expected) => {
       expect(errorsWith(changed)).toEqual([expected]);

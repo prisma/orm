@@ -328,7 +328,7 @@ function unmappedFieldErrors(contract: MongoContract, namespaceId: string): read
     if (model.base === undefined && model.storage.collection === undefined) {
       return [
         ...errors,
-        `Model "${name}" has unmappedFields, but it is stored inside another model`,
+        `Model "${name}" has unmappedFields, but it has no collection and no base`,
       ];
     }
     return [

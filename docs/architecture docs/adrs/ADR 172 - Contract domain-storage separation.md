@@ -178,7 +178,7 @@ Mongo has the same redundancy, for the same reason. `model.storage` is a collect
 - **Shared contract base is viable.** The domain level (`roots`, `models` with `fields`/`discriminator`/`variants`/`owner`, `relations`) is structurally identical between families. A `ContractBase` type can capture this, with `model.storage` as a generic/family-specific extension point.
 - **Consumer libraries can be family-agnostic** for domain-level operations (listing models, traversing relations, finding aggregate roots).
 - **Each family controls its own storage representation** without compromising the other.
-- **The storage divergence is narrower.** Moving `codecId` to the domain level means Mongo's `model.storage` is a collection name and a stored name per field. The remaining divergence (SQL's columns, with their types and defaults) reflects a genuine structural difference.
+- **The storage divergence is narrower.** Moving `codecId` to the domain level means Mongo's `model.storage` is a collection name, a stored name per field, and the names of stored fields that no field maps. The remaining divergence (SQL's columns, with their types and defaults) reflects a genuine structural difference.
 
 ### Costs
 

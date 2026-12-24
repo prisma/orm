@@ -92,7 +92,7 @@ The list is a set: the order of models, and two models stored alike, mean nothin
 
 ## What a reader checks
 
-A contract without the key was written by 8.0.1 or earlier, and is read, planned from and run as before. Where a collection has the key, a reader refuses the contract unless all of these hold:
+A contract without the key was written by 8.0.1 or earlier, and is read, planned from and run as before. Its models may not have `unmappedFields` either, because nothing would give the type of those fields. Where a collection has the key, a reader refuses the contract unless all of these hold:
 
 1. Every value object and value set a field refers to is in storage, at any depth. A value set of another contract space is not looked up.
 2. A field is not both a list and a dictionary.
