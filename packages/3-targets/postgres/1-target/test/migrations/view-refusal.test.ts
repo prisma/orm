@@ -4,11 +4,9 @@ import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
-import { diffPostgresSchema } from '../../src/core/migrations/diff-database-schema';
 import type { PostgresPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
 import { createPostgresMigrationRunner } from '../../src/core/migrations/runner';
 import { PostgresContractSerializer } from '../../src/core/postgres-contract-serializer';
-import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
 import { contractWithViewJson } from '../fixtures/contract-with-view';
 import namespacedContractJson from '../fixtures/namespaced-contract.json' with { type: 'json' };
 
@@ -88,17 +86,4 @@ describe('a contract with a view on PostgreSQL', () => {
       expect(sent).toEqual([]);
     },
   );
-
-  it('is refused by the comparison with a database', () => {
-    const schema = new PostgresDatabaseSchemaNode({
-      namespaces: {},
-      roles: [],
-      extensions: [],
-      existingSchemas: [],
-      serverVersionNumber: 160004,
-    });
-    expect(() =>
-      diffPostgresSchema({ contract: withView, schema, frameworkComponents: [] }),
-    ).toThrow(refusal);
-  });
 });

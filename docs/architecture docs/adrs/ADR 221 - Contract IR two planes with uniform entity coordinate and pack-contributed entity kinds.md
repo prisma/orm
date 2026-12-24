@@ -143,7 +143,7 @@ There is no separate "slot key" field. The property name where a kind's entries 
 
 **Slot keys are named by kind essence, in the singular** — `enum`, `policy`, `role`, `sequence` — not by the contributing pack (`postgresEnums`) and not by plural-collection convention (`enums`). The slot key then reads as the entity kind itself: `for (const [name, entry] of Object.entries(ns.enum))`. A second target that emulated enums would contribute to the same `enum` slot under a different discriminator.
 
-**A kind's name without a prefix belongs to Prisma's own families and targets.** An extension published outside this repository prefixes its kinds, as in `acme-sequence`. A later release can then add a built-in kind named `sequence` and break nobody's contract. The built-in kind `view` came before this rule, so an extension that already had a kind of that name has to rename it.
+**A kind's name without a prefix belongs to Prisma's own families and targets.** An extension published outside this repository prefixes its kinds, as in `acme-sequence`. A later release can then add a built-in kind named `sequence` and break nobody's contract. The built-in kind `view` was added before this rule existed, as an exception to the versioning policy: an extension's kind of that name is refused since, and has to be renamed.
 
 The singular form also leaves room for a future convention in which the built-in plural slots (`tables`, `collections`) are renamed to match; pack contributions written today would not need to change when that happens.
 

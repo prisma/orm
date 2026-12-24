@@ -38,7 +38,9 @@ withTempDir(({ createTempDir }) => {
       ['db verify', runDbVerify],
       ['db sign', runDbSign],
       ['db init', runDbInit],
+      ['db init --dry-run', (ctx) => runDbInit(ctx, ['--dry-run'])],
       ['db update', runDbUpdate],
+      ['db update --dry-run', (ctx) => runDbUpdate(ctx, ['--dry-run'])],
       ['db migrate', planAndMigrate],
     ])(
       'is refused by %s, which leaves no table and no signature of the application',

@@ -120,6 +120,7 @@ import { readPostgresDefault } from '@internal/target-postgres/default-normalize
 import { postgresError } from '@internal/target-postgres/errors';
 import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
+import { refuseContractWithView } from '@internal/target-postgres/refuse-views';
 import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-policy-sql';
 import { PostgresSchemaNodeKind } from '@internal/target-postgres/schema-node-kinds';
 import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version-number';
@@ -733,6 +734,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     contract?: unknown,
     schema = 'public',
   ): Promise<PostgresDatabaseSchemaNode> {
+    refuseContractWithView(contract);
     return readWithDefaultOutputSettings(driver, async () => {
       const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =

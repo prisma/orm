@@ -77,7 +77,7 @@ From the review of 2a: the startup checks and the codec registry in `5-runtime/s
 
 A view's policy is the one stored on it. Don't resolve it with `governingControlPolicy`, which returns `external` under an `external` default (ADR 360); 3b must not either. Each slice tests an `observed` view under an `external` default.
 
-Remove the sentence in "1. Data Contract.md" that these commands refuse a view on PostgreSQL, and the same note in ADR 360.
+Remove the sentence in "1. Data Contract.md" that these commands refuse a view on PostgreSQL, and the same notes in ADR 360 and under `CONTRACT.ARGUMENT_INVALID` in the error reference.
 
 **Remove the refusal of 2a.** Until this slice merges, PostgreSQL's `db verify` and every command that signs a database refuse a contract with a view, because development builds are published from every push to main and a stable release may be cut at any time. If a stable release reads a stored view before the client and PostgreSQL have used that form, a later change to it needs format version 3.
 

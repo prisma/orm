@@ -97,6 +97,7 @@
     "./planner-sql-checks": "./dist/planner-sql-checks.mjs",
     "./planner-target-details": "./dist/planner-target-details.mjs",
     "./prisma7-binding": "./dist/prisma7-binding.mjs",
+    "./refuse-views": "./dist/refuse-views.mjs",
     "./registry": "./dist/registry.mjs",
     "./render-ops": "./dist/render-ops.mjs",
     "./render-typescript": "./dist/render-typescript.mjs",
