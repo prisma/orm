@@ -1325,15 +1325,16 @@ export function interpretPslDocumentToMongoContract(
             })
           : undefined;
 
-        if (relationNode !== undefined && relation === undefined) {
-          const inherited = inheritedJoinedField(pslModel, target, field, polymorphism.bases);
-          if (inherited !== undefined) {
-            diagnostics.push({
-              code: 'PSL_INVALID_RELATION_ATTRIBUTE',
-              message: `Relation field "${pslModel.name}.${field.name}" ${relationJoinWording(inherited, field)}`,
-              ...source.at(field.span),
-            });
-          }
+        const inherited =
+          relation === undefined
+            ? inheritedJoinedField(pslModel, target, field, polymorphism.bases)
+            : undefined;
+        if (inherited !== undefined) {
+          diagnostics.push({
+            code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+            message: `Relation field "${pslModel.name}.${field.name}" ${relationJoinWording(inherited, field)}`,
+            ...source.at(field.span),
+          });
           invalidFkPairings.push({ pairKey: fkRelationPairKey(pslModel.name, target.name) });
           continue;
         }

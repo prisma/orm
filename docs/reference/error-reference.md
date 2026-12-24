@@ -1137,26 +1137,26 @@ The list of ids of a many-to-many relation has `@map`, as in `tagIDs String[] @m
 
 Remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over, in two passes.
 
-1. Before you deploy the change, run this in `mongosh`. It adds the ids to `tagIDs` and notes in `tag_ids_copied` which ones it copied. The old application goes on using `tag_ids`. Its relation shows the added links at once, because it already reads them from `tagIDs`:
+**First pass.** Before you deploy the change, run this in `mongosh`. It adds the ids to `tagIDs` and notes in `tag_ids_copied` which ones it copied. The old application goes on using `tag_ids`. Its relation shows the added links at once, because it already reads them from `tagIDs`:
 
-   ```js
-   db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
-     { $set: {
-       tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] },
-       tag_ids_copied: '$tag_ids',
-     } },
-   ]);
-   ```
+```js
+db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+  { $set: {
+    tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] },
+    tag_ids_copied: '$tag_ids',
+  } },
+]);
+```
 
-2. Deploy the change. As soon as the last instance of the old application has stopped, run this. It adds only the ids the old application wrote since the first pass, so a link the new application removed does not come back, and then removes both helper fields:
+**Second pass.** Deploy the change. As soon as the last instance of the old application has stopped, run this. It adds only the ids the old application wrote since the first pass, so a link the new application removed does not come back, and then removes both helper fields:
 
-   ```js
-   db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
-     { $set: { tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } } } },
-     { $set: { tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] } } },
-     { $unset: ['tag_ids', 'tag_ids_copied'] },
-   ]);
-   ```
+```js
+db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+  { $set: { tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } } } },
+  { $set: { tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] } } },
+  { $unset: ['tag_ids', 'tag_ids_copied'] },
+]);
+```
 
 Run each pass once. Until the second one, ids that the old application adds under `tag_ids` are missing from the relation. Added ids come after those already in `tagIDs`, so the order can change. The passes don't touch the list on the other model, so a query from there still misses the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
 

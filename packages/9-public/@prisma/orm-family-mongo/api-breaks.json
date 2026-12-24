@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "eb9539c7c60a5e7d",
+    "fingerprint": "fd29fcf0075b2665",
     "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "c2adde86a216b882",
+    "fingerprint": "9d14dc48988f9802",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update, and `relationJoin`, the refusal of a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "4b0f88ba12e69777",
+    "fingerprint": "0d60e9543083f6aa",
     "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "eb9539c7c60a5e7d",
+    "fingerprint": "fd29fcf0075b2665",
     "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "c2adde86a216b882",
+    "fingerprint": "9d14dc48988f9802",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update, and `relationJoin`, the refusal of a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "4b0f88ba12e69777",
+    "fingerprint": "0d60e9543083f6aa",
     "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   }
 ]
