@@ -79,11 +79,16 @@ function read(json: unknown): MongoContract {
   return mongoTargetDescriptor.contractSerializer.deserializeContract(json);
 }
 
-/** The contract as 8.0.1 wrote it, without `documentShapes`. */
+/** The contract as 8.0.1 wrote it, without `documentShapes` and `unmappedFields`. */
 function writtenBefore(contract: MongoContract): MongoContract {
   const json = JSON.parse(JSON.stringify(serializeMongoContract(contract)));
   for (const collection of Object.values(json.storage.namespaces.unbound.entries.collection)) {
     Reflect.deleteProperty(Object(collection), 'documentShapes');
+  }
+  for (const { storage } of Object.values<{ storage: object }>(
+    json.domain.namespaces.unbound.models,
+  )) {
+    Reflect.deleteProperty(storage, 'unmappedFields');
   }
   return read(json);
 }
