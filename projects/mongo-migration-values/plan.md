@@ -31,6 +31,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Files: `mongo-runner.ts`, `mongo-apply-progress.ts`, `storageHashMovedFailure`, and in the adapter `writeLedgerEntries`. Check whether the first comparison also fits `db update`, whose plan has no origin on purpose.
 - Docs: ADR 339 (MongoDB no longer has the limit it describes; its test in `prisma-collections-space.test.ts` asks for this change), ADR 190 (race, ledger key, profile hash), ADR 038 (a failed verification leaves the earlier migrations recorded), ADR 037 (its resume rules read the ledger, which no runner does), ADR 212 and "7. Migration System" (split what they say of MySQL and MongoDB together), "10. MongoDB Family", the skill's section on a partially applied migration, and the upgrade instructions.
 - Find the way out for a database that 8.0.1 stopped, with the published 8.0.1 and a real server, before writing it into the upgrade instructions.
+- TML-4481 changes the advice about a copy that lost its connection (`outCopyRerunText` and its neighbours), in a pull request of the driver versions project after prisma/orm#31622. Whichever is second reads the other's text first, so that the two agree.
 - Two comments in `packages/1-framework` (`run-migration.ts`, `migrate.ts`) say that the signature is a space's last step. Tell the coordinator, for the next framework change.
 - Independent of slice 1, except that both edit `mongo-runner.ts`.
 
