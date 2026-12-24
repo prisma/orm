@@ -240,7 +240,7 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 
 Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt.
 
-First check that the two definitions match. Prisma does not compare the operator class inside an expression. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'post_title_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name and the quotes must be the same:
+First check that the two definitions match. Prisma does not compare the operator class inside an expression. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'post_title_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name, the quotes and a schema printed before the operator class must be the same:
 
 ```sql
 -- printed by the plan or the dry run

@@ -13,7 +13,7 @@ changes:
 
 ## `index-opclasses`
 
-This applies to code that builds one index from another, such as a target's planner or a tool that rewrites contracts. An application needs to do nothing. Only a contract read from a Prisma 7 schema with `ops:` states operator classes today, and only on PostgreSQL.
+This applies to code that builds one index from another, such as a target's planner or a tool that rewrites contracts. Only a contract read from a Prisma 7 schema with `ops:` states operator classes today, and only on PostgreSQL.
 
 - **Code that copies an index field by field.** Copy `opclasses` beside `columns`, and pass it to `computeIndexContentHash`. When you rename a column, rename its key too.
 - **A target other than PostgreSQL.** Refuse a contract whose index has `opclasses`, so that they are not dropped without a word.

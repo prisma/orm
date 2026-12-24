@@ -175,7 +175,7 @@ What the project needs around that file:
 
 During the transition Prisma 7 keeps owning the database and its migrations. Prisma 8 reads the schema and verifies it against what Prisma 7 built; it does not migrate. After every Prisma 7 migration, run `prisma contract emit` and then `prisma db sign` so the recorded contract matches the database again; `prisma db verify` reports nothing when they match. When `db verify` or `db sign` finds the database behind the contract, apply the change with a Prisma 7 migration rather than the `prisma db update` the CLI suggests, then sign again. A database last migrated on Prisma 5 or earlier must migrate on Prisma 7 first: since Prisma 6.0.0 the implicit many-to-many junction tables carry a primary key on `(A, B)` instead of a unique index, and the source describes that shape.
 
-When the project is ready to stop reading the Prisma 7 file, `prisma contract print --output <path>` writes the Prisma 8 PSL that produces the same contract, with a header naming the schema it came from; without `--output` it prints the PSL instead. Point `contract` at the written file (`contract: './prisma/contract.prisma'`), whose `capabilities` block writes out, key by key, the capabilities the contract requires, run `prisma contract emit`, then take migration ownership: `prisma migration plan --name baseline`, `prisma db sign`, and `prisma migration ref set db <timestamp>_baseline`. Without an explicit `output`, `defineConfig` names the emitted files after the contract path it is given, so a written file with another name than the emitted files (for example `contract: './prisma/app.prisma'` where `contract emit` wrote `prisma/contract.json`) moves them to `prisma/app.json` and `prisma/app.d.ts` and leaves the old files on disk; `contract print` names both pairs in its next step when that happens. The command needs no database connection, and refuses rather than approximating, so the contract before and after the switch is the same one. Not every Prisma 7 schema prints yet: a schema that declares one model name in two `@@schema` namespaces, an [index with an operator class](#leave-prisma-7-with-an-operator-class-on-an-index), an `Unsupported` field, or an ignored field or model that no Prisma 8 model can hold, exits `2` with `CONTRACT.PRINT_UNSUPPORTED` and prints and writes nothing.
+When the project is ready to stop reading the Prisma 7 file, `prisma contract print --output <path>` writes the Prisma 8 PSL that produces the same contract, with a header naming the schema it came from; without `--output` it prints the PSL instead. Point `contract` at the written file (`contract: './prisma/contract.prisma'`), whose `capabilities` block writes out, key by key, the capabilities the contract requires, run `prisma contract emit`, then take migration ownership: `prisma db sign`, which also sets the `db` ref, and `prisma migration plan --name baseline`. Without an explicit `output`, `defineConfig` names the emitted files after the contract path it is given, so a written file with another name than the emitted files (for example `contract: './prisma/app.prisma'` where `contract emit` wrote `prisma/contract.json`) moves them to `prisma/app.json` and `prisma/app.d.ts` and leaves the old files on disk; `contract print` names both pairs in its next step when that happens. The command needs no database connection, and refuses rather than approximating, so the contract before and after the switch is the same one. Not every Prisma 7 schema prints yet: a schema that declares one model name in two `@@schema` namespaces, an [index with an operator class](#leave-prisma-7-with-an-operator-class-on-an-index), an `Unsupported` field, or an ignored field or model that no Prisma 8 model can hold, exits `2` with `CONTRACT.PRINT_UNSUPPORTED` and prints and writes nothing.
 
 A construct is either described exactly or refused. There is no approximate lowering and no silent change. The source reads scalars and `@db.*` native types, `@map` and `@@map`, `@@schema`, enums as native enum types (with member `@map`), `@ignore` and `@@ignore`, `Unsupported("...")` fields, defaults and ORM-side generators, `@updatedAt`, `@id`, `@@id`, `@unique`, `@@unique`, `@@index`, explicit and implicit relations, and the datasource `extensions` list. Everything else is a hard error naming the file, the line, and what to change: views, `@db.Citext` without the citext pack, `relationMode = "prisma"`, and the handful of shapes in the table below that Prisma 8 cannot yet express. Prisma 7 still owns the database, so every edit below is a Prisma 7 schema change that Prisma 7's next migration applies; the table says what that migration does where it does anything.
 
@@ -221,7 +221,7 @@ An operator class decides which operators an index serves for a column. A Prisma
 
 Classes are compared by name only. Nothing reports these differences:
 
-- **A class the schema leaves out.** Prisma 7's `db pull` leaves out the class of a B-tree or hash index. After a pull, run the query in step 1 below, and add `ops` where `indexdef` shows a class that the schema lacks. Otherwise a new database gets the default class.
+- **A class the schema leaves out.** Prisma 7's `db pull` leaves out the class of a B-tree or hash index. A new database then gets the default class. Add the missing `ops` in step 1 of leaving Prisma 7, not earlier: while Prisma 7 still migrates, it would plan to create that index again every time.
 - **Parameters,** such as `siglen` in `gist_trgm_ops(siglen=32)`.
 - **A class of the same name in another schema.**
 
@@ -231,7 +231,22 @@ After you change `ops`, run `prisma contract emit`. An existing database then ne
 
 - **Without migrations of Prisma 8,** run `prisma db sign`, and `prisma db sign --db <url> --no-advance-ref` for each other database.
 - **With migrations, after removing `ops`,** run `prisma migration plan --name <name>`, which writes a migration without operations, and `prisma db migrate`. The database keeps the class it has.
-- **With migrations, after adding `ops`,** `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. If the baseline is your only migration and no database was built from it, delete its folder, sign as above, and plan the baseline again. Otherwise run `prisma migration new --name <name>`, and write a `this.dropIndex(...)` and a `this.createIndex(...)` with `opclasses: { <column>: '<class>' }` in it. That builds the index again on every database and blocks writes to the table meanwhile. A migration without operations is not enough: a new database would get the wrong class, and `db migrate` would fail there.
+- **With migrations, after adding a whole `@@index` line,** run `prisma migration plan --name <name>` and `prisma db migrate`. A database that already has the index keeps it.
+- **With migrations, after adding only `ops`,** first check that the class is not the default (step 1 below); leave a default one out. Then `migration plan` fails with `MIGRATION.PLANNING_FAILED`, because it cannot know which class each database has. These steps rebuild nothing:
+  1. In the migration that creates the index, usually the baseline, give `createIndex` the class, and run the file with `node`. This is safe for a deployed migration: it still ends at the same contract, which accepts any class, and no database runs it twice. New databases now get the right index.
+
+     ```typescript
+     this.createIndex({
+       schema: 'public',
+       table: 'Post',
+       index: 'Post_title_idx',
+       columns: ['title'],
+       opclasses: { title: 'gin_trgm_ops' }, // add this line
+       extras: { type: 'gin' },
+     }),
+     ```
+  2. Run `prisma migration new --name operator-classes`, and run its `migration.ts` with `node`, without adding operations.
+  3. Run `prisma db migrate` on each database. One that was built from the unedited migration has the wrong class: the command fails with `MIGRATION.SCHEMA_VERIFY_FAILED` and changes nothing. Drop and create the index there by hand, and run it again.
 
 ##### Leave Prisma 7 with an operator class on an index
 
@@ -241,15 +256,15 @@ Prisma 8's own schema has no syntax for an operator class in a field list yet, s
 @@index([title(ops: raw("text_pattern_ops"), sort: Desc), slug(ops: raw("text_ops"))])
 ```
 
-1. **Delete the default classes.** PostgreSQL prints a class only when it is not the default for its column:
+1. **Stop Prisma 7 migrations, and match `ops` to the database.** PostgreSQL prints a class only when it is not the default for its column:
 
    ```sql
    SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes
    WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3;
    ```
 
-   Here it prints `(title text_pattern_ops DESC, slug)`, so `text_ops` is the default. Delete the `ops` of `slug` from the Prisma 7 schema; the index stays the same. If you already have migrations, bring the databases to the changed contract as described above. An index without any `ops` left needs no further step.
-2. **Take migration ownership,** unless you already have a baseline. From here on, run no more Prisma 7 migrations.
+   Here it prints `(title text_pattern_ops DESC, slug)`, so `text_ops` is the default. Delete the `ops` of `slug` from the Prisma 7 schema; the index stays the same. Where `indexdef` shows a class that the schema does not have, add it as `ops`. If you already have migrations, bring the databases to the changed contract as described above. An index without any `ops` left needs no further step.
+2. **Take migration ownership,** unless you already have a baseline.
 
    ```bash
    prisma contract emit
@@ -258,7 +273,7 @@ Prisma 8's own schema has no syntax for an operator class in a field list yet, s
    prisma migration plan --name baseline       # creates the indexes, with their classes, on a new database
    ```
 
-3. **Print the schema.** Delete the `@@index` lines that still have `ops` from the Prisma 7 schema, and print it into the same directory, so that the emitted files and your imports stay where they are:
+3. **Print the schema.** Delete the `@@index` lines that still have `ops` from the Prisma 7 schema, and print it into the directory that holds `contract.json`, so that the emitted files and your imports stay where they are:
 
    ```bash
    prisma contract print --output prisma/contract.prisma
@@ -271,7 +286,7 @@ Prisma 8's own schema has no syntax for an operator class in a field list yet, s
    @@index(expression: sql`"title" text_pattern_ops DESC, "slug"`, name: "doc_title_slug")
    ```
 
-   The expression is the whole field list in order: the database's column names in double quotes, each followed by its class, as `opclasses` in `contract.json` has it, and then its sort order. Keep the `type`, in lower case. Use `name:`, not `map:`; Prisma adds a hash to the name. `@@index([title, slug])` is not a replacement: it renames the existing index without complaint, but gives a new database the default classes.
+   The expression is the whole field list in order: the database's column names in double quotes, each followed by its class, as `opclasses` in `contract.json` has it, with any parameters `indexdef` shows, and then its sort order. Keep the `type`, in lower case. Use `name:`, not `map:`; Prisma adds a hash to the name. `@@index([sort(title, Desc), slug])` is not a replacement: it renames the existing index without complaint, but gives a new database the default classes.
 
    Point `contract` in `prisma.config.ts` at `./prisma/contract.prisma`, without `requiredCapabilities`, which the printed file lists. Then run:
 

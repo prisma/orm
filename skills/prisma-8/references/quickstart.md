@@ -19,6 +19,7 @@ This skill does **not** cover migrating from another ORM (Drizzle, Sequelize, Ty
 - User has an existing database (no Prisma 8 contract) and wants to introduce Prisma 8. **Brownfield-DB** path.
 - User typed *"prisma orm init"*, *"get started with Prisma 8"*, *"set up Prisma 8"*, *"how do I scaffold a project"*. **Greenfield** path.
 - User says *"I have an existing Postgres/Mongo, how do I start using Prisma 8?"*. **Brownfield-DB** path.
+- User runs Prisma 7 and 8 side by side (`prisma7Schema(...)`), wants to drop Prisma 7, and has an index with `ops:`. **Leaving Prisma 7** workflow.
 
 ## When Not to Use
 
@@ -273,10 +274,10 @@ Then run the snippet from *Your first arc — connect, write, read* above, using
 
 ## Workflow — Leaving Prisma 7 with an operator class on an index
 
-Use this when `contract:` is `prisma7Schema(...)` and `contract print` fails with `CONTRACT.PRINT_UNSUPPORTED` because of an operator class (`ops:`). Prisma 8's own schema has no syntax for one in a field list yet. If the user has no reason to leave the Prisma 7 schema now, keep it as the source. The steps below rebuild no index. They assume `prisma/schema.prisma`.
+Use this when `contract:` is `prisma7Schema(...)` and an index in that schema has an operator class (`ops:`). Prisma 8's own schema has no syntax for one in a field list yet, so `contract print` fails with `CONTRACT.PRINT_UNSUPPORTED`. If the user has no reason to leave the Prisma 7 schema now, keep it as the source. The steps below rebuild no index. They assume `prisma/schema.prisma`.
 
-1. **Delete the default classes.** Run `SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3`. `indexdef` shows a class only when it is not the default. Delete each `ops:` whose class `indexdef` does not show, and keep the others. If the project already has Prisma 8 migrations, run `prisma contract emit`, `prisma migration plan --name default-classes`, which has no operations, and `prisma db migrate` on each database.
-2. **Without migrations yet, take ownership.** Prisma 7 runs no more migrations from here on. Run `prisma contract emit`, `prisma db sign` for the development database, `prisma db sign --db <url> --no-advance-ref` for each other existing one, and `prisma migration plan --name baseline`.
+1. **Stop Prisma 7 migrations, and match `ops:` to the database.** Run `SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3`. `indexdef` shows a class only when it is not the default. Delete each `ops:` whose class `indexdef` does not show, keep the others, and add one where `indexdef` shows a class that the schema lacks. If the project already has Prisma 8 migrations, run `prisma contract emit`, `prisma migration plan --name default-classes`, which has no operations, and `prisma db migrate` on each database. If you added an `ops:`, that plan fails: follow [`contract.md`](contract.md) § *Key Concepts*, "Operator classes of a Prisma 7 index".
+2. **Without migrations yet, take ownership.** Run `prisma contract emit`, `prisma db sign` for the development database, `prisma db sign --db <url> --no-advance-ref` for each other existing one, and `prisma migration plan --name baseline`.
 3. **Print.** Delete the `@@index` lines that still have `ops:` from the Prisma 7 schema, and keep a copy of them. Run `prisma contract print --output prisma/contract.prisma`. Do not run `prisma contract emit` before step 4, because the contract would lose those indexes.
 4. **Add each index to its model in the printed file, as an expression index.** `@@index([title(ops: raw("text_pattern_ops"), sort: Desc), slug])` becomes:
 
@@ -284,8 +285,8 @@ Use this when `contract:` is `prisma7Schema(...)` and `contract print` fails wit
    @@index(expression: sql`"title" text_pattern_ops DESC, "slug"`, name: "doc_title_slug")
    ```
 
-   Write the whole field list in order: the quoted database column names, each followed by its class and then its sort order. Keep `type:`, in lower case. Use `name:`, not `map:`. Point `contract:` at `./prisma/contract.prisma` without `requiredCapabilities`. Run `prisma contract emit` and `prisma migration plan --name operator-class-indexes`. The plan drops each old index and creates a new one, whose name has a hash added.
-5. **On each database, compare the planned `CREATE INDEX` with `indexdef`.** The differences to expect are those in the operator class item above. No command reports a wrong class inside an expression, and queries then stop using the index.
+   Write the whole field list in order: the quoted database column names, each followed by its class, with any parameters `indexdef` shows, and then its sort order. Keep `type:`, in lower case. Use `name:`, not `map:`. Point `contract:` at `./prisma/contract.prisma` without `requiredCapabilities`. Run `prisma contract emit` and `prisma migration plan --name operator-class-indexes`. The plan drops each old index and creates a new one, whose name has a hash added.
+5. **On each database, compare the planned `CREATE INDEX` with `indexdef`.** The differences to expect are those listed under *Workflow — Brownfield-DB*. No command reports a wrong class inside an expression, and queries then stop using the index. For any other difference, correct the line, emit, delete the planned migration and plan it again. If only one database differs, do not rename the index there: the migration then builds the right one, and blocks writes to the table meanwhile.
 6. **On each database, rename, then migrate.** With the user's agreement, run `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the plan>"` just before `prisma db migrate` (`--db <url> --no-advance-ref` for a database other than the development one), then `prisma db verify`. The migration then leaves the index as it is. Without the rename it builds the index again and blocks writes to the table meanwhile, which can take long on production or a large table.
 
 ## Commands you'll use day-to-day
