@@ -340,7 +340,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 
 | Value | Why |
 | --- | --- |
-| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document, so in a filter the message says to give the key a value and not to leave it out. For the same reason a factory refuses a `filter` that is given as `undefined`, or is not a document |
+| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document, so the message says to write the missing value, and not to leave the key out: that would change what a filter, a `$pull` or a validator means. For the same reason a factory refuses a `filter` that is given as `undefined`, or is not a document |
 | An instance of a class that is not a BSON type | MongoDB cannot store it as what it is |
 | An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |

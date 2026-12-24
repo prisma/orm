@@ -419,12 +419,12 @@ export default M;
 MigrationCLI.run(import.meta.url, M);
 ```
 
-Self-emit the same way: `node <package dir>/migration.ts`.
+Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId` and a ref, or `db migrate` does not run it: see *Workflow — Author a migration by hand*.
 
 **Dates, ObjectIds and other BSON values.** Write the value itself, in any filter, update, pipeline, check, validator or partial index (in a pipeline from the typed query builder, only in filters and literals; otherwise use `rawAggregate`): `new Date('2020-01-01T00:00:00Z')`, `/^a/i`, or a class imported from `@prisma/orm-mongo/bson` (`ObjectId`, `Long`, `Decimal128`, `UUID`, `BSONRegExp`, …). `ops.json` stores it as MongoDB Extended JSON (`{ "$oid": "…" }`), and `db migrate` turns it back. A string does not match a stored date or ObjectId.
 
 - **Don't write Extended JSON in `migration.ts`,** such as `{ $oid: '…' }` copied from Compass or `mongoexport`. MongoDB does not read it as that value, so self-emit refuses it, and the message names the class to write. Operators such as `{ $regex: '^a', $options: 'i' }` are fine.
-- **Self-emit also refuses `undefined`,** because `{ _id: undefined }` would select every document (give the key a value; don't leave it out), and a regular expression with a flag other than `i`, `m` and `s`. The error is `MIGRATION.INVALID_OPERATION_ENTRY`; it gives the path of the value and what to write.
+- **Self-emit also refuses `undefined`,** because `{ _id: undefined }` would select every document (write the missing value; don't leave the key out), and a regular expression with a flag other than `i`, `m` and `s`. The error is `MIGRATION.INVALID_OPERATION_ENTRY`; it gives the path of the value and what to write.
 - **Pass an operation you assemble yourself, or change after a factory made it, to `encodeBsonValues`,** imported with the factories: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. The factories do this by themselves. Self-emit refuses an operation that needs it.
 - **Change an operation with a spread, not by copying some of its fields.** An operation whose documents hold Extended JSON has a field `valueFormat` that says so. `{ ...made, label: 'Mine' }` keeps it. `{ id, label, operationClass, name, run: made.run, … }` loses it, and self-emit refuses that.
 

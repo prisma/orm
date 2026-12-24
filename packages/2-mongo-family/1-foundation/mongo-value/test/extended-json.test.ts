@@ -238,7 +238,7 @@ describe('toExtendedJson', () => {
     expect(refusalOf({ a: undefined })).toEqual({
       path: 'a',
       found: 'undefined',
-      fix: 'leave the key out, or write null',
+      fix: 'write the value that is missing, since without it the operation would mean something else',
       kind: 'undefined',
     });
   });

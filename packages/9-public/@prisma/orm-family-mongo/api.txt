@@ -3411,7 +3411,7 @@
 ./value/extended-json: function checkExtendedJson(json: unknown): Result<void, ExtendedJsonRefusal>
 ./value/extended-json: function mongoshText(value: unknown, options?: { readonly stored?: boolean; }): string
 ./value/extended-json: function toExtendedJson(value: unknown, options?: { readonly mayBeStored?: boolean; }): Result<ExtendedJsonWritten, ExtendedJsonRefusal>
-./value/extended-json: function typescriptText(value: unknown): string | undefined
+./value/extended-json: function typescriptScalarText(value: unknown): string | undefined
 ./value/extended-json: interface ExtendedJsonRefusal
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property fix: string
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property found: string
