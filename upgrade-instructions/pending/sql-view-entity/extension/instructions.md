@@ -8,11 +8,11 @@ changes:
         - '\bSqlModelStorage\b'
         - '\bstorage(?:\.|\?\.)table\b'
   - id: entity-kind-view-taken
-    summary: "The SQL family has a built-in entity kind `view`, so an extension can't contribute one with that name"
+    summary: "The SQL family has a built-in entity kind `view`, so an extension can't use one with that name"
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - "\\bkind: ['\"]view['\"]"
+        - "\\b(?:kind|entityKind|discriminator): ['\"]view['\"]"
 ---
 
 ## `read-model-storage-of-views`
@@ -39,4 +39,4 @@ A view is never written: don't offer writes for such a model, and don't plan cha
 
 ## `entity-kind-view-taken`
 
-An extension that contributes an entity kind named `view` is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`. Give the kind another name.
+Prisma now reads what a contract has under `entries.view` as database views. If your extension contributes an entity kind named `view`, the TypeScript builder refuses to attach one with `CONTRACT.ENTITY_KIND_INVALID`, and a contract that already has one fails validation when it is read. Give the kind another name, and emit the contracts that use it again.
