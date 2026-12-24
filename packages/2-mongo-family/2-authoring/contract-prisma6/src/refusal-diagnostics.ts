@@ -16,6 +16,9 @@ import { prisma6Diagnostic } from './diagnostics';
 type RelationKey = Extract<RefusalKey, { readonly kind: 'relation' }>;
 type UnsupportedNameRefusal = Extract<BuildRefusal, { readonly kind: 'nameUnsupported' }>;
 
+const SHARED_COLLECTION_EDIT =
+  'Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.';
+
 /** Where a part of a Prisma 6 schema is written. */
 export interface Site {
   readonly sourceId: string;
@@ -145,7 +148,7 @@ export function refusalDiagnostic(
       if (site === undefined || refusal.rule !== 'second-text-index') break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
-        `Model "${refusal.key.model}" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. Merge the fields into one @@fulltext.`,
+        `Model "${refusal.key.model}" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );
@@ -156,7 +159,7 @@ export function refusalDiagnostic(
       if (site === undefined || first === undefined) break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
-        `${site.label} and ${first.label} are the same index, with the same keys and options, in collection "${refusal.collection}". MongoDB cannot hold two identical indexes in one collection. Remove one of them.`,
+        `${site.label} and ${first.label} are the same index, with the same keys and options, in collection "${refusal.collection}". MongoDB cannot hold two identical indexes in one collection, so Prisma 6's \`db push\` fails on them too. Remove one of them.`,
         site.sourceId,
         site.span,
       );
@@ -167,7 +170,7 @@ export function refusalDiagnostic(
       if (site === undefined || first === undefined) break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_INDEX_NAME_DUPLICATE',
-        `${site.label} and ${first.label} are both named "${refusal.name}" in collection "${refusal.collection}". MongoDB cannot hold two indexes with one name in a collection. Give one of them another name with \`map\`.`,
+        `${site.label} and ${first.label} are both named "${refusal.name}" in collection "${refusal.collection}". MongoDB cannot hold two indexes with one name in a collection. ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );
@@ -187,7 +190,7 @@ export function refusalDiagnostic(
       if (site === undefined) break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
-        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". Give both fields the same @default(now()) or @updatedAt.`,
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );

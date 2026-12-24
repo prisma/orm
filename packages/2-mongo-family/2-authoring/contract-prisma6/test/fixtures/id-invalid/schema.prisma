@@ -30,3 +30,8 @@ model JsonKey {
 model UnsupportedKey {
   id Unsupported("object") @id @map("_id")
 }
+
+model IgnoredKey {
+  id    Int    @id @map("_id") @ignore
+  token String @unique
+}

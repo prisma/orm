@@ -9,3 +9,9 @@ model Post {
 
   @@id([title, slug])
 }
+
+model Country {
+  code String @map("_id")
+
+  @@id([code])
+}

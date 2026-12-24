@@ -188,7 +188,7 @@ function unknownAttribute(
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_UNKNOWN_ATTRIBUTE',
-    `${owner}: attribute "${prefix}${attribute.name}" is not supported by the Prisma 6 MongoDB contract source.`,
+    `${owner}: attribute "${prefix}${attribute.name}" is not supported here, and Prisma 6 refuses it here on MongoDB too. Remove it.`,
     sourceId,
     attribute.span,
   );
@@ -687,7 +687,7 @@ function schemaUnsupported(
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_SCHEMA_UNSUPPORTED',
-    `${owner}: "@@schema" is not supported; a MongoDB contract has one database, bound by the connection string. Remove @@schema.`,
+    `${owner}: "@@schema" is not supported; a MongoDB contract has one database, bound by the connection string. Prisma 6 refuses it on MongoDB too. Remove @@schema.`,
     sourceId,
     attribute.span,
   );
@@ -766,7 +766,7 @@ function nativeTypeRefusal(label: string, nativeType: string, typeName: string):
   }
   const declared = PRISMA6_NATIVE_TYPE_BSON[nativeType];
   const plain = PRISMA6_SCALAR_BSON[typeName];
-  return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no codec for that BSON type. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, so rewrite them as ${plain}s before Prisma 8 reads them.`;
+  return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no codec for that BSON type. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, which the Prisma 6 client still reads. Rewrite them as ${plain}s before Prisma 8 reads them.`;
 }
 
 function nativeTypeCodecId(
@@ -901,7 +901,7 @@ function readCompositeFields(
         ctx.diagnostics.push(
           prisma6Diagnostic(
             'PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED',
-            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Rename the field to "${stringArgument(attribute) ?? field.name}", the name it is stored under, and remove @map.`,
+            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. ${compositeMapEdit(field.name, stringArgument(attribute) ?? field.name)}`,
             sourceId,
             attribute.span,
           ),
@@ -934,6 +934,14 @@ function readCompositeFields(
     if (resolved !== undefined) fields.set(field.name, resolved);
   }
   return fields;
+}
+
+const PRISMA6_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+function compositeMapEdit(fieldName: string, storedName: string): string {
+  return PRISMA6_FIELD_NAME.test(storedName)
+    ? `Rename the field to "${storedName}", the name it is stored under, and remove @map. The Prisma 6 client then names the field "${storedName}" too, so change the Prisma 6 code that uses "${fieldName}". Stored documents stay as they are.`
+    : `Prisma 6 accepts no field named "${storedName}", so remove @map and rename "${storedName}" to "${fieldName}" in every stored document. The Prisma 6 client reads and writes "${fieldName}" from then on, so rename the stored keys when you deploy that change.`;
 }
 
 /** What the Prisma 6 app loses when the Prisma 6 client stops filling a default. */
@@ -1017,7 +1025,7 @@ function readModel(
         diagnostics.push(
           prisma6Diagnostic(
             'PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED',
-            `${modelLabel}: @@id is not supported; a MongoDB document is identified by its "_id" field. Declare the id as \`id String @id @default(auto()) @map("_id") @db.ObjectId\`.`,
+            `${modelLabel}: ${blockIdProblem(attribute)}`,
             sourceId,
             attribute.span,
           ),
@@ -1039,6 +1047,15 @@ function readModel(
     if (diagnostics.length > reported) build.rejectedFields.add(field.name);
   }
   return { ...build, collection };
+}
+
+/** Prisma 6 accepts `@@id` on MongoDB for one field, where it means the same as `@id`, and refuses it for several. */
+function blockIdProblem(attribute: ResolvedAttribute): string {
+  const argument = attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'fields');
+  const fields = argument === undefined ? undefined : identifierList(argument);
+  return fields?.length === 1
+    ? `@@id is not supported. Write @id on the field "${fields[0]}" and remove @@id([${fields[0]}]); Prisma 6 reads both the same way, so nothing changes there.`
+    : '@@id on several fields is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field. Mark the field stored as "_id" with @id, and give the other fields an @@unique if they are unique together.';
 }
 
 function readModelField(
@@ -1065,6 +1082,14 @@ function readModelField(
           unique.span,
         ),
       );
+    }
+    const id = field.attributes.find((attribute) => attribute.name === 'id');
+    if (id !== undefined) {
+      build.hasId = true;
+      const problem = ignoredIdProblem(field);
+      if (problem !== undefined) {
+        diagnostics.push(idInvalid(label, problem, sourceId, id.span));
+      }
     }
     return;
   }
@@ -1142,14 +1167,7 @@ function readModelField(
       isUpdatedAt: updatedAt !== undefined,
     });
     if (problem !== undefined) {
-      diagnostics.push(
-        prisma6Diagnostic(
-          'PSL.PRISMA6_MONGO_ID_INVALID',
-          `${label} is the model's @id, but ${problem}`,
-          sourceId,
-          idAttribute.span,
-        ),
-      );
+      diagnostics.push(idInvalid(label, problem, sourceId, idAttribute.span));
       return;
     }
   }
@@ -1160,7 +1178,7 @@ function readModelField(
     diagnostics.push(
       prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_UPDATED_AT_TYPE_UNSUPPORTED',
-        `${label}: @updatedAt is only supported on a DateTime field. Removing it also stops the Prisma 6 client from setting the field on every update. Set the value in application code when you write documents, then remove @updatedAt.`,
+        `${label}: @updatedAt is only supported on a DateTime field that is not a list. Prisma 6 refuses this too. Remove @updatedAt or correct the type.`,
         sourceId,
         updatedAt.span,
       ),
@@ -1188,7 +1206,7 @@ function readModelField(
   if (phases !== undefined) build.generatedValues.set(field.name, phases);
 }
 
-/** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
+/** Why a model's `@id` cannot be the `_id` of its documents, whatever its type stores, and the edit to make. Prisma 6 refuses each of these except `@updatedAt`. */
 function prisma6IdProblem(id: {
   readonly field: FieldSymbol;
   readonly storedName: string;
@@ -1197,6 +1215,9 @@ function prisma6IdProblem(id: {
 }): string | undefined {
   if (id.storedName !== '_id') {
     return 'it is not stored as "_id", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map("_id").';
+  }
+  if (id.field.typeConstructor !== undefined) {
+    return 'its type is Unsupported("..."). Prisma 6 refuses this too. Declare the id with the type its stored values have.';
   }
   if (id.field.list) {
     return 'it is a list. Prisma 6 refuses this too, and MongoDB stores no array as "_id". Remove "[]".';
@@ -1208,9 +1229,37 @@ function prisma6IdProblem(id: {
     return 'it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto()).';
   }
   if (id.isUpdatedAt) {
-    return 'it has @updatedAt, and MongoDB never changes the "_id" of a document. Remove @updatedAt.';
+    return 'it has @updatedAt, and MongoDB never changes the "_id" of a document. Write @default(now()) in place of @updatedAt: the Prisma 6 client then still fills the id on create, and no longer sets it on update.';
   }
   return undefined;
+}
+
+/** An ignored ObjectId id leaves the contract's model without an id field, and MongoDB fills its `_id`. */
+function ignoredIdProblem(field: FieldSymbol): string | undefined {
+  const map = field.attributes.find((attribute) => attribute.name === 'map');
+  const problem = prisma6IdProblem({
+    field,
+    storedName: (map === undefined ? undefined : stringArgument(map)) ?? field.name,
+    isAutoWithoutObjectId: false,
+    isUpdatedAt: false,
+  });
+  if (problem !== undefined) return problem;
+  if (field.attributes.some((attribute) => attribute.name === 'db.ObjectId')) return undefined;
+  return `it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId "_id". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default.`;
+}
+
+function idInvalid(
+  label: string,
+  problem: string,
+  sourceId: string,
+  span: PslSpan,
+): ContractSourceDiagnostic {
+  return prisma6Diagnostic(
+    'PSL.PRISMA6_MONGO_ID_INVALID',
+    `${label} is the model's @id, but ${problem}`,
+    sourceId,
+    span,
+  );
 }
 
 /** The generator `now()` resolves to on the DateTime codec, which `@default(now())` and `@updatedAt` write. */
@@ -1671,7 +1720,7 @@ function textIndexLimitDiagnostic(
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
-    `Model "${modelName}" has more than one @@fulltext; MongoDB allows one text index per collection. Merge the fields into one @@fulltext.`,
+    `Model "${modelName}" has more than one @@fulltext; MongoDB allows one text index per collection, and Prisma 6 refuses this too. Merge the fields into one @@fulltext.`,
     sourceId,
     span,
   );

@@ -58,3 +58,12 @@ model OfficeOfKey {
   regionId Region
   region   EnumKey @relation(fields: [regionId], references: [id])
 }
+
+model CompositeKey {
+  id Key @id @map("_id")
+}
+
+type Key {
+  tenant String
+  number Int
+}

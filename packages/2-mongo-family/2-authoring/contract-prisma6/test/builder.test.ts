@@ -145,7 +145,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection. Remove one of them.',
+          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection, so Prisma 6\'s `db push` fails on them too. Remove one of them.',
         line: 10,
       },
     ]);
@@ -156,7 +156,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection. Remove one of them.',
+          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection, so Prisma 6\'s `db push` fails on them too. Remove one of them.',
         line: 18,
       },
     ]);
@@ -167,7 +167,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
         message:
-          'Model "Admin" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. Merge the fields into one @@fulltext.',
+          'Model "Admin" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 18,
       },
     ]);
@@ -187,7 +187,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
         message:
-          'Field "Admin.touchedAt" generates its value differently from "User.touchedAt", which is stored in the same field "touchedAt" of collection "people". Give both fields the same @default(now()) or @updatedAt.',
+          'Field "Admin.touchedAt" generates its value differently from "User.touchedAt", which is stored in the same field "touchedAt" of collection "people". Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 15,
       },
     ]);

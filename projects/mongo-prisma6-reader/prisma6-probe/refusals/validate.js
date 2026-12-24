@@ -17,14 +17,26 @@ const cases = {
   'id: Decimal': model('id Decimal @id @map("_id")'),
   'id: auto() on plain String': model('id String @id @default(auto()) @map("_id")'),
   'id: auto() on Int': model('id Int @id @default(auto()) @map("_id")'),
-  'id: auto() on Bytes @db.ObjectId': model('id Bytes @id @default(auto()) @map("_id") @db.ObjectId'),
+  'id: auto() on Bytes @db.ObjectId': model(
+    'id Bytes @id @default(auto()) @map("_id") @db.ObjectId',
+  ),
   'id: DateTime @updatedAt': model('id DateTime @id @updatedAt @map("_id")'),
-  'id: DateTime @default(now()) @updatedAt': model('id DateTime @id @default(now()) @updatedAt @map("_id")'),
-  'id: DateTime @db.Date @default(now())': model('id DateTime @id @default(now()) @map("_id") @db.Date'),
+  'id: DateTime @default(now()) @updatedAt': model(
+    'id DateTime @id @default(now()) @updatedAt @map("_id")',
+  ),
+  'id: DateTime @db.Date @default(now())': model(
+    'id DateTime @id @default(now()) @map("_id") @db.Date',
+  ),
   'id: Int @default(now())': model('id Int @id @default(now()) @map("_id")'),
   'id: Int @db.Int': model('id Int @id @map("_id") @db.Int'),
   'id: autoincrement()': model('id Int @id @default(autoincrement()) @map("_id")'),
   'id: enum': `${model('id E @id @map("_id")')}\n${enumE}`,
+  'id: ObjectId, ignored, with a unique field': model(`${ID} @ignore`, 'a String @unique'),
+  'id: Int, ignored, with a unique field': model(
+    'id Int @id @map("_id") @ignore',
+    'a String @unique',
+  ),
+  'id: Int, ignored, alone': model('id Int @id @map("_id") @ignore', 'a String'),
   'id: @@id of two': model('a String', 'b String', '@@id([a, b])'),
   'id: @@id of one': model('a String @map("_id")', '@@id([a])'),
   'id: none': model('a String'),
@@ -91,7 +103,12 @@ const cases = {
   'stored name twice': withField('v String @map("w")', 'w String'),
   'two models in one collection': `${withField('@@map("t")')}\nmodel B {\n  ${ID}\n  @@map("t")\n}`,
   'two models in one collection, second by its name': `${withField('@@map("B")')}\nmodel B {\n  ${ID}\n}`,
-  'view': `${withField('v String')}\nview V {\n  id String @id @map("_id") @db.ObjectId\n}`,
+  'view without an id': `${withField('v String')}\nview V {\n  id String @map("_id") @db.ObjectId\n}`,
+  'view with @unique': `${withField('v String')}\nview V {\n  id String @unique @map("_id") @db.ObjectId\n}`,
+  'relation: @db.String': `${withField('bId String @db.ObjectId', 'b B @relation(fields: [bId], references: [id]) @db.String')}\nmodel B {\n  ${ID}\n  a A[]\n}`,
+  'relation: @unique': `${withField('bId String @db.ObjectId', 'b B @relation(fields: [bId], references: [id]) @unique')}\nmodel B {\n  ${ID}\n  a A[]\n}`,
+  'enum: two members with one stored value': `${withField('v E')}\nenum E {\n  X @map("a")\n  Y @map("a")\n}`,
+  'view with @id': `${withField('v String')}\nview V {\n  id String @id @map("_id") @db.ObjectId\n}`,
 };
 async function validate(body, index) {
   const file = `case-${index}.prisma`;
@@ -100,11 +117,12 @@ async function validate(body, index) {
     `generator client {\n  provider = "prisma-client-js"\n  previewFeatures = ["fullTextIndex", "views"]\n}\ndatasource db {\n  provider = "mongodb"\n  url = env("DATABASE_URL")\n}\n${body}\n`,
   );
   try {
-    await run('node_modules/.bin/prisma', ['validate', '--schema', file]);
+    await run('node_modules/.bin/prisma', ['validate', '--schema', file], {
+      env: { ...process.env, NO_COLOR: '1' },
+    });
     return ['valid'];
   } catch (error) {
     return `${error.stdout}${error.stderr}`
-      .replace(/\u001b\[[0-9;]*m/g, '')
       .split('\n')
       .filter((line) => /^error: /i.test(line) && !/Prisma schema validation/.test(line));
   }
@@ -121,5 +139,7 @@ async function validate(body, index) {
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
-  entries.forEach(([name], index) => console.log(`${name}\n  ${results[index].join('\n  ')}`));
+  for (const [index, [name]] of entries.entries()) {
+    console.log(`${name}\n  ${results[index].join('\n  ')}`);
+  }
 })();

@@ -68,6 +68,37 @@ model EnumId {
   label String?
 }
 
+type Key {
+  tenant String
+  number Int
+}
+
+model CompositeId {
+  id    Key     @id @map("_id")
+  label String?
+}
+
+model UpdatedId {
+  id    DateTime @id @updatedAt @map("_id")
+  label String?
+}
+
+model BlockId {
+  code  String  @map("_id")
+  label String?
+
+  @@id([code])
+}
+
+model Indexed {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  a  String
+  b  String
+
+  @@index([a], type: BTree)
+  @@index([b(ops: raw("x"))])
+}
+
 model Event {
   id        String                   @id @default(auto()) @map("_id") @db.ObjectId
   name      String
