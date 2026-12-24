@@ -362,8 +362,8 @@
 ./target/data-types: function mongoTimeText(text: string): string
 ./target/migration: export Migration from @prisma/orm-family-mongo/family/migration
 ./target/migration: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
+./target/migration: export encodeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target/migration: export placeholder from @prisma/orm-framework/errors/migration
-./target/migration: export storeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target/migration: function castField(options: CastFieldOptions): MongoDmlOperation
 ./target/migration: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
 ./target/migration: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation
@@ -580,8 +580,8 @@
 ./target: const prisma6MongoBinding: { readonly target: TargetPackRef<"mongo", "mongo">; readonly providers: readonly ["mongodb"]; readonly scalarCodecIds: { readonly String: "mongo/string@1"; readonly Int: "mongo/int64Number@1"; readonly Float: "mongo/double@1"; readonly Boolean: "mongo/bool@1"; readonly DateTime: "mongo/date@1"; readonly BigInt: "mongo/int64@1"; readonly Decimal: "mongo/decimal128-bignumber@1"; readonly Bytes: "mongo/binary@1"; readonly Json: "mongo/json@1"; }; readonly nativeTypeCodecIds: { readonly String: { readonly 'db.String': "mongo/string@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Boolean: { readonly 'db.Bool': "mongo/bool@1"; }; readonly Int: { readonly 'db.Int': "mongo/int32@1"; readonly 'db.Long': "mongo/int64Number@1"; }; readonly BigInt: { readonly 'db.Long': "mongo/int64@1"; }; readonly Float: { readonly 'db.Double': "mongo/double@1"; }; readonly DateTime: { readonly 'db.Date': "mongo/date@1"; }; readonly Bytes: { readonly 'db.BinData': "mongo/binary@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Json: { readonly 'db.Json': "mongo/json@1"; }; }; readonly objectIdCodecId: "mongo/objectId@1"; }
 ./target: export Migration from @prisma/orm-family-mongo/family/migration
 ./target: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
+./target: export encodeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target: export placeholder from @prisma/orm-framework/errors/migration
-./target: export storeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target: function castField(options: CastFieldOptions): MongoDmlOperation
 ./target: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
 ./target: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation

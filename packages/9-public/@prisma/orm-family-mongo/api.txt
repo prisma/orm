@@ -161,7 +161,6 @@
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<string, infer TargetId>; } ? TargetId : string
 (not exported) type DefinitionValueObjects<Definition> = Definition extends { readonly valueObjects?: infer ValueObjects extends Record<string, AnyValueObjectBuilder>; } ? ValueObjects : Record<never, never>
 (not exported) type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<RootModelName_2<Models[K]>>; }>
-(not exported) type Dialect = 'mongosh' | 'typescript'
 (not exported) type DiscriminatorField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = MongoModelsMap<TContract>[ModelName] extends { readonly discriminator: { readonly field: infer F extends string; }; } ? F : never
 (not exported) type DiscriminatorKey = Extract<RefusalKey, { readonly kind: 'discriminator'; }>
 (not exported) type DocumentIdField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = OwnFieldStoredAs<TContract, ModelName, '_id'>
@@ -238,8 +237,8 @@
 (not exported) type MongoFamilyPackValue = typeof mongoFamilyPackValue
 (not exported) type MongoNamespaceEntries_2 = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollection>>; }
 (not exported) type MongoStatisticsCommand = DeleteManyCommand | DeleteOneCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawUpdateManyCommand | RawUpdateOneCommand | UpdateManyCommand | UpdateOneCommand
-(not exported) type MongoStoredValues = 'extendedJson'
 (not exported) type MongoTypeInstance = { readonly kind: 'scalar'; readonly codecId: string; readonly typeParams?: Record<string, unknown>; readonly generatorCalls?: FieldGeneratorCalls; }
+(not exported) type MongoValueFormat = 'extendedJson'
 (not exported) type NamedModelBuilder<Name extends string = string, Fields extends Record<string, AnyFieldBuilder> = Record<string, AnyFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<string, AnyRelationBuilder>, Collection extends string | undefined = string | undefined, Owner extends string | undefined = string | undefined, Base extends string | undefined = string | undefined, StorageRelations extends Record<string, StorageRelationSpec> | undefined = Record<string, StorageRelationSpec> | undefined, Discriminator extends undefined | { readonly field: string; } = undefined | { readonly field: string; }, Variants extends Record<string, VariantSpec> | undefined = Record<string, VariantSpec> | undefined> = ModelBuilder<Name, Fields, Relations, Collection, Owner, Base, StorageRelations, Discriminator, Variants>
 (not exported) type NamedValueObjectBuilder<Name extends string = string, Fields extends Record<string, AnyFieldBuilder> = Record<string, AnyFieldBuilder>> = ValueObjectBuilder<Name, Fields>
 (not exported) type NormalizeModelName<T> = T extends string ? T : ExtractModelName<T>
@@ -255,6 +254,7 @@
 (not exported) type OnlyKeys<Params, Allowed extends PropertyKey> = Params & { readonly [Key in Exclude<keyof Params, Allowed>]: never; }
 (not exported) type OptionalOnCreate<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = DocumentIdField<TContract, ModelName> | GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName>
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
+(not exported) type Order = -1 | 0 | 1
 (not exported) type ParameterNames<Chosen> = Chosen extends { readonly args: readonly (infer Parameter)[]; } ? Parameter extends { readonly name: infer Name extends string; } ? Name : never : never
 (not exported) type ParameterizedOutputTypesFromDefinition<Definition> = ExtractParameterizedOutputTypesFromPack<DefinitionTarget<Definition>> | { [K in keyof DefinitionExtensions<Definition>]: ExtractParameterizedOutputTypesFromPack<DefinitionExtensions<Definition>[K]>; }[keyof DefinitionExtensions<Definition>]
 (not exported) type PassedOnArguments<Parameters extends readonly AuthoringArgumentDescriptor[], Written extends object, Row extends AuthoringTypeChoiceRow> = { readonly [Index in keyof Parameters]: Parameters[Index] extends { readonly name: infer Name extends string; } ? Name extends keyof Written ? Written[Name] extends undefined ? RowDefault<Row, Name> : Written[Name] : RowDefault<Row, Name> : undefined; }
@@ -1155,12 +1155,12 @@
 ./family/migration: class Migration, readonly required property get endContract(): MongoContractView<End>
 ./family/migration: class Migration, readonly required property get startContract(): MongoContractView<Start> | null
 ./family/migration: class Migration, readonly required property targetId: "mongo"
-./family/migration: function createDocumentStore(owner: string): DocumentStore
-./family/migration: function readBsonValues<T>(operation: T): T
-./family/migration: function storeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
-./family/migration: interface DocumentStore
-./family/migration: interface DocumentStore, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
-./family/migration: interface DocumentStore, required method store<T>(place: string, document: T): T
+./family/migration: function createDocumentEncoder(owner: string): DocumentEncoder
+./family/migration: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
+./family/migration: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
+./family/migration: interface DocumentEncoder
+./family/migration: interface DocumentEncoder, required method encode<T>(place: string, document: T): T
+./family/migration: interface DocumentEncoder, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family/pack: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
 ./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
@@ -1216,9 +1216,11 @@
 ./family: function canonicalizeSchemasForVerification(live: MongoSchemaIR, expected: MongoSchemaIR): CanonicalizedSchemas
 ./family: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
 ./family: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
-./family: function createDocumentStore(owner: string): DocumentStore
+./family: function createDocumentEncoder(owner: string): DocumentEncoder
 ./family: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
+./family: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
 ./family: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
+./family: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family: function errorPrismaCollectionsAtEarlierContract(locations: PrismaCollectionsLocations): CliStructuredError
 ./family: function errorPrismaCollectionsMissing(options: PrismaCollectionsMissing): CliStructuredError
 ./family: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
@@ -1227,17 +1229,15 @@
 ./family: function isSimpleCollation(value: undefined | { readonly locale: string; }): boolean
 ./family: function mongoOperationsToPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
 ./family: function prismaCollectionsMissingFailure(options: PrismaCollectionsMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
-./family: function readBsonValues<T>(operation: T): T
 ./family: function reportedCappedMax(max: number): number
 ./family: function reportedCappedSize(size: number): number
 ./family: function reportsValidator(validator: Readonly<Record<string, unknown>> | undefined): boolean
 ./family: function signatureSwapFailure(found: ContractSignatureRecord | null, expectedStorageHash: string): ContractSignatureSwapFailure
-./family: function storeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
 ./family: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
-./family: interface DocumentStore
-./family: interface DocumentStore, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
-./family: interface DocumentStore, required method store<T>(place: string, document: T): T
+./family: interface DocumentEncoder
+./family: interface DocumentEncoder, required method encode<T>(place: string, document: T): T
+./family: interface DocumentEncoder, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family: interface FieldRewrite
 ./family: interface FieldRewrite, readonly required property collection: string
 ./family: interface FieldRewrite, readonly required property command: RawUpdateManyCommand
@@ -1587,7 +1587,7 @@
 ./query-ast/control: interface MongoDmlOperation extends MigrationPlanOperation
 ./query-ast/control: interface MongoDmlOperation, readonly optional property invariantId?: string
 ./query-ast/control: interface MongoDmlOperation, readonly optional property meta?: MongoOperationMeta
-./query-ast/control: interface MongoDmlOperation, readonly optional property values?: MongoStoredValues
+./query-ast/control: interface MongoDmlOperation, readonly optional property valueFormat?: MongoValueFormat
 ./query-ast/control: interface MongoDmlOperation, readonly required property name: string
 ./query-ast/control: interface MongoDmlOperation, readonly required property operationClass: MigrationOperationClass
 ./query-ast/control: interface MongoDmlOperation, readonly required property postcheck: readonly MongoDmlCheck[]
@@ -1614,7 +1614,7 @@
 ./query-ast/control: interface MongoMigrationCheck, readonly required property source: MongoMigrationCheckSource
 ./query-ast/control: interface MongoMigrationPlanOperation extends MigrationPlanOperation
 ./query-ast/control: interface MongoMigrationPlanOperation, readonly optional property meta?: MongoOperationMeta
-./query-ast/control: interface MongoMigrationPlanOperation, readonly optional property values?: MongoStoredValues
+./query-ast/control: interface MongoMigrationPlanOperation, readonly optional property valueFormat?: MongoValueFormat
 ./query-ast/control: interface MongoMigrationPlanOperation, readonly required property execute: readonly MongoMigrationStep[]
 ./query-ast/control: interface MongoMigrationPlanOperation, readonly required property postcheck: readonly MongoMigrationCheck[]
 ./query-ast/control: interface MongoMigrationPlanOperation, readonly required property precheck: readonly MongoMigrationCheck[]
@@ -2905,7 +2905,7 @@
 ./query-ast: interface MongoDmlOperation extends MigrationPlanOperation
 ./query-ast: interface MongoDmlOperation, readonly optional property invariantId?: string
 ./query-ast: interface MongoDmlOperation, readonly optional property meta?: MongoOperationMeta
-./query-ast: interface MongoDmlOperation, readonly optional property values?: MongoStoredValues
+./query-ast: interface MongoDmlOperation, readonly optional property valueFormat?: MongoValueFormat
 ./query-ast: interface MongoDmlOperation, readonly required property name: string
 ./query-ast: interface MongoDmlOperation, readonly required property operationClass: MigrationOperationClass
 ./query-ast: interface MongoDmlOperation, readonly required property postcheck: readonly MongoDmlCheck[]
@@ -2945,7 +2945,7 @@
 ./query-ast: interface MongoMigrationCheck, readonly required property source: MongoMigrationCheckSource
 ./query-ast: interface MongoMigrationPlanOperation extends MigrationPlanOperation
 ./query-ast: interface MongoMigrationPlanOperation, readonly optional property meta?: MongoOperationMeta
-./query-ast: interface MongoMigrationPlanOperation, readonly optional property values?: MongoStoredValues
+./query-ast: interface MongoMigrationPlanOperation, readonly optional property valueFormat?: MongoValueFormat
 ./query-ast: interface MongoMigrationPlanOperation, readonly required property execute: readonly MongoMigrationStep[]
 ./query-ast: interface MongoMigrationPlanOperation, readonly required property postcheck: readonly MongoMigrationCheck[]
 ./query-ast: interface MongoMigrationPlanOperation, readonly required property precheck: readonly MongoMigrationCheck[]
@@ -3409,27 +3409,20 @@
 ./schema-ir: interface MongoSchemaVisitor<R>
 ./schema-ir: type AnyMongoSchemaNode = MongoSchemaCollection | MongoSchemaCollectionOptions | MongoSchemaIR | MongoSchemaIndex | MongoSchemaValidator
 ./value/extended-json-reader: function fromExtendedJson(json: unknown): Result<unknown, ExtendedJsonRefusal>
-./value/extended-json: function bsonClassTag(value: object): string | undefined
-./value/extended-json: function bsonScalarText(value: unknown, dialect: Dialect): string | undefined
-./value/extended-json: function bsonTypeTag(value: object): string | undefined
 ./value/extended-json: function checkExtendedJson(json: unknown): Result<void, ExtendedJsonRefusal>
-./value/extended-json: function child(path: string, key: number | string): string
-./value/extended-json: function constructorName(value: object): string
-./value/extended-json: function dbRefEntries(value: object): [string, unknown][]
-./value/extended-json: function isPlainArray(value: object): value is readonly unknown[]
-./value/extended-json: function isPlainObject(value: object): boolean
-./value/extended-json: function mongoshText(value: unknown): string
+./value/extended-json: function mongoshText(value: unknown, options?: { readonly stored?: boolean; }): string
 ./value/extended-json: function toExtendedJson(value: unknown, options?: { readonly mayBeStored?: boolean; }): Result<ExtendedJsonWritten, ExtendedJsonRefusal>
-./value/extended-json: function where(path: string): string
+./value/extended-json: function typescriptText(value: unknown): string | undefined
 ./value/extended-json: interface ExtendedJsonRefusal
-./value/extended-json: interface ExtendedJsonRefusal, readonly required property extendedJsonKey: boolean
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property fix: string
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property found: string
+./value/extended-json: interface ExtendedJsonRefusal, readonly required property kind: ExtendedJsonRefusalKind
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property path: string
 ./value/extended-json: interface ExtendedJsonWritten
 ./value/extended-json: interface ExtendedJsonWritten, readonly required property converted: string | undefined
 ./value/extended-json: interface ExtendedJsonWritten, readonly required property holdsExtendedJson: boolean
 ./value/extended-json: interface ExtendedJsonWritten, readonly required property json: unknown
+./value/extended-json: type ExtendedJsonRefusalKind = NonExhaustive<'extendedJsonKey' | 'fieldName' | 'other' | 'undefined'>
 ./value/mongodb-types: export type CollationOptions from mongodb
 ./value/mongodb-types: export type CreateCollectionOptions from mongodb
 ./value/mongodb-types: export type CreateIndexesOptions from mongodb
@@ -3447,8 +3440,10 @@
 ./value: class MongoPreparedParamRef, readonly required property name: string
 ./value: class MongoPreparedParamRef, readonly required property nullable: Nullable
 ./value: class MongoPreparedParamRef<CodecId extends string = string, Nullable extends boolean = boolean>
+./value: function bsonClassTag(value: object): string | undefined
 ./value: function bsonScalarKey(value: unknown): string | undefined
-./value: function compareNumeric(left: unknown, right: unknown): -1 | 0 | 1 | undefined
+./value: function bsonTypeTag(value: object): string | undefined
+./value: function compareBsonScalars(left: unknown, right: unknown): Order | undefined
 ./value: function documentEntries(value: object): [string, unknown][]
 ./value: function isMongoPreparedParamRef(value: unknown): value is MongoPreparedParamRef
 ./value: interface MongoArray extends ReadonlyArray<MongoValue>

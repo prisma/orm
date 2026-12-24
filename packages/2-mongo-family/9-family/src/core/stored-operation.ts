@@ -1,7 +1,4 @@
-import type {
-  AnyMongoMigrationOperation,
-  MongoValueFormat,
-} from '@internal/mongo-query-ast/control';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
   type ExtendedJsonRefusal,
   type ExtendedJsonWritten,
@@ -11,7 +8,7 @@ import { blindCast } from '@internal/utils/casts';
 import type { Result } from '@internal/utils/result';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
-const EXTENDED_JSON: MongoValueFormat = 'extendedJson';
+const EXTENDED_JSON = 'extendedJson';
 
 type Mapped = (value: unknown, path: string) => unknown;
 
