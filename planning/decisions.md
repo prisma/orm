@@ -78,6 +78,5 @@ Decided by the coordinator and the product manager on 2026-12-24. None of these 
 
 | Question | Where it stands |
 | --- | --- |
-| Who builds transactions, and when | The project is Alexey Orlenko's and nothing is built. Nested writes and the advice on deletes depend on it |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |

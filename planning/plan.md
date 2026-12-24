@@ -74,7 +74,7 @@ flowchart LR
 | 3 | 1.7 | 1.3, 1.4 and 1.5 are designed |
 | 3 | First trial of 2.3 | 2.1 has merged its first slices |
 | 4 | 4.1, 5.1, last run of 2.3 | The API has stopped changing. The trials on Atlas and a sharded cluster can start earlier |
-| Any | 3.1 | Owned by Alexey Orlenko |
+| Now | 3.1 | Started 2026-12-24 |
 
 Notes for writing the briefs of the projects that have not started are in [later-projects.md](later-projects.md). It also says which project owns each finding.
 
@@ -107,7 +107,7 @@ This stream decides the date.
 
 | # | Project | What a user meets today | Note |
 | --- | --- | --- | --- |
-| 3.1 | [Transactions](https://linear.app/prisma-company/project/sqlite-and-mongodb-transactions-860f63d3d786) | There is no `db.transaction()`; Prisma 6 had one | Chosen. The project is Alexey Orlenko's and existed before this plan. The design is a comment on TML-2875; no code. Findings it has to handle are in [research/inventory/queries.md](research/inventory/queries.md), section 5 |
+| 3.1 | Transactions, project P-TML-1221 in the [initiative](https://linear.app/prisma-company/initiative/3a7fd42e-8f59-4ec3-81d8-e27d820aced8) | There is no `db.transaction()`; Prisma 6 had one | Chosen. We build it. The advice on nested writes and on deletes depends on it. Findings it has to handle are in [research/inventory/queries.md](research/inventory/queries.md), section 5 |
 | 3.2 | [Typed filters and refinable includes](https://linear.app/prisma-company/project/mongodb-ga-typed-filters-and-refinable-includes-a8847df2d4e7) | "More than 100 views" needs a helper class and an unchecked field name; an include can't filter, sort or limit | Chosen. After 1.4 |
 
 ## Stream 4: Docs and the new user's first hour
@@ -126,8 +126,9 @@ The release itself is in [rollout.md](rollout.md).
 
 ## Work outside the projects
 
-- **Tickets to close.** 25 Linear tickets and 8 GitHub issues look done or duplicated, with evidence in [research/inventory/tickets.md](research/inventory/tickets.md), "Ready to close". It was established by reading; those marked "try first" need a run. None has been closed.
-- **Shared tickets.** Some tickets touch MongoDB but belong to work on other databases, and stayed in their own projects: TML-3392, 3887, 2320, 2213, 4120, 4125, 3169 and 4288. The project that needs one names it in Linear. TML-2506 also stayed where it was.
+- **Linear was consolidated on 2026-12-24.** The initiative and its projects are the authoritative record. Every open ticket about MongoDB alone in prisma/orm is in one of them. What GA doesn't need is in "MongoDB after GA: work that breaks nobody when it ships later". 21 tickets were closed as done, each with its evidence in a comment, 4 as duplicates, and 13 left over from a cancelled Prisma 7 project were cancelled.
+- **Shared tickets.** Tickets that also concern other databases stayed where they were: TML-3392, 3887, 2320, 2213, 4120, 4125, 3169, 4112, 3778, 3820, 3665 and 4006. The project that needs one names it in Linear.
+- **GitHub issues to close.** 8 look done, with evidence in [research/inventory/tickets.md](research/inventory/tickets.md), "Ready to close". None has been closed.
 - **The architecture doc for MongoDB** says that referential integrity "is enforced in application code", which reads as if Prisma 8 did it. It contradicts the user promise and our decision. Project 2.1 corrects it.
 
 ## Later
