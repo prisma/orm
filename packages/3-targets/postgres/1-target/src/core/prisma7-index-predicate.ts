@@ -35,13 +35,13 @@ const QUOTED_KEYWORDS = words(`
 const KEYWORDS_QUOTED_BY_SOME_VERSIONS = words(`
   json json_array json_arrayagg json_exists json_object json_objectagg json_query json_scalar json_serialize json_table json_value merge_action system_user`);
 
-/** The types of `pg_catalog` in PostgreSQL 15 to 18, but for those that start with `pg_` or `_`. */
+/** The types of `pg_catalog` in PostgreSQL 15 to 19, but for those that start with `pg_` or `_`. */
 const CATALOG_TYPES = words(`
   aclitem any anyarray anycompatible anycompatiblearray anycompatiblemultirange anycompatiblenonarray anycompatiblerange anyelement anyenum anymultirange anynonarray anyrange bit bool box
   bpchar bytea char cid cidr circle cstring date datemultirange daterange event_trigger fdw_handler float4 float8 gtsvector index_am_handler inet int2 int2vector int4 int4multirange int4range
-  int8 int8multirange int8range internal interval json jsonb jsonpath language_handler line lseg macaddr macaddr8 money name numeric nummultirange numrange oid oidvector path point polygon
-  record refcursor regclass regcollation regconfig regdictionary regnamespace regoper regoperator regproc regprocedure regrole regtype table_am_handler text tid time timestamp timestamptz
-  timetz trigger tsm_handler tsmultirange tsquery tsrange tstzmultirange tstzrange tsvector txid_snapshot unknown uuid varbit varchar void xid xid8 xml`);
+  int8 int8multirange int8range internal interval json jsonb jsonpath language_handler line lseg macaddr macaddr8 money name numeric nummultirange numrange oid oid8 oidvector path point
+  polygon record refcursor regclass regcollation regconfig regdatabase regdictionary regnamespace regoper regoperator regproc regprocedure regrole regtype table_am_handler text tid time
+  timestamp timestamptz timetz trigger tsm_handler tsmultirange tsquery tsrange tstzmultirange tstzrange tsvector txid_snapshot unknown uuid varbit varchar void xid xid8 xml`);
 
 const INTEGER_TYPES: ReadonlySet<string> = new Set([pgInt2.id, pgInt4.id, pgInt8.id]);
 
