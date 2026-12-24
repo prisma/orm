@@ -83,6 +83,47 @@
         "entries": {
           "collection": {
             "orders": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdBy": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "status": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "total": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int64@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -172,7 +213,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "6c3e32ab88e1cae66c7fe08473fb31737df487d7a77c7452850d32731b1ada94"
+    "storageHash": "5c9f870a428dec8c7c256adb5116bba6c6b7add8a5bfdf129f7015578a8884d3"
   },
   "requiredCapabilities": [],
   "extensions": {},
