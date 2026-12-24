@@ -5,6 +5,7 @@
 `references/migrations-live-app.md` has the route these cases change: four deploys, the conversion, and what to ask before a drop. Read it first.
 
 - *Look at the live database*
+- *Correct single records*
 - *Go back a version*
 - *People can already edit the new field*
 - *Remove a field*
@@ -19,11 +20,15 @@
 
 Only after the owner's yes. Tell them that such a connection could also change records, and that you will only read. On Prisma Postgres:
 
-1. `prisma postgres connection create <database> --name temporary-check --json` makes one (`prisma postgres list` shows the databases). It prints the connection string once, and it is a secret: send the output to a file that git ignores, and keep it out of the chat and the report.
+1. `prisma postgres connection create <database> --name temporary-check --json` makes one (`prisma postgres list` shows the databases). It prints the connection string once, and it is a secret: send the output to a file that git ignores, and keep it out of the chat and the report. Don't print the file: let the command that opens the database read it.
 2. The connection can write, and there is no option for one that only reads. So put every query between `BEGIN TRANSACTION READ ONLY;` and `ROLLBACK;`: Postgres then refuses a change made by mistake.
-3. After the checks in *Is it done?*, `prisma postgres connection delete <connection id> --confirm <connection id>`, with the `connection.id` from that output. Delete the file, and tell the owner that the connection is gone. The clean-up, if it comes, needs a new yes. `prisma postgres connection list <database>` shows what is left.
+3. Delete it after the checks in *Is it done?*, and whenever you pause. The same yes covers a new one until those checks are made; the clean-up needs a new yes. `prisma postgres connection list <database>` shows the id and never the string. Then `prisma postgres connection delete <connection id> --confirm <connection id>`, delete the file, and tell the owner that the connection is gone.
 
 With another provider, use what it offers for a temporary login, limited to reading if it can be.
+
+## Correct single records
+
+For records the owner confirmed, when nobody corrects them in the app: a migration that changes only rows, made like the one for deploy 2, with its own `invariantId`. Its `check` and `run` name each row by its id and by both values you saw, old and new. The migration also runs on the other databases, where the same id is another record, and a row that somebody has corrected since must stay as it is.
 
 ## Go back a version
 

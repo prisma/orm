@@ -17,7 +17,7 @@ This is a one-safe-path case: another order breaks the app or loses values.
 
 ## Is this your route?
 
-- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first ask the owner about the values that don't convert, and ask as in *Clean up* before you delete any. If the owner hasn't said it, assume people use the app.
+- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first ask the owner about the values that don't convert, and ask as in *Clean up* before you delete any.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
 - **The app is on SQLite or MySQL:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
 - **MongoDB:** the order of the deploys and the questions to the owner are the same. The files here are for Postgres (for MongoDB, `references/migrations.md` § *Mongo*), and nobody has tried this route there: rehearse it on a copy first.
@@ -40,7 +40,7 @@ If no answer comes, or a no to the connection, go on: keep the new field optiona
 
 **Once they have asked, do deploy 1 and then deploy 2: two separate deploys, without stopping in between.** Until deploy 2 no record is converted, so don't report the change as done. If many people write to the table all the time, choose a quieter moment for both. Otherwise don't wait for one. **After deploy 2, stop:** tell the owner what is live, and ask before anything is deleted.
 
-**With staging, a yes counts only for the environment the owner named; production needs its own.** With both, bring each deploy to production before the next one reaches staging: deploy 1 to staging, deploy 1 to production, deploy 2 to staging, deploy 2 to production. If staging already has both, `migration ref set production staging` runs both on production at once, while the version from before deploy 1 still writes only the old field. In that case, start production with deploy 1 alone: its version of the code, and `prisma migration ref set production <deploy 1's migration dir>`.
+**With staging, a yes counts only for the environment the owner named; production needs its own.** With a yes for staging only, do deploys 1 and 2 there and stop. With a yes for both environments, bring each deploy to production before the next one reaches staging: deploy 1 to staging, deploy 1 to production, deploy 2 to staging, deploy 2 to production. If staging already has both, `migration ref set production staging` runs both on production at once, while the version from before deploy 1 still writes only the old field. In that case, start production with deploy 1 alone: on a branch from deploy 1's commit, run `prisma migration ref set production <deploy 1's migration dir>`, commit the ref, and deploy that commit.
 
 **Before each next deploy to an environment, check two things there.** The new version works: use the app, because a host can report a crashed one as running. Without a login, see that a public page answers, read the service's logs (`prisma service logs <service>`), say so in the report, and go on. And every older version is gone, of each service that writes to the table, because a row it writes after the conversion stays wrong:
 
@@ -119,13 +119,13 @@ If the new field becomes required, plan with `--backfill Event.durationMinutes`.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: matching only the start turns `1.5 h` into 1, and no check notices.
 - **Several new fields:** compare each of them, and join the conditions with `fns.or`.
 - **Try it on an empty Postgres database,** in a container, on a local server, or, if the owner agrees, a temporary hosted one (`references/database-connection.md`), because only a database checks the SQL. `prisma db migrate --to <migration dir>^ --db <url>` brings it to the point before the conversion. Insert made-up awkward rows (empty, NULL, in an unexpected form, already changed). Then make a temporary ref, `prisma migration ref set try <ref>`, which takes the ids of your ref but not its policies, run `prisma db migrate --to try --db <url>`, read the rows, and remove it with `prisma migration ref delete try`.
-- **On a busy table it can fail.** A request that updates a row being converted can deadlock with the migration, and Postgres stops one of the two. A stopped migration changes nothing: deploy again.
+- **On a busy table it can fail,** and then it changes nothing: deploy again.
 
-From this deploy on, the new field decides, and people can edit it. The app still writes the old one for deploy 1's version: the closest value it can hold, and never NULL if it was required.
+In this deploy the app still writes the old field, for deploy 1's version: the closest value it can hold, and never NULL if it was required.
 
 ## Is it done?
 
-Use the running app, read some rows, and count what didn't convert: `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty. Each such row was missed, didn't convert, or was cleared since.
+Use the running app, read some rows, and count what didn't convert: `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty.
 
 **Also read the rows where the new value isn't what the conversion gives,** even if you saw the old version go. If it did write after the conversion, only the old field is right there, and the clean-up would delete it:
 
@@ -134,13 +134,13 @@ SELECT "id", "duration", "durationMinutes" FROM "Event"
 WHERE "durationMinutes" IS DISTINCT FROM substring("duration" from '^\s*(\d+)\s*min\s*$')::int4;
 ```
 
-A row is explained when its old value is what the app writes from the new one: somebody corrected it, as they will after a guess, and the owner needn't see it. Show the owner the others, and correct only the ones they confirm, in the app or in a new migration with its own `invariantId`. Its `check` and `run` name each row by its id and by both values you saw, old and new: the migration also runs on the other databases, where the same id is another record, and a row that somebody has corrected since must stay as it is. Don't run the whole conversion again: it would undo people's corrections.
+A row is explained when its old value is what the app writes from the new one: somebody corrected it, as they will after a guess, and the owner needn't see it. Show the owner the others, and correct only the ones they confirm, in the app or in a new migration (`references/migrations-live-app-cases.md` § *Correct single records*). Don't run the whole conversion again: it would undo people's corrections.
 
 Then tell the owner that it is done, which records need a value from them, and which were guessed.
 
 ## Clean up: deploys 3 and 4
 
-The old field does no harm while it waits. Before it leaves the contract, settle this for every environment's database, in order:
+Before the old field leaves the contract, settle this for every environment's database, in order:
 
 1. **Does its policy allow the drop?** `prisma migration status --db <url>` or `prisma migration ref policy show <ref>` shows it. A database with `data-loss-forbidden` refuses the drop, and every later migration with it. Don't suggest changing the policy: whoever set it chose to keep the data.
 2. **What would be lost?** Without access to the database, ask for it again, or stop here. Run the count and the query of *Is it done?* again, and look at the rows.
@@ -148,7 +148,7 @@ The old field does no harm while it waits. Before it leaves the contract, settle
 
 If the policy forbids it or the owner says no, stop here: keep the old field in the contract as optional, stop writing it in the next deploy, and tell the owner that the column stays.
 
-**Deploy 3:** take the old field out of the contract and the code, and emit. Only then does no query name the column, `create` and `update` included. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
+**Deploy 3:** take the old field out of the contract and the code, and emit. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
 
 **Deploy 4:** point the ref at that migration. It can wait for the next change; plan that one with `--from` the migration that drops the column.
 
@@ -159,6 +159,4 @@ Go back one version only, and don't put back `migrations/`. First read `referenc
 ## Checklist
 
 - [ ] `migration show` listed the conversion before deploy 2.
-- [ ] Every record is converted, or the owner has decided about it, and people can correct the new values.
-- [ ] Each deploy worked for the version that was running, and started only when the older one was gone.
 - [ ] Before the old field left the contract: every database allows the drop, the count and the rows that differ are explained, and the owner said yes.
