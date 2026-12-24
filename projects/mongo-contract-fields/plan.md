@@ -14,8 +14,8 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
-| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review |
+| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
 | A3 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
@@ -31,7 +31,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### A1. An embedded model belongs to the model that embeds it
 
-- **Outcome:** the builder refuses an embed relation whose target is not owned by the embedding model, one whose target is a base or a variant, and a variant that embeds under a name its base uses. Each message says the way out.
+- **Outcome:** the builder refuses an embed relation whose target is not owned by the embedding model, one whose target is a base or a variant, and every embed relation on a variant, which the ORM neither reads nor writes. Each message says the way out.
 - **Criteria:** 13, with a stored contract for each case that still loads and plans as before.
 - **Where:** `contract-ts` (`build-models.ts`, `build-refusals.ts`), `mongo-contract` (`contract-refusals.ts`), "10. MongoDB Family". PSL has no embedded models. Tests with recursive embedded models change to value objects or go.
 - **Notes:** the new refusals must stay out of `validateMongoStorage`, which shares `lookupFreeRefusalsOf` and runs whenever an application starts. Needs an upgrade instruction.
