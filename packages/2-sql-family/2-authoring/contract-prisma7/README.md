@@ -8,7 +8,7 @@ Reads a Prisma 7 `schema.prisma` as a Prisma 8 contract source for the SQL famil
 
 - `prisma7Contract(path, options)` returns a `ContractConfig` (format `psl`, because a Prisma 7 schema is PSL text) whose `source.load` reads the input, parses every `.prisma` file with `@internal/psl-parser`, and runs the Prisma 7 interpreter. The source declares `parserOptions: { grammar: 'prisma-7' }`, so the parser reads a `view` body as model fields and the interpreter can refuse the view by name. A file input reads that file; a directory input reads every regular `.prisma` file under it, nested directories and symbolic links included, sorted by path, as Prisma 7 reads a schema directory. The default `output` is `contract.json` in the directory that holds the file or the directory, never inside the directory and never named after the file; `options.output` overrides it.
 - The interpreter turns the Prisma 7 dialect into a validated SQL contract using the same lowering helpers as `@internal/sql-contract-psl`: models, columns, native types, namespaces (`@@schema`), and native enums. Every construct it does not support is a diagnostic with a span; nothing is changed silently.
-- `Prisma7TargetBinding` (`src/target-binding.ts`) declares everything a target supplies to the interpreter: the target pack and namespace factory, the datasource providers it reads, the type map, the native enum names, how the datasource `extensions` list is read (the preview feature Prisma 7 requires, the extension entity kind, and, for each extension whose column types an extension pack provides, the pack's id and published import), the index types, which of them accept a column order (`orderedIndexTypes`, optional: a binding that omits it has no index type that accepts `sort`, so only an index without `type` can be sorted), the identifier byte limit, the names the target derives for an unnamed primary key and foreign key (`defaultConstraintNames`), and how literal defaults are read for columns whose codec does not take the written value. The Postgres binding is `prisma7PostgresBinding` in `@internal/target-postgres/prisma7-binding`; its type map is derived from what `prisma@7.10.0` creates for the reference schema in `test/integration/test/fixtures/prisma7-source/reference/`.
+- `Prisma7TargetBinding` (`src/target-binding.ts`) declares everything a target supplies to the interpreter: the target pack and namespace factory, the datasource providers it reads, the type map, the native enum names, how the datasource `extensions` list is read (the preview feature Prisma 7 requires, the extension entity kind, and, for each extension whose column types an extension pack provides, the pack's id and published import), the index types, which of them accept a column order (`orderedIndexTypes`, optional: a binding that omits it has no index type that accepts `sort`, so only an index without `type` can be sorted), the text the database stores for a partial index's predicate (`indexPredicate`, optional), the identifier byte limit, the names the target derives for an unnamed primary key and foreign key (`defaultConstraintNames`), and how literal defaults are read for columns whose codec does not take the written value. The Postgres binding is `prisma7PostgresBinding` in `@internal/target-postgres/prisma7-binding`; its type map is derived from what `prisma@7.10.0` creates for the reference schema in `test/integration/test/fixtures/prisma7-source/reference/`.
 
 ## Usage
 
@@ -100,6 +100,31 @@ Explicit relations keep their fields, references, and actions; an omitted `onDel
   - A `sort` value other than `Asc` or `Desc`.
   - `sort` as an argument of `@@index` or `@@unique` itself, as in `@@index([a], sort: Desc)`.
   - `length`, `ops` and any other field argument besides `sort`, because a Prisma 8 index column has no prefix length or operator class.
+
+### The predicate of a partial index
+
+Every index from this source has an exact name ([ADR 243](../../../../docs/architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). For such an index, `db verify` compares the predicate byte for byte with the text the database prints, so the contract has to hold that text and not the SQL Prisma 7 wrote. The binding's `indexPredicate` answers with it. The reader does not read `where` yet, so nothing calls `indexPredicate` so far. The Postgres binding answers:
+
+| Prisma 7 `where` | Column type | Stored text |
+|---|---|---|
+| `{ deleted: false }` | `boolean` | `(deleted = false)` |
+| `{ likes: { not: 0 } }` | `smallint`, `integer` or `bigint`, with a whole number in the range of `integer` | `(likes <> 0)` |
+| `{ title: "x" }` | `text` | `(title = 'x'::text)` |
+| `{ code: "x" }` | `varchar` | `((code)::text = 'x'::text)` |
+| `{ status: "old one" }` | an enum in `public`, with the value as the database has it (its `@map`) | `(status = 'old one'::"Status")` |
+| `{ role: "ADMIN" }` | an enum in another schema, here `auth` | `(role = 'ADMIN'::auth."Role")` |
+| `{ archivedAt: null }` | any, lists included | `(archived_at IS NULL)` |
+| `{ deleted: false, archivedAt: null }` | several fields | `((deleted = false) AND (archived_at IS NULL))` |
+
+Each value can also be written as `{ not: ... }`. The answer is `undefined`, because the text is not certain, for:
+
+- A value on a column of another type, such as a date, a `uuid` or a decimal, or a number outside the range of `integer`.
+- A list column compared with a value.
+- A column of any type, or an enum type, named `json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action` or `system_user`. Supported PostgreSQL versions print these names differently, some in quotes and some without.
+- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`. PostgreSQL searches `pg_catalog` first, so it prints such an enum with its schema.
+- An enum in `public` whose name starts with `pg_` or `_`. PostgreSQL uses these prefixes for its own types.
+
+The enum rows hold when the connection's `search_path` includes `public` and no other schema that holds an enum. With another `search_path`, PostgreSQL prints the enum type differently.
 
 ## Constraint names
 

@@ -354,6 +354,8 @@ export interface ContractDefinition {
    * `undefined` explicitly.
    */
   readonly warnings: readonly AuthoringWarning[] | undefined;
+  /** Every index has the exact name its source states and cannot use `name:`, so an index with SQL text raises no `PN_EXACT_NAME_BODY_COMPARISON` warning. */
+  readonly exactIndexNamesOnly?: boolean;
   /** Target-supplied factory that materialises a `SqlNamespaceBase` concretion for a declared namespace coordinate. */
   readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
   readonly models: readonly ModelNode[];
