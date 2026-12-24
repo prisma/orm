@@ -365,37 +365,72 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     },
   );
 
-  it('reads a stored null as absent for inc, mul, push and addToSet, and leaves it for pull and pop', async () => {
-    const nulls = {
-      int32: null,
-      int64: null,
-      double: null,
-      decimal: null,
-      tags: null,
-      items: null,
-    };
-    const update: DocUpdate = (u) => [
-      u.int32.inc(5),
-      u.int64.mul(3n),
-      u.tags.push('a'),
-      u.items.addToSet({ label: 'x', size: null, marks: [] }),
-    ];
-    const removing: DocUpdate = (u) => [u.tags.pull('a'), u.items.pop(1)];
-    const upsertWith = (change: DocUpdate) =>
-      resultOf('plain', nulls, (orm, id) =>
-        orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update: change }),
-      );
-    expect(await upsertWith(update)).toEqual({
-      failed: false,
-      stored: text({
-        ...nulls,
-        int32: new Int32(5),
-        int64: long(0n),
-        tags: ['a'],
-        items: [{ label: 'x', size: null, marks: [] }],
-      }),
-    });
-    expect(await upsertWith(removing)).toEqual({ failed: false, stored: text(nulls) });
+  describe.each(['plain', 'validated'])('in a %s collection, with null in the field', (dbName) => {
+    const nulls = { rating: null, labels: null };
+
+    it.each<[string, string, DocUpdate]>([
+      ['$inc', 'rating', (u) => [u.rating.inc(5)]],
+      ['$mul', 'rating', (u) => [u.rating.mul(3)]],
+      ['$push', 'labels', (u) => [u.labels.push('a')]],
+      ['$addToSet', 'labels', (u) => [u.labels.addToSet('a')]],
+      ['$pull', 'labels', (u) => [u.labels.pull('a')]],
+      ['$pop', 'labels', (u) => [u.labels.pop(1)]],
+    ])(
+      '%s fails on a match, as in updateFirst, and does not affect an insert, also of a filter on null',
+      async (operator, field, update) => {
+        const document = { ...stored, ...nulls };
+        const unchanged = { failed: true, stored: text(document) };
+        const upsertBy = (filter: 'id' | 'key') => (orm: Orm, id: string) =>
+          orm.Doc.where({ [filter]: id }).upsert({
+            create: { ...create, ...nulls, id, key: id },
+            update,
+          });
+        expect(
+          await resultOf(dbName, document, (orm, id) => orm.Doc.where({ id }).updateFirst(update)),
+        ).toEqual(unchanged);
+        expect(await resultOf(dbName, document, upsertBy('id'))).toEqual(unchanged);
+        expect(await resultOf(dbName, document, upsertBy('key'))).toEqual(unchanged);
+
+        const { docs, read } = setup(dbName);
+        let statements = 0;
+        const { orm } = ormOver(server.client, dbName, [
+          {
+            name: 'statements',
+            familyId: 'mongo',
+            activityStarted: async () => {
+              statements++;
+            },
+          },
+        ]);
+        const id = uniqueId();
+        await docs.insertOne({ _id: id, key: id, ...document });
+        await expect(upsertBy('id')(orm, id)).rejects.toThrow(
+          `upsert: ${operator} cannot change "${field}", because the stored value is null`,
+        );
+        expect(statements).toBe(1);
+
+        const [byId, byKey] = [uniqueId(), uniqueId()];
+        await upsertBy('id')(orm, byId);
+        await upsertBy('key')(orm, byKey);
+        expect([await read(byId), await read(byKey)]).toEqual([
+          text({ ...inserted, ...nulls }),
+          text({ ...inserted, ...nulls }),
+        ]);
+
+        const [withValue, withoutField] = [uniqueId(), uniqueId()];
+        const values = { rating: 4, labels: ['given'] };
+        const upsertWhereNull = (id: string, given: Partial<typeof values>) =>
+          orm.Doc.where({ key: id })
+            .where(MongoFieldFilter.eq(field, null))
+            .upsert({ create: { ...create, ...given, id, key: id }, update });
+        await upsertWhereNull(withValue, values);
+        await upsertWhereNull(withoutField, {});
+        expect([await read(withValue), await read(withoutField)]).toEqual([
+          text({ ...inserted, rating: new Int32(4), labels: ['given'] }),
+          text({ ...inserted, [field]: null }),
+        ]);
+      },
+    );
   });
 
   it.each<[string, Document, DocUpdate]>([

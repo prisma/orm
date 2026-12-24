@@ -110,6 +110,22 @@ describe('MongoRuntime statement statistics', () => {
     });
   });
 
+  it('rejects update statistics whose upsertedCount is not a number', async () => {
+    const adapter = createMockAdapter();
+    const runtime = createMongoRuntime({
+      ...makeExecution(
+        adapter,
+        new UpdateManyWireCommand('users', { active: true }, { $set: { active: false } }),
+      ),
+      driver: createMockDriver([{ matchedCount: 0, upsertedCount: '1' }]),
+    });
+
+    await expect(runtime.execute(createPlan())).rejects.toMatchObject({
+      code: 'RUNTIME.MONGO_STATISTICS_RESULT_INVALID',
+      details: { countField: 'upsertedCount' },
+    });
+  });
+
   it('rejects update statistics without matchedCount', async () => {
     const adapter = createMockAdapter();
     const runtime = createMongoRuntime({
