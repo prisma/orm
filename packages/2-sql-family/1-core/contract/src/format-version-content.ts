@@ -1,9 +1,11 @@
-import type { CONTRACT_FORMAT_VERSIONS_READ } from '@internal/contract/stored-format';
 import type { JsonObject } from '@internal/utils/json';
 
-export type SqlContractFormatVersion = (typeof CONTRACT_FORMAT_VERSIONS_READ)[number];
+/** The format versions a SQL contract can be written in, oldest first. `convertContractDocument` reads each of them. */
+export const SQL_CONTRACT_FORMAT_VERSIONS = [1, 2] as const;
 
-/** The part of a contract file that a format version has added content to, as parsed JSON: no namespace, table or index in it is a class instance. */
+export type SqlContractFormatVersion = (typeof SQL_CONTRACT_FORMAT_VERSIONS)[number];
+
+/** The part of a contract that an entry looks at, as plain JSON: no namespace, table or index in it is a class instance. On writing it is in the normal form the file will have. */
 export interface SqlContractJson {
   readonly storage: {
     readonly namespaces: Readonly<
@@ -30,6 +32,8 @@ export interface FormatVersionContent {
 /**
  * What each format version added to a SQL contract. A feature that adds content adds one entry here: a contract that has the content is then written in that version, and a file in an earlier version that has it is refused.
  *
- * The first release that reads a version fixes its content. Content a later release adds needs the next version (ADR 331).
+ * An entry may find only content that releases reading the earlier version refuse or misread. If it finds content they accept, files that are already written with it are refused.
+ *
+ * The first release that reads a version fixes its content. Content added after that needs the next version (ADR 331).
  */
 export const formatVersionContent: readonly FormatVersionContent[] = [];

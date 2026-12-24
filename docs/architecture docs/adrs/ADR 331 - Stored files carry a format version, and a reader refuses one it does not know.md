@@ -206,14 +206,33 @@ A `migration.json` and a ref file have one version, so there is nothing to choos
 
 | Version | Content |
 | --- | --- |
-| 1 | The contract as `8.0.0` wrote it |
-| 2 | Version 1 and what a later release added. It adds nothing so far |
+| 1 | The contract as `8.0.1`, the first stable release, wrote it |
+| 2 | Version 1, and the content listed here. A feature that adds content to version 2 adds it to this list: nothing yet |
 
-A SQL contract is written as version 2 only when it has content that version 2 added. A MongoDB contract is always written as version 1. A MongoDB file in version 2 is read as version 1 is, so a field version 1 does not have is refused.
+A SQL contract is written as version 2 only when it has content that version 2 added. Suppose database views were such content. The SQL family would then have this entry in its list of new content (`formatVersionContent`, see "How the code is arranged"):
 
-**The first release that reads a version fixes its content,** even if that release never writes it. Until that release, a feature may still add to the version. A feature that misses it needs the next version, which for a contract is version 3. If it added to version 2 instead, the earlier release would accept the version of the file and then fail on an unknown key, and would not say that a newer release wrote the file.
+```ts
+{
+  version: 2,
+  nameIn: ({ storage }) => {
+    for (const { id, entries } of Object.values(storage.namespaces)) {
+      const [name] = Object.keys(entries['view'] ?? {});
+      if (name !== undefined) return `the view "${id}.${name}"`;
+    }
+    return undefined;
+  },
+}
+```
 
-**A file is refused when its version is lower than the version its content needs,** such as a version 1 file with content that version 2 added. `8.0.0` refuses that file, so accepting it would let a project work for one developer and fail for another. Prisma never writes such a file. The refusal names the content that needs the later version. The SQL family checks this when it reads a contract. MongoDB has nothing to check.
+A contract with a view is written with `"formatVersion": 2`, and one without a view still with `1`. A file that has a view and says `1` is refused, and the refusal names the view.
+
+A MongoDB contract is always written as version 1. MongoDB accepts a file marked version 2, but allows in it only what version 1 allows.
+
+**The first release that reads a version fixes its content,** even if that release never writes it. Until then, a feature may still add to the version. A feature that comes after that release needs the next version, which for a contract is version 3. If it added to version 2 instead, the earlier release would accept the file's version. It would then fail on an unknown key, without saying that a newer release wrote the file, or, inside an open place of rule 3, ignore the new content without any error.
+
+A release here is a stable version, such as `8.1.0`, published from its release tag; [Public API compatibility checks](../../Public%20API%20Compatibility.md) compares against the same releases. A `dev` build, which every push to `main` publishes, fixes nothing. So a later release may be unable to read a version 2 contract that a `dev` build wrote.
+
+**A file is refused when its version is lower than the version its content needs.** Prisma never writes such a file. An earlier release refuses it for the unknown key, or misreads it inside an open place, so accepting it would let a project work for one developer and fail for another. The SQL family checks this when it reads a contract. MongoDB has nothing to check.
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`
 
@@ -285,50 +304,97 @@ The version describes how the JSON is written, not what the migration does. The 
 
 The code for one version of one kind of file is a unit. It can hold three things:
 
-- a **parser**, which turns a file in that version into the document Prisma works with in memory. Only the newest version has one, because an older file is converted first;
-- a **printer**, which writes that document in that version. A version that only adds to the one before it can share its printer;
-- a **converter**, which turns a document of the version before it into one the parser of its own version reads. Every version after the oldest has one.
+- a **parser**, which turns the file's JSON into the contract, migration or ref that Prisma works with in memory. Only the newest version has one;
+- a **printer**, which turns that contract, migration or ref into JSON of its version. A version that only adds to the one before it can share its printer;
+- a **converter**, which takes JSON of the version before and returns JSON that the parser of its own version reads. Every version after the oldest has one. Where a version only adds to the one before, there is nothing to change, and the converter returns what it was given.
 
 Version 1 is the oldest version a release from `8.0.0` reads, so it has no converter. Up to `8.0.0-rc.29` a converter into version 1 read version 0, and nothing wrote it.
 
-- **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then converts the document one version at a time to the newest, and the caller parses it with the newest version's parser. Every read takes this one path.
+- **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then runs the converters one version at a time up to the newest, and the caller parses the result with the newest version's parser. Every read takes this one path.
 - **Who owns the units.** The contents of a contract differ between families, so each family owns its contract parser and printer. In each family, one parser reads versions 1 and 2. The SQL printer writes both, and MongoDB's writes version 1. The units for `migration.json` and ref files live with the migration tooling.
-- **Where a contract is converted today.** Three places hold a stored contract before any family sees it: the CLI's contract reader, the snapshot store, and the loader of an extension's bundled files. `convertContractDocument` converts for them, so what they pass on can always be read by the newest version's parser.
-- **The converter from version 1 to 2 changes nothing, not even `formatVersion`.** Version 2 only adds to version 1, so the newest parser reads a version 1 document as it is. The document keeps its own version for two reasons. The three places also store contracts: the snapshot store writes the document it is given, and `db migrate` stores a migration's snapshot in the database. A converter that wrote `2` into the document would make them store version 2 for a contract that version 1 holds, against rule 4. And the family needs the version the file was written in to refuse a version 1 file with version 2 content.
-- **What a version that reshapes a contract needs.** Its converter changes the document, so it must also write the new `formatVersion` into it. The snapshot store and the contract store in the database would then write the converted document where the original is still the oldest version that holds the contract, so they have to be given the original document to store. If the content belongs to one family, the converter has to come from that family, and those three places have to ask the family for it.
-- **Writing.** The SQL family keeps one list of what each version after the first added, `formatVersionContent` in `packages/2-sql-family/1-core/contract/src/format-version-content.ts`. Each entry has a version number, looks for one kind of content in a contract and names what it finds. A feature that adds content adds one entry. An entry gets the contract's `storage` as the JSON of its file, on writing and on reading, never as class instances. A feature whose content is only in another section, such as `domain`, also adds that section to `SqlContractJson`, in the same file, and to what `serializeContract` passes. The serializer writes the highest version whose entry finds something, and otherwise version 1. The reader uses the same list to refuse a file whose version is lower than its content needs.
-- **A feature that misses the release** changes its entry's number to the next version. If no feature has added that version yet, it also adds it to `CONTRACT_FORMAT_VERSIONS_READ`, with a conversion in `CONTRACT_FORMAT`, both in `packages/1-framework/0-foundation/contract/src/format-version.ts`, and runs `pnpm schemas:generate` in `packages/2-sql-family/2-authoring/contract-ts`, which writes the version into the JSON schema of `contract.json`. Until then the entry's number is a type error.
-- **A wrong or missing entry.** An entry that wrongly finds something makes the writer choose a higher version, which an older release refuses outright. An entry that is missing makes it write version 1. Outside the open places listed under rule 3, an older release then refuses the field it does not know. Inside an open place, such as an index's `options`, it accepts the file and ignores what the new content means, without any error. So a feature that makes Prisma act on something new inside an open place depends on its entry, and needs a test that the contract is written in the new version.
 - **Operations.** Each family owns the reader of its operations. The SQL family's reader takes from each target, through the target's `readOperations`, a schema for the target's own fields, the entries of a step's `meta` only that target reads, and a conversion for the target's earlier shapes. These readers are not given the file's format version, so the first change to an operation format has to pass it to them.
 - **Testing.** Tests read fixed example files of version 1, copied from real files and never regenerated from the current code: `migration.json` and ref files, read by their parsers; a PostgreSQL and two MongoDB migrations, whose operations each family's reader must accept and whose recorded migration hash must still be the hash computed from them; and SQL and MongoDB contracts, which each target's `contractFromJson` reads and prints back unchanged (apart from where `many: false`, a default the hash leaves out, is written, and the emitter's `_generated` banner), with their recorded hashes checked. Until `8.0.0` a deliberate change to version 1 updates these files in the same change; from `8.0.0` a failing test means the code no longer reads, prints back or hashes what an earlier release wrote the same way. For the newest version, a test also prints, parses the result and gets the same data back.
 - **Samples from real releases.** Each release that stores something new also saves [samples](../../../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md): small projects written by its real commands, with the database they leave. A test has every later release read them, apply their migrations, and emit their contracts in the same format version. **A change that stores something new** (a new format version, a new field in a stored file or record, a new kind of operation, or a new way to store a value) extends the projects in `test/integration/scripts/stored-samples/` in the same pull request, so that they use it. The person who cuts the release sees from that change that samples have to be saved, and has no other way to know.
+
+### A contract's conversion keeps the version it was written in
+
+The converter from version 1 to 2 returns the document unchanged, `formatVersion` included. The document keeps its own version for two reasons:
+
+- **It is stored again.** The snapshot store writes the document it is given, and `db migrate` can store a migration's snapshot in the database ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)). A document relabelled as version 2 would be stored as version 2 although version 1 holds it, against rule 4.
+- **The family checks it.** It needs the version the file was written in to refuse one that is too low.
+
+Three kinds of place convert a contract before a family sees it: the CLI's readers of `contract.json`, the snapshot store, and the loaders of an extension's bundled files. The family converts what it is handed as well, because a client passes it a `contract.json` that nobody has converted. Converting twice is safe: the second conversion finds nothing to change.
+
+**A version that reshapes a contract** has a converter that changes the document and writes the new `formatVersion` into it. Three things then have to change:
+
+- The snapshot store and the contract store in the database must be given the original document, or they would store the reshaped one.
+- The family must be given the version the file was written in, or it can no longer refuse one that is too low.
+- If the content belongs to one family, that family supplies the converter, and every place that converts asks the family for it.
+
+### Adding content to a SQL contract
+
+The SQL family keeps one list of what each version after the first added: `formatVersionContent` in `packages/2-sql-family/1-core/contract/src/format-version-content.ts`. The printer (`serializeContract`) writes the highest version whose entry finds something, and otherwise version 1. The reader refuses a file whose version is lower than that.
+
+A feature that adds content:
+
+1. adds an entry to the list, as in the example under rule 4;
+2. adds the content to the table under rule 4;
+3. tests that a contract with the content is written in the new version, and that the nearest content the earlier version already allowed is still written and read in the earlier version.
+
+An entry gets the namespaces of the contract's `storage` as plain JSON, never as class instances: on writing in the normal form the file will have, and on reading as the file has them. A feature whose content is only somewhere else, such as in `storage.types` or `domain`, adds that part to `SqlContractJson`, in the same file, and to what `serializeContract` passes.
+
+**When the version's content is already fixed,** the entry gets the number of the next version. The type of that number accepts only the versions the SQL family writes. So if no feature has added the next version yet, this one also:
+
+1. adds it to the framework's list, `CONTRACT_VERSIONS`, with a converter in `CONTRACT_CONVERSION` that returns the document unchanged. Both are in `packages/1-framework/0-foundation/contract/src/format-version.ts`, and neither is exported;
+2. adds it to the SQL family's list, `SQL_CONTRACT_FORMAT_VERSIONS`, beside `formatVersionContent`. A test fails when the two lists don't end with the same version;
+3. runs `pnpm schemas:generate` in `packages/2-sql-family/2-authoring/contract-ts`, which writes the version into the JSON schema of `contract.json`.
+
+The SQL and MongoDB parsers need no change for the number itself, because they drop `formatVersion` before they check the content.
+
+**A wrong entry does harm in both directions:**
+
+- **It finds too much,** content that the earlier version already allowed. Contracts with that content are then written in a version an earlier release refuses. Files already written with it are refused too, and most snapshots can only be restored, not written again. So an entry may find only content that every release that reads the earlier version refuses or would misread.
+- **It is missing or finds too little.** The contract is then written in a version that cannot hold it. An earlier release refuses the unknown key, or, inside an open place such as an index's `options`, ignores the new content without any error.
 
 ### What an author outside this repository owes
 
 The rules bind whoever defines a stored shape. Nothing in the framework checks them for an outside author.
 
+**The author of a family:**
+
+- reads every stored contract it is handed through `convertContractDocument`. The document that returns keeps the version it was written in, so the parser must accept every version the function returns;
+- writes the oldest version that can hold the contract, as a literal number: `1`, unless the contract has content that a later version added for that family;
+- once it writes a later version, refuses a file of an earlier version that has the later content;
+- refuses, in its contract parser and its operation reader, a key they do not define. A place it leaves open is a decision it records for its own users;
+- lets a format version error through when it catches errors while reading a file, so that the user sees that refusal and not a wrapped one. `isFormatVersionError` recognises it.
+
+`convertContractDocument` and `isFormatVersionError` are published at `@prisma/orm-framework/contract/format-version`. No published function chooses the version for a family built on the framework alone; the SQL family's `SqlContractSerializerBase` does so for a SQL target.
+
+Four published names are deprecated and stay at version 1, although later versions are read, because a family built against `8.0.x` relies on them:
+
+- `NEWEST_CONTRACT_FORMAT_VERSION` and its type `NewestContractFormatVersion`. Such a family writes the constant into every contract. If it followed the newest version, the family would write version 2 without any change of its own, and `8.0.x` would refuse all its contracts.
+- `CONTRACT_FORMAT` and `CONTRACT_FORMAT_VERSIONS_READ`. Such a family may choose its parser by the version `readStoredDocument` returns for them. If they grew, it would find no parser, for version 1 files either. A family that still reads with them refuses a version 2 file as written by a newer release.
+
+**Other authors:**
+
 | Author of | Owes |
 | --- | --- |
-| A family | Reads every stored contract it is handed through `convertContractDocument`, which checks the version and converts an earlier one; a document that the newest version's parser can read as it is passes through unchanged, with the version it was written in. Writes the oldest version that can hold the contract as the `formatVersion` of the contracts it prints, as a literal number: `1`, unless the contract has content that a later version added for that family. When it does write a later version, it refuses a file of an earlier version that has the later content. Its contract parser and its operation reader refuse a key they do not define; a place it leaves open is a decision it records for its own users. When it catches errors while reading a file, lets a format version error through, which `isFormatVersionError` recognises, so the user sees that refusal and not a wrapped one. Both functions are published at `@prisma/orm-framework/contract/format-version` |
 | A SQL target | Supplies `readOperations`, with a schema for its own operation fields that refuses a key it does not define. `probeUnknownKeys`, which the SQL family publishes, checks this in a test: it adds an unknown key at every place of a saved operation and expects a refusal outside the open places |
 | An extension pack | Its schemas for the kinds of storage entry it adds and for its types' parameters refuse a key they do not define. The contract, migrations and refs it ships carry `formatVersion`; the commands that write them add it |
-
-Nothing published chooses the version for an outside family. `NEWEST_CONTRACT_FORMAT_VERSION` and its type `NewestContractFormatVersion` are deprecated and stay `1`, although their names say otherwise. This record used to tell a family to write that constant into every contract, and a family built then still does. If the constant followed the newest version, such a family would write version 2 without any change of its own, and `8.0.x` would refuse all its contracts.
-
-A family does not choose its parser by the `formatVersion` that `readStoredDocument` returns. That is the newest version this release reads, for a file of any version, and it changes when a release adds one.
 
 ## Consequences
 
 - An earlier release fails clearly on a file it cannot read, instead of reporting a validation error or reading the file wrongly.
 - A project whose members are on different releases of the same major keeps working until someone uses a feature that needs a newer format. From then, everyone who reads that file upgrades.
-- Adding an optional field to any of these files is a format change. It needs a new version unit, and a saved file of every earlier version must still read.
+- Adding an optional field to any of these files is a format change. It needs a version that no release reads yet, and a saved file of every earlier version must still read.
 - A file with a stray key is refused wherever its content is checked. Outside the open places, three cases are not refused: a key in a ref a pre-release wrote is dropped; a key in a snapshot that no command interprets goes unnoticed until one does; and a parameter of a type the configuration does not register is not checked by commands.
 - A pre-release user ran the upgrade script once, by `8.0.0-rc.29`. Until then nothing in their repository had to change for the format version.
 - A MongoDB migration that passes `sort` or `returnDocument` to a raw find-and-modify command behaves as written from this rule on, which can differ from what a pre-release did with the same file.
 - `migration check` can pass a migration whose operations `db migrate` then refuses for a target's own field, because the framework loads `ops.json` and reads only the fields every target shares. The refusal names the migration and the operation.
 - An index's `type` and `options` are checked when a contract is built, not when it is read. An index of a type nothing registers, or with an option its type does not define, is accepted from a stored contract.
 - The open places depend on the author of a change knowing that a reader now acts on something inside one. No test finds that.
-- Nothing finds a feature that adds content to a SQL contract and forgets its entry in `formatVersionContent`. Outside the open places, earlier releases refuse the file with a validation error, not as written by a newer release. Inside one, they accept the file and ignore the new content.
+- Nothing finds a feature that adds content to a SQL contract and forgets its entry in `formatVersionContent`. "Adding content to a SQL contract" says what an earlier release then does.
+- Nothing finds content that is added to a version after a release has fixed it. The entry compiles and the contract is written, but that release then fails on the unknown key, or misreads the content inside an open place, instead of saying that a newer release wrote the file. The same happens when a release reads a new version before the feature meant for it has merged: the version is then fixed without that feature's content.
 - Four places compute a storage hash from the `storage` they find in a stored contract's JSON, not from a contract read through its version's parser: the snapshot store's content check, the extension self-consistency check, the check that refuses to generate types for a contract whose recorded storage hash does not match (`renderContractDts`), and the published `assertContractHashes`. This is correct for versions 1 and 2, because version 2 moves nothing and the version is not in the hash. A version that moves or reshapes `storage` has to route all four through the parser.
 
 ## Alternatives considered

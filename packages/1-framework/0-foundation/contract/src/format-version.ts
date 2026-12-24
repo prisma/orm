@@ -197,24 +197,40 @@ function newestFormatVersion<TVersions extends FormatVersionList>(
 }
 
 /** The contract format versions this release reads, oldest first. The first release that reads a version fixes its content: until then a feature may add to it, and content added later needs the next version (ADR 331). */
-export const CONTRACT_FORMAT_VERSIONS_READ = [1, 2] as const;
+const CONTRACT_VERSIONS = [1, 2] as const;
 
-/** How each format version of a contract becomes the next. Version 2 only adds to version 1, so a version 1 document is left as it is, with its own `formatVersion`: whoever stores it again must not store it in a version it does not need. */
-export const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ> = {
+/** Version 2 only adds to version 1, so a version 1 document is left as it is, with its own `formatVersion`: whoever stores it again must not store it in a version it does not need. */
+const CONTRACT_CONVERSION: StoredFormat<typeof CONTRACT_VERSIONS> = {
   kind: 'contract',
-  versions: CONTRACT_FORMAT_VERSIONS_READ,
+  versions: CONTRACT_VERSIONS,
   conversions: { 2: (document) => document },
 };
 
+/**
+ * Always version 1, although this release reads later versions too. A family built against 8.0 may choose its parser by the version {@link readStoredDocument} returns for {@link CONTRACT_FORMAT}, and has none for a later version.
+ *
+ * @deprecated Read a contract with {@link convertContractDocument}, which reads every version.
+ */
+export const CONTRACT_FORMAT_VERSIONS_READ = [1] as const;
+
+/** @deprecated Read a contract with {@link convertContractDocument}. This stays at version 1, for the reason {@link CONTRACT_FORMAT_VERSIONS_READ} gives, so it refuses a later version as written by a newer release. */
+export const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ> = {
+  kind: 'contract',
+  versions: CONTRACT_FORMAT_VERSIONS_READ,
+  conversions: {},
+};
+
 /** @deprecated Always 1, for the reason {@link NEWEST_CONTRACT_FORMAT_VERSION} gives. */
-export type NewestContractFormatVersion = 1;
+export type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>;
 
 /**
  * Always 1, although this release reads later versions too. Families built against 8.0 write this value into every contract, and a later version would make 8.0 refuse those contracts.
  *
  * @deprecated Write the oldest version that holds the contract, as a literal number: 1, unless the contract has content a later version added.
  */
-export const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion = 1;
+export const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion = newestFormatVersion(
+  CONTRACT_FORMAT_VERSIONS_READ,
+);
 
 /**
  * A stored contract's parsed JSON as the parser of the newest format version reads it. A document of an earlier version that the newest one only adds to is returned as it is, with the `formatVersion` it was written in. Every reader of a stored contract, Prisma's own included, reads it this way, and only then parses the document. Throws the errors {@link isFormatVersionError} tests for, before anything else in the file is read.
@@ -223,7 +239,7 @@ export function convertContractDocument(
   document: unknown,
   location: ContractFileLocation = {},
 ): StoredDocument {
-  return convertStoredDocument(document, CONTRACT_FORMAT, location, location.snapshot === true)
+  return convertStoredDocument(document, CONTRACT_CONVERSION, location, location.snapshot === true)
     .document;
 }
 
