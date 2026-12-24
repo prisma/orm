@@ -49,6 +49,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 34 | One upgrade text for the release that changes the contract format lists every operation a user will see: validators, relation indexes, replaced unique indexes | 1.1 and 1.11 together | An upgrade from `8.0.1-ea.0` shows only what the text says |
 | 35 | The published pages set up a replica set of one member, not a standalone server, where a user's first transaction fails | 4.1 | Someone followed the page and ran a transaction |
 | 36 | The `Uuid` type and the plan that checks a change between `Bytes` and `Uuid` are in the same release. Without the second, such a change plans nothing and reads then fail | 1.10 and slice A5 of 1.1 | Both pull requests are in one release |
+| 37 | No package of ours depends on `bson`; its classes come from the driver the application installed. The converter of 1.2 merges with a `bson` dependency, and 1.8 replaces it afterwards. A release with only the first breaks migrations for applications on driver 8 | 1.8, after 1.2 | Both are released, and a migration with an `ObjectId` runs on drivers 7 and 8 |
 
 ## 2. The release
 
