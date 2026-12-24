@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "61f60884cedaf278",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "It moves to `@prisma/orm-family-mongo/lowering`, because a migration lowers a query without the adapter. See upgrade-instructions/pending/mongo-typed-transforms."
   },
   {
@@ -14,7 +14,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "7d5c9ad87c95fd09",
+    "fingerprint": "200282ca1426f910",
     "reason": "It returns a promise, so that a later release can encode the values of a query with their codecs, which is asynchronous. `operations` takes the promise, so a generated `migration.ts` needs no change; code that reads or changes the operation awaits it. See upgrade-instructions/pending/mongo-typed-transforms."
   },
   {
@@ -23,7 +23,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "7d5c9ad87c95fd09",
+    "fingerprint": "200282ca1426f910",
     "reason": "It returns a promise, so that a later release can encode the values of a query with their codecs, which is asynchronous. `operations` takes the promise, so a generated `migration.ts` needs no change; code that reads or changes the operation awaits it. See upgrade-instructions/pending/mongo-typed-transforms."
   }
 ]
