@@ -32,7 +32,15 @@ describe('operator classes and the format version', () => {
     expect(() => validateSqlContractFully(contractFile(2, { opclasses }))).not.toThrow();
   });
 
-  it('are not needed by a version 1 file, which is read without them', () => {
-    expect(() => validateSqlContractFully(contractFile(1, {}))).not.toThrow();
+  it.each([
+    ['plain columns', {}],
+    ['a sorted column', { columns: [{ name: 'tags', direction: 'desc', nulls: 'last' }] }],
+    [
+      'an expression that names a class',
+      { columns: undefined, expression: '"tags" jsonb_path_ops', type: 'gin' },
+    ],
+  ])('are not found in a version 1 file whose index has %s', (_, index) => {
+    const file = JSON.parse(JSON.stringify(contractFile(1, index)));
+    expect(() => validateSqlContractFully(file)).not.toThrow();
   });
 });
