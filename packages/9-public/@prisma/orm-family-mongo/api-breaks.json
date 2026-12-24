@@ -6,6 +6,6 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "1b1e0229a2464c61",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field."
   }
 ]

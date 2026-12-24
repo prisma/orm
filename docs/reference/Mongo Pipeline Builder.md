@@ -210,9 +210,9 @@ Writes branch by where in the chain they live:
 ```ts
 query.from('orders').insertOne({ customerId: '…', amount: 99, status: 'active' });
 query.from('orders').insertMany([ /* … */ ]);
-query.from('orders').updateAll((f) => f.status.set('archived'));
+query.from('orders').updateAll((f) => [f.status.set('archived')]);
 query.from('orders').deleteAll();
-query.from('orders').upsertOne((f) => f._id.eq('o-1'), (f) => f.amount.set(0));
+query.from('orders').upsertOne((f) => f._id.eq('o-1'), (f) => [f.amount.set(0)]);
 ```
 
 **Filtered writes** are valid after `.match(...)`:
@@ -222,11 +222,11 @@ orders.match((f) => f.status.eq('cancelled')).deleteMany();
 
 orders
   .match((f) => f._id.eq('o-1'))
-  .updateOne((f) => f.amount.set(99));
+  .updateOne((f) => [f.amount.set(99)]);
 
 orders
   .match((f) => f._id.eq('o-1'))
-  .upsertOne((f) => f.amount.set(99));
+  .upsertOne((f) => [f.amount.set(99)]);
 ```
 
 **Find-and-modify** also requires a `.match(...)` and returns the matched document (or `null`):
@@ -234,7 +234,7 @@ orders
 ```ts
 orders
   .match((f) => f._id.eq('o-1'))
-  .findOneAndUpdate((f) => f.status.set('shipped'), { returnNewDocument: true });
+  .findOneAndUpdate((f) => [f.status.set('shipped')], { returnDocument: 'after' });
 
 orders.match((f) => f._id.eq('o-1')).findOneAndDelete();
 ```
@@ -258,12 +258,12 @@ After any non-`match` stage, the chain has entered `PipelineChain` state and onl
 
 ## Codecs
 
-Codecs are how the contract translates between BSON wire values and TypeScript values (`mongo/objectid@1`, `mongo/double@1`, `mongo/string@1`, …). The pipeline builder's relationship to codecs is asymmetric across the sites where values cross the boundary:
+Codecs are how the contract translates between BSON wire values and TypeScript values (`mongo/objectId@1`, `mongo/double@1`, `mongo/string@1`, …). The pipeline builder's relationship to codecs is asymmetric across the sites where values cross the boundary:
 
 | Site | Codec applied? | What this means in practice |
 | --- | --- | --- |
 | Read terminal results | Yes | `.build()` / `.aggregate()` / `.findOneAndUpdate(...)` return TypeScript values, not raw BSON. |
-| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is stored as a string. Give the BSON value, such as `new ObjectId(id)`, or a `MongoParamRef` with the field's `codecId`. |
+| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is refused by the collection's validator, or stored as a string where there is none. Give the BSON value: `f.ownerId.set(new ObjectId(id))`, or `new MongoParamRef(new ObjectId(id))` inside a document or an array, whose types accept no bare `ObjectId`. |
 | `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId fields, in particular, must be filtered with already-encoded values; passing a string where an ObjectId is expected will not match. |
 
 That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.

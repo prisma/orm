@@ -143,7 +143,11 @@ const posts = await db.orm.posts
 
 Relation names match the contract's `@relation` field names. `.include(...)` takes only the relation name: there is no refinement callback, so the included documents cannot be filtered, ordered or limited, and their own relations are not loaded. Only a reference relation on a single field can be included; an embedded relation is already part of the document, and naming one in `.include(...)` is a type error.
 
-An include never changes which root documents a read returns. A root whose key is null or missing gets `null` for a to-one relation and `[]` for a to-many one. When several documents match a to-one relation, the row gets one of them, and which one is not defined: MongoDB contracts do not require the key of a one-to-one relation to be unique. If there must be only one, and the foreign key field is required, put `@unique` on it. Do not do that on an optional field: MongoDB counts a missing or null key as a value, so a second document without one could not be stored.
+An include never changes which root documents a read returns:
+
+- **No match.** A to-one relation reads as `null` and a to-many relation as `[]`. That is also what a root whose key is null or missing gets.
+- **Several matches for a to-one relation.** The row gets one of them, and which one is not defined. This can happen on the side of a one-to-one relation that does not hold the foreign key, such as `profile` on `User` when two profiles have the same `userId`: a MongoDB contract does not require that key to be unique.
+- **Keeping it to one.** Put `@unique` on the foreign key field if the field is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second profile without a user could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
 
 ## Workflow — ORM writes
 
@@ -202,9 +206,8 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 
 - **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
-- **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take `$each`, as below.
-- **In an `upsert`.** Keep one operation on the field in the `upsert` and add the other items in a second update, or `set` the whole list. A query builder `updateOne` never inserts, so it does not replace an `upsert`.
-- **Anything else**, such as `push` and `pull`. Send a second update. The two are then separate writes, and another client can read or change the document between them.
+- **Two different changes**, such as `push` and `pull`. Send a second update. The two are then separate writes, and another client can read or change the document between them.
+- **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take a list as `{ $each: [...] }`:
 
 ```typescript
 import { ObjectId } from '@prisma/orm-mongo/bson';
@@ -221,25 +224,45 @@ await runtime.execute(
 );
 ```
 
-The query builder differs from the ORM in ways that give no error:
+In place of an `upsert` that adds several items, add them first, and create the document when there was none to change. Give `create` what the `upsert` had in `create`:
 
-- **It sends values as they are stored.** The ORM turns the text of an id into an `ObjectId`; the query builder stores text in the list, and a `match` on text finds no document. Give an `ObjectId[]` field `ObjectId`s, each inside a `MongoParamRef` as above, because the type of `$each` accepts no bare `ObjectId`. The same holds for a `Uuid` field: compare it with `new UUID(text)` from `@prisma/orm-mongo/bson`. A list of strings or numbers needs neither: `f.tags.push({ $each: ['a', 'b'] })`. It does not check enum values either.
+```typescript
+// ORM, refused: upsert({
+//   create: { email, tags: ['new'] },
+//   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
+// })
+const runtime = await db.runtime();
+const [existing] = await runtime.query(
+  db.query
+    .from('users')
+    .match((f) => f.email.eq(email))
+    .findOneAndUpdate((f) => [f.tags.push({ $each: ['returning', 'trial'] })]),
+);
+if (existing === undefined) await db.orm.users.create({ email, tags: ['new'] });
+```
+
+Without a unique index on the key, two callers at once can each create a document. With one, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to add the items. For two different changes, such as `push` and `pull`, make the first one this way, and send the second only when there was a document.
+
+The query builder differs from the ORM:
+
+- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId` or a `UUID` (both from `@prisma/orm-mongo/bson`), not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. A `match` on the text of an `ObjectId` or a `Uuid` finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
-- **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add that condition to `match`: `.match((f) => f.type.eq('bug'))`.
-- **`updateOne` returns no document.** Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`. For `updateAll` and `updateAndCount`, use `updateMany`.
+- **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
+- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
 ## Workflow — Aggregates
 
 The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
 
 ```typescript
+import { ObjectId } from '@prisma/orm-mongo/bson';
 import { acc } from '@prisma/orm-mongo/query-builder';
 
 const runtime = await db.runtime();
 const plan = db.query
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.authorId.eq(new ObjectId(authorId)))
   .group((f) => ({
     _id: f.kind,
     postCount: acc.count(),
@@ -259,6 +282,7 @@ The concept: `db.query.from('<root>')` starts a typed aggregation-pipeline chain
 
 ```typescript
 // src/queries/analytics.ts
+import { ObjectId } from '@prisma/orm-mongo/bson';
 import { acc, fn } from '@prisma/orm-mongo/query-builder';
 import { db } from '../prisma/db';
 
@@ -267,7 +291,7 @@ const runtime = await db.runtime();
 // Read pipeline — match, project, sort, limit.
 const plan = db.query
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.authorId.eq(new ObjectId(authorId)))
   .sort({ createdAt: -1 })
   .limit(10)
   .project('title', 'authorId', 'createdAt')
@@ -357,10 +381,11 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
 4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.users`, not `db.orm.User`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
-6. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
-7. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
-8. **Trying to `db.execute(plan)` directly, or reading documents with `execute`.** Run query-builder plans via `(await db.runtime()).query(plan)`. `execute(plan)` resolves statistics only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for a find or aggregate.
-9. **Expecting ORM `.aggregate(...)` / `.groupBy(...)`.** Use `db.query.from(...).group(...).build()` instead.
+6. **Two operations on one field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws; see *One operation per field* in [Workflow — ORM writes](#workflow--orm-writes).
+7. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
+8. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
+9. **Trying to `db.execute(plan)` directly, or reading documents with `execute`.** Run query-builder plans via `(await db.runtime()).query(plan)`. `execute(plan)` resolves statistics only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for a find or aggregate.
+10. **Expecting ORM `.aggregate(...)` / `.groupBy(...)`.** Use `db.query.from(...).group(...).build()` instead.
 
 ## Reference Files
 
