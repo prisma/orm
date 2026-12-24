@@ -196,23 +196,11 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     });
   }
 
-  /** Why `actual` is not this index, when a column's operator class is what differs: both classes by name. Optional, as in `DiffableNode`, so that a type that holds an index stays compatible with the releases that lacked it. */
+  /** For an index of the same name that differs, what each side holds where that is known: a column's operator class. Optional, as on `DiffableNode`, so that the published class gains no required member. */
   explainMismatch?(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
-    if (actual === undefined) return undefined;
-    const node = blindCast<
-      SqlSchemaIRNode,
-      'every diff-tree node the differ pairs is a SqlSchemaIRNode'
-    >(actual);
-    assertNode(node, 'SqlIndexIR', SqlIndexIR.is);
-    if (node.columns === undefined) return undefined;
-    const columns = (this.columns ?? []).map(indexColumnName);
-    const position = columns.findIndex((_, i) => !statedOpclassMatches(this, node, i));
-    const column = columns[position];
-    if (column === undefined) return undefined;
-    return {
-      text: `Column "${column}" of the index has the operator class "${indexOpclassOf(this.opclasses, column)}" in the contract, but ${describeOpclass(node, position)}.`,
-      cause: 'differs',
-    };
+    if (!(actual instanceof SqlIndexIR)) return undefined;
+    const opclass = opclassMismatch(this, actual);
+    return opclass === undefined ? undefined : { text: opclass, cause: 'differs' };
   }
 
   /**
@@ -288,6 +276,16 @@ function opclassAt(index: SqlIndexIR, position: number): string | undefined {
 function statedOpclassMatches(expected: SqlIndexIR, actual: SqlIndexIR, position: number): boolean {
   const stated = statedOpclassAt(expected, position);
   return stated === undefined || stated === opclassAt(actual, position);
+}
+
+/** The first column whose stated operator class differs, with both classes by name. */
+function opclassMismatch(expected: SqlIndexIR, actual: SqlIndexIR): string | undefined {
+  if (actual.columns === undefined) return undefined;
+  const columns = (expected.columns ?? []).map(indexColumnName);
+  const position = columns.findIndex((_, i) => !statedOpclassMatches(expected, actual, i));
+  const column = columns[position];
+  if (column === undefined) return undefined;
+  return `Column "${column}" of the index has the operator class "${indexOpclassOf(expected.opclasses, column)}" in the contract, but ${describeOpclass(actual, position)}.`;
 }
 
 function describeOpclass(index: SqlIndexIR, position: number): string {
