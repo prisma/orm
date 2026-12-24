@@ -1,5 +1,6 @@
 import { isPlainRecord } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
+import { SQL_CONTRACT_FORMAT_VERSIONS } from '@internal/sql-contract/family-wiring';
 import { createSqlContractSchema } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -94,7 +95,7 @@ export function generateDataContractJsonSchema(): JsonSchemaObject {
     description: 'Reference to this JSON schema for IDE validation',
   };
   properties['formatVersion'] = {
-    enum: [1],
+    enum: [...SQL_CONTRACT_FORMAT_VERSIONS],
     description: "The version of the contract file's format",
   };
   properties['_generated'] = {
