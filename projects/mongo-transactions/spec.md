@@ -19,16 +19,36 @@ It has nothing to port this to. The MongoDB client has no `db.transaction()`, an
 
 ```ts
 await db.transaction(async (tx) => {
-  await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
-  await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
 });
 ```
 
 Both changes are stored or neither is. What a developer knows about `db.transaction()` on PostgreSQL holds here, except for the differences below, which the `prisma-8` skill states.
 
+The check in the example is not decoration. Prisma 6's `update` throws when nothing matches, and that rolled the transaction back. Prisma 8's `updateFirst` returns `null` on every database, so a port that leaves the check out takes stock from one product and gives it to none.
+
+## What a port from Prisma 6 needs
+
+The skill gets this table, and an agent that has only the skill must be able to port the example:
+
+| Prisma 6 | Prisma 8 on MongoDB |
+| --- | --- |
+| `$transaction(async (tx) => …)` | `db.transaction(async (tx) => …)` |
+| `tx.x.update(…)` that throws `P2025` | `updateFirst(…)`, and throw if it returns `null` |
+| `$transaction([a, b])` | The callback form, with each call awaited on `tx` |
+| `timeout`, `maxWait` | None. Prisma 6 stopped a callback after 5 seconds by default; now only the server's limit applies, 60 seconds by default |
+| `isolationLevel` | None, and Prisma 6 had none on MongoDB either |
+| `Prisma.TransactionClient` | `MongoTransactionContext<Contract>` |
+| `P2034` | The function in section 4 |
+| `prisma.$transaction` inside a callback | `db.transaction` inside a callback: in both, a second, independent transaction |
+
+It also says when one document is enough and no transaction is needed, and to keep emails and payments out of the callback.
+
 ## What we measured
 
-MongoDB 8.2.6, driver 7.5.0, on 2026-12-24, with the plain driver:
+On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 and 9.0.9 all behaved this way; the last two rows ran on 8.2.6 only:
 
 | Case | Result |
 | --- | --- |
@@ -41,6 +61,8 @@ MongoDB 8.2.6, driver 7.5.0, on 2026-12-24, with the plain driver:
 | `upsert` in a transaction, where another client inserted the key after it began | 112, `WriteConflict`, not a duplicate key |
 | The URL says `readPreference=secondaryPreferred` | Every read in a transaction fails, unless the transaction itself asks for `primary` |
 | Standalone server | Nothing is stored. A read says "Transaction numbers are only allowed on a replica set member or mongos". A write says to add `retryWrites=false`, which is wrong advice here |
+| The callback writes with the outer client, not the transaction, to a document the transaction changed | The write waits until the server ends the transaction at its time limit. Then it is stored on its own, and the transaction is lost, with an error labelled `TransientTransactionError` |
+| The URL says `w=0`, or a read concern of `available` or `linearizable` | Every transaction fails, with a clear message. `majority`, `snapshot`, `w=1` and `retryWrites=false` work |
 
 ## Design
 
@@ -48,7 +70,7 @@ MongoDB 8.2.6, driver 7.5.0, on 2026-12-24, with the plain driver:
 
 `db.transaction(fn)` runs `fn(tx)`, commits when it returns, and resolves with its result. When `fn` throws, nothing is stored and the call rejects with that error, unchanged. The client connects on first use, as for a query.
 
-`tx` has the client's query members with the same types: `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`. Everything run through them belongs to the transaction, and so does a prepared handle given `tx`. It also has `invalidated`, as on PostgreSQL. The type is `MongoTransactionContext<Contract>`. `db` is not assignable to it, so a function that takes one cannot be called outside a transaction.
+`tx` has the client's query members with the same types: `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`. Everything run through them belongs to the transaction, and so does a prepared handle given `tx`. It also has `invalidated`, as on PostgreSQL. `tx.orm` serves the custom collection classes that `db.orm` serves, once those exist. The type is `MongoTransactionContext<Contract>`. `db` is not assignable to it, so a function that takes one cannot be called outside a transaction.
 
 A row stream read after the transaction ended fails with `RUNTIME.TRANSACTION_CLOSED`, by the decision that transaction-scoped streams are invalidated and not buffered (ADR 187).
 
@@ -65,46 +87,72 @@ async function createUser(tx: Tx, input: NewUser) { /* writes through tx */ }
 await db.transaction((tx) => createUser(tx, input));
 ```
 
-A function that calls `db.transaction()` itself, called inside another transaction, runs a second, independent transaction. It does not see the first one's uncommitted writes, and its writes stay when the first is rolled back. If both write one document, the later write fails with a write conflict. This is what `db.transaction()` inside `tx` does on PostgreSQL too, except that PostgreSQL waits for the lock.
+A function that calls `db.transaction()` itself, called inside another transaction, runs a second, independent transaction. It does not see the first one's uncommitted writes, and its writes stay when the first is rolled back. If both write one document, the later write fails with a write conflict. Prisma 6 and our PostgreSQL client do the same, except that PostgreSQL waits for the lock.
+
+**Using `db` instead of `tx` inside the callback** is the likeliest mistake, and no type prevents it. The write is not part of the transaction, and on a document the transaction changed it blocks, as measured above. Finding it at run time would need ambient context, which ADR 271 rejects. The skill lists it first among the mistakes, with the symptom: a transaction that hangs for a minute.
 
 ### 3. A failed statement ends the transaction
 
-When the server or the connection fails a statement, the transaction cannot be committed any more, whether or not the callback catches the error. MongoDB itself ends it for most errors but not for all, and a user cannot tell which. PostgreSQL does it for every error. So the driver keeps the first failure and applies one rule:
+When a statement fails after it was sent, the transaction cannot be committed any more, whether or not the callback catches the error. MongoDB itself ends the transaction for most errors but not for all, and a user cannot tell which. PostgreSQL does it for every error. So the driver applies one rule:
 
-- The failed statement rejects with MongoDB's own error, unchanged.
+- The failed statement rejects with MongoDB's own error, unchanged. The driver aborts the transaction at once, which also releases what it holds, and keeps this error.
 - A later statement is not sent. It rejects with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is the first failure.
-- If the callback returns anyway, the driver aborts instead of committing, and `db.transaction()` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`. Its `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is the first failure.
+- If the callback returns anyway, `db.transaction()` rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`. Its `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is the first failure. The message says that nothing was stored.
 
-These are PostgreSQL's codes and its nesting of causes. The advice differs: PostgreSQL's says to use a nested transaction. Here it says to let the error through, and to check first or use `upsert` where a duplicate is expected.
+The last point is exactly what PostgreSQL gives. The second differs: there the server refuses the later statement with its own error, `25P02`. MongoDB's own error for that, 251, carries the label for "run it again" when that cannot help, so we do not pass it on. The error reference describes this second use of the code.
 
-It also hides MongoDB's error 251 from the user, which carries the label for "run it again" when that cannot help.
+The advice in the error differs too. PostgreSQL's says to use a nested transaction. Here it says to let the error through and, where a duplicate is expected, to use `upsert`, or to read first. Either can still meet a write conflict when another client writes the same key, which section 4 covers.
 
-An error raised before anything is sent does not end the transaction: a codec that refuses a value, a value that is not BSON, an invalid argument.
+An error that was certainly raised before anything was sent does not end the transaction: a codec that refuses a value, a value that is not BSON, an argument the driver refuses. Every other error does, including a lost connection.
 
 ### 4. We don't run the callback again
 
-The callback runs once. The project intent rules out hidden repeats, and the callback may do more than write to the database. The record on resending statements (ADR 337) says that an application retries its own unit of work. Prisma 6 left it to the user as well.
+The callback runs once. The project intent rules out hidden extra round trips, the callback may do more than write to the database, and our PostgreSQL client and Prisma 6 leave it to the application. MongoDB's documentation recommends its `withTransaction`, which does run the callback again, for up to 120 seconds. We follow MongoDB in saying which errors allow it, and leave the decision to the application.
 
-MongoDB marks the errors after which the whole transaction may run again with the label `TransientTransactionError`. We pass its errors through, or keep them as `cause`, so the documentation gives this:
+MongoDB marks those errors with the label `TransientTransactionError`. We pass its errors through, or keep them as `cause`, so the documentation gives this, in full:
 
 ```ts
-import { MongoError } from 'mongodb';
+import { MongoError } from '@prisma/orm-mongo/bson';
 
 function canRunAgain(error: unknown): boolean {
   if (error instanceof MongoError && error.hasErrorLabel('TransientTransactionError')) return true;
   return error instanceof Error && canRunAgain(error.cause);
 }
+
+async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt === attempts || !canRunAgain(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 20 * 2 ** attempt));
+    }
+  }
+}
+
+await withRetries(() => db.transaction(async (tx) => { /* … */ }));
 ```
 
-with a loop that stops after a few attempts. The rule in section 3 is what makes this correct: a duplicate key that the callback caught is not reported as one to run again.
+`/bson` already exports the driver's `MongoClient`, for the same reason: the class must come from the copy of `mongodb` that our driver uses. It gains `MongoError`.
 
-**When the commit fails.** The driver sends a commit again once by itself after a network error, which MongoDB makes safe. If that fails too, nobody knows whether the transaction was stored. `RUNTIME.TRANSACTION_COMMIT_FAILED` then says so, and its cause carries `UnknownTransactionCommitResult`. The function above answers no, as it must, because a second run could apply the work twice.
+Section 3 is what makes this correct: a duplicate key that the callback caught is not reported as one to run again.
 
-Rejected: the driver's `withTransaction`, which repeats the callback for up to 120 seconds without telling anyone. An option that asks for retries can be added later without breaking anybody.
+**When the commit fails,** the application must know whether anything was stored:
 
-### 5. Statements in one transaction are sent one after another
+- Certainly not, because the server had ended the transaction, for example at its time limit: the `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`, whose own `cause` is the server's error.
+- Unknown, because the connection failed. The driver has then already sent the commit a second time, which MongoDB makes safe. The `cause` is the connection's error with the label `UnknownTransactionCommitResult`. The message says that the transaction may have been stored, and to read the data before running it again. `canRunAgain` answers no.
 
-`Promise.all([tx.orm.A.create(a), tx.orm.B.create(b)])` works on PostgreSQL, whose driver sends one statement at a time on a connection. MongoDB does not support parallel operations in a transaction, and most of them fail. So the driver sends them in the order they were called. It holds its place for one request, not for a whole row stream, so a loop that reads a stream and writes inside it does not block itself. The commit waits for the request in progress. A statement that has not reached the driver by then is refused with `RUNTIME.TRANSACTION_CLOSED`, as on SQL.
+Both reject with `RUNTIME.TRANSACTION_COMMIT_FAILED`, as on PostgreSQL, and the code of the `cause` tells them apart.
+
+Rejected: an exported function in place of the example. It would be a permanent name for a few lines, and it can be added later, as can an option that asks for retries. Retrying by default could not be added or removed later.
+
+### 5. Requests in one transaction are sent one after another
+
+`Promise.all([tx.orm.A.create(a), tx.orm.B.create(b)])` works on PostgreSQL, whose driver sends one statement at a time on a connection. MongoDB does not support parallel operations in a transaction, and most of them fail. So the driver sends requests in the order they reach it; middleware and codecs run first, so that can differ from the order of the calls. It holds its place for one request, not for a whole row stream, so a loop that reads a stream and writes inside it does not block itself.
+
+A commit takes its place in the same order. Requests that reached the driver before it are sent first, and if one of them fails, the commit fails. A statement that has not reached the driver by then is refused with `RUNTIME.TRANSACTION_CLOSED`, as on SQL.
+
+ADR 326 rejects making sibling *savepoints* wait for each other, because sharing them is a bug that waiting would hide. That is about undoing the wrong work. Plain statements queue on PostgreSQL, and they queue here.
 
 ### 6. A standalone server is refused with the reason
 
@@ -112,13 +160,13 @@ A transaction never runs without one. On a standalone server the first statement
 
 The driver recognises the server's refusal and sends nothing extra. A callback that sends no statement succeeds, since there was nothing to protect.
 
-The contract does not have to require a capability, unlike on SQL (ADR 335). There it exists because some connections cannot hold a transaction open; our one MongoDB driver always can. Whether the *server* is a replica set could be checked when signing, but that needs a new kind of refusal in the framework, which this work may not add. A check that only warns can come later.
+The contract does not require a capability, as it does on SQL (ADR 335). There the key says what the connection provides, and every MongoDB connection we have provides it. Here the missing thing is a property of the server. ADR 335 names this very case and says that refusing it when signing needs a new kind of refusal in the framework, which this work may not add. The price is that a developer learns it from the first transaction and not before. A warning can be added later; a requirement could not, because it would stop applications that work.
 
 ### 7. Settings
 
 - Reads use the primary, whatever the URL says. MongoDB allows nothing else.
-- Read concern and write concern come from the client's settings, such as the URL.
-- `db.transaction()` takes no options. Isolation levels do not exist on MongoDB, and the server ends a transaction after 60 seconds by default. A timeout, read concern and write concern can be added later.
+- Read concern and write concern come from the client's settings, such as the URL. MongoDB refuses a transaction with `w=0`, or with a read concern other than `local`, `majority` or `snapshot`. Its message is clear, so we pass it on.
+- `db.transaction()` takes no options, and a second argument does not compile. Isolation levels do not exist on MongoDB, and the server ends a transaction after 60 seconds by default. A timeout, read concern and write concern can be added later.
 
 ### 8. Middleware sees a transaction
 
@@ -126,21 +174,23 @@ A transaction is an activity of kind `transaction`, as the record on activities 
 
 ### 9. `upsert`
 
-Outside a transaction, `upsert` sends its command a second time after a duplicate-key error. Inside one it does not, and the duplicate-key error reaches the caller. A second attempt would never be sent, and its error would hide the real one. In a race with another writer MongoDB reports a write conflict here, which section 4 covers. The ORM asks the executor it runs on whether it is in a transaction.
+Outside a transaction, `upsert` sends its command a second time after a duplicate-key error. The client API project left it to us to let the error through inside one, and we do. A second attempt could not be sent, and its error would hide the real one. In a race with another writer MongoDB reports a write conflict here.
+
+What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): boolean`, the name SQL's activity handles use. It is required so that a wrapped `tx` cannot lose it unnoticed. It is not on `MongoQueryExecutor`, which prepared handles take and which has no use for it. Nested writes will need the same answer.
 
 ### 10. Closing
 
-`db.transaction()` after `db.close()` rejects with `DRIVER.NOT_CONNECTED`. Closing a client while a transaction is open rolls that transaction back: its next statement or its commit rejects. This also holds when the application passed its own `mongoClient`, which stays open. Sessions always end.
+`db.close()` refuses new work and waits for transactions that are open, whose callbacks can still send statements and commit. PostgreSQL's client does this when it was built from a URL. We do it for the application's own `mongoClient` too, which stays open afterwards. `db.transaction()` after `db.close()` rejects with `DRIVER.NOT_CONNECTED`. Sessions always end.
 
 ### How the layers divide it
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors |
-| Runtime | `MongoRuntime.transaction(fn)`. It owns the activity, the guard on ended transactions, and the two `RUNTIME.*` errors |
+| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
+| Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activity, the guard on ended transactions, and the two `RUNTIME.*` errors. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
 | Client | `db.transaction(fn)`, which adds the client's members to the runtime's context |
 
-SQL reaches the same through `connection()` and a function `withTransaction(runtime, fn)`. MongoDB has no held connections, so a method on the runtime is enough.
+SQL reaches the same through `connection()` and a function `withTransaction(runtime, fn)`. MongoDB has no held connections, so a method on the runtime is enough. The runtime that `db.runtime()` gives keeps `transaction`, as SQL's keeps `connection()`, so that code which receives only a runtime can use one.
 
 ## Non-goals
 
@@ -148,6 +198,7 @@ SQL reaches the same through `connection()` and a function `withTransaction(runt
 - Transactions around migrations (TML-2282).
 - Change streams.
 - The array form `$transaction([a, b])`. PostgreSQL has none either.
+- An `update` that throws when nothing matches. It would be for every database.
 - A local replica set for development (TML-2313) and the published docs, which project 4.1 owns. We update the skill, the scaffold's quick reference and the package README.
 
 ## Acceptance criteria
@@ -157,21 +208,23 @@ Against a real replica set unless it says otherwise.
 1. Two writes in different collections are both stored on success, and neither after a throw. The throw's error arrives unchanged. The callback's result is returned with its type.
 2. A read in the transaction sees its writes. A read outside does not, until the commit.
 3. Each of the nine commands, a pipeline of `db.mql`, a `db.raw` command and a prepared handle take part in the transaction: rolled back or invisible outside.
-4. After a caught duplicate key, and after a caught unknown pipeline stage, nothing is stored, a later statement is not sent, and the errors and causes are those of section 3. After a caught codec error or value that is not BSON, the transaction commits.
-5. Two transactions that update one document: the second rejects with MongoDB's error. The documented retry loop completes both. The same loop does not run again after a caught duplicate key, or when the commit's result is unknown.
-6. `Promise.all` of ten first statements succeeds and commits. A write inside a loop over a stream of several batches completes.
+4. After a caught duplicate key, and after a caught unknown pipeline stage, nothing is stored, a later statement is not sent, the document is free for other writers at once, and the errors and causes are those of section 3. After a caught codec error or value that is not BSON, the transaction commits.
+5. Two transactions that update one document: the second rejects with MongoDB's error. The documented retry loop completes both. The same loop does not run again after a caught duplicate key, or when the commit's result is unknown. It does after the server ended the transaction at its time limit. The two causes of section 4 are told apart by code.
+6. `Promise.all` of ten first statements succeeds and commits. A failing statement that was not awaited, but had reached the driver, stops the commit. A write inside a loop over a stream of several batches completes.
 7. On a standalone server, a read and a write as first statement each reject with `DRIVER.TRANSACTION_UNSUPPORTED`, nothing is stored, and catching the error does not make `db.transaction()` resolve.
 8. A client whose URL says `readPreference=secondaryPreferred` can read and write in a transaction.
 9. A stream read after the transaction ended, a statement on a kept `tx`, and one not awaited reject with `RUNTIME.TRANSACTION_CLOSED`.
 10. Middleware receives the transaction and its statements as section 8 says, for commit, rollback, a rejected commit and a caught failure. A hook that refuses the transaction's start leaves no session open.
-11. Section 10 holds for a URL and for the application's own `mongoClient`, and no session is left open in any case above.
+11. A transaction open when `db.close()` is called completes, and `close()` resolves after it. Section 10 holds for a URL and for the application's own `mongoClient`, and no session is left open in any case above.
 12. `upsert` in a transaction rejects with the duplicate-key error itself.
-13. Type tests: `tx`'s query members have the types of `db`'s, `tx.transaction` does not exist, and `db` is not accepted as a `MongoTransactionContext`.
-14. Documents: a decision record for sections 2 to 6; ADRs 271 and 326, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill maps Prisma 6's `P2034` to section 4.
+13. Type tests: a second argument to `db.transaction` is refused, `tx`'s query members have the types of `db`'s, `tx.transaction` does not exist, and `db` is not accepted as a `MongoTransactionContext`.
+14. Documents: a decision record for sections 2 to 6; ADRs 271, 326 and 335, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill has the porting table, the loop of section 4 and the mistake of section 2. A fresh agent with only the skill ports the Prisma 6 example, and its result keeps the stock right when a product is missing.
+15. Criteria 4, 5, 6, 7 and 12 also pass once on servers 7.0 and 9.0.
 
 ## Constraints and assumptions
 
 - No change in `packages/1-framework`.
 - Names follow the client API project: `db.orm.User`, `db.mql`, `db.query(plan)`.
 - **Riskiest assumption:** sending requests in order, with streams open, neither blocks nor reorders. The first slice starts with criterion 6.
-- We have not tried a sharded cluster or Atlas. Project 5.1 does; it needs a transaction in its trial.
+- **Not tried: Atlas, a sharded cluster, and a change of primary during a transaction.** Project 5.1 covers those deployments, and its trial has to include transactions before GA.
+- The driver and server versions project may accept version 8 of the driver. It then runs these tests with it.
