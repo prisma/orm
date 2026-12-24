@@ -46,9 +46,9 @@ Will asked for this on 2026-12-24. The process comes from the coordinator of the
 
 **A session decides alone** when it can show all five: the fix is checked; it follows the documented design, with the passages; it stays inside the project's layers, principles and decisions; public interfaces stay as they are or match our other products, prior art or convention; and we would be happy to keep them for good. If one doesn't hold, it changes the fix.
 
-**Otherwise it asks you.** Try to settle the question from the design docs and the evidence, and say what your answer rests on. Don't pass a question on because it is hard, and don't guess what Will thinks.
+**Otherwise it asks you.** For a question about users, scope or what GA needs, ask the product manager ([product-manager.md](product-manager.md)) unless the records answer it plainly. Give it the question and the evidence, without your own view. Try to settle the question from the design docs and the evidence, and say what your answer rests on. Don't pass a question on because it is hard, and don't guess what Will thinks.
 
-**It goes to Will** only if a brief can't be met, something we believed is wrong, a recorded decision would have to be reversed, a stored format or public interface is one we aren't sure we can keep, or it stays ambiguous after you have read what there is. Before you write to Will:
+**It goes to Will** only if you and the product manager can't settle it from the plan and the ORM's recorded direction, architecture and design. That is when a brief can't be met, something we believed is wrong, a recorded decision would have to be reversed, a stored format or public interface is one we aren't sure we can keep, or it stays ambiguous after you have read what there is. Before you write to Will:
 
 - Read the evidence yourself. Don't recommend from memory.
 - Read the design docs for the topic, all of them, before the first sentence with an opinion.

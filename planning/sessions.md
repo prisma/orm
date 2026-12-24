@@ -5,6 +5,7 @@ Who has what, last updated 2026-12-24. This file goes stale by itself: check it 
 | Role or project | Session | Branch | Brief |
 | --- | --- | --- | --- |
 | Coordinator | ringo-64 | `planning/mongodb-ga` | [for-agents.md](for-agents.md) |
+| Product manager | none, a helper of the coordinator | none | [product-manager.md](product-manager.md) |
 | 1.1 Contract fields | kurtz-37 | `wmadden-electric/mongo-contract-fields` | [contract-fields.md](briefs/contract-fields.md) |
 | 1.2 Migration files | ceres-98 | `wmadden-electric/mongo-migration-values` | [migration-values.md](briefs/migration-values.md) |
 | 1.4 Client API | ragnar-94 | `wmadden-electric/mongo-client-api` | [client-api.md](briefs/client-api.md) |

@@ -9,6 +9,7 @@ This folder holds the plan for moving MongoDB support in Prisma ORM 8 from Early
 | [later-projects.md](later-projects.md) | What a brief needs for each project that has not started. |
 | [rollout.md](rollout.md) | The checklist for the release that makes MongoDB GA. |
 | [for-agents.md](for-agents.md) | How to coordinate this work, and how to take it over. |
+| [product-manager.md](product-manager.md) | The brief of the agent that speaks for the users and the GA bar. |
 | [sessions.md](sessions.md) | Which session has which project now. |
 | [briefs/](briefs/) | What each building session was told. `every-brief.md` is added to each. |
 | [research/](research/) | The inventory the plan rests on: evidence for every defect and gap, and the scripts that reproduced them. |
