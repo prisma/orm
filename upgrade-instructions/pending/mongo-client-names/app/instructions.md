@@ -57,30 +57,38 @@ This applies only to a project that uses `@prisma/orm-mongo`. The names on the c
 ## Do it in this order
 
 1. **Before you upgrade, save the old names.** Keep a copy of the `contract.json` that the application uses now. The keys of its `roots` are the names in `db.orm` today, and each `model` is the model behind the name. For a contract written in TypeScript and passed to `mongo()` directly, without a `contract.json`, take the names from `roots` in the source. If the source sets none, the names are the collections' names, and where several models share a collection, the name reaches the last of them in `models`.
-2. **Note the dangerous names:** each key of `roots` that is also the name of another model or, when the contract's author chose the names, of another collection. The next section says why. Find every call that uses one.
-3. **Upgrade the package.** If you pass a contract written in TypeScript to `mongo()` directly, the names in `db.orm` change now: do step 6 together with step 4, and skip step 5.
-4. **Change what is right only with the new package:** the counts, every collection name given to `db.raw` and `from(...)`, `db.query.from(...)`, and `roots` in the contract's source. Some of the old forms are destructive with it.
-5. **Run `prisma contract emit`,** if the project emits its contract.
-6. **Straight after it, rename in `db.orm`.** First the dangerous names from step 2, by hand, because the type checker does not report them. With an emitted contract, the new names do not exist before you emit.
+2. **Note the names that will mean something else,** and find every call that uses one. The next section says why.
+   - For step 6: each key of `roots` that is also the name of another model. `db.orm.<key>` will be that model.
+   - For step 4, only when the contract's author chose the names: each key of `roots` that is also the name of another model's collection. `db.raw.collection(...)` and `from(...)` will use that collection.
+3. **Upgrade the package.** If you pass a contract written in TypeScript to `mongo()` directly, the names in `db.orm` change now: do step 6 together with step 4.
+4. **Change what is right only with the new package.** The type checker does not report all of these, and some of the old forms are destructive:
+   - code that uses the [count of an update](#mongo-update-count-is-the-documents-matched);
+   - every name given to `db.raw.collection(...)` and `from(...)`, first those from step 2;
+   - `db.query.from(...)`, which is now `db.mql.from(...)`;
+   - code that takes the keys of `contract.roots` or `db.orm` for [collection names](#code-reads-the-names-in-roots);
+   - an [old `migration.ts`](#an-old-migrationts-that-is-run-again), if your team runs it again;
+   - `roots` in the contract's source.
+5. **Run `prisma contract emit`,** if the project emits its contract, also if it does so only for its migrations.
+6. **Then rename in `db.orm`.** First the names from step 2, by hand, because the type checker does not report them. With an emitted contract, the new names do not exist before you emit.
 7. **Run the type checker, and rename what it reports.** Read the whole line each time. An `updateAndCount` whose model name it reports can have a count problem too, and it does not report that one.
 8. **Deploy the package, the emitted contract and the code together,** once. The states between these steps are not safe to run.
 
 ## Code that still compiles and means something else
 
-The type checker reports none of these.
+The type checker does not report the calls in this section, except where it says so.
 
 ### `mongo-contract-names-no-roots`
 
 This applies to a contract written in TypeScript that sets `roots`, such as `roots: { users: 'Admin' }`. A Prisma schema cannot. If yours does not set it, go on at [the counts](#mongo-update-count-is-the-documents-matched). If it does, start here, because it has the worst case of this upgrade.
 
-`defineContract` no longer takes `roots`. `db.orm` has one entry for each model with a collection, under the model's name, and that cannot be changed. Remove the option. The error that `defineContract` throws, also during `contract emit`, lists what to use for each root.
+`defineContract` no longer takes `roots`. `db.orm` has one entry for each model with a collection, under the model's name, and that cannot be changed. Remove the option, which no longer compiles. The error that `defineContract` throws, also during `contract emit`, lists what to use for each root.
 
 **Then look at each name in `roots` twice,** because the calls that used it may still compile:
 
 - **Is it also the name of another model?** With `roots: { Customer: 'Admin' }` beside a model `Customer`, `db.orm.Customer` was `Admin`. It is now the customers.
 - **Is it also the name of another model's collection?** `db.raw.collection(...)`, `mongoQuery(...).from(...)`, `from(...)` inside `lookup(...)` and the query builder took the names in `roots`, and now take the names of collections. With `roots: { users: 'Admin' }`, where `Admin` is stored in `admins` and `Customer` in `users`, `db.raw.collection('users').deleteMany({})` deleted the admins. **It now deletes the customers.** Write `'admins'`.
 
-If a name is neither, its calls fail: `db.orm.<name>` does not compile, and `from(...)` and `db.raw.collection(...)` do not compile and throw `ORM.COLLECTION_UNKNOWN`.
+The answers are independent. Where the first is no, `db.orm.<name>` does not compile. Where the second is no, `from(...)` and `db.raw.collection(...)` do not compile, and throw `ORM.COLLECTION_UNKNOWN`. So with `roots: { users: 'Admin' }`, the compiler reports `db.orm.users` and not `db.raw.collection('users')`.
 
 Three kinds of root need more than another name:
 
@@ -99,7 +107,7 @@ Before, they counted only the documents that changed. An update that inserts a d
 
 Look at what each call does with the number:
 
-- **The number decides who does something once.** This is the case that does harm. `if ((await db.orm.Job.where({ id }).updateAndCount({ claimed: true })) === 1) run()` let one caller through, because the second one changed nothing and got 0. Now both get 1, and the job runs twice. The same holds for a mail that is sent once, or a lock. Put the old value in the filter, `where({ id, claimed: false })`, so that the second caller's update matches nothing. Check the stored documents first: one where the field is missing, or has a third value, was updated before and is not any more.
+- **The number decides who does something once.** This is the case that does harm. `if ((await db.orm.Job.where({ id }).updateAndCount({ claimed: true })) === 1) run()` let one caller through, because the second one changed nothing and got 0. Now both get 1, and the job runs twice. The same holds for a mail that is sent once, or a lock. Put the old value in the filter, `where({ id, claimed: false })`, so that the second caller's update matches nothing. Check the stored documents first: one where the field is missing, `null` or a third value was updated before and is not any more. Write the old value to those before you deploy, for example with `db.raw.collection('jobs').updateMany({ claimed: null }, { $set: { claimed: false } })`, whose filter also matches a missing field.
 - **A loop runs until the count is 0:** it now runs forever if its filter still matches the documents it updated. Change the filter so that an updated document no longer matches.
 - **The number is reported or compared as "how many changed":** add the old value to the filter, so that only documents that will change match. Or run the update as a plan with `db.query(plan)`, which gives one row with `matchedCount`, `modifiedCount` and `upsertedCount`, and use `modifiedCount`.
 - **`count === 0` means "not found":** nothing to change. The code reported a document that already had the new values as not found, and does not any more. Check that no caller relied on that error.
@@ -110,7 +118,7 @@ Middleware in the application that reads `affectedRows` of a MongoDB statement g
 
 `db.orm` used to go by collection name, so one of its names can now belong to another model. The code may still compile. It then uses the other model's fields and, where the models have different collections, other documents.
 
-Go through the keys of `roots` in the old `contract.json`. If the contract has a model with the same name as the key, and the key's `model` is another one, the name is dangerous: straight after emitting, change every use of `db.orm.<key>` to the model it reached. There are two ways to get there:
+Go through the keys of `roots` in the old `contract.json`. If the contract has a model with the same name as the key, and the key's `model` is another one, the name now means that model: straight after emitting, change every use of `db.orm.<key>` to the model it reached. There are two ways to get there:
 
 - **A model has the name of another model's collection.** A model `users` stands beside a model `Person` stored in `users`. `db.orm.users` was `Person`, and is now the model `users`. Write `db.orm.Person`.
 - **Two models share a collection that has the name of one of them.** `Event` is stored in `Event`, and so is `Log`, through `@@map("Event")`. Only the last model of a collection was reachable, so `db.orm.Event` was `Log`. It is now `Event`. Write `db.orm.Log`, which is new. The documents are the same ones, because nothing in them says which model they belong to; the fields differ.
@@ -148,7 +156,7 @@ Rename at once, with the upgrade:
 
 After emitting, run the type checker and change each `db.orm.<collection>` it reports to `db.orm.<Model>`. The keys of `roots` in the new `contract.json` are the names `db.orm` has. Search as well for uses it cannot check: JavaScript, `db.orm[name]` with a computed name, and names in strings.
 
-The hashes in `contract.json` do not change, so there is nothing to migrate or sign. Leave the contracts under `migrations/snapshots` as they are.
+The hashes in `contract.json` do not change, also when you remove `roots` from the source, so there is nothing to migrate or sign. Leave the contracts under `migrations/snapshots` as they are.
 
 ### `mongo-from-takes-a-collection-name`
 

@@ -9,7 +9,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 **Mongo** (`mongo({ contract, ... })` from `@prisma/orm-mongo/runtime`):
 
 - **`db.orm.<Model>`** — ORM, by model name (`db.orm.User`, `db.orm.Post`), as on Postgres but without a namespace. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
-- **`db.mql`** — typed aggregation-pipeline builder, by collection name. Start with `db.mql.from('<collection>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. It only builds a plan.
+- **`db.mql`** — typed aggregation-pipeline builder, by collection name. Start with `db.mql.from('<collection>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. A write terminal such as `.updateMany(...)` returns the plan itself, without `.build()`. `db.mql` only builds plans.
 - **`db.query(plan)`** — runs a plan and returns its documents. **`db.execute(plan)`** is only for an update or delete you want a count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on any other command. Both connect the client if needed.
 - **`db.raw.collection('<collection>')`** — commands sent as written, by collection name.
 
@@ -27,7 +27,7 @@ Reach for the ORM first; drop to `db.mql` when the ORM can't express the shape. 
 | Field-level Mongo updates (`$push`, `$inc`, dot-path `$set`) | **ORM `.updateFirst((f) => [f.field.inc(1)])`** | Field-accessor callback; plain-object `.updateFirst({ ... })` for whole-field replacement. |
 | Aggregation pipeline (group, facet, `$lookup` with reshaping) | **Query builder (`db.mql.from(...)`)** | Full pipeline surface; typed row shape through `.build()`. |
 | Typed cross-collection join in a pipeline | **Query builder `.lookup((from) => from('users').on(...).as('author'))`** | `$lookup` with compile-time checking of the foreign collection and its fields. |
-| Bulk writes with pipeline semantics | **Query builder write terminals** (`.insertOne`, `.updateMany`, `.findOneAndUpdate`, `.upsertOne`, …) | Filtered writes after `.match(...)`; run the plan with `db.query` or `db.execute`. |
+| Bulk writes with pipeline semantics | **Query builder write terminals** (`.insertOne`, `.updateMany`, `.findOneAndUpdate`, `.upsertOne`, …) | Filtered writes after `.match(...)`; run the plan with `db.query`, or with `db.execute` for the count of an update or delete. |
 
 ## Workflow — ORM reads
 
@@ -217,6 +217,15 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the count. An update counts the documents that matched, whether or not they changed, so 0 means that no document matched; `db.execute(plan)` counts the same way.
 
+**Do something once.** To let only one caller claim a job or send a mail, put the old value in the filter and check for 1:
+
+```typescript
+const count = await db.orm.Job.where({ id, claimed: false }).updateAndCount({ claimed: true });
+if (count === 1) await run(id);
+```
+
+`where({ id })` alone gives every caller 1, because the count is of matched documents. `updateAndCount` sends one command, and MongoDB checks the filter and changes a document in one atomic step, so of two callers at once only one gets 1. A document without the field does not match `claimed: false`.
+
 **What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command that returns the inserted or updated document. Filter on `id` or on fields with a unique index: without one, two simultaneous upserts can both insert.
 
 - **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out, unless the schema generates it or it is an `id` that must be given: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
@@ -286,12 +295,30 @@ const plan = db.mql
   .group((f) => ({
     _id: f.kind,
     postCount: acc.count(),
+    totalViews: acc.sum(f.views),
     latest: acc.max(f.createdAt),
   }))
   .sort({ postCount: -1 })
   .build();
 
 const byKind = await db.query(plan);
+```
+
+After a `.group(...)`, a `.lookup(...)` can join on the group key, `local._id`. A lookup always adds a list, here `author`, also when one document matches; it is empty when none does:
+
+```typescript
+const plan = db.mql
+  .from('posts')
+  .group((f) => ({ _id: f.authorId, postCount: acc.count() }))
+  .lookup((from) =>
+    from('users')
+      .on((local, foreign) => ({ local: local._id, foreign: foreign._id }))
+      .as('author'),
+  )
+  .build();
+
+const rows = await db.query(plan);
+const names = rows.map((row) => row.author[0]?.name);
 ```
 
 Import `acc` and expression helpers (`fn`) from `@prisma/orm-mongo/query-builder` when building computed pipeline stages (as `examples/mongo-demo/src/server.ts` does).
@@ -335,7 +362,7 @@ const rows = await db.query(withAuthor);
 
 **Filters — `.match(...)`.** Callback form: `.match((f) => f.status.eq('active'))`. Filters AND-compose across chained `.match(...)` calls. Field accessors support property access (`f.email`), callable dot paths (`f('address.city').eq('NYC')`), and `f.rawPath('path')` for migration/backfill paths outside the current contract.
 
-**Write terminals on the builder.** After `.from('users')` or `.from('users').match(...)`, use insert/update/delete terminals. Write plans run through `db.query(plan)` too (one result row carrying the driver's response — the inserted ids, or the document `findOneAndUpdate` returns); reach for `db.execute(plan)` only on an `update*` / `delete*` plan when all you want is the count (any other command kind throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED`):
+**Write terminals on the builder.** After `.from('users')` or `.from('users').match(...)`, use insert/update/delete terminals. They return the plan, so do not add `.build()`. Write plans run through `db.query(plan)` too (one result row carrying the driver's response — the inserted ids, or the document `findOneAndUpdate` returns); reach for `db.execute(plan)` only on an `update*` / `delete*` plan when all you want is the count (any other command kind throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED`):
 
 ```typescript
 const inserted = await db.query(
