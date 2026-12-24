@@ -335,22 +335,14 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   }
 
-  describe('through migrations, from a baseline of the Prisma 7 contract, today with --delete for a conversion that does nothing', () => {
+  describe('through migrations, from a baseline of the Prisma 7 contract', () => {
     beforeEach(async () => {
       await project.runOk('migration', 'plan', '--name', 'baseline');
       await project.runOk('db', 'migrate');
     }, timeouts.spinUpPpgDev);
 
-    /** Needs `--delete` only because `migration plan` asks to convert the column, which the last "today" test about `vector(3)` pins. When that is fixed, drop the flag here and in step 4 of the README's "Prisma 7 projects". */
     const planTypedEmbedding = () =>
-      project.runOk(
-        'migration',
-        'plan',
-        '--name',
-        'typed-embedding',
-        '--delete',
-        'public.Document.embedding',
-      );
+      project.runOk('migration', 'plan', '--name', 'typed-embedding');
 
     it('adds the new index, leaves the old one and the table as they are, and builds a new database', async () => {
       const before = await databaseState();
@@ -436,7 +428,7 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       expect((await databaseState()).indexes).toEqual([expressionIndexDefinition]);
     });
 
-    it('is refused where the database forbids data loss, until the conversion is taken out of migration.ts', async () => {
+    it('applies where the database forbids data loss, since the plan does not convert the column', async () => {
       await project.runOk('migration', 'ref', 'set', 'production', 'db');
       await project.runOk(
         ...['migration', 'ref', 'policy', 'set', 'production'],
@@ -448,21 +440,9 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
       await useExpressionIndex(await inferSchema());
       await planTypedEmbedding();
       await renameOldIndex();
-      const refused = await project.run('db', 'migrate');
-
-      const folder = await project.migrationFolder('typed_embedding');
-      const planned = await project.read(`${folder}/migration.ts`);
-      const edited = planned.replace(/ *this\.alterColumnType\(\{[^}]*\}\),\n/, '');
-      expect(edited).not.toBe(planned);
-      await project.write(`${folder}/migration.ts`, edited);
-      await project.runMigrationFile(folder);
       await project.runOk('db', 'migrate');
       await project.runOk('db', 'verify', '--strict');
 
-      expect(refused).toEqual({
-        exitCode: 2,
-        output: expect.stringContaining('MIGRATION.DATA_PROTECTION_FORBIDS'),
-      });
       expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
     });
 
@@ -566,13 +546,36 @@ describe('adopting a Prisma 7 database with a vector column and a hand-made HNSW
     });
   });
 
-  it('today asks to convert the column, though its type stays vector(3), when migration plan starts from the Prisma 7 contract', async () => {
+  it('leaves the column alone when migration plan starts from the Prisma 7 contract, since it stays vector(3)', async () => {
     await useExpressionIndex(await inferSchema());
+    await project.runOk('migration', 'plan', '--name', 'vector-index');
+    const folder = await project.migrationFolder('vector_index');
+    const operations: readonly { readonly id: string; readonly operationClass: string }[] =
+      JSON.parse(await project.read(`${folder}/ops.json`));
 
-    expect(await project.run('migration', 'plan', '--name', 'vector-index')).toEqual({
-      exitCode: 2,
-      output: expect.stringContaining('Alter type of "Document"."embedding" to vector(3)'),
-    });
+    expect(operations.map(({ id, operationClass }) => ({ id, operationClass }))).toEqual([
+      { id: 'setExtensionSchema.vector', operationClass: 'widening' },
+      {
+        id: expect.stringMatching(/document_embedding_[0-9a-f]{8}/),
+        operationClass: 'additive',
+      },
+    ]);
+  });
+
+  it('is refused by db sign and db verify while the type is written without its dimension, as Prisma 7 db pull writes it', async () => {
+    await project.write('schema.prisma', prisma7SchemaText.replace('"vector(3)"', '"vector"'));
+    await project.runOk('contract', 'emit');
+    const namesBothTexts = {
+      exitCode: expect.not.toBeOneOf([0]),
+      output: expect.stringContaining(
+        'The column type is "vector", but the database reports "vector(3)"',
+      ),
+    };
+
+    expect({
+      sign: await project.run('db', 'sign'),
+      verify: await project.run('db', 'verify', '--schema-only'),
+    }).toEqual({ sign: namesBothTexts, verify: namesBothTexts });
   });
 
   it('leaves the db ref when it is signed with --no-advance-ref, and sets it with a plain db sign', async () => {

@@ -23,6 +23,7 @@ import type {
 import { relationalNodeGranularity, SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { sqliteResolveDefault } from '../default-normalizer';
+import { declaredTypeSql } from './column-ddl-rendering';
 
 interface SqliteDiffDatabaseSchemaInput {
   readonly contract: Contract<SqlStorage>;
@@ -51,6 +52,7 @@ export function sqliteContractToSchema(
   return contractToSchemaIR(contract, {
     annotationNamespace: 'sqlite',
     resolveDefault: sqliteResolveDefault,
+    resolveExpectedReportedText: declaredTypeSql,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });

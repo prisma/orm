@@ -320,15 +320,25 @@ export function validateSqlTypeParams<Params extends SqlTypeParams>(
   >(params);
 }
 
+function findText<Params extends SqlTypeParams>(
+  type: SqlDataType<Params>,
+  mark: 'written' | 'catalog',
+  keys: readonly string[],
+): SqlTypeText | undefined {
+  const wanted = [...keys].sort().join(',');
+  return type.sql.texts.find(
+    (text) => text[mark] === true && placeholderSetOf(text.text) === wanted,
+  );
+}
+
 function pickText<Params extends SqlTypeParams>(
   type: SqlDataType<Params>,
   mark: 'written' | 'catalog',
   keys: readonly string[],
 ): SqlTypeText {
-  const candidates = type.sql.texts.filter((text) => text[mark] === true);
-  const wanted = [...keys].sort().join(',');
-  const found = candidates.find((text) => placeholderSetOf(text.text) === wanted);
+  const found = findText(type, mark, keys);
   if (found !== undefined) return found;
+  const candidates = type.sql.texts.filter((text) => text[mark] === true);
   const verb = mark === 'written' ? 'written' : 'reported';
   const takes =
     candidates.length === 0
@@ -515,7 +525,7 @@ function storedColumnType(column: SqlColumnTypeFields, lookup: Pick<DataTypeLook
 }
 
 /**
- * Whether two contract columns have the same type: the types their data types are stored as are one type, those types' parameters are equal in normal form, and both or neither are lists. ADR 254.
+ * Whether two contract columns have the same type: the types their data types are stored as are one type, those types' parameters are equal in normal form, and both or neither are lists. ADR 254. Unlike the planner's `sqlColumnTypesEqual`, it does not compare a raw column by its text, so a raw `integer` differs from an `Int`.
  */
 export function sameSqlColumnType(
   a: SqlColumnTypeFields,
@@ -574,6 +584,19 @@ export function renderSqlCatalogText<Params extends SqlTypeParams>(
   if (type.sql.render !== undefined) return type.sql.render(validated);
   const printed = type.sql.catalogParams(validated);
   return substitute(type, pickText(type, 'catalog', presentKeys(printed)), printed);
+}
+
+/** {@link renderSqlCatalogText}, or `undefined` for a type that claims a kind or declares no catalog text with these parameters. */
+export function knownSqlCatalogText<Params extends SqlTypeParams>(
+  type: SqlDataType<Params>,
+  params: SqlTypeParams,
+): string | undefined {
+  if (type.sql.claimsKind !== undefined) return undefined;
+  if (type.sql.render === undefined) {
+    const printed = type.sql.catalogParams(validateSqlTypeParams(type, params));
+    if (findText(type, 'catalog', presentKeys(printed)) === undefined) return undefined;
+  }
+  return renderSqlCatalogText(type, params);
 }
 
 function prepareReportedText(text: string): string {

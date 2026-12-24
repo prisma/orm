@@ -34,6 +34,7 @@ export { indexTypeRegistryOf } from '../index-types';
 export { normalizeSqlDomain } from '../normal-form';
 export {
   findSqlDataTypeCollision,
+  knownSqlCatalogText,
   sameSqlColumnType,
   sqlColumnLength,
   sqlStorageType,

@@ -342,7 +342,9 @@ What happens next depends on who created the index:
 
 ## Prisma 7 projects
 
-A Prisma 7 schema writes the column as `Unsupported("vector(1536)")` and lists the extension (`extensions = [vector]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its rows, but gives the model no field for the column, so queries cannot use it. If the column is required and has no default, the ORM also cannot insert into the table.
+In a Prisma 7 schema the column is an `Unsupported(...)` field, and the datasource lists the extension (`extensions = [vector]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its rows, but gives the model no field for the column, so queries cannot use it. If the column is required and has no default, the ORM also cannot insert into the table.
+
+Prisma 7's `db pull` writes the column as `Unsupported("vector")`. Write the type as the database prints it instead, without a schema, and with its dimension if the column has one: `Unsupported("vector(1536)")`. If it has a dimension and the text is `Unsupported("vector")`, `db sign` refuses and names both texts.
 
 Prisma 7 cannot declare an HNSW or IVFFlat index, so yours was created with raw SQL and is not in that contract. While `contract` is `prisma7Schema(...)`:
 
@@ -355,11 +357,9 @@ The [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-o
 1. Add `@prisma/orm-extension-pgvector/control` to `extensions` in `prisma.config.ts` and point `contract` at the new file, here `src/prisma/contract.prisma`.
 2. Run `prisma contract infer --output src/prisma/contract.prisma`. It uses `db.connection` from the config, or `--db`. If the file already exists, a run that cannot ask needs `--confirm src/prisma/contract.prisma`. The command writes the column as `pgvector.Vector(1536)`, and the index with its name but without its operator class. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Do not run `db sign`: the migration in step 5 signs each database.
 3. Replace the index line with the expression form, as [Adopting an existing index](#adopting-an-existing-index) describes, and run `contract emit`.
-4. First check the policy of each database with `prisma migration status --db <url>`, under `data protection`. You need to know now whether one says `data-loss-forbidden`, because a migration must not change once a database has applied it.
+4. Run `migration plan --name typed-embedding`. The plan creates the index and leaves the vector column alone, because both contracts describe the same database type, `vector(1536)`. Check that it converts no column.
 
-   Then run `migration plan --name typed-embedding`. Today it stops and asks to convert the vector column, although its type stays the same. Run it again with the `--delete` flag it prints. Despite its name, the flag keeps the column and its values, and `db migrate` skips the conversion, because the column already has the type. Check that the plan converts no other column.
-
-   If one of your databases says `data-loss-forbidden`, `db migrate` refuses this migration there with `MIGRATION.DATA_PROTECTION_FORBIDS`, although nothing would be lost. Do not loosen the policy. Before any database applies the migration, delete the `this.alterColumnType({ ... })` call for the vector column from its `migration.ts`, and run `node migration.ts` in its folder. The type is the same on both sides, so the migration needs no such step.
+   If your Prisma 7 schema names no schema for the extension, the plan also lists `Move extension "vector" to schema "<schema>"`, with the schema `contract infer` found it in. On a database that has the extension in that schema, the step does nothing. On one that has it in another schema, the step moves it.
 5. On each database, production included, compare the definitions, as [Adopting an existing index](#adopting-an-existing-index) shows. Then rename the index to the name the plan shows, run `db migrate`, and run `db verify`:
 
    ```sql

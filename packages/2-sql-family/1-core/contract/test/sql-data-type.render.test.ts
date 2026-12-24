@@ -2,6 +2,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {
+  knownSqlCatalogText,
   renderSqlCatalogText,
   renderSqlTypeName,
   sqlBaseName,
@@ -133,6 +134,25 @@ describe('renderSqlTypeName', () => {
         meta: { dataType: 't/labelled', parameters: ['label'] },
       }),
     );
+  });
+});
+
+describe('knownSqlCatalogText', () => {
+  const writtenOnly = sqlDataType('t/written-only', {
+    read: (json) => json,
+    texts: [{ text: 'thing', written: true }],
+  });
+
+  it('is the catalog text, or undefined for a type that has none', () => {
+    expect({
+      withParameters: knownSqlCatalogText(numeric, { precision: 10 }),
+      claimsKind: knownSqlCatalogText(enumType, { typeName: 'app.status' }),
+      writtenOnly: knownSqlCatalogText(writtenOnly, {}),
+    }).toEqual({ withParameters: 'numeric(10,0)', claimsKind: undefined, writtenOnly: undefined });
+  });
+
+  it('refuses parameters the data type does not accept', () => {
+    expect(() => knownSqlCatalogText(vector, { length: 0 })).toThrow(invalidParams);
   });
 });
 
