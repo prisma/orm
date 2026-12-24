@@ -58,3 +58,10 @@ export function declaresTableAt(
     ({ entries }) => ownEntry(entries.table, name) !== undefined,
   );
 }
+
+/** Whether a contract declares a view in a live schema. */
+export function declaresViewIn(contract: Contract<SqlStorage>, ddlSchemaName: string): boolean {
+  return entriesInSchema(contract, ddlSchemaName).some(
+    ({ entries }) => Object.keys(entries.view ?? {}).length > 0,
+  );
+}

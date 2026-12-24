@@ -21,28 +21,29 @@ function withoutViewsFirst(views: readonly DeclaredView[], dropThem: boolean): s
   return `take ${it} out of the contract source, run \`prisma contract emit\`${drop}, and run this command; then create or replace ${it} in the database with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again.`;
 }
 
-/** The two ways to change tables and views together. A migration can start only from a contract the project has recorded, so it is offered only for a database whose contract is known. */
+/** The two ways to change tables and views together. */
 function tablesAndViewsAdvice(input: {
   readonly inMigration: string;
   readonly without: string;
-  readonly databaseContractKnown: boolean;
+  /** A migration can start only from a contract the project has recorded, so none is offered for a database whose contract isn't known. */
+  readonly offerMigration: boolean;
 }): string {
   const { inMigration, without } = input;
-  return input.databaseContractKnown
+  return input.offerMigration
     ? `If \`prisma db migrate\` keeps this database up to date, or the project has no migrations yet and its \`db\` ref is at this database's contract, plan a migration with \`prisma migration plan\`: ${inMigration} Otherwise ${without}`
     : `${without.charAt(0).toUpperCase()}${without.slice(1)}`;
 }
 
-/** How to go on when a view is missing or differs and the run would also change other things. */
+/** How to go on when a view is missing or differs and the run would also change other things. `migrationHasSteps` says whether a planned migration would have a step for each view. */
 export function pendingChangesAdvice(
   views: readonly DeclaredView[],
-  databaseContractKnown: boolean,
+  migrationHasSteps: boolean,
 ): string {
   return `Prisma never creates or changes a view, and this run would also change other things, which a view may read. ${tablesAndViewsAdvice(
     {
       inMigration: `it writes a step for each view into migration.ts. ${FILL_AND_APPLY}`,
       without: withoutViewsFirst(views, false),
-      databaseContractKnown,
+      offerMigration: migrationHasSteps,
     },
   )}`;
 }
@@ -69,7 +70,7 @@ export function declaredViewsBlockAdvice(input: {
       ? tablesAndViewsAdvice({
           inMigration: `in its migration.ts, ${steps} Run the file with \`node\`, and apply the migration with \`prisma db migrate\`.`,
           without: withoutViewsFirst(views, true),
-          databaseContractKnown: input.databaseContractKnown,
+          offerMigration: input.databaseContractKnown,
         })
       : `If no other database has applied migration "${input.migration}", change its migration.ts: ${steps} Then run the file with \`node\`, and run \`prisma db migrate\` again.`;
   return `The contract declares ${listed(views.map(({ sqlName }) => `view ${sqlName}`))}, and PostgreSQL keeps what a view reads from changing. Prisma never drops a view. ${advice}${others}`;

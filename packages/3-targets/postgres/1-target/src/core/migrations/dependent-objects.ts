@@ -35,10 +35,6 @@ function nameParts(printed: string): readonly string[] {
 
 const VIEW_KINDS: ReadonlySet<string> = new Set(['view', 'materialized view']);
 
-export function viewsAmong(objects: readonly BlockingObject[]): readonly BlockingObject[] {
-  return objects.filter(({ kind }) => VIEW_KINDS.has(kind));
-}
-
 /** Which of the objects are views a contract declares. Postgres prints a name without its schema when the search path finds it. */
 export function declaredViewsAmong(
   objects: readonly BlockingObject[],

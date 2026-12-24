@@ -75,7 +75,6 @@ import {
   FEATURE_NOT_SUPPORTED,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
-  viewsAmong,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
@@ -795,17 +794,15 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             });
           }
           const dependents =
-            error.sqlState === DEPENDENT_OBJECTS_STILL_EXIST
-              ? dependentsOf(error.detail)
-              : error.sqlState === FEATURE_NOT_SUPPORTED
-                ? viewsAmong(dependentsOf(error.detail))
-                : [];
+            error.sqlState === DEPENDENT_OBJECTS_STILL_EXIST ? dependentsOf(error.detail) : [];
           const details = operation.target.details;
-          const { views, others } = declaredViewsAmong(dependents, plan.contract);
+          const readers =
+            error.sqlState === FEATURE_NOT_SUPPORTED ? dependentsOf(error.detail) : dependents;
+          const { views, others } = declaredViewsAmong(readers, plan.contract);
           if (views.length > 0 && details !== undefined) {
             return runnerFailure(
               'MIGRATION.EXECUTION_FAILED',
-              dependentsSummary(details, operation.label, dependents),
+              dependentsSummary(details, operation.label, readers),
               {
                 why: declaredViewsBlockAdvice({
                   views,

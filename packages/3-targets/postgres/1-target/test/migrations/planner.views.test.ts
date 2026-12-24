@@ -332,6 +332,18 @@ describe('db init and db update', () => {
     expect(onUnknown?.why).toContain('Take the view out of the contract source');
   });
 
+  it('offer no migration for a view the database contract declares alike, because the plan has no step for it', () => {
+    const signed = contractOf({ public: { table: { other: tableOf() }, view: { totals } } });
+    const live = contractOf({ public: { table: { other: tableOf() } } });
+
+    const [conflict] = conflictsOf(
+      planDatabase({ from: signed, to: withView, database: databaseOf(live) }),
+    );
+
+    expect(conflict?.why).not.toContain('`prisma migration plan`');
+    expect(conflict?.why).toContain('Take the view out of the contract source');
+  });
+
   it('give the advice once when several views differ', () => {
     const to = contractOf({ public: { table: { customer }, view: { a: totals, b: totals } } });
 

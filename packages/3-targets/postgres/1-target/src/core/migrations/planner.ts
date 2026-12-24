@@ -78,7 +78,7 @@ import {
   resolvePostgresNodeIssueControlPolicySubject,
   resolvePostgresNodeIssueCreationFactoryName,
 } from './control-policy';
-import { declaredViewAt, declaresTableAt } from './declared-view';
+import { declaredViewAt, declaresTableAt, declaresViewIn } from './declared-view';
 import { buildPostgresPlanDiff } from './diff-database-schema';
 import { droppedRelationNames } from './dropped-relation-names';
 import { pairCheckRenames, pairIndexRenames } from './index-and-check-renames';
@@ -116,6 +116,7 @@ import {
   tableAt,
 } from './planner-strategies';
 import { policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { postgresContractToSchema } from './postgres-contract-to-schema';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -312,9 +313,10 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
-    const originSchemas = originSchemaNames(options.fromContract).map((name) =>
-      schemaNameAfterRenames(name, options.statements),
-    );
+    const originSchemas = originSchemaNames(options.fromContract).map((name) => {
+      const renamed = schemaNameAfterRenames(name, options.statements);
+      return declaresViewIn(options.contract, renamed) ? renamed : name;
+    });
     const {
       issues: rawIssues,
       viewIssues,
@@ -619,6 +621,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       contract: options.contract,
       fromContract: options.fromContract,
       schema,
+      expected: expectedSchema,
+      originTree: () => postgresContractToSchema(options.fromContract, options.frameworkComponents),
       viewIssues: withViewTypeAdvice(viewIssues, options.frameworkComponents),
       calls,
       originSchemaName: (name) => schemaNameBeforeRenames(name, options.statements),

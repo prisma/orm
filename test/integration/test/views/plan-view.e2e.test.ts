@@ -150,7 +150,7 @@ withTempDir(({ createTempDir }) => {
   });
 
   it(
-    'a refusal when only the view differs leads to creating or changing it',
+    'a refusal when only the view differs leads to correcting the declaration or the view',
     onProject(async ({ project, connectionString }) => {
       await project.emit(withoutView);
       await project.succeed('db', 'update');
@@ -167,6 +167,11 @@ withTempDir(({ createTempDir }) => {
       expect(refused).toContain('Either give the field the type the view returns, Int,');
       expect(refused).toContain('then run this command again');
 
+      await project.emit({ tables, views: { totals: { customer: 'int4', count: 'int4' } } });
+      await project.succeed('db', 'update');
+      await project.succeed('db', 'verify');
+
+      await project.emit(withView);
       await execute(connectionString, 'DROP VIEW totals', CREATE_VIEW);
       await project.succeed('db', 'update');
       await project.succeed('db', 'verify');
@@ -278,6 +283,31 @@ withTempDir(({ createTempDir }) => {
           await project.succeed('db', 'update');
           await project.succeed('db', 'verify');
         })(),
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'makes a db update fail with a migration as a way that works',
+      onProject(async ({ project, connectionString }) => {
+        await project.emit({ ...wide, views: {} });
+        await project.succeed('db', 'update');
+        await execute(connectionString, VIEW_WITH_REGION);
+        await project.emit(wide);
+        await project.succeed('db', 'update');
+        await project.emit(withView);
+
+        const answer = ['--delete', 'Orders.region'];
+        const failed = failureText(await project.run('db', 'update', ...answer));
+        expect(failed).toContain('plan a migration with `prisma migration plan`');
+
+        const { migrationTs } = await project.plan('drop_region', ...answer);
+        await project.editMigration(
+          migrationTs,
+          withSteps({ before: 'DROP VIEW totals', after: CREATE_VIEW }),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+      }),
       timeouts.spinUpPpgDev,
     );
 

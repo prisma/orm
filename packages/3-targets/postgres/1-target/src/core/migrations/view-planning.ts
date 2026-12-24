@@ -1,9 +1,10 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlPlannerConflict } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { issueOutcome } from '@internal/framework-components/control';
+import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { SqlViewColumnIR, SqlViewIR } from '@internal/sql-schema-ir/types';
+import { ownEntry } from '../own-entry';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { sqlNameOf } from './bound-schema';
@@ -45,6 +46,10 @@ export interface ViewPlanningInput {
   /** The start tree, after the renames of the plan. */
   readonly schema: PostgresDatabaseSchemaNode;
   readonly viewIssues: readonly ViewIssue[];
+  /** The end tree. */
+  readonly expected: PostgresDatabaseSchemaNode;
+  /** The tree the origin contract describes, before the plan's renames. */
+  readonly originTree: () => PostgresDatabaseSchemaNode;
   /** The calls planned for everything but views. */
   readonly calls: readonly PostgresOpFactoryCall[];
   /** The name a live schema had before the plan's renames. */
@@ -72,7 +77,7 @@ export function planViews(input: ViewPlanningInput): PlannedViews {
   }
   const differing = declared.flatMap(({ view, difference }) => {
     const issues = difference.issues.filter((issue) => issueOutcome(issue) !== 'not-expected');
-    return issues.length === 0 ? [] : [{ view, issues }];
+    return issues.length === 0 ? [] : [{ view, ddlSchemaName: difference.ddlSchemaName, issues }];
   });
   const refused = differing.filter(({ view }) => view.control !== 'observed');
   const inTheWay = removed.filter(({ takenByTable }) => takenByTable);
@@ -85,10 +90,7 @@ export function planViews(input: ViewPlanningInput): PlannedViews {
         summary: differenceSummary(view, issues),
         ...(index === 0
           ? {
-              why: refusalAdvice(
-                input,
-                refused.map((entry) => entry.view),
-              ),
+              why: refusalAdvice(input, refused),
             }
           : {}),
         location: viewLocation(view),
@@ -192,12 +194,39 @@ function differenceSummary(view: DeclaredView, issues: readonly ViewIssue[]): st
   return [`View ${view.sqlName} doesn't match the contract.`, ...texts].join(' ');
 }
 
-function refusalAdvice(input: ViewPlanningInput, views: readonly DeclaredView[]): string {
+interface RefusedView {
+  readonly view: DeclaredView;
+  readonly ddlSchemaName: string;
+}
+
+function refusalAdvice(input: ViewPlanningInput, refused: readonly RefusedView[]): string {
   if (input.calls.length === 0) return ONLY_VIEWS_DIFFER_ADVICE;
   const empty =
     input.fromContract === null &&
     Object.values(input.schema.namespaces).every(({ tables }) => Object.keys(tables).length === 0);
-  return empty ? EMPTY_DATABASE_ADVICE : pendingChangesAdvice(views, input.fromContract !== null);
+  if (empty) return EMPTY_DATABASE_ADVICE;
+  return pendingChangesAdvice(
+    refused.map(({ view }) => view),
+    input.fromContract !== null && migrationHasSteps(input, refused),
+  );
+}
+
+/** Whether `migration plan`, from the origin contract, would leave a step for each of the views: it leaves none for a view that both contracts declare alike. */
+function migrationHasSteps(input: ViewPlanningInput, refused: readonly RefusedView[]): boolean {
+  const origin = input.originTree();
+  return refused.every(({ view: { name }, ddlSchemaName }) => {
+    const before = viewIn(origin, input.originSchemaName(ddlSchemaName), name);
+    const after = viewIn(input.expected, ddlSchemaName, name);
+    return before === undefined || after === undefined || diffSchemas(after, before).length > 0;
+  });
+}
+
+function viewIn(
+  tree: PostgresDatabaseSchemaNode,
+  ddlSchemaName: string,
+  name: string,
+): SqlViewIR | undefined {
+  return ownEntry(ownEntry(tree.namespaces, ddlSchemaName)?.views, name);
 }
 
 interface RemovedView extends DeclaredView {
