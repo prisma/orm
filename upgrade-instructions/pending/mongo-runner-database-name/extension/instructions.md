@@ -12,11 +12,11 @@ changes:
 
 ## `mongo-runner-database-name`
 
-Only code that builds the object itself is affected, such as a MongoDB control adapter with its own `createRunnerDependencies`. Add the name of the database the driver is connected to:
+Only code that builds the object itself is affected, such as a MongoDB control adapter with its own `createRunnerDependencies`. Add the name of the database the driver is connected to, here with `extractDb` from `@prisma/orm-target-mongo/adapter/control`:
 
 ```ts
 return {
-  databaseName: driver.db.databaseName,
+  databaseName: extractDb(driver).databaseName,
   // the properties it already returned
 };
 ```

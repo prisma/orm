@@ -18,8 +18,7 @@
   "dependencies": {
     "@internal/framework-components": "workspace:8.0.1",
     "@internal/mongo-contract": "workspace:8.0.1",
-    "@internal/mongo-value": "workspace:8.0.1",
-    "mongodb": "catalog:"
+    "@internal/mongo-value": "workspace:8.0.1"
   },
   "devDependencies": {
     "@repo/test-utils": "workspace:8.0.1",
