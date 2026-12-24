@@ -23,7 +23,7 @@ The guide's remedy for the first is to rewrite every id in the database, every f
 
 `contract emit` accepts each construct below, `db sign` and `db verify --strict` accept the database Prisma 6 built from it with no findings, and the Prisma 8 client loads the documents and relations the Prisma 6 client wrote. What stays refused is refused because the contract has no form for it, and the message is true and gives an edit Prisma 6 accepts.
 
-**What this does not reach.** In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/README.md#how-common-each-construct-is)), 128 are refused today and 116 still would be with the translations below, because 45% have a literal default such as `@default(false)` and 36% have an `onDelete` or `onUpdate`. Whether MongoDB should fill a literal on create is with the MongoDB GA coordinator (see Open questions).
+In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/README.md#how-common-each-construct-is)), 128 are refused today. 45% have a literal default such as `@default(false)`, and 36% have an `onDelete` or `onUpdate`, so those two decide whether most teams can start without editing the schema of a running application.
 
 ## Rules this follows
 
@@ -93,39 +93,47 @@ Upsert by id generates none, by the rule above.
 
 The Prisma 6 reader then reads `@default(uuid())`, `uuid(4)`, `uuid(7)`, `cuid()`, `cuid(2)`, `ulid()`, `nanoid()` and `nanoid(n)` as `onCreate`. `cuid()` with no argument becomes `cuid(2)`, as the Prisma 7 reader does it: Prisma 6 writes a version 1 id there. The two look different and do not sort together, so the guide says so and shows how to keep version 1 by passing the id.
 
+### Referential actions are read, and one warning lists them
+
+`onDelete` and `onUpdate`, `NoAction` included, are accepted and add nothing to the contract. A reader describes the database the old version built. MongoDB has no foreign keys, so that database holds no action: Prisma 6 performs them in its client. The contract therefore makes no promise it does not keep, and Prisma 8 does not imitate foreign keys in the client ([ADR 301](../../docs/architecture%20docs/adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)). One-to-many self-relations, on which Prisma 6 requires `NoAction`, are then read too.
+
+The loss must not be silent, so `contract emit` gives one warning that lists every relation Prisma 6 protects and Prisma 8 does not, with what Prisma 6 does for it. Relations with no action written are in the list, because Prisma 6 applies `Restrict` to a required one and `SetNull` to an optional one. Many-to-many relations are not, because Prisma 6 allows no action on them. The PostgreSQL reader gets the same rule for `relationMode = "prisma"` in another project, and both use the same wording.
+
+### A constant on create
+
+`active Boolean @default(false)` works on PostgreSQL because the database fills it. MongoDB has no database defaults, so the client fills it, as it does `now()`. It is a feature of its own, for every MongoDB user, and the reader translates Prisma 6's literal defaults to it. `@default` keeps meaning a database default, so the constant belongs with `@onCreate`. An execution default already has the shape `{ kind: 'generator', id, params }`, so a MongoDB generator that returns the value in its params needs no framework change. The syntax goes to the MongoDB GA coordinator before it is built.
+
+### Indexes on a field inside an embedded document
+
+`@@index([address.city])` is refused by the reader, by PSL and by TypeScript (TML-4397). An index key in the contract is already `{ field: string, direction }`, so MongoDB's dotted path fits the stored format. Its slice starts with its own spec and architect review: how a path is checked against value objects and embedded models, what renaming or removing a nested field does to an index on it, and whether PSL can read a path without changing the framework's parser. If it cannot, that goes to the coordinator first.
+
 ### Still refused
 
 | Construct | Why |
 | --- | --- |
-| Literal defaults, `dbgenerated()` | `@default` means a database default, and MongoDB has none. `@onCreate` takes a function |
+| `dbgenerated()` | It names an expression of the database, and MongoDB has none |
 | Any default on a field of a composite type | A generated value is recorded for a collection's field, not for one inside a value object |
 | A generated default on a list field | A list cannot generate a value, on SQL or MongoDB |
-| `onDelete`, `onUpdate`, `NoAction` included, so also one-to-many self-relations | Prisma 8 does not imitate foreign keys in the client ([ADR 301](../../docs/architecture%20docs/adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)). The contract would hold a setting Prisma 8 does not honour |
 | `@map` on a composite type's field, `@db.Timestamp`, `@@id`, `view` | The contract has no form for them |
 | `Json @id` | MongoDB refuses an array as `_id`, and `Json` can hold one |
 | `@map` on an id list | Prisma 6 stores the ids under two keys |
-| An index on a field inside a composite type | No contract source can describe one yet (see Open questions) |
-
-**A relation with no action written** is accepted, although Prisma 6 applies `Restrict` to a required one and `SetNull` to an optional one, and Prisma 8 applies neither. The schema states nothing that the contract would have to hold, and a warning on every ordinary relation would be noise on every emit. The guide and the `prisma-8` skill say it.
-
-**The message for a one-to-many self-relation is wrong today.** It says to remove `onDelete`, which Prisma 6 requires there. It will say to remove the two relation fields and keep the id field.
 
 A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 allows no referential action on it.
 
 ## Acceptance criteria
 
 1. Every "translated" construct above is accepted, and each emitted contract is asserted in a fixture.
-2. For a database laid out as Prisma 6.19.3 lays it out, `contract emit`, `db sign` and `db verify --strict` succeed with no findings, for ids of each accepted type, id lists and generated ids.
+2. For a database laid out as Prisma 6.19.3 lays it out, `contract emit`, `db sign` and `db verify --strict` succeed with no findings, for ids of each accepted type, id lists, generated ids and nested indexes.
 3. `include` over id lists is tested on documents captured from the real Prisma 6 client and committed as a fixture: several ids, no ids, no key at all, an id whose document is gone, and a self-relation.
 4. Every create method requires an id that is neither an ObjectId nor generated, in the types and at run time. Upsert by id is tested for an id nothing fills and a generated one.
-5. The same generated-id and id-list contract can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
-6. Every refusal that remains has a fixture. Its message and error-reference entry are true, give an edit Prisma 6 accepts, and say what the edit does to the running Prisma 6 application. One `contract emit` reports them all.
+5. The same contract with generated ids, constants, id lists and nested indexes can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
+6. Every refusal that remains has a fixture. Its message and error-reference entry are true, give an edit Prisma 6 accepts, and say what the edit does to the running Prisma 6 application. One `contract emit` reports them all. The warning about referential actions lists every relation concerned, once.
 7. `packages/1-framework` is unchanged.
 8. The error reference, the package READMEs, "10. MongoDB Family", the decision records named above and the `prisma-8` skill describe the result. The guide in prisma/web gives, for each remaining refusal, what it did in Prisma 6, what to deploy first and what to change, and it says how to update both id lists together.
 
 ## Non-goals
 
-- Referential actions and `@map` in a value object: decided for MongoDB GA, not in this project. Literal defaults: see Open questions.
+- Performing referential actions in the client, and `@map` in a value object.
 - Keeping id lists in step, `connect`, or filters across a relation.
 - An `_id` generator for ObjectId: MongoDB already fills it.
 - How a missing list reads. Prisma 6 stores no key for a list that was left out, and Prisma 8 reads that as `undefined` where the type says an array, for id lists too. The project "reads tell the truth when a document differs from the contract" owns it. `include` does not depend on it.
@@ -136,10 +144,3 @@ A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 all
 - **Riskiest, now confirmed:** `include` works unchanged over an array of ids, in both directions ([run](prisma8-probe/README.md)). Slice 3 repeats it on documents the real Prisma 6 client wrote.
 - The project that records each collection's fields (`projects/mongo-contract-fields`) also changes the reader: it records an `@ignore` field as a stored field with no model field. That part is its own. Fields this project adds reach its new `documents` list through the shared builder, as any field does.
 - The project that fixes ORM wrong-data defects will change `include` for null keys. It must keep matching each element of an array.
-
-## Open questions
-
-Both are with the MongoDB GA coordinator (asked on 2026-12-24). Nothing above depends on them.
-
-- **Literal defaults.** Should MongoDB fill a constant on create, as a feature for all Prisma 8 users, which the reader would then translate `@default(false)` to? Recommended: yes.
-- **Indexes on a field inside an embedded document.** No source can describe one, so a strict verify fails and `db update` plans to drop it. Recommended: a project of its own, since it is a new feature and none of the 180 schemas has one.
