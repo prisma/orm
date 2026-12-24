@@ -5,7 +5,7 @@ import { contractToMongoSchemaIR, mongoFamilyDescriptor } from '@internal/family
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import {
   type AnyMongoTypeMaps,
-  collectionValidatorsOf,
+  deriveContractValidators,
   type MongoContract,
   type MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
@@ -96,7 +96,7 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, store
 
   it('has the validators 8.0.1 gave its collections', () => {
     const contract = read('contract.json');
-    const validators = collectionValidatorsOf(contract, {
+    const validators = deriveContractValidators(contract, {
       codecLookup: stack.codecLookup,
       dataTypeLookup: stack.dataTypes.lookup,
     });

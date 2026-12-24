@@ -78,18 +78,18 @@ function normalValueObjectField(field: JsonRecord): JsonRecord {
 function normalDocumentField(field: JsonRecord): JsonRecord {
   const kept = normalValueObjectField(field);
   return isPlainRecord(kept['type']) && kept['type']['kind'] === 'document'
-    ? { ...kept, type: normalDocument(kept['type']) }
+    ? { ...kept, type: normalDocumentShape(kept['type']) }
     : kept;
 }
 
-function normalDocument(document: JsonRecord): JsonRecord {
+function normalDocumentShape(document: JsonRecord): JsonRecord {
   return {
     ...document,
     ...(document['fields'] !== undefined
       ? { fields: mapValues(document['fields'], normalDocumentField) }
       : {}),
     ...(document['variants'] !== undefined
-      ? { variants: mapValues(document['variants'], normalDocument) }
+      ? { variants: mapValues(document['variants'], normalDocumentShape) }
       : {}),
   };
 }
@@ -100,11 +100,11 @@ export function isSameStoredField(a: JsonRecord, b: JsonRecord): boolean {
 }
 
 /**
- * The normal form of the documents a collection holds, which are a set: `many: false` and an empty `typeParams` are left out at every depth, equal entries are written once, and the entries are ordered by content.
+ * The normal form of the shapes of the documents a collection holds, which are a set: `many: false` and an empty `typeParams` are left out at every depth, equal entries are written once, and the entries are ordered by content.
  */
-export function normalMongoDocuments(documents: readonly JsonRecord[]): readonly JsonRecord[] {
+export function normalMongoDocumentShapes(documents: readonly JsonRecord[]): readonly JsonRecord[] {
   const byContent = new Map(
-    documents.map(normalDocument).map((document) => [contentOf(document), document]),
+    documents.map(normalDocumentShape).map((document) => [contentOf(document), document]),
   );
   return [...byContent].sort(([a], [b]) => compareCodeUnits(a, b)).map(([, document]) => document);
 }

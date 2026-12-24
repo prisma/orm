@@ -569,6 +569,21 @@ describe('deriveCollectionValidators and the document id', () => {
     ]);
   });
 
+  it('leaves out an empty required of a model with variants, which MongoDB refuses', () => {
+    const validators = derive({
+      roots: { tasks: crossRef('Task') },
+      models: {
+        Task: model(
+          { _id: scalarField('mongo/objectId@1', true), type: scalarField('mongo/string@1', true) },
+          { discriminator: { field: 'type' }, variants: { bug: crossRef('Bug') } },
+        ),
+        Bug: model({}, { base: crossRef('Task') }),
+      },
+    });
+
+    expect(jsonSchemas(validators)['tasks']).not.toHaveProperty('required');
+  });
+
   describe('under a control policy', () => {
     const roots = {
       managed: crossRef('Managed'),

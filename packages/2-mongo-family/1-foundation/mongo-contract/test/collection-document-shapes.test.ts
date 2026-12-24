@@ -1,6 +1,6 @@
 import { crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
-import { collectionDocumentsOf } from '../src/collection-documents';
+import { collectionDocumentShapesOf } from '../src/collection-document-shapes';
 import {
   embedMany,
   embedOne,
@@ -50,9 +50,9 @@ function root(
 
 type RootExtra = Parameters<typeof modelWith>[1] & { readonly collection?: string };
 
-const itemsOf = (models: Record<string, Model>) => collectionDocumentsOf(models)['items'];
+const itemsOf = (models: Record<string, Model>) => collectionDocumentShapesOf(models)['items'];
 
-describe('collectionDocumentsOf', () => {
+describe('collectionDocumentShapesOf', () => {
   it('gives the fields of a plain model, without the settings that say nothing', () => {
     expect(
       itemsOf({
@@ -206,6 +206,14 @@ describe('collectionDocumentsOf', () => {
           },
         },
       },
+    ]);
+  });
+
+  it('leaves out a property of a field that storage does not know', () => {
+    const field = { ...string(), label: 'Title' };
+
+    expect(itemsOf({ Item: root({ _id: objectId(), title: field }) })).toStrictEqual([
+      { fields: { _id, title: text } },
     ]);
   });
 
@@ -367,7 +375,7 @@ describe('collectionDocumentsOf', () => {
 
   it('covers each collection that stores a root model, and needs no control policy', () => {
     expect(
-      collectionDocumentsOf({
+      collectionDocumentShapesOf({
         User: root({ _id: objectId() }, { collection: 'users' }),
         Post: root({ _id: objectId() }, { collection: 'posts' }),
         Address: modelWith({ city: string() }),
@@ -392,6 +400,6 @@ describe('collectionDocumentsOf', () => {
       message: 'Model "Folder" is embedded inside itself',
     },
   ])('refuses $name instead of running for ever', ({ models, message }) => {
-    expect(() => collectionDocumentsOf(models)).toThrow(message);
+    expect(() => collectionDocumentShapesOf(models)).toThrow(message);
   });
 });

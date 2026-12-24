@@ -4,7 +4,7 @@ import {
   type StorageBase,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
-import type { DocumentModel } from './collection-documents';
+import type { DocumentModel } from './collection-document-shapes';
 import { isEmbedRelation } from './relation-fields';
 
 export function modelKey(name: string): string {

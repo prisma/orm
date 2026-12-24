@@ -60,8 +60,8 @@ export {
 } from '../default-namespace';
 export type { CollectionValidatorsInput } from '../derive-collection-validators';
 export {
-  collectionValidatorsOf,
   deriveCollectionValidators,
+  deriveContractValidators,
 } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export { documentIdRefusalReason } from '../document-id-refusal';

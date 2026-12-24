@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { collectionValidatorsOf } from '@internal/mongo-contract';
+import { deriveContractValidators } from '@internal/mongo-contract';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { mongoTestStack } from '@internal/mongo-contract-psl/test';
@@ -83,10 +83,10 @@ describe('Prisma 6 reader parity with Prisma 8 Mongo PSL', () => {
     );
   });
 
-  it('holds what collectionValidatorsOf needs to give the validators of the Prisma 8 contract', async () => {
+  it('holds what deriveContractValidators needs to give the validators of the Prisma 8 contract', async () => {
     const { prisma6, prisma8 } = await loadBoth();
     const { contractSerializer } = mongoTargetDescriptor;
-    const validators = collectionValidatorsOf(contractSerializer.deserializeContract(prisma6), {
+    const validators = deriveContractValidators(contractSerializer.deserializeContract(prisma6), {
       codecLookup: mongoStack.codecLookup,
       dataTypeLookup: mongoStack.dataTypes.lookup,
     });
@@ -98,7 +98,7 @@ describe('Prisma 6 reader parity with Prisma 8 Mongo PSL', () => {
       );
 
     expect(validatorsIn(prisma6)).toEqual([]);
-    expect(validatorsIn(prisma8).map(([name]) => name)).toEqual(['Post', 'User']);
+    expect(validatorsIn(prisma8).map(([name]) => name)).toEqual(['User', 'Post']);
     expect(JSON.parse(JSON.stringify(validators))).toEqual(
       Object.fromEntries(validatorsIn(prisma8)),
     );

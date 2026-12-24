@@ -1,6 +1,6 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
-import { blindCast } from '@internal/utils/casts';
+import { ok, type Result } from '@internal/utils/result';
 import {
   type CollectionControlPolicies,
   collectionControlPoliciesOf,
@@ -8,9 +8,10 @@ import {
 } from './collection-control-policies';
 import {
   type DocumentModel,
-  declaredDocumentOf,
-  holdsModelInsideItself,
-} from './collection-documents';
+  declaredDocumentShapeOf,
+  type ModelInsideItself,
+  withoutModelInsideItself,
+} from './collection-document-shapes';
 import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
 import type { MongoContract } from './contract-types';
 import {
@@ -40,23 +41,28 @@ function managedRootModelsOf({
 function validatorOf(
   rootModels: readonly string[],
   { models, ...sources }: CollectionValidatorsInput,
-): MongoValidator {
-  const schemas = rootModels.map((name) =>
-    documentJsonSchema(declaredDocumentOf(models, name), sources),
-  );
+): Result<MongoValidator, ModelInsideItself> {
+  const schemas: Record<string, unknown>[] = [];
+  for (const name of rootModels) {
+    const shape = declaredDocumentShapeOf(models, name);
+    if (!shape.ok) return shape;
+    schemas.push(documentJsonSchema(shape.value, sources));
+  }
   const [only, ...others] = schemas;
   assertDefined(only, 'A collection with a validator has a root model');
-  return new MongoValidator({
-    jsonSchema: others.length === 0 ? only : { bsonType: 'object', anyOf: schemas },
-    validationLevel: 'strict',
-    validationAction: 'error',
-  });
+  return ok(
+    new MongoValidator({
+      jsonSchema: others.length === 0 ? only : { bsonType: 'object', anyOf: schemas },
+      validationLevel: 'strict',
+      validationAction: 'error',
+    }),
+  );
 }
 
 /**
  * The validator of each managed collection that stores a root model, keyed by collection name. A collection under another control policy holds documents Prisma does not own the shape of, so it gets none. A root model with variants gets one polymorphic schema covering every variant. A collection that stores several root models accepts a document of any of them: its schema has one `anyOf` branch per root model.
  *
- * Throws an `InvariantError` for a model embedded inside itself, which only a contract stored by 8.0.1 can hold. For a built or stored contract, use {@link collectionValidatorsOf}.
+ * Throws an `InvariantError` for a model embedded inside itself, which only a contract stored by 8.0.1 can hold. For a built or stored contract, use {@link deriveContractValidators}.
  */
 export function deriveCollectionValidators(
   input: CollectionValidatorsInput,
@@ -64,19 +70,15 @@ export function deriveCollectionValidators(
   return Object.fromEntries(
     managedRootModelsOf(input).map(([collection, rootModels]) => [
       collection,
-      validatorOf(rootModels, input),
+      withoutModelInsideItself(validatorOf(rootModels, input)),
     ]),
   );
 }
 
 function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
-  return Object.assign(
-    {},
-    ...Object.values(storage.namespaces).map((namespace) =>
-      blindCast<
-        FieldValueSets,
-        'the valueSet entries of a validated MongoDB contract are value sets'
-      >(namespace.entries['valueSet'] ?? {}),
+  return Object.fromEntries(
+    Object.values(storage.namespaces).flatMap((namespace) =>
+      Object.entries(namespace.entries.valueSet ?? {}),
     ),
   );
 }
@@ -86,7 +88,7 @@ function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
  *
  * A contract stored by 8.0.1 may embed a model inside itself. The contract builder now refuses that, so there is no newer validator for such a collection, and it keeps the one the contract holds. Every other validator is worked out from the contract's models, so it may differ from the one the contract holds; compare the two without regard to the order of their `oneOf` and `anyOf` branches.
  */
-export function collectionValidatorsOf(
+export function deriveContractValidators(
   contract: MongoContract,
   lookups: TypeLookups,
 ): Readonly<Record<string, MongoValidator>> {
@@ -104,9 +106,8 @@ export function collectionValidatorsOf(
   );
   return Object.fromEntries(
     managedRootModelsOf(input).flatMap(([name, rootModels]) => {
-      const validator = rootModels.some((model) => holdsModelInsideItself(input.models, model))
-        ? collections.get(name)?.validator
-        : validatorOf(rootModels, input);
+      const derived = validatorOf(rootModels, input);
+      const validator = derived.ok ? derived.value : collections.get(name)?.validator;
       return validator === undefined ? [] : [[name, validator] as const];
     }),
   );

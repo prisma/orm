@@ -6,7 +6,7 @@ import type {
   MongoDocumentField,
   MongoDocumentFields,
   MongoDocumentShape,
-} from './collection-documents';
+} from './collection-document-shapes';
 import { bsonTypesOfCodec } from './mongo-data-type';
 import { recursiveGroupsOf, valueObjectKey } from './recursive-groups';
 
@@ -109,6 +109,7 @@ function fieldSchema(
 
   const schema = nestedObjectSchema(field.type, sources);
   if (schema === undefined) return undefined;
+  // An embedded model may be absent, but validators have never accepted null for one.
   const acceptsNull = field.nullable && field.type.kind !== 'document';
   if (field.many) {
     return {
@@ -123,23 +124,25 @@ function nestedObjectSchema(
   type: MongoDocumentField['type'],
   sources: SchemaSources,
 ): Record<string, unknown> | undefined {
-  if (type.kind === 'document') return closedObjectSchema(type.fields, sources);
+  if (type.kind === 'document') return documentSchema(type, sources);
   if (type.kind !== 'valueObject') return undefined;
   const valueObject = valueObjectAt(sources.storage, type);
   return valueObject && valueObjectSchema(valueObjectKey(type), valueObject.fields, sources);
 }
 
+/** The `properties` of an object with `fields`, and its `required`, which is absent when empty because MongoDB refuses an empty list. */
 function propertiesOf(
   fields: MongoDocumentFields,
   sources: SchemaSources,
-): { readonly properties: Record<string, unknown>; readonly required: readonly string[] } {
+): { readonly properties: Record<string, unknown>; readonly required?: readonly string[] } {
   const described = Object.entries(fields).flatMap(([name, field]) => {
     const schema = fieldSchema(field, sources);
     return schema === undefined ? [] : [{ name, schema, nullable: field.nullable }];
   });
+  const required = described.flatMap(({ name, nullable }) => (nullable ? [] : [name])).sort();
   return {
     properties: Object.fromEntries(described.map(({ name, schema }) => [name, schema])),
-    required: described.flatMap(({ name, nullable }) => (nullable ? [] : [name])).sort(),
+    ...(required.length > 0 ? { required } : {}),
   };
 }
 
@@ -147,37 +150,37 @@ function closedObjectSchema(
   fields: MongoDocumentFields,
   sources: SchemaSources,
 ): Record<string, unknown> {
-  const { properties, required } = propertiesOf(fields, sources);
-  return {
-    bsonType: 'object',
-    properties,
-    additionalProperties: false,
-    ...(required.length > 0 ? { required } : {}),
-  };
+  const { properties, ...required } = propertiesOf(fields, sources);
+  return { bsonType: 'object', properties, additionalProperties: false, ...required };
+}
+
+function documentSchema(
+  { fields, discriminator, variants }: MongoDocumentShape,
+  sources: SchemaSources,
+): Record<string, unknown> {
+  if (variants === undefined) return closedObjectSchema(fields, sources);
+  const base = propertiesOf(fields, sources);
+  const oneOf = Object.entries(variants).map(([value, variant]) => {
+    const { properties, required = [] } = propertiesOf(variant.fields, sources);
+    return {
+      properties: { ...base.properties, [discriminator]: { enum: [value] }, ...properties },
+      required: [discriminator, ...required].sort(),
+      additionalProperties: false,
+    };
+  });
+  return { bsonType: 'object', ...base, ...(oneOf.length > 0 ? { oneOf } : {}) };
 }
 
 /**
  * The `$jsonSchema` of one kind of root document: its fields, and one `oneOf` branch per variant when it has them.
  */
 export function documentJsonSchema(
-  { fields, discriminator, variants }: MongoDocumentShape,
-  input: JsonSchemaSources,
+  shape: MongoDocumentShape,
+  sources: JsonSchemaSources,
 ): Record<string, unknown> {
-  const sources: SchemaSources = {
-    ...input,
-    groups: recursiveGroupsOf(input.storage, {}),
+  return documentSchema(shape, {
+    ...sources,
+    groups: recursiveGroupsOf(sources.storage, {}),
     enteredGroups: new Set(),
-  };
-  if (variants === undefined) return closedObjectSchema(fields, sources);
-
-  const base = propertiesOf(fields, sources);
-  const oneOf = Object.entries(variants).map(([value, variant]) => {
-    const own = propertiesOf(variant.fields, sources);
-    return {
-      properties: { ...base.properties, [discriminator]: { enum: [value] }, ...own.properties },
-      required: [discriminator, ...own.required].sort(),
-      additionalProperties: false,
-    };
   });
-  return { bsonType: 'object', ...base, ...(oneOf.length > 0 ? { oneOf } : {}) };
 }

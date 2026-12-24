@@ -1,7 +1,7 @@
 import { type ControlPolicy, crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import type { MongoContract } from '../src/contract-types';
-import { collectionValidatorsOf } from '../src/derive-collection-validators';
+import { deriveContractValidators } from '../src/derive-collection-validators';
 import { mongoTypeLookups } from '../src/fake-type-lookups';
 import type { MongoCollectionInput } from '../src/ir/mongo-collection';
 import { embedMany, type Model, model, objectId } from './collection-validator-helpers';
@@ -27,9 +27,9 @@ function contractWith(
 }
 
 const validatorsOf = (contract: MongoContract) =>
-  JSON.parse(JSON.stringify(collectionValidatorsOf(contract, mongoTypeLookups)));
+  JSON.parse(JSON.stringify(deriveContractValidators(contract, mongoTypeLookups)));
 
-describe('collectionValidatorsOf', () => {
+describe('deriveContractValidators', () => {
   it('derives the validators of a contract that holds none, from its own value sets and value objects', () => {
     const contract = contractWith(
       {
