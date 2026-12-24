@@ -12,7 +12,7 @@ export type MongoResultShape =
   | { readonly kind: 'unknown' };
 
 /** What a field that is not nullable reads as when the document has no value for it, or `null`. */
-export type MongoMissingValue = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
+export type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
 
 export type MongoFieldShape =
   | {
@@ -28,14 +28,14 @@ export type MongoFieldShape =
       readonly fields: Readonly<Record<string, MongoFieldShape>>;
       /** A stored document of the plan's collection inside a command result, such as the document an insert returns: a decode failure in it names its `_id` and gives the field's path from it. */
       readonly row?: true;
-      /** The included relation whose documents these are. They are documents of another collection than the plan's. */
-      readonly relation?: { readonly name: string };
+      /** The relation that included this document, and the collection that stores it. Unlike a `row`, it was joined into the document that was read, which a decode failure in it names, with the field's path from there. */
+      readonly relation?: { readonly name: string; readonly collection: string };
     }
   | {
       readonly kind: 'array';
       readonly nullable: boolean;
       readonly element: MongoFieldShape;
-      readonly whenMissing?: MongoMissingValue;
+      readonly whenMissing?: MongoWhenMissing;
     }
   | { readonly kind: 'unknown' };
 

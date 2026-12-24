@@ -20,7 +20,7 @@ import prisma6ContractJson from '../../mongo/document-reads/_fixture/generated/c
 const SCRIPT = 'skills/prisma-8/references/scripts/find-unreadable-documents.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../../..');
-const { findUnreadableDocuments, provideTemporal, report } = await import(
+const { databaseOf, findUnreadableDocuments, provideTemporal, report } = await import(
   pathToFileURL(join(repoRoot, SCRIPT)).href
 );
 
@@ -70,9 +70,9 @@ const contractJson = jsonOf(contract);
 const oid = (n: number) => new ObjectId(n.toString(16).padStart(24, '0'));
 const hex = (n: number) => oid(n).toHexString();
 
-function find(
+async function resultOf(
   stored: Readonly<Record<string, readonly unknown[]>>,
-  idCount?: number,
+  options: Readonly<Record<string, unknown>> = {},
   json: unknown = contractJson,
 ) {
   return findUnreadableDocuments(
@@ -81,11 +81,15 @@ function find(
       mongo,
       contractFromJson,
       documentsOf: async function* (collection: string) {
-        yield* stored[collection] ?? [];
+        yield stored[collection] ?? [];
       },
     },
-    idCount,
+    options,
   );
+}
+
+async function find(...given: Parameters<typeof resultOf>) {
+  return (await resultOf(...given)).findings;
 }
 
 const user = (n: number, change: Readonly<Record<string, unknown>> = {}) => ({
@@ -96,17 +100,24 @@ const user = (n: number, change: Readonly<Record<string, unknown>> = {}) => ({
 });
 
 describe('find-unreadable-documents', () => {
-  it('finds nothing when every document fits', async () => {
-    const found = await find({
+  it('says how many documents it read, and what it does not check, when every document fits', async () => {
+    const result = await resultOf({
       users: [user(1), user(2, { homes: [{ city: 'Paris' }] })],
       tasks: [{ _id: oid(3), type: 'bug', title: 'a', severity: 'high' }],
     });
-    expect(found).toEqual([]);
-    expect(report(found)).toBe('Every document can be read with this contract.');
+    expect(result.findings).toEqual([]);
+    expect(report(result)).toBe(`Documents read:
+  users (collection users): 2
+  posts (collection posts): none. Is the collection empty or misspelt?
+  tasks (collection tasks): 1
+
+A read with this contract refuses none of these documents.
+
+Not checked: embedded models, the length of a vector, and relations whose document is gone.`);
   });
 
   it('counts the documents each field is refused in, by the reason the client gives', async () => {
-    const found = await find(
+    const result = await resultOf(
       {
         users: [
           user(1, { full_name: undefined, hits: 'x' }),
@@ -121,15 +132,16 @@ describe('find-unreadable-documents', () => {
           { _id: oid(8), type: 'bug', title: 'a', severity: 'high' },
         ],
       },
-      2,
+      { ids: 2 },
     );
-    expect(found.map(({ message: _message, ...rest }: { message: string }) => rest)).toEqual([
+    expect(result.findings).toEqual([
       {
         kind: 'refused',
         root: 'users',
         collection: 'users',
         field: 'full_name',
-        problem: 'missing-value',
+        reason: 'missing-value',
+        stored: 'missing',
         documents: 1,
         ids: [hex(1)],
       },
@@ -137,8 +149,19 @@ describe('find-unreadable-documents', () => {
         kind: 'refused',
         root: 'users',
         collection: 'users',
+        field: 'full_name',
+        reason: 'null-value',
+        stored: 'null',
+        documents: 1,
+        ids: [hex(6)],
+      },
+      {
+        kind: 'refused',
+        root: 'users',
+        collection: 'users',
         field: 'hits',
-        problem: 'value-refused',
+        reason: 'value-refused',
+        stored: 'string',
         documents: 1,
         ids: [hex(1)],
       },
@@ -147,38 +170,66 @@ describe('find-unreadable-documents', () => {
         root: 'users',
         collection: 'users',
         field: 'homes[].city',
-        problem: 'value-refused',
+        reason: 'value-refused',
+        stored: 'number',
         documents: 3,
         ids: [hex(3), hex(4)],
-      },
-      {
-        kind: 'refused',
-        root: 'users',
-        collection: 'users',
-        field: 'full_name',
-        problem: 'null-value',
-        documents: 1,
-        ids: [hex(6)],
       },
       {
         kind: 'refused',
         root: 'tasks',
         collection: 'tasks',
         field: 'severity',
-        problem: 'missing-value',
+        reason: 'missing-value',
+        stored: 'missing',
         documents: 1,
         ids: [hex(7)],
       },
     ]);
-    expect(report(found)).toContain(
-      `users: homes[].city (collection users): value-refused in 3 documents\n  _id: ${hex(3)}, ${hex(4)}, …\n  first: Failed to decode field homes.1.city of the document with _id ${hex(3)} in collection 'users'`,
+    expect(report(result)).toContain(
+      `users: homes[].city (collection users): value-refused in 3 documents\n  _id: ${hex(3)}, ${hex(4)}, …\n  stored: number\n\n`,
     );
+  });
+
+  it('shows a stored value only when asked to', async () => {
+    const stored = { users: [user(1, { hits: 'secret' })] };
+    expect(report(await resultOf(stored))).not.toContain('secret');
+    expect(report(await resultOf(stored, { values: true }))).toContain(
+      `  first: Failed to decode field hits of the document with _id ${hex(1)} in collection 'users' with codec 'mongo/int32@1': mongo/int32@1 wire value must be a whole number from -2147483648 to 2147483647; received string "secret"`,
+    );
+  });
+
+  it('finds each refused document in a batch, and none that fits', async () => {
+    const users = Array.from({ length: 100 }, (_, n) =>
+      user(n, n % 7 === 0 ? { full_name: n } : {}),
+    );
+    expect(await find({ users }, { ids: 100 })).toMatchObject([
+      { field: 'full_name', documents: 15, ids: Array.from({ length: 15 }, (_, n) => hex(n * 7)) },
+    ]);
+  });
+
+  it('reads only the collection it is given', async () => {
+    const stored = { users: [user(1, { hits: 'x' })], posts: [{ _id: oid(1) }] };
+    const { read, findings } = await resultOf(stored, { collection: 'posts' });
+    expect(read).toEqual([{ root: 'posts', collection: 'posts', documents: 1 }]);
+    expect(findings).toMatchObject([{ root: 'posts', field: 'authorId' }]);
+  });
+
+  it.each([
+    ['mongodb://localhost/shop', 'shop'],
+    ['mongodb+srv://u:p@host.example/my%20shop?retryWrites=true', 'my shop'],
+    ['mongodb://a:1,b:2/shop?replicaSet=rs', 'shop'],
+    ['mongodb://localhost', undefined],
+    ['mongodb+srv://u:p@host.example/', undefined],
+    ['mongodb+srv://u:p@host.example/?appName=x', undefined],
+  ])('reads the database of %s as %s', (url, database) => {
+    expect(databaseOf(url)).toBe(database);
   });
 
   it('reports a relation key stored in another type, whose include would find nothing', async () => {
     const found = await find({ posts: [{ _id: oid(1), authorId: hex(2) }] });
     expect(found).toMatchObject([
-      { kind: 'refused', root: 'posts', field: 'authorId', problem: 'value-refused' },
+      { kind: 'refused', root: 'posts', field: 'authorId', reason: 'value-refused' },
     ]);
   });
 
@@ -196,24 +247,24 @@ describe('find-unreadable-documents', () => {
       role: 'USER',
       json: {},
     };
-    const found = await find(
+    const result = await resultOf(
       {
         T: [
           { _id: oid(1), ...complete, point: { x: 1 }, points: [{ x: 1 }, { x: 2 }] },
           { _id: oid(2), ...complete, point: { x: 1, s: [] }, tags: null, points: [] },
         ],
       },
-      5,
+      {},
       prisma6ContractJson,
     );
     const list = { kind: 'missing-list', root: 'T', collection: 'T' };
-    expect(found).toEqual([
+    expect(result.findings).toEqual([
       { ...list, field: 'point.s', documents: 1, ids: [hex(1)] },
       { ...list, field: 'points[].s', documents: 1, ids: [hex(1)] },
       { ...list, field: 'tags', documents: 2, ids: [hex(1), hex(2)] },
     ]);
-    expect(report(found)).toBe(
-      `Every document can be read with this contract.
+    expect(report(result)).toContain(
+      `A read with this contract refuses none of these documents.
 
 These lists are not stored. They read as [], and a filter such as where({ tags: [] }) does not find them:
 
@@ -250,21 +301,13 @@ T: tags (collection T): missing-list in 2 documents
         }),
       },
     });
-    const found = await find({}, 5, jsonOf(relations));
+    const result = await resultOf({}, {}, jsonOf(relations));
     const message =
       'Book.authorId is stored as string, and Author._id as objectId. Give both fields the same type.';
-    expect(found).toEqual([
-      {
-        kind: 'relation-types',
-        root: 'Book',
-        collection: 'books',
-        field: 'author',
-        message,
-        documents: 0,
-        ids: [],
-      },
+    expect(result.findings).toEqual([
+      { kind: 'relation-types', model: 'Book', relation: 'author', message },
     ]);
-    expect(report(found)).toContain(`Book: author\n  ${message}`);
+    expect(report(result)).toContain(`Book: author\n  ${message}`);
   });
 
   describe('on a Node without Temporal', () => {
@@ -292,7 +335,7 @@ T: tags (collection T): missing-list in 2 documents
             { _id: oid(2), at: 'x' },
           ],
         },
-        5,
+        {},
         jsonOf(events),
       );
       expect(found).toMatchObject([{ kind: 'refused', field: 'at', ids: [hex(2)] }]);

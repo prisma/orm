@@ -14,11 +14,11 @@ import {
   mongoModelsOf,
   ownStoredNamesOf,
 } from '@internal/mongo-contract';
+import { rootModelsStoredWith } from '@internal/mongo-contract/collection-root-models';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
 import { freezeMongoFieldShape, freezeMongoResultShape } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { rootModelsStoredWith } from './shared-collections';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
 
@@ -29,16 +29,12 @@ export interface MongoShapeSource {
 }
 
 interface FieldShapeContext {
-  readonly contract: MongoShapeSource['contract'] | undefined;
+  readonly contract: MongoShapeSource['contract'];
   readonly missingListMeansEmpty: boolean;
 }
 
-function contextOf(source: MongoShapeSource | undefined): FieldShapeContext {
-  return {
-    contract: source?.contract,
-    missingListMeansEmpty:
-      source !== undefined && missingListMeansEmpty(source.contract, source.collection),
-  };
+function contextOf({ contract, collection }: MongoShapeSource): FieldShapeContext {
+  return { contract, missingListMeansEmpty: missingListMeansEmpty(contract, collection) };
 }
 
 function ownEntry<T>(
@@ -51,12 +47,10 @@ function ownEntry<T>(
 /** The members of the enum that types `field`: a model's field names the enum, a value object's field its storage value set. */
 function enumMembersOf(
   field: ContractField,
-  contract: MongoShapeSource['contract'] | undefined,
+  contract: MongoShapeSource['contract'],
 ): readonly JsonValue[] | undefined {
   const reference = field.valueSet;
-  if (reference === undefined || reference.spaceId !== undefined || contract === undefined) {
-    return undefined;
-  }
+  if (reference === undefined || reference.spaceId !== undefined) return undefined;
   const { namespaceId, entityName } = reference;
   if (reference.entityKind === 'enum') {
     return ownEntry(contract.domain.namespaces[namespaceId]?.enum, entityName)?.members.map(
@@ -103,7 +97,7 @@ function elementShape(
       ...ifDefined('members', enumMembersOf(field, context.contract)),
     };
   }
-  if (type.kind !== 'valueObject' || context.contract === undefined) return UNKNOWN;
+  if (type.kind !== 'valueObject') return UNKNOWN;
   const valueObject = valueObjectAt(context.contract.storage, type);
   if (valueObject === undefined || enclosing.has(valueObject)) return UNKNOWN;
   return {
@@ -140,11 +134,11 @@ function withoutEnum(field: ContractField): ContractField {
 }
 
 /**
- * The shape the runtime decodes one field against. A value-object field becomes a document of its own fields when the contract of `source` holds the value object its reference names; a value object nested inside itself is left undecoded. Without `source`, an enum's members are not checked and a missing list is not filled.
+ * The shape the runtime decodes one field against. A value-object field becomes a document of its own fields when the contract of `source` holds the value object its reference names; a value object nested inside itself is left undecoded.
  */
 export function contractFieldToMongoFieldShape(
   field: ContractField,
-  source?: MongoShapeSource,
+  source: MongoShapeSource,
 ): MongoFieldShape {
   return freezeMongoFieldShape(fieldShape(field, contextOf(source), new Set()));
 }
@@ -154,25 +148,25 @@ export function contractFieldToMongoFieldShape(
  */
 export function contractModelToMongoResultShape(
   model: ContractModel<MongoModelStorage>,
-  options?: {
+  options: {
+    /** The name of `model` in the contract, which tells it from the other models its collection stores. */
+    readonly modelName: string;
+    readonly source: MongoShapeSource;
     readonly selection?: readonly string[];
     /** The shape of each included relation, keyed by the include's alias: the key its documents have in the returned document. */
     readonly includes?: Readonly<Record<string, MongoFieldShape>>;
-    readonly source?: MongoShapeSource;
-    /** The other root models the collection stores. */
-    readonly otherModels?: readonly string[];
   },
 ): MongoResultShape {
-  const context = contextOf(options?.source);
-  const fields: Record<string, MongoFieldShape> = { ...options?.includes };
+  const { modelName, source } = options;
+  const context = contextOf(source);
+  const fields: Record<string, MongoFieldShape> = { ...options.includes };
   const fieldsByStoredName = new Map(
     Object.entries(ownStoredNamesOf(model)).map(([field, storedName]) => [storedName, field]),
   );
   // An explicit empty selection is honored as-is (returns a document shape
   // with no fields). Only the absence of a selection falls back to the model's
   // full field set.
-  const keys =
-    options?.selection !== undefined ? options.selection : [...fieldsByStoredName.keys()];
+  const keys = options.selection !== undefined ? options.selection : [...fieldsByStoredName.keys()];
 
   for (const key of keys) {
     if (Object.hasOwn(fields, key)) {
@@ -190,7 +184,7 @@ export function contractModelToMongoResultShape(
       new Set(),
     );
   }
-  const otherModels = options?.otherModels ?? [];
+  const otherModels = rootModelsStoredWith(source.contract, modelName);
   return freezeMongoResultShape({
     kind: 'document',
     fields,
@@ -206,9 +200,6 @@ export function modelDocumentResultShape(
 ): MongoResultShape {
   const model = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId)[modelName];
   return model
-    ? contractModelToMongoResultShape(model, {
-        source: { contract, collection },
-        otherModels: rootModelsStoredWith(contract, modelName),
-      })
+    ? contractModelToMongoResultShape(model, { modelName, source: { contract, collection } })
     : freezeMongoResultShape({ kind: 'unknown' });
 }

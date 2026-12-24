@@ -433,6 +433,7 @@ class MongoRuntimeImpl
           this.#codecs,
           exec.command.collection,
           codecCtx,
+          { deleted: exec.command.kind === 'findOneAndDelete' },
         );
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
       }

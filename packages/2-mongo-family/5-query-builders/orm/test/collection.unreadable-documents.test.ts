@@ -73,7 +73,7 @@ describe('updateAll()', () => {
       message:
         'Cannot read it. The write was applied before its result was read, so do not repeat it.',
       details: { path: 'email', write: 'applied' },
-      cause: failure.cause,
+      cause: failure,
     });
   });
 
@@ -88,7 +88,8 @@ describe('updateAll()', () => {
       message:
         'Runtime is closed. The write was applied before its result was read, so do not repeat it.',
       fix: 'Wait.',
-      meta: { write: 'applied' },
+      details: { write: 'applied' },
+      cause: closed,
     });
   });
 

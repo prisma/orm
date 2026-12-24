@@ -756,6 +756,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/1-foundation/mongo-contract',
           name: '@internal/mongo-contract',
           entry: 'contract',
+          subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
+          unpublished: {
+            'collection-root-models':
+              'only the MongoDB query builder names the other models of a collection',
+          },
         },
         {
           dir: 'packages/2-mongo-family/1-foundation/mongo-value',
@@ -795,7 +800,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           subpaths: ['.', 'control', 'execution'],
           unpublished: {
             'document-reads':
-              'only the MongoDB ORM and runtime refuse and explain documents they cannot read',
+              'only the MongoDB ORM and runtime refuse documents and explain a failed read',
           },
         },
         {
@@ -807,11 +812,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/5-query-builders/query-builder',
           name: '@internal/mongo-query-builder',
           entry: 'query-builder',
-          subpaths: ['.', 'contract-free'],
-          unpublished: {
-            'shared-collections':
-              'only the MongoDB ORM and query builder name the other models of a collection',
-          },
         },
         {
           dir: 'packages/2-mongo-family/6-transport/mongo-lowering',

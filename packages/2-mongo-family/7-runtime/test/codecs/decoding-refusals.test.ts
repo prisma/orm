@@ -84,7 +84,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(await failureOf(decode({ _id: 1 }, { name: text }))).toEqual({
       code: 'RUNTIME.DECODE_FAILED',
       message: `Failed to decode field name of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. ${REPAIR}`,
-      details: { ...at, problem: 'missing-value', path: 'name', codec: 'test/text@1' },
+      details: { ...at, reason: 'missing-value', path: 'name', codec: 'test/text@1' },
     });
   });
 
@@ -94,7 +94,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
       message: `Failed to decode field name of the document with _id 1 in collection 'users': the document holds null, and the field is required. ${REPAIR}`,
       details: {
         ...at,
-        problem: 'null-value',
+        reason: 'null-value',
         path: 'name',
         codec: 'test/text@1',
         wirePreview: 'null',
@@ -107,12 +107,12 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     ['a list that is null', texts, 'null-value', null],
     ['an embedded document', address, 'missing-value', undefined],
     ['an embedded document that is null', address, 'null-value', null],
-  ] as const)('refuses %s that is required', async (_what, shape, problem, stored) => {
+  ] as const)('refuses %s that is required', async (_what, shape, reason, stored) => {
     const row = stored === undefined ? { _id: 1 } : { _id: 1, f: stored };
     const { details } = await failureOf(decode(row, { f: shape }));
     expect(details).toEqual({
       ...at,
-      problem,
+      reason,
       path: 'f',
       ...(stored === null ? { wirePreview: 'null' } : {}),
     });
@@ -124,7 +124,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
       message: `Failed to decode field tags.1 of the document with _id 1 in collection 'users': the list holds null, and its elements are required. ${REPAIR}`,
       details: {
         ...at,
-        problem: 'null-value',
+        reason: 'null-value',
         path: 'tags.1',
         codec: 'test/text@1',
         wirePreview: 'null',
@@ -136,7 +136,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     const list: MongoFieldShape = { kind: 'array', nullable: false, element: anything };
     expect(await decode({ all: [1, null] }, { all: list })).toEqual({ all: [1, null] });
     expect(await failureOf(decode({ _id: 1, one: null }, { one: anything }))).toMatchObject({
-      details: { problem: 'null-value', path: 'one' },
+      details: { reason: 'null-value', path: 'one' },
     });
   });
 
@@ -144,7 +144,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     const amount = { kind: 'leaf', codecId: 'test/amount@1', nullable: false } as const;
     const amounts: MongoFieldShape = { kind: 'array', nullable: false, element: amount };
     expect(await failureOf(decode({ _id: 1, all: [null] }, { all: amounts }))).toMatchObject({
-      details: { problem: 'null-value', path: 'all.0', codec: 'test/amount@1' },
+      details: { reason: 'null-value', path: 'all.0', codec: 'test/amount@1' },
     });
   });
 
@@ -173,7 +173,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(await failureOf(decode({ _id: 1, tags: 'a' }, { tags: texts }))).toEqual({
       code: 'RUNTIME.DECODE_FAILED',
       message: `Failed to decode field tags of the document with _id 1 in collection 'users': the field holds a list, and a is stored. ${REPAIR}`,
-      details: { ...at, problem: 'not-a-list', path: 'tags', wirePreview: 'a' },
+      details: { ...at, reason: 'not-a-list', path: 'tags', wirePreview: 'a' },
     });
   });
 
@@ -185,7 +185,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
   ])('refuses %s where an embedded document belongs', async (_what, stored) => {
     expect(await failureOf(decode({ _id: 1, home: stored }, { home: address }))).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      details: { ...at, problem: 'not-a-document', path: 'home' },
+      details: { ...at, reason: 'not-a-document', path: 'home' },
     });
   });
 
@@ -193,10 +193,10 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     const homes: MongoFieldShape = { kind: 'array', nullable: false, element: address };
     const row = { _id: 1, homes: [{ city: 'Paris', tags: [] }, { city: 'Rome' }] };
     expect(await failureOf(decode(row, { homes }))).toMatchObject({
-      details: { problem: 'missing-value', path: 'homes.1.tags' },
+      details: { reason: 'missing-value', path: 'homes.1.tags' },
     });
     expect(await failureOf(decode({ _id: 1, homes: [null] }, { homes }))).toMatchObject({
-      details: { problem: 'null-value', path: 'homes.0' },
+      details: { reason: 'null-value', path: 'homes.0' },
     });
   });
 
@@ -205,14 +205,14 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(await decode({ role: 'ADMIN' }, { role })).toEqual({ role: 'ADMIN' });
     expect(await failureOf(decode({ _id: 1, role: 'OWNER' }, { role }))).toEqual({
       code: 'RUNTIME.DECODE_FAILED',
-      message: `Failed to decode field role of the document with _id 1 in collection 'users': OWNER is not a member of the enum that types the field; its members are "USER", "ADMIN". ${REPAIR}`,
+      message: `Failed to decode field role of the document with _id 1 in collection 'users': "OWNER" is not a value of the enum that types the field; the values are "USER" and "ADMIN". ${REPAIR}`,
       details: {
         ...at,
-        problem: 'not-an-enum-member',
+        reason: 'not-an-enum-member',
         path: 'role',
         codec: 'test/text@1',
         wirePreview: 'OWNER',
-        members: ['USER', 'ADMIN'],
+        allowed: ['USER', 'ADMIN'],
       },
     });
   });
@@ -238,6 +238,19 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     });
   });
 
+  it('advises no repair of a document that is deleted', async () => {
+    const missing =
+      "Failed to decode field company of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. The document is deleted, so there is nothing to repair.";
+    const shape: MongoResultShape = { kind: 'document', fields: { company: text } };
+    const failure = (of: MongoResultShape) =>
+      failureOf(decodeMongoRow({ _id: 1 }, of, registry(), 'users', {}, { deleted: true }));
+
+    expect(await failure(shape)).toMatchObject({ message: missing });
+    expect(await failure({ ...shape, otherModels: ['Person'] })).toMatchObject({
+      message: `${missing} Collection 'users' also stores Person, and nothing tells their documents apart, so the document may be one of those. Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.`,
+    });
+  });
+
   it('names the document that was read when a related document does not fit, and not the other models', async () => {
     const shape: MongoResultShape = {
       kind: 'document',
@@ -250,7 +263,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
             kind: 'document',
             nullable: false,
             fields: { title: text },
-            relation: { name: 'posts' },
+            relation: { name: 'posts', collection: 'posts' },
           },
         },
       },
@@ -258,7 +271,7 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(
       await failureOf(decodeMongoRow({ _id: 1, posts: [{ _id: 2 }] }, shape, registry(), 'users')),
     ).toMatchObject({
-      message: `Failed to decode field posts.0.title of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. ${REPAIR}`,
+      message: `Failed to decode field posts.0.title of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. The value is in a document that the relation 'posts' refers to, not in this one. Read that collection itself to find the document and repair it, or leave the relation out of the read.`,
       details: { ...at, path: 'posts.0.title' },
     });
   });
@@ -294,10 +307,10 @@ describe('decodeMongoRow fills a missing list where the shape says so', () => {
 
   it('still refuses a null member and a value that is not a list', async () => {
     expect(await failureOf(decode({ tags: [null] }, { tags: filledTexts }))).toMatchObject({
-      details: { problem: 'null-value' },
+      details: { reason: 'null-value' },
     });
     expect(await failureOf(decode({ tags: 'a' }, { tags: filledTexts }))).toMatchObject({
-      details: { problem: 'not-a-list' },
+      details: { reason: 'not-a-list' },
     });
   });
 });

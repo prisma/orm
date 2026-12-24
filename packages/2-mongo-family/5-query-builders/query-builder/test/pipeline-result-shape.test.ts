@@ -13,7 +13,10 @@ import { contractModelToMongoResultShape } from '../src/result-shape';
 import { testContract } from './fixtures/test-contract';
 
 const orderModel = testContract.domain.namespaces.unbound!.models['Order'];
-const orderShape = contractModelToMongoResultShape(orderModel);
+const orderShape = contractModelToMongoResultShape(orderModel, {
+  modelName: 'Order',
+  source: { contract: testContract, collection: 'orders' },
+});
 
 describe('computePipelineResultShape', () => {
   it('vectorSearch stage carries the input shape through unchanged', () => {

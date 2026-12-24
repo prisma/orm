@@ -46,6 +46,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./collection-root-models": "./dist/collection-root-models.mjs",
     "./data-type": "./dist/data-type.mjs",
     "./entity-kinds": "./dist/entity-kinds.mjs",
     "./normal-form": "./dist/normal-form.mjs",

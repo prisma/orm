@@ -165,10 +165,21 @@ describe('MongoRuntime', () => {
         message: expect.stringMatching(
           / The write was applied before its result was read, so do not repeat it\.$/,
         ),
-        details: { problem: 'missing-value', path: 'name', documentId: '1', write: 'applied' },
+        details: { reason: 'missing-value', path: 'name', documentId: '1', write: 'applied' },
       });
     },
   );
+
+  it.each([
+    ['findOneAndDelete', 'The document is deleted, so there is nothing to repair. The write was'],
+    ['findOneAndUpdate', 'db.raw reads the document as it is stored. The write was'],
+  ])('fits its advice to what %s did', async (kind, advice) => {
+    await expect(
+      runtimeOver(driverYielding([{ _id: 1 }]), kind)
+        .query(planReading('test/upper@1'))
+        .toArray(),
+    ).rejects.toMatchObject({ message: expect.stringContaining(advice) });
+  });
 
   it('says so, keeping the code, when a codec fails with another structured error', async () => {
     const read = (kind: string) =>
@@ -180,7 +191,8 @@ describe('MongoRuntime', () => {
       message:
         'No Temporal. The write was applied before its result was read, so do not repeat it.',
       fix: 'Install a polyfill.',
-      meta: { operation: 'decode', write: 'applied' },
+      details: { operation: 'decode', write: 'applied' },
+      cause: { message: 'No Temporal.' },
     });
     await expect(read('aggregate')).rejects.toMatchObject({
       message: 'No Temporal.',
@@ -235,9 +247,28 @@ describe('MongoRuntime', () => {
       ).rejects.toMatchObject({
         code: 'EXT.REFUSED',
         message: `Not this row. ${applied}`,
-        meta: { write: 'applied' },
+        details: { write: 'applied' },
+        cause: { message: 'Not this row.' },
       });
     });
+  });
+
+  it("passes the application's own error from onRow through as it is, after a write too", async () => {
+    class Denied extends Error {
+      readonly code = 'APP.DENIED';
+    }
+    const denied = new Denied('No.');
+    const middleware: MongoMiddleware = {
+      name: 'denies',
+      onRow: async () => {
+        throw denied;
+      },
+    };
+    await expect(
+      runtimeOver(driverYielding([{ _id: 1 }]), 'insertOne', [middleware])
+        .query(planReading('test/upper@1'))
+        .toArray(),
+    ).rejects.toBe(denied);
   });
 
   it('says nothing about a write the driver refused, or one a middleware answered', async () => {
@@ -259,7 +290,7 @@ describe('MongoRuntime', () => {
     const { details } = await failureOf(
       runtimeOver(driverYielding([]), 'insertOne', [cached]).query(planReading('test/upper@1')),
     );
-    expect(details).toMatchObject({ problem: 'missing-value' });
+    expect(details).toMatchObject({ reason: 'missing-value' });
     expect(details).not.toHaveProperty('write');
   });
 
@@ -268,7 +299,7 @@ describe('MongoRuntime', () => {
       .query(planReading('test/upper@1'))
       .toArray()
       .then(undefined, (failure: unknown) => failure);
-    expect(error).toMatchObject({ details: { problem: 'missing-value' } });
+    expect(error).toMatchObject({ details: { reason: 'missing-value' } });
     expect(error).not.toHaveProperty('details.write');
   });
 

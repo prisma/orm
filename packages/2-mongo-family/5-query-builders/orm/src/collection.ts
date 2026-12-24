@@ -27,11 +27,7 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
-import {
-  assertShapeCodecs,
-  decodeFailureBeforeDelete,
-  failureAfterWrite,
-} from '@internal/mongo-query-ast/document-reads';
+import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -66,7 +62,6 @@ import {
   contractModelToMongoResultShape,
   type PagingCount,
 } from '@internal/mongo-query-builder';
-import { rootModelsStoredWith } from '@internal/mongo-query-builder/shared-collections';
 import type { MongoValue } from '@internal/mongo-value';
 import {
   isMongoPreparedParamRef,
@@ -81,6 +76,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
+import { decodeFailureBeforeDelete } from './decode-failure-before-delete';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -1163,7 +1159,7 @@ export class MongoCollectionImpl<
       this.#contract.storage.storageHash,
       model,
       this.#contract,
-      rootModelsStoredWith(this.#contract, this.#modelName),
+      this.#modelName,
     );
   }
 
@@ -1217,7 +1213,10 @@ export class MongoCollectionImpl<
     const model = this.#modelWithVariantFields();
     const idField = model === undefined ? undefined : ownDocumentIdFieldOf(model)?.field;
     return idField
-      ? contractFieldToMongoFieldShape(idField)
+      ? contractFieldToMongoFieldShape(idField, {
+          contract: this.#contract,
+          collection: this.#collectionName,
+        })
       : Object.freeze({ kind: 'unknown' as const });
   }
 
@@ -1254,8 +1253,8 @@ export class MongoCollectionImpl<
     const kept = keptStoredKeys(this.#state);
     return contractModelToMongoResultShape(model, {
       ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
+      modelName: this.#modelName,
       source: { contract: this.#contract, collection: this.#collectionName },
-      otherModels: rootModelsStoredWith(this.#contract, this.#modelName),
     });
   }
 
@@ -1510,7 +1509,7 @@ export class MongoCollectionImpl<
   }
 
   /**
-   * A contract without a collection validator (TypeScript builder, Prisma 6 schema) stores whatever reaches the driver, so a value outside the field's enum is refused here.
+   * A contract without a collection validator (one read from a Prisma 6 schema) stores whatever reaches the driver, so a value outside the field's enum is refused here.
    */
   #assertEnumValues(field: ContractField, value: unknown, path: string): void {
     const valueSet = field.valueSet;

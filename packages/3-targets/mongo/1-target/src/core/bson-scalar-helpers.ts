@@ -217,7 +217,7 @@ export function doubleDecode(codecId: string, wire: unknown): number {
   const number = wireNumber(wire);
   if (typeof number === 'number') return number;
   if (number !== undefined && isSafeIntegerBigint(number)) return Number(number);
-  return refuseWire(codecId, 'a number a double holds exactly', wire);
+  return refuseWire(codecId, `a double, an int, or a long ${SAFE_INTEGERS}`, wire);
 }
 
 export function int32Decode(codecId: string, wire: unknown): number {

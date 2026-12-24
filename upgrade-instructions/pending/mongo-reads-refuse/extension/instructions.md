@@ -11,7 +11,7 @@ changes:
         - '\bMongoMiddleware\b'
   - id: mongo-result-shape-source
     summary: |
-      `compileMongoQuery` takes the contract where it took the contract's storage, `contractModelToMongoResultShape` takes `source: { contract, collection }` where it took `storage`, and the second argument of `contractFieldToMongoFieldShape` is that `source`.
+      `compileMongoQuery` takes the contract where it took the contract's storage, and the model's name after it, `contractModelToMongoResultShape` takes `modelName` and `source: { contract, collection }` where it took `storage`, and the second argument of `contractFieldToMongoFieldShape` is that `source`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -25,6 +25,16 @@ changes:
 **A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so `fromWire` has to refuse a stored value the codec's type does not hold. Any error it throws becomes a `RUNTIME.DECODE_FAILED` that names the document and the field.
 
 - Check the type of the wire value before you use it, and throw when it is another one. An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint` objects, so accept those where the codec reads a number.
+
+  ```ts
+  // Before
+  fromWire: (wire: string) => wire,
+  // After
+  fromWire: (wire: unknown) => {
+    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    return wire;
+  },
+  ```
 - `fromWire` is still not called for `null` or a missing value in an optional field. In a required field both now fail. A `null` in a list whose elements are required reaches `fromWire` when the BSON types of the codec's data type include `null` or are not limited, and fails otherwise.
 
 **A plan with a `resultShape` you write yourself.** `nullable: false` is now checked, as are `kind: 'array'` and `kind: 'document'`. Set `nullable: true` where a value may be missing, and use `kind: 'unknown'` for a position that may hold anything.
@@ -43,9 +53,9 @@ contractModelToMongoResultShape(model, { storage: contract.storage });
 contractFieldToMongoFieldShape(field, contract.storage);
 
 // After
-compileMongoQuery(collection, state, storageHash, model, contract);
-contractModelToMongoResultShape(model, { source: { contract, collection } });
+compileMongoQuery(collection, state, storageHash, model, contract, modelName);
+contractModelToMongoResultShape(model, { modelName, source: { contract, collection } });
 contractFieldToMongoFieldShape(field, { contract, collection });
 ```
 
-`collection` is the name of the collection that stores the model's documents. The shape needs it to know whether a missing list reads as `[]`.
+`collection` is the name of the collection that stores the model's documents. The shape needs it to know whether a missing list reads as `[]`, and the model's name to know which other models the collection stores. `source` is required in both functions: without the contract a shape would leave values unchecked.

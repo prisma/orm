@@ -89,19 +89,29 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
     ['String', mongoStringCodec, new ObjectId(HEX), 'a string; received an objectId'],
     ['Boolean', mongoBooleanCodec, new Int32(1), 'a boolean; received 1'],
     ['Boolean', mongoBooleanCodec, 'true', 'a boolean; received string "true"'],
-    ['Float', mongoDoubleCodec, '5', 'a number a double holds exactly; received string "5"'],
-    ['Float', mongoDoubleCodec, new Date(5), 'a number a double holds exactly; received a Date'],
+    [
+      'Float',
+      mongoDoubleCodec,
+      '5',
+      'a double, an int, or a long from -9007199254740991 to 9007199254740991; received string "5"',
+    ],
+    [
+      'Float',
+      mongoDoubleCodec,
+      new Date(5),
+      'a double, an int, or a long from -9007199254740991 to 9007199254740991; received a Date',
+    ],
     [
       'Float',
       mongoDoubleCodec,
       Long.fromBigInt(2n ** 53n + 1n),
-      'a number a double holds exactly; received 9007199254740993',
+      'a double, an int, or a long from -9007199254740991 to 9007199254740991; received 9007199254740993',
     ],
     [
       'Float',
       mongoDoubleCodec,
       Decimal128.fromString('5.5'),
-      'a number a double holds exactly; received a decimal',
+      'a double, an int, or a long from -9007199254740991 to 9007199254740991; received a decimal',
     ],
     [
       'Int',

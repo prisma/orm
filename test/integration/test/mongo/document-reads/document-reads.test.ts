@@ -132,11 +132,11 @@ describe('a document that lacks a required list', () => {
     async (collection) => {
       await stored(collection).insertOne({ _id: id, name: 'Ada' });
       await expect(database().orm[collection].all().toArray()).rejects.toMatchObject(
-        failure(collection, { problem: 'missing-value', path: 'tags' }),
+        failure(collection, { reason: 'missing-value', path: 'tags' }),
       );
       await stored(collection).updateOne({ _id: id }, { $set: { tags: null } });
       await expect(database().orm[collection].first()).rejects.toMatchObject(
-        failure(collection, { problem: 'null-value', path: 'tags' }),
+        failure(collection, { reason: 'null-value', path: 'tags' }),
       );
     },
   );
@@ -149,13 +149,13 @@ describe('a document that lacks a required list', () => {
   it('fails inside an embedded document', async () => {
     await stored('users').insertOne({ ...fits, home: { city: 'Paris' } });
     await expect(database().orm.users.first()).rejects.toMatchObject(
-      failure('users', { problem: 'missing-value', path: 'home.tags' }),
+      failure('users', { reason: 'missing-value', path: 'home.tags' }),
     );
   });
 });
 
 describe('a required field with no value fails', () => {
-  const missing = failure('users', { problem: 'missing-value', path: 'name' });
+  const missing = failure('users', { reason: 'missing-value', path: 'name' });
 
   beforeEach(async () => {
     await stored('users').insertOne({ _id: id, tags: [] });
@@ -166,7 +166,7 @@ describe('a required field with no value fails', () => {
     await expect(database().orm.posts.include('author').first()).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       details: {
-        problem: 'missing-value',
+        reason: 'missing-value',
         collection: 'posts',
         path: 'author.name',
         documentId: other.toHexString(),
@@ -259,7 +259,7 @@ describe('a read that selects fields', () => {
 
     expect(await names.limit(1).all()).toEqual([{ name: 'Ada' }]);
     await expect(names.all().toArray()).rejects.toMatchObject({
-      details: { problem: 'value-refused', path: 'name', documentId: other.toHexString() },
+      details: { reason: 'value-refused', path: 'name', documentId: other.toHexString() },
     });
   });
 
@@ -268,7 +268,7 @@ describe('a read that selects fields', () => {
     const db = database();
     expect(await db.orm.users.select('name').all()).toEqual([{ name: 'Ada' }]);
     await expect(db.orm.users.select('_id').all().toArray()).rejects.toMatchObject({
-      details: { problem: 'value-refused', path: '_id', documentId: '"not an ObjectId"' },
+      details: { reason: 'value-refused', path: '_id', documentId: '"not an ObjectId"' },
     });
   });
 });
@@ -278,9 +278,9 @@ describe('an enum', () => {
     await stored('users').insertOne({ ...fits, role: 'owner' });
     await expect(database().orm.users.first()).rejects.toMatchObject(
       failure('users', {
-        problem: 'not-an-enum-member',
+        reason: 'not-an-enum-member',
         path: 'role',
-        members: ['user', 'admin'],
+        allowed: ['user', 'admin'],
       }),
     );
   });
@@ -302,7 +302,7 @@ describe('a time stored in another form than a write stores', () => {
     for (const _id of ['a', 'b', 'c', 'd']) {
       await expect(shops.where({ _id }).first()).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
-        details: { problem: 'value-refused', path: 'opensAt' },
+        details: { reason: 'value-refused', path: 'opensAt' },
       });
     }
     expect(await shops.where({ opensAt: '09:30' }).all()).toEqual([]);
@@ -360,7 +360,7 @@ describe('a collection that stores two models', () => {
       message: expect.stringMatching(
         /Collection 'people' also stores Person, .*filter that only its own documents match.*discriminator.*separate collections/,
       ),
-      details: { problem: 'missing-value', collection: 'people', path: 'company' },
+      details: { reason: 'missing-value', collection: 'people', path: 'company' },
     });
   });
 

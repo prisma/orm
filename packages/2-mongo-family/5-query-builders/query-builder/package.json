@@ -45,7 +45,6 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./contract-free": "./dist/exports/contract-free.mjs",
-    "./shared-collections": "./dist/exports/shared-collections.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

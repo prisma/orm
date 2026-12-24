@@ -36,10 +36,11 @@ function includeShape(
   contract: MongoShapeSource['contract'],
 ): MongoFieldShape {
   const target = contractModelToMongoResultShape(include.targetModel, {
+    modelName: include.targetModelName,
     source: { contract, collection: include.from },
   });
   const fields = target.kind === 'document' ? target.fields : {};
-  const relation = { name: include.relationName };
+  const relation = { name: include.relationName, collection: include.from };
   return isToOne(include)
     ? { kind: 'document', nullable: true, fields, relation }
     : {
@@ -76,7 +77,7 @@ export function compileMongoQuery(
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
   contract: MongoShapeSource['contract'],
-  otherModels: readonly string[] = [],
+  modelName: string,
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 
@@ -120,8 +121,8 @@ export function compileMongoQuery(
     includes: Object.fromEntries(
       state.includes.map((inc) => [inc.alias, includeShape(inc, contract)]),
     ),
+    modelName,
     source: { contract, collection },
-    otherModels,
   });
 
   return { collection, command, meta, resultShape };

@@ -141,7 +141,7 @@ describe('Mongo runtime decode integration', { timeout: timeouts.spinUpMongoMemo
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',
-          problem: 'value-refused',
+          reason: 'value-refused',
           collection: 'posts',
           path: 'price',
           documentId: '65f0000000000000000000b2',

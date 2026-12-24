@@ -6,7 +6,7 @@ import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import { shapeCodecMissing } from '@internal/mongo-query-ast/document-reads';
 import type {
   MongoCodecLookup,
-  MongoDecodeProblem,
+  MongoDecodeFailureReason,
   MongoFieldShape,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
@@ -51,33 +51,54 @@ function describeDocumentId(id: unknown): string | undefined {
 /** The stored document a field is read from, as a decode failure names it. */
 interface DocumentLocation {
   readonly collection: string;
-  readonly documentId: string | undefined;
-  /** Empty inside an included relation, whose documents are in another collection. */
+  /** The `_id` as the driver read it; `undefined` when the row has none. */
+  readonly id: unknown;
   readonly otherModels: readonly string[];
+  /** The included relation the field is inside, if any. Its documents are in another collection. */
+  readonly relation: string | undefined;
+  /** Whether the command that returned the document has deleted it. */
+  readonly deleted: boolean;
 }
 
 const REPAIR =
   'Repair the stored value, change the type of the field to one that holds it, or leave the field out of the read. db.raw reads the document as it is stored.';
 
-function adviceFor({ collection, otherModels }: DocumentLocation): string {
-  if (otherModels.length === 0) return REPAIR;
-  return `Collection '${collection}' also stores ${otherModels.join(', ')}, and nothing tells their documents apart, so the document may be one of those. Read this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections. If the document is of this model: ${REPAIR}`;
+const DELETED = 'The document is deleted, so there is nothing to repair.';
+
+function adviceFor({ collection, otherModels, relation, deleted }: DocumentLocation): string {
+  if (relation !== undefined) {
+    return `The value is in a document that the relation '${relation}' refers to, not in this one. Read that collection itself to find the document and repair it, or leave the relation out of the read.`;
+  }
+  if (otherModels.length === 0) return deleted ? DELETED : REPAIR;
+  const mixed = `Collection '${collection}' also stores ${otherModels.join(', ')}, and nothing tells their documents apart, so the document may be one of those.`;
+  if (deleted) {
+    return `${DELETED} ${mixed} Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.`;
+  }
+  return `${mixed} Read this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections. If the document is of this model: ${REPAIR}`;
+}
+
+function listOf(members: readonly JsonValue[]): string {
+  const described = members.map((member) => JSON.stringify(member));
+  return described.length > 1
+    ? `${described.slice(0, -1).join(', ')} and ${described.at(-1)}`
+    : described.join('');
 }
 
 function decodeFailure(
-  problem: MongoDecodeProblem,
+  reason: MongoDecodeFailureReason,
   location: DocumentLocation,
   path: string,
   detail: string,
   meta: Readonly<Record<string, unknown>> = {},
 ): RuntimeErrorEnvelope {
-  const { collection, documentId } = location;
+  const { collection } = location;
+  const documentId = describeDocumentId(location.id);
   const document = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(detail) ? detail : `${detail}.`;
   return runtimeError(
     'RUNTIME.DECODE_FAILED',
     `Failed to decode field ${path}${document} in collection '${collection}'${sentence} ${adviceFor(location)}`,
-    { ...meta, problem, collection, path, ...ifDefined('documentId', documentId) },
+    { ...meta, reason, collection, path, ...ifDefined('documentId', documentId) },
   );
 }
 
@@ -150,7 +171,7 @@ function isMember(
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. For a field of an included relation they are still those of the document that was read, and the path starts with the relation. ADR 356.
+ * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. For a field of an included relation they are still those of the document that was read, and the path starts with the relation. `deleted` says that the command which returned the row has deleted the document. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -158,6 +179,7 @@ export async function decodeMongoRow(
   registry: MongoCodecLookup,
   collection: string,
   ctx: CodecCallContext = {},
+  { deleted = false }: { readonly deleted?: boolean } = {},
 ): Promise<unknown> {
   if (shape.kind === 'unknown') {
     return row;
@@ -197,13 +219,14 @@ export async function decodeMongoRow(
           throw valueRefused(error, location, path, codecId, wire);
         }
         if (members !== undefined && !isMember(value, members, codec)) {
-          const preview = previewWireValue(wire);
+          const wirePreview = previewWireValue(wire);
+          const received = typeof wire === 'string' ? JSON.stringify(wirePreview) : wirePreview;
           throw decodeFailure(
             'not-an-enum-member',
             location,
             path,
-            `: ${preview} is not a member of the enum that types the field; its members are ${members.map((member) => JSON.stringify(member)).join(', ')}`,
-            { codec: codecId, wirePreview: preview, members },
+            `: ${received} is not a value of the enum that types the field; the values are ${listOf(members)}`,
+            { codec: codecId, wirePreview, allowed: members },
           );
         }
         assign(value);
@@ -296,18 +319,15 @@ export async function decodeMongoRow(
         // Keys the shape does not name stay, so that writing the document back does not lose them.
         const nested: Record<string, unknown> = { ...value };
         assign(nested);
-        const inside = {
+        const { row, relation } = fieldShape;
+        const inside: DocumentLocation = {
           ...location,
-          ...(fieldShape.row ? { documentId: describeDocumentId(value['_id']) } : {}),
-          ...(fieldShape.relation === undefined ? {} : { otherModels: [] }),
+          ...(row ? { id: value['_id'] } : {}),
+          ...(relation === undefined ? {} : { relation: relation.name }),
         };
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
-          walkField(
-            ownValue(value, fk),
-            fShape,
-            fieldShape.row ? fk : `${path}.${fk}`,
-            inside,
-            (v) => defineOwn(nested, fk, v),
+          walkField(ownValue(value, fk), fShape, row ? fk : `${path}.${fk}`, inside, (v) =>
+            defineOwn(nested, fk, v),
           );
         }
         return;
@@ -351,8 +371,10 @@ export async function decodeMongoRow(
 
   const location: DocumentLocation = {
     collection,
-    documentId: describeDocumentId(rowObj['_id']),
+    id: rowObj['_id'],
     otherModels: shape.otherModels ?? [],
+    relation: undefined,
+    deleted,
   };
   for (const [k, fShape] of Object.entries(shape.fields)) {
     walkField(ownValue(rowObj, k), fShape, k, location, (v) => defineOwn(out, k, v));

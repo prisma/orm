@@ -69,7 +69,7 @@ async function readOf(field: Field, value: unknown): Promise<unknown> {
           code: 'RUNTIME.DECODE_FAILED',
           details: { collection: 'T', documentId: HEX },
         });
-        return error.details['problem'];
+        return error.details['reason'];
       },
     );
 }
@@ -136,8 +136,8 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
     ['point', 'without its int', { s: [] }, 'missing-value'],
     ['point', 'array', [{ x: Long.fromNumber(1), s: [] }], 'not-a-document'],
     ['points', 'one document', { x: Long.fromNumber(1), s: [] }, 'not-a-list'],
-  ])('%s <- %s fails, as in Prisma 6', async (field, _label, value, problem) => {
-    expect(await readOf(field, value)).toBe(problem);
+  ])('%s <- %s fails, as in Prisma 6', async (field, _label, value, reason) => {
+    expect(await readOf(field, value)).toBe(reason);
   });
 
   /** The values Prisma 6 reads and Prisma 8 refuses. The upgrade instructions list each; a UUID in a `Bytes` field is left to the project that changes `Binary`. */
@@ -151,8 +151,8 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
     ['points', '[null]', [null], 'null-value'],
     ['pointo', 'string', 'x', 'not-a-document'],
     ['json', 'date', new Date(0), 'value-refused'],
-  ])('%s <- %s fails, where Prisma 6 reads it', async (field, _label, value, problem) => {
-    expect(await readOf(field, value)).toBe(problem);
+  ])('%s <- %s fails, where Prisma 6 reads it', async (field, _label, value, reason) => {
+    expect(await readOf(field, value)).toBe(reason);
   });
 
   it('does not find a filled list by a filter until it is written', async () => {
@@ -164,7 +164,18 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
     expect(await found()).toEqual([]);
     expect(await read()).toEqual([{ id: HEX, tags: [] }]);
 
-    await stored().updateMany({ tags: null }, { $set: { tags: [] } });
+    await stored().insertMany([
+      { _id: new ObjectId(), tags: null },
+      { _id: new ObjectId(), tags: ['a', null] },
+    ] as never);
+    // `tags: null` alone also matches a list with a null in it, and would empty that list.
+    const { modifiedCount } = await stored().updateMany(
+      { tags: { $eq: null, $not: { $type: 'array' } } },
+      { $set: { tags: [] } },
+    );
+    expect(modifiedCount).toBe(2);
+    expect(await stored().findOne({ tags: 'a' })).toMatchObject({ tags: ['a', null] });
+    await stored().deleteMany({ _id: { $ne: ID } });
 
     expect(await found()).toEqual([{ id: HEX, tags: [] }]);
     expect(await read()).toEqual([{ id: HEX, tags: [] }]);

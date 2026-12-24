@@ -5,8 +5,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "87a4c899b8661352",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias. It also takes the contract in place of the contract's storage, because an enum's members and the default control policy, which decide what a read refuses, are outside the storage. See upgrade-instructions/pending/mongo-reads-refuse."
+    "fingerprint": "bff7e4b4e5c5442f",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias. It also takes the contract in place of the contract's storage, because an enum's members and the default control policy, which decide what a read refuses, are outside the storage, and then the model's name, which tells it from the other models its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
     "path": "./query-builder",
@@ -14,7 +14,16 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "c3fdb6c80055a04f",
-    "reason": "Its optional second argument is the contract and the collection in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage. See upgrade-instructions/pending/mongo-reads-refuse."
+    "fingerprint": "b28e14219b9048b5",
+    "reason": "Its second argument is the contract and the collection in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage. It is required, because a shape made without it would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
+  },
+  {
+    "path": "./query-builder",
+    "export": "contractModelToMongoResultShape",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "9fe1a970357d64d8",
+    "reason": "Its options are required: `source`, the contract and the collection, in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage; and `modelName`, which tells the model from the others its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

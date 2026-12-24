@@ -129,16 +129,7 @@ const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all
 
 Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `await db.orm.users.all()` yields an array; see *Consuming the result* in [`queries.md`](./queries.md).
 
-**A stored document that does not fit the contract fails the read.** MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. The read then throws `RUNTIME.DECODE_FAILED`, with `details.problem`, `details.path` and `details.documentId`, instead of returning a value the type does not allow. One such document fails the whole query. An optional field that is missing reads as `null`. For a field of an included document, `documentId` is that of the document you read, and `path` starts with the relation (`author.name`): read the related collection itself to find the one to repair.
-
-- To read the rest, leave the field out: `.select('title')`.
-- To repair it, look at the stored document with `db.raw`, then write the field with `updateAndCount`, which returns no document.
-- `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat the write. An error without it, such as a lost connection, does not prove that nothing was stored.
-- To delete documents that cannot be read, use `deleteAndCount`. `deleteAll` reads them first, to return them, and deletes nothing when one does not fit.
-- When another program, or Prisma 6, writes to the same collections, find such documents before the application does: run `references/scripts/find-unreadable-documents.ts` of this skill from the root of the application, with the path of `contract.json` and a database URL. It only reads. Pass `--extensions <module>` when the client takes `extensions`.
-- When two models share a collection without a discriminator, reading one fails on a document of the other. Filter on a field only one of them has: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof: a document of the other model with the same required fields comes back as a row.
-- When you add a required field to a collection that has documents, backfill it before you deploy the new contract. When you add an enum member, do the reverse: deploy the contract everywhere, then write the value.
-- With a Prisma 6 schema, a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`.
+When a read throws `RUNTIME.DECODE_FAILED`, see [A stored document that does not fit the contract](#workflow--a-stored-document-that-does-not-fit-the-contract).
 
 ## Workflow — Eager-loading relations (`.include`)
 
@@ -207,6 +198,38 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+
+## Workflow — A stored document that does not fit the contract
+
+MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. A read then throws `RUNTIME.DECODE_FAILED` instead of returning a value the type does not allow: `details.reason` says what is wrong, `details.path` and `details.documentId` where. The path has the stored names; `select` and the ORM's writes take the names in the contract, so for `name String @map("full_name")` the error says `full_name` and you write `name`. One such document fails the whole query. For a field of an included document, `documentId` is that of the document you read, and `path` starts with the relation (`author.name`): read the related collection itself to find the one to repair.
+
+- **Was it a write?** `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat it. An error without `write` does not prove that nothing was stored.
+- **To read the rest,** leave the field out: `.select('title')`.
+- **To repair it,** look at what is stored, show the user, and let them choose the value. Then write it with `updateAndCount`, which returns no document:
+
+  ```typescript
+  import { ObjectId } from '@prisma/orm-mongo/bson';
+
+  const runtime = await db.runtime();
+  const [stored] = await runtime.query(
+    db.raw.collection('users').aggregate([{ $match: { _id: new ObjectId(documentId) } }]).build(),
+  );
+  await db.orm.users.where({ id: documentId }).updateAndCount({ name: 'Ada' });
+  ```
+
+  The raw filter takes stored names and the stored type of the id; `documentId` is its text. If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error names one field, so look for others in `stored`. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
+- **To delete it,** use `deleteAndCount`. `deleteAll` reads the documents first, and deletes nothing when one does not fit.
+- **To find every such document,** from the root of the application:
+
+  ```bash
+  DATABASE_URL='mongodb://…/<database>' node <this skill's folder>/references/scripts/find-unreadable-documents.ts <path to contract.json>
+  ```
+
+  It only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
+- **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
+- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`.
+
+`select` always asks MongoDB for `_id` too, so an index answers a query alone only when it holds `_id`.
 
 ## Workflow — Aggregates
 

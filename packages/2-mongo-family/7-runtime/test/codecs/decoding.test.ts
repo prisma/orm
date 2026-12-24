@@ -634,7 +634,7 @@ describe('decodeMongoRow', () => {
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',
-          problem: 'value-refused',
+          reason: 'value-refused',
           collection: 'posts',
           path: 'price',
           codec: 'mongo/decimal128@1',

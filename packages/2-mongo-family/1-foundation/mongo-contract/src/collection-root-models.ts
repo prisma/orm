@@ -1,4 +1,6 @@
-import type { ContractModelBase } from '@internal/contract/types';
+import type { ApplicationDomain, ContractModelBase } from '@internal/contract/types';
+import { defaultMongoDomainNamespaceId } from './default-namespace';
+import { mongoModelsOf } from './mongo-models';
 
 export type StoredModel = Pick<ContractModelBase, 'storage' | 'base' | 'owner'>;
 
@@ -18,4 +20,24 @@ export function collectionRootModelsOf(
   }
   for (const names of roots.values()) names.sort();
   return Object.fromEntries(roots);
+}
+
+const rootModelsByCollection = new WeakMap<
+  ApplicationDomain,
+  Readonly<Record<string, readonly string[]>>
+>();
+
+/** The root models that share a collection with root model `modelName`. No discriminator tells their documents apart, so each of them is read from every document of the collection. ADR 324. */
+export function rootModelsStoredWith(
+  contract: { readonly domain: ApplicationDomain },
+  modelName: string,
+): readonly string[] {
+  const { domain } = contract;
+  let roots = rootModelsByCollection.get(domain);
+  if (roots === undefined) {
+    roots = collectionRootModelsOf({ ...mongoModelsOf(domain, defaultMongoDomainNamespaceId) });
+    rootModelsByCollection.set(domain, roots);
+  }
+  const together = Object.values(roots).find((names) => names.includes(modelName)) ?? [];
+  return together.filter((name) => name !== modelName);
 }

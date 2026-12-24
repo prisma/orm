@@ -89,7 +89,8 @@ export type MongoFieldShape =
                                  readonly members?: readonly JsonValue[] }
   | { readonly kind: 'document'; readonly nullable: boolean;
                                  readonly fields: Readonly<Record<string, MongoFieldShape>>;
-                                 readonly relation?: { readonly name: string } }
+                                 readonly row?: true;
+                                 readonly relation?: { readonly name: string; readonly collection: string } }
   | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape;
                                  readonly whenMissing?: { readonly kind: 'empty-list' } }
   | { readonly kind: 'unknown' };
@@ -110,7 +111,8 @@ A row field that the shape *doesn't mention at all* also passes through unchange
 
 - **`members`** on a leaf: the field is typed by an enum, and these are its members in the form `contract.json` holds them. The runtime compares the decoded value, through the codec's own conversion to that form.
 - **`whenMissing: { kind: 'empty-list' }`** on an array: the document may lack the list, or hold `null`, and it then reads as `[]`. Without it such a document fails.
-- **`relation: { name }`** on a document that an include brought in. It is of another collection than the plan's, so a failure inside it does not speak of `otherModels`.
+- **`relation: { name, collection }`** on a document that an include joined into the one that was read. A failure inside it names the document that was read, with a path that starts with the relation, and says that the value is in the related collection.
+- **`row: true`**, which was there before, on a stored document of the plan's own collection inside a command's answer, such as the document an insert returns. A failure inside it names that document, with a path that starts there. The two never meet on one node: a `row` is what the plan is about, and a `relation` is what was joined to it.
 - **`otherModels`** on the root document: other models whose documents the collection stores with nothing to tell them apart. The failure names them, because the document may be one of theirs.
 
 ```ts
@@ -153,14 +155,14 @@ for await (const rawRow of stream) {
 
 `decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). A nullable position that is missing or `null` reads as `null` without a codec call, and a `kind: 'unknown'` slot anywhere in the tree is pass-through. Everything else that does not fit the shape fails ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md)). A `codecId` with no entry in the registry is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent.
 
-A failure is a `RUNTIME.DECODE_FAILED` whose `problem` says what does not fit. When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
+A failure is a `RUNTIME.DECODE_FAILED` whose `reason` says what does not fit. When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
 
 ```ts
 RuntimeError {
   code: 'RUNTIME.DECODE_FAILED',
   message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom. …",
   details: {
-    problem: 'value-refused',
+    reason: 'value-refused',
     collection: 'users',
     path: 'address.city',          // dot-joined; arrays use numeric indices, e.g. tags.0
     codec: 'mongo/string@1',

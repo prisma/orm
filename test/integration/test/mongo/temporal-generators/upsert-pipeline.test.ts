@@ -56,7 +56,7 @@ describe('Mongo upsert that keeps a create value for a field with an update defa
     // Popping from a list the new document does not have leaves it without the list, which a read of `scores` refuses.
     await expect(upsert()).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      details: { problem: 'missing-value', path: 'scores', write: 'applied' },
+      details: { reason: 'missing-value', path: 'scores', write: 'applied' },
     });
     const inserted = await stored.findOne({ key: 'k' });
     expect(inserted).toMatchObject({ key: 'k', tags: ['c'], factor: 0, updatedAt: y2k });

@@ -1,7 +1,7 @@
 # From the root of the repository, after a build: bash projects/mongo-document-reads/list-update/go.sh
 set -eu
 here=projects/mongo-document-reads/list-update; name=mongo-list-update; port=27391
-trap 'podman rm -f -v $name-p6 $name >/dev/null 2>&1 || true' EXIT
+trap 'for c in $name-p6 $name; do podman rm -f -v $c >/dev/null 2>&1 || true; done' EXIT
 podman run -d --rm --name $name -p 127.0.0.1:$port:27017 docker.io/library/mongo:8 --replSet rs0 --bind_ip_all >/dev/null
 until podman exec $name mongosh --quiet --eval 'try { rs.status().ok } catch { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] }).ok }' >/dev/null 2>&1; do sleep 1; done
 sleep 3
