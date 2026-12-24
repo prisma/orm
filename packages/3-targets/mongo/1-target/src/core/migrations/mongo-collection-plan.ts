@@ -313,8 +313,8 @@ function planCollectionDiff(
     if (immutableChange) {
       conflicts.push({
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: `Cannot change immutable collection option '${immutableChange.option}' on ${collName}`,
-        why: `Prisma does not plan a change to the '${immutableChange.option}' option of a collection that exists: ${changedValuesText(immutableChange)}. Give the option its old value in the contract again, or create a new collection and copy the documents into it.`,
+        summary: `Cannot change collection option '${immutableChange.option}' on ${collName}`,
+        why: `Prisma cannot plan a change to the '${immutableChange.option}' option of a collection that exists: ${changedValuesText(immutableChange)}. Give the option its old value in the contract again.`,
       });
     }
 

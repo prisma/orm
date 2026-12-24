@@ -323,7 +323,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Give the field its stored name "value" again (with @map("value") in PSL); then run `prisma contract emit`; then run the command again without this statement.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Give the field its stored name "value" again (with .mongo({ field: "value" }) on the field); then run `prisma contract emit`; then run the command again without this statement.',
       },
     ]);
   });

@@ -1389,8 +1389,8 @@ function planFieldRename(
     return refuse(
       `collection "${collection}" is a time-series collection`,
       changed === undefined
-        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
-        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
+        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) on the field)`)}; then run the command again without this statement.`
+        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) on the field)`)}; then run the command again.`,
     );
   }
   if (statement !== undefined && statementLabel !== undefined) {
