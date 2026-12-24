@@ -6,8 +6,12 @@ import {
 import {
   canonicalize,
   indexLookupKey,
+  isSameValidatorSchema,
   type MongoContract,
-  validatorDocumentShapesOf,
+  type PairedDocumentShape,
+  type ParsedValidator,
+  pairValidators,
+  parseValidator,
 } from '@internal/mongo-contract';
 import type {
   MongoSchemaCollectionOptions,
@@ -39,7 +43,7 @@ function validatorsEqual(
   return (
     a.validationLevel === b.validationLevel &&
     a.validationAction === b.validationAction &&
-    canonicalize(a.jsonSchema) === canonicalize(b.jsonSchema)
+    isSameValidatorSchema(a.jsonSchema, b.jsonSchema)
   );
 }
 
@@ -47,17 +51,22 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** Each field a root model or variant of the validator declares, with the distinct schemas they give it, in canonical form. */
-function propertiesOf(schema: Record<string, unknown>): Record<string, string> {
-  const schemas = new Map<string, Set<string>>();
-  for (const shape of validatorDocumentShapesOf(schema)) {
+/** Each field a root model or variant of the validator declares, with the schemas they give it. */
+function propertiesOf({ documentShapes }: ParsedValidator): Record<string, readonly unknown[]> {
+  const schemas = new Map<string, unknown[]>();
+  for (const shape of documentShapes) {
     for (const [field, fieldSchema] of Object.entries(shape.properties)) {
-      schemas.set(field, (schemas.get(field) ?? new Set()).add(canonicalize(fieldSchema)));
+      schemas.set(field, [...(schemas.get(field) ?? []), fieldSchema]);
     }
   }
-  return Object.fromEntries(
-    [...schemas].map(([field, distinct]) => [field, [...distinct].sort().join('|')]),
-  );
+  return Object.fromEntries(schemas);
+}
+
+/** Whether two lists hold the same schemas, whatever their order and however often each appears. */
+function sameSchemas(a: readonly unknown[], b: readonly unknown[]): boolean {
+  const allIn = (schemas: readonly unknown[], others: readonly unknown[]) =>
+    schemas.every((schema) => others.some((other) => isSameValidatorSchema(schema, other)));
+  return allIn(a, b) && allIn(b, a);
 }
 
 interface PropertyChanges {
@@ -66,14 +75,16 @@ interface PropertyChanges {
   readonly removed: readonly string[];
 }
 
-function propertyChanges(
-  origin: Readonly<Record<string, unknown>>,
-  dest: Readonly<Record<string, unknown>>,
+function propertyChanges<Property>(
+  origin: Readonly<Record<string, Property>>,
+  dest: Readonly<Record<string, Property>>,
+  isSame: (a: Property, b: Property) => boolean,
 ): PropertyChanges {
   return {
-    changed: Object.keys(dest).filter(
-      (field) => Object.hasOwn(origin, field) && origin[field] !== dest[field],
-    ),
+    changed: Object.entries(dest).flatMap(([field, property]) => {
+      const before = Object.hasOwn(origin, field) ? origin[field] : undefined;
+      return before === undefined || isSame(before, property) ? [] : [field];
+    }),
     added: Object.keys(dest).filter((field) => !Object.hasOwn(origin, field)),
     removed: Object.keys(origin).filter((field) => !Object.hasOwn(dest, field)),
   };
@@ -81,21 +92,14 @@ function propertyChanges(
 
 /** The property changes of each kind of document both validators describe that the collection-wide changes do not name, each in the words of the documents it applies to. */
 function shapeChanges(
-  origin: MongoSchemaValidator,
-  dest: MongoSchemaValidator,
+  pairs: readonly PairedDocumentShape[],
   named: PropertyChanges,
 ): PropertyChanges {
-  const canonical = (properties: Readonly<Record<string, unknown>>) =>
-    Object.fromEntries(
-      Object.entries(properties).map(([field, schema]) => [field, canonicalize(schema)]),
-    );
-  const shapesBefore = validatorDocumentShapesOf(origin.jsonSchema);
-  const changes = validatorDocumentShapesOf(dest.jsonSchema).flatMap((shape) => {
-    const before = shapesBefore.find(({ key }) => key === shape.key);
-    if (before === undefined || shape.discriminator === undefined) return [];
-    const { field, value } = shape.discriminator;
+  const changes = pairs.flatMap(({ before, after, matchedBy }) => {
+    if (matchedBy !== 'kind' || after.discriminator === undefined) return [];
+    const { field, value } = after.discriminator;
     const where = ` in documents whose ${field} is ${JSON.stringify(value)}`;
-    const found = propertyChanges(canonical(before.properties), canonical(shape.properties));
+    const found = propertyChanges(before.properties, after.properties, isSameValidatorSchema);
     const unnamed = (kind: keyof PropertyChanges) =>
       found[kind].filter((each) => !named[kind].includes(each)).map((each) => `${each}${where}`);
     return [{ changed: unnamed('changed'), added: unnamed('added'), removed: unnamed('removed') }];
@@ -108,16 +112,28 @@ function shapeChanges(
 }
 
 /**
- * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents.
+ * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents. A field is only called changed in a kind of document that both validators are known to describe; one that is added or removed is in no kind of document of the other validator.
  */
 function validatorUpdateLabel(
   collName: string,
   origin: MongoSchemaValidator,
   dest: MongoSchemaValidator,
 ): string {
-  const whole = propertyChanges(propertiesOf(origin.jsonSchema), propertiesOf(dest.jsonSchema));
-  const ofVariants = shapeChanges(origin, dest, whole);
-  const changed = [...whole.changed, ...ofVariants.changed];
+  const before = parseValidator(origin.jsonSchema);
+  const after = parseValidator(dest.jsonSchema);
+  const whole = propertyChanges(propertiesOf(before), propertiesOf(after), sameSchemas);
+  const { documentShapes: pairs } = pairValidators(before, after);
+  const isKnownToChange = (field: string) =>
+    pairs.some((pair) =>
+      propertyChanges(
+        pair.before.properties,
+        pair.after.properties,
+        isSameValidatorSchema,
+      ).changed.includes(field),
+    );
+  const known = { ...whole, changed: whole.changed.filter(isKnownToChange) };
+  const ofVariants = shapeChanges(pairs, known);
+  const changed = [...known.changed, ...ofVariants.changed];
   const added = [...whole.added, ...ofVariants.added];
   const removed = [...whole.removed, ...ofVariants.removed];
   const parts = [

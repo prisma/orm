@@ -10,9 +10,9 @@ import {
   collectionOfModel,
   type MongoContract,
   ownStoredNameOf,
+  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  validatorDocumentShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -143,9 +143,10 @@ function requiredInOrigin(
   storedName: string,
 ): boolean {
   if (input.match === undefined) {
-    const declaring = validatorDocumentShapesOf(
+    const { documentShapes } = parseValidator(
       input.schema.collection(collection)?.validator?.jsonSchema,
-    ).filter((shape) => Object.hasOwn(shape.properties, storedName));
+    );
+    const declaring = documentShapes.filter((shape) => Object.hasOwn(shape.properties, storedName));
     return declaring.length > 0 && declaring.every((shape) => shape.required.includes(storedName));
   }
   const origin = originModelOf(field, input.match);

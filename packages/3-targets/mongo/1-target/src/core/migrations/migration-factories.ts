@@ -10,6 +10,7 @@ import {
   defaultMongoIndexName,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
+  unaddressableKeyReason,
 } from '@internal/mongo-contract';
 import type {
   MongoDmlCheck,
@@ -194,31 +195,11 @@ function documentsHolding(fields: readonly string[], filter: Document | undefine
   return conditions.length === 1 && only !== undefined ? only : { $and: conditions };
 }
 
-const UNREWRITABLE_KEYS: ReadonlyArray<{
-  readonly matches: (key: string) => boolean;
-  readonly reason: string;
-}> = [
-  { matches: (key) => key === '', reason: 'it is empty' },
-  {
-    matches: (key) => key.includes('.'),
-    reason: 'MongoDB reads a name containing "." as a path into embedded documents',
-  },
-  {
-    matches: (key) => key.startsWith('$'),
-    reason: 'MongoDB reads a name starting with "$" as an operator',
-  },
-];
-
-/** Why a key of a document or of an object inside one cannot be rewritten, if it cannot. */
-export function unrewritableKeyReason(key: string): string | undefined {
-  return UNREWRITABLE_KEYS.find((rule) => rule.matches(key))?.reason;
-}
-
 /** Why `renameField` and `unsetField` cannot rewrite a field of this name, if they cannot. */
 export function unrewritableFieldNameReason(field: string): string | undefined {
   return field === '_id'
     ? 'MongoDB does not let a document change its _id'
-    : unrewritableKeyReason(field);
+    : unaddressableKeyReason(field);
 }
 
 /** The plan meta of the raw queries a migration's operations run and check with. */
@@ -562,7 +543,7 @@ function keyPlace(options: StoredKeyOptions, keyPath: StoredKeyPath): string {
 }
 
 function assertRewritableKey(options: StoredKeyOptions, keyPath: StoredKeyPath, key: string): void {
-  const reason = unrewritableKeyReason(key);
+  const reason = unaddressableKeyReason(key);
   if (reason === undefined) return;
   throw mongoTargetError(
     'MIGRATION.FIELD_NAME_UNSUPPORTED',

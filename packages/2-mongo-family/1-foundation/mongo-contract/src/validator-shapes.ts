@@ -1,4 +1,4 @@
-import type { NonExhaustive } from '@internal/utils/types';
+import { canonicalize } from './canonicalize';
 
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
@@ -36,23 +36,13 @@ function shapeOf(schema: Record<string, unknown>): ValidatorShape {
 /**
  * The root model shapes a collection validator's `$jsonSchema` describes, as `deriveCollectionValidators` writes it: one per `anyOf` branch when the collection stores several root models, otherwise the schema itself, each with its variants' `oneOf` branches.
  */
-export function validatorRootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[] {
+function rootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[] {
   if (!isRecord(jsonSchema)) return [];
   const roots = Array.isArray(jsonSchema['anyOf']) ? records(jsonSchema['anyOf']) : [jsonSchema];
   return roots.map((root) => ({
     ...shapeOf(root),
     variants: records(root['oneOf']).map(shapeOf),
   }));
-}
-
-/** Every field name a collection validator declares, for a root model or for a variant. */
-export function validatorFieldNamesOf(jsonSchema: unknown): ReadonlySet<string> {
-  return new Set(
-    validatorRootShapesOf(jsonSchema).flatMap((root) => [
-      ...Object.keys(root.properties),
-      ...root.variants.flatMap((variant) => Object.keys(variant.properties)),
-    ]),
-  );
 }
 
 /**
@@ -65,27 +55,11 @@ export interface ValidatorDiscriminator {
   readonly value: unknown;
 }
 
-/**
- * One kind of document a collection validator describes: a root model with no variants, or a
- * variant with its root's required fields and properties. `key` names the same kind of document in
- * another validator of the collection: its `root`, and the variant's discriminator value, or its
- * position when it has none. `sameKindOfDocumentIn` also matches a variant with a shape whose key
- * differs; see there.
- */
-export interface ValidatorDocumentShape {
-  readonly key: string;
-  /**
-   * The root's position in `anyOf` and the number of roots. A validator names no root model, so
-   * position is the root's only identity. `deriveCollectionValidators` writes roots in name order, and
-   * a root model added or removed moves the others, so roots of validators with different numbers of
-   * roots never match.
-   */
-  readonly root: string;
-  readonly rootIndex: number;
+/** One kind of document a collection validator describes: a root model with no variants, or a variant with its root's required fields and properties. */
+export interface ValidatorDocumentShape extends ValidatorShape {
+  readonly root: ValidatorRootShape;
+  /** `undefined` for a root model with no variants, and for a variant branch that selects no value. */
   readonly discriminator: ValidatorDiscriminator | undefined;
-  readonly required: readonly string[];
-  readonly properties: Readonly<Record<string, unknown>>;
-  readonly closed: boolean;
 }
 
 function discriminatorOf(
@@ -100,80 +74,128 @@ function discriminatorOf(
   return others.length === 0 ? only : undefined;
 }
 
-/** Each kind of document a collection validator's `$jsonSchema` describes. */
-export function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[] {
-  const roots = validatorRootShapesOf(jsonSchema);
-  return roots.flatMap((root, rootIndex): ValidatorDocumentShape[] => {
-    const rootKey = `${rootIndex}/${roots.length}`;
-    if (root.variants.length === 0) {
-      return [
-        {
-          key: rootKey,
-          root: rootKey,
-          rootIndex,
-          discriminator: undefined,
-          required: root.required,
-          properties: root.properties,
-          closed: root.closed,
-        },
-      ];
+function documentShapesOfRoot(root: ValidatorRootShape): readonly ValidatorDocumentShape[] {
+  const { properties, required, closed, variants } = root;
+  if (variants.length === 0) {
+    return [{ root, discriminator: undefined, required, properties, closed }];
+  }
+  return variants.map((variant) => ({
+    root,
+    discriminator: discriminatorOf(variant.properties),
+    required: [...new Set([...required, ...variant.required])],
+    properties: { ...properties, ...variant.properties },
+    closed: closed || variant.closed,
+  }));
+}
+
+/** What a collection validator describes, as `parseValidator` reads it. Functions that compare validators or documents take it whole, and name the shapes in their results by these objects. */
+export interface ParsedValidator {
+  /** The shape of each root model. */
+  readonly rootShapes: readonly ValidatorRootShape[];
+  /** The shape of each kind of document: a root model without variants, or a variant. */
+  readonly documentShapes: readonly ValidatorDocumentShape[];
+  /** Whether the shapes hold everything the validator says, which is so for every validator Prisma derives, and without one. */
+  readonly complete: boolean;
+}
+
+/** Whether a property's schema uses only the keywords `documentFitOf` reads. */
+function usesKnownKeywords(schema: unknown): boolean {
+  if (!isRecord(schema) || (Object.hasOwn(schema, 'oneOf') && Object.hasOwn(schema, 'anyOf'))) {
+    return false;
+  }
+  return Object.entries(schema).every(([keyword, value]) => {
+    switch (keyword) {
+      case 'bsonType':
+      case 'enum':
+      case 'required':
+      case 'title':
+      case 'description':
+        return true;
+      case 'additionalProperties':
+        return typeof value === 'boolean';
+      case 'properties':
+        return isRecord(value) && Object.values(value).every(usesKnownKeywords);
+      case 'items':
+        return usesKnownKeywords(value);
+      case 'oneOf':
+      case 'anyOf':
+        return Array.isArray(value) && value.every(usesKnownKeywords);
+      default:
+        return false;
     }
-    return root.variants.map((variant, variantIndex) => {
-      const discriminator = discriminatorOf(variant.properties);
-      return {
-        key: `${rootKey}:${discriminator === undefined ? variantIndex : JSON.stringify([discriminator.field, discriminator.value])}`,
-        root: rootKey,
-        rootIndex,
-        discriminator,
-        required: [...new Set([...root.required, ...variant.required])],
-        properties: { ...root.properties, ...variant.properties },
-        closed: root.closed || variant.closed,
-      };
-    });
   });
 }
 
-/** A shape of another validator of the collection that describes the same kind of document, and which rule of `sameKindOfDocumentIn` found it. */
-export interface SameKindOfDocument {
-  readonly shape: ValidatorDocumentShape;
-  readonly matchedBy: NonExhaustive<'key' | 'root' | 'discriminatorValue'>;
+/** Whether a schema of a whole document has only rules a shape holds, besides the branches under `branches`. */
+function isHeldByShape(
+  schema: unknown,
+  branches?: 'oneOf' | 'anyOf',
+): schema is Record<string, unknown> {
+  return (
+    isRecord(schema) &&
+    Object.entries(schema).every(([keyword, value]) => {
+      switch (keyword) {
+        case 'bsonType':
+          return [value].flat().includes('object');
+        case 'required':
+        case 'title':
+        case 'description':
+          return true;
+        case 'additionalProperties':
+          return typeof value === 'boolean';
+        case 'properties':
+          return isRecord(value) && Object.values(value).every(usesKnownKeywords);
+        default:
+          return keyword === branches && Array.isArray(value);
+      }
+    })
+  );
 }
 
-/**
- * The shape among `shapes`, from another validator of the collection, that describes the same kind
- * of document as `shape`: the one with the same key; for a variant, otherwise the root it comes
- * from when that root had no variants, or the variant of that root with the same discriminator
- * value when the discriminator field changes.
- */
-export function sameKindOfDocumentIn(
-  shapes: readonly ValidatorDocumentShape[],
-  shape: ValidatorDocumentShape,
-): SameKindOfDocument | undefined {
-  const matched = (
-    found: ValidatorDocumentShape | undefined,
-    matchedBy: SameKindOfDocument['matchedBy'],
-  ) => (found === undefined ? undefined : { shape: found, matchedBy });
-  const sameKey = matched(
-    shapes.find(({ key }) => key === shape.key),
-    'key',
-  );
-  if (sameKey !== undefined || shape.discriminator === undefined) return sameKey;
-  const value = JSON.stringify(shape.discriminator.value);
+/** Whether a variant's document shape, which joins the root's rules with the variant's, says the same as both. */
+function joinsWithoutLoss(root: ValidatorShape, variant: ValidatorShape): boolean {
+  const declares = (shape: ValidatorShape, other: ValidatorShape) =>
+    Object.keys(other.properties).every((name) => Object.hasOwn(shape.properties, name));
+  const discriminator = discriminatorOf(variant.properties)?.field;
   return (
-    matched(
-      shapes.find(({ key }) => key === shape.root),
-      'root',
-    ) ??
-    matched(
-      shapes.find(
-        ({ root, discriminator }) =>
-          root === shape.root &&
-          discriminator !== undefined &&
-          JSON.stringify(discriminator.value) === value,
-      ),
-      'discriminatorValue',
+    (!root.closed || declares(root, variant)) &&
+    (!variant.closed || declares(variant, root)) &&
+    Object.entries(variant.properties).every(
+      ([name, schema]) =>
+        name === discriminator ||
+        !Object.hasOwn(root.properties, name) ||
+        canonicalize(root.properties[name]) === canonicalize(schema),
     )
   );
+}
+
+function isRootHeldByShapes(schema: unknown): boolean {
+  if (!isHeldByShape(schema, 'oneOf')) return false;
+  const root = shapeOf(schema);
+  const { oneOf = [] } = schema;
+  return (
+    Array.isArray(oneOf) &&
+    oneOf.every((variant) => isHeldByShape(variant) && joinsWithoutLoss(root, shapeOf(variant)))
+  );
+}
+
+/** Reads a collection validator's `$jsonSchema`. `undefined` stands for a collection without a validator, which accepts every document and has no shapes. */
+export function parseValidator(jsonSchema: unknown): ParsedValidator {
+  if (jsonSchema === undefined) return { rootShapes: [], documentShapes: [], complete: true };
+  const rootShapes = rootShapesOf(jsonSchema);
+  const branches = isRecord(jsonSchema) ? jsonSchema['anyOf'] : undefined;
+  const complete = Array.isArray(branches)
+    ? isHeldByShape(jsonSchema, 'anyOf') &&
+      !['properties', 'required', 'additionalProperties'].some((keyword) =>
+        Object.hasOwn(jsonSchema, keyword),
+      ) &&
+      branches.every(isRootHeldByShapes)
+    : isRootHeldByShapes(jsonSchema);
+  return {
+    rootShapes,
+    documentShapes: rootShapes.flatMap(documentShapesOfRoot),
+    complete,
+  };
 }
 
 const NUMBER_TYPES = ['int', 'long', 'double', 'decimal'];

@@ -8,13 +8,18 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import {
+  canonicalize,
   collectionOfModel,
   embeddingModelOf,
   type MongoContract,
+  modelsOfShapes,
+  mongoModelsOf,
   ownStoredNameOf,
+  pairValidators,
+  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
+  type ValidatorShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -51,13 +56,15 @@ export interface FieldFill {
 }
 
 /** Why the plan writes no temporary value into a new required field. */
-export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
+export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex' | 'reachesRemovedKind';
 
 const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   noTemporaryValue:
     'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
   underUniqueIndex:
     'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+  reachesRemovedKind:
+    'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
 };
 
 /** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
@@ -106,6 +113,61 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
   );
 }
 
+/**
+ * Without an origin contract, whether a field of `model` may already be stored: its root model's
+ * shape in the origin validator declares it, or no shape there is known to be that model's. With no
+ * validator in the destination there is no shape to look for, and any model's field of that name counts.
+ */
+function inOriginValidator(
+  { contract, schema, destination }: FillInput,
+  model: ModelCoordinate,
+  collection: string,
+  storedName: string,
+): boolean {
+  const before = schema.collection(collection)?.validator;
+  if (before === undefined) return true;
+  const shapesBefore = parseValidator(before.jsonSchema);
+  const after = destination.collection(collection)?.validator;
+  const isDeclaredBy = (shape: ValidatorShape) => Object.hasOwn(shape.properties, storedName);
+  if (after === undefined) return shapesBefore.documentShapes.some(isDeclaredBy);
+  const shapes = parseValidator(after.jsonSchema);
+  const rootName = modelAt(contract, model)?.base?.model ?? model.model;
+  const names = modelsOfShapes(
+    shapes,
+    mongoModelsOf(contract.domain, model.namespaceId),
+    collection,
+  );
+  const origin = pairValidators(shapesBefore, shapes).rootShapes.find(
+    (pair) => names.get(pair.after) === rootName,
+  )?.before;
+  return origin === undefined || [origin, ...origin.variants].some(isDeclaredBy);
+}
+
+/**
+ * Without an origin contract, whether a fill of `model`'s field would also write into documents of a kind the destination validator is not known to describe, such as those of a removed variant.
+ */
+function reachesUnpairedKind(
+  { contract, schema, destination, match }: FillInput,
+  model: ModelCoordinate,
+  collection: string,
+): boolean {
+  const before = schema.collection(collection)?.validator;
+  const after = destination.collection(collection)?.validator;
+  if (match !== undefined || before === undefined || after === undefined) return false;
+  const variant = selectedVariantOf(contract.domain, model);
+  const { unpairedBefore } = pairValidators(
+    parseValidator(before.jsonSchema),
+    parseValidator(after.jsonSchema),
+  );
+  return unpairedBefore.some(({ discriminator, properties, closed }) => {
+    if (variant === undefined) return true;
+    if (discriminator?.field === variant.field) {
+      return canonicalize(discriminator.value) === canonicalize(variant.value);
+    }
+    return !closed || Object.hasOwn(properties, variant.field);
+  });
+}
+
 /** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator. */
 function inOrigin(
   input: FillInput,
@@ -114,8 +176,7 @@ function inOrigin(
   storedName: string,
 ) {
   if (input.match === undefined) {
-    const validator = input.schema.collection(collection)?.validator;
-    return validator === undefined || validatorFieldNamesOf(validator.jsonSchema).has(storedName);
+    return inOriginValidator(input, field, collection, storedName);
   }
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);
@@ -178,7 +239,8 @@ function newDiscriminatorRefusal(
  * declares none, or that a unique index covers, gets a warning and is left to the validator
  * change's document check, and so is a new discriminator, without one, since a temporary value
  * would leave every document matched by no variant; when the documents hold their variants in an
- * old discriminator the plan removes, the plan is refused instead, offering its rename.
+ * old discriminator the plan removes, the plan is refused instead, offering its rename. Without an
+ * origin contract, a fill that would also reach documents of a removed kind gets the warning too.
  */
 export function planFieldFills(
   input: FillInput,
@@ -226,6 +288,9 @@ export function planFieldFills(
         }
         const value = temporaryValueOf(contractField, input.lookups);
         if (value === undefined) return notFilled(coordinate, 'noTemporaryValue');
+        if (reachesUnpairedKind(input, model, collection)) {
+          return notFilled(coordinate, 'reachesRemovedKind');
+        }
         const variant = selectedVariantOf(input.contract.domain, model);
         return [
           {

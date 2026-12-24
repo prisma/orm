@@ -16,7 +16,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
 | A2 | A collection's documents are derived in one place | TML-2961 | A1 | Merged, #31626 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
+| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | Merged, #31652 |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
@@ -49,7 +49,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
 - **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Notes:** starts with a failing test for the wrong comparison. The old planner did not carry out a wrong cast: it refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
@@ -64,6 +64,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 14, except on a `tolerated` collection.
 - **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
 - **Notes:** confirmed by a run. First the mechanism, with `Date` as the type that uses it: a data type declares the condition for values it does not hold. `Uuid` and `Bytes` (project 1.10) declare theirs once the type exists and `ops.json` holds BSON values (project 1.2). A5 and `Uuid` ship in the same release. An operation that only checks has an empty `run`; if the reader of `ops.json` in 8.0.1-ea.0 refuses that, this part moves to group B. If the work is larger than one slice, tell the coordinator.
+- **Also test:** a team that changed `Bytes` to `Uuid` before this slice and converted the values by hand (#31632 will probably merge first). Its last saved contract may still say `Bytes`, so the plan would find the change now and ask for `--convert`, which only checks. The upgrade instruction says what such a team does.
 
 ### A6. A validator too large for MongoDB is refused at emit
 
@@ -103,6 +104,8 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 6, and a case in the fixed-hash test for a field no model maps.
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
+- **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so. And one rule finds a model's entry in both `unmapped-fields.ts` (B1) and `modelsOfShapes` (A3), at the latest in B4 and before GA: a message names a model only when that is certain, and a plan keeps a field when it is not.
+- **From the QA of B1:** removing `@ignore` from a required field says nothing about documents without the field. When a Prisma 8 schema leaves an ignored field out, the document check offers `checkDocuments: false`, with which the next update of such a document fails; it should name the three answers of the spec, declaring the field first. Whether the plan asks or stops there depends today on whether the saved contract already lists the field as ignored; it has to be the same in both cases.
 
 ### B6. The upgrade, proved together with the migration-values project
 

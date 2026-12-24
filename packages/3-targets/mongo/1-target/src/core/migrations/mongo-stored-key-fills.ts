@@ -26,12 +26,12 @@ import {
   ownStoredNameOf,
   ownStoredNamesOf,
   type SelectedVariant,
+  unaddressableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
@@ -358,7 +358,7 @@ function fillPlaces(
       continue;
     }
     const unrewritable = namesOnPath(place, required.key).find(
-      (name) => unrewritableKeyReason(name) !== undefined,
+      (name) => unaddressableKeyReason(name) !== undefined,
     );
     if (unrewritable !== undefined) {
       if (required.statement !== undefined) {
@@ -368,7 +368,7 @@ function fillPlaces(
             contracts,
             `the stored name "${unrewritable}" cannot be rewritten`,
             (advice) =>
-              `${unrewritableKeyReason(unrewritable)}, so the plan cannot fill the key. Fill it in the database yourself, or ${advice}.`,
+              `${unaddressableKeyReason(unrewritable)}, so the plan cannot fill the key. Fill it in the database yourself, or ${advice}.`,
           ),
         );
       }

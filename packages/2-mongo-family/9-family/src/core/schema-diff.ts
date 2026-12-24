@@ -1,6 +1,6 @@
 import type { ControlPolicy } from '@internal/contract/types';
 import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
-import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
+import { indexLookupKey, isSameValidatorSchema } from '@internal/mongo-contract';
 import {
   deepEqual,
   type MongoSchemaCollection,
@@ -209,11 +209,9 @@ function diffValidator(
 
   const liveVal = live.validator as NonNullable<typeof live.validator>;
   const expectedVal = expected.validator as NonNullable<typeof expected.validator>;
-  const liveSchema = canonicalize(liveVal.jsonSchema);
-  const expectedSchema = canonicalize(expectedVal.jsonSchema);
 
   if (
-    liveSchema !== expectedSchema ||
+    !isSameValidatorSchema(liveVal.jsonSchema, expectedVal.jsonSchema) ||
     liveVal.validationLevel !== expectedVal.validationLevel ||
     liveVal.validationAction !== expectedVal.validationAction
   ) {
