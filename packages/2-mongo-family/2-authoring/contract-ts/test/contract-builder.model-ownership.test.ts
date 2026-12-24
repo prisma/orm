@@ -239,7 +239,7 @@ describe('a model without a collection', () => {
     ).toThrow(
       expect.objectContaining({
         message:
-          'Root "bugs" names model "Bug", but "Bug" is a variant of "Task", which has no collection. Remove the root, or store "Task" in a collection. Earlier releases used collection "Task" or "Bug" for its documents, so look there before you choose a name.',
+          'Root "bugs" names model "Bug", but "Bug" is a variant of "Task", which has no collection. Remove the root, or store "Task" in a collection. Earlier releases used collection "Task" or "Bug" or "bugs" for its documents, so look there before you choose a name.',
         meta: {
           modelName: 'Bug',
           rootName: 'bugs',
@@ -257,7 +257,7 @@ describe('a model without a collection', () => {
     ).toThrow(
       expect.objectContaining({
         message:
-          'Root "comments" names model "Comment", but "Comment" is stored inside "User" and has no collection. Remove the root, or store "Comment" in a collection instead of inside "User". Earlier releases used collection "Comment" for its documents, so look there before you choose a name.',
+          'Root "comments" names model "Comment", but "Comment" is stored inside "User" and has no collection. Remove the root, or store "Comment" in a collection instead of inside "User". Earlier releases used collection "Comment" or "comments" for its documents, so look there before you choose a name.',
         meta: {
           modelName: 'Comment',
           rootName: 'comments',
@@ -275,7 +275,7 @@ describe('a model without a collection', () => {
       expect.objectContaining({
         code: 'CONTRACT.COLLECTION_INVALID',
         message:
-          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection. Earlier releases used collection "Comment" for its documents, so look there before you choose a name.',
+          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection. Earlier releases used collection "Comment" or "comments" for its documents, so look there before you choose a name.',
         meta: {
           modelName: 'Comment',
           rootName: 'comments',

@@ -9,7 +9,7 @@ changes:
         - '\bhas(?:Many|One)\s*\(\s*[^\s,(){}]+\s*,?\s*\)'
         - '\bowner\s*:'
         - '\broots\s*:'
-        - '\bfrom\s*:[\s\S]*?\bto\s*:'
+        - '\bfrom\s*:[\s\S]*?\bto\s*:|\bto\s*:[\s\S]*?\bfrom\s*:'
 ---
 
 ## `mongo-embedded-model-ownership`
@@ -79,9 +79,10 @@ Then apply the contract, in this order:
 
 Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
 
-If you may not run `db update` on a database, set the validator by hand in `mongosh`, with the schema from the `createCollection` call in the plan's `migration.ts`. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 
 ```js
+const schema = { /* the $jsonSchema of the createCollection call */ }
 db.getCollection('Comment').find({ $nor: [{ $jsonSchema: schema }] })
 db.runCommand({
   collMod: 'Comment',

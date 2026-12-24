@@ -22,6 +22,7 @@ type ModelOwnershipRefusal = Extract<
 function withoutCollectionWording(
   what: 'root' | 'relation',
   model: string,
+  usedNames: readonly string[],
   {
     baseModel,
     owner,
@@ -30,8 +31,9 @@ function withoutCollectionWording(
   const variant = baseModel === undefined ? '' : `is a variant of "${baseModel}", which `;
   const inside = owner === undefined ? '' : `is stored inside "${owner}" and `;
   const instead = owner === undefined ? '' : ` instead of inside "${owner}"`;
-  const usedNames = baseModel === undefined ? `"${model}"` : `"${baseModel}" or "${model}"`;
-  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}. Earlier releases used collection ${usedNames} for its documents, so look there before you choose a name.`;
+  const names = [...new Set([...(baseModel === undefined ? [] : [baseModel]), ...usedNames])];
+  const collections = names.map((name) => `"${name}"`).join(' or ');
+  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}. Earlier releases used collection ${collections} for its documents, so look there before you choose a name.`;
 }
 
 /** The error `defineContract` throws for a model, or a relation to one, that is not stored in one place. */
@@ -58,7 +60,7 @@ export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredE
       const { root, baseModel, owner } = refusal;
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
-        `Root "${root}" names model "${model}", ${withoutCollectionWording('root', model, refusal)}`,
+        `Root "${root}" names model "${model}", ${withoutCollectionWording('root', model, [model, root], refusal)}`,
         {
           meta: {
             modelName: model,
@@ -75,7 +77,7 @@ export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredE
       const { relation } = refusal.key;
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `Relation "${model}.${relation}" refers to documents of model "${targetModel}", ${withoutCollectionWording('relation', targetModel, refusal)}`,
+        `Relation "${model}.${relation}" refers to documents of model "${targetModel}", ${withoutCollectionWording('relation', targetModel, [targetModel], refusal)}`,
         {
           meta: {
             modelName: model,
