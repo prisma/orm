@@ -116,7 +116,7 @@ The user promise calls querying type-safe, and narrowing any of these after GA w
 
 ### 8. Names (open)
 
-Whether `db.orm` uses model names, and whether `db.query` runs a plan while the builder gets another name. The two decision records disagree about the first and none covers the second. Will has the question. Nothing above depends on the answer. TML-4377, two models in one collection of which only one is reachable, is fixed with it. All breaks here should reach users in one release, so that they edit their queries once.
+Whether `db.orm` uses model names, and whether `db.query` runs a plan while the builder gets another name. The two decision records disagree about the first and none covers the second. Will has the question. Nothing above depends on the answer. TML-4377, two models in one collection of which only one is reachable, is fixed with it. Releases may fall between the slices, but no line of a user's code should change twice for the same reason.
 
 ## Non-goals
 
