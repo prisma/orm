@@ -1749,7 +1749,7 @@ function keepsId(stage: Readonly<Record<string, unknown>>): boolean {
   if (name === undefined || others.length > 0) return false;
   if (ID_KEEPING_STAGES.includes(name)) return true;
   const body = stage[name];
-  if (name === '$set' || name === '$addFields') {
+  if (name === '$set' || name === '$addFields' || name === '$project') {
     return typeof body === 'object' && body !== null && !Object.keys(body).some(namesId);
   }
   if (name === '$unset') return !(Array.isArray(body) ? body : [body]).some(namesId);
@@ -1771,21 +1771,23 @@ function mergesById(merge: unknown): boolean {
   return byId && !hasUpdatePipeline(merge);
 }
 
-/** Whether a pipeline stage removes the `_id` of each document, so that MongoDB makes up a new one when it writes the document. */
-function dropsId(stage: Readonly<Record<string, unknown>>): boolean {
-  const unset = stage['$unset'];
-  if ((Array.isArray(unset) ? unset : [unset]).includes('_id')) return true;
-  const project = stage['$project'];
-  if (typeof project !== 'object' || project === null) return false;
-  const id: unknown = Reflect.get(project, '_id');
-  return id === 0 || id === false;
+const ID_GIVING_STAGES: readonly string[] = ['$group', '$bucket', '$bucketAuto', '$sortByCount'];
+
+/** Where the `_id` of the documents that leave `stages` comes from: the source document, a stage that gives one, or unknown, since a document without one gets an `_id` that MongoDB makes up when it writes it. */
+function idOriginAfter(
+  stages: ReadonlyArray<Readonly<Record<string, unknown>>>,
+): 'source' | 'stage' | 'unknown' {
+  return stages.reduce<'source' | 'stage' | 'unknown'>((origin, stage) => {
+    if (keepsId(stage)) return origin;
+    return ID_GIVING_STAGES.some((name) => Object.hasOwn(stage, name)) ? 'stage' : 'unknown';
+  }, 'source');
 }
 
 /**
  * The document the validator rejected, as MongoDB's error names it, and where it is in the copy's
- * source when the stages before the copy keep each document's `_id`. Left out when the `_id` may
- * belong to no document: MongoDB made it up for a copy that drops `_id`, and for a `$merge` that
- * matches on another field, 8.0 names the document in the target and 9.0 the one the copy sent.
+ * source when it has the `_id` of a source document. Left out when that `_id` may belong to no
+ * document the user can find: when its origin is unknown, and for a `$merge` that matches on another
+ * field, where 8.0 names the document in the target and 9.0 the one the copy sent.
  */
 function rejectedDocumentOf(
   error: object,
@@ -1802,7 +1804,8 @@ function rejectedDocumentOf(
   const copying = command.pipeline.filter((stage) =>
     WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
   );
-  if (copying.some(dropsId)) return unnamed;
+  const origin = idOriginAfter(copying);
+  if (origin === 'unknown') return unnamed;
   if (merge !== undefined && !mergesById(merge)) {
     if (!hasUpdatePipeline(merge)) return unnamed;
     const name =
@@ -1812,7 +1815,7 @@ function rejectedDocumentOf(
       findable: false,
     };
   }
-  return copying.every(keepsId)
+  return origin === 'source'
     ? {
         text: ` The rejected document has _id ${value}: find it with db.getCollection(${JSON.stringify(command.collection)}).find({ _id: ${value} }) in mongosh.`,
         findable: true,

@@ -229,9 +229,15 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       );
 
     it.each([
-      ['sets _id', { $set: { _id: '$legacyId' } }],
       ['groups the documents', { $group: { _id: '$kind' } }],
-    ])('a pipeline that %s', async (_name, stage) => {
+      ['counts by a field', { $sortByCount: '$kind' }],
+      [
+        'drops _id and then groups the documents',
+        { $unset: '_id' },
+        { $group: { _id: '$kind' } },
+        { $project: { count: 1 } },
+      ],
+    ])('a pipeline that %s', async (_name, ...stages) => {
       const harness = makeHarness();
       failWithId(harness);
 
@@ -240,7 +246,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
-              stage,
+              ...stages,
               { $merge: { into: 'members' } },
             ]),
         }),
@@ -288,6 +294,12 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         ],
       ],
       ['merges on another field', [{ $merge: { into: 'members', on: 'email' } }]],
+      ['sets _id', [{ $set: { _id: '$legacyId' } }, { $merge: 'members' }]],
+      ['removes _id with $$REMOVE', [{ $project: { _id: '$$REMOVE' } }, { $out: 'members' }]],
+      [
+        'replaces the document with an embedded one',
+        [{ $replaceRoot: { newRoot: '$profile' } }, { $out: 'members' }],
+      ],
     ])(
       'leaves out an _id that may belong to no document, for a pipeline that %s',
       async (_name, stages) => {
@@ -337,6 +349,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
               { $match: { kind: 'user' } },
               { $set: { email_address: '$email' } },
               { $unset: ['email'] },
+              { $project: { kind: 0 } },
               { $merge: { into: 'members' } },
             ]),
         }),

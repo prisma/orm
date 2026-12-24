@@ -422,6 +422,10 @@ describe('a plan that moves documents into a collection whose validator it then 
       ],
       ['drops _id before a $merge', [{ $project: { _id: 0 } }, { $merge: { into: 'members' } }]],
       ['drops _id before an $out', [{ $project: { _id: 0 } }, { $out: 'members' }]],
+      [
+        'replaces the document with an embedded one that has no _id',
+        [{ $replaceRoot: { newRoot: { user: '$user', note: '$note' } } }, { $out: 'members' }],
+      ],
     ])('leaves out the _id when the copy %s', async (_name, stages) => {
       const { why } = await rejectedCopy(stages);
       expect(why).toMatch(

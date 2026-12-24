@@ -1951,54 +1951,80 @@ describe('MongoMigrationPlanner', () => {
     });
 
     describe('a collation, of which the server reports every field', () => {
-      const planFrom = (strength: number) => {
-        const collation = {
-          locale: 'en',
-          caseLevel: false,
-          caseFirst: 'off',
-          strength,
-          numericOrdering: false,
-          alternate: 'non-ignorable',
-          maxVariable: 'punct',
-          normalization: false,
-          backwards: false,
-          version: '57.1',
-        };
-        return (written: MongoCollationOptionsInput) =>
-          planner.plan({
-            spaceId: 'app',
-            contract: makeContract({ users: { options: { collation: written } } }),
-            schema: new MongoSchemaIR(
-              [
-                new MongoSchemaCollection({
-                  name: 'users',
-                  options: new MongoSchemaCollectionOptions({ collation }),
-                }),
-              ],
-              { fromDatabase: true },
-            ),
-            policy: ALL_CLASSES_POLICY,
-            fromContract: null,
-            origin: null,
-            statements: [],
-            frameworkComponents: [],
-            snapshotsImportPath: '../../snapshots',
-          });
-      };
+      const reported = {
+        locale: 'en',
+        caseLevel: false,
+        caseFirst: 'off',
+        strength: 3,
+        numericOrdering: false,
+        alternate: 'non-ignorable',
+        maxVariable: 'punct',
+        normalization: false,
+        backwards: false,
+        version: '57.1',
+      } as const;
+      type Collation = MongoCollationOptionsInput | undefined;
+      const planFrom = (live: Collation, written: Collation) =>
+        planner.plan({
+          spaceId: 'app',
+          contract: makeContract({
+            users: written === undefined ? {} : { options: { collation: written } },
+          }),
+          schema: new MongoSchemaIR(
+            [
+              new MongoSchemaCollection({
+                name: 'users',
+                ...(live === undefined
+                  ? {}
+                  : { options: new MongoSchemaCollectionOptions({ collation: live }) }),
+              }),
+            ],
+            { fromDatabase: true },
+          ),
+          policy: ALL_CLASSES_POLICY,
+          fromContract: null,
+          origin: null,
+          statements: [],
+          frameworkComponents: [],
+          snapshotsImportPath: '../../snapshots',
+        });
 
-      it.each([
-        ['states the strength', 2, { locale: 'en', strength: 2 }],
-        ['leaves out the default strength', 3, { locale: 'en' }],
-      ])('plans nothing when the contract %s', (_name, strength, written) => {
-        const result = planFrom(strength)(written);
+      it.each<[string, Collation, Collation]>([
+        ['states the strength', { ...reported, strength: 2 }, { locale: 'en', strength: 2 }],
+        ['leaves out the default strength', reported, { locale: 'en' }],
+        [
+          'leaves out what the locale vi sets',
+          { ...reported, locale: 'vi', normalization: true },
+          { locale: 'vi' },
+        ],
+        [
+          'leaves out what the locale fr_CA sets',
+          { ...reported, locale: 'fr_CA', backwards: true },
+          { locale: 'fr_CA' },
+        ],
+        ['states the collation simple', undefined, { locale: 'simple' }],
+      ])('plans nothing when the contract %s', (_name, live, written) => {
+        const result = planFrom(live, written);
         expect(result.kind === 'success' ? result.plan.operations : result.conflicts).toEqual([]);
       });
 
-      it.each([
-        ['changes the strength', { locale: 'en', strength: 1 }],
-        ['removes a strength other than the default', { locale: 'en' }],
-      ])('reports a conflict when the contract %s', (_name, written) => {
-        const result = planFrom(2)(written);
+      it.each<[string, Collation, Collation]>([
+        ['changes the strength', { ...reported, strength: 2 }, { locale: 'en', strength: 1 }],
+        [
+          'removes a strength other than the default',
+          { ...reported, strength: 2 },
+          { locale: 'en' },
+        ],
+        [
+          'changes a field whose default depends on the locale',
+          { ...reported, locale: 'fr_CA', backwards: true },
+          { locale: 'fr_CA', backwards: false },
+        ],
+        ['changes to the collation simple', reported, { locale: 'simple' }],
+        ['adds a collation', undefined, { locale: 'en' }],
+        ['removes the collation', reported, undefined],
+      ])('reports a conflict when the contract %s', (_name, live, written) => {
+        const result = planFrom(live, written);
         expect(
           result.kind === 'failure' ? result.conflicts.map(({ summary }) => summary) : [],
         ).toEqual([expect.stringContaining('collation')]);

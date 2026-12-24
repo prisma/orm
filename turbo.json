@@ -21,7 +21,7 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "test/**", "dist/**"],
+      "inputs": ["src/**", "test/**", "dist/**", "$TURBO_ROOT$/package.json"],
       "env": [
         "TEST_TIMEOUT_MULTIPLIER",
         "VITEST_COVERAGE_SHARD",

@@ -1,6 +1,6 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
-import { MongoCollection } from '@internal/mongo-contract';
+import { type MongoCollationOptionsInput, MongoCollection } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -149,13 +149,17 @@ describe('MongoMigrationPlanner and runner - statements', () => {
     timeouts.spinUpMongoMemoryServer,
   );
 
-  it(
-    'plans nothing for a collection with a collation that has not changed',
-    async () => {
+  it.each<[string, MongoCollationOptionsInput]>([
+    ['a stated strength', { locale: 'en', strength: 2 }],
+    ['a locale with its own defaults', { locale: 'fr_CA' }],
+    ['the locale simple', { locale: 'simple' }],
+  ])(
+    'plans nothing for an unchanged collection with a collation with %s',
+    async (_name, collation) => {
       const to = contract(
         'to',
         { User: { collection: 'users', fields: ['_id', 'name'] } },
-        { users: new MongoCollection({ options: { collation: { locale: 'en', strength: 2 } } }) },
+        { users: new MongoCollection({ options: { collation } }) },
       );
 
       const { result } = await live.planAndRun(contract('from', {}, {}), to);

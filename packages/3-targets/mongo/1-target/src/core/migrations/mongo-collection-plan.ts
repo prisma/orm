@@ -3,6 +3,7 @@ import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
 } from '@internal/family-mongo/control';
+import { isSimpleCollation } from '@internal/family-mongo/schema-verify';
 import {
   canonicalize,
   indexLookupKey,
@@ -130,40 +131,54 @@ function validatorUpdateLabel(
     : `Update validator on ${collName} (${parts.join('; ')})`;
 }
 
+const never = () => false;
+const always = () => true;
+const is = (filledIn: unknown) => (value: unknown) => value === filledIn;
+
 /**
- * The keys of an option that a contract states and the planner receives, each with the value
- * MongoDB reports when it was left out, if any. MongoDB reports more keys than these, and newer
- * versions add to them; none of those is a change the user made.
+ * The keys of an option that a contract states and the planner receives, each with a test for the
+ * value MongoDB fills in when the contract leaves the key out. MongoDB reports more keys than these,
+ * and newer versions add to them; none of those is a change the user made. What it fills in for
+ * four fields of a collation depends on the locale:
+ * https://www.mongodb.com/docs/manual/reference/collation-locales-defaults/
  */
 const COMPARED_KEYS = {
-  timeseries: { timeField: undefined, metaField: undefined, granularity: 'seconds' },
-  clusteredIndex: { name: '_id_' },
+  timeseries: { timeField: never, metaField: never, granularity: is('seconds') },
+  clusteredIndex: { name: is('_id_') },
   collation: {
-    locale: undefined,
-    caseLevel: false,
-    caseFirst: 'off',
-    strength: 3,
-    numericOrdering: false,
-    alternate: 'non-ignorable',
-    maxVariable: 'punct',
-    backwards: false,
-    normalization: false,
+    locale: never,
+    strength: is(3),
+    caseLevel: is(false),
+    numericOrdering: is(false),
+    maxVariable: is('punct'),
+    caseFirst: always,
+    alternate: always,
+    backwards: always,
+    normalization: always,
   },
 } as const;
 
-/** The compared keys of an option's value, without the defaults that the destination leaves out. */
-function comparableOption(
-  option: keyof typeof COMPARED_KEYS,
-  value: unknown,
-  dest: unknown,
+type ComparedOption = keyof typeof COMPARED_KEYS;
+
+/** An option's value as MongoDB reports it: the collation `simple` is reported as none. */
+function reportedOption(
+  option: ComparedOption,
+  options: MongoSchemaCollectionOptions | undefined,
 ): unknown {
+  return option === 'collation' && isSimpleCollation(options?.collation)
+    ? undefined
+    : options?.[option];
+}
+
+/** The compared keys of an option's value, without those the server filled in and the destination leaves out. */
+function comparableOption(option: ComparedOption, value: unknown, dest: unknown): unknown {
   if (!isPlainObject(value)) return value;
-  const defaults: Readonly<Record<string, unknown>> = COMPARED_KEYS[option];
+  const filledIn: Readonly<Record<string, (value: unknown) => boolean>> = COMPARED_KEYS[option];
   return Object.fromEntries(
     Object.entries(value).filter(
       ([key, given]) =>
-        Object.hasOwn(defaults, key) &&
-        ((isPlainObject(dest) && Object.hasOwn(dest, key)) || given !== defaults[key]),
+        Object.hasOwn(filledIn, key) &&
+        ((isPlainObject(dest) && Object.hasOwn(dest, key)) || !filledIn[key]?.(given)),
     ),
   );
 }
@@ -172,9 +187,13 @@ function hasImmutableOptionChange(
   origin: MongoSchemaCollectionOptions | undefined,
   dest: MongoSchemaCollectionOptions | undefined,
 ): string | undefined {
-  const changed = (option: keyof typeof COMPARED_KEYS) =>
-    canonicalize(comparableOption(option, origin?.[option], dest?.[option])) !==
-    canonicalize(comparableOption(option, dest?.[option], dest?.[option]));
+  const changed = (option: ComparedOption) => {
+    const wanted = reportedOption(option, dest);
+    return (
+      canonicalize(comparableOption(option, reportedOption(option, origin), wanted)) !==
+      canonicalize(comparableOption(option, wanted, wanted))
+    );
+  };
   if (canonicalize(origin?.capped) !== canonicalize(dest?.capped)) return 'capped';
   if (changed('timeseries')) return 'timeseries';
   if (changed('collation')) return 'collation';

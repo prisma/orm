@@ -471,8 +471,9 @@ jobs:
           pnpm --filter integration-tests test
           test/mongo mongo.e2e cli.mongo cli-journeys/mongo prisma6-source.e2e
           enum-members.mongo enum-round-trip.mongo psl-list-mongo default-selection.mongo
-          functional/composites- functional/enums functional/legacy- functional/issues-13089
-          queries/data_types/enum_type value-objects.
+          functional/composites- functional/enums functional/legacy-aggregate-raw functional/legacy-malformed-id
+          functional/issues-13089 queries/data_types/enum_type value-objects.
+          mongo-without-temporal ledger-operation-count stored-by-release
       - name: Run example tests
         if: ${{ !cancelled() }}
         run: pnpm --no-bail --filter mongo-demo --filter retail-store --filter mongo-blog-leaderboard --filter bundle-size test
