@@ -88,8 +88,8 @@ describe('a Prisma 6 schema with relations no index serves', () => {
 
     expect({ lines, others }).toEqual({
       lines: [
-        '- @@index([orgId, memberId]) in model "Post", for Post.org, Post.member',
         '- @@index([authorId]) in model "Post", for Post.author, Post.editor',
+        '- @@index([orgId, memberId]) in model "Post", for Post.org, Post.member',
       ],
       others: [],
     });
