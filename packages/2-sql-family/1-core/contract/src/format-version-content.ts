@@ -1,15 +1,30 @@
 import type { CONTRACT_FORMAT_VERSIONS_READ } from '@internal/contract/stored-format';
-import type { Contract } from '@internal/contract/types';
-import type { SqlStorage } from './types';
+import type { JsonObject } from '@internal/utils/json';
 
 export type SqlContractFormatVersion = (typeof CONTRACT_FORMAT_VERSIONS_READ)[number];
+
+/** The part of a contract file that a format version has added content to, as parsed JSON: no namespace, table or index in it is a class instance. */
+export interface SqlContractJson {
+  readonly storage: {
+    readonly namespaces: Readonly<
+      Record<
+        string,
+        {
+          readonly id: string;
+          /** The entries of each kind, by name, such as `entries['table']?.['user']`. */
+          readonly entries: Readonly<Record<string, Readonly<Record<string, JsonObject>>>>;
+        }
+      >
+    >;
+  };
+}
 
 /** Content that a format version after the first added to a SQL contract. */
 export interface FormatVersionContent {
   /** The version that added the content. */
   readonly version: SqlContractFormatVersion;
   /** Names the content in `contract`, such as `the view "public.totals"`, or gives undefined when it has none. */
-  readonly nameIn: (contract: Contract<SqlStorage>) => string | undefined;
+  readonly nameIn: (contract: SqlContractJson) => string | undefined;
 }
 
 /**

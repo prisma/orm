@@ -1,3 +1,4 @@
+import { CONTRACT_FORMAT_VERSIONS_READ } from '@internal/contract/stored-format';
 import { isPlainRecord } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
 import { createSqlContractSchema } from '@internal/sql-contract/validators';
@@ -94,7 +95,7 @@ export function generateDataContractJsonSchema(): JsonSchemaObject {
     description: 'Reference to this JSON schema for IDE validation',
   };
   properties['formatVersion'] = {
-    enum: [1, 2],
+    enum: [...CONTRACT_FORMAT_VERSIONS_READ],
     description: "The version of the contract file's format",
   };
   properties['_generated'] = {

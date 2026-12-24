@@ -32,11 +32,11 @@ describe('readContractEnvelope', () => {
   }
 
   it.each([1, 2])(
-    'reads the envelope of a contract in format version %i',
+    'reads the envelope of a contract in format version %i, keeping that version',
     async (formatVersion) => {
       await writeContract({ formatVersion });
       expect(await readContractEnvelope({ contract: { output: contractPath } })).toMatchObject({
-        formatVersion: 2,
+        formatVersion,
         storageHash: STORAGE_HASH,
         target: 'postgres',
         targetFamily: 'sql',

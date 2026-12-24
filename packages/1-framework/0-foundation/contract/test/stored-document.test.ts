@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  CONTRACT_FORMAT_VERSIONS_READ,
   convertContractDocument,
+  NEWEST_CONTRACT_FORMAT_VERSION,
   readStoredDocument,
   type StoredDocument,
   type StoredFormat,
@@ -79,6 +81,13 @@ describe('a stored format with a version and no conversion into it', () => {
       name: 'InvariantError',
       message: 'No conversion to ref format version 2',
     });
+  });
+});
+
+describe('NEWEST_CONTRACT_FORMAT_VERSION', () => {
+  it('stays 1 while later versions are read, because families built against 8.0 write it into every contract', () => {
+    expect(CONTRACT_FORMAT_VERSIONS_READ.length).toBeGreaterThan(1);
+    expect(NEWEST_CONTRACT_FORMAT_VERSION).toBe(1);
   });
 });
 
