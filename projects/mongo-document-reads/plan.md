@@ -30,6 +30,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 ## 4. Vector length
 
 - **Criteria:** 1, for `Vector(n)`: a list of another length is refused on read and on write.
+- **Ticket:** TML-3793, which is in project 1.9, "No setting is accepted and then ignored". Built here unless the coordinator gives it to that project.
 - **Note:** needs a way for the runtime to get a codec with its type parameters. ADR 331 says that a MongoDB client does not use them, so the slice starts with a short spec and an architect's review. It changes which writes are accepted, so it comes before GA.
 
 ## Validation for every slice
