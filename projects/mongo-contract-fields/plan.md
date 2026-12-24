@@ -104,6 +104,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 6, and a case in the fixed-hash test for a field no model maps.
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
+- **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so. And one rule finds a model's entry in both `unmapped-fields.ts` (B1) and `modelsOfShapes` (A3), at the latest in B4 and before GA: a message names a model only when that is certain, and a plan keeps a field when it is not.
 
 ### B6. The upgrade, proved together with the migration-values project
 
