@@ -2,6 +2,7 @@
  * `vite` is not a peer of the published toolchain: pnpm resolves an optional peer once per workspace package, so a peer that differs between packages installs a separate copy of the toolchain for each. The plugin's declarations must therefore not import `vite`.
  */
 import { fileURLToPath } from 'node:url';
+import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ function emittedDeclarations(): ReadonlyMap<string, string> {
 }
 
 describe('plugin declarations', () => {
-  it('import nothing from vite', () => {
+  it('import nothing from vite', { timeout: timeouts.typeScriptCompilation }, () => {
     const declarations = emittedDeclarations();
     const viteImports = [...declarations].flatMap(([fileName, text]) =>
       ts
