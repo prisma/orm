@@ -1,0 +1,109 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 11.3s using pnpm v10.27.0
+=== validate
+--- both sides have a list
+The schema at case.prisma is valid 🚀
+--- the other side is a bare list
+
+--- the other side is a bare single field
+
+--- no other side
+
+--- both sides are bare
+
+--- text ids in the list, ObjectId id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.ObjectId' to A.bIDs. Beware that this will become an error in the future.
+--- Int ids in the list, text id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.ObjectId' to A.bIDs. Beware that this will become an error in the future.
+--- Int ids in the list, Int @db.Int id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.Int' to A.bIDs. Beware that this will become an error in the future.
+--- the list refers to a unique field that is not the id
+
+--- two fields, one of them a list
+
+--- fields names no list
+
+--- a single relation over a list
+The schema at case.prisma is valid 🚀
+--- only fields
+
+--- onDelete on the list relation
+
+--- a second relation to the model, no names
+
+--- a mapped list
+The schema at case.prisma is valid 🚀
+--- an ignored list
+The schema at case.prisma is valid 🚀
+--- an ignored relation
+The schema at case.prisma is valid 🚀
+--- the other model ignored
+The schema at case.prisma is valid 🚀
+--- a self-relation with one list and a bare list
+
+=== push main
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `Post`
+[+] Collection `Tag`
+[+] Collection `Person`
+[+] Collection `Level`
+[+] Collection `Game`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 83ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 57ms
+=== push ignored
+Prisma schema loaded from ignored.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `Shop`
+[+] Collection `Item`
+[+] Collection `Room`
+[+] Collection `Desk`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 130ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./ignored-client in 57ms
+=== run
+Post [{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c10"},"title":"two","tagIDs":[{"$oid":"6b2d1cd7c88fb15f4bb00c0d"},{"$oid":"6b2d1cd7c88fb15f4bb00c0e"}]},{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c11"},"title":"dangling","tagIDs":[{"$oid":"6b2d1cd7c88fb15f4bb00c0d"},{"$oid":"6b2d1cd7c88fb15f4bb00c0f"}]},{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c12"},"title":"empty","tagIDs":[]},{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c13"},"title":"no key"}]
+Tag [{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c0d"},"name":"b","postIDs":[{"$oid":"6b2d1cd7c88fb15f4bb00c10"},{"$oid":"6b2d1cd7c88fb15f4bb00c11"}]},{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c0e"},"name":"a","postIDs":[{"$oid":"6b2d1cd7c88fb15f4bb00c10"}]}]
+Person [{"_id":"ann","followingIDs":["bob","cat"],"followerIDs":["bob"]},{"_id":"bob","followerIDs":["ann"],"followingIDs":["ann"]},{"_id":"cat","followerIDs":["ann"]}]
+Level [{"_id":{"$oid":"6b2d1cd7c88fb15f4bb00c14"},"name":"one"}]
+Game [{"_id":1,"levelId":"6b2d1cd7c88fb15f4bb00c14"},{"_id":2}]
+Post include tags [["two",["b","a"]],["dangling",["b"]],["empty",[]],["no key",[]]]
+Tag include posts [["b",["two","dangling"]],["a",["two"]]]
+Person [["ann",["bob","cat"],["bob"]],["bob",["ann"],["ann"]],["cat",[],["ann"]]]
+PrismaClientValidationError: 
+Invalid `i.item.create()` invocation in
+/w/run.js:40:16
+
+  37 
+  38 const i = new IgnoredClient();
+  39 await i.shop.create({ data: { id: 1 } });
+→ 40 await i.item.create({
+       data: {
+         id: 10,
+         shops: {
+         ~~~~~
+           connect: [
+             {
+               id: 1
+             }
+           ]
+         }
+       }
+     })
+
+Unknown argument `shops`. Available options are marked with ?.
+    at Nn (/w/ignored-client/runtime/library.js:33:1363)
+    at ei.handleRequestError (/w/ignored-client/runtime/library.js:125:6911)
+    at ei.handleAndLogRequestError (/w/ignored-client/runtime/library.js:125:6593)
+    at ei.request (/w/ignored-client/runtime/library.js:125:6300)
+    at async a (/w/ignored-client/runtime/library.js:134:9551)
+    at async /w/run.js:40:3 {
+  clientVersion: '6.19.3'
+}

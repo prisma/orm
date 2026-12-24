@@ -1,4 +1,5 @@
 const { spawnSync } = require('node:child_process');
+const { stripVTControlCharacters } = require('node:util');
 const { writeFileSync } = require('node:fs');
 
 const ID = 'id String @id @default(auto()) @map("_id") @db.ObjectId';
@@ -22,7 +23,12 @@ const cases = {
     [ID, 'code String @unique', ...B_LIST],
   ),
   'two fields, one of them a list': models(
-    [ID, 'x String', 'bIDs String[] @db.ObjectId', 'bs B[] @relation(fields: [bIDs, x], references: [id, y])'],
+    [
+      ID,
+      'x String',
+      'bIDs String[] @db.ObjectId',
+      'bs B[] @relation(fields: [bIDs, x], references: [id, y])',
+    ],
     [ID, 'y String', ...B_LIST],
   ),
   'fields names no list': models(
@@ -39,19 +45,37 @@ const cases = {
     [ID, ...B_LIST],
   ),
   'a second relation to the model, no names': models(
-    [ID, ...A_LIST, 'mainId String @db.ObjectId', 'main B @relation(fields: [mainId], references: [id])'],
+    [
+      ID,
+      ...A_LIST,
+      'mainId String @db.ObjectId',
+      'main B @relation(fields: [mainId], references: [id])',
+    ],
     [ID, ...B_LIST, 'mainOf A[]'],
   ),
-  'a mapped list': models([ID, 'bIDs String[] @map("b_ids") @db.ObjectId', A_LIST[1]], [ID, ...B_LIST]),
+  'a mapped list': models(
+    [ID, 'bIDs String[] @map("b_ids") @db.ObjectId', A_LIST[1]],
+    [ID, ...B_LIST],
+  ),
   'an ignored list': models([ID, 'bIDs String[] @db.ObjectId @ignore', A_LIST[1]], [ID, ...B_LIST]),
   'an ignored relation': models([ID, A_LIST[0], `${A_LIST[1]} @ignore`], [ID, ...B_LIST]),
-  'the other model ignored': models([ID, A_LIST[0], `${A_LIST[1]} @ignore`], [ID, ...B_LIST, '@@ignore']),
+  'the other model ignored': models(
+    [ID, A_LIST[0], `${A_LIST[1]} @ignore`],
+    [ID, ...B_LIST, '@@ignore'],
+  ),
   'a self-relation with one list and a bare list': `model A {\n  ${ID}\n  aIDs String[] @db.ObjectId\n  as A[] @relation("x", fields: [aIDs], references: [id])\n  bs A[] @relation("x")\n}`,
 };
 for (const [name, schema] of Object.entries(cases)) {
-  writeFileSync('case.prisma', `datasource db {\n  provider = "mongodb"\n  url = env("DATABASE_URL")\n}\n${schema}\n`);
-  const { stdout, stderr } = spawnSync('pnpm', ['exec', 'prisma', 'validate', '--schema', 'case.prisma'], { encoding: 'utf8' });
-  const text = `${stdout}${stderr}`;
+  writeFileSync(
+    'case.prisma',
+    `datasource db {\n  provider = "mongodb"\n  url = env("DATABASE_URL")\n}\n${schema}\n`,
+  );
+  const { stdout, stderr } = spawnSync(
+    'pnpm',
+    ['exec', 'prisma', 'validate', '--schema', 'case.prisma'],
+    { encoding: 'utf8' },
+  );
+  const text = stripVTControlCharacters(`${stdout}${stderr}`);
   const said = text.split('\n').filter((line) => /^error:|^- Warning|is valid/.test(line));
   console.log(`--- ${name}\n${said.join('\n')}`);
 }

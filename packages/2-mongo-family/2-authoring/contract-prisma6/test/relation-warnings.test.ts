@@ -16,7 +16,7 @@ const startingAt = (line: number) =>
   expect.objectContaining({ start: expect.objectContaining({ line, column: 3 }) });
 
 describe('the id lists of a Prisma 6 schema', () => {
-  it('are listed in one warning, both sides of a relation together, ignored relation fields included', async () => {
+  it('are listed in one warning, both sides of a relation together, without one the Prisma 6 client lacks because a side is ignored', async () => {
     expect(await warningsOf('id-lists')).toEqual([
       {
         code: 'PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED',
@@ -25,7 +25,6 @@ describe('the id lists of a Prisma 6 schema', () => {
           'Each side of these many-to-many relations stores a list of ids. The Prisma 6 client updates both lists when it connects or disconnects two documents. Prisma 8 updates only the list you write, and nothing fails when the other one differs: a query from the other side then misses the link, or still finds one you removed. When you move such a write to Prisma 8, write both lists. Relations:',
           '  Post.tagIDs (tags) and Tag.postIDs (posts)',
           '  Person.followingIDs (following) and Person.followerIDs (followers)',
-          '  Shop.itemIDs (items) and Item.shopIDs (shops)',
         ].join('\n'),
         sourceId: 'id-lists/schema.prisma',
         span: startingAt(9),

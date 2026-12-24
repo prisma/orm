@@ -1084,7 +1084,7 @@ await db.orm.Tag.where({ id: tagId }).updateFirst((t) => [t.postIDs.pull(postId)
 
 If you write only one list, Prisma 6 code that reads the other side misses the link, and no error says so. Deleting a document leaves its id in the other model's lists, as it does in Prisma 6; an include leaves such an id out.
 
-The message has one line for each relation, with the lists on both sides. A relation field marked `@ignore` is included, because the Prisma 6 client can still update its list from the other side. Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each relation, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+The message has one line for each relation, with the lists on both sides. A relation with a relation field or model marked `@ignore` is not listed, because the Prisma 6 client then has neither side of it. Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each relation, `where` carries `path` and `line`, and `meta` carries the source's `span`.
 
 ### PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED
 

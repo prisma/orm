@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, model, rel } from '../src/contract-builder';
-import type { AnyFieldBuilder, AnyModelBuilder } from '../src/contract-dsl';
+import type { AnyFieldBuilder, AnyModelBuilder, AnyRelationBuilder } from '../src/contract-dsl';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
 const objectId = () => field.scalar(type.ObjectId());
@@ -11,7 +11,7 @@ function build(models: Record<string, AnyModelBuilder>) {
   return defineContract({ family: mongoFamilyPack, target: mongoTargetPack, models });
 }
 
-type Relations = Parameters<typeof model<'Post', Record<string, AnyFieldBuilder>>>[1]['relations'];
+type Relations = Record<string, AnyRelationBuilder>;
 
 function postAndTag(
   postRelations: Relations,
@@ -25,7 +25,7 @@ function postAndTag(
       Post: model('Post', {
         collection: 'posts',
         fields: { id: id(), tagIDs: objectId().many(), ...fields.post },
-        ...(postRelations === undefined ? {} : { relations: postRelations }),
+        relations: postRelations,
       }),
       Tag: model('Tag', { collection: 'tags', fields: { id: id(), ...fields.tag } }),
     });

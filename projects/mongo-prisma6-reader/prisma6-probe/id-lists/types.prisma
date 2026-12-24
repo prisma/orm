@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./types-client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model TextPost {
+  id     Int       @id @map("_id")
+  tagIDs String[]
+  tags   TextTag[] @relation(fields: [tagIDs], references: [id])
+}
+
+model TextTag {
+  id      String     @id @default(auto()) @map("_id") @db.ObjectId
+  postIDs Int[]
+  posts   TextPost[] @relation(fields: [postIDs], references: [id])
+}
+
+model NumberPost {
+  id     String      @id @map("_id")
+  tagIDs Int[]
+  tags   NumberTag[] @relation(fields: [tagIDs], references: [id])
+}
+
+model NumberTag {
+  id      String       @id @map("_id")
+  postIDs String[]
+  posts   NumberPost[] @relation(fields: [postIDs], references: [id])
+}
+
+model SinglePost {
+  id     String    @id @map("_id")
+  tagIDs String[]
+  tag    SingleTag @relation(fields: [tagIDs], references: [id])
+}
+
+model SingleTag {
+  id    String       @id @map("_id")
+  posts SinglePost[]
+}

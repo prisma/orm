@@ -13,12 +13,11 @@ export interface IdListRelation {
   readonly span: PslSpan;
 }
 
-function isOtherSide(relation: IdListRelation, candidate: IdListRelation): boolean {
+function areTwoSides(one: IdListRelation, other: IdListRelation): boolean {
   return (
-    candidate !== relation &&
-    candidate.model === relation.targetModel &&
-    candidate.targetModel === relation.model &&
-    candidate.relationName === relation.relationName
+    other.model === one.targetModel &&
+    other.targetModel === one.model &&
+    other.relationName === one.relationName
   );
 }
 
@@ -26,15 +25,10 @@ function isOtherSide(relation: IdListRelation, candidate: IdListRelation): boole
 export function idListsNotSynced(
   relations: readonly IdListRelation[],
 ): ContractSourceDiagnostic | undefined {
-  const sides = (relation: IdListRelation) => [
-    relation,
-    ...relations.filter((candidate) => isOtherSide(relation, candidate)),
-  ];
-  const pairs = relations
-    .filter((relation, position) =>
-      sides(relation).every((side) => relations.indexOf(side) >= position),
-    )
-    .map(sides);
+  const pairs = relations.flatMap((relation, position) => {
+    const otherSide = relations.slice(position + 1).find((other) => areTwoSides(relation, other));
+    return otherSide === undefined ? [] : [[relation, otherSide]];
+  });
   return listingWarning({
     code: 'PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED',
     intro:

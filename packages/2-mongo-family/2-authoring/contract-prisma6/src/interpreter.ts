@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   ContractSourceDiagnostic,
   ContractSourceDiagnostics,
@@ -24,12 +25,12 @@ import {
 import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { joinTypeMismatchOf } from '@internal/mongo-contract';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
   pairMongoBackRelations,
 } from '@internal/mongo-contract-psl';
-import { joinTypeMismatchOf } from '@internal/mongo-contract';
 import {
   buildMongoContractFromDefinition,
   type FieldNode,
@@ -73,7 +74,6 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
-import { isDeepStrictEqual } from 'node:util';
 import { prisma6Diagnostic } from './diagnostics';
 import { type IdListRelation, idListsNotSynced, mappedIdListProblem } from './id-lists';
 import {
@@ -427,6 +427,7 @@ export function interpretPrisma6Documents(
     const build = builds.get(modelName);
     build?.relations.set(fieldName, relation);
   }
+  const idLists = readIdLists(builds.values());
   const leftOut = leaveOutRelationsThatNeverMatch(builds, {
     codecLookup: input.codecLookup,
     dataTypeLookup: input.dataTypes.lookup,
@@ -503,7 +504,7 @@ export function interpretPrisma6Documents(
   for (const warning of [
     relationsLeftOut(leftOut),
     referentialActionsNotApplied(readRelationActions(allModels, builds)),
-    idListsNotSynced(readIdLists(allModels, builds)),
+    idListsNotSynced(idLists),
   ]) {
     if (warning !== undefined) input.reportWarning?.(warning);
   }
@@ -1752,31 +1753,24 @@ function leaveOutRelationsThatNeverMatch(
   return leftOut;
 }
 
-/** The relation fields over a list of ids that concern a model of the contract, those marked `@ignore` included, since the Prisma 6 client updates their lists too. */
-function readIdLists(
-  models: readonly Located<ModelSymbol>[],
-  builds: ReadonlyMap<string, ModelBuild>,
-): IdListRelation[] {
-  return models.flatMap(({ symbol, sourceId }) =>
-    Object.values(symbol.fields).flatMap((field): IdListRelation[] => {
-      const relation = field.attributes.find((attribute) => attribute.name === 'relation');
-      const inContract = builds.has(symbol.name) || builds.has(field.typeName);
-      if (!field.list || relation === undefined || !inContract) return [];
-      const args = readRelationArguments(relation, `${symbol.name}.${field.name}`, sourceId, []);
-      const idList = args?.fields?.[0];
-      return idList === undefined
-        ? []
-        : [
-            {
-              model: symbol.name,
-              field: field.name,
-              targetModel: field.typeName,
-              relationName: args?.name,
-              idList,
-              sourceId,
-              span: field.span,
-            },
-          ];
+/** The relation fields over a list of ids. One marked `@ignore` is not among them: the Prisma 6 client then has neither side of the relation. */
+function readIdLists(builds: Iterable<ModelBuild>): IdListRelation[] {
+  return [...builds].flatMap((build) =>
+    build.relationFields.flatMap(({ field, relation }): IdListRelation[] => {
+      const { symbol, sourceId } = build.located;
+      const idList = build.relations.get(field.name)?.on.localFields[0];
+      if (relation === undefined || idList === undefined || !symbol.fields[idList]?.list) return [];
+      return [
+        {
+          model: symbol.name,
+          field: field.name,
+          targetModel: field.typeName,
+          relationName: stringArgument(relation),
+          idList,
+          sourceId,
+          span: field.span,
+        },
+      ];
     }),
   );
 }
@@ -1791,7 +1785,7 @@ function readRelationActions(
     for (const field of Object.values(symbol.fields)) {
       const target = builds.get(field.typeName);
       const relation = field.attributes.find((attribute) => attribute.name === 'relation');
-      if (target === undefined || relation === undefined) continue;
+      if (target === undefined || relation === undefined || field.list) continue;
       const relationField = `${symbol.name}.${field.name}`;
       const args = readRelationArguments(relation, relationField, sourceId, []);
       if (args?.fields === undefined || args.references === undefined) continue;

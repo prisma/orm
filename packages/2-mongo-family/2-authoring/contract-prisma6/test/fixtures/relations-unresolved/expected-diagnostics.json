@@ -3,13 +3,13 @@
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Backrelation list field \"User.posts\" has no matching FK-side relation on model \"Post\". Add @relation(fields: [...], references: [...]) on the FK-side relation or use an explicit join model for many-to-many."
+    "message": "Backrelation list field \"User.posts\" has no matching relation on model \"Post\". Give \"Post\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
   },
   {
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 9,
-    "message": "Backrelation list field \"User.profile\" has no matching FK-side relation on model \"Profile\". Add @relation(fields: [...], references: [...]) on the FK-side relation or use an explicit join model for many-to-many."
+    "message": "Backrelation list field \"User.profile\" has no matching relation on model \"Profile\". Give \"Profile\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
   },
   {
     "code": "PSL_REQUIRED_ONE_TO_ONE_BACKRELATION",
@@ -21,6 +21,6 @@
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 20,
-    "message": "Backrelation list field \"Profile.user\" has no matching FK-side relation on model \"User\". Add @relation(fields: [...], references: [...]) on the FK-side relation or use an explicit join model for many-to-many."
+    "message": "Backrelation list field \"Profile.user\" has no matching relation on model \"User\". Give \"User\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
   }
 ]

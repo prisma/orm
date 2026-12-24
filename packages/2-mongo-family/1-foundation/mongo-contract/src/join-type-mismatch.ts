@@ -23,10 +23,7 @@ type JoinedField = Pick<ContractField, 'type'>;
 /**
  * The BSON types a field's values can have, or undefined when they are not known: for a codec that stores any BSON value, one no pack provides, and one stored only as an array, which does not say what its elements are.
  */
-function knownBsonTypesOf(
-  field: JoinedField,
-  lookups: TypeLookups,
-): readonly string[] | undefined {
+function knownBsonTypesOf(field: JoinedField, lookups: TypeLookups): readonly string[] | undefined {
   if (field.type.kind !== 'scalar') {
     return field.type.kind === 'valueObject' ? ['object'] : undefined;
   }

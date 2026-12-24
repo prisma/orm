@@ -5,10 +5,10 @@ export type {
   BuildWarning,
   FieldKey,
   IndexShapeRule,
-  RefusalKey,
-  RestatedFieldDifference,
   JoinedFieldName,
+  RefusalKey,
   RelationJoinProblem,
+  RestatedFieldDifference,
 } from '../build-refusals';
 export type {
   ContractAuthoringHelpers,
