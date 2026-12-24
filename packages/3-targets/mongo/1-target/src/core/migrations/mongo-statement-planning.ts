@@ -101,6 +101,7 @@ import {
   renameRefused,
   type SharedCollection,
 } from './mongo-storage-renames';
+import { unmappedNamesIn } from './mongo-unmapped-fields';
 import {
   type OpFactoryCall,
   RenameCollectionCall,
@@ -1379,6 +1380,13 @@ function planFieldRename(
         : `${changed}. ${unsafeTo}. ${thenEmit('Give the field a stored name without "." that does not start with "$", with @map in the contract source')}; then run the command again.`,
     );
   }
+  if (unmappedNamesOf(input.contract, rename.to).includes(fromStored)) {
+    const kept = JSON.stringify(fromStored);
+    return refuse(
+      `the destination still stores ${kept}, a field the contract source marks @ignore`,
+      `${changed === undefined ? 'The rename' : `${changed}, and that`} would take the values of the ignored field out of the documents. ${thenEmit(`To move the values, remove the ignored field from the contract source; to keep them under ${kept}, give the other field another stored name`)}; then run the command again.`,
+    );
+  }
   if (statement !== undefined && collection !== destinationCollection) {
     return refuse(
       `the model's collection changes from "${originCollection}" to "${destinationCollection}", and the plan does not rename it`,
@@ -1415,6 +1423,7 @@ function planFieldRename(
     originCollection,
     variant,
     fromStored,
+    unmappedNamesIn(input.fromContract, input.contract),
   ).filter(
     (name) =>
       !together.some((other) => other.from.model === name) &&
@@ -1430,6 +1439,7 @@ function planFieldRename(
     destinationCollection,
     selectedVariantOf(input.contract.domain, rename.to),
     fromStored,
+    unmappedNamesIn(input.contract),
   ).filter((name) => {
     if (together.some((other) => other.to.model === name)) return false;
     const origin = originModelOf({ namespaceId: rename.to.namespaceId, model: name }, pairing);
@@ -1694,6 +1704,19 @@ function renamed(input: FieldRemovalInput, field: FieldCoordinate): boolean {
   return input.fieldRenames.some((rename) => sameField(rename.from, field));
 }
 
+/** Whether the documents of the model at `coordinate` hold `storedName` of their own: a field or embed relation of the model, or a field that none of its fields maps. */
+function ownHolds(
+  contract: ContractWithDomain,
+  coordinate: ModelCoordinate,
+  storedName: string,
+): boolean {
+  const model = modelAt(contract, coordinate);
+  return (
+    (model !== undefined && ownStores(model, storedName)) ||
+    unmappedNamesIn(contract)(coordinate).has(storedName)
+  );
+}
+
 /** Whether one of `model`'s own fields or embed relations is stored under `storedName`. */
 function ownStores(model: ContractModel<MongoModelStorage>, storedName: string): boolean {
   return (
@@ -1716,6 +1739,28 @@ export function storedFieldsOf(
   );
 }
 
+/** The stored names the documents of the model at `coordinate` hold and none of its fields, or its base's, maps. */
+function unmappedNamesOf(
+  contract: ContractWithDomain,
+  coordinate: ModelCoordinate,
+): readonly string[] {
+  const base = modelAt(contract, coordinate)?.base;
+  return [
+    ...unmappedNamesIn(contract)(coordinate),
+    ...(base === undefined
+      ? []
+      : unmappedNamesIn(contract)({ namespaceId: base.namespace, model: base.model })),
+  ];
+}
+
+/** Every stored name the documents of the model at `coordinate` hold, those that no field maps included. */
+function heldFieldsOf(contract: ContractWithDomain, coordinate: ModelCoordinate): Set<string> {
+  return new Set([
+    ...storedFieldsOf(contract, coordinate),
+    ...unmappedNamesOf(contract, coordinate),
+  ]);
+}
+
 /** The filter that selects the documents an operation rewrites, and the discriminator values it reads. */
 interface DocumentsSelected {
   readonly filter: Document | undefined;
@@ -1733,16 +1778,12 @@ function rootDocumentsLosing(
   storedName: string,
 ): DocumentsSelected | undefined {
   const model = modelAt(contract, root);
-  if (model === undefined || ownStores(model, storedName)) return undefined;
+  if (model === undefined || ownHolds(contract, root, storedName)) return undefined;
   const discriminator = model.discriminator?.field;
   const keeping = Object.entries(model.variants ?? {})
-    .filter(([, variant]) => {
-      const variantModel = modelAt(contract, {
-        namespaceId: variant.namespace,
-        model: variant.model,
-      });
-      return variantModel !== undefined && ownStores(variantModel, storedName);
-    })
+    .filter(([, variant]) =>
+      ownHolds(contract, { namespaceId: variant.namespace, model: variant.model }, storedName),
+    )
     .map(([value]) => value)
     .sort();
   if (discriminator === undefined || keeping.length === 0) {
@@ -1769,8 +1810,6 @@ function storedNameMoves(
     origin.model,
   ).slice(1);
   const destination = destinationModelOf(origin, input);
-  const destinationModel =
-    destination === undefined ? undefined : modelAt(input.contract, destination);
   return input.fieldRenames.flatMap((rename) => {
     const from = storedFieldNameAt(input.fromContract, rename.from);
     const to = storedFieldNameAt(input.contract, rename.to);
@@ -1778,7 +1817,8 @@ function storedNameMoves(
     if (sameModel(rename.from, origin)) return [{ from, to }];
     const fromModel = modelAt(input.fromContract, rename.from);
     const ofABase = fromModel !== undefined && bases.includes(fromModel);
-    const keptByDestination = destinationModel !== undefined && ownStores(destinationModel, from);
+    const keptByDestination =
+      destination !== undefined && ownHolds(input.contract, destination, from);
     return ofABase && !keptByDestination ? [{ from, to }] : [];
   });
 }
@@ -1817,7 +1857,7 @@ export function movingModelOf(
   }
   const accounted = new Set([
     ...storedNameMoves.flatMap(({ from, to }) => [from, to]),
-    ...storedFieldsOf(input.contract, destination),
+    ...heldFieldsOf(input.contract, destination),
   ]);
   return {
     name,
@@ -1829,11 +1869,11 @@ export function movingModelOf(
   };
 }
 
-/** The stored names of the documents of the origin model at `origin`, without those a rename of one of its own fields moves to another stored name. */
+/** The stored names of the documents of the origin model at `origin`, those that no field maps included, without those a rename of one of its own fields moves to another stored name. */
 export function storedFieldsKeptOf(input: ModelMatchInput, origin: ModelCoordinate): Set<string> {
   const movedAway = new Set(storedNameMoves(input, origin).map(({ from }) => from));
   return new Set(
-    [...storedFieldsOf(input.fromContract, origin)].filter((name) => !movedAway.has(name)),
+    [...heldFieldsOf(input.fromContract, origin)].filter((name) => !movedAway.has(name)),
   );
 }
 
@@ -1885,7 +1925,7 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
         return ofVariant ?? { filter: undefined, discriminatorFilter: undefined };
       }
       if (ofVariant !== undefined) {
-        return storedFieldsOf(input.contract, destination).has(storedName) ? undefined : ofVariant;
+        return heldFieldsOf(input.contract, destination).has(storedName) ? undefined : ofVariant;
       }
       return rootDocumentsLosing(input.contract, destination, storedName);
     };

@@ -25,6 +25,7 @@ import {
   runContractEmit,
   runDbInit,
   runDbSign,
+  runDbUpdate,
   runDbVerify,
 } from '../utils/journey-test-helpers';
 
@@ -260,6 +261,31 @@ withTempDir(({ createTempDir }) => {
         outcome: 'schema-drift',
         spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_email_idx'] }] }],
       });
+    });
+
+    it('leaves the values of a field in the documents when the schema marks it @ignore', async () => {
+      const ctx = await emitAndSign();
+      const posts = client.db(dbName).collection('Post');
+      const { insertedId } = await posts.insertOne({ title: 'Hello', views: 7n });
+      const schemaPath = join(ctx.testDir, 'schema.prisma');
+      const schema = readFileSync(schemaPath, 'utf-8');
+      const ignored = schema.replace(/^(\s*views\s.*)$/m, '$1 @ignore');
+      expect(ignored).not.toBe(schema);
+      writeFileSync(
+        schemaPath,
+        ignored.replace(/^(\s*)(title\s.*)$/m, '$1$2\n$1note String?'),
+        'utf-8',
+      );
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
+
+      const update = await runDbUpdate(ctx, ['--json']);
+      expect(update.exitCode, `db update\n${output(update)}`).toBe(0);
+      expect(update.presented?.data).toMatchObject({ operations: [] });
+      expect(await posts.findOne({ _id: insertedId })).toMatchObject({ title: 'Hello', views: 7 });
+
+      const verify = await runDbVerify(ctx, ['--json']);
+      expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
     });
 
     it('db init against an empty database creates each index under its Prisma 6 name', async () => {
