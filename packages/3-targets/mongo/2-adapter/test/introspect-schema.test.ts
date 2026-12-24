@@ -6,7 +6,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { Binary, type Db, Decimal128, Long, MongoClient, ObjectId } from 'mongodb';
+import { Binary, BSONRegExp, type Db, Decimal128, Long, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
@@ -159,7 +159,7 @@ describe('introspectSchema', () => {
           price: { $gt: new Decimal128('1.50') },
           hash: { $gt: new Binary(new Uint8Array([1, 2]), 0) },
           low: { $gte: Number.NEGATIVE_INFINITY },
-          name: { $eq: /^a.b/is },
+          name: { $eq: new BSONRegExp('^a.b', 'is') },
         },
       },
     );

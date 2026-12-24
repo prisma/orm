@@ -1,5 +1,5 @@
 import type { CrossReference, ProfileHashBase, StorageHashBase } from '@internal/contract/types';
-import { Long, ObjectId } from 'mongodb';
+import { Long, ObjectId } from 'bson';
 import { expectTypeOf, test } from 'vitest';
 import type {
   ExtractMongoFieldInputTypes,

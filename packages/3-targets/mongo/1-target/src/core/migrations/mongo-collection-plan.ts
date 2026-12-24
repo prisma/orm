@@ -14,13 +14,7 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import {
-  deepEqual,
-  indexFilterValues,
-  MongoSchemaCollection,
-  MongoSchemaIR,
-} from '@internal/mongo-schema-ir';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { holdsExtendedJsonObject } from './migration-factories';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
@@ -35,6 +29,7 @@ import {
   DropIndexCall,
   schemaCollectionToCreateCollectionOptions,
   schemaIndexToCreateIndexOptions,
+  withFilterValues,
 } from './op-factory-call';
 
 function validatorsEqual(
@@ -296,11 +291,8 @@ function planCollectionDiff(
     if (originLookup.get(lookupKey)?.name !== idx.name) {
       const asWritten =
         writtenDestColl?.indexes.find((written) => written.name === idx.name) ?? idx;
-      const filter = asWritten.partialFilterExpression;
-      if (
-        filter !== undefined &&
-        holdsExtendedJsonObject(indexFilterValues(filter, fromExtendedJson))
-      ) {
+      const options = schemaIndexToCreateIndexOptions(asWritten);
+      if (holdsExtendedJsonObject(withFilterValues(options).partialFilterExpression)) {
         conflicts.push({
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: `Cannot create index ${idx.name} on ${collName} from a contract that release 8.0.1 wrote`,
@@ -308,9 +300,7 @@ function planCollectionDiff(
         });
         continue;
       }
-      creates.push(
-        new CreateIndexCall(collName, asWritten.keys, schemaIndexToCreateIndexOptions(asWritten)),
-      );
+      creates.push(new CreateIndexCall(collName, asWritten.keys, options));
     }
   }
   return { collCreates, drops, creates, validatorOps, mutableOptionOps, collDrops, conflicts };

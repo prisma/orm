@@ -4,7 +4,7 @@
 
 Prisma Next's database extensions (`@internal/mongo`, `@internal/postgres`, `@internal/sqlite`, …) couple to their underlying database drivers (`mongodb`, `pg`, `better-sqlite3`, …) under two framework-wide rules:
 
-1. The framework **owns the user-facing type surface**. Users importing database-driver types in application code import them from `@internal/<extension>/*` — never directly from the driver. The framework re-exports those types from the driver; it does not wrap them in framework-owned type identities.
+1. The framework **owns the user-facing type surface**. Application code imports the driver classes it uses with the framework, such as `ObjectId` and `MongoClient`, from `@internal/<extension>/*`, not from the driver. The framework re-exports those classes from the driver; it does not wrap them in framework-owned type identities. The driver's own option types are not part of the framework's API: code that needs one imports it from the driver.
 2. The driver is declared as a **single-major peer dependency** on the framework's runtime-consumer packages. Users declare and install the driver themselves; the framework supports exactly one driver major at a time.
 
 Major driver bumps are breaking framework releases following a documented audit cadence (§ Major-bump cadence).
@@ -21,18 +21,20 @@ The policy is framework-wide. Every database extension that wraps a driver — m
 
 ### (1) Framework owns the user-facing type surface
 
-When user application code needs a database-driver type, the import path is `@internal/<extension>/*` — never the driver package directly:
+When application code needs a driver class to use with the framework, the import path is `@internal/<extension>/*`, not the driver package:
 
 ```ts
 import { ObjectId, MongoClient } from '@internal/mongo/bson';
 // not: import { ObjectId, MongoClient } from 'mongodb';
 ```
 
-The framework re-exports these types from the underlying driver (`@internal/mongo/bson` re-exports `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp` directly from `'mongodb'`). It does **not** wrap them in framework-owned type identities; the class realm users see is whichever driver major the framework is currently published against.
+The framework re-exports these classes from the underlying driver (`@internal/mongo/bson` re-exports `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp` directly from `'mongodb'`). It does **not** wrap them in framework-owned type identities; the class realm users see is whichever driver major the framework is currently published against.
 
 **Why re-export instead of wrap.** Wrapping driver types in framework-owned identities would force conversion at every boundary (framework value ↔ driver value), denormalise the type surface (`PrismaObjectId` vs `ObjectId` confusion at runtime), couple the framework's release cadence to maintaining a wrapper layer, and decouple framework-emitted types from the driver's own type evolution (deprecated symbols would persist past upstream removal). Re-exporting keeps the framework's type surface aligned with the driver's per-major shape while still owning the import path.
 
-**Why own the import path.** The framework's codec return types are authoritative for what user application code reads and writes. Users importing driver types directly from `'mongodb'` / `'pg'` / `'better-sqlite3'` would couple their application code to the driver's package identity, defeating the framework's role as the ORM. The re-export barrel makes the framework the single import target for the database-related types user code touches.
+**Why own the import path.** The framework's codec return types are authoritative for what user application code reads and writes. Users importing these classes directly from `'mongodb'` / `'pg'` / `'better-sqlite3'` would couple their application code to the driver's package identity, defeating the framework's role as the ORM. The re-export barrel makes the framework the single import target for the driver classes that user code exchanges with it. `@internal/mongo/bson` does this. Not every class has such a path yet: the PostgreSQL extension takes a `Client` or `Pool` of `pg` without re-exporting them, and `Db` of `mongodb` is not re-exported either. Until they have one, import them from the driver.
+
+**What the framework does not re-export.** The driver's option types, such as `CreateIndexesOptions` in `mongodb`, describe calls to the driver itself. The framework does not re-export them, and a published type of the framework is not built from one, because a driver major can change them: `mongodb` 8 removed the index options from `CreateIndexesOptions`, so a framework type built from it would change with the installed driver. The re-exported classes do change with it, and have to: they are the values that user code and the driver exchange. Where the framework needs such a type, it declares its own, such as `MongoCollation`. The MongoDB packages follow this rule. `createPgPool` and `createPgClient` of the PostgreSQL driver package do not yet: they take the `PoolConfig` and `ClientConfig` of `pg`. Apart from code that calls those two, only code that calls the driver itself needs the driver's option types. Both import them from the driver, which the application lists when the driver is a peer dependency.
 
 ### (2) Driver is a single-major peer dependency
 
@@ -80,7 +82,7 @@ When the upstream driver publishes a new major, the framework's adoption follows
 ### Positive
 
 - **Honest user install graph.** Users see the driver in their own `package.json` and lockfile; they install it themselves; version conflicts surface at install time rather than at runtime.
-- **Single import target for driver-related types.** Users import everything through `@internal/<extension>/*` paths. The ORM is the only thing they couple to; the driver's package identity is a framework concern.
+- **Single import target for the framework's API.** Users import that API, and the driver classes it re-exports, through `@internal/<extension>/*` paths. Code that calls the driver itself imports the driver's option types from the driver.
 - **No multi-major complexity.** No version-detection branches, no compatibility shims, no cross-major class-realm bugs. Framework code is published against exactly one driver major at a time.
 - **Lockfile coherence.** Workspace catalog pins a concrete minor inside the supported major; the driver's own dev-dependencies (memory-server, etc.) align cleanly with that pin.
 - **Type surface tracks driver evolution.** Because the framework re-exports rather than wraps, deprecated driver symbols deprecate in the framework's surface in lockstep — no wrapper-layer drift.
@@ -95,7 +97,7 @@ When the upstream driver publishes a new major, the framework's adoption follows
 
 - **A. Pin the driver in `dependencies` (driver is the framework's implementation detail).** Rejected because the install-graph honesty argument (peer-dep makes the driver visible in the user's `package.json`) outweighs the surface uniformity argument. Framework packages declaring the driver as a regular dep hide it from user tooling and prevent users from controlling minor / patch within the major.
 - **B. Multi-major peer range (`^N || ^N+1`).** Rejected because it forces dropping the type re-export (cross-major class realms break `instanceof` and shape compatibility), forces structural typing of every driver-typed surface, doubles or triples the test matrix, and multiplies maintenance cost on every breaking change in any in-range major. The complexity-cost / value-delivered ratio is wrong.
-- **C. Drop the framework-owned type re-exports; users import driver types directly from the driver package.** Rejected because the framework's role as the ORM means it owns the types user code touches. Forcing users to import `ObjectId` from `'mongodb'` (or `Pool` from `'pg'`) directly contradicts the framework's surface-ownership commitment and tightens user-side coupling to the driver beyond what the framework controls. The barrel earns its keep as the framework-owned import path for these classes.
+- **C. Drop the framework-owned re-exports; users import `ObjectId` and the other driver classes from the driver package.** Rejected because the framework's role as the ORM means it owns the import path of the classes that user code exchanges with it. Forcing users to import `ObjectId` from `'mongodb'` directly contradicts the framework's surface-ownership commitment and tightens user-side coupling to the driver beyond what the framework controls. The barrel earns its keep as the framework-owned import path for these classes.
 - **D. Wrap driver types with framework-owned identities (`PrismaObjectId`, `PrismaPool`, …).** Rejected because wrapping forces conversion at every boundary, denormalises the type surface, couples the framework's release cadence to maintaining a wrapper layer, and decouples framework-emitted types from the driver's own type evolution (deprecated symbols persist past upstream removal). The framework owns the *import path* but defers the *type identity* to the driver per-supported-major.
 - **E. "Pin to latest now, add multi-major support as a follow-up feature later".** Rejected because the framing is incoherent — adding multi-major support is not an additive feature on top of single-major, it requires breaking the type re-export (rule 1) and restructuring every nominally-typed driver surface, both of which are public-API breaks. If multi-major ever becomes necessary, it is correctly framed as a future breaking-change project with its own design.
 

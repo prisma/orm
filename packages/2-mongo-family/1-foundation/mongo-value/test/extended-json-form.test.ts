@@ -167,7 +167,7 @@ describe('the packages an entry point loads', () => {
     expect(loaded.filter((name) => !name.startsWith('@internal/utils/'))).toEqual([]);
   });
 
-  it('extended-json-reader loads bson, so the imports are followed', () => {
-    expect(packagesOf(join(src, 'exports/extended-json-reader.ts'))).toContain('bson');
+  it('extended-json loads our own utilities, so the imports are followed', () => {
+    expect(packagesOf(join(src, 'exports/extended-json.ts'))).toContain('@internal/utils/result');
   });
 });

@@ -97,9 +97,9 @@
 (not exported) interface PipelineChainState, readonly required property storageHash: string
 (not exported) interface RawAggregateOptions
 (not exported) interface RawAggregateOptions, readonly optional property bypassDocumentValidation?: boolean
-(not exported) interface RawAggregateOptions, readonly optional property collation?: CollationOptions
+(not exported) interface RawAggregateOptions, readonly optional property collation?: MongoCollation
 (not exported) interface RawDeleteManyOptions
-(not exported) interface RawDeleteManyOptions, readonly optional property collation?: CollationOptions
+(not exported) interface RawDeleteManyOptions, readonly optional property collation?: MongoCollation
 (not exported) interface RawUpdateManyOptions
 (not exported) interface RawUpdateManyOptions, readonly optional property bypassDocumentValidation?: boolean
 (not exported) interface RelationNodeBase
@@ -164,6 +164,8 @@
 (not exported) type DiscriminatorField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = MongoModelsMap<TContract>[ModelName] extends { readonly discriminator: { readonly field: infer F extends string; }; } ? F : never
 (not exported) type DiscriminatorKey = Extract<RefusalKey, { readonly kind: 'discriminator'; }>
 (not exported) type DocumentIdField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = OwnFieldStoredAs<TContract, ModelName, '_id'>
+(not exported) type DocumentIdFieldMongoFills<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in DocumentIdField<TContract, ModelName>]: MongoModelsMap<TContract>[ModelName]['fields'][K] extends { readonly type: { readonly kind: 'scalar'; readonly codecId: typeof MONGO_OBJECTID_CODEC_ID; }; } ? K : never; }[DocumentIdField<TContract, ModelName>]
+(not exported) type DocumentIdInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>> = Pick<CreateInput<TContract, ModelName>, DocumentIdField<TContract, ModelName> & keyof CreateInput<TContract, ModelName>>
 (not exported) type Document_2 = Readonly<Record<string, unknown>>
 (not exported) type EmbedRelationKeys<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof ModelRelations<TContract, ModelName>]: ModelRelations<TContract, ModelName>[K] extends ContractReferenceRelation ? never : K; }[keyof ModelRelations<TContract, ModelName>]
 (not exported) type EmbedRelationRowType<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, RelKey extends keyof ModelRelations<TContract, ModelName>> = ModelRelations<TContract, ModelName>[RelKey] extends (infer R) ? R extends { readonly cardinality: infer C; } ? ModelRelations<TContract, ModelName>[RelKey] extends ContractReferenceRelation ? never : RelationTargetModel<TContract, R> extends (infer To extends string & keyof MongoModelsMap<TContract>) ? C extends '1:N' ? ResolvedOutputRow<TContract, To>[] : ResolvedOutputRow<TContract, To> : never : never : never
@@ -252,7 +254,7 @@
 (not exported) type NumericOperandOf<T> = [NonNullable<T>] extends [never] ? never : [NonNullable<T>] extends [number] ? number : [NonNullable<T>] extends [bigint] ? bigint : never
 (not exported) type NumericOps<Operand> = { inc(value: Operand): FieldOperation; mul(value: Operand): FieldOperation; }
 (not exported) type OnlyKeys<Params, Allowed extends PropertyKey> = Params & { readonly [Key in Exclude<keyof Params, Allowed>]: never; }
-(not exported) type OptionalOnCreate<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = DocumentIdField<TContract, ModelName> | GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName>
+(not exported) type OptionalOnCreate<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = DocumentIdFieldMongoFills<TContract, ModelName> | GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName>
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
 (not exported) type ParameterNames<Chosen> = Chosen extends { readonly args: readonly (infer Parameter)[]; } ? Parameter extends { readonly name: infer Name extends string; } ? Name : never : never
 (not exported) type ParameterizedOutputTypesFromDefinition<Definition> = ExtractParameterizedOutputTypesFromPack<DefinitionTarget<Definition>> | { [K in keyof DefinitionExtensions<Definition>]: ExtractParameterizedOutputTypesFromPack<DefinitionExtensions<Definition>[K]>; }[keyof DefinitionExtensions<Definition>]
@@ -532,7 +534,7 @@
 ./contract-ts/contract-builder: interface VariantBaseNode
 ./contract-ts/contract-builder: interface VariantBaseNode, readonly required property model: string
 ./contract-ts/contract-builder: interface VariantBaseNode, readonly required property value: WrittenValue | undefined
-./contract-ts/contract-builder: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
+./contract-ts/contract-builder: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'documentIdGeneratedOnUpdate'; readonly key: FieldKey; } | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
 ./contract-ts/contract-builder: type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning; }
 ./contract-ts/contract-builder: type ContractAuthoringHelpers<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = EntityHelpersFromNamespace<ExtractEntitiesNamespaceFromPack<Family> & ExtractEntitiesNamespaceFromPack<Target> & MergeExtensionEntityNamespaces<Extensions>> & { readonly field: typeof field; readonly index: typeof index; readonly model: typeof model; readonly rel: typeof rel; readonly valueObject: typeof valueObject; readonly type: TypeHelpersOfPacks<Family, Target, Extensions>; readonly gen: GeneratorHelpersOf<ExtensionPackValues<Extensions> | Family | Target>; }
 ./contract-ts/contract-builder: type ContractFactory<Models extends Record<string, AnyModelBuilder> = Record<never, never>, ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>, Roots extends Record<string, ModelNameInput> | undefined = undefined, Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = (helpers: ContractAuthoringHelpers<Family, Target, Extensions>) => { readonly models?: Models; readonly valueObjects?: ValueObjects; readonly roots?: Roots; }
@@ -668,7 +670,7 @@
 ./contract-ts: interface VariantBaseNode
 ./contract-ts: interface VariantBaseNode, readonly required property model: string
 ./contract-ts: interface VariantBaseNode, readonly required property value: WrittenValue | undefined
-./contract-ts: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
+./contract-ts: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'documentIdGeneratedOnUpdate'; readonly key: FieldKey; } | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
 ./contract-ts: type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning; }
 ./contract-ts: type ContractAuthoringHelpers<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = EntityHelpersFromNamespace<ExtractEntitiesNamespaceFromPack<Family> & ExtractEntitiesNamespaceFromPack<Target> & MergeExtensionEntityNamespaces<Extensions>> & { readonly field: typeof field; readonly index: typeof index; readonly model: typeof model; readonly rel: typeof rel; readonly valueObject: typeof valueObject; readonly type: TypeHelpersOfPacks<Family, Target, Extensions>; readonly gen: GeneratorHelpersOf<ExtensionPackValues<Extensions> | Family | Target>; }
 ./contract-ts: type ContractFactory<Models extends Record<string, AnyModelBuilder> = Record<never, never>, ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>, Roots extends Record<string, ModelNameInput> | undefined = undefined, Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = (helpers: ContractAuthoringHelpers<Family, Target, Extensions>) => { readonly models?: Models; readonly valueObjects?: ValueObjects; readonly roots?: Roots; }
@@ -744,7 +746,7 @@
 ./contract: class MongoCollectionOptions, readonly required property kind: "mongo-collection-options"
 ./contract: class MongoIndex extends IRNodeBase
 ./contract: class MongoIndex, constructor(input: MongoIndexInput)
-./contract: class MongoIndex, readonly optional property collation?: CollationOptions
+./contract: class MongoIndex, readonly optional property collation?: MongoCollation
 ./contract: class MongoIndex, readonly optional property default_language?: string
 ./contract: class MongoIndex, readonly optional property expireAfterSeconds?: number
 ./contract: class MongoIndex, readonly optional property language_override?: string
@@ -814,6 +816,7 @@
 ./contract: class MongoValueSet, readonly required property values: readonly JsonValue[]
 ./contract: const DOCUMENT_ID = "_id"
 ./contract: const MONGO_INDEX_OPTION_KEYS: readonly ["unique", "sparse", "expireAfterSeconds", "partialFilterExpression", "wildcardProjection", "collation", "weights", "default_language", "language_override"]
+./contract: const MONGO_OBJECTID_CODEC_ID: "mongo/objectId@1"
 ./contract: const MongoContractSchema: BaseType<unknown, {}>
 ./contract: const StorageValueSetSchema: ObjectType<{ kind: "valueSet"; values: readonly (Record<string, unknown> | boolean | null | number | string | unknown[])[]; }, {}>
 ./contract: const defaultMongoDomainNamespaceId: "unbound"
@@ -842,6 +845,7 @@
 ./contract: function modelFieldStoredAs(domain: ApplicationDomain, collection: string, storedName: string): (MongoModelReference & { readonly field: string; }) | undefined
 ./contract: function modelKey(name: string): string
 ./contract: function mongoContractRefusalsOf(input: MongoContractRefusalsInput): readonly MongoContractRefusal[]
+./contract: function mongoFillsDocumentId(idField: Pick<ContractField, 'type'> | undefined): boolean
 ./contract: function mongoModelsOf(domain: ApplicationDomain, namespaceId: string): Readonly<Record<string, ContractModel<MongoModelStorage>>>
 ./contract: function mongoValueSetsOf(enums: Readonly<Record<string, ContractEnum>>): Record<string, MongoValueSetInput>
 ./contract: function otherModelsReached(domain: ApplicationDomain, reference: MongoModelReference, collection: string, variant: SelectedVariant | undefined, storedName: string | undefined): readonly string[]
@@ -920,7 +924,7 @@
 ./contract: interface MongoContractRefusalsInput, readonly required property models: Record<string, ContractModel<MongoModelStorage>>
 ./contract: interface MongoContractRefusalsInput, readonly required property valueObjects: Record<string, ContractValueObject>
 ./contract: interface MongoIndexInput
-./contract: interface MongoIndexInput, readonly optional property collation?: CollationOptions
+./contract: interface MongoIndexInput, readonly optional property collation?: MongoCollation
 ./contract: interface MongoIndexInput, readonly optional property default_language?: string
 ./contract: interface MongoIndexInput, readonly optional property expireAfterSeconds?: number
 ./contract: interface MongoIndexInput, readonly optional property language_override?: string
@@ -1167,7 +1171,7 @@
 ./family/runtime: const defaultMongoDomainNamespaceId: "unbound"
 ./family/runtime: const defaultMongoStorageNamespaceId: "unbound"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
-./family/schema-verify: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
+./family/schema-verify: function collationsMatch(expected: MongoCollation | undefined, live: MongoCollation | undefined): boolean
 ./family/schema-verify: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
 ./family/schema-verify: function isSimpleCollation(value: undefined | { readonly locale: string; }): boolean
 ./family/schema-verify: function reportedCappedMax(max: number): number
@@ -1213,7 +1217,7 @@
 ./family: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
 ./family: function canonicalizeSchemasForVerification(live: MongoSchemaIR, expected: MongoSchemaIR): CanonicalizedSchemas
-./family: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
+./family: function collationsMatch(expected: MongoCollation | undefined, live: MongoCollation | undefined): boolean
 ./family: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
 ./family: function createDocumentEncoder(owner: string): DocumentEncoder
 ./family: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
@@ -1312,7 +1316,6 @@
 ./lowering: interface MongoAdapter, required method resolveParams(draft: MongoLoweredDraft, ctx: CodecCallContext): Promise<AnyMongoDmlWireCommand>
 ./lowering: interface MongoAdapter, required method structuralLower(plan: MongoQueryPlan): MongoLoweredDraft
 ./lowering: interface MongoControlDriverInstance extends ControlDriverInstance<'mongo', 'mongo'>, MongoQueryable
-./lowering: interface MongoControlDriverInstance, readonly required property db: Db
 ./lowering: interface MongoDdlPlan
 ./lowering: interface MongoDdlPlan, readonly required property command: AnyMongoDdlCommand
 ./lowering: interface MongoDriver, required method close(): Promise<void>
@@ -1416,7 +1419,7 @@
 ./orm: type ResolvedCreateInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, TVariantValue extends string> = [TVariantValue] extends [never] ? CreateInput<TContract, ModelName> : VariantCreateInput<TContract, ModelName, TVariantValue>
 ./orm: type UpdateInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, TVariantValue extends string = never> = [TVariantValue] extends [never] ? ClosedWhenEmpty<Partial<DefaultModelRow<TContract, ModelName>>> : ClosedWhenEmpty<Partial<Simplify<VariantUpdateRow<TContract, ModelName, TVariantValue>>>>
 ./orm: type UpdateOperator = '$addToSet' | '$inc' | '$mul' | '$pop' | '$pull' | '$push' | '$set' | '$unset'
-./orm: type VariantCreateInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, VariantValue extends string> = Omit<VariantModelRow<TContract, ModelName, VariantValue>, DiscriminatorField<TContract, ModelName> | OptionalOnCreate<TContract, ModelName> | VariantNullableFields<TContract, ModelName, VariantValue>> & Partial<Pick<ResolvedInputRow<TContract, ModelName>, DocumentIdField<TContract, ModelName> & keyof ResolvedInputRow<TContract, ModelName>>> & Partial<Pick<VariantModelRow<TContract, ModelName, VariantValue>, (GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName> | VariantNullableFields<TContract, ModelName, VariantValue>) & keyof VariantModelRow<TContract, ModelName, VariantValue>>>
+./orm: type VariantCreateInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, VariantValue extends string> = Omit<VariantModelRow<TContract, ModelName, VariantValue>, DiscriminatorField<TContract, ModelName> | DocumentIdField<TContract, ModelName> | OptionalOnCreate<TContract, ModelName> | VariantNullableFields<TContract, ModelName, VariantValue>> & Omit<DocumentIdInput<TContract, ModelName>, DiscriminatorField<TContract, ModelName>> & Partial<Pick<VariantModelRow<TContract, ModelName, VariantValue>, Exclude<GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName> | VariantNullableFields<TContract, ModelName, VariantValue>, DocumentIdField<TContract, ModelName>> & keyof VariantModelRow<TContract, ModelName, VariantValue>>>
 ./orm: type VariantModelRow<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, VariantValue extends string> = MongoModelsMap<TContract>[ModelName] extends { readonly discriminator: { readonly field: infer DiscField extends string; }; readonly variants: infer V extends Record<string, { readonly model: string; }>; } ? VariantValue extends keyof V ? V[VariantValue]['model'] extends (infer VK extends string & keyof MongoModelsMap<TContract>) ? Simplify<Omit<InferFullRow<TContract, ModelName>, DiscField> & InferFullRow<TContract, VK> & Record<DiscField, VariantValue>> : InferFullRow<TContract, ModelName> : InferFullRow<TContract, ModelName> : InferFullRow<TContract, ModelName>
 ./orm: type VariantSelectable<TVariantValue extends string> = [TVariantValue] extends [never] ? unknown : { readonly 'variant() needs a collection with no variant selected; call it on the base collection': never; }
 ./query-ast/control: class CollModCommand extends MongoAstNode
@@ -1428,12 +1431,12 @@
 ./query-ast/control: class CollModCommand, readonly required property collection: string
 ./query-ast/control: class CollModCommand, readonly required property kind: "collMod"
 ./query-ast/control: class CollModCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
-./query-ast/control: class CreateCollectionCommand extends MongoAstNode implements mongodb.CreateCollectionOptions
+./query-ast/control: class CreateCollectionCommand extends MongoAstNode
 ./query-ast/control: class CreateCollectionCommand, constructor(collection: string, options?: CreateCollectionOptions)
 ./query-ast/control: class CreateCollectionCommand, readonly optional property capped?: boolean
 ./query-ast/control: class CreateCollectionCommand, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./query-ast/control: class CreateCollectionCommand, readonly optional property clusteredIndex?: { key: Record<string, number>; unique: boolean; name?: string; }
-./query-ast/control: class CreateCollectionCommand, readonly optional property collation?: CollationOptions
+./query-ast/control: class CreateCollectionCommand, readonly optional property collation?: MongoCollation
 ./query-ast/control: class CreateCollectionCommand, readonly optional property max?: number
 ./query-ast/control: class CreateCollectionCommand, readonly optional property size?: number
 ./query-ast/control: class CreateCollectionCommand, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
@@ -1443,9 +1446,9 @@
 ./query-ast/control: class CreateCollectionCommand, readonly required property collection: string
 ./query-ast/control: class CreateCollectionCommand, readonly required property kind: "createCollection"
 ./query-ast/control: class CreateCollectionCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
-./query-ast/control: class CreateIndexCommand extends MongoAstNode implements CreateIndexesOptions
+./query-ast/control: class CreateIndexCommand extends MongoAstNode
 ./query-ast/control: class CreateIndexCommand, constructor(collection: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions)
-./query-ast/control: class CreateIndexCommand, readonly optional property collation?: CollationOptions
+./query-ast/control: class CreateIndexCommand, readonly optional property collation?: MongoCollation
 ./query-ast/control: class CreateIndexCommand, readonly optional property default_language?: string
 ./query-ast/control: class CreateIndexCommand, readonly optional property expireAfterSeconds?: number
 ./query-ast/control: class CreateIndexCommand, readonly optional property language_override?: string
@@ -1553,7 +1556,7 @@
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property capped?: boolean
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property clusteredIndex?: { key: Record<string, number>; unique: boolean; name?: string; }
-./query-ast/control: interface CreateCollectionOptions, readonly optional property collation?: CollationOptions
+./query-ast/control: interface CreateCollectionOptions, readonly optional property collation?: MongoCollation
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property max?: number
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property size?: number
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
@@ -1561,7 +1564,7 @@
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property validationLevel?: 'moderate' | 'strict'
 ./query-ast/control: interface CreateCollectionOptions, readonly optional property validator?: Record<string, unknown>
 ./query-ast/control: interface CreateIndexOptions
-./query-ast/control: interface CreateIndexOptions, readonly optional property collation?: CollationOptions
+./query-ast/control: interface CreateIndexOptions, readonly optional property collation?: MongoCollation
 ./query-ast/control: interface CreateIndexOptions, readonly optional property default_language?: string
 ./query-ast/control: interface CreateIndexOptions, readonly optional property expireAfterSeconds?: number
 ./query-ast/control: interface CreateIndexOptions, readonly optional property language_override?: string
@@ -2051,13 +2054,13 @@
 ./query-ast/execution: class RawAggregateCommand extends MongoAstNode
 ./query-ast/execution: class RawAggregateCommand, constructor(collection: string, pipeline: ReadonlyArray<Document>, options?: RawAggregateOptions)
 ./query-ast/execution: class RawAggregateCommand, readonly optional property bypassDocumentValidation?: boolean
-./query-ast/execution: class RawAggregateCommand, readonly optional property collation?: CollationOptions
+./query-ast/execution: class RawAggregateCommand, readonly optional property collation?: MongoCollation
 ./query-ast/execution: class RawAggregateCommand, readonly required property collection: string
 ./query-ast/execution: class RawAggregateCommand, readonly required property kind: "rawAggregate"
 ./query-ast/execution: class RawAggregateCommand, readonly required property pipeline: ReadonlyArray<Document>
 ./query-ast/execution: class RawDeleteManyCommand extends MongoAstNode
 ./query-ast/execution: class RawDeleteManyCommand, constructor(collection: string, filter: Document, options?: RawDeleteManyOptions)
-./query-ast/execution: class RawDeleteManyCommand, readonly optional property collation?: CollationOptions
+./query-ast/execution: class RawDeleteManyCommand, readonly optional property collation?: MongoCollation
 ./query-ast/execution: class RawDeleteManyCommand, readonly required property collection: string
 ./query-ast/execution: class RawDeleteManyCommand, readonly required property filter: Document
 ./query-ast/execution: class RawDeleteManyCommand, readonly required property kind: "rawDeleteMany"
@@ -2268,12 +2271,12 @@
 ./query-ast: class CollModCommand, readonly required property collection: string
 ./query-ast: class CollModCommand, readonly required property kind: "collMod"
 ./query-ast: class CollModCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
-./query-ast: class CreateCollectionCommand extends MongoAstNode implements mongodb.CreateCollectionOptions
+./query-ast: class CreateCollectionCommand extends MongoAstNode
 ./query-ast: class CreateCollectionCommand, constructor(collection: string, options?: CreateCollectionOptions)
 ./query-ast: class CreateCollectionCommand, readonly optional property capped?: boolean
 ./query-ast: class CreateCollectionCommand, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./query-ast: class CreateCollectionCommand, readonly optional property clusteredIndex?: { key: Record<string, number>; unique: boolean; name?: string; }
-./query-ast: class CreateCollectionCommand, readonly optional property collation?: CollationOptions
+./query-ast: class CreateCollectionCommand, readonly optional property collation?: MongoCollation
 ./query-ast: class CreateCollectionCommand, readonly optional property max?: number
 ./query-ast: class CreateCollectionCommand, readonly optional property size?: number
 ./query-ast: class CreateCollectionCommand, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
@@ -2283,9 +2286,9 @@
 ./query-ast: class CreateCollectionCommand, readonly required property collection: string
 ./query-ast: class CreateCollectionCommand, readonly required property kind: "createCollection"
 ./query-ast: class CreateCollectionCommand, required method accept<R>(visitor: MongoDdlCommandVisitor<R>): R
-./query-ast: class CreateIndexCommand extends MongoAstNode implements CreateIndexesOptions
+./query-ast: class CreateIndexCommand extends MongoAstNode
 ./query-ast: class CreateIndexCommand, constructor(collection: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions)
-./query-ast: class CreateIndexCommand, readonly optional property collation?: CollationOptions
+./query-ast: class CreateIndexCommand, readonly optional property collation?: MongoCollation
 ./query-ast: class CreateIndexCommand, readonly optional property default_language?: string
 ./query-ast: class CreateIndexCommand, readonly optional property expireAfterSeconds?: number
 ./query-ast: class CreateIndexCommand, readonly optional property language_override?: string
@@ -2736,13 +2739,13 @@
 ./query-ast: class RawAggregateCommand extends MongoAstNode
 ./query-ast: class RawAggregateCommand, constructor(collection: string, pipeline: ReadonlyArray<Document>, options?: RawAggregateOptions)
 ./query-ast: class RawAggregateCommand, readonly optional property bypassDocumentValidation?: boolean
-./query-ast: class RawAggregateCommand, readonly optional property collation?: CollationOptions
+./query-ast: class RawAggregateCommand, readonly optional property collation?: MongoCollation
 ./query-ast: class RawAggregateCommand, readonly required property collection: string
 ./query-ast: class RawAggregateCommand, readonly required property kind: "rawAggregate"
 ./query-ast: class RawAggregateCommand, readonly required property pipeline: ReadonlyArray<Document>
 ./query-ast: class RawDeleteManyCommand extends MongoAstNode
 ./query-ast: class RawDeleteManyCommand, constructor(collection: string, filter: Document, options?: RawDeleteManyOptions)
-./query-ast: class RawDeleteManyCommand, readonly optional property collation?: CollationOptions
+./query-ast: class RawDeleteManyCommand, readonly optional property collation?: MongoCollation
 ./query-ast: class RawDeleteManyCommand, readonly required property collection: string
 ./query-ast: class RawDeleteManyCommand, readonly required property filter: Document
 ./query-ast: class RawDeleteManyCommand, readonly required property kind: "rawDeleteMany"
@@ -2828,7 +2831,7 @@
 ./query-ast: interface CreateCollectionOptions, readonly optional property capped?: boolean
 ./query-ast: interface CreateCollectionOptions, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./query-ast: interface CreateCollectionOptions, readonly optional property clusteredIndex?: { key: Record<string, number>; unique: boolean; name?: string; }
-./query-ast: interface CreateCollectionOptions, readonly optional property collation?: CollationOptions
+./query-ast: interface CreateCollectionOptions, readonly optional property collation?: MongoCollation
 ./query-ast: interface CreateCollectionOptions, readonly optional property max?: number
 ./query-ast: interface CreateCollectionOptions, readonly optional property size?: number
 ./query-ast: interface CreateCollectionOptions, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
@@ -2836,7 +2839,7 @@
 ./query-ast: interface CreateCollectionOptions, readonly optional property validationLevel?: 'moderate' | 'strict'
 ./query-ast: interface CreateCollectionOptions, readonly optional property validator?: Record<string, unknown>
 ./query-ast: interface CreateIndexOptions
-./query-ast: interface CreateIndexOptions, readonly optional property collation?: CollationOptions
+./query-ast: interface CreateIndexOptions, readonly optional property collation?: MongoCollation
 ./query-ast: interface CreateIndexOptions, readonly optional property default_language?: string
 ./query-ast: interface CreateIndexOptions, readonly optional property expireAfterSeconds?: number
 ./query-ast: interface CreateIndexOptions, readonly optional property language_override?: string
@@ -3327,7 +3330,7 @@
 ./schema-ir: class MongoSchemaCollectionOptions, readonly optional property capped?: undefined | { size: number; max?: number; }
 ./schema-ir: class MongoSchemaCollectionOptions, readonly optional property changeStreamPreAndPostImages?: undefined | { enabled: boolean; }
 ./schema-ir: class MongoSchemaCollectionOptions, readonly optional property clusteredIndex?: undefined | { name?: string; }
-./schema-ir: class MongoSchemaCollectionOptions, readonly optional property collation?: CollationOptions | undefined
+./schema-ir: class MongoSchemaCollectionOptions, readonly optional property collation?: MongoCollation | undefined
 ./schema-ir: class MongoSchemaCollectionOptions, readonly optional property timeseries?: undefined | { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
 ./schema-ir: class MongoSchemaCollectionOptions, readonly required property id = "options"
 ./schema-ir: class MongoSchemaCollectionOptions, readonly required property nodeKind: "collectionOptions"
@@ -3350,7 +3353,7 @@
 ./schema-ir: class MongoSchemaIRNode, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir: class MongoSchemaIndex extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaIndex, constructor(options: MongoSchemaIndexOptions)
-./schema-ir: class MongoSchemaIndex, readonly optional property collation?: CollationOptions | undefined
+./schema-ir: class MongoSchemaIndex, readonly optional property collation?: MongoCollation | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property default_language?: string | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property expireAfterSeconds?: number | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property language_override?: string | undefined
@@ -3382,10 +3385,10 @@
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property capped?: { size: number; max?: number; }
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property clusteredIndex?: { name?: string; }
-./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property collation?: CollationOptions
+./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property collation?: MongoCollation
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
 ./schema-ir: interface MongoSchemaIndexOptions
-./schema-ir: interface MongoSchemaIndexOptions, readonly optional property collation?: CollationOptions | undefined
+./schema-ir: interface MongoSchemaIndexOptions, readonly optional property collation?: MongoCollation | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property default_language?: string | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property expireAfterSeconds?: number | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property language_override?: string | undefined
@@ -3407,11 +3410,16 @@
 ./schema-ir: interface MongoSchemaVisitor, required method validator(node: MongoSchemaValidator): R
 ./schema-ir: interface MongoSchemaVisitor<R>
 ./schema-ir: type AnyMongoSchemaNode = MongoSchemaCollection | MongoSchemaCollectionOptions | MongoSchemaIR | MongoSchemaIndex | MongoSchemaValidator
-./value/extended-json-reader: function fromExtendedJson(json: unknown): Result<unknown, ExtendedJsonRefusal>
 ./value/extended-json: function checkExtendedJson(json: unknown): Result<void, ExtendedJsonRefusal>
+./value/extended-json: function fromExtendedJson(json: unknown, bson: BsonLibrary): Result<unknown, ExtendedJsonRefusal>
 ./value/extended-json: function mongoshText(value: unknown, options?: { readonly stored?: boolean; }): string
 ./value/extended-json: function toExtendedJson(value: unknown, options?: { readonly mayBeStored?: boolean; }): Result<ExtendedJsonWritten, ExtendedJsonRefusal>
 ./value/extended-json: function typescriptScalarText(value: unknown): string | undefined
+./value/extended-json: interface BsonLibrary
+./value/extended-json: interface BsonLibrary, readonly required property Binary: new (bytes: Uint8Array, subType: number) => object
+./value/extended-json: interface BsonLibrary, readonly required property Code: new (code: string, scope: Record<string, unknown> | null) => object
+./value/extended-json: interface BsonLibrary, readonly required property EJSON: { deserialize(json: Record<string, unknown>, options: { readonly relaxed: false; }): unknown; }
+./value/extended-json: interface BsonLibrary, readonly required property UUID: new (bytes: Uint8Array) => object
 ./value/extended-json: interface ExtendedJsonRefusal
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property fix: string
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property found: string
@@ -3422,10 +3430,6 @@
 ./value/extended-json: interface ExtendedJsonWritten, readonly required property holdsExtendedJson: boolean
 ./value/extended-json: interface ExtendedJsonWritten, readonly required property json: unknown
 ./value/extended-json: type ExtendedJsonRefusalKind = NonExhaustive<'extendedJsonKey' | 'fieldName' | 'other' | 'undefined'>
-./value/mongodb-types: export type CollationOptions from mongodb
-./value/mongodb-types: export type CreateCollectionOptions from mongodb
-./value/mongodb-types: export type CreateIndexesOptions from mongodb
-./value/mongodb-types: export type IndexSpecification from mongodb
 ./value: class MongoParamRef
 ./value: class MongoParamRef, constructor(value: unknown, options?: MongoParamRefOptions)
 ./value: class MongoParamRef, readonly required property codecId: string | undefined
@@ -3446,6 +3450,16 @@
 ./value: function documentEntries(value: object): [string, unknown][]
 ./value: function isMongoPreparedParamRef(value: unknown): value is MongoPreparedParamRef
 ./value: interface MongoArray extends ReadonlyArray<MongoValue>
+./value: interface MongoCollation
+./value: interface MongoCollation, readonly optional property alternate?: string
+./value: interface MongoCollation, readonly optional property backwards?: boolean
+./value: interface MongoCollation, readonly optional property caseFirst?: string
+./value: interface MongoCollation, readonly optional property caseLevel?: boolean
+./value: interface MongoCollation, readonly optional property maxVariable?: string
+./value: interface MongoCollation, readonly optional property normalization?: boolean
+./value: interface MongoCollation, readonly optional property numericOrdering?: boolean
+./value: interface MongoCollation, readonly optional property strength?: number
+./value: interface MongoCollation, readonly required property locale: string
 ./value: interface MongoDocument
 ./value: interface MongoDocument, readonly index signature [key: string]: MongoValue
 ./value: interface MongoParamRefOptions
@@ -3463,9 +3477,9 @@
 ./value: type MongoValue = LiteralValue | MongoArray | MongoDocument | MongoParamRef | MongoPreparedParamRef
 ./value: type RawPipeline = ReadonlyArray<Record<string, unknown>>
 ./wire: class AggregateWireCommand extends MongoWireCommand
-./wire: class AggregateWireCommand, constructor(collection: string, pipeline: RawPipeline, options?: { readonly bypassDocumentValidation?: boolean; readonly collation?: CollationOptions; })
+./wire: class AggregateWireCommand, constructor(collection: string, pipeline: RawPipeline, options?: { readonly bypassDocumentValidation?: boolean; readonly collation?: MongoCollation; })
 ./wire: class AggregateWireCommand, readonly optional property bypassDocumentValidation?: true
-./wire: class AggregateWireCommand, readonly optional property collation?: CollationOptions
+./wire: class AggregateWireCommand, readonly optional property collation?: MongoCollation
 ./wire: class AggregateWireCommand, readonly required property kind: "aggregate"
 ./wire: class AggregateWireCommand, readonly required property pipeline: RawPipeline
 ./wire: class CollModWireCommand extends MongoWireCommand
@@ -3475,12 +3489,12 @@
 ./wire: class CollModWireCommand, readonly optional property validationLevel?: 'moderate' | 'strict'
 ./wire: class CollModWireCommand, readonly optional property validator?: Record<string, unknown>
 ./wire: class CollModWireCommand, readonly required property kind: "collMod"
-./wire: class CreateCollectionWireCommand extends MongoWireCommand implements mongodb.CreateCollectionOptions
+./wire: class CreateCollectionWireCommand extends MongoWireCommand
 ./wire: class CreateCollectionWireCommand, constructor(collection: string, options: CreateCollectionOptions)
 ./wire: class CreateCollectionWireCommand, readonly optional property capped?: boolean
 ./wire: class CreateCollectionWireCommand, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./wire: class CreateCollectionWireCommand, readonly optional property clusteredIndex?: { key: Record<string, number>; unique: boolean; name?: string; }
-./wire: class CreateCollectionWireCommand, readonly optional property collation?: CollationOptions
+./wire: class CreateCollectionWireCommand, readonly optional property collation?: MongoCollation
 ./wire: class CreateCollectionWireCommand, readonly optional property max?: number
 ./wire: class CreateCollectionWireCommand, readonly optional property size?: number
 ./wire: class CreateCollectionWireCommand, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
@@ -3488,9 +3502,9 @@
 ./wire: class CreateCollectionWireCommand, readonly optional property validationLevel?: 'moderate' | 'strict'
 ./wire: class CreateCollectionWireCommand, readonly optional property validator?: Record<string, unknown>
 ./wire: class CreateCollectionWireCommand, readonly required property kind: "createCollection"
-./wire: class CreateIndexWireCommand extends MongoWireCommand implements CreateIndexesOptions
+./wire: class CreateIndexWireCommand extends MongoWireCommand
 ./wire: class CreateIndexWireCommand, constructor(collection: string, key: Record<string, MongoIndexKeyDirection>, options: CreateIndexOptions)
-./wire: class CreateIndexWireCommand, readonly optional property collation?: CollationOptions
+./wire: class CreateIndexWireCommand, readonly optional property collation?: MongoCollation
 ./wire: class CreateIndexWireCommand, readonly optional property default_language?: string
 ./wire: class CreateIndexWireCommand, readonly optional property expireAfterSeconds?: number
 ./wire: class CreateIndexWireCommand, readonly optional property language_override?: string
@@ -3503,8 +3517,8 @@
 ./wire: class CreateIndexWireCommand, readonly required property key: Record<string, MongoIndexKeyDirection>
 ./wire: class CreateIndexWireCommand, readonly required property kind: "createIndex"
 ./wire: class DeleteManyWireCommand extends MongoWireCommand
-./wire: class DeleteManyWireCommand, constructor(collection: string, filter: Document, options?: { readonly collation?: CollationOptions; })
-./wire: class DeleteManyWireCommand, readonly optional property collation?: CollationOptions
+./wire: class DeleteManyWireCommand, constructor(collection: string, filter: Document, options?: { readonly collation?: MongoCollation; })
+./wire: class DeleteManyWireCommand, readonly optional property collation?: MongoCollation
 ./wire: class DeleteManyWireCommand, readonly required property filter: Document
 ./wire: class DeleteManyWireCommand, readonly required property kind: "deleteMany"
 ./wire: class DeleteOneWireCommand extends MongoWireCommand

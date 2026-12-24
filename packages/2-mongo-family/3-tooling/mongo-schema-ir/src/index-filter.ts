@@ -1,6 +1,9 @@
 import { bsonClassTag, documentEntries } from '@internal/mongo-value';
-import { toExtendedJson } from '@internal/mongo-value/extended-json';
-import type { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import {
+  type BsonLibrary,
+  fromExtendedJson,
+  toExtendedJson,
+} from '@internal/mongo-value/extended-json';
 import { extendedJsonKeyOf } from '@internal/mongo-value/stored-values';
 
 const LITERAL = '$literal';
@@ -51,11 +54,11 @@ export function schemaIndexFilter(
 }
 
 /**
- * The filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. `read` builds the value of one Extended JSON object: the caller passes `fromExtendedJson`, so that this package loads no BSON library.
+ * The filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. The caller passes the BSON library that builds the values, as for `fromExtendedJson`.
  */
 export function indexFilterValues(
   filter: Readonly<Record<string, unknown>>,
-  read: typeof fromExtendedJson,
+  bson: BsonLibrary,
 ): Record<string, unknown> {
   const membersOf = (document: object) =>
     Object.fromEntries(Object.entries(document).map(([key, value]) => [key, valueIn(value)]));
@@ -65,7 +68,7 @@ export function indexFilterValues(
     const literal = literalObjectIn(stored);
     if (literal !== undefined) return membersOf(literal);
     if (extendedJsonKeyOf(stored) === undefined) return membersOf(stored);
-    const value = read(stored);
+    const value = fromExtendedJson(stored, bson);
     return value.ok ? value.value : stored;
   };
   return membersOf(filter);

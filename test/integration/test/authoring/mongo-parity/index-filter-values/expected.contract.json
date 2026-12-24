@@ -18,7 +18,7 @@
               "createdAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mongo/instant@1",
+                  "codecId": "mongo/date@1",
                   "kind": "scalar"
                 }
               },
@@ -46,7 +46,7 @@
               "total": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mongo/bigint@1",
+                  "codecId": "mongo/int64@1",
                   "kind": "scalar"
                 }
               }
@@ -172,7 +172,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "0000000000000000000000000000000000000000000000000000000000000000"
+    "storageHash": "6c3e32ab88e1cae66c7fe08473fb31737df487d7a77c7452850d32731b1ada94"
   },
   "requiredCapabilities": [],
   "extensions": {},

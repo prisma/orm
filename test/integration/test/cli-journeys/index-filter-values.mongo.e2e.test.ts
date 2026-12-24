@@ -163,7 +163,7 @@ describe('Journeys (MongoDB): BSON values in the filter of an index', {
     expect(source).toMatch(
       /import \{ [^}]*\bObjectId\b[^}]* \} from ['"]@prisma\/orm-mongo\/bson['"]/,
     );
-    expect(source).toContain(`new ObjectId("${OID}")`);
+    expect(source).toContain(`new ObjectId('${OID}')`);
     await expectMigrationTsReproducesOps(ctx, dir, 'F1');
     const migrated = await runMigrate(ctx);
     expect(migrated.exitCode, `${migrated.stdout}\n${migrated.stderr}`).toBe(0);

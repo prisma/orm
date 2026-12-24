@@ -1,8 +1,10 @@
 import { indexLookupKey } from '@internal/mongo-contract';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
-import { BSONRegExp, DBRef, Long, ObjectId } from 'mongodb';
+import { mongoshText } from '@internal/mongo-value/extended-json';
+import * as bson from 'bson';
 import { describe, expect, it } from 'vitest';
 import { indexFilterValues, schemaIndexFilter } from '../src/index-filter';
+
+const { BSONRegExp, DBRef, Long, ObjectId } = bson;
 
 const oid = '64b000000000000000000001';
 const fromServer = (filter: Record<string, unknown>) =>
@@ -71,6 +73,6 @@ describe('indexFilterValues', () => {
       d: { $eq: { $literal: { e: new ObjectId(oid) } } },
       f: { $gte: Number.NEGATIVE_INFINITY },
     };
-    expect(indexFilterValues(fromServer(live), fromExtendedJson)).toEqual(live);
+    expect(mongoshText(indexFilterValues(fromServer(live), bson))).toBe(mongoshText(live));
   });
 });

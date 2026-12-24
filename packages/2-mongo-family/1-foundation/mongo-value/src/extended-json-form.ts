@@ -1,6 +1,6 @@
 import type { Result } from '@internal/utils/result';
 import { isInt32 } from './bits';
-import { child, isPlainObject } from './bson-walk';
+import { child, hasToJson, isPlainObject } from './bson-walk';
 import { bytesOfBase64 } from './bytes';
 import { isDecimal128Text } from './decimal128-form';
 import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
@@ -116,7 +116,11 @@ export function checkBsonTag(document: object, path: string): void {
 
 function isDocument(value: unknown): value is Record<string, unknown> {
   return (
-    typeof value === 'object' && value !== null && !Array.isArray(value) && isPlainObject(value)
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    isPlainObject(value) &&
+    !hasToJson(value)
   );
 }
 
@@ -248,12 +252,12 @@ function check(json: unknown, path: string): void {
     return;
   }
   if (typeof json === 'number' && typeof numberForm(json) === 'number') return;
-  if (Array.isArray(json)) {
+  if (Array.isArray(json) && !hasToJson(json)) {
     for (const [index, entry] of json.entries()) check(entry, child(path, index));
     return;
   }
   if (!isDocument(json)) {
-    refuse(path, `${String(json)}, which is not a JSON value`, 'write a JSON value instead');
+    refuse(path, 'a value that is not plain JSON', 'write a JSON value instead');
     return;
   }
   checkBsonTag(json, path);

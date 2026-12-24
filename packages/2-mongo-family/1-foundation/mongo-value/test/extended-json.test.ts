@@ -1,3 +1,4 @@
+import * as bson from 'bson';
 import {
   Binary,
   BSON,
@@ -19,7 +20,9 @@ import { describe, expect, it } from 'vitest';
 import { mongoshText, typescriptScalarText } from '../src/bson-text';
 import { toExtendedJson } from '../src/extended-json';
 import { checkExtendedJson } from '../src/extended-json-form';
-import { fromExtendedJson } from '../src/read-extended-json';
+import { fromExtendedJson as readWith } from '../src/read-extended-json';
+
+const fromExtendedJson = (json: unknown) => readWith(json, bson);
 
 const id = '64b000000000000000000001';
 
@@ -241,6 +244,21 @@ describe('toExtendedJson', () => {
       expect(
         toExtendedJson({ a: withToJson(value) }, { mayBeStored: true }).assertNotOk(),
       ).toMatchObject({ path: 'a', found: 'a document or an array with a toJSON method' });
+    }
+  });
+
+  it('refuses a toJSON method inside a value that is stored already', () => {
+    const withToJson = (value: object) =>
+      Object.defineProperty(value, 'toJSON', { value: () => 'x' });
+    for (const value of [
+      { $binary: withToJson({ base64: 'AQ==', subType: '00' }) },
+      { $date: withToJson({ $numberLong: '-1' }) },
+      { $code: 'f()', $scope: withToJson({ a: 1 }) },
+      { $code: 'f()', $scope: { a: withToJson({ b: 1 }) } },
+      { $code: 'f()', $scope: { a: withToJson([1]) } },
+    ]) {
+      expect(toExtendedJson(value, { mayBeStored: true }).ok).toBe(false);
+      expect(checkExtendedJson(value).ok).toBe(false);
     }
   });
 

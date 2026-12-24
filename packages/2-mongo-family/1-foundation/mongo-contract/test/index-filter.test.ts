@@ -1,4 +1,4 @@
-import { Decimal128, Long, ObjectId } from 'mongodb';
+import { Decimal128, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { storedIndexFilter } from '../src/index-filter';
 

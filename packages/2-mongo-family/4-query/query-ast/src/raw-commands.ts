@@ -1,10 +1,9 @@
-import type { Document } from '@internal/mongo-value';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { Document, MongoCollation } from '@internal/mongo-value';
 import { MongoAstNode } from './ast-node';
 
 export interface RawAggregateOptions {
   readonly bypassDocumentValidation?: boolean;
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
 }
 
 export class RawAggregateCommand extends MongoAstNode {
@@ -12,7 +11,7 @@ export class RawAggregateCommand extends MongoAstNode {
   readonly collection: string;
   readonly pipeline: ReadonlyArray<Document>;
   declare readonly bypassDocumentValidation?: boolean;
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
 
   constructor(
     collection: string,
@@ -111,14 +110,14 @@ export class RawDeleteOneCommand extends MongoAstNode {
 }
 
 export interface RawDeleteManyOptions {
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
 }
 
 export class RawDeleteManyCommand extends MongoAstNode {
   readonly kind = 'rawDeleteMany' as const;
   readonly collection: string;
   readonly filter: Document;
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
 
   constructor(collection: string, filter: Document, options?: RawDeleteManyOptions) {
     super();

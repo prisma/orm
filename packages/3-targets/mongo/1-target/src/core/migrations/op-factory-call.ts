@@ -42,7 +42,6 @@ import type {
 import { indexFilterValues } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/extended-json';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -51,6 +50,7 @@ import {
   tsStringLiteral,
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
+import { Binary, Code, EJSON, UUID } from 'bson';
 import { bsonImports, bsonTsSource } from './bson-ts-source';
 import {
   type CastFieldOptions,
@@ -111,11 +111,15 @@ function formatKeys(keys: ReadonlyArray<MongoIndexKey>): string {
 /** The index a call creates or drops: its name and options as `createIndex` takes them, apart from its filter, which is as the schema IR holds it. */
 export type IndexCallOptions = CreateIndexOptions & { readonly name: string };
 
-function withFilterValues(options: IndexCallOptions): IndexCallOptions {
+/** The options as the factories take them: with the values of the filter, which the schema IR holds as Extended JSON. */
+export function withFilterValues(options: IndexCallOptions): IndexCallOptions {
   const { partialFilterExpression: filter } = options;
   return filter === undefined
     ? options
-    : { ...options, partialFilterExpression: indexFilterValues(filter, fromExtendedJson) };
+    : {
+        ...options,
+        partialFilterExpression: indexFilterValues(filter, { Binary, Code, EJSON, UUID }),
+      };
 }
 
 export class CreateIndexCall extends OpFactoryCallNode {
