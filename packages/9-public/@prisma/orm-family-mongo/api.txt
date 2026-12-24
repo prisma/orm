@@ -865,7 +865,6 @@
 ./contract: function recursiveGroupsOf(storage: Pick<StorageBase, 'namespaces'>, models: Record<string, Pick<DocumentModel, 'fields' | 'relations'>>): ReadonlyMap<string, number>
 ./contract: function resolveMongoToOneRelationFields(model: ContractModel<MongoModelStorage>, relation: ContractToOneRelation): MongoToOneRelationFields
 ./contract: function selectedVariantOf(domain: ApplicationDomain, reference: MongoModelReference): SelectedVariant | undefined
-./contract: function storedDocumentOf(document: object): StoredDocument
 ./contract: function storedNamesOf(models: Readonly<Record<string, StoredNamesModel & Pick<ContractModel<MongoModelStorage>, 'base'>>>, modelName: string): Readonly<Record<string, string>>
 ./contract: function unaddressableKeyReason(key: string): string | undefined
 ./contract: function unsupportedStoredNameReason(storedName: string): string | undefined
