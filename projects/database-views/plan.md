@@ -13,7 +13,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 2a | The stored view | 0, 1 | Merged, #31654 |
 | 2b | The client reads a view | 2a | In progress |
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
-| 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
+| 3b | PostgreSQL plans around a view | 3a | In progress |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
