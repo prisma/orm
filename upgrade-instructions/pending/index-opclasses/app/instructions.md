@@ -35,7 +35,7 @@ This applies only if you removed `ops:` from an index, or a whole `@@index` line
 
 With migrations of Prisma 8, do not run `prisma db sign`: it would move the `db` ref to a contract that no migration reaches. Continue with the case that fits. Each ends with `prisma db migrate` on every database, and none rebuilds an index that already has the class.
 
-**One migration covers all your indexes.** If they fall into more than one case, `migration plan` fails, so write a single `prisma migration new --name operator-classes`. For each index where you put back only `ops:`, correct `createIndex` in the old migration if the type has no default class, or put one `rawSql` step into the new migration if it has one. For each line you put back, whatever its class, put one `this.createIndex(...)` with `opclasses` into the new migration.
+**One migration covers all your indexes.** If they fall into more than one case, `migration plan` fails, so write a single `prisma migration new --name operator-classes`. For each index where you put back only `ops:`, correct `createIndex` in the old migration if the type has no default class, or put one `rawSql` step into the new migration if it has one. For each line you put back, whatever its class, put one `this.createIndex(...)` with `opclasses` into the new migration. Then run each `migration.ts` you edited with `node`, which writes its steps to `ops.json`.
 
 ### You put back a whole `@@index` line
 
