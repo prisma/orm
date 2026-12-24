@@ -10,6 +10,7 @@ import type {
 import { isExprArray, isRecordArgs } from '@internal/mongo-query-ast/execution';
 import { isMongoPreparedParamRef, MongoParamRef } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 
 // Biome flags `{ then: ... }` as a thenable object (noThenProperty). Build via Object.fromEntries to avoid.
@@ -106,11 +107,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
   },
 
   let_(expr) {
-    const vars: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(expr.vars)) {
-      vars[key] = lowerAggExpr(val);
-    }
-    return { $let: { vars, in: lowerAggExpr(expr.in_) } };
+    return { $let: { vars: lowerExprRecord(expr.vars), in: lowerAggExpr(expr.in_) } };
   },
 
   mergeObjects(expr) {
@@ -129,9 +126,7 @@ function needsLiteralWrap(value: unknown): boolean {
     return value.some((v) => needsLiteralWrap(v));
   }
   if (value !== null && typeof value === 'object') {
-    return Object.entries(value).some(
-      ([k, v]) => k.startsWith('$') || needsLiteralWrap(v),
-    );
+    return Object.entries(value).some(([k, v]) => k.startsWith('$') || needsLiteralWrap(v));
   }
   return false;
 }
@@ -181,18 +176,20 @@ function lowerGroupId(groupId: MongoGroupId): unknown {
   return lowerExprRecord(groupId);
 }
 
+/** `record` with each value mapped. The keys are defined, not assigned, because an assigned `__proto__` would set the prototype. */
+function mapValues<T, R>(
+  record: Readonly<Record<string, T>>,
+  map: (value: T) => R,
+): Record<string, R> {
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)]));
+}
+
 function lowerExprRecord(
   fields: Readonly<Record<string, MongoAggExpr | ReadonlyArray<MongoAggExpr>>>,
 ): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(fields)) {
-    if (isAggExprArray(val)) {
-      result[key] = val.map((v) => lowerAggExpr(v));
-    } else {
-      result[key] = lowerAggExpr(val);
-    }
-  }
-  return result;
+  return mapValues(fields, (value) =>
+    isAggExprArray(value) ? value.map(lowerAggExpr) : lowerAggExpr(value),
+  );
 }
 
 function lowerProjectionValue(value: MongoProjectionValue): unknown {
@@ -217,13 +214,8 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
   switch (stage.kind) {
     case 'match':
       return { $match: structuralLowerFilter(stage.filter) };
-    case 'project': {
-      const projection: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(stage.projection)) {
-        projection[key] = lowerProjectionValue(val);
-      }
-      return { $project: projection };
-    }
+    case 'project':
+      return { $project: mapValues(stage.projection, lowerProjectionValue) };
     case 'sort':
       return { $sort: { ...stage.sort } };
     case 'limit':
@@ -255,13 +247,10 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
       }
       return { $unwind: unwind };
     }
-    case 'group': {
-      const group: Record<string, unknown> = { _id: lowerGroupId(stage.groupId) };
-      for (const [key, acc] of Object.entries(stage.accumulators)) {
-        group[key] = lowerAggExpr(acc);
-      }
-      return { $group: group };
-    }
+    case 'group':
+      return {
+        $group: { _id: lowerGroupId(stage.groupId), ...lowerExprRecord(stage.accumulators) },
+      };
     case 'addFields':
       return { $addFields: lowerExprRecord(stage.fields) };
     case 'replaceRoot':
@@ -316,13 +305,8 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
       if (stage.includeLocs !== undefined) geoNear['includeLocs'] = stage.includeLocs;
       return { $geoNear: geoNear };
     }
-    case 'facet': {
-      const facet: Record<string, unknown> = {};
-      for (const [key, pipeline] of Object.entries(stage.facets)) {
-        facet[key] = structuralLowerPipeline(pipeline);
-      }
-      return { $facet: facet };
-    }
+    case 'facet':
+      return { $facet: mapValues(stage.facets, structuralLowerPipeline) };
     case 'graphLookup': {
       const graphLookup: Record<string, unknown> = {
         from: stage.from,
@@ -354,11 +338,7 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
       const swf: Record<string, unknown> = {};
       if (stage.partitionBy) swf['partitionBy'] = lowerAggExpr(stage.partitionBy);
       if (stage.sortBy) swf['sortBy'] = { ...stage.sortBy };
-      const output: Record<string, unknown> = {};
-      for (const [key, wf] of Object.entries(stage.output)) {
-        output[key] = lowerWindowField(wf);
-      }
-      swf['output'] = output;
+      swf['output'] = mapValues(stage.output, lowerWindowField);
       return { $setWindowFields: swf };
     }
     case 'densify': {
@@ -374,14 +354,10 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
       if (stage.partitionBy) fill['partitionBy'] = lowerAggExpr(stage.partitionBy);
       if (stage.partitionByFields) fill['partitionByFields'] = [...stage.partitionByFields];
       if (stage.sortBy) fill['sortBy'] = { ...stage.sortBy };
-      const output: Record<string, unknown> = {};
-      for (const [key, fo] of Object.entries(stage.output)) {
-        const entry: Record<string, unknown> = {};
-        if (fo.method !== undefined) entry['method'] = fo.method;
-        if (fo.value !== undefined) entry['value'] = lowerAggExpr(fo.value);
-        output[key] = entry;
-      }
-      fill['output'] = output;
+      fill['output'] = mapValues(stage.output, ({ method, value }) => ({
+        ...ifDefined('method', method),
+        ...(value === undefined ? {} : { value: lowerAggExpr(value) }),
+      }));
       return { $fill: fill };
     }
     case 'search': {

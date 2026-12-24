@@ -121,10 +121,14 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
 
     const found = await orders
       .find({}, { projection: { _id: 0 } })
-      .sort({ step: 1, n: 1 })
+      .sort({ n: 1 })
       .toArray();
     const customerId = new ObjectId('64b000000000000000000001');
-    expect(Object.groupBy(found, ({ step }) => step)).toEqual({
+    const byStep = Object.keys(writes).map((name) => [
+      name,
+      found.filter(({ step }) => step === name),
+    ]);
+    expect(Object.fromEntries(byStep)).toEqual({
       insertOne: [{ step: 'insertOne', n: 1, tags: [] }],
       insertMany: [1, 2].map((n) => ({ step: 'insertMany', n, tags: [] })),
       updateOne: [1, 3, 12].map((n) => ({ step: 'updateOne', n, tags: ['a'] })),

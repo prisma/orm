@@ -141,6 +141,8 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
       'aggregate',
       'updateMany',
       'aggregate',
+      // The failure counts the documents the check still finds; here the driver answers with none.
+      'aggregate',
     ]);
   });
 

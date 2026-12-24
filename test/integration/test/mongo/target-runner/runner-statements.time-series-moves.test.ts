@@ -741,11 +741,11 @@ describe('MongoMigrationRunner - a move into a time-series collection with anoth
       },
     ),
   });
-  const moveBy = (
+  const moveBy = async (
     moveFilter: Record<string, unknown>,
     target: MongoCollationOptionsInput | undefined,
   ) => [
-    dataTransform('move Measurement documents to measurements', {
+    await dataTransform('move Measurement documents to measurements', {
       run: () =>
         rawAggregate('measurements', [
           { $unionWith: { coll: 'events', pipeline: [{ $match: moveFilter }] } },
