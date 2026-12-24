@@ -113,19 +113,40 @@ describe('the MySQL init contribution', () => {
 
       it('gives the query result the fields of the example model', () => {
         expect(resultFields(reference)).toEqual(['id', 'email', 'username', 'name']);
+        if (mode === 'typescript') {
+          expect(reference).toContain('return it in `models`');
+        }
         expect(sampleFields(contribution.contractSample(mode))).toEqual(resultFields(reference));
         expect(reference).toContain(`// { id: ${idType}; email: string;`);
+      });
+
+      it('names the emitted files by the contract file, whose name the project chooses', () => {
+        expect(reference).toContain('take its name');
+        expect(reference).not.toMatch(/contract\.(json|d\.ts)/);
+      });
+
+      it('leads to the help for planning a migration, whose flags depend on the project', () => {
+        expect(reference).toContain('`pnpm prisma db update`');
+        expect(reference).toContain('`pnpm prisma migration plan --help`');
+        expect(reference.slice(reference.indexOf('### Workflow'))).not.toContain('db migrate');
+      });
+
+      it('gives the import path that `nodenext` and `node16` need', () => {
+        expect(reference).toContain('`./src/prisma/db.js`');
+      });
+
+      it('says nothing about how a package manager picks versions', () => {
+        expect(reference).not.toMatch(/pnpm-workspace|catalog/);
       });
 
       it('claims no `.env` file, plugin or output folder that the project may not have', () => {
         expect(reference).toContain('Set `DATABASE_URL` in the environment or in a `.env` file.');
         expect(reference).not.toContain('](./.env)');
         expect(reference).not.toContain('Next.js');
-        expect(reference).not.toContain('src/prisma/contract.json');
         expect(reference).toContain('unless `output` in `prisma.config.ts` names another folder');
       });
 
-      it('names no skill, because `prisma init` installs none for MySQL', () => {
+      it('names no skill, because `prisma skills sync` installs none for MySQL', () => {
         expect(reference).not.toContain('SKILL.md');
       });
     },

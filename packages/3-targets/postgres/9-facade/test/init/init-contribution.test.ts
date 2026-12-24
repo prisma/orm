@@ -23,7 +23,7 @@ const REQUIREMENTS = [
   '## Requirements',
   '',
   '- **PostgreSQL 15 or newer.** Older servers are not supported. Run `SELECT version()` against your server to verify.',
-  '- The CLI never connects to your database without explicit consent. Pass `--probe-db` to `pnpm prisma orm init` if you want `init` to verify the server version itself.',
+  "- `pnpm prisma orm init` doesn't connect to your database unless you pass `--probe-db`, which checks the server's version. Commands that work on a database, such as `db update` and `db migrate`, do connect.",
 ].join('\n');
 
 function quickReferenceFor(mode: ContractSourceFormat, schemaPath: string): string {
@@ -223,8 +223,30 @@ describe('templates', () => {
 
       it('gives the query result the fields of the example model', () => {
         expect(resultFields(reference)).toEqual(['id', 'email', 'username', 'name']);
+        if (mode === 'typescript') {
+          expect(reference).toContain('return it in `models`');
+        }
         expect(sampleFields(contribution.contractSample(mode))).toEqual(resultFields(reference));
         expect(reference).toContain(`// { id: ${idType}; email: string;`);
+      });
+
+      it('names the emitted files by the contract file, whose name the project chooses', () => {
+        expect(reference).toContain('take its name');
+        expect(reference).not.toMatch(/contract\.(json|d\.ts)/);
+      });
+
+      it('leads to the help for planning a migration, whose flags depend on the project', () => {
+        expect(reference).toContain('`pnpm prisma db update`');
+        expect(reference).toContain('`pnpm prisma migration plan --help`');
+        expect(reference.slice(reference.indexOf('### Workflow'))).not.toContain('db migrate');
+      });
+
+      it('gives the import path that `nodenext` and `node16` need', () => {
+        expect(reference).toContain('`./src/prisma/db.js`');
+      });
+
+      it('says nothing about how a package manager picks versions', () => {
+        expect(reference).not.toMatch(/pnpm-workspace|catalog/);
       });
 
       it('claims no `.env` file, plugin or output folder that the project may not have', () => {
@@ -241,7 +263,8 @@ describe('templates', () => {
         expect(start).toContain(
           '**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill',
         );
-        expect(start).toContain('`pnpm prisma init` installs it');
+        expect(start).toContain('here or at the workspace root');
+        expect(start).toContain('`pnpm prisma skills sync` installs it');
       });
     },
   );
@@ -262,6 +285,19 @@ describe('templates', () => {
       expect(reference).not.toMatch(/capabilities/i);
     });
 
+    it('runs both command-line tools through the package manager', () => {
+      expect(reference).toContain('`pnpm prisma7 migrate dev`');
+      expect(reference).not.toMatch(/(?<!pnpm )prisma7 migrate dev/);
+    });
+
+    it('gives the import path that `nodenext` and `node16` need', () => {
+      expect(reference).toContain('`./src/prisma/db.js`');
+    });
+
+    it('says nothing about how a package manager picks versions', () => {
+      expect(reference).not.toMatch(/pnpm-workspace|catalog/);
+    });
+
     it('calls the queried model an example', () => {
       expect(reference).toContain('For example, with a `User` model that has an `email` field');
     });
@@ -277,7 +313,8 @@ describe('templates', () => {
       const start = reference?.slice(0, reference.indexOf('\n## '));
 
       expect(start).toContain('**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill');
-      expect(start).toContain('`pnpm prisma init` installs it');
+      expect(start).toContain('here or at the workspace root');
+      expect(start).toContain('`pnpm prisma skills sync` installs it');
     });
   });
 
@@ -389,7 +426,6 @@ describe('templates', () => {
       const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
       expect(md).toContain('src/prisma/contract.prisma');
-      expect(md).toContain('`contract.json`');
       expect(md).toContain('src/prisma/db.ts');
       expect(md).toContain('prisma.config.ts');
     });
@@ -513,7 +549,7 @@ describe('templates', () => {
           'outputDir',
           'dbImportPath',
           'pkgRun',
-          'pkg',
+          'prisma7Run',
           'requirements',
           'prisma7ConfigSentence',
           'prisma7ConfigRow',

@@ -47,7 +47,7 @@ model User {
 
 function contractSampleTs(): string {
   return `\`\`\`typescript
-// in the function you pass to defineContract
+// in the function you pass to defineContract; return it in \`models\`
 const User = model('User', {
   fields: {
     id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),

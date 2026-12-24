@@ -20,7 +20,7 @@ export function requirementsBlock(
     `- **${label} ${requirement.minVersion} or newer.** Older servers are not supported. Run \`${requirement.checkCommand}\` against your server to verify.`,
     ...(canProbe
       ? [
-          `- The CLI never connects to your database without explicit consent. Pass \`--probe-db\` to \`${pkgRun} orm init\` if you want \`init\` to verify the server version itself.`,
+          `- \`${pkgRun} orm init\` doesn't connect to your database unless you pass \`--probe-db\`, which checks the server's version. Commands that work on a database, such as \`db update\` and \`db migrate\`, do connect.`,
         ]
       : []),
   ].join('\n');

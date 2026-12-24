@@ -133,7 +133,7 @@ An app made by create-prisma has an `AGENTS.md` with a short index: for each thi
 The list of these paths is `INDEXED_SKILL_PAGES` in [`scripts/validate-skills.mjs`](../scripts/validate-skills.mjs), and `pnpm lint:skills` fails when one is missing.
 
 - **To move what a page covers,** keep a page at the old path that leads to the new one.
-- **To add a page to the list,** wait until a release has it and an index names it. An index can only name pages that a released version has.
+- **To add a page to the list,** do it once a release has the page, in the pull request before the one where an index names it. The promise starts when users can link to the page.
 - **The folder keeps the name `prisma-8` for as long as we support Prisma 8,** because it is part of every one of these paths. The name carries the major version, so a Prisma 9 would bring its own folder beside it. If the name ever changes, leave a `SKILL.md` at the old path that leads on, and keep `prisma-8` out of `RETIRED_SKILL_NAMES` in [`skill-sources.ts`](../packages/1-framework/3-tooling/cli/src/commands/init/skill-sources.ts), because `prisma orm init` deletes the folders named there.
 
 **Agents reach these pages without the routing table.** Elsewhere, this guide has agents come through `SKILL.md` and its table. The index sends them to `SKILL.md` first and then straight to a page. `SKILL.md` comes first because it holds the warnings for every task, such as never to reset a database. The index names the page because agents read `AGENTS.md` without choosing to open it, while many opened a page of the skill and skipped `SKILL.md`. So a page on the list has to make sense to an agent that did not come through the table.

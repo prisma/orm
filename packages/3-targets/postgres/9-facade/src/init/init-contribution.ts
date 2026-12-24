@@ -38,7 +38,7 @@ function prisma7QuickReference(input: Prisma7QuickReferenceInput): string {
     outputDir: input.outputDir,
     dbImportPath: `./${input.outputDir}/db`,
     pkgRun: input.cliCommand,
-    pkg: moduleBase,
+    prisma7Run: input.cliCommand.replace(/prisma$/, 'prisma7'),
     requirements: input.requirements,
     prisma7ConfigSentence:
       input.prisma7Config === undefined
