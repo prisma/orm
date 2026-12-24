@@ -64,7 +64,7 @@ This applies only to a project that uses `@prisma/orm-mongo`. The names on the c
 4. **Change what is right only with the new package.** The type checker does not report all of these, and some of the old forms are destructive:
    - code that uses the [count of an update](#mongo-update-count-is-the-documents-matched);
    - every name given to `db.raw.collection(...)` and `from(...)`, first those from step 2;
-   - `db.query.from(...)`, which is now `db.mql.from(...)`;
+   - `db.query.from(...)`, which is now `db.mql.from(...)`, and every place that [passes `db.query` on](#code-that-passes-dbquery-on);
    - code that takes the keys of `contract.roots` or `db.orm` for [collection names](#code-reads-the-names-in-roots);
    - an [old `migration.ts`](#an-old-migrationts-that-is-run-again), if your team runs it again;
    - `roots` in the contract's source.
@@ -123,6 +123,10 @@ Go through the keys of `roots` in the old `contract.json`. If the contract has a
 - **A model has the name of another model's collection.** A model `users` stands beside a model `Person` stored in `users`. `db.orm.users` was `Person`, and is now the model `users`. Write `db.orm.Person`.
 - **Two models share a collection that has the name of one of them.** `Event` is stored in `Event`, and so is `Log`, through `@@map("Event")`. Only the last model of a collection was reachable, so `db.orm.Event` was `Log`. It is now `Event`. Write `db.orm.Log`, which is new. The documents are the same ones, because nothing in them says which model they belong to; the fields differ.
 
+### Code that passes `db.query` on
+
+A helper that returns `{ query: db.query }`, or a variable set to `db.query`, still compiles. It held the builder, and now holds the function that runs a plan. The compiler reports a later `query.from(...)` only where it knows the type, so not in JavaScript or behind `any`; there the call fails when it runs. Search for every `db.query` that is not followed by `(`, and pass `db.mql` instead: `{ mql: db.mql }`.
+
 ### Code reads the names in `roots`
 
 `Object.keys(contract.roots)` and `Object.keys(db.orm)` were usually the collection names, and are now the model names. Code that passes them to the driver, for example to empty every collection between tests, now works on collections that do not exist. Use `Object.keys(contract.storage.namespaces.unbound.entries.collection)`. The path is typed, and is in the old `contract.json` too. It lists every collection of the contract.
@@ -141,7 +145,7 @@ Rename at once, with the upgrade:
 
 - `db.query.from(...)` and `db.query.rawCommand(...)` to `db.mql.from(...)` and `db.mql.rawCommand(...)`;
 - `query` of `mongoStatic(...)` to `mql`, also where it is destructured: `const { mql } = mongoStatic({ contract })`;
-- a variable, a parameter or a helper's result that holds the builder. A helper that returns `{ query: db.query }` still compiles and now returns the function that runs a plan: return `{ mql: db.mql }`, and change the type of parameters such as `query: Db['query']` to `mql: Db['mql']`.
+- a variable or a parameter that holds the builder: change a type such as `query: Db['query']` to `mql: Db['mql']`. For a helper that returns it, see [Code that passes `db.query` on](#code-that-passes-dbquery-on).
 
 `db.query(plan)` and `db.execute(plan)` now run a plan and connect if needed. Replace `(await db.runtime()).query(plan)` and `const runtime = await db.runtime(); runtime.query(plan)` with `db.query(plan)`, and the same for `execute`. The old form still works. A prepared statement still takes `await db.runtime()`: passing `db` compiles, and fails when it runs.
 
@@ -174,7 +178,7 @@ In a contract with such a collection, a function that passes on a name of its ow
 
 Nothing in the contract says where such a model's documents are. The ORM and `db.raw` stored them in a collection with the model's name, and the query builder in one with the root's name. **Look in the database first,** and name the collection that holds them. For `roots: { comments: 'Comment' }`, write `collection: 'Comment'` on the model, or `'comments'` if only the query builder wrote them.
 
-The entry `mongo-embedded-model-ownership` of this upgrade says, under "A root or a reference names a model without a collection", what to do if both hold documents, and how to apply the contract to a database that has the collection.
+The entry `mongo-embedded-model-ownership` of this upgrade says, under "A root or a reference names a model without a collection", what to do if both hold documents, and how to apply the contract to a database that has the collection. Follow it there, and do not start with `prisma db migrate`: on a database that already has the collection, it stops with `MIGRATION.PRECHECK_FAILED` and suggests dropping the collection. **Do not drop it: it holds your documents.**
 
 ### An old `contract.json` with names an author chose
 
