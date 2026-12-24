@@ -45,7 +45,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - `examples/retail-store` has a typed check, and `pnpm fixtures:emit` runs its chain again, so its files change here. Write its transform with the typed builder, as it was before TML-2506.
 - Also `raw-commands.ts`, `mongo-lowering/src/adapter-types.ts` and `mongo-adapter.ts`, which passes a fixed `false` for `upsert`.
 - Until project 1.3 makes the builder encode values by field, a typed transform given an id as text matches no document, and its check then reports success. The skill's migration page shows `new ObjectId(id)` and says why.
-- The object form `.match({ state: 'open' })`, which the skill's queries page teaches, writes a check that `db migrate` refuses with "Unknown filter expression kind" (found by the manual QA of slice 1). It has to work here too.
+- The object form `.match({ state: 'open' })` is the ORM client's `where()` syntax. The query builder's `match()` never took it, by its types or its docs, but Node runs `migration.ts` without a type check, so it was written to `ops.json` and refused only by `db migrate`. `match()` now refuses it at once and shows the callback form. Supporting it would need its own rules for `null`, list fields, operators and codecs.
 - Stacked on slice 1, because both change what `dataTransform` returns.
 
 ## 4. The whole validator
