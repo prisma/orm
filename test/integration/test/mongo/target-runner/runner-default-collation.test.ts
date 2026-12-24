@@ -139,7 +139,7 @@ async function run(operations: readonly unknown[], contract: MongoContract) {
   });
   return result.ok
     ? { ok: true, executed: result.value.operationsExecuted }
-    : { ok: false, code: result.failure.code, summary: result.failure.summary };
+    : { ok: false, code: result.failure.code };
 }
 
 const email = [{ field: 'email', direction: 1 as const }];
