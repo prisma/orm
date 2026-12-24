@@ -196,11 +196,16 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     });
   }
 
-  /** For an index of the same name that differs, what each side holds where that is known: a column's operator class. Optional, as on `DiffableNode`, so that the published class gains no required member. */
+  /** For an index of the same name that differs, what each side holds where that is known: the operator classes of a column, and for an exact-named index the predicates. Optional, as on `DiffableNode`, so that the published class gains no required member. */
   explainMismatch?(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
     if (!(actual instanceof SqlIndexIR)) return undefined;
     const opclass = opclassMismatch(this, actual);
-    return opclass === undefined ? undefined : { text: opclass, cause: 'differs' };
+    const predicate = predicateMismatch(this, actual);
+    if (opclass === undefined) return predicate;
+    return {
+      text: predicate === undefined ? opclass : `${opclass} ${predicate.text}`,
+      cause: 'differs',
+    };
   }
 
   /**
@@ -278,22 +283,53 @@ function statedOpclassMatches(expected: SqlIndexIR, actual: SqlIndexIR, position
   return stated === undefined || stated === opclassAt(actual, position);
 }
 
-/** The first column whose stated operator class differs, with both classes by name. */
+/** The first column whose stated operator class differs, with both classes by name. Says nothing when the columns differ, because a class belongs to a column and not to a position. */
 function opclassMismatch(expected: SqlIndexIR, actual: SqlIndexIR): string | undefined {
-  if (actual.columns === undefined) return undefined;
-  const columns = (expected.columns ?? []).map(indexColumnName);
-  const position = columns.findIndex((_, i) => !statedOpclassMatches(expected, actual, i));
-  const column = columns[position];
+  if (expected.columns === undefined || actual.columns === undefined) return undefined;
+  if (!indexColumnsEqual(expected.columns, actual.columns)) return undefined;
+  const position = expected.columns.findIndex((_, i) => !statedOpclassMatches(expected, actual, i));
+  const column = expected.columns[position];
   if (column === undefined) return undefined;
-  return `Column "${column}" of the index has the operator class "${indexOpclassOf(expected.opclasses, column)}" in the contract, but ${describeOpclass(actual, position)}.`;
+  return `Column "${indexColumnName(column)}" of the index has the operator class "${statedOpclassAt(expected, position)}" in the contract, but ${describeOpclass(actual, position)}.`;
 }
 
 function describeOpclass(index: SqlIndexIR, position: number): string {
   const opclass = opclassAt(index, position);
-  if (index.liveOpclasses !== undefined) return `"${opclass}" in the database`;
+  if (index.liveOpclasses !== undefined) {
+    return opclass === undefined
+      ? 'none in the database, where it is an INCLUDE column'
+      : `"${opclass}" in the database`;
+  }
   return opclass === undefined
     ? 'the contract it is compared with states none'
     : `"${opclass}" in the contract it is compared with`;
+}
+
+/** The predicates of an exact-named index, when they differ. A wire-named index never compares them: its name commits to them. */
+function predicateMismatch(
+  expected: SqlIndexIR,
+  actual: SqlIndexIR,
+): NodeMismatchExplanation | undefined {
+  if (expected.prefix !== undefined) return undefined;
+  if ((expected.where ?? '') === (actual.where ?? '')) return undefined;
+  const shown = `The contract's index has ${shownPredicate(expected)}, and the database's index has ${shownPredicate(actual)}.`;
+  const predicates = shown.includes('\\')
+    ? `${shown} Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break.`
+    : shown;
+  const onlyPredicateTextDiffers =
+    expected.where !== undefined &&
+    actual.where !== undefined &&
+    (expected.expression ?? '') === (actual.expression ?? '') &&
+    expected.contentEquals(actual, { columnPresence: 'when-both-defined', bodies: 'ignored' });
+  if (!onlyPredicateTextDiffers) return { text: predicates, cause: 'differs' };
+  return {
+    text: `${predicates} The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
+    cause: 'possibly-equivalent',
+  };
+}
+
+function shownPredicate({ where }: SqlIndexIR): string {
+  return where === undefined ? 'no predicate' : `the predicate ${JSON.stringify(where)}`;
 }
 
 function indexColumnsEqual(a: readonly IndexColumn[], b: readonly IndexColumn[]): boolean {

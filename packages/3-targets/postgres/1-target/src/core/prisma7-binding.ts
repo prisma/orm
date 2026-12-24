@@ -18,6 +18,7 @@ import { postgresTargetDescriptorMeta } from './descriptor-meta';
 import { postgresIndexTypes } from './index-types';
 import { postgresCreateNamespace } from './postgres-schema';
 import { postgresYearText } from './postgres-year-text';
+import { prisma7IndexPredicate } from './prisma7-index-predicate';
 import { prisma7PostgresOperatorClasses } from './prisma7-operator-classes';
 import { prisma7TemporalStored, prisma7TemporalTagBody } from './prisma7-temporal-defaults';
 import { prisma7PostgresTypeMap } from './prisma7-type-map';
@@ -130,6 +131,7 @@ export const prisma7PostgresBinding = {
   },
   orderedIndexTypes,
   operatorClasses: prisma7PostgresOperatorClasses,
+  indexPredicate: prisma7IndexPredicate,
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

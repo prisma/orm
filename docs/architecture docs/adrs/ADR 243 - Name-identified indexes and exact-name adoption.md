@@ -124,7 +124,7 @@ An operator class is compared in one direction (added December 24, 2026). Postgr
 
 "States none" means unspecified, not the default, because contracts written before `opclasses` existed, and those `contract infer` writes, leave the class out and must keep verifying. Introspection therefore keeps the live classes in a field of their own (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them. For an exact-named index, adding a class between two contracts is a change that cannot be planned, like any other change to it, even when the class is the default: without a database nothing knows the default. Removing one plans nothing, and the database keeps its class. A check that two indexes of one contract are the same index, used to remove duplicates, does not use this rule: there a stated and an unstated class differ in both directions.
 
-Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift.
+Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift. When the `where` of an exact-named index differs, `db verify` shows both texts, and when a stated operator class differs it names both classes.
 
 ## Planner semantics
 
@@ -153,7 +153,7 @@ Re-detection insists on the hash recompute rather than the name shape alone. Int
 
 The acceptance bar is literal: infer, then emit, then verify reports zero issues and plan reports zero operations, on a database this toolchain has never seen.
 
-Hand-authoring a body under `map:` is allowed but produces false drift — authored text against a reprint — and draws an emit-time warning directing the user to `name:`.
+Hand-authoring a body under `map:` is allowed but produces false drift — authored text against a reprint — and draws an emit-time warning directing the user to `name:`, the remedy in a Prisma 8 schema. A source that can only give exact names, such as a Prisma 7 schema, raises no such warning for its indexes, because its author cannot write `name:`. The remedy there is to write the stored text, which `db verify` shows beside the authored one.
 
 ## Consequences
 
