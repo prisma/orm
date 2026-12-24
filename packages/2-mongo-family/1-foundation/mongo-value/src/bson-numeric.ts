@@ -1,3 +1,4 @@
+import { bitsOf, signed64Of } from './bits';
 import { bsonClassTag } from './bson-walk';
 
 /** A finite number as `digits × 10^exponent`, with no trailing zero in `digits`. */
@@ -49,6 +50,9 @@ function numericOf(value: unknown): Numeric | undefined {
   const tag = bsonClassTag(value);
   if (tag === undefined || !NUMERIC_TAGS.has(tag)) return undefined;
   if (tag === 'Int32' || tag === 'Double') return numericOfDouble(Number(value));
+  // The text of an unsigned `Long` is not the signed number BSON stores.
+  const bits = tag === 'Long' ? bitsOf(value) : undefined;
+  if (bits !== undefined) return decimalOf(signed64Of(bits), 0);
   return numericOfDecimalText(String(value));
 }
 

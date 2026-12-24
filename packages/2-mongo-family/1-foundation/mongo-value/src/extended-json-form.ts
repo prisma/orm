@@ -1,4 +1,5 @@
 import type { Result } from '@internal/utils/result';
+import { isInt32 } from './bits';
 import { child, isPlainObject } from './bson-walk';
 import { bytesOfBase64 } from './bytes';
 import { isDecimal128Text } from './decimal128-form';
@@ -42,18 +43,11 @@ export function extendedJsonKeyOf(document: object): string | undefined {
   return Object.keys(document).find((key) => KEY_MEANINGS.has(key));
 }
 
-const INT32 = { min: -(2 ** 31), max: 2 ** 31 - 1 };
 const INT64 = { min: -(2n ** 63n), max: 2n ** 63n - 1n };
 const UINT32_MAX = 2 ** 32 - 1;
 
 /** The first instant after the years ISO 8601 text holds without a sign, which end with 9999. */
 const YEAR_10000 = Date.UTC(10_000, 0, 1);
-
-export function isInt32(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isInteger(value) && value >= INT32.min && value <= INT32.max
-  );
-}
 
 export function isInt64(value: bigint): boolean {
   return value >= INT64.min && value <= INT64.max;

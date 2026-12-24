@@ -19,6 +19,7 @@ const highId = new ObjectId('64b000000000000000000002');
 
 describe('compareBsonScalars', () => {
   it.each<readonly [name: string, low: unknown, high: unknown]>([
+    ['an unsigned Long by the signed number it is stored as', Long.MAX_UNSIGNED_VALUE, new Long(0)],
     ['numbers of different types', new Long(5), new Decimal128('5.1')],
     ['strings', 'a', 'b'],
     ['strings by their UTF-8 bytes', '\uffff', '\u{10000}'],
@@ -56,6 +57,7 @@ describe('compareBsonScalars', () => {
     [[], new Date(0)],
     [{}, new Date(0)],
     [0, new Date(0)],
+    [new Date(Number.NaN), new Date(0)],
     ['5', 5],
     [Number.NaN, new Double(1)],
     [new UUID('00112233-4455-6677-8899-aabbccddeeff'), lowId],
