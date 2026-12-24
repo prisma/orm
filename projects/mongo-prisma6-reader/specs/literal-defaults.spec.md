@@ -80,6 +80,10 @@ Neither changes `packages/1-framework`.
 
 **One implementation reads it,** in `@internal/mongo-contract`: a function that finds a field's literal in the contract by collection and stored name, in its stored form, and one that decodes a stored literal with a codec. They are two because the runtime never reads the contract (ADR 209): a read's plan carries the stored form and the runtime decodes it. The execution context, the read side and the migration operation all use them. Decoding returns a fresh value each time, copying the JSON first, because a caller may change what it gets: a `Date` handed to a user must not be the default of the next read. The execution context decodes each default once when it is created, so a value the codec refuses fails before any query. The project on document reads merges first and adds both, with the id.
 
+## Adding such a field to a collection that has documents
+
+Today a plan fills a new required field with a temporary value of its type, `false` for a boolean, and never looks at an execution default (`planFieldFills`). With `active Boolean @onCreate(true)` the old documents would get `false` in silence. The plan writes the literal instead, also for an enum, which has no temporary value, and for a list, and does not call it temporary. `--backfill` still wins, and a unique index still stops the fill with its warning. `db update` does the same. The contract-fields project changes the same file in its slice A4, which merges first.
+
 ## The Prisma 6 reader
 
 `@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. Prisma 6 refuses two models with one `@@map`, so the rule about a shared collection needs no message in the reader. Prisma 6 writes a literal default on every kind of create, on optional fields and lists too ([run](../prisma6-probe/create-defaults/output.txt)).
@@ -103,6 +107,7 @@ What Prisma 6 does on read with a document that lacks the field is in [the run](
 5. Each refusal is tested from PSL and TypeScript, where both can write the case.
 6. A value read from the contract and then changed does not change the next one.
 7. ADR 275 and ADR 158 are amended: the literal, its stored form, the reserved id, that it promises nothing about reads, and why SQL keeps functions only.
-8. `packages/1-framework` is unchanged.
+8. A plan and `db update` that add a required field with a literal default write the literal into existing documents, tested for a boolean `true`, an enum, a list, a `--backfill` statement and a unique index.
+9. `packages/1-framework` is unchanged.
 
 `contract print` can write the literal back from the field's type, not through the generator registry. The project that builds it for MongoDB is told.

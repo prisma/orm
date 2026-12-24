@@ -16,7 +16,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused, in every source |
 | 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document |
-| 7 | `literal-defaults` | TML-4182 | 5; the read side, in the project on reads that differ from the contract, merges first | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
+| 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed |
 
 At most one implementer runs at a time. A slice that depends on an unmerged one is stacked on its branch.
