@@ -5,8 +5,62 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "499e0ac4b7a423ae",
+    "fingerprint": "7f6589ed97a6f819",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias. It also takes the contract in place of the contract's storage, because an enum's members and the default control policy, which decide what a read refuses, are outside the storage, and then the model's name, which tells it from the other models its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "665cc385c46314c6",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e5570269b370d3aa",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "2c8e5e0781e30bb9",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "665cc385c46314c6",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e5570269b370d3aa",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "2c8e5e0781e30bb9",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
   },
   {
     "path": "./value/mongodb-types",
@@ -41,7 +95,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "870b0a3f0907fcb4",
+    "fingerprint": "0ed9f4a875dc3b8b",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -50,7 +104,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "95bb6d44fe2eb23f",
+    "fingerprint": "88212cebfbf1312b",
     "reason": "Its second argument is the contract and the collection in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage. It is required, because a shape made without it would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -59,7 +113,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "021c1eb808dbe9c7",
+    "fingerprint": "94a115e9976e89e6",
     "reason": "Its options are required: `source`, the contract and the collection, in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage; and `modelName`, which tells the model from the others its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]
