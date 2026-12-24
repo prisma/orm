@@ -35,6 +35,9 @@ Read 155 documents of users in database app.
 users.deviceId holds:
   120 × binary data of subtype 4 (UUID)
   35 × binary data of subtype 0, 16 bytes
+Subtype 0 read in the usual byte order: 35 of 35 have a valid UUID version and variant. The first:
+  3f2b8c1e-5a77-4d0e-9b61-7c2f0e9a4d13
+  …
 ```
 
 It exits with 1 when no document has a value there, which usually means a wrong name. If every value is subtype 0, stop here: the field needs no change. Otherwise follow the case that fits.
@@ -46,14 +49,14 @@ A filter gives no error, before or after the upgrade: a `Bytes` field doesn't fi
 `rewrite` changes 16-byte values of subtype 0, and text that is a UUID, to UUIDs of subtype 4. Ask the user first, and tell them this:
 
 - **It can't be undone.** Nothing records which values were plain bytes. Make a backup of the collection, for example with `mongodump`, or have the user confirm that there is one.
-- **Any 16 bytes are a valid UUID.** If the values are something else, such as a hash, or were copied from a value of subtype 3 whose bytes were in another order, the result is a wrong UUID, without an error.
+- **Any 16 bytes are a valid UUID.** If the values are something else, such as a hash, the result is a wrong UUID, without an error. The same happens when they are copies of UUIDs that a C# or Java program stored in its own byte order; see "The field holds subtype 3". A sign of both is that `count` finds few with a valid UUID version.
 - **Other programs that use the field** have to read a UUID of subtype 4.
 - **The database user needs the right to bypass document validation**, which the role `dbAdmin` has and `readWrite` doesn't.
 
 It changes one document at a time. If it stops halfway, no document is half changed; run it again and it does the rest. It exits with 1 when it left something as it was, and says what:
 
-- **A UUID stored in two documents**, once in each form, in an `_id` or another unique field. `count` lists these too, and `rewrite` then writes nothing. The user has to decide which document to keep, and which one the references belong to. Do that before you rewrite any reference, because afterwards nothing tells the two apart.
-- **A document whose `_id` it can't replace**, because a value in it can't be copied by JavaScript unchanged, such as a date after the year 275760.
+- **A UUID stored in two documents**, in different forms, in an `_id` or another unique field. `count` lists these too, and `rewrite` then writes nothing. Two cases are found only while it rewrites, one document at a time: text in another spelling, such as upper case, and an index with a `partialFilterExpression`. The user has to decide which document to keep, and which one the references belong to. Do that before you rewrite any reference, because afterwards nothing tells the two apart.
+- **A document whose `_id` it can't replace**, because a value in it can't be copied by JavaScript unchanged, such as a date after the year 275760 or text that isn't valid UTF-8.
 
 ### Every value is a UUID of subtype 4
 
@@ -96,7 +99,9 @@ A field that is not `_id` can be changed without stopping the application:
    node "$SCRIPT" rewrite users deviceId && node "$SCRIPT" count users deviceId
    ```
 
-3. Declare the field `Uuid` and emit. `prisma db update` refuses this change, so plan it: `prisma migration plan --name device-id-uuid --convert User.deviceId`, with `--from` if the project has no `db` ref. The values are already rewritten, so delete the whole `dataTransform('User.deviceId', …)` call from the new `migration.ts`, run that file with `node`, then run `prisma db migrate`. It checks every document against the new validator, and stops if one doesn't fit. Run step 2 against each database before you migrate it. Replace the code of step 1 with the text.
+3. Declare the field `Uuid` and emit. `prisma db update` refuses this change, so plan it: `prisma migration plan --name device-id-uuid --convert User.deviceId`, with `--from` if the project has no `db` ref. The values are already rewritten, so delete the whole `dataTransform('User.deviceId', …)` call from the new `migration.ts`, run that file with `node`, then run `prisma db migrate`. **The migration doesn't notice plain bytes that nobody rewrote:** its validator accepts any binary data, and the new version then fails to read them. So run step 2 against each database, production included, before you migrate it. Replace the code of step 1 with the text.
+
+   For a field inside an embedded document, such as `device.serial`, leave out `--convert`, which is refused there. The plan warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and asks for a `dataTransform`. You don't need one when `count` shows only UUIDs.
 
 An `_id` can't be `Bson`, and it can't be changed in place: `rewrite` replaces the document with a copy that has the new `_id`, in a transaction, which needs a replica set. Do it with the application stopped, before the new version is deployed:
 
@@ -115,18 +120,29 @@ Declare the field `Bson`. It reads the driver's `Binary`, with its subtype, and 
 
 An `_id` can't be `Bson`, so the ORM can't read a document with such an `_id`. Read it with `db.raw`, or convert it.
 
-Subtype 3 is a UUID as older drivers wrote it, each in its own byte order. The script converts them when you name the driver: `python` (the usual order), `csharp` (the first 4, the next 2 and the next 2 bytes each reversed) or `java` (each half of 8 bytes reversed). Nothing in the data says which one it was. So ask `count` first, and compare the UUIDs it prints with ones the user knows, for example from a log of the application that wrote them:
+Subtype 3 is a UUID as older drivers wrote it, each in its own byte order: `python` (the usual order), `csharp` (the first 4, the next 2 and the next 2 bytes each reversed) or `java` (each half of 8 bytes reversed). If Prisma wrote the field too, its plain bytes are probably copies in that same order. So the script reads both subtypes in the order you name, and `rewrite` refuses a field that holds subtype 3 until you name one:
 
 ```bash
-node "$SCRIPT" count users _id --subtype-3 csharp
+node "$SCRIPT" count users _id --byte-order csharp
 ```
 
 ```text
-Read as the csharp driver wrote them, the first values of subtype 3 are:
+Subtype 0 read in the byte order of csharp: 12 of 12 have a valid UUID version and variant. The first:
   00112233-4455-6677-8899-aabbccddeeff
+  …
+Subtype 3 read in the byte order of csharp: 480 of 480 have a valid UUID version and variant. The first:
+  …
 ```
 
-When they match, run the same command with `rewrite`, for the field and every field that refers to it, and go on as for subtypes 0 and 4. Everything under "Before you run `rewrite`" holds here too. The program that wrote the old form has to be stopped or set to write subtype 4.
+Rewrite only when all of this holds:
+
+- **One driver wrote every value,** of subtype 3 and of subtype 0. The script can't tell. Ask the user which programs wrote the field, and in which language.
+- **The UUIDs printed for each subtype match ones the user knows,** for example from a log of the application that wrote them.
+- **Nearly all have a valid version and variant.** If clearly fewer have, the order is wrong, or there was more than one.
+
+If one doesn't hold, or the user isn't sure, leave the field `Bson`: a wrong order gives wrong UUIDs without an error.
+
+Then run `rewrite` with the same option for the field and for every field that refers to it, also one that holds only subtype 0, and also when you run it again after a stop. Go on as for subtypes 0 and 4. Everything under "Before you run `rewrite`" holds here too. The program that wrote the old form has to be stopped or set to write subtype 4.
 
 ### The contract comes from a Prisma 6 schema
 

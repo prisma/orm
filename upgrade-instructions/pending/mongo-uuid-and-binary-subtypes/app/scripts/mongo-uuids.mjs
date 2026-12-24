@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Counts what a stored MongoDB field holds, and rewrites UUIDs stored as plain bytes (subtype 0) or as text to UUIDs of subtype 4.
+ * Counts what a stored MongoDB field holds, and rewrites UUIDs stored in an old form to UUIDs of subtype 4: plain bytes (subtype 0), subtype 3, and text.
  *
  *   node mongo-uuids.mjs count   <collection> <path>
  *   node mongo-uuids.mjs rewrite <collection> <path>
  *
- * With --subtype-3 python, csharp or java, it is about the old form of a UUID instead, subtype 3, as that driver wrote it.
+ * Older drivers wrote a UUID's bytes in an order of their own, as subtype 3, and copies of those bytes have the same order. For such a field add --byte-order python, csharp or java, which is used for every value of subtype 0 and 3.
  *
- * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes 16-byte values of subtype 0 and texts that are a UUID, one document at a time, and nothing else. It cannot be undone. It exits with 1 when it left something as it was, or found no value.
+ * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. The script exits with 1 when it left something as it was, or found no value.
  */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -21,25 +21,26 @@ function stop(message) {
   process.exit(2);
 }
 
-/** Puts the 16 bytes of a UUID of subtype 3, as each driver wrote them, in the order of subtype 4. */
-const USUAL_ORDER = {
+/** Puts the 16 bytes of a UUID, as each older driver wrote them, in the usual order. Each also does the reverse. */
+const BYTE_ORDERS = {
   python: (bytes) => bytes,
   csharp: ([a, b, c, d, e, f, g, h, ...rest]) => [d, c, b, a, f, e, h, g, ...rest],
   java: (bytes) => [...[...bytes.slice(0, 8)].reverse(), ...[...bytes.slice(8)].reverse()],
 };
 
 const [mode, collectionName, path, flag, driver] = process.argv.slice(2);
-const usualOrder = flag === undefined ? undefined : USUAL_ORDER[driver];
+const inOrder = flag === undefined ? BYTE_ORDERS.python : BYTE_ORDERS[driver];
 const url = process.env['DATABASE_URL'];
 if (
   !['count', 'rewrite'].includes(mode) ||
   !collectionName ||
   !path ||
   !url ||
-  (flag !== undefined && (flag !== '--subtype-3' || usualOrder === undefined))
+  (flag !== undefined && flag !== '--byte-order') ||
+  inOrder === undefined
 ) {
   stop(
-    'Usage: DATABASE_URL=mongodb://host/database node mongo-uuids.mjs count|rewrite <collection> <path> [--subtype-3 python|csharp|java]',
+    'Usage: DATABASE_URL=mongodb://host/database node mongo-uuids.mjs count|rewrite <collection> <path> [--byte-order python|csharp|java]',
   );
 }
 if (!/^mongodb(?:\+srv)?:\/\/[^/?]+\/[^/?]+/.test(url)) {
@@ -73,16 +74,20 @@ function kindOf(value) {
 }
 
 function asUuid(value) {
-  if (usualOrder !== undefined) {
-    return value._bsontype === 'Binary' && value.sub_type === 3 && value.length() === 16
-      ? new UUID(Uint8Array.from(usualOrder(value.value())))
-      : undefined;
-  }
   if (typeof value === 'string') return UUID_TEXT.test(value) ? new UUID(value) : undefined;
-  return value._bsontype === 'Binary' && value.sub_type === 0 && value.length() === 16
-    ? new UUID(value.value())
+  return value._bsontype === 'Binary' && [0, 3].includes(value.sub_type) && value.length() === 16
+    ? new UUID(Uint8Array.from(inOrder(value.value())))
     : undefined;
 }
+
+/** The ways a UUID may be stored, but for text in another spelling. */
+function formsOf(uuid) {
+  const bytes = Buffer.from(inOrder(uuid.value()));
+  return [uuid, new Binary(bytes, 0), new Binary(bytes, 3), uuid.toString()];
+}
+
+/** Whether a UUID has a version and variant that are in use. Bytes read in a wrong order mostly give one that has not. */
+const looksStandard = (uuid) => /^.{14}[1-8].{4}[89ab]/.test(uuid.toString());
 
 function changesOf(document) {
   return [...valuesAt(document, path.split('.'))]
@@ -97,25 +102,29 @@ const projection = path === '_id' ? { _id: 1 } : { [path]: 1 };
 
 const shown = (_id) => BSON.EJSON.stringify(_id);
 
+/** Not for a partial index, which may allow both forms. A document it does refuse is reported during the rewrite. */
 async function isUnique() {
   if (path === '_id') return true;
   const names = await database.listCollections({ name: collectionName }).toArray();
   const indexes = names.length === 0 ? [] : await collection.indexes();
-  return indexes.some(({ key, unique }) => unique && Object.keys(key).join() === path);
+  return indexes.some(
+    ({ key, unique, partialFilterExpression }) =>
+      unique && partialFilterExpression === undefined && Object.keys(key).join() === path,
+  );
 }
 
-/** The documents that cannot be rewritten, because another document already has the UUID. */
+/** Pairs of documents that hold the same UUID, in whatever forms. */
 async function duplicatesOf(candidates) {
   const wanted = new Map(candidates.map(({ _id, uuid }) => [uuid.toString(), _id]));
-  const uuids = candidates.map(({ uuid }) => uuid);
+  const forms = candidates.flatMap(({ uuid }) => formsOf(uuid));
   const found = [];
-  const twins = collection.find({ [path]: { $in: uuids } }, { projection });
+  const twins = collection.find({ [path]: { $in: forms } }, { projection });
   for await (const twin of twins) {
     for (const { value } of valuesAt(twin, path.split('.'))) {
-      const uuid = String(value);
-      const _id = value._bsontype === 'Binary' ? wanted.get(uuid) : undefined;
+      const uuid = String(asUuid(value) ?? value);
+      const _id = wanted.get(uuid);
       if (_id !== undefined && shown(_id) !== shown(twin._id)) {
-        found.push(`${uuid}: _id ${shown(_id)} and _id ${shown(twin._id)}`);
+        found.push(`${uuid}: _id ${[shown(_id), shown(twin._id)].sort().join(' and _id ')}`);
       }
     }
   }
@@ -124,8 +133,8 @@ async function duplicatesOf(candidates) {
 
 async function inspect() {
   const kinds = {};
-  const duplicates = [];
-  const examples = [];
+  const duplicates = new Set();
+  const converted = {};
   const unique = await isUnique();
   let read = 0;
   let candidates = [];
@@ -135,28 +144,44 @@ async function inspect() {
     for (const { value } of valuesAt(document, path.split('.'))) {
       kinds[kindOf(value)] = (kinds[kindOf(value)] ?? 0) + 1;
     }
-    if (examples.length < 3) examples.push(...changesOf(document).slice(0, 3 - examples.length));
-    if (!unique) continue;
-    for (const { uuid } of changesOf(document)) candidates.push({ _id: document._id, uuid });
+    for (const { value, uuid } of changesOf(document)) {
+      if (unique) candidates.push({ _id: document._id, uuid });
+      if (typeof value === 'string') continue;
+      converted[value.sub_type] ??= { total: 0, standard: 0, examples: [] };
+      const group = converted[value.sub_type];
+      group.total += 1;
+      if (looksStandard(uuid)) group.standard += 1;
+      if (group.examples.length < 3) group.examples.push(uuid.toString());
+    }
     if (candidates.length >= BATCH) {
-      duplicates.push(...(await duplicatesOf(candidates)));
+      for (const pair of await duplicatesOf(candidates)) duplicates.add(pair);
       candidates = [];
     }
   }
-  if (candidates.length > 0) duplicates.push(...(await duplicatesOf(candidates)));
-  return { kinds, duplicates, examples, read };
+  if (candidates.length > 0)
+    for (const pair of await duplicatesOf(candidates)) duplicates.add(pair);
+  return { kinds, duplicates, converted, read };
+}
+
+function unchangedByCopy(raw) {
+  try {
+    const document = BSON.deserialize(raw, { promoteValues: false, bsonRegExp: true });
+    return Buffer.compare(BSON.serialize(document), raw) === 0 ? document : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
  * An `_id` cannot be changed, so the document is replaced by a copy, in a transaction. A unique index refuses the copy while the original exists, so the original goes first.
- * Reading a document into JavaScript and writing it again can change it: a date outside the range of `Date`, keys that look like integers, the old type `undefined`. Such a document is left alone.
+ * Reading a document into JavaScript and writing it again can change it: a date outside the range of `Date`, keys that look like integers, the old type `undefined`. Text that is not valid UTF-8 cannot be read at all. Such a document is left alone.
  */
 function replaceId(session, _id, id) {
   return session.withTransaction(async () => {
     const raw = await collection.find({ _id }, { session, raw: true }).next();
     if (raw === null) return 'changed';
-    const document = BSON.deserialize(raw, { promoteValues: false, bsonRegExp: true });
-    if (Buffer.compare(BSON.serialize(document), raw) !== 0) return 'not copied';
+    const document = unchangedByCopy(raw);
+    if (document === undefined) return 'not copied';
     await collection.deleteOne({ _id }, { session });
     await collection.insertOne(
       { ...document, _id: id },
@@ -180,10 +205,9 @@ const sixteenBytes = (subtype) => ({
   $gte: new Binary(Buffer.alloc(16, 0), subtype),
   $lte: new Binary(Buffer.alloc(16, 255), subtype),
 });
-const OLD_IDS =
-  usualOrder === undefined
-    ? { $or: [{ _id: { $type: 'string' } }, { _id: sixteenBytes(0) }] }
-    : { _id: sixteenBytes(3) };
+const OLD_IDS = {
+  $or: [{ _id: { $type: 'string' } }, { _id: sixteenBytes(0) }, { _id: sixteenBytes(3) }],
+};
 
 async function rewrite() {
   const left = { changed: [], 'not copied': [], duplicate: [] };
@@ -214,7 +238,7 @@ async function rewrite() {
     const reasons = {
       changed: 'changed while this ran. Run it again',
       'not copied':
-        'hold a value that JavaScript cannot copy unchanged, such as a date after the year 275760 or keys that look like integers. Replace them with another tool',
+        'hold a value that JavaScript cannot copy unchanged, such as a date after the year 275760, keys that look like integers or text that is not valid UTF-8. Replace them with another tool',
       duplicate: 'have a UUID that another document already has, and the field is unique',
     };
     for (const [outcome, ids] of Object.entries(left)) {
@@ -227,7 +251,7 @@ async function rewrite() {
 }
 
 try {
-  const { kinds, duplicates, examples, read } = await inspect();
+  const { kinds, duplicates, converted, read } = await inspect();
   console.log(`Read ${read} documents of ${collectionName} in database ${database.databaseName}.`);
   if (Object.keys(kinds).length === 0) {
     console.log(`None has a value at ${path}. Give the names the documents are stored under.`);
@@ -235,15 +259,23 @@ try {
   } else {
     console.log(`${field} ${mode === 'count' ? 'holds' : 'held before the rewrite'}:`);
     for (const [kind, count] of Object.entries(kinds)) console.log(`  ${count} × ${kind}`);
-    if (usualOrder !== undefined && examples.length > 0) {
-      console.log(`Read as the ${driver} driver wrote them, the first values of subtype 3 are:`);
-      for (const { uuid } of examples) console.log(`  ${uuid}`);
-    }
-    if (duplicates.length > 0) {
+    const order = flag === undefined ? 'the usual byte order' : `the byte order of ${driver}`;
+    for (const [subtype, { total, standard, examples }] of Object.entries(converted)) {
       console.log(
-        'The field is unique, and these UUIDs are stored in two documents, once in the old form. Nothing was rewritten. Decide which document to keep:',
+        `Subtype ${subtype} read in ${order}: ${standard} of ${total} have a valid UUID version and variant. The first:`,
+      );
+      for (const uuid of examples) console.log(`  ${uuid}`);
+    }
+    if (duplicates.size > 0) {
+      console.log(
+        'The field is unique, and these UUIDs are stored in two documents, in different forms. Nothing was rewritten. Decide which document to keep:',
       );
       for (const duplicate of duplicates) console.log(`  ${duplicate}`);
+      process.exitCode = 1;
+    } else if (mode === 'rewrite' && converted[3] !== undefined && flag === undefined) {
+      console.log(
+        'Nothing was rewritten. The field holds the old form of a UUID, subtype 3, and the plain bytes in it may be copies in the same byte order. Say which driver wrote them all with --byte-order.',
+      );
       process.exitCode = 1;
     } else if (mode === 'rewrite') {
       await rewrite();
