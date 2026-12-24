@@ -133,8 +133,8 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
       formatVersion: sqlContractFormatVersion({
         storage: blindCast<
           SqlContractJson['storage'],
-          'every SQL printer writes storage in the shape a contract file has'
-        >(this.serializeJsonValue(printed['storage'])),
+          'every SQL printer writes storage in the shape a contract file has, and its normal form is plain JSON'
+        >(this.normalizeStorage(printed['storage'])),
         domain: blindCast<
           SqlContractJson['domain'],
           'every SQL printer writes the domain in the shape a contract file has'

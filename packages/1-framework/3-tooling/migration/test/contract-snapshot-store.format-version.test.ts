@@ -39,6 +39,9 @@ describe('contract snapshot format version', () => {
       await writeContractSnapshot(migrationsDir, STORAGE_HASH, { contractJson, contractDts: '' });
       expect(JSON.parse(await readFile(jsonPath(), 'utf-8'))).toEqual(contractJson);
       expect(await readContractSnapshotJson(migrationsDir, STORAGE_HASH)).toEqual(contractJson);
+      expect(await readContractSnapshotJsonTolerant(migrationsDir, STORAGE_HASH)).toEqual(
+        contractJson,
+      );
     },
   );
 

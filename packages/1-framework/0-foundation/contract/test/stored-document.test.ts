@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  CONTRACT_FORMAT,
   CONTRACT_FORMAT_VERSIONS_READ,
   convertContractDocument,
   NEWEST_CONTRACT_FORMAT_VERSION,
@@ -84,10 +85,18 @@ describe('a stored format with a version and no conversion into it', () => {
   });
 });
 
-describe('NEWEST_CONTRACT_FORMAT_VERSION', () => {
-  it('stays 1 while later versions are read, because families built against 8.0 write it into every contract', () => {
-    expect(CONTRACT_FORMAT_VERSIONS_READ.length).toBeGreaterThan(1);
+describe('the published contract versions that 8.0 families use', () => {
+  it('stay at version 1 while version 2 is read', () => {
+    expect(() => convertContractDocument({ formatVersion: 2 })).not.toThrow();
+    expect(CONTRACT_FORMAT_VERSIONS_READ).toEqual([1]);
     expect(NEWEST_CONTRACT_FORMAT_VERSION).toBe(1);
+  });
+
+  it('give version 1 for a version 1 contract, and refuse version 2 as written by a newer release', () => {
+    expect(readStoredDocument({ formatVersion: 1 }, CONTRACT_FORMAT).formatVersion).toBe(1);
+    expect(caught(() => readStoredDocument({ formatVersion: 2 }, CONTRACT_FORMAT))).toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_NEWER',
+    });
   });
 });
 

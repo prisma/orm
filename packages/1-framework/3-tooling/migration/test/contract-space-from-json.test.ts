@@ -33,6 +33,19 @@ describe('contractSpaceFromJson', () => {
     expect(space.contractJson).toBe(inputs.contractJson);
   });
 
+  it('reads a bundled contract and end contract in format version 2, keeping it', () => {
+    const contractJson = { ...inputs.contractJson, formatVersion: 2 };
+    const space = contractSpaceFromJson({
+      ...inputs,
+      contractJson,
+      migrations: [{ ...installMigration, endContractJson: contractJson }],
+    });
+    expect([space.contractJson, space.migrations[0]?.endContractJson]).toEqual([
+      contractJson,
+      contractJson,
+    ]);
+  });
+
   it('refuses a bundled contract written by a newer release, naming the extension and the file', () => {
     const error = refusal(() =>
       contractSpaceFromJson({
