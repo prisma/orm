@@ -1,8 +1,9 @@
 import { type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import { extractCodecLookup } from '@internal/framework-components/control';
+import type { MongoCollationOptionsInput } from '@internal/mongo-contract';
 import { describe, expect, it } from 'vitest';
-import { addRelationIndexes, unindexedRelationsOf } from '../src/add-relation-indexes';
+import { addRelationIndexes, missingRelationIndexesOf } from '../src/add-relation-indexes';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
 import { field } from '../src/contract-builder';
 import type {
@@ -236,8 +237,79 @@ describe('addRelationIndexes', () => {
         collection: 'posts',
         name: 'authorId_1',
         takenBy: { kind: 'index', model: 'Post', position: 0 },
+        takenByUnique: false,
+        fields: ['authorId'],
       },
     ]);
+  });
+
+  it('refuses each relation that needs the taken name', () => {
+    const { refusals } = outcomeOf([
+      post({
+        relations: [author, belongsTo('editor', ['authorId'])],
+        indexes: [{ fields: { authorId: 1 }, options: { sparse: true } }],
+      }),
+    ]);
+
+    expect(refusals.map(({ key }) => key.relation)).toEqual(['author', 'editor']);
+  });
+
+  it('accepts a named plain index for the relation beside a unique index that has its name', () => {
+    const unique: IndexNode = { fields: { authorId: 1 }, options: { unique: true, sparse: true } };
+
+    expect(outcomeOf([post({ indexes: [unique] })]).refusals).toMatchObject([
+      { name: 'authorId_1', takenByUnique: true },
+    ]);
+    expect(
+      indexNamesOf([
+        post({
+          indexes: [unique, { fields: { authorId: 1 }, options: { name: 'authorId_lookup' } }],
+        }),
+      ]),
+    ).toEqual(['authorId_1', 'authorId_lookup']);
+  });
+
+  it.each<[string, MongoCollationOptionsInput | undefined, MongoCollationOptionsInput]>([
+    ["the collection's collation", { locale: 'en' }, { locale: 'en', strength: 3 }],
+    ['the simple collation, on a collection without one', undefined, { locale: 'simple' }],
+  ])('adds none beside an index with %s', (_, collectionCollation, collation) => {
+    expect(
+      indexNamesOf([
+        post({
+          ...(collectionCollation === undefined
+            ? {}
+            : { collectionOptions: { collation: collectionCollation } }),
+          indexes: [{ fields: { authorId: 1 }, options: { name: 'own', collation } }],
+        }),
+      ]),
+    ).toEqual(['own']);
+  });
+
+  it('adds one beside an index with the simple collation on a collection with another', () => {
+    expect(
+      indexNamesOf([
+        post({
+          collectionOptions: { collation: { locale: 'en' } },
+          indexes: [
+            { fields: { authorId: 1 }, options: { name: 'own', collation: { locale: 'simple' } } },
+          ],
+        }),
+      ]),
+    ).toEqual(['own', 'authorId_1']);
+  });
+
+  it('adds none for a relation with two list fields, which MongoDB cannot index together', () => {
+    const list = (fieldName: string): FieldNode => ({
+      ...text(fieldName),
+      many: { elementNullable: false },
+    });
+    const withLists = (relation: AuthoredRelationNode) =>
+      indexNamesOf([
+        post({ fields: [id, list('orgIds'), list('authorIds')], relations: [relation] }),
+      ]);
+
+    expect(withLists(belongsTo('member', ['orgIds', 'authorIds']))).toEqual([]);
+    expect(withLists(belongsTo('author', ['authorIds']))).toEqual(['authorIds_1']);
   });
 
   it('refuses the second of two relations whose different fields give one name', () => {
@@ -346,6 +418,18 @@ describe('addRelationIndexes', () => {
       ]);
     });
 
+    it('does not warn when one of two relations on the same fields says index: true', () => {
+      const silent = belongsTo('author', ['authorId']);
+      const stated = belongsTo('editor', ['authorId'], true);
+      for (const relations of [
+        [silent, stated],
+        [stated, silent],
+      ]) {
+        const { indexes, warnings } = outcomeOf([post({ controlPolicy: 'tolerated', relations })]);
+        expect({ indexes, warnings }).toEqual({ indexes: [authorIdIndex], warnings: [] });
+      }
+    });
+
     it.each<[string, Partial<AuthoredModelNode>]>([
       ['index: false', { relations: [belongsTo('author', ['authorId'], false)] }],
       ['an index that serves the relation', { indexes: [{ fields: { authorId: 1 } }] }],
@@ -355,19 +439,40 @@ describe('addRelationIndexes', () => {
   });
 });
 
-describe('unindexedRelationsOf', () => {
-  it('lists each relation nothing serves, whatever the control policy', () => {
+describe('missingRelationIndexesOf', () => {
+  it('gives one index for the relations it serves, whatever the control policy', () => {
     const definition = definitionOf([
       post({
         controlPolicy: 'external',
-        fields: [id, text('orgId'), { ...text('authorId'), storedName: 'author_id' }],
-        relations: [author, belongsTo('org', ['orgId'])],
-        indexes: [{ fields: { orgId: 1 } }],
+        fields: [
+          id,
+          text('orgId'),
+          text('title'),
+          { ...text('authorId'), storedName: 'author_id' },
+        ],
+        relations: [
+          author,
+          belongsTo('editor', ['authorId']),
+          belongsTo('org', ['orgId']),
+          belongsTo('member', ['orgId', 'authorId']),
+          belongsTo('indexed', ['title']),
+        ],
+        indexes: [{ fields: { title: 1 } }],
       }),
     ]);
+    const relation = (name: string) => ({ kind: 'relation', model: 'Post', relation: name });
 
-    expect(unindexedRelationsOf(definition, codecLookup, dataTypes)).toEqual([
-      { key: { kind: 'relation', model: 'Post', relation: 'author' }, fields: ['authorId'] },
+    expect(missingRelationIndexesOf(definition, codecLookup, dataTypes)).toEqual([
+      {
+        model: 'Post',
+        fields: ['authorId'],
+        relations: [relation('author'), relation('editor')],
+      },
+      {
+        model: 'Post',
+        fields: ['orgId', 'authorId'],
+        relations: [relation('org'), relation('member')],
+      },
     ]);
   });
 });

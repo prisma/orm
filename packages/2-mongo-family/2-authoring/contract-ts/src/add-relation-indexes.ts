@@ -4,9 +4,11 @@ import {
   type CollectionControlPolicies,
   collectionControlPolicyOf,
   DOCUMENT_ID,
+  type MongoCollationOptionsInput,
   type MongoIndex,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
+import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { defaultIndexNameOf, isWildcardKey } from './build-collections';
 import { storedFieldNameIn } from './build-models';
 import type { IndexKey, RelationKey } from './build-refusals';
@@ -28,6 +30,10 @@ export interface RelationIndexRefusal {
   readonly name: string;
   /** The index that has the name: one a model writes, at its written position, or one another relation gets. */
   readonly takenBy: IndexKey | RelationKey;
+  /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
+  readonly takenByUnique: boolean;
+  /** The relation's join fields, by their names in the source. */
+  readonly fields: readonly string[];
 }
 
 /** The definition with an index for each relation that needs one, with the warnings about them, and the relations refused. */
@@ -52,6 +58,15 @@ interface IndexableRelation {
 interface HeldIndex {
   readonly key: IndexKey;
   readonly index: MongoIndex;
+  /** Whether the index compares text by another collation than its collection. */
+  readonly hasOtherCollation: boolean;
+}
+
+/** An index relations need, declared by the first of them. */
+interface ImpliedIndex {
+  readonly relation: IndexableRelation;
+  /** The relations it serves, the declaring one included. */
+  readonly serves: readonly IndexableRelation[];
 }
 
 function indexableRelations(checked: CheckedModel): readonly IndexableRelation[] {
@@ -59,11 +74,16 @@ function indexableRelations(checked: CheckedModel): readonly IndexableRelation[]
   const variantIsRefused = model.base !== undefined && variantScope === undefined;
   if (variantIsRefused) return [];
   const declared = new Set(model.fields.map((field) => field.fieldName));
+  // MongoDB cannot index two arrays of one document, so such an index would make writes fail.
+  const lists = new Set(
+    model.fields.filter((field) => field.many !== false).map((field) => field.fieldName),
+  );
   const relations: readonly AuthoredRelationNode[] = model.relations ?? [];
   return relations.flatMap((relation) => {
     if (relation.cardinality !== 'N:1') return [];
     const { localFields } = relation.on;
     if (localFields.length === 0 || !localFields.every((field) => declared.has(field))) return [];
+    if (localFields.filter((field) => lists.has(field)).length > 1) return [];
     const storedFields = localFields.map((field) => storedFieldNameIn(model.fields, field));
     if (storedFields.length === 1 && storedFields[0] === DOCUMENT_ID) return [];
     const fields = Object.fromEntries(localFields.map((field) => [field, 1 as const]));
@@ -101,8 +121,11 @@ function holdsRelationDocuments(
   );
 }
 
-function servesRelation(index: MongoIndex, relation: IndexableRelation): boolean {
-  if (index.sparse || index.collation !== undefined) return false;
+function servesRelation(
+  { index, hasOtherCollation }: HeldIndex,
+  relation: IndexableRelation,
+): boolean {
+  if (index.sparse || hasOtherCollation) return false;
   if (!holdsRelationDocuments(index.partialFilterExpression, relation.variantScope)) return false;
   const beginsWithRelationFields = relation.storedFields.every(
     (field, position) => index.keys[position]?.field === field,
@@ -118,14 +141,66 @@ function beginsWith(fields: readonly string[], start: readonly string[]): boolea
   return start.every((field, position) => fields[position] === field);
 }
 
+const DEFAULT_COLLATION_OPTIONS: Readonly<Record<string, unknown>> = {
+  strength: 3,
+  caseLevel: false,
+  numericOrdering: false,
+};
+
+/** A collation as text to compare, without the options written with their default. MongoDB stores the locale `simple` as no collation. */
+function collationContent(collation: MongoCollationOptionsInput | undefined): string | undefined {
+  if (collation === undefined || collation.locale === 'simple') return undefined;
+  return canonicalStringify(
+    Object.fromEntries(
+      Object.entries(collation).filter(
+        ([option, value]) => value !== undefined && value !== DEFAULT_COLLATION_OPTIONS[option],
+      ),
+    ),
+  );
+}
+
 function heldIndexes(checkedModels: readonly CheckedModel[]): readonly HeldIndex[] {
+  const collectionCollation = collationContent(
+    checkedModels.find(({ model }) => model.collectionOptions?.collation !== undefined)?.model
+      .collectionOptions?.collation,
+  );
   return checkedModels.flatMap(({ model, indexes }) =>
     indexes.flatMap((checked, position): HeldIndex[] =>
       checked.kind === 'accepted'
-        ? [{ key: { kind: 'index', model: model.modelName, position }, index: checked.index }]
+        ? [
+            {
+              key: { kind: 'index', model: model.modelName, position },
+              index: checked.index,
+              hasOtherCollation:
+                checked.index.collation !== undefined &&
+                collationContent(checked.index.collation) !== collectionCollation,
+            },
+          ]
         : [],
     ),
   );
+}
+
+/** The indexes the relations need beside the held ones, longest first, so that one index serves every relation whose fields it begins with. */
+function impliedIndexes(
+  relations: readonly IndexableRelation[],
+  held: readonly HeldIndex[],
+): readonly ImpliedIndex[] {
+  const longestFirst = [...relations].sort(
+    (a, b) =>
+      b.storedFields.length - a.storedFields.length ||
+      Number(b.choice !== undefined) - Number(a.choice !== undefined),
+  );
+  const implied: { relation: IndexableRelation; serves: IndexableRelation[] }[] = [];
+  for (const relation of longestFirst) {
+    if (held.some((index) => servesRelation(index, relation))) continue;
+    const serving = implied.find((other) =>
+      beginsWith(other.relation.storedFields, relation.storedFields),
+    );
+    if (serving === undefined) implied.push({ relation, serves: [relation] });
+    else serving.serves.push(relation);
+  }
+  return implied;
 }
 
 function decideCollection(
@@ -137,26 +212,32 @@ function decideCollection(
 } {
   const held = heldIndexes(checkedModels);
   const candidates = checkedModels.flatMap(indexableRelations).filter(wantsIndex);
-  const longestFirst = [...candidates].sort(
-    (a, b) => b.storedFields.length - a.storedFields.length,
-  );
-  const settled: IndexableRelation[] = [];
+  const implied = impliedIndexes(candidates, held);
   const added = new Set<IndexableRelation>();
   const refusals: RelationIndexRefusal[] = [];
-  for (const relation of longestFirst) {
-    if (held.some(({ index }) => servesRelation(index, relation))) continue;
-    if (settled.some((other) => beginsWith(other.storedFields, relation.storedFields))) continue;
+  implied.forEach(({ relation, serves }, position) => {
+    const { name, collection, storedFields } = relation;
+    const holder = held.find(({ index }) => index.name === name);
     const takenBy =
-      held.find(({ index }) => index.name === relation.name)?.key ??
-      settled.find((other) => other.name === relation.name)?.key;
-    settled.push(relation);
+      holder?.key ??
+      implied.slice(0, position).find((earlier) => earlier.relation.name === name)?.relation.key;
     if (takenBy === undefined) {
       added.add(relation);
-      continue;
+      return;
     }
-    const { key, collection, name } = relation;
-    refusals.push({ kind: 'relationIndexNameTaken', key, collection, name, takenBy });
-  }
+    for (const refused of serves) {
+      if (refused.storedFields.length !== storedFields.length) continue;
+      refusals.push({
+        kind: 'relationIndexNameTaken',
+        key: refused.key,
+        collection,
+        name,
+        takenBy,
+        takenByUnique: holder?.index.unique === true,
+        fields: refused.localFields,
+      });
+    }
+  });
   return { added: candidates.filter((relation) => added.has(relation)), refusals };
 }
 
@@ -207,7 +288,7 @@ function withoutIndexChoice(relation: AuthoredRelationNode): RelationNode {
 /**
  * Gives each relation that holds the join fields an ascending index on their stored names, in the order written, with MongoDB's default name, such as `authorId_1`. The index covers the whole collection, also when a variant declares the relation.
  *
- * A relation gets none when it says `index: false`, when its only field is stored as `_id`, or when another index of the collection serves it. On an `external` or `observed` collection it gets one only when it says `index: true`; on a `tolerated` one it gets it with a warning, unless it says `index: true`. A relation whose index name an index that does not serve it already has is refused. The Prisma 8 authoring sources call this after `nameIndexes` and before `mergeRedundantIndexes`; the added indexes come after those a model writes.
+ * A relation gets none when it says `index: false`, when its only field is stored as `_id`, when more than one of its fields is a list, or when another index of the collection serves it. On an `external` or `observed` collection it gets one only when it says `index: true`; on a `tolerated` one it gets it with a warning, unless it says `index: true`. A relation whose index name an index that does not serve it already has is refused. The Prisma 8 authoring sources call this after `nameIndexes` and before `mergeRedundantIndexes`; the added indexes come after those a model writes.
  */
 export function addRelationIndexes(
   definition: AuthoredContractDefinition,
@@ -253,24 +334,31 @@ export function addRelationIndexes(
   };
 }
 
-/** A relation no index serves, with the fields an index for it needs, by their names in the schema. */
-export interface UnindexedRelation {
-  readonly key: RelationKey;
+/** An index that relations no index serves need, with its fields by their names in the schema. */
+export interface MissingRelationIndex {
+  /** The model that declares the fields. */
+  readonly model: string;
   readonly fields: readonly string[];
+  readonly relations: readonly RelationKey[];
 }
 
-/** Each relation that holds the join fields and that no index of its collection serves, for a source that describes a database and adds no index itself. */
-export function unindexedRelationsOf(
+/** The indexes that would serve each relation no index serves, by the rule `addRelationIndexes` adds them, for a source that describes a database and adds none itself. */
+export function missingRelationIndexesOf(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
-): readonly UnindexedRelation[] {
+): readonly MissingRelationIndex[] {
   const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
   return [...byCollection(checkedModels).values()].flatMap((models) => {
-    const held = heldIndexes(models);
-    return models
-      .flatMap(indexableRelations)
-      .filter((relation) => !held.some(({ index }) => servesRelation(index, relation)))
-      .map(({ key, localFields }) => ({ key, fields: localFields }));
+    const relations = models.flatMap(indexableRelations);
+    const inWrittenOrder = (a: IndexableRelation, b: IndexableRelation) =>
+      relations.indexOf(a) - relations.indexOf(b);
+    return [...impliedIndexes(relations, heldIndexes(models))]
+      .sort((a, b) => inWrittenOrder(a.relation, b.relation))
+      .map(({ relation, serves }) => ({
+        model: relation.key.model,
+        fields: relation.localFields,
+        relations: [...serves].sort(inWrittenOrder).map(({ key }) => key),
+      }));
   });
 }

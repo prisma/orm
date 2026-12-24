@@ -34,10 +34,10 @@ import {
   type ContractDefinition,
   type FieldNode,
   type IndexNode,
+  type MissingRelationIndex,
   type ModelNode,
+  missingRelationIndexesOf,
   type RelationNode,
-  type UnindexedRelation,
-  unindexedRelationsOf,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
 import {
@@ -107,7 +107,7 @@ export interface InterpretPrisma6DocumentsInput {
   readonly codecLookup: CodecLookupWithDescriptors;
   readonly dataTypes: DataTypeSupport;
   readonly defaultNamespaceId: string;
-  /** Receives the warning that lists the relations no index serves. */
+  /** Receives the warning that lists the indexes relations need and the schema does not have. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
 
@@ -468,27 +468,27 @@ export function interpretPrisma6Documents(
   if (!built.ok || diagnostics.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
   }
-  const unindexed = unindexedRelationsOf(definition, input.codecLookup, input.dataTypes);
-  if (unindexed.length > 0) {
+  const missing = missingRelationIndexesOf(definition, input.codecLookup, input.dataTypes);
+  if (missing.length > 0) {
     input.reportWarning?.(
-      unindexedRelationsWarning(unindexed, input.documents[0]?.sourceId ?? 'schema.prisma'),
+      missingRelationIndexesWarning(missing, input.documents[0]?.sourceId ?? 'schema.prisma'),
     );
   }
   return ok(built.value.contract);
 }
 
-function unindexedRelationsWarning(
-  relations: readonly UnindexedRelation[],
+function missingRelationIndexesWarning(
+  missing: readonly MissingRelationIndex[],
   sourceId: string,
 ): ContractSourceDiagnostic {
-  const lines = relations.map(
-    ({ key, fields }) =>
-      `- ${key.model}.${key.relation}: add @@index([${fields.join(', ')}]) to model "${key.model}"`,
-  );
+  const lines = missing.map(({ model, fields, relations }) => {
+    const served = relations.map((relation) => `${relation.model}.${relation.relation}`);
+    return `- @@index([${fields.join(', ')}]) in model "${model}", for ${served.join(', ')}`;
+  });
   return {
     ...prisma6Diagnostic(
       'PSL.PRISMA6_MONGO_RELATION_WITHOUT_INDEX',
-      `No index serves ${relations.length === 1 ? 'this relation' : 'these relations'}. A Prisma 8 include from the other side can then read the whole collection for each parent document. Prisma 6 accepts these lines, and its db push creates the indexes:\n${lines.join('\n')}`,
+      `No index serves some relations. A Prisma 8 include from the other side can then read the whole collection for each parent document. Add these lines to the Prisma 6 schema; its db push creates the indexes:\n${lines.join('\n')}`,
       sourceId,
       undefined,
     ),

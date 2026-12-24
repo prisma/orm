@@ -1,9 +1,9 @@
 export type {
+  MissingRelationIndex,
   RelationIndexes,
   RelationIndexRefusal,
-  UnindexedRelation,
 } from '../add-relation-indexes';
-export { addRelationIndexes, unindexedRelationsOf } from '../add-relation-indexes';
+export { addRelationIndexes, missingRelationIndexesOf } from '../add-relation-indexes';
 export type { BuildFailure, BuiltContract } from '../build-contract';
 export { buildMongoContractFromDefinition } from '../build-contract';
 export type {
