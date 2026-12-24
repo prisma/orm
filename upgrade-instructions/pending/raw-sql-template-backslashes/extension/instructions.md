@@ -27,3 +27,22 @@ On MySQL and MariaDB, the database itself drops an unknown backslash inside a st
 - **It changed rows.** The corrected statement doesn't bring back what was lost: `'\s+'` deleted every "s", and running the corrected one over those rows only deletes the spaces too. Find the original values first, in a backup or another table, and work out the right value from them. Write it only to rows that still hold what the wrong statement left: a row that has changed since then keeps its newer value. If there are no original values, ask the user.
 
 **Migrations your extension ships.** A migration's `ops.json` holds the SQL as it was rendered, so upgrading does not change it. If a published `migration.ts` has such a template and its `ops.json` differs from it, leave that migration as it is, because you can't tell which databases have run it, and put the repair in a new migration. Give the step that repairs the rows a new `invariantId` that starts with your extension's id, such as `cipherstash:repair-labels-v1`, run its `migration.ts` with `node`, and add the id to `invariants` in the `migrations/refs/head.json` your extension ships. Until that file lists the id, `db migrate` passes over the repair.
+
+On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, with `left` above the class and the step in `operations`:
+
+```ts
+const left = `EXISTS (SELECT 1 FROM "File" WHERE instr("path", '\\') > 0)`;
+
+rawSql({
+  id: 'repair-file-path',
+  label: 'Repair File.path',
+  operationClass: 'data',
+  invariantId: 'cipherstash:repair-file-path-v1',
+  target: { id: 'sqlite' }, // or 'mysql'
+  precheck: [{ description: 'a path needs the repair', sql: `SELECT ${left}` }],
+  execute: [{ description: 'repair it', sql: `UPDATE "File" SET "path" = replace("path", '\\', '/') WHERE instr("path", '\\') > 0` }],
+  postcheck: [{ description: 'no path needs it', sql: `SELECT NOT ${left}` }],
+}),
+```
+
+On MySQL, quote names with backticks, written `` \` `` inside the template (``FROM \`File\` ``), and write the backslash four times, `'\\\\'`.

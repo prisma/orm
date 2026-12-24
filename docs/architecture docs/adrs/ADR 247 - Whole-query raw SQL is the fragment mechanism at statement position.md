@@ -210,7 +210,8 @@ db.raw.sql`update r set a = regexp_replace(a, '\s+', '', 'g')`.affectedCount()
 
 | In the template | Sent |
 | --- | --- |
-| An escape JavaScript knows: `\n`, `\r`, `\t`, `\v`, `\f`, `\0`, `\'`, `\"`, `\u0041`, `\u{41}`, `\\`, `` \` ``, `\$`, `$\{`, and a backslash at the end of a line | What JavaScript makes of it, as in 8.0.1 |
+| An escape JavaScript knows: `\n`, `\r`, `\t`, `\v`, `\f`, `\0`, `\'`, `\"`, `\u0041`, `\u{41}`, `\\`, `` \` ``, `$\{`, and a backslash at the end of a line | What JavaScript makes of it, as in 8.0.1 |
+| `\$`, which JavaScript has no escape for | `$`, as in 8.0.1, because `\${` is the usual way to write `${` |
 | `\b`, and `\x` with two hexadecimal digits | Nothing: the tag throws `RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED` |
 | `'\'`, a backslash alone between two quotes | `'\'`, as written |
 | Any other backslash, such as in `\s`, `\d`, `\.`, `\1` or an incomplete `\x` | As written |

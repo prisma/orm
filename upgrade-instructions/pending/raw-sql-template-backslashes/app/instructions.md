@@ -30,4 +30,23 @@ On MySQL and MariaDB, the database itself drops an unknown backslash inside a st
 
 - **None has run it:** correct the template and run `node migration.ts` to write `ops.json` again.
 - **Only databases whose change policy includes `reconcile` have run it**, as local, development, staging and preview databases usually do: correct the migration in the same way. That doesn't reach a database that has already run it, so if the rows there matter, make the repair on that database yourself.
-- **A database that changes only through migrations has run it**, such as production, or you can't tell: leave the migration as it is, and put the repair in a new one. A new migration at an unchanged contract runs only when the ref you deploy to requires it. Give the step that repairs the rows a new `invariantId`, run its `migration.ts` with `node`, then run `prisma migration ref invariant add <ref> <invariantId>`. Until the ref requires that id, deploys pass over the repair. The Prisma 8 skill has every step, and the form for each database: *Change what a deployed migration did* in `references/deployed-migrations.md`, and `references/migrations.md`.
+- **A database that changes only through migrations has run it**, such as production, or you can't tell: leave the migration as it is, and put the repair in a new one. A new migration at an unchanged contract runs only when the ref you deploy to requires it. Give the step that repairs the rows a new `invariantId`, run its `migration.ts` with `node`, then run `prisma migration ref invariant add <ref> <invariantId>`. Until the ref requires that id, deploys pass over the repair. *Change what a deployed migration did* in `references/deployed-migrations.md` of the Prisma 8 skill has every step.
+
+On SQLite and MySQL, that step is a `rawSql` operation, because their data transforms can't carry an `invariantId`. For example, `replace(path, '\', '/')` in a template was sent as `replace(path, '', '/')`, which changed nothing. In the new `migration.ts`, with `left` above the class and the step in `operations`:
+
+```ts
+const left = `EXISTS (SELECT 1 FROM "File" WHERE instr("path", '\\') > 0)`;
+
+rawSql({
+  id: 'repair-file-path',
+  label: 'Repair File.path',
+  operationClass: 'data',
+  invariantId: 'file-path-repaired',
+  target: { id: 'sqlite' }, // or 'mysql'
+  precheck: [{ description: 'a path needs the repair', sql: `SELECT ${left}` }],
+  execute: [{ description: 'repair it', sql: `UPDATE "File" SET "path" = replace("path", '\\', '/') WHERE instr("path", '\\') > 0` }],
+  postcheck: [{ description: 'no path needs it', sql: `SELECT NOT ${left}` }],
+}),
+```
+
+On MySQL, quote names with backticks, written `` \` `` inside the template (``FROM \`File\` ``), and write the backslash four times, `'\\\\'`.

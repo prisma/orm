@@ -85,8 +85,26 @@ Use it when a column, table or stored value that a migration on `main` created h
 1. Change the contract source and run `prisma contract emit`. If only rows change, the contract stays as it is.
 2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`. When several refs deploy the migration (`staging` and `production`, say) and name different contracts, plan from the one furthest along, the ref the team deploys first; the others reach the new migration later through the migrations already between them, when the team promotes them with `prisma migration ref set <next> <ref>`, which also carries the ids that ref requires. That is the contract the deployed database is at, if its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
 3. To give existing rows new values, add a data transform to the new migration (`references/migrations.md` § *Data changes go in a data transform*).
-   - On SQLite the `dataTransform` takes no `invariantId`. With a contract change, write it without one and skip `migration ref invariant add` below, but still do step 4: the transform runs because the deploy's route goes through the new migration. A change to rows only, at an unchanged contract, cannot be deployed this way on SQLite: tell the user.
-   - MySQL has no `dataTransform`: tell the user. With a contract change, if they choose a `rawSql` step instead, record that choice beside the step; it runs because the deploy's route goes through the new migration. A change to rows only, at an unchanged contract, cannot be deployed on MySQL either: such a migration runs only when it provides an invariant the ref requires, and nothing on MySQL carries an `invariantId`.
+   - On SQLite the `dataTransform` takes no `invariantId`. With a contract change, write it without one and skip `migration ref invariant add` below, but still do step 4: the transform runs because the deploy's route goes through the new migration.
+   - MySQL has no `dataTransform`: tell the user. With a contract change, if they choose a `rawSql` step instead, record that choice beside the step; it runs because the deploy's route goes through the new migration.
+   - When only rows change on SQLite or MySQL, write a `rawSql` step instead. Such a migration runs only when it provides an invariant the ref requires, and there only a `rawSql` step can carry the `invariantId`. Declare `left` above the class and put the step in `operations`. Then run the file and add the id to the refs, as the next item says for PostgreSQL:
+
+     ```ts
+     const left = `EXISTS (SELECT 1 FROM "User" WHERE "plan" IS NULL)`;
+
+     rawSql({
+       id: 'backfill-user-plan',
+       label: 'Fill User.plan',
+       operationClass: 'data',
+       invariantId: 'user-plan-filled',
+       target: { id: 'sqlite' }, // or 'mysql'
+       precheck: [{ description: 'a row needs a plan', sql: `SELECT ${left}` }],
+       execute: [{ description: 'fill it', sql: `UPDATE "User" SET "plan" = 'free' WHERE "plan" IS NULL` }],
+       postcheck: [{ description: 'no row needs a plan', sql: `SELECT NOT ${left}` }],
+     }),
+     ```
+
+     On MySQL, quote names with backticks, written `` \` `` inside the template: ``FROM \`User\` ``.
    - On Postgres and MongoDB, give the transform an `invariantId`: a name you choose for this data change. A ref lists in its `invariants` the data changes its database must have had, and a deploy to the ref takes a route that runs each one the database has not had. On Postgres, with `db` built at the top of `migration.ts` as `const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) });` (`references/migrations.md` § *Workflow — Fill a placeholder* shows the imports):
 
      ```ts
@@ -114,7 +132,6 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 - **Running a changed migration's checks against the database that refused it.** `db migrate --dry-run` plans the route and runs no checks, so only the deploy tests a repair against that database's real state. Workaround: the rehearsal in step 5 on a scratch database with the hand-made objects recreated. If you need a check that runs against the real database, file a feature request via `references/feedback.md`.
 - **Repairing an index made by hand in another form.** No tested sequence of operations creates the index in production's form and then in the contract's form inside one migration. Workaround: tell the user; whoever owns the database decides, with the user's agreement when the index backs a constraint. File a feature request via `references/feedback.md`.
-- **A change to rows only on SQLite or MySQL.** A migration that starts and ends at the same contract runs only when it provides an invariant the ref requires, and neither target's migrations carry an `invariantId`. Workaround: tell the user, who runs that SQL against each database themselves. File a feature request via `references/feedback.md`.
 - **Data transforms on MySQL.** MySQL has no `dataTransform`. Workaround: a `rawSql` step, if the user chooses it, with that choice recorded beside the step. File a feature request via `references/feedback.md`.
 
 ## Checklist
