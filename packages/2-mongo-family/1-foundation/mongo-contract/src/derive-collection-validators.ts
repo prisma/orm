@@ -1,5 +1,6 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
+import { blindCast } from '@internal/utils/casts';
 import { ok, type Result } from '@internal/utils/result';
 import {
   type CollectionControlPolicies,
@@ -78,7 +79,12 @@ export function deriveCollectionValidators(
 function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
   return Object.fromEntries(
     Object.values(storage.namespaces).flatMap((namespace) =>
-      Object.entries(namespace.entries.valueSet ?? {}),
+      Object.entries(
+        blindCast<
+          FieldValueSets,
+          "the type of a contract's storage entries does not declare valueSet, whose entries the reader checks"
+        >(namespace.entries['valueSet'] ?? {}),
+      ),
     ),
   );
 }

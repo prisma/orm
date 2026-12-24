@@ -52,11 +52,9 @@ export type MongoModelStorage = {
  * `namespaces`). The class structurally satisfies this shape.
  */
 import type { MongoCollection } from './ir/mongo-collection';
-import type { MongoValueSet } from './ir/mongo-value-set';
 
 type MongoNamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>> & {
   readonly collection?: Readonly<Record<string, MongoCollection>>;
-  readonly valueSet?: Readonly<Record<string, MongoValueSet>>;
 };
 
 export type MongoStorageShape<THash extends string = string> = StorageBase<THash> & {
