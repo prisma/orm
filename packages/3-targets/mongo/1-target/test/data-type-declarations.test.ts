@@ -20,6 +20,7 @@ const EXPECTED_BSON_TYPES: Readonly<Record<string, readonly string[]>> = {
   'mongo/int64': ['long'],
   'mongo/decimal128': ['decimal'],
   'mongo/binary': ['binData'],
+  'mongo/uuid': ['binData'],
   'mongo/json': ['object', 'array', 'string', 'double', 'int', 'long', 'bool', 'null'],
   'mongo/bson': [],
 };
@@ -97,6 +98,7 @@ describe('the Mongo data type declarations', () => {
       'mongo/int64': { casts: ['mongo/int32'], listCast: undefined },
       'mongo/decimal128': { casts: ['mongo/int32', 'mongo/int64'], listCast: undefined },
       'mongo/binary': { casts: [], listCast: undefined },
+      'mongo/uuid': { casts: ['mongo/string'], listCast: undefined },
       'mongo/json': { casts: [], listCast: undefined },
       'mongo/bson': { casts: [], listCast: undefined },
     });

@@ -27,6 +27,7 @@ const STANDARD_CODEC_IDS = [
   'mongo/decimal128@1',
   'mongo/decimal128-bignumber@1',
   'mongo/binary@1',
+  'mongo/uuid@1',
   'mongo/json@1',
   'mongo/bson@1',
   'mongo/date-instant@1',

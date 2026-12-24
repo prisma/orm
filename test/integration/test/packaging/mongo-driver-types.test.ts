@@ -103,6 +103,7 @@ describe('the MongoDB driver in the published packages', () => {
       'mongodb: MongoClient',
       'mongodb: ObjectId',
       'mongodb: Timestamp',
+      'mongodb: UUID',
     ]);
   });
 });

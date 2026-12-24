@@ -25,7 +25,8 @@ Columns: the PSL name, the TypeScript builder helper (inside the `defineContract
 | `TimeTemporal` | `field.scalar(type.TimeTemporal())` | `mongo/time-temporal@1` | `string` | `Temporal.PlainTime` |
 | `DurationString` | `field.scalar(type.DurationString())` | `mongo/duration-string@1` | `string` | `string`, an ISO 8601 duration |
 | `ObjectId` | `field.scalar(type.ObjectId())` | `mongo/objectId@1` | `objectId` | `string` (hex) |
-| `Binary` | `field.scalar(type.Binary())` | `mongo/binary@1` | `binData` | `Uint8Array` |
+| `Binary` | `field.scalar(type.Binary())` | `mongo/binary@1` | `binData` of subtype 0 | `Uint8Array` |
+| `Uuid` | `field.scalar(type.Uuid())` | `mongo/uuid@1` | `binData` of subtype 4 | `string`, such as `a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11` ([UUIDs and binary subtypes](#uuids-and-binary-subtypes)) |
 | `PlainJson` | `field.scalar(type.PlainJson())` | `mongo/json@1` | `object`, `array`, `string`, `double`, `int`, `long`, `bool` or `null` | `JsonValue` |
 | `Bson` | `field.scalar(type.Bson())` | `mongo/bson@1` | any BSON type; the validator does not constrain it (a list field must still be an array) | `BsonValue` |
 | `Vector(length?)` | `field.scalar(type.Vector(length?))` | `mongo/vector@1` | `array` | `readonly number[]`; `length` types the field as a vector of that many numbers; a value written in the contract, such as a default, must have that length, and a value the application writes or reads is not checked |
@@ -78,9 +79,91 @@ A field the ORM fills, such as `temporal.CreatedAt` or `DateTime @onCreate(now()
 
 A contract written in Prisma 8 PSL and one built with the TypeScript builder get the same collection validator, derived from the contract. A contract read from a Prisma 6 schema (`prisma6Schema`) gets no validator, so there the codecs' checks on read and write are the only ones.
 
-One limitation to know about:
+### UUIDs and binary subtypes
 
-- `Binary` reads every binData subtype back as its bytes and writes subtype 0, so a UUID stored as subtype 4 round-trips as subtype 0. Use `Bson` to keep the subtype.
+MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. MongoDB compares the subtype too, so the same 16 bytes with subtype 0 and with subtype 4 are different values.
+
+- **`Uuid`** holds a UUID as MongoDB drivers store it, subtype 4. It reads lower-case text with hyphens. A write and an ORM filter take that text in either case, with or without hyphens, or, at run time, the driver's `UUID`; the TypeScript type is `string`. Any UUID version is accepted. It can be an `_id`. A create must then give the value, because MongoDB fills a missing `_id` with an `ObjectId`: without it the call doesn't compile, and throws `ORM.FIELD_REQUIRED`.
+- **`Bytes`** (`Binary`) holds plain bytes, subtype 0.
+- **`Bson`** holds any subtype and reads it back as the driver's `Binary`. A field stored as `_id` cannot be `Bson`.
+
+`Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM, and for query builder rows whose fields are read by their types. Rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, are not read by types: they hold the driver's `Binary`, with its subtype, and nothing is refused. Three things to know:
+
+- **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check a `Uuid` field with the query below, and any field with the script's `count`, which shows every form.
+- **A write can fail after it was applied.** `updateFirst`, `updateAll`, `upsert` and `deleteFirst` return the document, and read it after the change. `deleteAll` reads the documents first, so when it fails, nothing was deleted. `select` without the field avoids the error.
+- **The collection validator can't check a subtype.** MongoDB's `$jsonSchema` knows only `binData`, so the database accepts any binary value another program writes to either field.
+
+This `mongosh` query finds the documents whose field is not a UUID of subtype 4:
+
+```js
+const notUuid = {
+  $ne: null,
+  $not: {
+    $gte: UUID('00000000-0000-0000-0000-000000000000'),
+    $lte: UUID('ffffffff-ffff-ffff-ffff-ffffffffffff'),
+  },
+};
+db.<collection>.find({ <field>: notUuid });
+// a list
+db.<collection>.find({ <field>: { $elemMatch: notUuid } });
+```
+
+#### Rewrite stored values as UUIDs
+
+A field that should become `Uuid` may hold UUIDs as text, such as a Prisma 6 `String @default(uuid())`, or as the plain bytes a `Bytes` field wrote. This script, run with Node.js, rewrites both, for a field that holds one value.
+
+It converts any 16 plain bytes. If some may come from an older driver, which stored UUIDs in a byte order of its own, it would make wrong UUIDs of them, without an error. It also doesn't handle an `_id`, a list, or subtype 3, and it stops at a duplicate when the field is unique. For all of those, use the script `mongo-uuids.mjs`: the upgrade guides in the `prisma-8` skill have it, with its instructions, under `mongo-bytes-reads-plain-bytes-only`.
+
+```js
+import { Binary, MongoClient, UUID } from 'mongodb';
+
+const client = new MongoClient(process.env['DATABASE_URL']);
+const users = client.db().collection('users');
+const documents = users.find({ deviceId: { $ne: null } }, { batchSize: 1000 });
+for await (const { _id, deviceId } of documents) {
+  if (deviceId instanceof UUID) continue;
+  const plain = deviceId instanceof Binary && deviceId.sub_type === 0;
+  const value = plain ? deviceId.value() : deviceId;
+  if (!UUID.isValid(value)) {
+    console.log('left as it is:', _id, deviceId);
+    continue;
+  }
+  await users.updateOne(
+    { _id, deviceId },
+    { $set: { deviceId: new UUID(value) } },
+    { bypassDocumentValidation: true },
+  );
+}
+await client.close();
+```
+
+- Stop the programs that use the field first: they neither read nor find the new values. If you can't, see [below](#if-the-programs-cant-be-stopped).
+- Rewrite every field that refers to it, or that it refers to, as well: an `include` finds nothing when the two sides hold different forms.
+- Make a backup first. The rewrite can't be undone, because nothing records which values were text or plain bytes.
+- The database user needs `readWrite`, and also `dbAdmin`, for the right to bypass document validation.
+- Compare some of the plain values with UUIDs you know first: any 16 bytes, such as a hash, become a UUID.
+
+A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and ignore the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
+
+**Subtype 3** is the older form of a UUID, whose byte order depends on the driver that wrote it. The instructions of `mongo-uuids.mjs` say how to find out the order and convert the values. MongoDB's documentation has [an example of each order](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/).
+
+#### If the programs can't be stopped
+
+Declare the field `Bson` instead, and leave the values as they are. It reads every form as the driver's `Binary`, and a filter asks for each:
+
+```ts
+import { UUID } from '@prisma/orm-mongo/bson';
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
+import { MongoParamRef } from '@prisma/orm-mongo/value';
+
+const uuid = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a UUID, and plain bytes
+await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
+```
+
+This is for the usual byte order. Values from an older driver, and copies of them, have to be asked for in that driver's order; the instructions of `mongo-uuids.mjs` show how, under "Leave the field as it is".
+
+Write `uuid`, so that other programs find it, but `uuid.buffer`, plain bytes, as long as an old version of your application with a `Bytes` field runs. A unique index takes the two forms for two values, so look for both before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
 
 ### Values through the Mongo ORM
 
@@ -89,8 +172,8 @@ One limitation to know about:
 - A list field is encoded element by element through its element codec, so an `ObjectId[]` field stores hex strings as `ObjectId`s and an `Int64BigInt[]` field stores `bigint`s as `long`s.
 - `create()` and `createAll()` return each document as stored, decoded as a read decodes it. The ORM computes it from the document it sent, without a second query: a `Bson` field comes back as a read returns it, and a nullable field left out comes back as `null`.
 - A nullable field missing from a stored document reads as `null`, the same as one that holds `null`.
-- A `MongoFieldFilter` passed to the ORM's `where()` compares the field's application value, encoded through the field's codec as the object form of `where()` is: a hex string or an `ObjectId` for an `ObjectId` field, a `bigint` for an `Int64BigInt` field. A value that is not a `MongoValue`, such as a `bigint` or an `ObjectId`, goes in a `MongoParamRef`: `MongoFieldFilter.gt('views', new MongoParamRef(5n))`. The query builder's `match()` does not know the field's codec and sends values as given, so compare there with the driver's classes, such as `new MongoParamRef(new ObjectId(hex))`.
-- Each codec refuses a value of the wrong type with `RUNTIME.ENCODE_FAILED` naming the field, a list element included: a `null` in a `String[]` list, a string for a `Bool` field, an invalid `Date`, or anything but a 24-digit hex string or an `ObjectId` for an `ObjectId` field.
+- A `MongoFieldFilter` passed to the ORM's `where()` compares the field's application value, encoded through the field's codec as the object form of `where()` is: a hex string or an `ObjectId` for an `ObjectId` field, UUID text for a `Uuid` field, a `bigint` for an `Int64BigInt` field. A value that is not a `MongoValue`, such as a `bigint` or an `ObjectId`, goes in a `MongoParamRef`: `MongoFieldFilter.gt('views', new MongoParamRef(5n))`. The query builder's `match()` does not know the field's codec and sends values as given, so compare there with the driver's classes, `ObjectId` and `UUID` from `@prisma/orm-mongo/bson`: `match((f) => f.deviceId.eq(new UUID(text)))`. The text itself matches nothing there, without an error.
+- Each codec refuses a value of the wrong type with `RUNTIME.ENCODE_FAILED` naming the field, a list element included: a `null` in a `String[]` list, a string for a `Bool` field, an invalid `Date`, anything but a 24-digit hex string or an `ObjectId` for an `ObjectId` field, or text that is not a UUID for a `Uuid` field.
 - A write refuses a value outside the field's enum and `null` for a field that is not nullable, with `RUNTIME.ENCODE_FAILED` naming the field. A filter accepts both, so it can find documents that hold one.
 - The query builder (`@prisma/orm-mongo/query-builder`) sends the values it is given as they are, without a field's codec. To filter or write a `Date` (calendar date) or `DateTime(as: string)` field there, give the BSON date: `new Date('2024-02-29T00:00:00Z')`. A `Time` or `Duration` field holds a string, which is sent as given. A placeholder of a prepared statement (`db.prepare`) is encoded with the codec its declaration names, so a placeholder declared as `mongo/date-string@1` takes `'2024-02-29'`. The ORM encodes every value through the field's codec.
 

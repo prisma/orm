@@ -12,6 +12,7 @@ export const MONGO_INT64_NUMBER_CODEC_ID = 'mongo/int64Number@1' as const;
 export const MONGO_DECIMAL128_CODEC_ID = 'mongo/decimal128@1' as const;
 export const MONGO_DECIMAL128_BIGNUMBER_CODEC_ID = 'mongo/decimal128-bignumber@1' as const;
 export const MONGO_BINARY_CODEC_ID = 'mongo/binary@1' as const;
+export const MONGO_UUID_CODEC_ID = 'mongo/uuid@1' as const;
 export const MONGO_JSON_CODEC_ID = 'mongo/json@1' as const;
 export const MONGO_BSON_CODEC_ID = 'mongo/bson@1' as const;
 export const MONGO_DATE_INSTANT_CODEC_ID = 'mongo/date-instant@1' as const;

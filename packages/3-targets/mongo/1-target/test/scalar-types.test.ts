@@ -24,6 +24,7 @@ const expectedScalars = [
   ['Decimal128', 'mongo/decimal128@1'],
   ['Decimal128BigNumber', 'mongo/decimal128-bignumber@1'],
   ['Binary', 'mongo/binary@1'],
+  ['Uuid', 'mongo/uuid@1'],
 ] as const;
 
 const convenienceTypes = [
@@ -68,6 +69,7 @@ describe('mongoScalarAuthoringTypes', () => {
     ['Bool', 'bool'],
     ['ObjectId', 'objectId'],
     ['Binary', 'binData'],
+    ['Uuid', 'binData'],
     ['Vector', 'array'],
     ['Int', 'int'],
     ['BigInt', 'long'],

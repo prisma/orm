@@ -37,16 +37,19 @@ import { type as arktype } from 'arktype';
 import { readBsonJson } from './bson-codec-helpers';
 import {
   isObjectIdText,
+  isUuidText,
   readBinaryJson,
   readDateJson,
   readDecimal128Json,
   readInt32Json,
   readInt64Json,
   readObjectIdJson,
+  readUuidJson,
   readVectorJson,
   spellBase64Json,
   spellDecimal128Json,
   spellObjectIdJson,
+  spellUuidJson,
 } from './bson-scalar-helpers';
 
 /** The vector's dimension: the TypeScript type `Vector<n>` and the type's reader read it. */
@@ -66,6 +69,20 @@ const asObjectId: Cast = (value) => {
     {
       why: 'An ObjectId is 12 bytes, written as 24 hexadecimal digits.',
       fix: 'Write the ObjectId as 24 hexadecimal digits, as in "507f1f77bcf86cd799439011".',
+    },
+  );
+};
+
+/** Text as the UUID it names; {@link spellUuidJson} gives it the form the type stores. */
+const asUuid: Cast = (value) => {
+  if (typeof value !== 'string') return refuseWrongShape(value, 'text');
+  if (isUuidText(value)) return value;
+  throw structuredError(
+    'CONTRACT.CAST_REFUSED',
+    `"${value}" is not a UUID: write 32 hexadecimal digits, as 8-4-4-4-12.`,
+    {
+      why: 'A UUID is 16 bytes, written as 32 hexadecimal digits.',
+      fix: 'Write the UUID as in "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11".',
     },
   );
 };
@@ -291,6 +308,13 @@ export const mongoBinary = mongoDataType('mongo/binary', {
   spell: spellBase64Json,
   bsonTypes: ['binData'],
 });
+/** A UUID, stored as BSON binData of subtype 4. It has no cast from `mongo/binary`, whose values are subtype 0, and no temporary value, because MongoDB makes a UUID only from version 8.0. */
+export const mongoUuid = mongoDataType('mongo/uuid', {
+  read: (json) => readUuidJson('mongo/uuid', json),
+  spell: spellUuidJson,
+  bsonTypes: ['binData'],
+  casts: { [mongoString.id]: asUuid },
+});
 export const mongoJson = mongoDataType('mongo/json', {
   read: (json) => json,
   bsonTypes: ['object', 'array', 'string', 'double', 'int', 'long', 'bool', 'null'],
@@ -318,6 +342,7 @@ export const mongoDataTypes: readonly DataType[] = [
   mongoInt64,
   mongoDecimal128,
   mongoBinary,
+  mongoUuid,
   mongoJson,
   mongoBson,
 ];
