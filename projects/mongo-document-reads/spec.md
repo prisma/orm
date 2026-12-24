@@ -184,7 +184,7 @@ Prisma 6 reads these and Prisma 8 fails. Each is a failure in place of a value, 
 
 A Prisma 6 `Int` that holds a `long`, such as a time in milliseconds, reads as before, because the reader maps `Int` to a 64-bit integer.
 
-The composite types of a Prisma 6 schema are value objects here: a missing required one fails, as in Prisma 6. Embedded models exist only in TypeScript contracts.
+The composite types of a Prisma 6 schema are value objects here: a missing required one fails, as in Prisma 6. A list missing inside one is the exception to "as in Prisma 6": Prisma 6.19.3 returns `null` for it, though its type says a list, and we return `[]`. Embedded models exist only in TypeScript contracts.
 
 A read-only script finds the documents. It takes the contract and the database, decodes with the client's own shapes and codecs, and prints, for each field, how many documents a read would refuse, why, and some ids. It also counts missing lists and missing defaults, which the cutover writes, and reports what would stop the cutover: fields the schema does not declare, and values the new collection validator refuses. It is the one script for the whole move; the contract-fields project supplies the cutover checks. It is how a team learns of them before it switches, not one error at a time.
 
