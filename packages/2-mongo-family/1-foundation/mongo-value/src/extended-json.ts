@@ -1,4 +1,5 @@
 import type { Result } from '@internal/utils/result';
+import { bitsOf, isInt32, signed64Of } from './bits';
 import { bsonClassTag, child, constructorName, isPlainObject } from './bson-walk';
 import { base64Of, bytesOfBinary } from './bytes';
 import { hasUsualDecimal128Bytes } from './decimal128-form';
@@ -11,7 +12,6 @@ import {
   dateForm,
   doubleForm,
   extendedJsonKeyOf,
-  isInt32,
   isInt64,
   isLeafForm,
   KEY_MEANINGS,
@@ -89,13 +89,6 @@ function textMember(value: object, key: string, path: string): string | undefine
   return text;
 }
 
-/** The high and low 32 bits of a `Long` or a `Timestamp`, whichever version of `bson` made it. */
-function bitsOf(value: object): { readonly high: number; readonly low: number } | undefined {
-  const high: unknown = Reflect.get(value, 'high');
-  const low: unknown = Reflect.get(value, 'low');
-  return isInt32(high) && isInt32(low) ? { high, low } : undefined;
-}
-
 function toText(value: object): string {
   return typeof Reflect.get(value, 'toString') === 'function' ? String(value) : '';
 }
@@ -136,7 +129,7 @@ const WRITERS: ReadonlyMap<string, Writer> = new Map<string, Writer>([
     'Long',
     (value) => {
       const bits = bitsOf(value);
-      return bits && longForm((BigInt(bits.high) << 32n) | BigInt(bits.low >>> 0));
+      return bits && longForm(signed64Of(bits));
     },
   ],
   [
@@ -221,7 +214,15 @@ function writeObject(value: object, path: string, writing: Writing): unknown {
   );
 }
 
+/** Refuses a document or an array whose own `toJSON` would make `JSON.stringify` write something else than its members. */
+function refuseToJson(value: object, path: string): void {
+  if (typeof Reflect.get(value, 'toJSON') === 'function') {
+    refuse(path, 'a document or an array with a toJSON method', 'write it without that method');
+  }
+}
+
 function writeMembers(value: object, path: string, writing: Writing): unknown {
+  refuseToJson(value, path);
   if (writing.ancestors.has(value)) {
     return refuse(path, 'a circular reference', 'write a document that does not contain itself');
   }
@@ -291,6 +292,7 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   const key = extendedJsonKeyOf(value);
   if (key === undefined) return writeMembers(value, path, writing);
   if (writing.mayBeStored) {
+    refuseToJson(value, path);
     checkLeaf(value, key, path);
     writing.holdsExtendedJson = true;
     return value;

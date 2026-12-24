@@ -9,13 +9,25 @@ import type {
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
-import { bsonClassTag, compareBsonScalars, type MongoValue } from '@internal/mongo-value';
+import {
+  bsonClassTag,
+  compareBsonScalars,
+  documentEntries,
+  type MongoValue,
+} from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
+}
+
+/** A `DBRef`, which the driver makes of any `{ $ref, $id }`, as that document; any other value as it is. */
+function withoutDbRef(value: unknown): unknown {
+  return isRecord(value) && bsonClassTag(value) === 'DBRef'
+    ? Object.fromEntries(documentEntries(value))
+    : value;
 }
 
 function isPlainDocument(value: unknown): boolean {
@@ -33,10 +45,10 @@ function valuesAt(
   let throughArray = false;
   for (const part of path.split('.')) {
     const next: unknown[] = [];
-    for (const value of current) {
+    for (const value of current.map(withoutDbRef)) {
       if (Array.isArray(value) && !Object.hasOwn(value, part)) {
         throughArray = true;
-        for (const element of value) {
+        for (const element of value.map(withoutDbRef)) {
           if (isRecord(element) && Object.hasOwn(element, part)) next.push(element[part]);
           else if (isPlainDocument(element)) next.push(undefined);
         }

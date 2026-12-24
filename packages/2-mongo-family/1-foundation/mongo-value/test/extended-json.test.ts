@@ -234,6 +234,16 @@ describe('toExtendedJson', () => {
     });
   });
 
+  it('refuses a toJSON method that JSON.stringify would call, also on what can be stored already', () => {
+    const withToJson = (value: object) =>
+      Object.defineProperty(value, 'toJSON', { value: () => ({ amount: 2 }) });
+    for (const value of [{ amount: 1 }, [1], { $oid: id }]) {
+      expect(
+        toExtendedJson({ a: withToJson(value) }, { mayBeStored: true }).assertNotOk(),
+      ).toMatchObject({ path: 'a', found: 'a document or an array with a toJSON method' });
+    }
+  });
+
   it('refuses undefined as a kind of its own', () => {
     expect(refusalOf({ a: undefined })).toEqual({
       path: 'a',

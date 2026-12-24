@@ -7,7 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { Decimal128, Double, Long, MaxKey, MinKey, Timestamp } from 'bson';
+import { DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -356,6 +356,15 @@ describe('FilterEvaluator', () => {
         notElement: evaluate(MongoFieldFilter.of('bsonType', '$ne', 'string'), nullable),
       }).toEqual({ whole: true, element: false, elementIn: false, notElement: true });
     });
+  });
+
+  it('finds the members of a reference, which the driver reads as a DBRef', () => {
+    const owner = new DBRef('users', new ObjectId('64b000000000000000000001'));
+    for (const doc of [{ owner }, { owner: [owner] }]) {
+      expect(evaluate(MongoFieldFilter.eq('owner.$ref', 'users'), doc)).toBe(true);
+      expect(evaluate(MongoFieldFilter.neq('owner.$ref', null), doc)).toBe(true);
+      expect(evaluate(MongoFieldFilter.eq('owner.$db', null), doc)).toBe(true);
+    }
   });
 
   describe('null at the path a.b, as MongoDB 8 answers it', () => {

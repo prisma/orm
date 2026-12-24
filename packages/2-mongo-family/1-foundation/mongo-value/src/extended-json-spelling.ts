@@ -1,3 +1,4 @@
+import { isInt32 } from './bits';
 import { base64Of } from './bytes';
 import { usualDecimal128Text } from './decimal128-form';
 import {
@@ -5,7 +6,6 @@ import {
   dateForm,
   doubleForm,
   extendedJsonKeyOf,
-  isInt32,
   isInt64,
   longForm,
 } from './extended-json-form';

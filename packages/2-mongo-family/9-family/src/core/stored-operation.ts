@@ -31,8 +31,13 @@ function mapMembers(
     return mapped === member ? [] : [[key, mapped] as const];
   });
   if (changes.length === 0) return node;
-  const copy: object = Object.create(Object.getPrototypeOf(node));
-  return Object.freeze(Object.assign(copy, node, Object.fromEntries(changes)));
+  // Defined, not assigned: an assigned `__proto__` key would set the prototype.
+  return Object.freeze(
+    Object.create(Object.getPrototypeOf(node), {
+      ...Object.getOwnPropertyDescriptors(node),
+      ...Object.getOwnPropertyDescriptors(Object.fromEntries(changes)),
+    }),
+  );
 }
 
 function isPlainRecord(value: unknown): boolean {
