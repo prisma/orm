@@ -29,7 +29,7 @@ ADR 275 decides the attribute: "the attribute names who writes the value: `@defa
 
 `@onUpdate` takes no literal: a value that every update resets is not a default, and nobody asked for it. Its message says that a literal belongs in `@onCreate`. A type alias may carry `@onCreate(false)`, as it may carry a generator.
 
-The literal also decides what a document written before the field existed reads as (the project on document reads). The attribute's name doesn't suggest that, so its documentation says it.
+The attribute promises nothing about reads. In a Prisma 8 schema a document without the field makes a read fail and name the document, so the attribute's documentation says to backfill the field when you add it. Only for a contract read from a Prisma 6 schema does a read fill the literal, as Prisma 6 did; the project on document reads decides and builds that ("When a missing value is filled" in `projects/mongo-document-reads/spec.md`).
 
 ## How a literal is read
 
@@ -78,11 +78,11 @@ Neither changes `packages/1-framework`.
 
 - The entry is part of `execution`, so it changes `executionHash` and not the storage hash. A Prisma 6 database's signature does not change when a default does.
 
-**One function reads it.** It lives in `@internal/mongo-contract`, takes the contract, a collection, a stored name and the codecs, and returns the application value, or nothing when the field has no literal default. The execution context, the read side and the migration operation all call it. It returns a fresh value each time, copying the JSON before it decodes, because a caller may change what it gets: a `Date` handed to a user must not be the default of the next read. The execution context calls it once per default when it is created, so a value the codec refuses fails before any query. The first of the three projects to merge adds it, with the id.
+**One implementation reads it,** in `@internal/mongo-contract`: a function that finds a field's literal in the contract by collection and stored name, in its stored form, and one that decodes a stored literal with a codec. They are two because the runtime never reads the contract (ADR 209): a read's plan carries the stored form and the runtime decodes it. The execution context, the read side and the migration operation all use them. Decoding returns a fresh value each time, copying the JSON first, because a caller may change what it gets: a `Date` handed to a user must not be the default of the next read. The execution context decodes each default once when it is created, so a value the codec refuses fails before any query. The project on document reads merges first and adds both, with the id.
 
 ## The Prisma 6 reader
 
-`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. The slice first checks whether Prisma 6 accepts two models with one `@@map`; if it does, the rule about a shared collection needs a message in the reader. A literal inside a composite type stays refused, because `ref.field` names a collection's field. `@id @default(5)` stays refused.
+`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. Prisma 6 refuses two models with one `@@map`, so the rule about a shared collection needs no message in the reader. Prisma 6 writes a literal default on every kind of create, on optional fields and lists too ([run](../prisma6-probe/create-defaults/output.txt)).
 
 What Prisma 6 does on read with a document that lacks the field is in [the run](../prisma6-probe/missing-fields/output.txt); the project on document reads owns doing the same.
 
@@ -102,7 +102,7 @@ What Prisma 6 does on read with a document that lacks the field is in [the run](
 4. The reader's fixtures cover each Prisma 6 literal, and a create through Prisma 6 and through Prisma 8 stores the same document, except for the order of keys inside a `Json` object.
 5. Each refusal is tested from PSL and TypeScript, where both can write the case.
 6. A value read from the contract and then changed does not change the next one.
-7. ADR 275 and ADR 158 are amended: the literal, its stored form, the reserved id, what it means on read, and why SQL keeps functions only.
+7. ADR 275 and ADR 158 are amended: the literal, its stored form, the reserved id, that it promises nothing about reads, and why SQL keeps functions only.
 8. `packages/1-framework` is unchanged.
 
 `contract print` can write the literal back from the field's type, not through the generator registry. The project that builds it for MongoDB is told.
