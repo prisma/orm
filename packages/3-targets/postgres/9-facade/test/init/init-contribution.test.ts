@@ -79,6 +79,10 @@ function resultFields(reference: string): Field[] {
   }));
 }
 
+function agentLine(reference: string | undefined): string | undefined {
+  return reference?.split('\n').find((line) => line.startsWith('**Coding agents:**'));
+}
+
 describe('templates', () => {
   it('states the server version the target package supports', () => {
     expect(contribution.serverRequirement).toEqual({
@@ -325,14 +329,33 @@ describe('templates', () => {
       expect(reference).toContain('unless `output` in `prisma.config.ts` names another folder');
     });
 
-    it('tells coding agents that Prisma 7 owns the migrations, and sends them to the skill for queries', () => {
-      const start = reference?.slice(0, reference.indexOf('\n## '));
+    it('tells coding agents that Prisma 7 owns the migrations while Prisma 8 has written none', () => {
+      expect(agentLine(reference)).toContain(
+        "While `migrations/app/` holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations",
+      );
+      expect(agentLine(reference)).toContain('not `db init`, `db update` or `db migrate`');
+    });
 
-      expect(start).toContain('Prisma 7 owns the schema and the migrations');
-      expect(start).toContain('never with `db update` or `db migrate`');
-      expect(start).toContain('For Prisma 8 queries, use the `prisma-8` skill');
-      expect(start).toContain('is about projects without Prisma 8');
-      expect(start).toContain('`pnpm prisma skills sync` installs it');
+    it('tells coding agents that Prisma 8 owns the migrations once it has written one', () => {
+      expect(agentLine(reference)).toContain(
+        'Once it holds one, Prisma 8 owns them: change the database as the `prisma-8` skill says',
+      );
+    });
+
+    it('sends coding agents to the skill for queries, past its check for Prisma 7 projects', () => {
+      expect(agentLine(reference)).toContain('For Prisma 8 queries, use that skill in both cases');
+      expect(agentLine(reference)).toContain('is about projects without Prisma 8');
+      expect(agentLine(reference)).toContain('`pnpm prisma skills sync` installs it');
+    });
+
+    it('ends the transition loop at the handover, and links to the guide for it', () => {
+      expect(reference).toContain('Prisma 7 owns it until you hand the migrations over');
+      expect(reference).toContain('postgresql-incremental#4-transfer-migration-ownership');
+    });
+
+    it('deploys with `migrate deploy`, because `migrate dev` can ask to reset the database', () => {
+      expect(reference).toContain('`pnpm prisma7 migrate deploy`');
+      expect(reference).toContain('`pnpm prisma db sign --db <url>`');
     });
   });
 
