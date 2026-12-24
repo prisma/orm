@@ -141,7 +141,7 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { adoptText, recordedMigrationsText } from './mongo-recorded-migrations';
+import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -2104,7 +2104,7 @@ export class MongoMigrationRunner {
     return notOk(
       withDatabaseUnchanged(
         withAdvice(
-          withLead(failure, adoptText(failure, progress, space, options.policiesInForce)),
+          withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
           adviceAfterStop(progress, space, concurrentChangeOf(failure)),
         ),
         options.databaseChangedBefore !== true &&

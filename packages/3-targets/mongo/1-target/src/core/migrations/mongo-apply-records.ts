@@ -324,7 +324,7 @@ function invariantsOf(
 }
 
 /**
- * The signature once `migrations` are recorded. The runner knows the profile hash of the contract the run ends at only, so that is the one a signature in between carries too; `db sign` corrects it.
+ * The signature once `migrations` are recorded. The runner knows the profile hash of the contract the run ends at only, so that is the one a signature in between carries too; the next run that finishes corrects it.
  */
 export function signatureAfter(
   run: SpaceApply,
@@ -353,6 +353,8 @@ export async function recordMigrations(
   migrations: readonly PlannedMigration[],
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   const { options, space, progress, signature } = run;
+  const changedDatabase =
+    progress.operationsChangedDatabase || (progress.inFlight && progress.inFlightMayHaveWritten);
   const destination = signatureAfter(run, migrations);
   const entries = migrations.flatMap(({ edge, start, end }) =>
     edge === undefined
@@ -375,18 +377,13 @@ export async function recordMigrations(
   }
   const failure =
     signature === null
-      ? await initSignature(
-          prismaCollectionOps,
-          space,
-          destination,
-          progress.operationsChangedDatabase,
-        )
+      ? await initSignature(prismaCollectionOps, space, destination, changedDatabase)
       : await updateSignature(
           prismaCollectionOps,
           space,
           signature.storageHash,
           destination,
-          progress.operationsChangedDatabase,
+          changedDatabase,
         );
   progress.recordWriteUnresolved = false;
   progress.recording = [];

@@ -160,7 +160,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     [
       'another run signed the database first',
       { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /Another command moved the contract signature of space "app" from nothing to elsewhere/,
+      /Another command moved the contract signature of space "app" from nothing to elsewhere.*such a transform may have run twice/,
     ],
   ])(
     'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
@@ -202,6 +202,36 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       expect(failure.why).toMatch(expected);
     },
   );
+
+  describe('names the upgrade instructions for a database 8.0.1 stopped, with a signature,', () => {
+    const missing = renameCollection('missing', 'renamed');
+    const whyAfter = async (migrations: readonly (readonly AnyMongoMigrationOperation[])[]) => {
+      const { harness } = harnessWithSignature();
+      const ops = harness.deps.prismaCollectionOps;
+      await ops.initSignature('app', { storageHash: EMPTY_CONTRACT_HASH, profileHash: 'dest' });
+      const result = await runMigrations(harness, migrations);
+      const failure = result.assertNotOk();
+      expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
+      return failure.why;
+    };
+
+    it('before the advice of a check that stops the first of several pending migrations', async () => {
+      expect(await whyAfter([[missing], [unchecked('second')]])).toMatch(
+        /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions \(https:\S+\)\. /,
+      );
+    });
+
+    it.each([
+      ['only one migration is pending', [[missing]]],
+      ['this run recorded a migration before', [[unchecked('first')], [missing]]],
+      [
+        'an operation of this run changed the database',
+        [[unchecked('first'), missing], [unchecked('second')]],
+      ],
+    ])('but not when %s', async (_name, migrations) => {
+      expect(await whyAfter(migrations)).not.toContain('8.0.1');
+    });
+  });
 
   it('names the operation an error stopped, also when it has nothing to add', async () => {
     const { harness } = harnessWithSignature(new Error('connection dropped'));

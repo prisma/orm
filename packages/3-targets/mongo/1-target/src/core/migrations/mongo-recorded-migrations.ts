@@ -63,29 +63,42 @@ function repairText(stopped: string, from: string): string {
   return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
 }
 
+const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
+
 /**
- * What to consider first when a check stops `db migrate` on a database without a signature before anything changed. The database may be ahead of the migrations, and `db sign` adopts it, where the change policy permits `reconcile` (ADR 320). Or an earlier run stopped on it. `db sign` compares only the schema, so it would then record a migration whose data changes never finished. The text names options and not a whole command, which only the CLI can print; it goes when the CLI says this (TML-4499).
+ * What to consider before the advice of a check that stops `db migrate` at the first migration of a run, before anything changed.
+ *
+ * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and the check's own advice would run it again. The signature doesn't show who wrote it, so this is said whenever several migrations are pending: a run of 8.0.1 that stopped past its first migration left at least two.
+ *
+ * A database without a signature may instead be ahead of the migrations, and `db sign` adopts it, where the change policy permits `reconcile` (ADR 320). `db sign` compares only the schema, so after a stop it would record a migration whose data changes never finished. The text names options and not a whole command, which only the CLI can print; it goes when the CLI says this (TML-4499).
  */
-export function adoptText(
+export function adviceBeforeRepair(
   failure: MigrationRunnerFailure,
   progress: Readonly<ApplyProgress>,
   space: string,
   policies: DatabasePolicies | undefined,
 ): string | undefined {
+  const { startedAt, migrations, current, operationsChangedDatabase } = progress;
   if (
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
-    progress.startedAt !== null ||
-    progress.operationsChangedDatabase ||
-    space !== APP_SPACE_ID ||
-    migrationNameOf(progress.migrations[progress.current]) === undefined
+    startedAt === undefined ||
+    operationsChangedDatabase ||
+    isPrismaContractSpace(space) ||
+    migrationNameOf(migrations[current]) === undefined
   ) {
     return undefined;
   }
+  if (startedAt !== null) {
+    return current === 0 && migrations.length > 1
+      ? `If db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}.`
+      : undefined;
+  }
+  if (space !== APP_SPACE_ID) return undefined;
   const signPermitted = policies === undefined || policies.change.includes('reconcile');
   const adopt = signPermitted
-    ? 'adopt it with db sign, with the same --db and --config as this command. Do not sign it if an earlier db migrate stopped on it: the data changes that are left would never run.'
-    : 'change nothing, and report it to whoever owns the database.';
-  return `The database has no contract signature. If it was set up another way than with db migrate and already matches the contract, ${adopt} If db migrate of Prisma 8.0.1 stopped on it, first follow the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+    ? 'adopt it with db sign, with the same --db and --config as this command. If a db migrate stopped on it, do not sign it, or the data changes that are left never run; if that was Prisma 8.0.1,'
+    : 'change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it,';
+  return `The database has no contract signature. If it was set up without db migrate and already matches the contract, ${adopt} first follow ${UPGRADE_SECTION}. Otherwise go on as follows.`;
 }
 
 /**

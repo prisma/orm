@@ -643,7 +643,11 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     );
     await db().collection('prisma_ledger').deleteMany({});
     await fixNames();
-    expect(outcome(await run([first, second]))).toBe('MIGRATION.PRECHECK_FAILED');
+    const again = await run([first, second]);
+    expect(outcome(again)).toBe('MIGRATION.PRECHECK_FAILED');
+    expect(whyOf(again)).toMatch(
+      /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow/,
+    );
 
     const corrected = await signatures.updateOne({ _id: APP_SPACE_ID, storageHash: START }, {
       $set: { storageHash: FIRST, profileHash: 'p1', updatedAt: new Date() },

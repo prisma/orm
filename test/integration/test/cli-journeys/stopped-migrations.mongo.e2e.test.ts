@@ -238,7 +238,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         signature: await signatures.findOne({ _id: 'app' }),
       }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
       expect(stopped?.why).toMatch(
-        /^The database has no contract signature\. If it was set up another way than with db migrate and already matches the contract, adopt it with db sign/,
+        /^The database has no contract signature\. If it was set up without db migrate and already matches the contract, adopt it with db sign/,
       );
     }
 

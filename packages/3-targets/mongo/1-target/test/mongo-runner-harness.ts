@@ -88,10 +88,10 @@ export function rememberingSignatureOps(): PrismaCollectionOperations {
 }
 
 /** What a check that stops `db migrate` on a database without a signature says first. */
-export const ADOPT_FIRST = `The database has no contract signature. If it was set up another way than with db migrate and already matches the contract, adopt it with db sign, with the same --db and --config as this command. Do not sign it if an earlier db migrate stopped on it: the data changes that are left would never run. If db migrate of Prisma 8.0.1 stopped on it, first follow the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+export const ADOPT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, adopt it with db sign, with the same --db and --config as this command. If a db migrate stopped on it, do not sign it, or the data changes that are left never run; if that was Prisma 8.0.1, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
 
 /** The same where the database's policies do not permit `db sign`. */
-export const REPORT_FIRST = `The database has no contract signature. If it was set up another way than with db migrate and already matches the contract, change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it, first follow the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+export const REPORT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
 
 export class EventLog {
   readonly entries: string[] = [];

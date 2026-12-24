@@ -13,3 +13,7 @@ The command stopped before it changed the database. Do not rename anything by ha
 | SQLite | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | "Renaming a project's own table of one of Prisma's names", under `sqlite-prisma-tables-renamed` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#sqlite-prisma-tables-renamed) |
 | MySQL, MariaDB | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mysql-prisma-tables-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mysql-prisma-tables-renamed) |
 | MongoDB | the collection `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mongo-prisma-collections-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mongo-prisma-collections-renamed) |
+
+## `db migrate` stops on a MongoDB database on which 8.0.1 stopped
+
+`8.0.1` (`8.0.1-ea.0` for the MongoDB packages) didn't record the migrations that had finished when `db migrate` stopped in a later one, so a later release starts at them again. Before you follow the error's advice, which could change data twice, or run `db sign`, follow the section `mongo-recorded-migrations` in the instructions of the step from `8.0.1` to the next release.
