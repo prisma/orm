@@ -119,7 +119,7 @@ If the new field becomes required, plan with `--backfill Event.durationMinutes`.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: matching only the start turns `1.5 h` into 1, and no check notices.
 - **Several new fields:** compare each of them, and join the conditions with `fns.or`.
 - **Try it on an empty Postgres database,** in a container, on a local server, or, if the owner agrees, a temporary hosted one (`references/database-connection.md`), because only a database checks the SQL. `prisma db migrate --to <migration dir>^ --db <url>` brings it to the point before the conversion. Insert made-up awkward rows (empty, NULL, in an unexpected form, already changed). Then make a temporary ref, `prisma migration ref set try <ref>`, which takes the ids of your ref but not its policies, run `prisma db migrate --to try --db <url>`, read the rows, and remove it with `prisma migration ref delete try`.
-- **On a busy table it can fail,** and then it changes nothing: deploy again.
+- **On a busy table it can fail,** and then it changes nothing: deploy again. Or it succeeds, and a few requests of the app fail.
 
 In this deploy the app still writes the old field, for deploy 1's version: the closest value it can hold, and never NULL if it was required.
 
@@ -148,7 +148,7 @@ Before the old field leaves the contract, settle this for every environment's da
 
 If the policy forbids it or the owner says no, stop here: keep the old field in the contract as optional, stop writing it in the next deploy, and tell the owner that the column stays.
 
-**Deploy 3:** take the old field out of the contract and the code, and emit. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
+**Deploy 3:** take the old field out of the contract and the code, and emit. Only then does no query name the column, `create` and `update` included. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
 
 **Deploy 4:** point the ref at that migration. It can wait for the next change; plan that one with `--from` the migration that drops the column.
 
