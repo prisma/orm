@@ -117,12 +117,20 @@ describe('the fix a refused callback names', () => {
     return (error as { fix: string }).fix;
   };
 
-  it('adds several items in one command through the query builder', async () => {
-    expect(await fixOf('updateFirst', (u) => [u.tags.push('a'), u.tags.push('b')])).toContain(
-      'updateOne((f) => [f.tags.push({ $each: [...] })])',
-    );
-    expect(await fixOf('updateAll', (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')])).toContain(
-      'updateMany((f) => [f.tags.addToSet({ $each: [...] })])',
+  it.each(['updateFirst', 'updateAll', 'updateAndCount'] as const)(
+    'names the query builder to add several items with %s()',
+    async (method) => {
+      const push = await fixOf(method, (u) => [u.tags.push('a'), u.tags.push('b')]);
+      const addToSet = await fixOf(method, (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')]);
+      expect(addToSet).toBe(push);
+      expect(push).toContain('whose push and addToSet take { $each: [...] }');
+      expect(push).toContain('an ObjectId field needs an ObjectId, not its text');
+    },
+  );
+
+  it('keeps the insert of an upsert()', async () => {
+    expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
+      'Keep one operation on tags in the upsert and add the other items in a second update, which is a separate write, or set the whole list.',
     );
   });
 

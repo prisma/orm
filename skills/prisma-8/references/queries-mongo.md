@@ -143,14 +143,14 @@ const posts = await db.orm.posts
 
 Relation names match the contract's `@relation` field names. `.include(...)` takes only the relation name: there is no refinement callback, so the included documents cannot be filtered, ordered or limited, and their own relations are not loaded. Only a reference relation on a single field can be included; an embedded relation is already part of the document, and naming one in `.include(...)` is a type error.
 
-An include never changes which root documents a read returns. A root whose key is null or missing gets `null` for a to-one relation and `[]` for a to-many one. When several documents match a to-one relation, the row gets one of them, and which one is not defined: MongoDB contracts do not require the key of a one-to-one relation to be unique. If there must be only one, put `@unique` on the foreign key field.
+An include never changes which root documents a read returns. A root whose key is null or missing gets `null` for a to-one relation and `[]` for a to-many one. When several documents match a to-one relation, the row gets one of them, and which one is not defined: MongoDB contracts do not require the key of a one-to-one relation to be unique. If there must be only one, and the foreign key field is required, put `@unique` on it. Do not do that on an optional field: MongoDB counts a missing or null key as a value, so a second document without one could not be stored.
 
 ## Workflow — ORM writes
 
 The six writes, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount`, and `upsert` require a preceding `.where(...)` with at least one condition, or [`.where(all())`](#workflow--orm-writes) to change every document with the four bulk ones; `.create` and `.createAll` need none. Updates accept either a partial document or a field-accessor callback for Mongo operators:
 
 ```typescript
-// Create — returns the row with the server-assigned `id` (stored as `_id`).
+// Create — returns the row with the generated `id` (stored as `_id`).
 const user = await db.orm.users.create({
   name: 'Alice',
   email: 'alice@example.com',
@@ -199,19 +199,35 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
-**One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. Return one operation with the combined result, such as `u.loginCount.inc(3)`, or `u.tags.set([...])` when you know the whole list. To add several items to a list in one write without reading it, use the query builder, whose `push` and `addToSet` take `$each`:
+**One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
+
+- **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
+- **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take `$each`, as below.
+- **In an `upsert`.** Keep one operation on the field in the `upsert` and add the other items in a second update, or `set` the whole list. A query builder `updateOne` never inserts, so it does not replace an `upsert`.
+- **Anything else**, such as `push` and `pull`. Send a second update. The two are then separate writes, and another client can read or change the document between them.
 
 ```typescript
+import { ObjectId } from '@prisma/orm-mongo/bson';
+import { MongoParamRef } from '@prisma/orm-mongo/value';
+
+// ORM, refused: u.memberIds.push(firstId), u.memberIds.push(secondId)
+const items = [firstId, secondId].map((id) => new MongoParamRef(new ObjectId(id)));
 const runtime = await db.runtime();
 await runtime.execute(
   db.query
-    .from('users')
-    .match((f) => f.email.eq('alice@example.com'))
-    .updateOne((f) => [f.tags.push({ $each: ['a', 'b'] })]),
+    .from('teams')
+    .match((f) => f._id.eq(new ObjectId(teamId)))
+    .updateOne((f) => [f.memberIds.push({ $each: items })]),
 );
 ```
 
-Otherwise send a second update. The two are then separate writes, and another client can read or change the document between them.
+The query builder differs from the ORM in ways that give no error:
+
+- **It sends values as they are stored.** The ORM turns the text of an id into an `ObjectId`; the query builder stores text in the list, and a `match` on text finds no document. Give an `ObjectId[]` field `ObjectId`s, each inside a `MongoParamRef` as above, because the type of `$each` accepts no bare `ObjectId`. A list of strings or numbers needs neither: `f.tags.push({ $each: ['a', 'b'] })`. It does not check enum values either.
+- **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
+- **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
+- **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add that condition to `match`: `.match((f) => f.type.eq('bug'))`.
+- **`updateOne` returns no document.** Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`. For `updateAll` and `updateAndCount`, use `updateMany`.
 
 ## Workflow — Aggregates
 

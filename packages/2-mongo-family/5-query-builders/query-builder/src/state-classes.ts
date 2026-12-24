@@ -183,7 +183,7 @@ export class CollectionHandle<
    * #14 confirmation in the design conversation).
    *
    * Returns a `MongoQueryPlan<InsertOneResult>` whose row stream yields a
-   * single result document with the server-assigned `insertedId`.
+   * single result document with the `insertedId`, which the driver generates when the document has no `_id`.
    */
   insertOne(
     document: Record<string, MongoValue>,

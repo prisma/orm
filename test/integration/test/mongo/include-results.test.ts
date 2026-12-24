@@ -228,6 +228,45 @@ describe('include() over keys that are null, missing or lists', () => {
       }),
     timeouts.spinUpMongoMemoryServer,
   );
+
+  it(
+    'reads a stored value that is not a list as a list of one, when both keys are lists',
+    () =>
+      withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+        const unchecked = { bypassDocumentValidation: true };
+        await mongoDb.collection<Document>('owners').insertMany(
+          [
+            { _id: 'list', emails: ['d'] },
+            { _id: 'single', emails: 'd' },
+          ],
+          unchecked,
+        );
+        await mongoDb
+          .collection<Document>('pets')
+          .insertMany(
+            [
+              { _id: 'list', sitterEmails: [null, 'd'] },
+              { _id: 'missing' },
+              { _id: 'other', sitterEmails: 'e' },
+              { _id: 'single', sitterEmails: 'd' },
+            ],
+            unchecked,
+          );
+
+        const rows = await db.owners
+          .select('id')
+          .orderBy({ id: 1 })
+          .include('sittingForEmails')
+          .all()
+          .toArray();
+
+        expect(rows.map((row) => [row.id, ids(row.sittingForEmails)])).toEqual([
+          ['list', ['list', 'single']],
+          ['single', ['list', 'single']],
+        ]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
 });
 
 const Task = model('Task', {

@@ -9,8 +9,10 @@ import type {
 } from '@internal/mongo-query-ast/execution';
 import {
   AggregateCommand,
+  MongoAggCond,
   MongoAggFieldRef,
   MongoAggLiteral,
+  MongoAggMap,
   MongoAggOperator,
   MongoAndExpr,
   MongoExprFilter,
@@ -55,29 +57,26 @@ function fieldStoredAs(
 }
 
 const ROOT_KEY = 'root_key';
-const rootKey = MongoAggFieldRef.of(`$${ROOT_KEY}`);
+const NULL = MongoAggLiteral.of(null);
 
-function orElse(expr: MongoAggExpr, fallback: null | readonly never[]): MongoAggExpr {
-  return MongoAggOperator.of('$ifNull', [expr, MongoAggLiteral.of(fallback)]);
+/** `expr` when it is an array, otherwise an array of its one value, where a missing value is null. */
+function asList(expr: MongoAggExpr): MongoAggExpr {
+  return MongoAggCond.of(
+    MongoAggOperator.of('$isArray', [expr]),
+    expr,
+    MongoAggMap.of(MongoAggLiteral.of([0]), MongoAggOperator.of('$ifNull', [expr, NULL]), 'item'),
+  );
 }
 
-function isNot(expr: MongoAggExpr, value: null | readonly never[]): MongoFilterExpr {
-  return MongoExprFilter.of(MongoAggOperator.of('$ne', [expr, MongoAggLiteral.of(value)]));
-}
-
-/** `$lookup` joins a null or missing key to every null or missing one, and an empty list to them too. A foreign list may hold a null beside the key that matched, so there the condition reads the root's key. */
-function nonNullKeyMatched(
-  foreignField: string,
-  foreignIsList: boolean,
-  localIsList: boolean,
-): MongoFilterExpr {
+/** `$lookup` joins a null or missing key, and an empty list, to every null or missing key. A foreign list can hold a null beside the key that matched, so there the two keys must share a value that is not null. */
+function nonNullKeyMatched(foreignField: string, foreignIsList: boolean): MongoFilterExpr {
   if (!foreignIsList) return MongoFieldFilter.neq(foreignField, null);
-  if (!localIsList) return isNot(orElse(rootKey, null), null);
-  const common = MongoAggOperator.of('$setIntersection', [
-    orElse(rootKey, []),
-    orElse(MongoAggFieldRef.of(foreignField), []),
+  const shared = MongoAggOperator.of('$setIntersection', [
+    asList(MongoAggFieldRef.of(`$${ROOT_KEY}`)),
+    asList(MongoAggFieldRef.of(foreignField)),
   ]);
-  return isNot(MongoAggOperator.of('$setDifference', [common, MongoAggLiteral.of([null])]), []);
+  const sharedValues = MongoAggOperator.of('$setDifference', [shared, MongoAggLiteral.of([null])]);
+  return MongoExprFilter.of(MongoAggOperator.of('$ne', [sharedValues, MongoAggLiteral.of([])]));
 }
 
 function compileLookup(
@@ -93,7 +92,7 @@ function compileLookup(
   const pipeline: MongoPipelineStage[] = [];
   if (variantFilter !== undefined) pipeline.push(new MongoMatchStage(variantFilter));
   if (keyCanBeNull) {
-    pipeline.push(new MongoMatchStage(nonNullKeyMatched(foreignField, foreignIsList, localIsList)));
+    pipeline.push(new MongoMatchStage(nonNullKeyMatched(foreignField, foreignIsList)));
   }
   if (isToOne(include) && !matchesOneAtMost) pipeline.push(new MongoLimitStage(1));
 

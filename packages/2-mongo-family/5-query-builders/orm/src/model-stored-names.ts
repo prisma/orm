@@ -4,6 +4,7 @@ import {
   mongoModelsOf,
   ownEmbedStoredNamesOf,
   ownStoredNamesOf,
+  selectedVariantOf,
   storedNamesOf,
 } from '@internal/mongo-contract';
 import { MongoFieldFilter, type MongoFilterExpr } from '@internal/mongo-query-ast/execution';
@@ -115,35 +116,19 @@ export function storedPathOfCallerPath(names: ModelStoredNames, path: string): s
   return [embed, storedPathOfCallerPath(embeddedStorage, rest.join('.'))].join('.');
 }
 
-/** The condition that a document of model `modelName` is of the variant that `discriminatorField` names with `value`. */
-export function discriminatorFilter(
-  contract: MongoContract,
-  modelName: string,
-  discriminatorField: string,
-  value: string,
-): MongoFilterExpr {
-  return MongoFieldFilter.eq(
-    storedNameOfCallerField(modelStoredNamesOf(contract, modelName), discriminatorField),
-    ormParam(value, discriminatorField),
-  );
-}
-
 /** The condition that a document of the shared collection is of model `modelName`, or undefined when the model is not a variant. */
 export function variantFilterOf(
   contract: MongoContract,
   modelName: string,
 ): MongoFilterExpr | undefined {
-  const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
-  const baseName = models[modelName]?.base?.model;
-  if (baseName === undefined) return undefined;
-  const base = models[baseName];
-  const value = Object.entries(base?.variants ?? {}).find(
-    ([, variant]) => variant.model === modelName,
-  )?.[0];
-  if (base?.discriminator === undefined || value === undefined) {
-    throw new InvariantError(`Base model "${baseName}" does not list its variant "${modelName}"`);
+  const namespaceId = defaultMongoDomainNamespaceId;
+  const base = mongoModelsOf(contract.domain, namespaceId)[modelName]?.base;
+  if (base === undefined) return undefined;
+  const variant = selectedVariantOf(contract.domain, { namespaceId, model: modelName });
+  if (variant === undefined) {
+    throw new InvariantError(`Base model "${base.model}" does not list its variant "${modelName}"`);
   }
-  return discriminatorFilter(contract, baseName, base.discriminator.field, value);
+  return MongoFieldFilter.eq(variant.field, ormParam(variant.value, variant.field));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -258,15 +258,15 @@ After any non-`match` stage, the chain has entered `PipelineChain` state and onl
 
 ## Codecs
 
-Codecs are how the contract translates between BSON wire values and TypeScript values (`mongo/objectid@1`, `mongo/double@1`, `mongo/string@1`, …). The pipeline builder's relationship to codecs is asymmetric across the three sites where values cross the boundary:
+Codecs are how the contract translates between BSON wire values and TypeScript values (`mongo/objectid@1`, `mongo/double@1`, `mongo/string@1`, …). The pipeline builder's relationship to codecs is asymmetric across the sites where values cross the boundary:
 
 | Site | Codec applied? | What this means in practice |
 | --- | --- | --- |
 | Read terminal results | Yes | `.build()` / `.aggregate()` / `.findOneAndUpdate(...)` return TypeScript values, not raw BSON. |
-| Write inputs (insert / set / push) | Yes | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` go through the contract's encoders ([ADR 184](../architecture%20docs/adrs/ADR%20184%20-%20Codec-owned%20value%20serialization.md)). |
+| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is stored as a string. Give the BSON value, such as `new ObjectId(id)`, or a `MongoParamRef` with the field's `codecId`. |
 | `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId fields, in particular, must be filtered with already-encoded values; passing a string where an ObjectId is expected will not match. |
 
-The filter-side asymmetry is a known limitation; in practice it is mostly visible to users querying ObjectId fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
+That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
 
 For the codec model see [Subsystem 5 — Adapters & Targets](../architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md) and the [Codec authoring guide](./codec-authoring-guide.md).
 
@@ -315,7 +315,7 @@ Prefer `pipe(...)` over `rawCommand(...)` when possible — `pipe` keeps the res
 
 A few corners of the API are intentionally not yet typed:
 
-- **Filter values** (the `match(...)` callback's right-hand sides) are not encoded through codecs. ObjectId field filters must use already-encoded values or a `MongoParamRef` with the correct `codecId`.
+- **Filter and write values** are not encoded through codecs. An ObjectId field needs an already-encoded value or a `MongoParamRef` with the correct `codecId`, in `match(...)` and in writes.
 - **`$vectorSearch`** and **`$search` / `$searchMeta`** configs are accepted as raw option objects; the builder does not yet provide typed wrappers or shape-aware result typing for them.
 - **`$facet` branches** are arrays of raw `MongoPipelineStage`, not chained typed builders. Branch results do not propagate per-branch shapes.
 - **Polymorphic-variant filtering** has known gaps in the Mongo migration planner that may surface as runtime mismatches against the generated `$jsonSchema` validators. See [Subsystem 10 — MongoDB Family § Migration authoring](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md#migration-authoring) for the current state.
@@ -334,7 +334,7 @@ The full reasoning, including the criteria the decision was evaluated against, i
 
 - [Subsystem 10 — MongoDB Family](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md) — architectural overview, lane contract, runtime layering.
 - [ADR 183 — Aggregation pipeline only, never `find()` API](../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only,%20never%20find%20API.md) — the read-API decision.
-- [ADR 184 — Codec-owned value serialization](../architecture%20docs/adrs/ADR%20184%20-%20Codec-owned%20value%20serialization.md) — write-input encoding through codecs.
+- [ADR 184 — Codec-owned value serialization](../architecture%20docs/adrs/ADR%20184%20-%20Codec-owned%20value%20serialization.md) — how codecs encode values.
 - [ADR 201 — State-machine pattern for typed DSL builders](../architecture%20docs/adrs/ADR%20201%20-%20State-machine%20pattern%20for%20typed%20DSL%20builders.md) — the marker types behind state transitions.
 - [Codec authoring guide](./codec-authoring-guide.md) — author codecs that flow through the builder.
 - [MongoDB primitives reference](./mongodb-primitives-reference.md) — wire-level filter, expression, and accumulator nodes.

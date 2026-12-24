@@ -9,8 +9,8 @@ export interface MongoIncludeExpr {
   readonly alias: string;
   readonly targetModelName: string;
   readonly targetModel: ContractModel<MongoModelStorage>;
-  /** The condition that a related document is of the target model, when that is a variant, which shares its collection with its base. */
-  readonly variantFilter?: MongoFilterExpr;
+  /** The condition that a related document is of the target model, which only a variant needs, because it shares its collection with its base. */
+  readonly variantFilter: MongoFilterExpr | undefined;
   readonly from: string;
   readonly localField: string;
   readonly foreignField: string;
