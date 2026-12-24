@@ -93,23 +93,33 @@ A value JSON holds exactly is written as JSON, as today. Any other BSON value is
 
 The runner of MongoDB joins the migrations of a contract space into one list of operations. It moves the signature once, after the last operation and `db verify`. "The operations that already ran are skipped" then has to hold across migrations. It can't: a check describes the database right after its own operation, and a later migration may change that on purpose. Only within one migration does the planner refuse operations that disturb each other (ADR 188).
 
-So the runner records a migration as soon as its last operation has finished:
+So the runner applies one migration at a time and records each when it has finished:
 
-- For every migration but the last of the run, it writes the ledger entry and then moves the signature from the migration's `from` to its `to`, with the compare-and-swap it has today. Then it starts the next migration.
-- The last one stays as it is: operations, schema verification against the end contract, ledger entry, signature.
-- A run that stops leaves the signature at the last migration that finished. The next `db migrate` reads it and starts at the one that stopped. Nothing else has to change for that: finding the path from the signature is what the command does already.
-- `migration status` and `migration log` then show which migrations are applied, as users of Prisma 6, Flyway and Rails know it. The failure says which migrations are recorded and at which one the next run starts.
+1. Compare the signature with the contract the migration starts from, and stop when it is another. For the first migration that is the contract the command planned from (`migrationEdges[0].from`), also when that was "no signature". Today such a plan is not compared at all. Then a run that starts late would run the first migration again on a database that is further on, and could move the signature back.
+2. Run the migration's operations. Read the signature again before each, and stop when another run has moved it.
+3. For the last migration only: verify the schema against the end contract.
+4. Write the ledger entry, with the contract this migration started from, not the run. Then move the signature from the migration's `from` to its `to`, with a compare-and-swap.
+5. Read the database's policies again, and stop when another command has changed them. ADR 190 promises that one side of that race reports it.
 
-**What the signature claims in between.** Its contract is one that this run did not verify, because the runner does not get the contracts between: the framework passes them only to a family that stores contracts, and a project may have deleted the snapshots. The claim rests on the operations, each of which ran or was found done, with its after-check. The next run verifies the end contract before it signs it. This is what ADR 001 describes for each edge ("update signature to `toHash`, write ledger entry") and ADR 021 too ("at the end of a successful edge apply"). It narrows two sentences written for a whole space, in "10. MongoDB Family" and ADR 212: the signature moves only after verification. That now holds for the contract the run was asked to reach.
+A run that stops leaves the signature at the last migration that finished. The next `db migrate` finds its path from there, as it does today, so it starts at the migration that stopped. `migration status` and `migration log` show the finished ones as applied, as users of Prisma 6, Flyway and Rails know it.
 
-- **Invariants** of such a migration come from its operations, which carry them; the signature merges them. The profile hash is the one of the run's end contract, as today.
-- **A database without a signature** gets one with the first migration that finishes. When a database that is already ahead stops at a later migration, it now has a signature for the ones before. `db sign` still adopts it. ADR 038's sentence about such a database stays true, and gets this addition.
-- **Two runs at once:** the one that loses the swap stops after the first migration and not after the last, so less runs twice.
-- **After a failed verification** the earlier migrations are recorded, so a mistake in one of them is corrected in the last migration, or in a new one, and no longer by editing an applied one. The failure says so.
-- **A migration that stops part way** is run again from its start, as today.
-- **"The failed apply changed nothing"** ends the message of the second run today. It is true of that run and misleads about the one before. The text is the framework's, and this project does not change it. The case it misleads in goes away, because a second run no longer stops at work that an earlier run finished.
+This is what ADR 001 says of an edge ("update signature to `toHash`, write ledger entry"). ADR 339 requires it of this runner before Prisma's own collections can get a second migration.
 
-No file format, collection or framework package changes.
+**What the signature claims in between.** The operations of the migrations up to there ran, or were found done, each with its after-check. Nobody compared the whole schema with that contract: the framework gives the runner those contracts only for a family that stores them, and a project may have deleted the snapshots. `db verify` still compares, and the next run verifies the end contract. The profile hash is the end contract's, because the runner doesn't know the other one. It is reliable only at the contract a run was asked to reach, and `db sign` corrects it.
+
+**A database without a signature** gets its first one only when a migration of the run changed something. If every operation was found done, the database may already be ahead, because someone runs `db migrate` where `db sign` is meant. Then it keeps no signature until an operation runs, and the command goes on advising `db sign`, as today. The migrations found done are recorded together with the first one that ran something. The cost: a process that dies between the first migration's last operation and its signature leaves the old behaviour for that one migration.
+
+**What a failure says**, in the `why` the runner writes:
+
+- which migrations are recorded, and that the next run starts at the one that stopped;
+- after a failed schema verification: correct the last migration, or plan a new one, but don't edit a recorded one;
+- to plan a new migration with `--from` and the last recorded migration, because the `db` ref moves only when a command succeeds;
+- when another run moved the signature: this run may have undone part of the other's work, so run `db verify` when that one has ended. Without a lock this can't be prevented. Today the losing run goes on to the end and usually repairs it by accident;
+- advice about running a copy or a transform again is only about the migration that stopped.
+
+"The failed apply changed nothing" stays as it is. It is the framework's text, it is true of the run that prints it, and the case where it misled goes away.
+
+No file format, collection or framework package changes. The invariants of a migration come from its operations, which carry them.
 
 ### What a user has to know
 
@@ -121,7 +131,7 @@ Files that are not written again keep their content and their hash. Running an u
 
 ## Alternatives rejected
 
-- **Skip finished migrations by their ledger entries, and leave the signature.** An entry says only that a run applied the migration (ADR 190). After `db sign` back to an earlier contract, an old entry would skip a data transform that has to run. `migration status` would also go on calling a finished migration pending.
+- **Skip finished migrations by their ledger entries, and leave the signature.** ADR 208: decisions about what applies "must never depend on the audit log", which users may shorten. ADR 190: the signature alone says where the database is. The command also finds its path from the signature, so `migration status` would go on calling a finished migration pending.
 - **Verify each contract between.** It needs the framework to pass those contracts, and it can't work where a snapshot is missing. It would find little that the after-checks and the next verification don't.
 - **Make the validator's check allow for later migrations.** It fixes this one operation and not data transforms.
 - **Canonical Extended JSON for every value, numbers too.** Every number in every migration would become `{ "$numberInt": "1" }`: hard to review, and another hash for each existing `migration.ts`.
@@ -148,7 +158,7 @@ Files that are not written again keep their content and their hash. Running an u
 5. A transform whose check and filter select the documents still to change, stopped half way, finishes on the next `db migrate`.
 6. Each of the eight typed write commands, and a pipeline with a stage the old reader did not know, applies from `ops.json` with the effect it has when run through the client.
 7. Two pending migrations, of which the second stops after it filled a field and changed the validator: once its cause is fixed, `db migrate` finishes. The first migration's operations do not run again, also a data transform without a check. The same with three migrations, with a stop in the schema verification, and in an extension's space. `migration status` and `migration log` show the first as applied after the stop, and the failure names it.
-8. A process that dies between a migration's last operation, its ledger entry and its signature is finished by the next run, with one ledger entry for each migration. When two runs start together, the one that loses reports `MIGRATION.CONCURRENT_CHANGE` after the first migration. The invariants of a finished migration are in the signature after a stop.
+8. A process that dies between a migration's last operation, its ledger entry and its signature is finished by the next run, with one ledger entry for each migration. A run that was planned before another run recorded a migration stops before its first operation. A run whose signature is moved under it stops at its next operation, and says to run `db verify`. A signature never moves back. A policy change during a run that then stops is reported. A database that is ahead and has no signature gets none, and the advice to use `db sign`, on the first run and the second. The invariants of a finished migration are in the signature after a stop.
 9. `db verify` warns and `db verify --strict` fails on a validator with an extra condition, with or without a `$jsonSchema`; `db update` restores the contract's validator, or removes it when the contract has none, and prints the whole of what it removes, so that pasting it into `mongosh` puts back a condition with an ObjectId and a date in it; a new `collMod` is not skipped over such a validator.
 10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
 11. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB) refuse a file with the marker, and one with `upsert`, before they run any operation of the application. Tested on a database already set up and on a new one, where 8.0.1 creates Prisma's own collections first.

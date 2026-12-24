@@ -26,8 +26,11 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 **Outcome:** a `db migrate` that stopped goes on at the migration that stopped.
 
-- Covers criteria 7 and 8, with ADR 190, 212 (the bullet on targets without transactional DDL) and 038, "7. Migration System", "10. MongoDB Family", the skill's section on a partially applied migration and the upgrade instructions. Starts with a test that shows the defect on a real server.
-- Files: `mongo-runner.ts` (`apply`, `recordLedgerEntries`) and `mongo-apply-progress.ts`. Check every reader of `existingSignature` after the first write, `databaseUnchanged`, the policies' second reading of the signature, and the Prisma contract space, whose signature also says that a release candidate's records were moved.
+- Covers criteria 7 and 8. Starts with a test that shows the defect on a real server.
+- Shape: one method that applies one migration, called for each. That resets what `apply` keeps for the whole run today: `existingSignature`, the count of executed operations in `isNoOp`, and the advice about running again (`rerunText`, `ranBefore`, `outCopyRerunText`). The operation index in a failure and `laterValidator` still need the whole plan. All operations are read before the first runs, as today.
+- Files: `mongo-runner.ts`, `mongo-apply-progress.ts`, `storageHashMovedFailure`, and in the adapter `writeLedgerEntries`. Check whether the first comparison also fits `db update`, whose plan has no origin on purpose.
+- Docs: ADR 339 (MongoDB no longer has the limit it describes; its test in `prisma-collections-space.test.ts` asks for this change), ADR 190 (race, ledger key, profile hash), ADR 038 (a failed verification leaves the earlier migrations recorded), ADR 037 (its resume rules read the ledger, which no runner does), ADR 212 and "7. Migration System" (split what they say of MySQL and MongoDB together), "10. MongoDB Family", the skill's section on a partially applied migration, and the upgrade instructions.
+- Two comments in `packages/1-framework` (`run-migration.ts`, `migrate.ts`) say that the signature is a space's last step. Tell the coordinator, for the next framework change.
 - Independent of slice 1, except that both edit `mongo-runner.ts`.
 
 ## 3. Transforms from the typed builder
