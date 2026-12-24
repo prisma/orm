@@ -1115,7 +1115,7 @@ The message lists the relation fields by action. The actions the schema writes c
 | `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document first, and don't change the value if there is one |
 | `NoAction` | Nothing | Nothing. It is not listed |
 
-These are separate writes, so a document that another client adds between them can still be left pointing at a document that is gone.
+Each step is a write of its own, so a failure between two of them leaves the work half done. A MongoDB transaction keeps them together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone.
 
 A relation that refers to the field stored as `_id` is never listed with an `onUpdate`, because MongoDB never changes an `_id`. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema with nothing to list gives no warning.
 

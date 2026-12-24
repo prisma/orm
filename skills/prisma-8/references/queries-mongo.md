@@ -225,7 +225,7 @@ if ((await db.orm.invoices.where({ userId: id }).first()) !== null) {
 await db.orm.users.where({ id }).deleteFirst();
 ```
 
-If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. These are separate writes: a post that another client adds between them is left pointing at a user that is gone.
+If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. Each step is a write of its own, so a failure between two of them leaves the work half done; a MongoDB transaction would keep them together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 

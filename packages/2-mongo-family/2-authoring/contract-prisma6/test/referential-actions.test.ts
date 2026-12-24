@@ -19,7 +19,7 @@ async function warningsOfFixture(caseName: string): Promise<ContractSourceDiagno
   return warnings;
 }
 
-async function readRelation(userField: string, relation: string) {
+async function readRelation(userField: string, relation: string, postsAttribute = '') {
   const warnings: ContractSourceDiagnostic[] = [];
   const result = await loadPrisma6SchemaText(
     `datasource db {
@@ -30,7 +30,7 @@ model User {
   id     String @id @default(auto()) @map("_id") @db.ObjectId
   email  String
   region String
-  posts  Post[]
+  posts  Post[] ${postsAttribute}
 
   @@unique([email, region])
 }
@@ -99,6 +99,22 @@ describe('referential actions of a Prisma 6 schema', () => {
       '  onDelete: SetNull (the Prisma 6 default): Post.user',
       '  onUpdate: Cascade (the Prisma 6 default): Post.user',
     ]);
+  });
+
+  it.each(['onDelete', 'onUpdate'])('refuse %s on the side without the key', async (event) => {
+    const { result, warnings } = await readRelation(
+      'User',
+      'fields: [userId], references: [id]',
+      `@relation(${event}: Cascade)`,
+    );
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+        message:
+          'Relation field "User.posts": @relation onDelete and onUpdate belong on the relation field that has "fields" and "references". Prisma 6 refuses them here too. Move them to that field of "Post".',
+      }),
+    ]);
+    expect(warnings).toEqual([]);
   });
 
   it.each(['SetDefault', 'cascade', '"Cascade"'])(

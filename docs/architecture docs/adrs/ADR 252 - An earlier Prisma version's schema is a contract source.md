@@ -197,7 +197,7 @@ A reader may leave something out in this way only when both of these hold:
 1. **The database does not hold it.** The contract describes the database, so it is still exact without it, and `db sign` and `db verify` find nothing.
 2. **The user is told.** What Prisma 8 does differently must not first show as wrong data in production. So the reader gives a warning on every emit. It names each place concerned, what the earlier version did there, what can go wrong, and what to do instead. Defaults the earlier version applied without being asked are included, since no line in the schema shows them.
 
-When either fails, the construct is refused, as before. An `onDelete` on a PostgreSQL foreign key fails the first: the database holds it, so the contract must state it. A default the earlier version's client fills, such as `@default(cuid())` on an id, fails the second when the reader cannot translate it: the contract would be exact, but creating a document through Prisma 8 would need a value the schema says is optional, so the schema and the client would disagree.
+When either fails, the construct is refused, as before. An `onDelete` on a PostgreSQL foreign key fails the first: the database holds it, so the contract must state it.
 
 **Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. Prisma 6 would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
 

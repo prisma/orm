@@ -1450,6 +1450,16 @@ function readRelationFields(
     if (target === undefined) continue;
     const hasKeys = args?.fields !== undefined || args?.references !== undefined;
     if (!hasKeys) {
+      if (relation !== undefined && (args?.onDelete ?? args?.onUpdate) !== undefined) {
+        diagnostics.push({
+          code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+          message: `${label}: @relation onDelete and onUpdate belong on the relation field that has "fields" and "references". Prisma 6 refuses them here too. Move them to that field of "${field.typeName}".`,
+          sourceId,
+          span: relation.span,
+        });
+        reject();
+        continue;
+      }
       out.backRelations.push({
         modelName: symbol.name,
         field,
