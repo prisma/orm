@@ -137,7 +137,7 @@ The commands print no new line. A family can hand the CLI only the path of a fin
 
 The migration has no operations. `migration plan` reports that as it does for value objects on SQLite, and `db migrate` applies it by moving the signature. ADR 309 accepts such migrations because a change the system cannot see is worse.
 
-**The order of a plan** is agreed with the implied-indexes project, which also changes it, and stands in both specs:
+**The order of a plan** was agreed on 2026-12-24 with the implied-indexes project, which also changes it, and stands in both specs:
 
 1. rename collections, then create new ones;
 2. drop indexes, except a unique index that another one replaces;
@@ -147,7 +147,7 @@ The migration has no operations. `migration plan` reports that as it does for va
 6. change validators, after checking the documents, then the other collection options;
 7. drop collections.
 
-A write in step 3 can meet the old unique index. That is safe for the values written here: such an index counts a missing value and `null` as one value, so at most one document needs the write.
+A write in step 3 can meet the old unique index. That is safe for the values written here: such an index counts a missing value and `null` as one value, so at most one document needs the write. The implied-indexes project handles the one rewrite that is not safe there, removing an enum value from an optional unique field, which writes a `null` that the old index may already hold.
 
 **How the planner pairs documents of two contracts**
 
