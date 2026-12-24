@@ -83,11 +83,11 @@ interface PrismaVitePluginOptions {
 
 ### What a re-emit of a TypeScript contract runs again
 
-A re-emit reads and runs the contract file and the project files it imports again: TypeScript, ES modules in JavaScript, and JSON. Their top-level code therefore repeats on every save, so keep connections and timers out of them.
+A re-emit reads and runs the contract file and the project files it imports again: TypeScript, that of workspace packages included, ES modules in JavaScript, and JSON. Their top-level code therefore repeats on every save, so keep connections and timers out of them.
 
 These edits still need a restart of the dev server, although the plugin logs "Emitted contract" after them:
 
-- An edit to a package, including the built JavaScript of a workspace package.
+- An edit to an installed package, or to the built JavaScript of a workspace package.
 - An edit to a CommonJS file (`.cts`, `.cjs`), or to a file that the contract reaches only through one.
 - When Vite itself runs on Bun, an edit to any file that the contract imports.
 

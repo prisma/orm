@@ -36,7 +36,7 @@ pnpm dev
 PRISMA_CONTRACT_SOURCE=ts pnpm dev
 ```
 
-`prisma.config.ts` names either contract by its path. For the TypeScript contract, the Vite plugin also watches the files that it imports, so editing any of them triggers a re-emit.
+`prisma.config.ts` names either contract by its path. For the TypeScript contract, the Vite plugin also watches the project files that it imports, so editing one of them triggers a re-emit. The [plugin's README](../../packages/1-framework/3-tooling/vite-plugin-contract-emit/README.md#what-a-re-emit-of-a-typescript-contract-runs-again) lists the edits that need a restart.
 
 Re-toggling mid-session requires restarting the dev server; the config is read once at startup.
 
