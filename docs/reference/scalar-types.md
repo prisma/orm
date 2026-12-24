@@ -89,7 +89,7 @@ MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. Mon
 
 `Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM, and for query builder rows whose fields are read by their types. Rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, are not read by types: they hold the driver's `Binary`, with its subtype, and nothing is refused. Three things to know:
 
-- **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check what it holds with the query below.
+- **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check a `Uuid` field with the query below, and any field with the script's `count`, which shows every form.
 - **A write can fail after it was applied.** `updateFirst`, `updateAll`, `upsert` and `deleteFirst` return the document, and read it after the change. `deleteAll` reads the documents first, so when it fails, nothing was deleted. `select` without the field avoids the error.
 - **The collection validator can't check a subtype.** MongoDB's `$jsonSchema` knows only `binData`, so the database accepts any binary value another program writes to either field.
 
@@ -112,7 +112,7 @@ db.<collection>.find({ <field>: { $elemMatch: notUuid } });
 
 A field that should become `Uuid` may hold UUIDs as text, such as a Prisma 6 `String @default(uuid())`, or as the plain bytes a `Bytes` field wrote. This script, run with Node.js, rewrites both, for a field that holds one value.
 
-It doesn't handle an `_id`, a list, or subtype 3, and it stops at a duplicate when the field is unique. For those, use the script `mongo-uuids.mjs`: the upgrade guides in the `prisma-8` skill have it, with its instructions, under `mongo-bytes-reads-plain-bytes-only`.
+It converts any 16 plain bytes. If some may come from an older driver, which stored UUIDs in a byte order of its own, it would make wrong UUIDs of them, without an error. It also doesn't handle an `_id`, a list, or subtype 3, and it stops at a duplicate when the field is unique. For all of those, use the script `mongo-uuids.mjs`: the upgrade guides in the `prisma-8` skill have it, with its instructions, under `mongo-bytes-reads-plain-bytes-only`.
 
 ```js
 import { Binary, MongoClient, UUID } from 'mongodb';
@@ -141,7 +141,7 @@ await client.close();
 - Rewrite every field that refers to it, or that it refers to, as well: an `include` finds nothing when the two sides hold different forms.
 - Make a backup first. The rewrite can't be undone, because nothing records which values were text or plain bytes.
 - The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't.
-- 16 plain bytes are always a valid UUID, so check that they are UUIDs, in the usual byte order. If the field also held subtype 3, they are probably copies in the order of the driver that wrote it, and this script would make wrong UUIDs of them.
+- Compare some of the plain values with UUIDs you know first: any 16 bytes, such as a hash, become a UUID.
 
 A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and ignore the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
 

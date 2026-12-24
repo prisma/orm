@@ -185,6 +185,29 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       .all();
     expect(both.map(({ name }) => name)).toEqual(['four', 'zero']);
 
+    const bytes = Buffer.from(new UUID(LEGACY_UUID).buffer);
+    for (const [start, end] of [
+      [0, 4],
+      [4, 6],
+      [6, 8],
+    ]) {
+      bytes.subarray(start, end).reverse();
+    }
+    await users.insertOne({
+      name: 'csharp',
+      deviceId: new Binary(new UUID(LEGACY_BYTES.csharp).buffer, 3),
+    });
+    await orm.users.create({ name: 'copy', deviceId: bytes });
+    const inCsharpOrder = await orm.users
+      .where(
+        MongoFieldFilter.in(
+          'deviceId',
+          [new Binary(bytes, 3), bytes].map((form) => new MongoParamRef(form)),
+        ),
+      )
+      .all();
+    expect(inCsharpOrder.map(({ name }) => name)).toEqual(['csharp', 'copy']);
+
     const three = orm.users.where({ name: 'three' });
     await three.updateFirst({ deviceId: (await three.first())?.['deviceId'] });
     expect((await users.findOne({ name: 'three' }))?.['deviceId']).toEqual(old);
