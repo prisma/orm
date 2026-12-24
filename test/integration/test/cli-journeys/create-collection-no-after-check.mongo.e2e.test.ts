@@ -96,27 +96,26 @@ model LegacyOrder {
 }
 `;
 
-/** Legacy orders, and orders whose code is stored under `c`, unique when `unique` is set. */
-function legacyAndOrdersPsl(unique: boolean): string {
-  return `${legacyPsl}
+/** Legacy orders, and orders whose unique code is stored under `c`. */
+const legacyAndOrdersPsl = `${legacyPsl}
 model Order {
   id   ObjectId @id @map("_id")
-  code String   ${unique ? '@unique ' : ''}@map("c")
+  code String   @unique @map("c")
 
   @@map("orders")
 }
 `;
-}
 
-/** Adds, before the other operations of a `migration.ts`, a move of every document of `from` into `to`: a copy, then a delete from `from`. */
-function withMoveFirst(text: string, from: string, to: string): string {
+/** Adds, between the create and the index of a `migration.ts`, a move of every document of `from` into `to`: a copy, then a delete from `from`. */
+function withMoveBeforeIndex(text: string, from: string, to: string): string {
   const imported = text.replace(
     /import \{([^}]*)\} from '([^']*migration)';/,
     (_, names: string, module: string) =>
       `import { ${names.trim().replace(/,$/, '')}, dataTransform, deleteDocuments, rawAggregate } from '${module}';`,
   );
-  const start = imported.indexOf('return [') + 'return ['.length;
-  const move = `\n      dataTransform('move documents to ${to}', { run: () => rawAggregate('${from}', [{ $match: {} }, { $merge: { into: '${to}' } }]) }),\n      deleteDocuments({ collection: '${from}', filter: {} }),`;
+  const start = imported.indexOf('createIndex(', imported.indexOf('return ['));
+  if (start === -1) throw new Error(imported);
+  const move = `dataTransform('move documents to ${to}', { run: () => rawAggregate('${from}', [{ $match: {} }, { $merge: { into: '${to}' } }]) }),\n      deleteDocuments({ collection: '${from}', filter: {} }),\n      `;
   return `${imported.slice(0, start)}${move}${imported.slice(start)}`;
 }
 
@@ -312,25 +311,16 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     const recorded = await runMigrate(ctx, ['--json']);
     expect(recorded.exitCode, `L3.03: ${recorded.stderr}`).toBe(0);
     await db.collection('legacy').insertMany([{ c: 'a' }, { c: 'a' }, { c: 'b' }]);
-    await useSchema(journey, legacyAndOrdersPsl(false), 'L3.04');
+    await useSchema(journey, legacyAndOrdersPsl, 'L3.04');
     const second = await runMigrationPlan(ctx, ['--name', 'orders', '--json']);
     expect(second.exitCode, `L3.05: ${second.stderr}`).toBe(0);
     const ordersMigration = latestMigrationDirName(ctx);
-    withoutCreateAfterCheck(join(ctx.testDir, 'migrations/app', ordersMigration), 'orders');
-    await useSchema(journey, legacyAndOrdersPsl(true), 'L3.06');
-    const third = await runMigrationPlan(ctx, [
-      '--name',
-      'unique_code',
-      '--from',
-      ordersMigration,
-      '--json',
-    ]);
-    expect(third.exitCode, `L3.07: ${third.stderr}`).toBe(0);
-    const moveDir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
-    const moveTs = join(moveDir, 'migration.ts');
-    writeFileSync(moveTs, withMoveFirst(readFileSync(moveTs, 'utf-8'), 'legacy', 'orders'));
-    const emitted = await selfEmitMigration(ctx, ['--dir', moveDir]);
-    expect(emitted.exitCode, `L3.08: ${emitted.stdout}${emitted.stderr}`).toBe(0);
+    const dir = join(ctx.testDir, 'migrations/app', ordersMigration);
+    const file = join(dir, 'migration.ts');
+    writeFileSync(file, withMoveBeforeIndex(readFileSync(file, 'utf-8'), 'legacy', 'orders'));
+    const emitted = await selfEmitMigration(ctx, ['--dir', dir]);
+    expect(emitted.exitCode, `L3.06: ${emitted.stdout}${emitted.stderr}`).toBe(0);
+    withoutCreateAfterCheck(dir, 'orders');
 
     const stoppedAtIndex = await runMigrate(ctx, ['--json']);
     const moved = {
@@ -391,7 +381,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       writtenAgain: [],
       notCopied: [],
       migrated: 0,
-      marks: ['applied', 'applied', 'applied'],
+      marks: ['applied', 'applied'],
       verified: 0,
       legacy: [],
       orders: ['a', 'a2', 'b'],

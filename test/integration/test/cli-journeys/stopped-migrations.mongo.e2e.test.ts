@@ -120,8 +120,10 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
     const status = await runMigrationStatus(ctx, ['--json']);
     const log = await runMigrationLog(ctx, ['--json']);
     return {
-      status: migrationStatusAppSpace(parseMigrationStatusJson(status)).migrations.map(
-        ({ dirName, status: applied }) => [dirName, applied],
+      status: Object.fromEntries(
+        migrationStatusAppSpace(parseMigrationStatusJson(status)).migrations.map(
+          ({ dirName, status: applied }) => [dirName, applied],
+        ),
       ),
       log: parseJsonOutput<{
         readonly records: readonly { readonly spaceId: string; readonly dirName: string }[];
@@ -168,11 +170,7 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
       `Migration "${first}" finished and is recorded, so the next run starts at migration "${second}".`,
     );
     expect(await records()).toEqual({
-      status: [
-        [initial, 'applied'],
-        [first, 'applied'],
-        [second, 'pending'],
-      ],
+      status: { [initial]: 'applied', [first]: 'applied', [second]: 'pending' },
       log: [initial, first],
     });
 
@@ -182,11 +180,7 @@ describe('Journeys (MongoDB): the second of two migrations stops', {
     expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
     expect(await counts()).toEqual({ first: 1, second: 2 });
     expect(await records()).toEqual({
-      status: [
-        [initial, 'applied'],
-        [first, 'applied'],
-        [second, 'applied'],
-      ],
+      status: { [initial]: 'applied', [first]: 'applied', [second]: 'applied' },
       log: [initial, first, second],
     });
   });

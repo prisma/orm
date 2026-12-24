@@ -147,6 +147,13 @@ export function useUsersDatabase(dbName: string) {
     contract: MongoContract,
     directory?: { readonly dirName: string; readonly spaceId?: string },
   ) {
+    if (directory?.spaceId !== undefined) {
+      await controlAdapter.initSignature(
+        new MongoControlDriver(live(), connected()),
+        directory.spaceId,
+        { storageHash: 'origin', profileHash: 'p1' },
+      );
+    }
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),

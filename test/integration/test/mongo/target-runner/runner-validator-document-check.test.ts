@@ -163,6 +163,16 @@ async function run(
   });
 }
 
+/** Moves the signature back, so that the same migration can run again. */
+async function signAtOriginAgain(): Promise<void> {
+  await controlAdapter.updateSignature(
+    new MongoControlDriver(db, client),
+    'app',
+    { storageHash: 'dest' },
+    { storageHash: 'origin', profileHash: 'p1' },
+  );
+}
+
 async function validatorOfUsers(): Promise<unknown> {
   const [info] = await db.listCollections({ name: 'users' }, { nameOnly: false }).toArray();
   return info !== undefined && 'options' in info ? info.options?.['validator'] : undefined;
@@ -230,6 +240,10 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
 
       const fromMigration = await run([addPlanValidator(true)], usersWithPlan, {
         dirName: '20261201T0000_plan',
+      });
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'audit', {
+        storageHash: 'origin',
+        profileHash: 'p1',
       });
       const fromExtension = await run([addPlanValidator(true)], usersWithPlan, {
         dirName: '20261201T0000_plan',
@@ -429,6 +443,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
 
       const leftOut = await run([addPlanValidator(undefined)]);
       await db.command({ collMod: 'users', validator: {} });
+      await signAtOriginAgain();
       const setFalse = await run([
         setValidation('users', schemaWithPlan, {
           validationLevel: 'strict',
@@ -451,15 +466,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       const first = await run([addPlanValidator(true)]);
       expect(first.ok).toBe(true);
       await db.collection('users').insertOne({ name: 'Bo' }, { bypassDocumentValidation: true });
-      await controlAdapter.updateSignature(
-        new MongoControlDriver(db, client),
-        'app',
-        { storageHash: 'dest' },
-        {
-          storageHash: 'origin',
-          profileHash: 'p1',
-        },
-      );
+      await signAtOriginAgain();
 
       const again = await run([
         setValidation('users', schemaWithPlan, {

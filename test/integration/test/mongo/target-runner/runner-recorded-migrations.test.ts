@@ -154,7 +154,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     await db().collection('counters').insertOne({});
   });
 
-  const sign = (storageHash: string, space = APP_SPACE_ID) =>
+  const sign = (storageHash: string, space: string = APP_SPACE_ID) =>
     adapter.initSignature(driver, space, { storageHash, profileHash: 'p1' });
 
   const moveSignature = (from: string, to: string) =>
@@ -226,7 +226,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     return result.ok ? '' : (result.failure.why ?? '');
   }
 
-  async function state(space = APP_SPACE_ID) {
+  async function state(space: string = APP_SPACE_ID) {
     const signature = await adapter.readSignature(driver, space);
     const { _id, ...counts } = (await db().collection('counters').findOne()) ?? {};
     return {
@@ -331,7 +331,9 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       await sign(START);
       await fixNames();
 
-      await run([first, second], { override: () => override });
+      await expect(run([first, second], { override: () => override })).rejects.toThrow(
+        'the process died',
+      );
       expect((await state()).signature).toBe(START);
       const finished = await run([first, second]);
 
