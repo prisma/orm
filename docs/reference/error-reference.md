@@ -1050,25 +1050,26 @@ The Prisma 6 MongoDB schema gives a contract that Prisma 8 rejects, for a cause 
 A `@default` other than `now()` on a `DateTime` field and `auto()` on the id.
 
 - **Prisma 6 refuses it too:** `dbgenerated(...)`, `null`, `auto()` on another field, `now()` on another type, or any default on a field whose type is `Unsupported("...")` or a composite type. Remove it.
-- **A literal on a required field.** The Prisma 6 client fills it on create, and also when it reads a document that lacks the field. Without the default that read fails. So first write the value into every document that lacks it (filters on the value then find those documents, which they do not today), then set it in the application code that creates documents, and only then remove the default. The same holds for a field of a composite type, in every stored value of that type; the condition on the embedded value keeps the update from creating one where there is none. For an enum member with `@map`, write the stored value, not the member's name; Prisma 6 already fails to read a document that lacks such a field.
-
-  ```js
-  // active Boolean @default(true)
-  db.Place.updateMany({ active: null }, { $set: { active: true } });
-  // position Position?, and in type Position: source String @default("gps")
-  db.Place.updateMany(
-    { position: { $type: 'object' }, 'position.source': null },
-    { $set: { 'position.source': 'gps' } },
-  );
-  // positions Position[]
-  db.Place.updateMany(
-    { positions: { $elemMatch: { source: null } } },
-    { $set: { 'positions.$[value].source': 'gps' } },
-    { arrayFilters: [{ 'value.source': null }] },
-  );
-  ```
-
+- **A literal on a required field.** The Prisma 6 client fills it on create, and also when it reads a document that lacks the field. Without the default that read fails. So first write the value into every document that lacks it (filters on the value then find those documents, which they do not today), then set it in the application code that creates documents, and only then remove the default. The same holds for a field of a composite type, in every stored value of that type. The `$type` condition in the second update below keeps it from creating an embedded value where there is none. For an enum member with `@map`, write the stored value, not the member's name; Prisma 6 already fails to read a document that lacks such a field.
 - **A generated value such as `uuid()` or `cuid()`, or any default on an optional or list field.** The Prisma 6 client fills it on create only. Set the value in application code, then remove the default: a required field must then be passed to every Prisma 6 create call, and an optional or list field no longer gets the default.
+
+These updates write a literal default into the documents that lack it, for a field of a model, of an embedded value, and of a list of them:
+
+```js
+// active Boolean @default(true)
+db.Place.updateMany({ active: null }, { $set: { active: true } });
+// position Position?, and in type Position: source String @default("gps")
+db.Place.updateMany(
+  { position: { $type: 'object' }, 'position.source': null },
+  { $set: { 'position.source': 'gps' } },
+);
+// positions Position[]
+db.Place.updateMany(
+  { positions: { $elemMatch: { source: null } } },
+  { $set: { 'positions.$[value].source': 'gps' } },
+  { arrayFilters: [{ 'value.source': null }] },
+);
+```
 
 MongoDB has no stored defaults, and Prisma 8 fills only `now()`, on a `DateTime` field of a model that is not a list. It fills no value inside a composite type. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
