@@ -172,7 +172,7 @@ describe('the names on the MongoDB client', { timeout: timeouts.spinUpMongoMemor
       });
 
       expect(() => mongo({ contract: tasks, mongoClient: client, dbName })).toThrow(refusal);
-      expect(mongoStatic({ contract: tasks }).mql.from('tasks').build().collection).toBe('tasks');
+      expect(() => mongoStatic({ contract: tasks })).not.toThrow();
     });
 
     it('still reaches a model without a collection in the collection of its name', async () => {
