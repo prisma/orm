@@ -85,7 +85,7 @@ export function opsOutOfDateReason(packageDir: string, cwd: string): string {
 export function writeOpsAgainActions(packageDir: string, invocation: CliInvocation): NextAction[] {
   return [
     chooseAction(
-      'If a deployed database has already passed this migration, stop: it would never get a change made here, so the change may belong in a new migration. The prisma-8 skill\'s "ops.json is out of date" says how to tell',
+      'If a deployed database already has this migration, stop: that database would never get the change, so it may belong in a new migration. The prisma-8 skill\'s section "ops.json is out of date" says how to decide',
     ),
     runCommandAction(
       'Otherwise write ops.json again',
