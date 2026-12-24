@@ -1991,6 +1991,11 @@ export function readPlanOperations({
   );
 }
 
+/** A space's apply, with all the options of the run. */
+interface SpaceRun extends SpaceApply {
+  readonly options: MongoMigrationRunnerExecuteOptions;
+}
+
 type SpaceApplyResult = Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>;
 
 export class MongoMigrationRunner {
@@ -2095,7 +2100,7 @@ export class MongoMigrationRunner {
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
 
-    const run: SpaceApply = { options, space, progress, signature, foundDone: [] };
+    const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
     let operationsExecuted = 0;
     for (const migration of migrations) {
       const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
@@ -2109,7 +2114,7 @@ export class MongoMigrationRunner {
    * Runs one migration's operations and records it, so that no later run repeats it: a check describes the database right after its own operation, and a later migration may change that on purpose. Only the last migration is followed by a check of the whole schema, whose contract the runner has, and by the write of the policies.
    */
   private async applyMigration(
-    run: SpaceApply,
+    run: SpaceRun,
     migration: PlannedMigration,
     last: boolean,
   ): Promise<SpaceApplyResult> {
@@ -2174,7 +2179,7 @@ export class MongoMigrationRunner {
   }
 
   private async runOperations(
-    run: SpaceApply,
+    run: SpaceRun,
     migration: PlannedMigration,
   ): Promise<SpaceApplyResult> {
     const { options, progress } = run;
@@ -2220,7 +2225,7 @@ export class MongoMigrationRunner {
   }
 
   /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so an error of this write does not replace it. */
-  private async recordFoundDoneAfterStop(run: SpaceApply): Promise<void> {
+  private async recordFoundDoneAfterStop(run: SpaceRun): Promise<void> {
     const { operationsChangedDatabase, inFlight, inFlightMayHaveWritten } = run.progress;
     if (!operationsChangedDatabase && !(inFlight && inFlightMayHaveWritten)) return;
     try {
@@ -2231,7 +2236,7 @@ export class MongoMigrationRunner {
   }
 
   private runDmlOperation(
-    run: SpaceApply,
+    run: SpaceRun,
     migration: PlannedMigration,
     operation: MongoDmlOperation,
     operationIndex: number,
@@ -2260,7 +2265,7 @@ export class MongoMigrationRunner {
   }
 
   private async executeDdlOperation(
-    run: SpaceApply,
+    run: SpaceRun,
     migration: PlannedMigration,
     operation: MongoMigrationPlanOperation,
     operationIndex: number,
