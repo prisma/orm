@@ -6,7 +6,7 @@ datasource db {
 model Post {
   id     String  @id @default(auto()) @map("_id") @db.ObjectId
   audits Audit[] @ignore
-  notes  Note[]
+  notes  Note[]  @ignore
 }
 
 model Note {
