@@ -101,6 +101,30 @@ Explicit relations keep their fields, references, and actions; an omitted `onDel
   - `sort` as an argument of `@@index` or `@@unique` itself, as in `@@index([a], sort: Desc)`.
   - `length`, `ops` and any other field argument besides `sort`, because a Prisma 8 index column has no prefix length or operator class.
 
+### The predicate of a partial index
+
+Every index from this source has an exact name ([ADR 243](../../../../docs/architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). For such an index, `db verify` compares the predicate byte for byte with the text the database prints, so the contract has to hold that text and not the SQL Prisma 7 wrote. The binding's `indexPredicate` answers with it. The reader does not read `where` yet, so nothing calls `indexPredicate` so far. The Postgres binding answers:
+
+| Prisma 7 `where` | Column type | Stored text |
+|---|---|---|
+| `{ deleted: false }` | `boolean` | `(deleted = false)` |
+| `{ likes: { not: 0 } }` | `smallint`, `integer` or `bigint`, with a whole number in the range of `integer` | `(likes <> 0)` |
+| `{ title: "x" }` | `text` | `(title = 'x'::text)` |
+| `{ code: "x" }` | `varchar` | `((code)::text = 'x'::text)` |
+| `{ status: "old one" }` | an enum in `public`, with the value as the database has it (its `@map`) | `(status = 'old one'::"Status")` |
+| `{ role: "ADMIN" }` | an enum in another schema, here `auth` | `(role = 'ADMIN'::auth."Role")` |
+| `{ archivedAt: null }` | any, lists included | `(archived_at IS NULL)` |
+| `{ deleted: false, archivedAt: null }` | several fields | `((deleted = false) AND (archived_at IS NULL))` |
+
+Each value can also be written as `{ not: ... }`. The answer is `undefined`, because the text is not certain, for:
+
+- A value on a column of another type, such as a date, a `uuid` or a decimal, or a number outside the range of `integer`.
+- A list column compared with a value.
+- A column of any type, or an enum type, named `json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action` or `system_user`. Supported PostgreSQL versions print these names differently, some in quotes and some without.
+- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`, or a name that starts with `pg_` or `_`. PostgreSQL searches `pg_catalog` first, so it prints an enum with such a type's name with its schema.
+
+The enum rows hold when the connection's `search_path` includes `public` and no other schema that holds an enum. With another `search_path`, PostgreSQL prints the enum type differently.
+
 ## Constraint names
 
 `db verify` does not compare primary key or foreign key names, but the migration planner drops and renames constraints by name, so the contract must know the names Prisma 7 created wherever the planner would derive different ones. Prisma 7 names a primary key `map`, or `{table}_pkey`; a foreign key `map`, or `{table}_{columns}_fkey`; an implicit junction's primary key `_{name}_AB_pkey` and its foreign keys `_{name}_A_fkey` and `_{name}_B_fkey`. Each generated name is cut to 63 bytes as Prisma 7 cuts index names, keeping the suffix whole. A `map` is never cut: one longer than 63 bytes is `PSL.PRISMA7_CONSTRAINT_NAME_TOO_LONG`, as Prisma 7 refuses it. The source compares each name with the one the target derives for an unnamed constraint (`defaultConstraintNames`) and states it only where the two differ: every `map` that is not the derived name, every junction primary key, and every foreign key name Prisma 7 cut. Matching names stay unnamed, so `contract print` writes no `map` for them and a table rename keeps deriving them. The Postgres binding derives each name as Postgres stores it: a primary key name as Postgres names one itself, cutting the table name to keep `_pkey`, so a long table's primary key matches Prisma 7's and stays unnamed; a foreign key name cut at 63 bytes without keeping `_fkey`, so a foreign key name Prisma 7 cut is stated. Because whether a name is stated depends on the derived names, changing how the target derives them changes the storage hash of affected contracts and needs an upgrade instruction.
