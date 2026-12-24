@@ -6,10 +6,11 @@ import { structuredError } from '@internal/utils/structured-error';
 export function refuseVariantRoots(contract: MongoContract): void {
   const models = domainModelsAtDefaultNamespace(contract.domain);
   const replacements = Object.entries(contract.roots).flatMap(([root, { model: modelName }]) => {
-    const base = Object.hasOwn(models, modelName) ? models[modelName]?.base?.model : undefined;
+    const base = models[modelName]?.base?.model;
     if (base === undefined) return [];
-    const variants = Object.hasOwn(models, base) ? (models[base]?.variants ?? {}) : {};
-    const value = Object.entries(variants).find(([, variant]) => variant.model === modelName)?.[0];
+    const value = Object.entries(models[base]?.variants ?? {}).find(
+      ([, variant]) => variant.model === modelName,
+    )?.[0];
     return [
       {
         root,
