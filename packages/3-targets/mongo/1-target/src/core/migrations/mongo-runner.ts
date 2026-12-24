@@ -1848,7 +1848,7 @@ function isWriteConcernError(error: object): boolean {
 }
 
 /** What a failed write of a data transform left behind, and what a re-run does with it. */
-function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: unknown): string {
+function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: object): string {
   switch (plan.command.kind) {
     case 'rawUpdateMany':
       return `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)}`;
