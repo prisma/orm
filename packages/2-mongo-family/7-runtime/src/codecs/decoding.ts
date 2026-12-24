@@ -3,12 +3,12 @@ import type { CodecCallContext } from '@internal/framework-components/codec';
 import { type RuntimeErrorEnvelope, runtimeError } from '@internal/framework-components/runtime';
 import type { MongoCodec } from '@internal/mongo-codec';
 import { isMongoDataType } from '@internal/mongo-contract/data-type';
-import {
-  type MongoCodecLookup,
-  type MongoDecodeProblem,
-  type MongoFieldShape,
-  type MongoResultShape,
-  shapeCodecMissing,
+import { shapeCodecMissing } from '@internal/mongo-query-ast/document-reads';
+import type {
+  MongoCodecLookup,
+  MongoDecodeProblem,
+  MongoFieldShape,
+  MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';

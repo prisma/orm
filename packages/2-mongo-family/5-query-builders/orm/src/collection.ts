@@ -27,6 +27,11 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import {
+  assertShapeCodecs,
+  decodeFailureBeforeDelete,
+  failureAfterWrite,
+} from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -41,13 +46,10 @@ import type {
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import {
-  assertShapeCodecs,
   DeleteManyCommand,
-  decodeFailureBeforeDelete,
   enumMemberCodecFor,
   FindOneAndDeleteCommand,
   FindOneAndUpdateCommand,
-  failureAfterWrite,
   freezeMongoResultShape,
   InsertManyCommand,
   InsertOneCommand,
@@ -63,8 +65,8 @@ import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
   type PagingCount,
-  rootModelsStoredWith,
 } from '@internal/mongo-query-builder';
+import { rootModelsStoredWith } from '@internal/mongo-query-builder/shared-collections';
 import type { MongoValue } from '@internal/mongo-value';
 import {
   isMongoPreparedParamRef,

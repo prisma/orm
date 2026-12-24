@@ -133,7 +133,7 @@ Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `awa
 
 - To read the rest, leave the field out: `.select('title')`.
 - To repair it, look at the stored document with `db.raw`, then write the field with `updateAndCount`, which returns no document.
-- `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat the write.
+- `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat the write. An error without it, such as a lost connection, does not prove that nothing was stored.
 - To delete documents that cannot be read, use `deleteAndCount`. `deleteAll` reads them first, to return them, and deletes nothing when one does not fit.
 - When another program, or Prisma 6, writes to the same collections, find such documents before the application does: run `references/scripts/find-unreadable-documents.ts` of this skill from the root of the application, with the path of `contract.json` and a database URL. It only reads. Pass `--extensions <module>` when the client takes `extensions`.
 - When two models share a collection without a discriminator, reading one fails on a document of the other. Filter on a field only one of them has: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof: a document of the other model with the same required fields comes back as a row.

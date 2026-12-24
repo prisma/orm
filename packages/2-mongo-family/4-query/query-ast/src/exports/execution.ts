@@ -27,7 +27,6 @@ export {
   UpdateOneCommand,
 } from '../commands';
 export type { MongoDecodeProblem, MongoWriteOutcome } from '../decode-failures';
-export { decodeFailureBeforeDelete, failureAfterWrite } from '../decode-failures';
 export type { MongoCodecLookup, MongoExecutionContext } from '../execution-context';
 export { enumMemberCodecFor } from '../execution-context';
 export type { MongoFilterExpr } from '../filter-expressions';
@@ -66,7 +65,6 @@ export type {
   UpdateOneResult,
   UpdateResult,
 } from '../result-types';
-export { assertShapeCodecs, shapeCodecMissing } from '../shape-codecs';
 export type {
   MongoDensifyRange,
   MongoFillOutput,

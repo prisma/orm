@@ -2109,16 +2109,12 @@
 ./query-ast/execution: class UpdateOneCommand, readonly required property kind: "updateOne"
 ./query-ast/execution: class UpdateOneCommand, readonly required property update: MongoUpdateSpec
 ./query-ast/execution: class UpdateOneCommand, readonly required property upsert: boolean
-./query-ast/execution: function assertShapeCodecs(shape: MongoResultShape, codecs: MongoCodecLookup, collection: string): void
-./query-ast/execution: function decodeFailureBeforeDelete(error: unknown): unknown
 ./query-ast/execution: function enumMemberCodecFor(codecs: MongoCodecLookup): EnumMemberCodecFor
-./query-ast/execution: function failureAfterWrite(error: unknown): unknown
 ./query-ast/execution: function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape
 ./query-ast/execution: function freezeMongoResultShape(shape: MongoResultShape): MongoResultShape
 ./query-ast/execution: function isExprArray(args: AggRecordArgs | MongoAggExpr | ReadonlyArray<MongoAggExpr>): args is ReadonlyArray<MongoAggExpr>
 ./query-ast/execution: function isMongoFilterExpr(value: unknown): value is MongoFilterExpr
 ./query-ast/execution: function isRecordArgs(args: AggRecordArgs | MongoAggExpr | ReadonlyArray<MongoAggExpr>): args is AggRecordArgs
-./query-ast/execution: function shapeCodecMissing(codecId: string, collection: string, path: string): RuntimeErrorEnvelope
 ./query-ast/execution: interface DeleteResult
 ./query-ast/execution: interface DeleteResult, readonly required property deletedCount: number
 ./query-ast/execution: interface InsertManyResult
@@ -2807,11 +2803,8 @@
 ./query-ast: class UpdateOneCommand, readonly required property kind: "updateOne"
 ./query-ast: class UpdateOneCommand, readonly required property update: MongoUpdateSpec
 ./query-ast: class UpdateOneCommand, readonly required property upsert: boolean
-./query-ast: function assertShapeCodecs(shape: MongoResultShape, codecs: MongoCodecLookup, collection: string): void
 ./query-ast: function buildIndexOpId(verb: 'create' | 'drop', collection: string, name: string): string
-./query-ast: function decodeFailureBeforeDelete(error: unknown): unknown
 ./query-ast: function enumMemberCodecFor(codecs: MongoCodecLookup): EnumMemberCodecFor
-./query-ast: function failureAfterWrite(error: unknown): unknown
 ./query-ast: function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape
 ./query-ast: function freezeMongoResultShape(shape: MongoResultShape): MongoResultShape
 ./query-ast: function isExprArray(args: AggRecordArgs | MongoAggExpr | ReadonlyArray<MongoAggExpr>): args is ReadonlyArray<MongoAggExpr>
@@ -2820,7 +2813,6 @@
 ./query-ast: function isMongoFilterExpr(value: unknown): value is MongoFilterExpr
 ./query-ast: function isRecordArgs(args: AggRecordArgs | MongoAggExpr | ReadonlyArray<MongoAggExpr>): args is AggRecordArgs
 ./query-ast: function keysToKeySpec(keys: ReadonlyArray<MongoIndexKey>): Record<string, MongoIndexKeyDirection>
-./query-ast: function shapeCodecMissing(codecId: string, collection: string, path: string): RuntimeErrorEnvelope
 ./query-ast: interface CollModOptions
 ./query-ast: interface CollModOptions, readonly optional property changeStreamPreAndPostImages?: { enabled: boolean; }
 ./query-ast: interface CollModOptions, readonly optional property validationAction?: 'error' | 'warn'
@@ -3120,7 +3112,6 @@
 ./query-builder: function createFieldAccessor<S extends DocShape, N extends NestedDocShape = Record<string, never>>(): FieldAccessor<S, N>
 ./query-builder: function expr(predicate: TypedAggExpr<DocField>): MongoFilterExpr
 ./query-builder: function mongoQuery<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(options: { readonly context: MongoExecutionContext<TContract>; }): QueryRoot<TContract>
-./query-builder: function rootModelsStoredWith(contract: Pick<MongoContract, 'domain'>, modelName: string): readonly string[]
 ./query-builder: interface DeleteResult
 ./query-builder: interface DeleteResult, readonly required property deletedCount: number
 ./query-builder: interface DocField

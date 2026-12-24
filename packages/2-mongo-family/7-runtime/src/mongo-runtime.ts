@@ -16,6 +16,7 @@ import {
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
+import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   MongoCodecLookup,
@@ -24,7 +25,6 @@ import type {
   MongoQueryPlan,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
-import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
@@ -60,13 +60,6 @@ type MongoStatementActivityRun = StatementActivityRun<
   MongoParamRefMutator,
   MongoMiddlewareContext
 >;
-
-const WRITES_THAT_RETURN_DOCUMENTS: ReadonlySet<string> = new Set([
-  'insertOne',
-  'insertMany',
-  'findOneAndUpdate',
-  'findOneAndDelete',
-]);
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -392,28 +385,55 @@ class MongoRuntimeImpl
     if (exec.resultShape !== undefined) {
       assertShapeCodecs(exec.resultShape, this.#codecs, exec.command.collection);
     }
-    const stream = run.runQuery(exec, () => this.runDriver(exec));
-    for await (const rawRow of stream) {
+    if (exec.command.kind === 'aggregate') {
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, () => this.runDriver(exec));
+    } else {
+      // Not `yield*`, which would hand an error the caller throws into this generator to the catch below.
+      for await (const row of this.#rowsOfWrite<Row>(run, exec, codecCtx)) yield row;
+    }
+  }
+
+  /** The rows of a write. Once the driver has answered, the write is applied, and any error of ours says so. */
+  async *#rowsOfWrite<Row>(
+    run: MongoStatementActivityRun,
+    exec: MongoExecutionPlan,
+    codecCtx: CodecCallContext,
+  ): AsyncGenerator<Row, void, unknown> {
+    const runDriver = () => this.runDriver(exec);
+    let applied = false;
+    async function* answer(): AsyncGenerator<Record<string, unknown>, void, unknown> {
+      for await (const row of runDriver()) {
+        applied = true;
+        yield row;
+      }
+    }
+    try {
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, answer);
+    } catch (error) {
+      throw applied ? failureAfterWrite(error) : error;
+    }
+  }
+
+  async *#rowsOf<Row>(
+    run: MongoStatementActivityRun,
+    exec: MongoExecutionPlan,
+    codecCtx: CodecCallContext,
+    runDriver: () => AsyncIterable<Record<string, unknown>>,
+  ): AsyncGenerator<Row, void, unknown> {
+    for await (const rawRow of run.runQuery(exec, runDriver)) {
       checkAborted(codecCtx, 'stream');
       if (exec.resultShape === undefined) {
         yield blindCast<Row, 'driver row matches plan _row phantom when resultShape is absent'>(
           rawRow,
         );
       } else {
-        let decoded: unknown;
-        try {
-          decoded = await decodeMongoRow(
-            rawRow,
-            exec.resultShape,
-            this.#codecs,
-            exec.command.collection,
-            codecCtx,
-          );
-        } catch (error) {
-          throw WRITES_THAT_RETURN_DOCUMENTS.has(exec.command.kind)
-            ? failureAfterWrite(error)
-            : error;
-        }
+        const decoded = await decodeMongoRow(
+          rawRow,
+          exec.resultShape,
+          this.#codecs,
+          exec.command.collection,
+          codecCtx,
+        );
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
       }
     }

@@ -2,11 +2,8 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { isRuntimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
-import {
-  assertShapeCodecs,
-  type MongoFieldShape,
-  type MongoResultShape,
-} from '@internal/mongo-query-ast/execution';
+import { assertShapeCodecs } from '@internal/mongo-query-ast/document-reads';
+import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { decodeMongoRow } from '../../src/codecs/decoding';

@@ -6,8 +6,8 @@ import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
   type MongoShapeSource,
-  rootModelsStoredWith,
 } from '../src/result-shape';
+import { rootModelsStoredWith } from '../src/shared-collections';
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
 

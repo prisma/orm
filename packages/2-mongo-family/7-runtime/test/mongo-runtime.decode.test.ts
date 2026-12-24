@@ -1,5 +1,6 @@
 import type { PlanMeta } from '@internal/contract/types';
 import { type DataTypeValue, dataType, readJsonString } from '@internal/framework-components/codec';
+import { isRuntimeError, type RuntimeErrorEnvelope } from '@internal/framework-components/runtime';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
@@ -11,6 +12,7 @@ import {
   createMongoExecutionStack,
   type MongoRuntimeAdapterInstance,
 } from '../src/mongo-execution-stack';
+import type { MongoMiddleware } from '../src/mongo-middleware';
 import { createMongoRuntime } from '../src/mongo-runtime';
 import { testContract } from './mongo-middleware-fixtures';
 
@@ -35,7 +37,11 @@ const adapterInstance = (command: { readonly kind: string }) =>
     ),
   }) as unknown as MongoRuntimeAdapterInstance<'mongo'>;
 
-function runtimeOver(driver: MongoDriver, commandKind = 'aggregate') {
+function runtimeOver(
+  driver: MongoDriver,
+  commandKind = 'aggregate',
+  middleware: readonly MongoMiddleware[] = [],
+) {
   const stack = createMongoExecutionStack({
     target: {
       kind: 'target',
@@ -86,7 +92,7 @@ function runtimeOver(driver: MongoDriver, commandKind = 'aggregate') {
     },
   });
   const context = createMongoExecutionContext({ contract: testContract, stack });
-  return createMongoRuntime({ context, adapter: stack.adapter.create(stack), driver });
+  return createMongoRuntime({ context, adapter: stack.adapter.create(stack), driver, middleware });
 }
 
 function driverYielding(rows: readonly Record<string, unknown>[]): MongoDriver {
@@ -108,6 +114,15 @@ function planReading(codecId: string): MongoQueryPlan {
       fields: { name: { kind: 'leaf', codecId, nullable: false } },
     },
   } as unknown as MongoQueryPlan;
+}
+
+async function failureOf(rows: { toArray(): Promise<unknown> }): Promise<RuntimeErrorEnvelope> {
+  const error = await rows.toArray().then(
+    () => expect.unreachable('the query fails'),
+    (failure: unknown) => failure,
+  );
+  if (!isRuntimeError(error)) throw error;
+  return error;
 }
 
 describe('MongoRuntime', () => {
@@ -171,6 +186,81 @@ describe('MongoRuntime', () => {
       message: 'No Temporal.',
       meta: { operation: 'decode' },
     });
+  });
+
+  describe('an error raised once the driver has answered', () => {
+    const applied = 'The write was applied before its result was read, so do not repeat it.';
+    const refused = () => structuredError('EXT.REFUSED', 'Not this row.');
+
+    it.each([
+      ['findOneAndUpdate', true],
+      ['updateMany', true],
+      ['aggregate', false],
+    ])('by an abort says after %s that the write was applied: %s', async (kind, isWrite) => {
+      const controller = new AbortController();
+      const driver = {
+        execute: async function* () {
+          controller.abort();
+          yield { _id: 1, name: 'x' };
+        },
+        close: async () => {},
+      } as unknown as MongoDriver;
+      const { code, message, details } = await failureOf(
+        runtimeOver(driver, kind).query(planReading('test/upper@1'), {
+          signal: controller.signal,
+        }),
+      );
+      expect({
+        code,
+        write: details?.['write'],
+        said: message.endsWith(applied),
+      }).toEqual({
+        code: 'RUNTIME.ABORTED',
+        write: isWrite ? 'applied' : undefined,
+        said: isWrite,
+      });
+    });
+
+    it('by onRow says that the write was applied', async () => {
+      const middleware: MongoMiddleware = {
+        name: 'refuses',
+        onRow: async () => {
+          throw refused();
+        },
+      };
+      await expect(
+        runtimeOver(driverYielding([{ _id: 1 }]), 'insertOne', [middleware])
+          .query(planReading('test/upper@1'))
+          .toArray(),
+      ).rejects.toMatchObject({
+        code: 'EXT.REFUSED',
+        message: `Not this row. ${applied}`,
+        meta: { write: 'applied' },
+      });
+    });
+  });
+
+  it('says nothing about a write the driver refused, or one a middleware answered', async () => {
+    const lost = structuredError('EXT.LOST', 'Lost.');
+    const failing = {
+      execute: () => ({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(lost) }),
+      }),
+      close: async () => {},
+    } as unknown as MongoDriver;
+    await expect(
+      runtimeOver(failing, 'insertOne').query(planReading('test/upper@1')).toArray(),
+    ).rejects.toBe(lost);
+
+    const cached: MongoMiddleware = {
+      name: 'cache',
+      intercept: { onQuery: async () => ({ rows: [{ _id: 1 }] }) },
+    };
+    const { details } = await failureOf(
+      runtimeOver(driverYielding([]), 'insertOne', [cached]).query(planReading('test/upper@1')),
+    );
+    expect(details).toMatchObject({ problem: 'missing-value' });
+    expect(details).not.toHaveProperty('write');
   });
 
   it('says nothing about a write when a read fails', async () => {

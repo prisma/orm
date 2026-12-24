@@ -792,6 +792,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/4-query/query-ast',
           name: '@internal/mongo-query-ast',
           entry: 'query-ast',
+          subpaths: ['.', 'control', 'execution'],
+          unpublished: {
+            'document-reads':
+              'only the MongoDB ORM and runtime refuse and explain documents they cannot read',
+          },
         },
         {
           dir: 'packages/2-mongo-family/5-query-builders/orm',
@@ -802,6 +807,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/5-query-builders/query-builder',
           name: '@internal/mongo-query-builder',
           entry: 'query-builder',
+          subpaths: ['.', 'contract-free'],
+          unpublished: {
+            'shared-collections':
+              'only the MongoDB ORM and query builder name the other models of a collection',
+          },
         },
         {
           dir: 'packages/2-mongo-family/6-transport/mongo-lowering',

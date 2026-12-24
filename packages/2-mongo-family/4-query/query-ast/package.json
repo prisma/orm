@@ -49,6 +49,10 @@
       "types": "./dist/exports/execution.d.mts",
       "import": "./dist/exports/execution.mjs"
     },
+    "./document-reads": {
+      "types": "./dist/exports/document-reads.d.mts",
+      "import": "./dist/exports/document-reads.mjs"
+    },
     "./control": {
       "types": "./dist/exports/control.d.mts",
       "import": "./dist/exports/control.mjs"
