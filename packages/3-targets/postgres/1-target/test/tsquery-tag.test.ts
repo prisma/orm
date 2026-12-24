@@ -60,15 +60,34 @@ describe('tsquery', () => {
     expect(ast.self).toEqual(ParamRef.of("'zebra':*", { codec: { codecId: 'pg/text@1' } }));
   });
 
-  it('sends a backslash in a literal part as written', () => {
-    expect(assembled(tsquery`foo\:bar & ${'zebra'}:* & \x`)).toBe("foo\\:bar & 'zebra':* & \\x");
+  it('keeps a backslash JavaScript would drop, and reads the escapes it knows', () => {
+    expect(assembled(tsquery`foo\:bar & ${'zebra'}:* & \'it\u0041\' & a\\b`)).toBe(
+      "foo\\:bar & 'zebra':* & 'itA' & a\\b",
+    );
   });
 
-  it('refuses an escape JavaScript reads as another character', () => {
-    expect(() => tsquery`${'zebra'}:* & 'it\'s'`).toThrow(
+  it('keeps the text of a strings array built without raw, and rejects a part it lacks', () => {
+    const strings = (...parts: (string | undefined)[]) => parts as unknown as TemplateStringsArray;
+
+    expect(assembled(tsquery(strings('foo\\:bar & ', ':*'), 'zebra'))).toBe(
+      "foo\\:bar & 'zebra':*",
+    );
+    expect(() => tsquery(strings(undefined))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }),
+    );
+  });
+
+  it('rejects a literal part JavaScript could not read, rather than dropping it', () => {
+    expect(() => tsquery`\unicode & ${'zebra'}:*`).toThrow(
       expect.objectContaining({
-        code: 'RUNTIME.TEMPLATE_ESCAPE_AMBIGUOUS',
-        meta: { template: 'tsquery', escape: "\\'", part: 1 },
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ argument: 'literal part 0' }),
+      }),
+    );
+    expect(() => tsquery`${'zebra'}:* & \x`).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ argument: 'literal part 1' }),
       }),
     );
   });

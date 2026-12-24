@@ -58,19 +58,26 @@ describe('the raw lane on the client', () => {
     expect(paramValues(plan.ast as RawQueryAst)).toEqual(['Ada', 1]);
   });
 
-  it('keeps the backslashes of a data transform as written', async () => {
+  it('keeps the backslashes of a data transform as written, in db.raw.sql and fns.raw', async () => {
     const client = db();
     const operation = await dataTransform(
       contract,
       'strip-spaces',
       {
         check: () =>
-          client.raw.sql`SELECT 1 AS found FROM users WHERE email ~ '\s'`
-            .returnsRow({ found: 'pg/int4@1' })
-            .build(),
-        run: () =>
-          client.raw
-            .sql`UPDATE users SET email = regexp_replace(email, '(\w)\x', '\1')`.affectedCount(),
+          client.sql.public.users
+            .select('id')
+            .where((_f, fns) => fns.raw`email ~ '(\w)\x'`.returns('pg/bool@1'))
+            .limit(1),
+        run: [
+          () =>
+            client.sql.public.users.update((_f, fns) => ({
+              email: fns.raw`regexp_replace(email, '\s+', '')`.returns('pg/text@1'),
+            })),
+          () =>
+            client.raw
+              .sql`UPDATE users SET email = regexp_replace(email, '(\w)\x', '\1')`.affectedCount(),
+        ],
       },
       postgresAdapter.create(controlStack),
     );
@@ -79,8 +86,13 @@ describe('the raw lane on the client', () => {
       precheck: operation.precheck.map((step) => step.sql),
       execute: operation.execute.map((step) => step.sql),
     }).toEqual({
-      precheck: ["SELECT EXISTS (SELECT 1 AS found FROM users WHERE email ~ '\\s') AS ok"],
-      execute: ["UPDATE users SET email = regexp_replace(email, '(\\w)\\x', '\\1')"],
+      precheck: [
+        `SELECT EXISTS (SELECT "id" AS "id" FROM "public"."users" WHERE email ~ '(\\w)\\x' LIMIT 1) AS ok`,
+      ],
+      execute: [
+        `UPDATE "public"."users" SET "email" = regexp_replace(email, '\\s+', '')`,
+        "UPDATE users SET email = regexp_replace(email, '(\\w)\\x', '\\1')",
+      ],
     });
   });
 });

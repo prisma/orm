@@ -22,7 +22,7 @@ import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import type { Subquery } from './functions';
 import { planFromAst, type SqlQueryPlan } from './plan';
 import type { RowReturningStatementMarker } from './row-returning-statement-marker';
-import { templateTexts } from './template-text';
+import { rawSqlTexts } from './template-text';
 
 export type ScopeField = {
   codecId: string;
@@ -473,7 +473,7 @@ function templateParts(
   strings: TemplateStringsArray,
   values: readonly RawSqlInterpolation[],
 ): RawPart[] {
-  const [first = '', ...rest] = templateTexts('raw SQL', strings);
+  const [first = '', ...rest] = rawSqlTexts(strings);
   const parts: RawPart[] = [first];
   values.forEach((value, i) => {
     parts.push(...templatePart(adapter, value), rest[i] ?? '');
@@ -508,7 +508,7 @@ function resolveRowSpec(spec: RawRowSpec): Record<string, RawQueryColumn> {
  *
  * Supplied with a {@link RawPlanContext}, the tag also terminates in statement position: `.returnsRow(spec)` and `.affectedCount()` mint a {@link SqlQueryPlan} whose AST is a {@link RawQueryAst}. The context is stated once, here, so authoring sites carry nothing but the template and its terminator.
  *
- * A backslash in the template reaches the database as written, as {@link templateTexts} describes.
+ * An escape JavaScript knows, such as `\n`, sends its character, and any other backslash is sent as written. `\b` and `\x41` throw `RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED`.
  *
  * Bare {@link RawSqlLiteral} interpolations are wrapped as `ParamRef` nodes with the codec resolved via `adapter.inferCodec(value)`. Use {@link param} when the codec cannot be inferred from the value alone (e.g. `Date`).
  */

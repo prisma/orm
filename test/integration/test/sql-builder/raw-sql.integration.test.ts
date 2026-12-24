@@ -198,6 +198,21 @@ describe('integration: rawSql expression in typed builder', {
       ]);
     });
 
+    it('finds the rows a LIKE pattern with ESCAPE names', async () => {
+      const db = sql({ context, rawCodecInferer: postgresRawCodecInferer });
+
+      const rows = await buildRuntime().query(
+        db.public.posts
+          .select('id')
+          .select('found', (_f, fns) => fns.raw`'a_b' LIKE 'a\_b' ESCAPE '\'`.returns('pg/bool@1'))
+          .select('other', (_f, fns) => fns.raw`'axb' LIKE 'a\_b' ESCAPE '\'`.returns('pg/bool@1'))
+          .where((f, fns) => fns.eq(f.id, 1))
+          .build(),
+      );
+
+      expect(rows).toEqual([{ id: 1, found: true, other: false }]);
+    });
+
     it('rawSql with a literal scalar expression returns the same value for every row', async () => {
       const adapter = postgresRawCodecInferer;
       const db = sql({ context, rawCodecInferer: adapter });

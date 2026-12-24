@@ -42,11 +42,11 @@ describe('createRawSql factory', () => {
       });
     });
 
-    it('are refused when JavaScript reads the escape as another character', () => {
-      expect(() => rawSql`replace(a, '\n', '')`).toThrow(
+    it('are refused in \\b', () => {
+      expect(() => rawSql`a ~ '\bword'`).toThrow(
         expect.objectContaining({
-          code: 'RUNTIME.TEMPLATE_ESCAPE_AMBIGUOUS',
-          meta: { template: 'raw SQL', escape: '\\n', part: 0 },
+          code: 'RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED',
+          meta: { escape: '\\b', part: 0 },
         }),
       );
     });
