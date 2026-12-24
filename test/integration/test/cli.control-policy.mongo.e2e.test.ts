@@ -5,7 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { join } from 'pathe';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type EngineRunResult,
   runOnEngine,
@@ -110,6 +110,40 @@ describe('control policy mongo CLI (e2e)', { timeout: timeouts.spinUpMongoMemory
   withTempDir(({ createTempDir }) => {
     beforeEach(async () => {
       await db.dropDatabase();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('a relation adds no index to an external or observed collection, and warns about the one it adds to a tolerated collection', async () => {
+      await db.collection('audit_log').createIndex({ ts: 1 });
+      const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+
+      const { testSetup, configPath } = await setupControlPolicyMongoFixture(
+        db,
+        createTempDir,
+        mongoUri,
+      );
+      const relationWarnings = emitWarning.mock.calls.filter(([, options]) =>
+        JSON.stringify(options)?.includes('PN_RELATION_INDEX_ON_TOLERATED_COLLECTION'),
+      );
+      expect(relationWarnings.map(([message]) => message)).toEqual([
+        expect.stringMatching(
+          /^Relation "AuditLog\.item" adds the index "itemId_1" to collection "audit_log".*Set index: false/,
+        ),
+      ]);
+
+      await runDbInit(testSetup, ['--config', configPath, '--no-color']);
+      expectVerifyFailed(await runDbVerifySchemaOnly(testSetup));
+
+      await db.collection('audit_log').createIndex({ itemId: 1 });
+      const verify = await runDbVerifySchemaOnly(testSetup);
+      expectVerifyPassed(verify);
+      const data = verify.presented?.data as {
+        spaces: readonly { warnings: readonly unknown[] }[];
+      };
+      expect(data.spaces.flatMap((space) => space.warnings)).toEqual([]);
     });
 
     it('managed: creates collection on db init and verifier fails after out-of-band drop', async () => {

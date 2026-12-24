@@ -8,6 +8,7 @@ import { runMigrate, runMigrationPlan } from '../utils/journey-test-helpers';
 import {
   documents,
   expectSettled,
+  planAndMigrate,
   useMongoJourneys,
   useSchema,
 } from '../utils/mongo-stored-name-journeys';
@@ -75,5 +76,49 @@ describe('Journey (MongoDB): relations get their indexes', {
 
     await useSchema(journey, postsPsl('', '@@index([authorId])'), 'R1.08');
     await expectSettled(journey, 'R1.09');
+  });
+
+  it('R2: an index the database already has under the default name is kept, and one under another name is kept once the schema writes it', async () => {
+    const journey = project('r2_built_by_hand');
+    const { ctx, db } = journey;
+    const posts = db.collection('posts');
+    const indexNames = async () =>
+      (await posts.listIndexes().toArray()).map(({ name }) => name).sort();
+    await useSchema(journey, postsPsl(', index: false'), 'R2.01');
+    await planAndMigrate(journey, [], 'R2.02 init');
+
+    await posts.createIndex({ authorId: 1 }, { name: 'posts_author' });
+    await useSchema(journey, postsPsl(''), 'R2.03');
+    const planned = await runMigrationPlan(ctx, ['--name', 'refused', '--json']);
+    expect(planned.exitCode, `R2.04: ${planned.stderr}`).toBe(0);
+    const refusedRun = await runMigrate(ctx, ['--json']);
+    expect(refusedRun.exitCode, 'R2.05').not.toBe(0);
+    expect(`${refusedRun.stdout}${refusedRun.stderr}`).toContain('same keys and options');
+    expect(await indexNames()).toEqual(['_id_', 'posts_author']);
+
+    await posts.dropIndex('posts_author');
+    await posts.createIndex({ authorId: 1 });
+    const applied = await runMigrate(ctx, ['--json']);
+    expect(applied.exitCode, `R2.06: ${applied.stdout}${applied.stderr}`).toBe(0);
+    expect(await indexNames()).toEqual(['_id_', 'authorId_1']);
+    await expectSettled(journey, 'R2.07');
+  });
+
+  it('R3: an index the database has is kept when the schema writes it with its name', async () => {
+    const journey = project('r3_named');
+    const { db } = journey;
+    await useSchema(journey, postsPsl(', index: false'), 'R3.01');
+    await planAndMigrate(journey, [], 'R3.02 init');
+    await db.collection('posts').createIndex({ authorId: 1 }, { name: 'posts_author' });
+
+    await useSchema(journey, postsPsl('', '@@index([authorId], map: "posts_author")'), 'R3.03');
+    await expectSettled(journey, 'R3.04');
+    const labels = await planAndMigrate(journey, [], 'R3.05 named');
+    const names = (await db.collection('posts').listIndexes().toArray()).map(({ name }) => name);
+
+    expect({ labels, names: names.sort() }).toEqual({
+      labels: ['Create index posts_author on posts (authorId:1)'],
+      names: ['_id_', 'posts_author'],
+    });
   });
 });
