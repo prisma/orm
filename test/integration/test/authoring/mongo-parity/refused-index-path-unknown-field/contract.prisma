@@ -1,0 +1,21 @@
+// use prisma-8
+
+type Address {
+  city   String
+  street String?
+  meta   Json
+}
+
+type Item {
+  sku String
+}
+
+model Shop {
+  id      ObjectId @id @map("_id")
+  name    String
+  address Address
+  items   Item[]
+
+  @@index([address.town])
+  @@map("shops")
+}

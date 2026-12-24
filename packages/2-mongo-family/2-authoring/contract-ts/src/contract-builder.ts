@@ -87,7 +87,8 @@ import { buildContractDefinition, type DslContractInput } from './contract-lower
 import type { EnumTypeHandle } from './enum-type';
 import { mergeRedundantIndexes, refusalAtWrittenPositions } from './merge-redundant-indexes';
 import { nameIndexes } from './name-indexes';
-import { authoringWarningOf, refusalError } from './refusal-errors';
+import { authoringWarningOf, optionalUniquePathError, refusalError } from './refusal-errors';
+import { refuseOptionalUniquePaths } from './refuse-optional-unique-paths';
 import { refuseScalarArgument, refusingRemovedFieldHelpers } from './removed-field-presets';
 import type { MongoTypeInstance, ScalarFieldType, TypeHelpersOfPacks } from './type-helpers';
 
@@ -1653,6 +1654,8 @@ function buildContractFromDsl<const Input extends DslContractInput>(
     assertDefined(first, 'a refused build has at least one refusal');
     throw refusalError(refusalAtWrittenPositions(first, merged.removedIndexes));
   }
+  const [optionalUniquePath] = refuseOptionalUniquePaths(definition);
+  if (optionalUniquePath !== undefined) throw optionalUniquePathError(optionalUniquePath);
   return blindCast<
     MongoContractResult<Input>,
     "the built contract's type erases the input's literal type parameters; MongoContractResult<Input> re-applies them so callers see the precise model/value-object/roots/namespace shapes"

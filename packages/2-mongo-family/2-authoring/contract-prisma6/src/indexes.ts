@@ -15,7 +15,7 @@ import { prisma6Diagnostic } from './diagnostics';
 export type IndexDirection = 1 | -1;
 
 export interface IndexField {
-  /** The field's Prisma 6 name. */
+  /** The field's Prisma 6 name, or a path into a composite type, such as `address.city`. */
   readonly name: string;
   /** The `sort:` the field names; `undefined` when it names none. */
   readonly direction: IndexDirection | undefined;
@@ -48,7 +48,7 @@ function truncateToBytes(text: string, bytes: number): string {
 }
 
 /**
- * The name Prisma 6 gives an index without `map:`, as prisma-engines 6.19.3 `ConstraintNames` builds it: the collection, then the stored field names, joined by `_`, and `_key` for a unique index or `_idx` for any other, the part before the suffix cut to fit 127 bytes.
+ * The name Prisma 6 gives an index without `map:`, as prisma-engines 6.19.3 `ConstraintNames` builds it: the collection, then the stored field names, joined by `_`, with each part of a path as a name of its own, and `_key` for a unique index or `_idx` for any other, the part before the suffix cut to fit 127 bytes.
  */
 export function prisma6IndexName(
   collection: string,
@@ -153,9 +153,9 @@ function readFields(
   }
   const fields: IndexField[] = [];
   for (const element of listElements(expression)) {
-    const name = IdentifierAst.cast(element.syntax)?.name();
-    if (name !== undefined) {
-      fields.push({ name, direction: undefined });
+    const fieldName = IdentifierAst.cast(element.syntax)?.name();
+    if (fieldName !== undefined) {
+      fields.push({ name: fieldName, direction: undefined });
       continue;
     }
     const call = FunctionCallAst.cast(element.syntax);
@@ -169,16 +169,10 @@ function readFields(
         ctx,
       );
     }
-    if (path.length > 1) {
-      ctx.diagnostics.push(
-        prisma6Diagnostic(
-          'PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED',
-          `Index path "${path.join('.')}" reaches into a composite type; indexes on composite-type fields are not supported yet. Index a top-level field or remove the index. Either change also reaches the Prisma 6 app, whose \`db push\` builds its indexes from this schema.`,
-          ctx.sourceId,
-          nodePslSpan(element.syntax, ctx.sources),
-        ),
-      );
-      return undefined;
+    const name = path.join('.');
+    if (call === undefined && path.length > 1) {
+      fields.push({ name, direction: undefined });
+      continue;
     }
     if (call === undefined || callee === undefined) {
       return unsupported(
@@ -190,7 +184,7 @@ function readFields(
     }
     const sort = readSort(attribute, call.args(), ctx);
     if (sort === undefined) return undefined;
-    fields.push({ name: callee, direction: sort.direction });
+    fields.push({ name, direction: sort.direction });
   }
   return fields;
 }

@@ -1,0 +1,57 @@
+---
+changes:
+  - id: mongo-index-on-id-alone
+    summary: |
+      `prisma contract emit` and `defineContract` refuse a MongoDB index whose only key is the field stored as `_id`, ascending or descending, with any options: `PSL_INVALID_INDEX` in a Prisma schema, `CONTRACT.INDEX_INVALID` with `reason: 'document-id'` in TypeScript. That is `@@index([id])`, `@@unique([id])`, `@unique` on the id, and `index({ id: 1 })`. MongoDB always has this index and never created another, so `prisma db verify` reported it missing and a migration that created it failed. Remove it.
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts}"
+      matches:
+        - '(?:^|\n)[ \t]*(\w+)[ \t]+\w[^\n}]*@map\("_id"\)[^}]*@@(?:index|unique)\(\[\s*(?:sort\(\s*)?\1\s*(?:,\s*(?:Asc|Desc)\s*\))?\s*\](?![^\n]*type:\s*"hashed")'
+        - '@@(?:index|unique)\(\[\s*(?:sort\(\s*)?_id\s*(?:,\s*(?:Asc|Desc)\s*\))?\s*\](?![^\n]*type:\s*"hashed")'
+        - '(?:^|\n)[ \t]*(?:_id[ \t]|(?=[^\n]*@map\("_id"\)))[^\n]*@unique\b'
+        - '\b(\w+)[''"]?\s*:\s*field\.(?:(?!\bfield\.)[\s\S])*?\bfield:\s*[''"]_id[''"][\s\S]*?\bindex\(\s*\{\s*[''"]?\1[''"]?\s*:\s*-?1\s*,?\s*\}'
+        - '\bindex\(\s*\{\s*[''"]?_id[''"]?\s*:\s*-?1\s*,?\s*\}'
+  - id: prisma6-mongo-composite-index-path
+    summary: |
+      `prisma6Schema()` reads an index on a field inside a composite type, such as `@@index([address.city])`, and leaves out `@@index([id])`, which no database holds. The error code `PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED` is gone.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\bprisma6Schema\s*\('
+        - 'PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED'
+---
+
+## `mongo-index-on-id-alone`
+
+This applies only to a MongoDB contract. Emit the contract: each such index is reported. Remove it, and nothing else changes, because MongoDB already finds documents by `_id` with its own index:
+
+```prisma
+// Before
+model User {
+  id    ObjectId @id @unique @map("_id")
+  email String
+
+  @@index([id])
+}
+
+// After
+model User {
+  id    ObjectId @id @map("_id")
+  email String
+}
+```
+
+In TypeScript, remove `index({ id: 1 })` from the model's `indexes`.
+
+- Keep a hashed index on the id (`type: "hashed"`), and an index that has the id beside other fields, such as `@@index([id, email])`. Both are real indexes and are still accepted.
+- Emit the contract again.
+- A migration that creates this index can't have been applied. If the newest one in the migrations directory does, delete its folder and plan it again with `prisma migration plan`.
+
+## `prisma6-mongo-composite-index-path`
+
+This applies only to a project whose contract source is `prisma6Schema()`.
+
+- If you removed an index on a field inside a composite type from the schema to make `prisma contract emit` pass, put it back exactly as it was, so that the schema describes the index the database has.
+- Remove code that matches `PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED`; it is no longer reported.
+
+Then run `prisma contract emit` and `prisma db sign`.

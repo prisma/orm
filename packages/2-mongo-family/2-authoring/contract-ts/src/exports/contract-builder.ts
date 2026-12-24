@@ -4,6 +4,7 @@ export type {
   BuildRefusal,
   BuildWarning,
   FieldKey,
+  IndexPathObstacle,
   IndexShapeRule,
   RefusalKey,
   RestatedFieldDifference,
@@ -48,3 +49,8 @@ export type {
 export type { MergedIndexes, RemovedIndex } from '../merge-redundant-indexes';
 export { mergeRedundantIndexes } from '../merge-redundant-indexes';
 export { nameIndexes } from '../name-indexes';
+export type {
+  OptionalUniquePathRefusal,
+  ValuelessPart,
+} from '../refuse-optional-unique-paths';
+export { refuseOptionalUniquePaths } from '../refuse-optional-unique-paths';

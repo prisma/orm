@@ -33,7 +33,11 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
-import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
+import {
+  requiredFieldNotFilledWarning,
+  temporaryValueOf,
+  underUniqueIndex,
+} from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { changeInContractSource } from './mongo-plan-text';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
@@ -313,14 +317,6 @@ function namesOnPath(place: StoredPlace, key: string): readonly string[] {
   ];
 }
 
-/** Whether a unique index covers the key at a place, so that one value in every object would break it. */
-function underUniqueIndex(destination: MongoSchemaIR, place: StoredPlace, key: string): boolean {
-  const dotted = namesOnPath(place, key).join('.');
-  return (destination.collection(place.collection)?.indexes ?? []).some(
-    (index) => index.unique && index.keys.some((indexKey) => indexKey.field === dotted),
-  );
-}
-
 /** One fill at one path, with the models whose documents it is planned for. */
 interface PlannedFill {
   readonly required: RequiredField;
@@ -466,7 +462,13 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
     }
     if (
       temporary !== undefined &&
-      places.value.some((place) => underUniqueIndex(input.destination, place, each.key))
+      places.value.some((place) =>
+        underUniqueIndex(
+          input.destination,
+          place.collection,
+          namesOnPath(place, each.key).join('.'),
+        ),
+      )
     ) {
       if (places.value.some(holdsDocuments)) {
         warnings.push(

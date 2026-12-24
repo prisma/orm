@@ -45,6 +45,7 @@ import {
   nameIndexes,
   type RelationNode,
   type RemovedIndex,
+  refuseOptionalUniquePaths,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type {
@@ -92,7 +93,6 @@ import {
   type ModelAttributeAst,
   PathExprAst,
   type PslSources,
-  type SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
@@ -117,6 +117,7 @@ import {
   fieldSiteKey,
   type IndexSite,
   type ModelSites,
+  optionalUniquePathDiagnostic,
   refusalDiagnostic,
   type SchemaSites,
   type Site,
@@ -535,36 +536,24 @@ function buildTextIndex(parsed: TextIndexArgs, ctx: IndexBuildContext): IndexNod
   };
 }
 
-function nestedIndexPath(
+/** Where an index attribute writes each path it lists, such as `address.city`, by the path; the field of `sort(...)` and the scope of `wildcard(...)` included. */
+function indexPathSpans(
   node: ModelAttributeAst,
-): { readonly path: readonly string[]; readonly syntax: SyntaxNode } | undefined {
+  sources: PslSources,
+): ReadonlyMap<string, PslSpan> {
+  const spans = new Map<string, PslSpan>();
   for (const arg of node.argList()?.args() ?? []) {
-    const name = arg.name()?.name();
     const list = arg.value();
-    if ((name !== undefined && name !== 'fields') || !(list instanceof ArrayLiteralAst)) continue;
+    if (!(list instanceof ArrayLiteralAst)) continue;
     for (const element of list.elements()) {
-      const field =
-        element instanceof FunctionCallAst && element.name()?.identifier()?.token()?.text === 'sort'
-          ? [...element.args()][0]?.value()
-          : element;
-      const path = field instanceof PathExprAst ? field.path() : [];
-      if (field instanceof PathExprAst && path.length > 1) return { path, syntax: field.syntax };
+      const path =
+        element instanceof FunctionCallAst ? [...element.args()][0]?.value() : element;
+      if (path instanceof PathExprAst) {
+        spans.set(path.path().join('.'), nodePslSpan(path.syntax, sources));
+      }
     }
   }
-  return undefined;
-}
-
-function nestedIndexPathMessage(
-  path: readonly string[],
-  pslModel: ModelSymbol,
-  binder: Binder,
-): string {
-  const [root = ''] = path;
-  const label = `Index field "${path.join('.')}" on model "${pslModel.name}"`;
-  const rootField = Object.hasOwn(pslModel.fields, root) ? pslModel.fields[root] : undefined;
-  return rootField !== undefined && fieldTypeResolution(rootField, binder)?.kind === 'compositeType'
-    ? `${label} is a path into a composite type; indexes on fields of a composite type are not supported yet. Index a top-level field of "${pslModel.name}" or remove the index.`
-    : `${label} is a dotted path, but "${root}" is not a field of "${pslModel.name}" whose type is a composite type, so the path names no field. List fields of "${pslModel.name}" by name.`;
+  return spans;
 }
 
 /**
@@ -626,16 +615,6 @@ function collectIndexes(
     const source = diagnosticSource(sources, node.syntax);
     const ctx: IndexBuildContext = { source, span: attr.span, diagnostics };
 
-    const nested = nestedIndexPath(node);
-    if (nested !== undefined) {
-      diagnostics.push({
-        code: 'PSL_INVALID_INDEX',
-        message: nestedIndexPathMessage(nested.path, pslModel, binder),
-        ...source.at(nodePslSpan(nested.syntax, sources)),
-      });
-      continue;
-    }
-
     let index: IndexNode | undefined;
     if (attr.name === 'textIndex') {
       const parsed = interpretModelAttribute({
@@ -674,6 +653,7 @@ function collectIndexes(
       index,
       source,
       span: attr.span,
+      pathSpans: indexPathSpans(node, sources),
       label: `${attributeText('@@', attr)} on model "${pslModel.name}"`,
     });
   }
@@ -1043,7 +1023,7 @@ function alreadyReported(
 ): boolean {
   switch (refusal.kind) {
     case 'indexFieldUnknown':
-      return dropped.has(fieldSiteKey(refusal.key.model, refusal.fieldName));
+      return dropped.has(fieldSiteKey(refusal.owner.name, refusal.fieldName));
     case 'relationLocalFieldUnknown':
       return dropped.has(fieldSiteKey(refusal.key.model, refusal.fieldName));
     case 'discriminatorFieldUnknown':
@@ -1528,6 +1508,9 @@ export function interpretPslDocumentToMongoContract(
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);
+  }
+  for (const refusal of refuseOptionalUniquePaths(written)) {
+    diagnostics.push(optionalUniquePathDiagnostic(refusal, modelSites));
   }
 
   if (!built.ok || diagnostics.length > 0 || (input.seedDiagnostics?.length ?? 0) > 0) {

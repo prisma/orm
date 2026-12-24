@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import {
+  defineContract,
+  field,
+  index,
+  model,
+  rel,
+  valueObject,
+} from '../src/contract-builder';
+import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
+
+type Indexes = NonNullable<Parameters<typeof model>[1]['indexes']>;
+
+const string = () => field.scalar(type.String());
+const id = () => field.scalar(type.ObjectId()).mongo({ field: '_id' });
+
+const Geo = valueObject('Geo', { fields: { lat: field.scalar(type.Double()) } });
+const Address = valueObject('Address', {
+  fields: {
+    city: string(),
+    street: string().optional(),
+    geo: field.valueObject(Geo),
+    meta: field.scalar(type.PlainJson()),
+    raw: field.scalar(type.Bson()),
+    tags: string().many(),
+  },
+});
+const Item = valueObject('Item', { fields: { _id: string(), sku: string() } });
+const Key = valueObject('Key', { fields: { region: string() } });
+
+function build(indexes: Indexes, kioskIndexes: Indexes = []) {
+  const User = model('User', { collection: 'users', fields: { _id: id(), name: string() } });
+  const Cover = model('Cover', {
+    owner: 'Shop',
+    fields: { id: id(), title: string().mongo({ field: 't' }) },
+  });
+  const Shop = model('Shop', {
+    collection: 'shops',
+    storageRelations: { cover: { field: 'cvr' }, photos: { field: 'photos' } },
+    fields: {
+      id: id(),
+      name: string(),
+      kind: string(),
+      authorId: field.scalar(type.ObjectId()),
+      address: field.valueObject(Address).mongo({ field: 'addr' }),
+      second: field.valueObject(Address).optional(),
+      items: field.valueObject(Item).many(),
+    },
+    relations: {
+      cover: rel.hasOne('Cover'),
+      photos: rel.hasMany('Cover'),
+      author: rel.belongsTo(User, { from: 'authorId', to: User.ref('_id') }),
+    },
+    indexes,
+    discriminator: { field: 'kind', variants: { Kiosk: { value: 'kiosk' } } },
+  });
+  const Kiosk = model('Kiosk', {
+    base: Shop,
+    fields: { spot: field.valueObject(Address) },
+    indexes: kioskIndexes,
+  });
+  const Region = model('Region', {
+    collection: 'regions',
+    fields: { id: field.valueObject(Key).mongo({ field: '_id' }) },
+    indexes: [index({ 'id.region': 1 })],
+  });
+  return defineContract({
+    family: mongoFamilyPack,
+    target: mongoTargetPack,
+    models: { User, Cover, Shop, Kiosk, Region },
+    valueObjects: { Address, Geo, Item, Key },
+  });
+}
+
+function storedIndexes(collection: string, contract: ReturnType<typeof build>) {
+  const collections: Record<string, { readonly indexes?: readonly unknown[] }> = JSON.parse(
+    JSON.stringify(contract.storage.namespaces.unbound.entries.collection),
+  );
+  return collections[collection]?.indexes;
+}
+
+function refusalOf(indexes: Indexes, kioskIndexes?: Indexes) {
+  try {
+    build(indexes, kioskIndexes);
+  } catch (error) {
+    const { code, message, meta } = error as {
+      code: string;
+      message: string;
+      meta: Record<string, unknown>;
+    };
+    return { code, message, meta };
+  }
+  throw new Error('expected a refusal');
+}
+
+describe('an index on a path into an embedded document', () => {
+  it.each([
+    ['a value object under another stored name', { 'address.city': 1 }, ['addr.city', 1]],
+    ['two levels', { 'address.geo.lat': -1 }, ['addr.geo.lat', -1]],
+    ['a value object itself', { 'address.geo': 1 }, ['addr.geo', 1]],
+    ['a list', { 'items.sku': 1 }, ['items.sku', 1]],
+    ['a text index', { 'address.city': 'text' }, ['addr.city', 'text']],
+    ['a wildcard below a path', { 'address.meta.$**': 1 }, ['addr.meta.$**', 1]],
+    ['an embedded model', { 'cover.title': 1 }, ['cvr.t', 1]],
+    ['an embedded model itself', { cover: 1 }, ['cvr', 1]],
+    ['the id of an embedded model', { 'photos.id': 1 }, ['photos._id', 1]],
+    ['a field named _id in a list', { 'items._id': 1 }, ['items._id', 1]],
+    ['a hashed id', { id: 'hashed' }, ['_id', 'hashed']],
+  ] as const)('accepts %s, and stores and names it by its stored path', (_, fields, stored) => {
+    const [path, direction] = stored;
+    expect(storedIndexes('shops', build([index(fields)]))).toEqual([
+      { kind: 'mongo-index', name: `${path}_${direction}`, keys: [{ field: path, direction }] },
+    ]);
+  });
+
+  it('accepts a path, and the id, beside another field', () => {
+    const indexes = [index({ 'address.city': -1, name: 1 }), index({ id: 1, name: 1 })];
+    expect(storedIndexes('shops', build(indexes))).toMatchObject([
+      { name: 'addr.city_-1_name_1' },
+      { name: '_id_1_name_1' },
+    ]);
+  });
+
+  it('accepts a field of a value object stored as _id', () => {
+    expect(storedIndexes('regions', build([]))).toEqual([
+      { kind: 'mongo-index', name: '_id.region_1', keys: [{ field: '_id.region', direction: 1 }] },
+    ]);
+  });
+
+  it('gives a variant index the condition of the variant', () => {
+    expect(storedIndexes('shops', build([], [index({ 'spot.city': 1 })]))).toEqual([
+      {
+        kind: 'mongo-index',
+        name: 'spot.city_1',
+        keys: [{ field: 'spot.city', direction: 1 }],
+        partialFilterExpression: { kind: 'kiosk' },
+      },
+    ]);
+  });
+
+  it('merges a plain index into a unique one on the same path', () => {
+    const indexes = [index({ 'address.city': 1 }), index({ 'address.city': 1 }, { unique: true })];
+    expect(storedIndexes('shops', build(indexes))).toEqual([
+      {
+        kind: 'mongo-index',
+        name: 'addr.city_1',
+        keys: [{ field: 'addr.city', direction: 1 }],
+        unique: true,
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'a missing nested field',
+      { 'address.town': 1 },
+      'references unknown field "address.town": "Address" has no field "town".',
+      { fieldName: 'town', path: 'address.town', ownerName: 'Address' },
+    ],
+    [
+      'a missing first field',
+      { 'adress.city': 1 },
+      'references unknown field "adress.city": "Shop" has no field "adress".',
+      { fieldName: 'adress', path: 'adress.city', ownerName: 'Shop' },
+    ],
+    [
+      'a path that ends in a dot',
+      { 'address.': 1 },
+      'references unknown field "address.": "Address" has no field "".',
+      { fieldName: '' },
+    ],
+    [
+      'a missing field below a wildcard',
+      { 'address.town.$**': 1 },
+      '"Address" has no field "town".',
+      { path: 'address.town' },
+    ],
+  ] as const)('refuses %s, naming the part that is wrong', (_, fields, message, meta) => {
+    expect(refusalOf([index(fields)])).toMatchObject({
+      code: 'CONTRACT.FIELD_UNKNOWN',
+      message: expect.stringContaining(message),
+      meta,
+    });
+  });
+
+  it.each([
+    [
+      'a path into a plain value',
+      index({ 'address.city.x': 1 }),
+      '"address.city" is not an embedded document. Index "address.city" itself, or a field of an embedded document.',
+      'path-into-value',
+    ],
+    [
+      'a path into Json, offering a wildcard',
+      index({ 'address.meta.a': 1 }),
+      'Declare what it holds as a valueObject, or index everything inside it with the key "address.meta.$**".',
+      'path-into-any-value',
+    ],
+    [
+      'a unique path into Bson, offering no wildcard',
+      index({ 'address.raw.a': 1 }, { unique: true }),
+      'Declare what it holds as a valueObject.',
+      'path-into-any-value',
+    ],
+    [
+      'a path into a model stored in another collection',
+      index({ 'author.name': 1 }),
+      '"author" is stored in another collection. Put the index on model "User".',
+      'path-into-other-collection',
+    ],
+  ])('refuses %s', (_, refused, message, reason) => {
+    expect(refusalOf([refused])).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      message: expect.stringContaining(message),
+      meta: { modelName: 'Shop', reason },
+    });
+  });
+
+  it('refuses a path of a variant that starts at a field of its base', () => {
+    expect(refusalOf([], [index({ 'address.city': 1 })])).toMatchObject({
+      code: 'CONTRACT.FIELD_UNKNOWN',
+      meta: { modelName: 'Kiosk', fieldName: 'address' },
+    });
+  });
+});
+
+describe('a unique index on a path', () => {
+  it.each([
+    [{ 'address.street': 1 }, 'address.street', 'is optional'],
+    [{ 'second.city': 1 }, 'second', 'is optional'],
+    [{ 'items.sku': 1 }, 'items', 'is a list, which may be empty'],
+    [{ 'address.tags': 1 }, 'address.tags', 'is a list, which may be empty'],
+    [{ 'cover.title': 1 }, 'cover', 'is an embedded model'],
+    [{ cover: 1 }, 'cover', 'is an embedded model'],
+    [{ name: 1, 'second.city': 1 }, 'second', 'is optional'],
+  ] as const)('refuses %j, which may have no value, naming the part', (fields, part, cause) => {
+    expect(refusalOf([index(fields, { unique: true })])).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      message: expect.stringContaining(`but "${part}" ${cause}`),
+      meta: { partPath: part, reason: 'unique-path-optional' },
+    });
+    expect(refusalOf([index(fields, { unique: true, sparse: false })])).toMatchObject({
+      meta: { reason: 'unique-path-optional' },
+    });
+  });
+
+  it('accepts one whose parts are all required, and one that says which documents it covers', () => {
+    const indexes = [
+      index({ 'address.city': 1 }, { unique: true }),
+      index({ 'second.city': 1 }, { unique: true, sparse: true }),
+      index(
+        { 'items.sku': 1 },
+        { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } },
+      ),
+    ];
+    expect(storedIndexes('shops', build(indexes))).toEqual([
+      expect.objectContaining({ name: 'addr.city_1', unique: true }),
+      expect.objectContaining({ name: 'second.city_1', unique: true, sparse: true }),
+      expect.objectContaining({
+        name: 'items.sku_1',
+        unique: true,
+        partialFilterExpression: { 'items.sku': { $gte: '' } },
+      }),
+    ]);
+  });
+});
+
+describe('an index on the id alone', () => {
+  it.each([
+    [index({ id: 1 })],
+    [index({ id: -1 })],
+    [index({ id: 1 }, { unique: true })],
+    [index({ id: 1 }, { name: 'by_id', partialFilterExpression: { name: 'a' } })],
+  ])('refuses %j', (refused) => {
+    expect(refusalOf([refused])).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      message: expect.stringContaining('MongoDB always has that index, named _id_'),
+      meta: { reason: 'document-id' },
+    });
+  });
+});

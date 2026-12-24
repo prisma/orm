@@ -302,6 +302,43 @@ Mongo scalar types, as PSL name / TS builder / application type: `String` / `fie
 
 Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now())` (set on create) or `updatedAt DateTime @onCreate(now()) @onUpdate(now())` (set on create and on every update with a non-empty payload), or type the field `temporal.CreatedAt` or `temporal.UpdatedAt`; in TS, use `field.scalar(type.DateTime()).onCreate(gen.now())` or `field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now())`. They store a BSON date read back as `Date`, one value per ORM operation, and an explicit value in the write wins. The fields are optional on create. A field with a generated value may be optional (`?`). It cannot be a list, a field of a composite type, or a variant's own field; put it on the base model instead. An `@id` can take `@onCreate(now())` but not `@onUpdate(...)` or `temporal.UpdatedAt`: MongoDB refuses to change an `_id`.
 
+## Workflow — Add an index (MongoDB)
+
+An index lists fields of the model, or paths to fields inside its embedded documents. A path uses the schema's field names; a list on the way needs no extra syntax.
+
+```prisma
+type Address {
+  city   String
+  street String?
+}
+
+type Item {
+  sku String
+}
+
+model Shop {
+  id      ObjectId @id @map("_id")
+  name    String
+  address Address
+  items   Item[]
+
+  @@index([address.city])
+  @@index([sort(address.street, Desc), name])
+  @@index([items.sku])
+  @@textIndex([name, address.city])
+}
+```
+
+In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index({ 'address.street': -1, name: 1 })`, `index({ name: 'text', 'address.city': 'text' })`.
+
+- **A path into a `Json` or `Bson` field is refused,** because nothing can check it. Declare a `type` for what the field holds, or index everything inside it with `@@index([wildcard(address.meta)])`, in TypeScript `index({ 'address.meta.$**': 1 })`.
+- **A path can't lead into a related model.** `author.name` is stored in the collection of the author's model, so put the index there.
+- **A unique index covers documents, not one list.** With `@@unique([items.sku], sparse: true)` no two shops share a `sku`, but one shop may hold the same `sku` twice.
+- **A unique index on a path needs each part to be required.** An optional part or a list is refused, unless the index says which documents it covers. `sparse: true` leaves out a document that has no value at the path. It still allows only one document that stores `null` there, and with several fields it leaves out only a document that has none of them.
+- **Do not index the id alone.** MongoDB always has that index, so `@@index([id])`, `@@unique([id])` and `@unique` on the id are refused. A hashed index on the id, or one with more fields, is accepted.
+- **Index at most one list per index.** MongoDB refuses to store a document that has values in two lists of one index, such as `@@index([items.sku, tags])`. Two fields of the same list are fine.
+- Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `address.city_1`. An index created by hand under that name is adopted as it is.
+
 ## Workflow — Add an extension-typed scalar (pgvector)
 
 The concept: an extension package contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then declare the PostgreSQL extension the type needs, and reference the namespaced constructor from the contract. The package declares no PostgreSQL extension: the application's contract does, in the schema it chooses.

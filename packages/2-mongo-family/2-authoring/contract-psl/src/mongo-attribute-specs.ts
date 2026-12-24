@@ -12,6 +12,7 @@ import type {
   ModelSymbol,
   ResolvedAttribute,
   SymbolTable,
+  UnrestrictedIdentifierArgType,
   UnsupportedAttribute,
 } from '@internal/psl-parser';
 import {
@@ -26,6 +27,7 @@ import {
   int,
   interpretAttribute,
   json,
+  leafDiagnostic,
   list,
   modelAttribute,
   num,
@@ -37,8 +39,15 @@ import {
   str,
   writtenScalar,
 } from '@internal/psl-parser';
-import type { FieldAttributeAst, ModelAttributeAst, PslSources } from '@internal/psl-parser/syntax';
+import type {
+  ExpressionAst,
+  FieldAttributeAst,
+  ModelAttributeAst,
+  PslSources,
+} from '@internal/psl-parser/syntax';
+import { FunctionCallAst, IdentifierAst, PathExprAst } from '@internal/psl-parser/syntax';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { notOk, ok } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 
 function buildModelAttributeCtx(input: {
@@ -263,14 +272,72 @@ export function baseModelSpec() {
   });
 }
 
+function dottedCall(arg: ExpressionAst): FunctionCallAst | undefined {
+  const call = FunctionCallAst.cast(arg.syntax);
+  return call?.memberPath() === undefined ? undefined : call;
+}
+
+function dottedPath(arg: ExpressionAst): string | undefined {
+  return PathExprAst.cast(arg.syntax)?.path().join('.');
+}
+
+/** The Prisma 8 form of `address.city(sort: Desc)`, as Prisma 6 writes a sort. */
+function sortReplacement(call: FunctionCallAst): string {
+  const path = call.path().join('.');
+  for (const arg of call.args()) {
+    const value = arg.value();
+    const direction = value === undefined ? undefined : IdentifierAst.cast(value.syntax)?.name();
+    if (arg.name()?.name() === 'sort' && (direction === 'Asc' || direction === 'Desc')) {
+      return `sort(${path}, ${direction})`;
+    }
+  }
+  return path;
+}
+
+/**
+ * A field of the model, or a path to a field inside an embedded document, such as `address.city`. It keeps the kind `fieldRef`, so that the binder reports an unknown field and the editor completes field names; the builder resolves a path.
+ */
+function indexFieldRef(): ReturnType<typeof fieldRef> {
+  const field = fieldRef();
+  return {
+    ...field,
+    claims: (arg) => dottedPath(arg) !== undefined || dottedCall(arg) !== undefined,
+    parse: (arg, ctx) => {
+      const path = dottedPath(arg);
+      if (path !== undefined) return ok(path);
+      const call = dottedCall(arg);
+      if (call === undefined) return field.parse(arg, ctx);
+      return notOk([
+        leafDiagnostic(
+          ctx,
+          arg,
+          `"${call.path().join('.')}" is a path, not a function. Write ${sortReplacement(call)}.`,
+        ),
+      ]);
+    },
+  };
+}
+
+/** The scope of a wildcard: any name, which the builder resolves, or a path. */
+function wildcardScope(): UnrestrictedIdentifierArgType {
+  const name = identifier();
+  return {
+    ...name,
+    parse: (arg, ctx) => {
+      const path = dottedPath(arg);
+      return path === undefined ? name.parse(arg, ctx) : ok(path);
+    },
+  };
+}
+
 const indexFieldElement = oneOf(
-  fieldRef(),
+  indexFieldRef(),
   funcCall('wildcard', {
     documentation: 'Indexes document fields using a MongoDB wildcard index.',
     positional: [
       {
         key: 'scope',
-        type: optional(identifier()),
+        type: optional(wildcardScope()),
         documentation: 'The field path to index recursively. Omit to index all document fields.',
       },
     ],
@@ -280,8 +347,9 @@ const indexFieldElement = oneOf(
     positional: [
       {
         key: 'field',
-        type: fieldRef(),
-        documentation: 'The model field to index.',
+        type: indexFieldRef(),
+        documentation:
+          'The field to index: a field of the model, or a path into an embedded document, such as `address.city`.',
       },
       {
         key: 'direction',
@@ -349,8 +417,8 @@ function buildIndexModelSpec(name: 'index' | 'unique') {
         type: list(indexFieldElement, { allowEmpty: false }),
         documentation:
           name === 'unique'
-            ? 'The nonempty list of indexed fields, optionally with sort directions. Wildcard scopes are not supported.'
-            : 'The nonempty list of indexed fields, optionally with sort directions or a wildcard scope.',
+            ? 'The nonempty list of indexed fields, or paths into embedded documents such as `address.city`, optionally with sort directions. Wildcard scopes are not supported.'
+            : 'The nonempty list of indexed fields, or paths into embedded documents such as `address.city`, optionally with sort directions or a wildcard scope.',
       },
     ],
     named: {
@@ -403,7 +471,8 @@ function buildTextIndexModelSpec() {
       {
         key: 'fields',
         type: list(indexFieldElement, { allowEmpty: false }),
-        documentation: 'The nonempty list of fields whose text is indexed.',
+        documentation: 
+          'The nonempty list of fields, or paths into embedded documents, whose text is indexed.',
       },
     ],
     named: {

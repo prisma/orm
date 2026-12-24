@@ -61,6 +61,19 @@ export type IndexShapeRule = NonExhaustive<
   | 'projection-without-wildcard'
   | 'collation-without-locale'
   | 'second-text-index'
+  /** Ascending or descending on the field stored as `_id` and nothing else. */
+  | 'document-id'
+>;
+
+/** Why a path cannot go on after one of its parts. */
+export type IndexPathObstacle = NonExhaustive<
+  /** The part holds a plain value. */
+  | { readonly kind: 'value' }
+  /** The part can hold any document, as `Json` and `Bson` fields do. `wildcardFits` says whether the index could have a wildcard key over it instead. */
+  | { readonly kind: 'anyValue'; readonly wildcardFits: boolean }
+  /** The part is a relation to a model stored in another collection. */
+  | { readonly kind: 'otherCollection'; readonly model: string },
+  'kind'
 >;
 
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
@@ -138,7 +151,20 @@ export type BuildRefusal = NonExhaustive<
   | {
       readonly kind: 'indexFieldUnknown';
       readonly key: IndexKey;
+      /** The path as the source wrote it, such as `address.town`. */
+      readonly path: string;
+      /** What does not declare `fieldName`, the part of the path that is wrong. */
+      readonly owner: FieldOwner;
       readonly fieldName: string;
+      readonly signature: string;
+    }
+  | {
+      readonly kind: 'indexPathBlocked';
+      readonly key: IndexKey;
+      readonly path: string;
+      /** The path up to and including the part that is no embedded document. */
+      readonly partPath: string;
+      readonly obstacle: IndexPathObstacle;
       readonly signature: string;
     }
   | {

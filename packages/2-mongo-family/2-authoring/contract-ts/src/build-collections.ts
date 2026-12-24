@@ -1,6 +1,8 @@
+import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type ApplyScopeResult,
   applyPolymorphicScopeToMongoIndex,
+  DOCUMENT_ID,
   defaultMongoIndexName,
   indexLookupKey,
   type MongoCollectionInput,
@@ -11,37 +13,45 @@ import {
   type MongoIndexInput,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
+import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { storedFieldNameIn } from './build-models';
-import type { BuildRefusal, IndexKey, IndexShapeRule } from './build-refusals';
-import type { FieldNode, IndexNode, ModelNode } from './contract-definition';
+import type { BuildRefusal, IndexKey, IndexPathObstacle, IndexShapeRule } from './build-refusals';
+import type { ContractDefinition, IndexNode, ModelNode } from './contract-definition';
+import {
+  type IndexPathPart,
+  type IndexPathScope,
+  indexPathScopeOf,
+  isWildcardKey,
+  pathOfIndexKey,
+  resolveIndexPath,
+  storedIndexKey,
+} from './index-paths';
 import { defineOwn, ownEntry } from './own-keys';
 
-/** The stored form of an index key: the field's stored name, with a wildcard scope kept. */
-function storedIndexKey(fields: readonly FieldNode[], key: string): string {
-  const wildcardMatch = key.match(/^(.+)\.\$\*\*$/);
-  const scope = wildcardMatch?.[1];
-  if (scope !== undefined) return `${storedFieldNameIn(fields, scope)}.$**`;
-  return key === '$**' ? key : storedFieldNameIn(fields, key);
+/** The name MongoDB gives the index when it is created without one, from its stored keys. */
+export function defaultIndexNameOf(
+  index: IndexNode,
+  modelName: string,
+  scope: IndexPathScope,
+): string {
+  return defaultMongoIndexName(storageKeysOf(index, modelName, scope));
 }
 
-/** The name MongoDB gives the index when it is created without one, from its stored keys. */
-export function defaultIndexNameOf(index: IndexNode, fields: readonly FieldNode[]): string {
-  return defaultMongoIndexName(
-    Object.entries(index.fields).map(([field, direction]) => ({
-      field: storedIndexKey(fields, field),
-      direction,
-    })),
-  );
+function storageKeysOf(index: IndexNode, modelName: string, scope: IndexPathScope) {
+  return Object.entries(index.fields).map(([field, direction]) => ({
+    field: storedIndexKey(field, modelName, scope),
+    direction,
+  }));
 }
 
 /** The index as its refusals show it: as written, without a name that is only the default. */
-function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string {
+export function indexSignature(index: IndexNode, modelName: string, scope: IndexPathScope): string {
   const name = index.options?.name;
-  if (name === undefined || name !== defaultIndexNameOf(index, fields)) {
+  if (name === undefined || name !== defaultIndexNameOf(index, modelName, scope)) {
     return canonicalStringify(index);
   }
   const { name: _, ...options } = index.options ?? {};
@@ -50,17 +60,13 @@ function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string 
   );
 }
 
-function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIndex {
+function toStorageIndex(index: IndexNode, modelName: string, scope: IndexPathScope): MongoIndex {
   if (index.options?.name === undefined) {
     throw new InvariantError(
       `An index on ${Object.keys(index.fields).join(', ')} reached the MongoDB contract builder without a name. Call nameIndexes on the definition before building it.`,
     );
   }
-  const keys = Object.entries(index.fields).map(([field, direction]) => ({
-    field: storedIndexKey(fields, field),
-    direction,
-  }));
-  const input: Record<string, unknown> = { keys };
+  const input: Record<string, unknown> = { keys: storageKeysOf(index, modelName, scope) };
   if (index.options) {
     for (const [key, value] of Object.entries(index.options)) {
       if (value !== undefined) {
@@ -75,10 +81,11 @@ function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIn
 
 function scopedStorageIndex(
   written: IndexNode,
-  fields: readonly FieldNode[],
+  modelName: string,
+  scope: IndexPathScope,
   polymorphicScope: PolymorphicIndexScope | undefined,
 ): ApplyScopeResult {
-  const storageIndex = toStorageIndex(written, fields);
+  const storageIndex = toStorageIndex(written, modelName, scope);
   return polymorphicScope === undefined
     ? { kind: 'ok', index: storageIndex }
     : applyPolymorphicScopeToMongoIndex(storageIndex, polymorphicScope);
@@ -105,21 +112,61 @@ function toStorageCollectionOptions(
   return new MongoCollectionOptions(input);
 }
 
-function findMissingIndexField(index: IndexNode, fields: readonly FieldNode[]): string | undefined {
-  for (const fieldName of Object.keys(index.fields)) {
-    const wildcardMatch = fieldName.match(/^(.+)\.\$\*\*$/);
-    const lookupName = wildcardMatch ? wildcardMatch[1] : fieldName;
-    if (lookupName === undefined || lookupName.length === 0) continue;
-    if (lookupName === '$**') continue;
-    if (!fields.some((field) => field.fieldName === lookupName)) {
-      return lookupName;
+/** Whether a wildcard key could take the place of `replaced` in this index. An index has at most one, and MongoDB allows none in a unique, TTL, text, hashed or geospatial index. */
+function wildcardFits(index: IndexNode, replaced: string): boolean {
+  const { unique, expireAfterSeconds } = index.options ?? {};
+  return (
+    unique !== true &&
+    expireAfterSeconds === undefined &&
+    Object.entries(index.fields).every(
+      ([key, direction]) =>
+        (key === replaced || !isWildcardKey(key)) && (direction === 1 || direction === -1),
+    )
+  );
+}
+
+function holdsAnyDocument(part: IndexPathPart, lookups: TypeLookups): boolean {
+  if (part.type?.kind !== 'scalar') return false;
+  const bsonTypes = bsonTypesOfCodec(part.type.codecId, lookups);
+  return bsonTypes !== undefined && (bsonTypes.length === 0 || bsonTypes.includes('object'));
+}
+
+function indexPathRefusal(
+  written: IndexNode,
+  key: IndexKey,
+  signature: string,
+  input: IndexCheckInput,
+): BuildRefusal | undefined {
+  for (const indexKey of Object.keys(written.fields)) {
+    const path = pathOfIndexKey(indexKey);
+    if (path === undefined) continue;
+    const resolved = resolveIndexPath(path, key.model, input.scope);
+    if (resolved.ok) continue;
+    const problem = resolved.failure;
+    if (problem.kind === 'fieldUnknown') {
+      const { owner, fieldName } = problem;
+      return { kind: 'indexFieldUnknown', key, path, owner, fieldName, signature };
     }
+    const obstacle: IndexPathObstacle =
+      problem.kind === 'otherCollection'
+        ? { kind: 'otherCollection', model: problem.toModel }
+        : holdsAnyDocument(problem.part, input.lookups)
+          ? { kind: 'anyValue', wildcardFits: wildcardFits(written, indexKey) }
+          : { kind: 'value' };
+    const { partPath } = problem;
+    return { kind: 'indexPathBlocked', key, path, partPath, obstacle, signature };
   }
   return undefined;
 }
 
-function isWildcardKey(key: string): boolean {
-  return key === '$**' || key.endsWith('.$**');
+/** MongoDB always has the index `_id_`. It ignores another ascending index on `_id` alone and refuses a descending one and any option. */
+function isDocumentIdIndex(index: IndexNode, modelName: string, scope: IndexPathScope): boolean {
+  const [first, ...rest] = Object.entries(index.fields);
+  if (first === undefined || rest.length > 0) return false;
+  const [key, direction] = first;
+  return (
+    (direction === 1 || direction === -1) && storedIndexKey(key, modelName, scope) === DOCUMENT_ID
+  );
 }
 
 function isTextIndex(index: IndexNode): boolean {
@@ -127,7 +174,12 @@ function isTextIndex(index: IndexNode): boolean {
 }
 
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
-function indexShapeProblem(index: IndexNode): IndexShapeRule | undefined {
+function indexShapeProblem(
+  index: IndexNode,
+  modelName: string,
+  scope: IndexPathScope,
+): IndexShapeRule | undefined {
+  if (isDocumentIdIndex(index, modelName, scope)) return 'document-id';
   const keys = Object.entries(index.fields);
   const hasWildcard = keys.some(([key]) => isWildcardKey(key));
   const directions = keys.map(([, direction]) => direction);
@@ -172,33 +224,35 @@ export type CheckedIndex =
   | { readonly kind: 'accepted'; readonly written: IndexNode; readonly index: MongoIndex }
   | { readonly kind: 'refused'; readonly refusal: BuildRefusal };
 
+/** What the indexes of a model are checked against. */
+export interface IndexCheckInput {
+  readonly scope: IndexPathScope;
+  readonly variantValues: ReadonlyMap<string, string>;
+  readonly lookups: TypeLookups;
+}
+
 /**
- * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for an unknown field, a shape MongoDB refuses or a scope conflict.
+ * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for a path that names no field, a shape MongoDB refuses or a scope conflict.
  */
 export function checkModelIndexes(
   model: ModelNode,
-  modelsByName: ReadonlyMap<string, ModelNode>,
-  variantValues: ReadonlyMap<string, string>,
+  input: IndexCheckInput,
 ): readonly CheckedIndex[] {
-  const polymorphicScope = resolveVariantScope(model, modelsByName, variantValues);
+  const { scope, variantValues } = input;
+  const polymorphicScope = resolveVariantScope(model, scope.models, variantValues);
   return (model.indexes ?? []).map((written, position): CheckedIndex => {
     const key: IndexKey = { kind: 'index', model: model.modelName, position };
-    const signature = indexSignature(written, model.fields);
-    const missingField = findMissingIndexField(written, model.fields);
-    if (missingField !== undefined) {
-      return {
-        kind: 'refused',
-        refusal: { kind: 'indexFieldUnknown', key, fieldName: missingField, signature },
-      };
-    }
-    const shapeProblem = indexShapeProblem(written);
+    const signature = indexSignature(written, model.modelName, scope);
+    const pathRefusal = indexPathRefusal(written, key, signature, input);
+    if (pathRefusal !== undefined) return { kind: 'refused', refusal: pathRefusal };
+    const shapeProblem = indexShapeProblem(written, model.modelName, scope);
     if (shapeProblem !== undefined) {
       return {
         kind: 'refused',
         refusal: { kind: 'indexShape', key, rule: shapeProblem, signature },
       };
     }
-    const scoped = scopedStorageIndex(written, model.fields, polymorphicScope);
+    const scoped = scopedStorageIndex(written, model.modelName, scope, polymorphicScope);
     if (scoped.kind === 'conflict') {
       return {
         kind: 'refused',
@@ -229,15 +283,17 @@ function checkNoCollectionSettings(model: ModelNode, refusals: BuildRefusal[]): 
 /** Each collection the models are stored in, with its indexes, options and control policy. Validators are added later. */
 export function buildCollections(input: {
   readonly models: readonly ModelNode[];
+  readonly valueObjects: ContractDefinition['valueObjects'];
   readonly variantValues: ReadonlyMap<string, string>;
+  readonly lookups: TypeLookups;
   readonly refusals: BuildRefusal[];
 }): Record<string, MongoCollectionInput> {
-  const { models, variantValues, refusals } = input;
+  const { models, valueObjects, variantValues, lookups, refusals } = input;
   const intermediate: Record<string, MongoCollectionInput> = {};
   const indexOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const indexNameOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const textIndexCollections = new Set<string>();
-  const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const scope = indexPathScopeOf(models, valueObjects);
 
   for (const model of models) {
     const { modelName, collection } = model;
@@ -271,13 +327,13 @@ export function buildCollections(input: {
     }
 
     const storageIndexes: MongoIndex[] = [];
-    checkModelIndexes(model, modelsByName, variantValues).forEach((checked, position) => {
+    checkModelIndexes(model, { scope, variantValues, lookups }).forEach((checked, position) => {
       if (checked.kind === 'refused') {
         refusals.push(checked.refusal);
         return;
       }
       const key: IndexKey = { kind: 'index', model: modelName, position };
-      const signature = indexSignature(checked.written, model.fields);
+      const signature = indexSignature(checked.written, modelName, scope);
       if (isTextIndex(checked.written)) {
         if (textIndexCollections.has(collection)) {
           refusals.push({ kind: 'indexShape', key, rule: 'second-text-index', signature });

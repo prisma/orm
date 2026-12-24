@@ -1,0 +1,40 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  name    String
+  address Address  @map("addr")
+  second  Address?
+  items   Item[]
+
+  @@index([address.city])
+  @@index([address.city(sort: Desc), name])
+  @@index([address.geo])
+  @@index([second.city])
+  @@index([items.sku], map: "by_sku")
+  @@unique([address.geo.lng])
+  @@unique([items.note])
+  @@fulltext([items.note, name])
+  @@index([id])
+  @@index([id(sort: Desc)])
+  @@index([id, name])
+}
+
+type Address {
+  street String?
+  city   String
+  geo    Geo
+}
+
+type Geo {
+  lat Float
+  lng Float
+}
+
+type Item {
+  sku  String
+  note String?
+}

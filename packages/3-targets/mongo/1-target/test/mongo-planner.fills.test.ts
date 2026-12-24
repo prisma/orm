@@ -278,6 +278,18 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     });
   });
 
+  it('gives a new required list no empty list when a unique index covers a field inside it', () => {
+    const items: FieldTypeSpec = { codecId: 'mongo/string@1', many: true };
+    const planWith = (unique: string) =>
+      plan({ from: origin, to: users('to', { items }, [unique]), schema: live });
+
+    expect(fills(planWith('items.sku'))).toEqual([]);
+    expect(warnings(planWith('items.sku'))).toMatchObject([
+      { summary: 'New required field "User.items" gets no value in the existing documents' },
+    ]);
+    expect(fills(planWith('items_old.sku'))).toHaveLength(1);
+  });
+
   it('warns for each new required field whose type has no temporary value, and for none an optional field made required or a --backfill gives a value', () => {
     const backfill: ResolvedMigrationStatement = {
       kind: 'backfill',
