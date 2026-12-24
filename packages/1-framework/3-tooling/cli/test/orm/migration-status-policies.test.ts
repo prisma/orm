@@ -328,8 +328,26 @@ describe('migration status on a signature outside the migration graph', () => {
     ]);
   });
 
-  it('advises previewing and running db update when the change policy permits reconciling, as db migrate does', async () => {
-    const run = await offGraphStatus(undefined);
+  it('advises authoring migrations when the database records only a data protection policy and nothing shows how it is changed', async () => {
+    const run = await offGraphStatus({ dataProtection: { dataLoss: 'data-loss-forbidden' } });
+
+    expect(run.presented?.diagnostics).toMatchObject([
+      {
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Nothing this database records shows how it is changed, so change it with migrations\. Author migrations/,
+            ),
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('advises previewing and running db update when the recorded change policy permits reconciling, as db migrate does', async () => {
+    const run = await offGraphStatus({ change: ['migrate', 'reconcile'] });
 
     expect(run.presented?.diagnostics).toMatchObject([
       {

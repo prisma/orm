@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeRef } from '@internal/migration-tools/refs';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
@@ -127,6 +128,9 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   return { initialHash, deleted, signatureHash, targetHash };
 }
 
+const AUTHOR_MIGRATIONS = (migration: string, from: string, target: string) =>
+  `Only if ${migration} was planned again under another name, or deleted on purpose: this database has been changed by migrations. Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${target}. Commit them and deploy again.`;
+
 const NOT_ON_A_BRANCH = (migration: string) =>
   `Only if ${migration} was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
 
@@ -178,8 +182,8 @@ withTempDir(({ createTempDir }) => {
               missingMigrations: [missing],
             });
             expect(err.meta?.lastGraphHash).toBeUndefined();
-            expect(remediation(err)).toMatch(/db update/);
-            expect(remediation(err)).not.toMatch(/ref set db/);
+            expect(remediation(err)).toMatch(/has been changed by migrations\. Author migrations/);
+            expect(remediation(err)).not.toMatch(/db update|ref set db/);
           });
         });
       },
@@ -215,11 +219,7 @@ withTempDir(({ createTempDir }) => {
                     `prisma-test migration plan --from ${deleted} --name <name>`,
                   ),
                 },
-                {
-                  kind: 'run-command',
-                  label: NOT_ON_A_BRANCH(deleted),
-                  command: `prisma-test db update --to ${targetHash} --dry-run`,
-                },
+                { kind: 'user-choice', label: AUTHOR_MIGRATIONS(deleted, initialHash, targetHash) },
               ],
               meta: {
                 spaceId: 'app',
@@ -237,11 +237,11 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints the git command that finds the branch first, and db update last, as a dry run',
+      'prints the git command that finds the branch first, and authored migrations last, for a database changed by migrations',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { deleted, targetHash } = await incidentDatabase(ctx);
+            const { deleted, initialHash, targetHash } = await incidentDatabase(ctx);
 
             const drift = await runMigrate(ctx, []);
 
@@ -255,9 +255,7 @@ withTempDir(({ createTempDir }) => {
                 `Find the branch: git fetch --all && git log .* migrations/app/${deleted}$`,
               ),
             );
-            expect(actions[2]).toBe(
-              `→ ${NOT_ON_A_BRANCH(deleted)}: prisma-test db update --to ${targetHash} --dry-run`,
-            );
+            expect(actions[2]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
           });
         });
       },
@@ -265,12 +263,19 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'brings the incident database to the target with the db update the error previews, run without --dry-run',
+      'brings the incident database to the target with the db update the error previews when the ref permits it, run without --dry-run',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
             const { deleted, targetHash } = await incidentDatabase(ctx);
-            const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
+            await writeRef(join(appMigrationsDir(ctx), 'refs'), 'staging', {
+              hash: targetHash,
+              invariants: [],
+              policies: { change: ['migrate', 'reconcile'] },
+            });
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, ['--to', 'staging', '--json']),
+            );
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
             const previewArgs = printedDbUpdateArgs(refused, NOT_ON_A_BRANCH(deleted));

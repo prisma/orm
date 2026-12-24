@@ -100,6 +100,7 @@ function mismatch(
     ledger,
     invocation,
     change: DEFAULT_CHANGE,
+    declaredChange: DEFAULT_CHANGE,
     targetRefName: undefined,
     ...overrides,
   }).toEnvelope();
@@ -651,6 +652,91 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       });
     },
   );
+});
+
+describe('errorSignatureOutsideGraph on a database with no recorded change policy', () => {
+  const byMigration = [
+    applied('20261001T0000_initial', null, HASH_A),
+    applied('20261014T0000_request_description_again', HASH_A, HASH_DELETED),
+  ];
+  const byDbUpdate = [
+    applied('20261001T0000_initial', null, HASH_A),
+    movedByDbUpdate(HASH_A, HASH_DELETED),
+  ];
+  const author = (reason: string, from = HASH_A) => ({
+    kind: 'user-choice',
+    label: `${reason} Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${HASH_B}. Commit them and deploy again.`,
+  });
+  const DB_UPDATE = [
+    { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
+    { kind: 'run-command', label: RECONCILE_LABEL, command: RECONCILE },
+  ];
+  const BY_MIGRATIONS = 'This database has been changed by migrations.';
+  const NOTHING_SHOWS =
+    'Nothing this database records shows how it is changed, so change it with migrations.';
+  const undeclared = (
+    ledger: readonly LedgerEntryRecord[] | undefined,
+    overrides: Partial<ContractSignatureOutsideGraph> = {},
+  ) => mismatch(ledger, { declaredChange: undefined, ...overrides });
+
+  it('advises migrations, and no db update, when a migration changed it last', () => {
+    const envelope = undeclared(byMigration);
+
+    expect(envelope.nextActions).toEqual([author(BY_MIGRATIONS)]);
+    expect(envelope.fix).not.toContain('db update');
+    expect(envelope.meta?.['change']).toEqual(DEFAULT_CHANGE);
+  });
+
+  it('offers db update when db update changed it last, after migrations', () => {
+    expect(undeclared(byDbUpdate).nextActions).toEqual(DB_UPDATE);
+  });
+
+  it('advises migrations when it was signed by hand after a migration, which writes no ledger row', () => {
+    expect(undeclared([applied('20261001T0000_initial', null, HASH_A)]).nextActions).toEqual([
+      author(BY_MIGRATIONS),
+    ]);
+  });
+
+  it.each([
+    { case: 'is empty', ledger: [] },
+    { case: 'could not be read', ledger: undefined },
+  ])('advises migrations when the ledger $case', ({ ledger }) => {
+    expect(undeclared(ledger).nextActions).toEqual([
+      author(NOTHING_SHOWS, 'the nearest contract in the migration graph'),
+    ]);
+  });
+
+  it('advises migrations last, and no db update, when a migration this checkout lacks changed it', () => {
+    const envelope = undeclared([
+      applied('20261001T0000_initial', null, HASH_A),
+      applied('20261013T0910_waiting_list', HASH_A, HASH_DELETED),
+    ]);
+
+    expect(envelope.nextActions).toHaveLength(3);
+    expect(envelope.nextActions?.[2]).toEqual(
+      author(
+        'Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations.',
+      ),
+    );
+    expect(JSON.stringify(envelope)).not.toContain('db update');
+  });
+
+  it('lets a policy that permits db update decide before the ledger', () => {
+    expect(undeclared(byMigration, { declaredChange: ['reconcile'] }).nextActions).toEqual(
+      DB_UPDATE,
+    );
+  });
+
+  it('lets a ref that declares only migrations decide before the ledger', () => {
+    const envelope = undeclared(byDbUpdate, {
+      declaredChange: ['migrate'],
+      targetRefName: 'production',
+    });
+
+    expect(envelope.nextActions).toEqual([
+      author('production declares that its database changes only through migrations.'),
+    ]);
+  });
 });
 
 describe('errorSignatureOutsideGraph on a database an earlier release migrated, with other hash rules', () => {

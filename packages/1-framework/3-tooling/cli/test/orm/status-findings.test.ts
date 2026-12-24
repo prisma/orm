@@ -28,6 +28,7 @@ describe('migration status findings', () => {
       ledger: [],
       invocation: noConnection,
       change: ['reconcile'],
+      declaredChange: ['reconcile'],
       targetRefName: undefined,
     });
     expect(

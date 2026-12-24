@@ -137,6 +137,7 @@ function planned(args: {
     invocation,
     readLedger: args.readLedger ?? (async () => []),
     change: ['migrate', 'reconcile'],
+    declaredChange: ['migrate', 'reconcile'],
   });
 }
 
@@ -413,6 +414,7 @@ describe('planEverySpace', () => {
       invocation,
       readLedger: async () => [],
       change: ['migrate'],
+      declaredChange: ['migrate'],
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({

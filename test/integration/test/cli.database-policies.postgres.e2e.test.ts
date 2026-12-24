@@ -157,7 +157,11 @@ withTempDir(({ createTempDir }) => {
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: expect.stringMatching(/^git fetch --all && git log /) },
             { label: expect.stringContaining('migration ref set production <new migration>') },
-            { command: expect.stringMatching(/ db update --to production --dry-run($| )/) },
+            {
+              label: expect.stringContaining(
+                'production declares that its database changes only through migrations. Author migrations',
+              ),
+            },
           ]);
         });
       },

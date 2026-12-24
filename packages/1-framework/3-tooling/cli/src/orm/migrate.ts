@@ -36,7 +36,10 @@ import {
   refuseContractSpaceIntegrity,
 } from '../control-api/operations/contract-space-aggregate-loader';
 import { contractStoringOfConfig } from '../control-api/operations/contract-storing';
-import { databasePoliciesInForce } from '../control-api/operations/database-policies';
+import {
+  databasePoliciesInForce,
+  declaredChangeOf,
+} from '../control-api/operations/database-policies';
 import { refuseUnknownInvariants } from '../control-api/operations/invariants';
 import { planEverySpace } from '../control-api/operations/migrate';
 import {
@@ -700,8 +703,9 @@ export function createMigrateCommand(
 
         const refEntry = target.entry;
         const permitPolicyChange = args.flags.permitPolicyChange === true;
+        const databaseConfig = await client.readDatabaseConfig();
         const inForce = databasePoliciesInForce(
-          await client.readDatabaseConfig(),
+          databaseConfig,
           familyInstance.databaseConfigLocation,
         );
         const planned = await planEverySpace({
@@ -718,6 +722,7 @@ export function createMigrateCommand(
           invocation: cliInvocation(ctx, args.flags.db),
           readLedger: (spaceId) => client.readLedger(spaceId),
           change: inForce.change,
+          declaredChange: declaredChangeOf(databaseConfig, refEntry),
         });
         if (!planned.ok) {
           return notOk(run.failure(normalizeError(planned.failure)));

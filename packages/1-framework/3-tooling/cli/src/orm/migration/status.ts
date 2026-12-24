@@ -34,6 +34,7 @@ import {
   unreadableFiles,
   unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
+import { declaredChangeOf } from '../../control-api/operations/database-policies';
 import {
   hasMigrationPath,
   haveSeparateMigrations,
@@ -692,6 +693,10 @@ export const migrationStatusCommand = defineOrmCommand({
         }
         return undefined;
       };
+      const appDeclaredChange = async () => {
+        const config = await database.readConfig();
+        return declaredChangeOf(config.ok ? config.value : { policies: undefined }, activeRefEntry);
+      };
       const held = new Set(appSignature?.invariants ?? []);
       const appInScope = scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId);
       const requiredInvariants = appInScope
@@ -761,6 +766,7 @@ export const migrationStatusCommand = defineOrmCommand({
               ledger: database.ledgersBySpace.get(entry.space),
               invocation,
               change: (await appPoliciesInForce())?.change,
+              declaredChange: await appDeclaredChange(),
               targetRefName: isAppSpace ? activeRefName : undefined,
               unreadableMigrations,
             }),

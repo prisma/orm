@@ -180,9 +180,10 @@ describe('executeMigrate with no path to the target', () => {
           ),
         },
         {
-          kind: 'run-command',
-          label: expect.any(String),
-          command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            'this database has been changed by migrations. Author migrations',
+          ),
         },
       ],
       meta: {
@@ -222,9 +223,10 @@ describe('executeMigrate with no path to the target', () => {
         },
         { kind: 'user-choice', label: expect.any(String) },
         {
-          kind: 'run-command',
-          label: expect.any(String),
-          command: '{bin} db update --dry-run --db <url>',
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            'this database has been changed by migrations. Author migrations',
+          ),
         },
       ],
       meta: {
@@ -234,6 +236,27 @@ describe('executeMigrate with no path to the target', () => {
         change: ['migrate', 'reconcile'],
         missingMigrations: ['20260101T0000_initial'],
       },
+    });
+  });
+
+  it('offers db update for a database changed by migrations when the ref it goes to declares that way', async () => {
+    const projectDir = await projectWithOneAppEdge();
+
+    const result = await migrate({
+      projectDir,
+      signatures: new Map([['app', signatureAt(DELETED)]]),
+      ledger: [applied('20261013T0910_waiting_list', null, DELETED)],
+      ref: {
+        name: 'staging',
+        hash: APP_HEAD,
+        invariants: [],
+        policies: { change: ['migrate', 'reconcile'] },
+      },
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope().nextActions?.at(-1)).toMatchObject({
+      kind: 'run-command',
+      command: '{bin} db update --to staging --dry-run --db <url>',
     });
   });
 

@@ -38,8 +38,10 @@ export interface ContractSignatureOutsideGraph {
   /** The space's ledger in apply order, or undefined when it could not be read. */
   readonly ledger: readonly LedgerEntryRecord[] | undefined;
   readonly invocation: CliInvocation;
-  /** The database's change policy in force, which decides the recoveries the advice may give; undefined when the policies cannot be read, and the advice then recommends no command that changes the database. */
+  /** The database's change policy in force, which decides the recoveries the advice may give, with `declaredChange`; undefined when the policies cannot be read, and the advice then recommends no command that changes the database. */
   readonly change: readonly ChangeStrategy[] | undefined;
+  /** The change policy somebody declared for the database: the one it records, else the one the command's ref declares. Undefined when neither does, and the ledger then decides whether the advice offers `db update`. */
+  readonly declaredChange: readonly ChangeStrategy[] | undefined;
   /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
   /** The migrations of the space whose files are on disk but could not be read, so the graph lacks them. */
@@ -313,7 +315,31 @@ function missingMigrationsAdvice(
   };
 }
 
-/** How a database gets back onto the graph without the missing migrations, if any, by its change policy. */
+/**
+ * Why the advice moves the database only by migrations, or undefined when it offers `db update`: by
+ * the policy declared for the database, or, when there is none, by what changed it last. A ledger row
+ * without a migration name is a `db update` or `db init`.
+ */
+function whyOnlyMigrations(
+  { declaredChange, ledger, targetRefName }: ContractSignatureOutsideGraph,
+  change: readonly ChangeStrategy[],
+): string | undefined {
+  if (!change.includes('reconcile')) {
+    return "This database's change policy permits only migrations.";
+  }
+  if (declaredChange !== undefined) {
+    return declaredChange.includes('reconcile')
+      ? undefined
+      : `${targetRefName ?? 'The ref'} declares that its database changes only through migrations.`;
+  }
+  const last = ledger?.at(-1);
+  if (last === undefined) {
+    return 'Nothing this database records shows how it is changed, so change it with migrations.';
+  }
+  return last.migrationName === '' ? undefined : 'This database has been changed by migrations.';
+}
+
+/** How a database gets back onto the graph without the missing migrations, if any, by its change policy or, when none is declared, by how it has been changed. */
 type ApplicationAdvice =
   | { readonly kind: 'reconcile'; readonly dryRun: string; readonly apply: string }
   | { readonly kind: 'author'; readonly text: string }
@@ -324,8 +350,7 @@ function applicationAdvice(
   owner: SpaceOwner & { readonly kind: 'application' },
   history: LedgerAfterGraph | undefined,
 ): ApplicationAdvice {
-  const { change } = found;
-  if (change === undefined) {
+  if (found.change === undefined) {
     return {
       kind: 'policies-unreadable',
       text: "The database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.",
@@ -342,10 +367,11 @@ function applicationAdvice(
       text: `The database is already at the target, but no migration ends there. Author a migration from ${from} to ${found.targetHash}, commit it, and deploy again.`,
     };
   }
-  if (!change.includes('reconcile')) {
+  const onlyMigrations = whyOnlyMigrations(found, found.change);
+  if (onlyMigrations !== undefined) {
     return {
       kind: 'author',
-      text: `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`,
+      text: `${onlyMigrations} Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`,
     };
   }
   const toTarget = reconcileArgs(found, owner);

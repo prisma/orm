@@ -102,6 +102,7 @@ import {
   checkRunPolicies,
   type DatabasePoliciesToWrite,
   databasePoliciesInForce,
+  declaredChangeOf,
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
@@ -247,10 +248,8 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       : target.kind === 'ref'
         ? target.ref.hash
         : target.hash;
-  const inForce = databasePoliciesInForce(
-    await familyInstance.readDatabaseConfig({ driver }),
-    familyInstance.databaseConfigLocation,
-  );
+  const databaseConfig = await familyInstance.readDatabaseConfig({ driver });
+  const inForce = databasePoliciesInForce(databaseConfig, familyInstance.databaseConfigLocation);
 
   // Plan every space via graph-walk. App space targets `ref` when
   // provided, otherwise its own head; extensions always walk to their
@@ -270,6 +269,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     invocation: options.invocation,
     readLedger: (spaceId) => familyInstance.readLedger({ driver, space: spaceId }),
     change: inForce.change,
+    declaredChange: declaredChangeOf(databaseConfig, ref),
   });
   if (!planned.ok) {
     return notOk(planned.failure);
@@ -1030,6 +1030,8 @@ export async function planEverySpace(
     readonly readLedger: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
     /** The database's change policy in force, which decides the recoveries a mismatch gives. */
     readonly change: readonly ChangeStrategy[];
+    /** The change policy the database records, else the one the target ref declares. */
+    readonly declaredChange: readonly ChangeStrategy[] | undefined;
   },
 ): Promise<Result<ReadonlyMap<string, PlannedSpaceOutcome>, CliStructuredError>> {
   const { aggregate } = args;
@@ -1058,6 +1060,7 @@ export async function planEverySpace(
         ledger: await readLedgerQuietly(() => args.readLedger(space.spaceId)),
         invocation: args.invocation,
         change: args.change,
+        declaredChange: args.declaredChange,
         targetRefName: args.appTarget.refName,
       }),
     );
