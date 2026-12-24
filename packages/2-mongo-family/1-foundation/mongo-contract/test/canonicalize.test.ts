@@ -1,4 +1,4 @@
-import { DBRef, ObjectId } from 'mongodb';
+import { DBRef, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { canonicalize } from '../src/canonicalize';
 

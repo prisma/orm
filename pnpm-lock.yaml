@@ -2205,6 +2205,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.1
         version: link:../../../0-config/tsdown
+      bson:
+        specifier: 'catalog:'
+        version: 7.3.4
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
