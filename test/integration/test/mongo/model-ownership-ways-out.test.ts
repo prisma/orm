@@ -71,28 +71,49 @@ const NodeEmbedding = model('Node', {
   fields: { _id, label: text },
   relations: { children: rel.hasMany('Node') },
 });
+const NodeReferring = model('Node', {
+  collection: 'nodes',
+  fields: { _id, label: text, parentId: field.scalar(type.ObjectId()).optional() },
+  relations: { children: rel.hasMany('Node', { from: '_id', to: 'parentId' }) },
+});
 const NodeHoldingValue = model('Node', {
   collection: 'nodes',
   fields: { _id, label: text, children: field.valueObject(Child).many().optional() },
+});
+const Site = model('Site', {
+  collection: 'sites',
+  fields: { _id },
+  relations: { menu: rel.hasOne('Menu') },
+});
+const MenuEmbedding = model('Menu', {
+  owner: 'Site',
+  fields: { label: text },
+  relations: { submenus: rel.hasMany('Menu') },
+});
+const MenuHoldingValue = model('Menu', {
+  owner: 'Site',
+  fields: { label: text, submenus: field.valueObject(Child).many().optional() },
 });
 
 const Task = model('Task', {
   collection: 'tasks',
   fields: { _id, kind: text },
+  relations: { notes: rel.hasMany('Note') },
   discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
 });
+const Note = model('Note', { owner: 'Task', fields: { text } });
 const Bug = model('Bug', { base: Task, fields: { severity: text } });
 const BugOwned = model('Bug', { base: Task, owner: 'Release', fields: { severity: text } });
 const Report = model('Report', { owner: 'Bug', fields: { trace: text } });
 const BugEmbedding = model('Bug', {
   base: Task,
   fields: { severity: text },
-  relations: { reports: rel.hasMany('Report') },
+  relations: { notes: rel.hasMany('Report') },
 });
 const ReportValue = valueObject('ReportValue', { fields: { trace: text } });
 const BugHoldingValue = model('Bug', {
   base: Task,
-  fields: { severity: text, reports: field.valueObject(ReportValue).many().optional() },
+  fields: { severity: text, bugNotes: field.valueObject(ReportValue).many().optional() },
 });
 const Release = model('Release', { collection: 'releases', fields: { _id } });
 const BugValue = valueObject('BugValue', { fields: { severity: text } });
@@ -164,7 +185,7 @@ const cases: readonly {
     },
   },
   {
-    reason: 'reference-to-owned-model',
+    reason: 'reference-to-model-without-collection',
     refused: () => defineContract({ models: { Post: PostReferring, Comment: CommentOwned } }),
     waysOut: {
       'remove the relation': () =>
@@ -176,20 +197,57 @@ const cases: readonly {
     },
   },
   {
-    reason: 'embedded-model-contains-itself',
+    reason: 'reference-to-model-without-collection',
+    refused: () => defineContract({ models: { Post: PostReferring, Comment: CommentUnowned } }),
+    waysOut: {
+      'remove the relation': () =>
+        defineContract({ models: { Post: PostAlone, Comment: CommentUnowned } }),
+      'store the model in a collection': () =>
+        defineContract({ models: { Post: PostReferring, Comment: CommentStored } }),
+    },
+  },
+  {
+    reason: 'root-without-collection',
+    refused: () =>
+      defineContract({}, () => ({
+        models: { Comment: CommentUnowned },
+        roots: { comments: 'Comment' },
+      })),
+    waysOut: {
+      'remove the root': () => defineContract({ models: { Comment: CommentUnowned } }),
+      'store the model in a collection': () =>
+        defineContract({}, () => ({
+          models: { Comment: CommentStored },
+          roots: { comments: 'Comment' },
+        })),
+    },
+  },
+  {
+    reason: 'embedded-model-has-collection',
     refused: () => defineContract({ models: { Node: NodeEmbedding } }),
     waysOut: {
-      'use a value object': () =>
+      'give the relation { from, to } to its own model': () =>
+        defineContract({ models: { Node: NodeReferring } }),
+      'use a value object that contains itself': () =>
         defineContract({ models: { Node: NodeHoldingValue }, valueObjects: { Child } }),
     },
   },
   {
+    reason: 'embedded-model-contains-itself',
+    refused: () => defineContract({ models: { Site, Menu: MenuEmbedding } }),
+    waysOut: {
+      'use a value object': () =>
+        defineContract({ models: { Site, Menu: MenuHoldingValue }, valueObjects: { Child } }),
+    },
+  },
+  {
     reason: 'embedded-model-is-variant',
-    refused: () => defineContract({ models: { Task, Bug, Release: releaseEmbedding('Bug') } }),
+    refused: () =>
+      defineContract({ models: { Task, Note, Bug, Release: releaseEmbedding('Bug') } }),
     waysOut: {
       'use a value object': () =>
         defineContract({
-          models: { Task, Bug, Release: ReleaseHoldingValue },
+          models: { Task, Note, Bug, Release: ReleaseHoldingValue },
           valueObjects: { BugValue },
         }),
     },
@@ -210,19 +268,19 @@ const cases: readonly {
   },
   {
     reason: 'embed-relation-on-variant',
-    refused: () => defineContract({ models: { Task, Bug: BugEmbedding, Report } }),
+    refused: () => defineContract({ models: { Task, Note, Bug: BugEmbedding, Report } }),
     waysOut: {
       'use a value object field on the variant': () =>
         defineContract({
-          models: { Task, Bug: BugHoldingValue },
+          models: { Task, Note, Bug: BugHoldingValue },
           valueObjects: { ReportValue },
         }),
     },
   },
   {
     reason: 'owner-on-variant',
-    refused: () => defineContract({ models: { Task, Bug: BugOwned, Release } }),
-    waysOut: { 'remove the owner': () => defineContract({ models: { Task, Bug, Release } }) },
+    refused: () => defineContract({ models: { Task, Note, Bug: BugOwned, Release } }),
+    waysOut: { 'remove the owner': () => defineContract({ models: { Task, Note, Bug, Release } }) },
   },
 ];
 
