@@ -2474,7 +2474,7 @@ A Mongo migration check uses a filter feature the check evaluator does not suppo
 
 When Prisma writes `ops.json`, it also writes `ops.source.json`, which holds the text of `migration.ts` at that moment. Commit it with the rest of the folder. The two texts are parsed and compared, and neither is run. Formatting, comments, and the order and grouping of imports don't count as a change; everything else does, also a refactoring that leaves the operations as they are. An edit to a file that `migration.ts` imports is not seen, and a migration without an `ops.source.json`, as releases before this check wrote it, is not compared.
 
-What to do depends on whether a deployed database has already passed the migration:
+What to do depends on whether a deployed database has already passed the migration. If you gave the CLI `--config`, give the same `--config <path>` to `migration.ts` and to each `prisma` command below.
 
 - **None has.** Run `node <migration dir>/migration.ts`, which writes `ops.json` again, commit the folder, and deploy again. If your own development database has already run the migration, it doesn't get the edit by itself: run `prisma db update` against it, and when the edit changes only rows, make the same change to its rows by hand.
 - **One may have.** Run `node <migration dir>/migration.ts --dry-run`, which writes nothing. If it prints the `migrationHash` that is in `migration.json`, the operations are the same: run the file without `--dry-run` and commit. Otherwise that database would never get the change, so it usually belongs in a new migration. The Prisma 8 skill's section "`ops.json` is out of date" (`references/deployed-migrations.md`) separates the cases, and has the command that writes the earlier text back into `migration.ts`.
