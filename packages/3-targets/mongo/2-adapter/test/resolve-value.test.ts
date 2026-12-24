@@ -540,3 +540,16 @@ describe('resolveDraftDoc with BSON scalars', () => {
     expect(resolved).toMatchObject({ $set: { ownerId: expect.any(ObjectId) } });
   });
 });
+
+describe('a document with a key named __proto__', () => {
+  it.each([
+    ['resolveValue', resolveValue],
+    ['resolveDraftDoc', resolveDraftDoc],
+  ] as const)('keeps it as a key in %s', async (_name, resolve) => {
+    const document = Object.fromEntries([['__proto__', new MongoParamRef('x')]]);
+
+    expect(Object.entries(Object(await resolve(document, emptyRegistry(), noCtx)))).toEqual([
+      ['__proto__', 'x'],
+    ]);
+  });
+});
