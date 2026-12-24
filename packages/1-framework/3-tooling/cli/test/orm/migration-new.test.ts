@@ -43,6 +43,17 @@ async function forkedProject(): Promise<OfflineProject> {
 beforeEach(resetRenderContractDtsMock);
 afterEach(removeOfflineProjects);
 
+async function opsSourceOf(packageDir: string): Promise<unknown> {
+  return JSON.parse(await readFile(join(packageDir, 'ops.source.json'), 'utf-8'));
+}
+
+/** What `ops.source.json` holds right after the package in `packageDir` was written. */
+async function writtenBy(packageDir: string) {
+  const { migrationHash } = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
+  const migrationTs = await readFile(join(packageDir, 'migration.ts'), 'utf-8');
+  return { formatVersion: 1, migrationHash, migrationTs };
+}
+
 async function scaffoldedDirs(project: OfflineProject): Promise<readonly string[]> {
   return (await readdir(project.appMigrationsDir)).filter((entry) => entry !== 'refs').sort();
 }
@@ -76,6 +87,7 @@ describe('migration new', () => {
       `// empty migration importing ${OFFLINE_MIGRATION_MODULE}\n`,
     );
     expect(JSON.parse(await readFile(join(packageDir, 'ops.json'), 'utf-8'))).toEqual([]);
+    expect(await opsSourceOf(packageDir)).toEqual(await writtenBy(packageDir));
     expect(
       await readFile(join(project.migrationsDir, 'snapshots', HASH_TO, 'contract.json'), 'utf-8'),
     ).toContain(HASH_TO);
@@ -125,7 +137,7 @@ describe('migration new', () => {
       { kind: 'edit-file', label: `Write the migration body in ${migrationTs}` },
       {
         kind: 'run-command',
-        label: 'Run it to self-emit ops.json and attest the package',
+        label: 'Run it to self-emit ops.json and ops.source.json, and attest the package',
         command: `node ${migrationTs}`,
       },
     ]);
@@ -143,7 +155,7 @@ describe('migration new', () => {
 
     expect(run.presented?.presentation.next?.at(-1)).toEqual({
       kind: 'run-command',
-      label: 'Run it to self-emit ops.json and attest the package',
+      label: 'Run it to self-emit ops.json and ops.source.json, and attest the package',
       command: `node ${migrationTs} --config prisma.config.ts`,
     });
   });

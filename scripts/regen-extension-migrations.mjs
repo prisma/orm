@@ -14,7 +14,7 @@
  *      empty contract). The script halts with an error if none is found.
  *   3. Rewrites the `to` literal in each such migration's `migration.ts` to the
  *      new storageHash.
- *   4. Re-emits `ops.json` + `migration.json` by running `tsx migration.ts`
+ *   4. Re-emits `ops.json`, `migration.json` and `ops.source.json` by running `tsx migration.ts`
  *      from the extension package root (tsx because the migration imports
  *      relative TypeScript siblings).
  *   5. Re-pins `migrations/refs/head.json` with the new hash, preserving
@@ -175,7 +175,7 @@ function rewriteMigrationToHash(migrationTsPath, newHash) {
 }
 
 /**
- * Re-emit ops.json + migration.json for the given extension by running
+ * Re-emit ops.json, migration.json and ops.source.json for the given extension by running
  * `tsx <migrationTsPath>` with the extension package directory as cwd.
  */
 function reemitMigrationArtifacts(extDir, migrationTsPath) {

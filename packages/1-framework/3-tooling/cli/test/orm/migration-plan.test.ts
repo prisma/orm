@@ -158,6 +158,20 @@ describe('migration plan', () => {
     ]);
   });
 
+  it('writes ops.source.json with the migration.ts and the hash of the plan', async () => {
+    const project = await plannableProject();
+
+    await harness(project).run(['migration', 'plan'], { cwd: project.dir });
+    const packageDir = join(project.appMigrationsDir, (await plannedDirs(project)).at(-1) ?? '');
+    const read = (file: string) => readFile(join(packageDir, file), 'utf-8');
+
+    expect(JSON.parse(await read('ops.source.json'))).toEqual({
+      formatVersion: 1,
+      migrationHash: JSON.parse(await read('migration.json')).migrationHash,
+      migrationTs: await read('migration.ts'),
+    });
+  });
+
   it('marks a destructive operation and warns under the tree', async () => {
     const project = await plannableProject();
 
@@ -1109,7 +1123,7 @@ describe('migration plan', () => {
       }).toEqual({
         next: {
           kind: 'run-command',
-          label: 'Run it to self-emit ops.json and attest the package',
+          label: 'Run it to self-emit ops.json and ops.source.json, and attest the package',
           command: `node ${data.path}/migration.ts --config prisma.config.ts`,
         },
       });

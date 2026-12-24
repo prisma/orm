@@ -4,6 +4,7 @@
   "holds": {
     "contracts": 3,
     "migrations": 2,
+    "opsSources": 2,
     "refs": 3
   }
 }

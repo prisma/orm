@@ -28,6 +28,7 @@ import { MigrationOpsSchema } from './op-schema';
 import type { MigrationOps, OnDiskMigrationPackage } from './package';
 
 export const MANIFEST_FILE = 'migration.json';
+export const MIGRATION_TS_FILE = 'migration.ts';
 const OPS_FILE = 'ops.json';
 const MAX_SLUG_LENGTH = 64;
 

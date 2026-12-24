@@ -337,7 +337,7 @@ Vocabulary that describes how databases move between contracts. The mental-model
 
 ### Migration (noun)
 
-A unit of intent that takes the database from one **contract** to another. On disk, a migration is a directory under `migrations/<space>/` containing `migration.json` (the manifest with `from`/`to` hashes and a content-addressed `migrationHash`), `ops.json` (the operations to execute), and `migration.ts` (the editable authoring surface). Its bookend contracts resolve by hash through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` — the migration directory itself carries no contract copy.
+A unit of intent that takes the database from one **contract** to another. On disk, a migration is a directory under `migrations/<space>/` containing `migration.json` (the manifest with `from`/`to` hashes and a content-addressed `migrationHash`), `ops.json` (the operations to execute), `migration.ts` (the editable authoring surface), and `ops.source.json` (generated: the text of the `migration.ts` that `ops.json` was written from). Its bookend contracts resolve by hash through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` — the migration directory itself carries no contract copy.
 
 `migration` is **always a noun** — never a verb. The act of advancing a database is `migrate` (see below).
 
