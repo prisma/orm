@@ -435,7 +435,7 @@ location Unsupported("geometry(Geometry,4326)")
 location postgis.Geometry(4326)
 ```
 
-Write the text in `Unsupported(...)` as the database prints it, with the geometry type and SRID, no space after the comma and no schema. Prisma 7's `db pull` writes only `geometry`. `db sign` and `db verify` report a text without the parentheses, or with a space, as a mismatch and name both texts.
+Write the text in `Unsupported(...)` exactly as the database prints it, without a schema. For a column with an SRID that includes the geometry type and the SRID, with no space after the comma: `geometry(Geometry,4326)`. Prisma 7's `db pull` writes only `geometry` for it, and `db sign` then refuses and names both texts. For a column declared as plain `geometry`, `geometry` is right.
 
 A column declared as plain `geometry` becomes `postgis.Geometry()`. The field then reads and writes GeoJSON-shaped values, and raw `ST_*` calls become the field methods above.
 

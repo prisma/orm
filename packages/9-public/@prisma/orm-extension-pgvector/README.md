@@ -342,9 +342,9 @@ What happens next depends on who created the index:
 
 ## Prisma 7 projects
 
-A Prisma 7 schema writes the column as `Unsupported("vector(1536)")` and lists the extension (`extensions = [vector]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its rows, but gives the model no field for the column, so queries cannot use it. If the column is required and has no default, the ORM also cannot insert into the table.
+In a Prisma 7 schema the column is an `Unsupported(...)` field, and the datasource lists the extension (`extensions = [vector]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its rows, but gives the model no field for the column, so queries cannot use it. If the column is required and has no default, the ORM also cannot insert into the table.
 
-Prisma 7's `db pull` writes the column as `Unsupported("vector")`. Write the type as the database prints it instead, with its dimension and without a schema: `Unsupported("vector(1536)")`. With the shorter text, `db sign` and `db verify` report a mismatch that names both texts.
+Prisma 7's `db pull` writes the column as `Unsupported("vector")`. Write the type as the database prints it instead, without a schema, and with its dimension if the column has one: `Unsupported("vector(1536)")`. If it has a dimension and the text is `Unsupported("vector")`, `db sign` refuses and names both texts.
 
 Prisma 7 cannot declare an HNSW or IVFFlat index, so yours was created with raw SQL and is not in that contract. While `contract` is `prisma7Schema(...)`:
 
