@@ -68,7 +68,7 @@ Filling happens only in the result. Nothing is written back, and a filter does n
 
 The same rules hold inside a value object and inside each member of a list of them. There Prisma 6 returned `null` for a missing list although its own type says a list ([run](prisma6-probe/output.txt)). We return `[]`, because the type promises it and the migration writes it. A `null` in a list whose elements are required fails.
 
-A literal default reaches the contract as an execution default whose generator holds the value. The Prisma 6 reader project settles that shape, so this part is a slice of its own and starts when it has.
+A literal default reaches the contract as an execution default whose generator holds the value, a shape the Prisma 6 reader project settled. It is filled on read only under the condition above. In a Prisma 8 schema, `@onCreate(false)` applies to a create, and a read of a document without the field fails.
 
 ### Several models in one collection
 
@@ -97,7 +97,7 @@ An embedded model is decoded like an included document. The ORM creates document
 
 ADR 250 leaves embedded relations out of its nullability rule, so this extends it. The always nullable `rel.hasOne` over a reference is the nearest case. The contract format does not change. A required embedded model can be added later.
 
-This changes the type in the ORM and in `contract.d.ts`, which ADR 250 keeps equal. The second is written by the framework's emitter (`packages/1-framework/3-tooling/emitter/src/model-types-emission.ts`, one line that writes the type of a single embedded relation). It adds no concept. No committed SQL contract has an embedded relation (635 scanned), so no SQL output changes; `pnpm fixtures:check` proves it before the pull request. A contract that is not emitted needs nothing more, because the ORM's row type is the same generic for both. A change in the framework is not ours to decide, so it waits for an answer. Decision 9 of ADR 250 says an embedded relation is typed "as the embedded model's member" and is amended.
+This changes the type in the ORM and in `contract.d.ts`, which ADR 250 keeps equal. The second is written by the framework's emitter (`packages/1-framework/3-tooling/emitter/src/model-types-emission.ts`, one line that writes the type of a single embedded relation). It adds no concept. No committed SQL contract has an embedded relation (635 scanned), so no SQL output changes; `pnpm fixtures:check` proves it before the pull request. A contract that is not emitted needs nothing more, because the ORM's row type is the same generic for both. Will agreed to this change in the framework on 2026-12-24. Decision 9 of ADR 250 says an embedded relation is typed "as the embedded model's member" and is amended.
 
 A value object that contains itself is decoded only one level deep today; below that, raw values and `undefined` come through. It is decoded at every depth.
 
@@ -110,7 +110,7 @@ Prisma 8 never carries out `onDelete` on MongoDB, so this will happen, and a tea
 Today that schema is refused in every family, because on SQL the foreign key, where the database has it, guarantees the row. On MongoDB nothing does. Prisma 6 accepts it on MongoDB ([validated](prisma6-probe/output.txt)), so the reader refuses a valid schema for a reason that does not hold there. The rule changes for MongoDB only: in its builder, its PSL and Prisma 6 readers, and `validateMongoStorage`. The other half of the rule stays: a required relation over an optional key is refused. The MongoDB GA coordinator and product manager agreed to this on 2026-12-24. It amends decision 9 of ADR 250, whose reason for making the other side nullable, "nothing in the database guarantees the related row exists", holds for both sides on MongoDB. Mongoose also returns `null` here and keeps the parent.
 
 - The error of a failing include names this fix, `author User?`, beside the document and the relation.
-- SQL keeps the refusal. The framework's `resolveToOneRelationNullable` stays as it is; MongoDB's builder accepts its `declared-optional` result.
+- SQL keeps the refusal. The code of the framework's `resolveToOneRelationNullable` stays as it is, and its comment is corrected; MongoDB's builder accepts its `declared-optional` result.
 - PSL, TypeScript's `belongsTo(..., { optional })`, the Prisma 6 reader and `validateMongoStorage` agree.
 - The reader's warning about referential actions names the fix for required relations. The Prisma 6 reader project owns that text.
 - The upgrade guide says what the `?` does to the running Prisma 6 application ([run](prisma6-probe/optional-relation/output.txt)).
@@ -207,7 +207,7 @@ Integration tests run against a real server. Documents are written with the plai
 
 ## Constraints and assumptions
 
-- **Constraint:** nothing in `packages/1-framework` changes except, if agreed, the one emitter line.
+- **Constraint:** nothing in `packages/1-framework` changes except the emitter line and the comment on `resolveToOneRelationNullable`.
 - **Constraint:** the Prisma 6 reader may not accept literal defaults before criterion 8 is met.
 - **Riskiest assumption:** that real databases hold few documents that do not fit. One is enough to fail a page that works on `8.0.1-ea.0`. The script above finds them first, and the trial upgrade of a real application (project 2.3) tests it.
 - **Assumption:** no existing test, example or extension relies on `undefined` for a missing field. Slice 1 finds out first.

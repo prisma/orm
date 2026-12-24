@@ -4,9 +4,9 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | No release may hold it without the migration-values change that stops storing `resultShape` | Being built |
-| 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1; Will's answer on the emitter line, for embedded models only | Not started |
-| 3 | Literal defaults | A literal default Prisma 6 left out is filled on read | 1; the shape from the Prisma 6 reader project | Not started |
+| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | Merges only after the migration-values pull request that stops storing `resultShape`, because releases go out from `main` at any time | Being built |
+| 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1 | Not started |
+| 3 | Literal defaults | A literal default Prisma 6 left out is filled on read | 1 | Not started |
 | 4 | Vector length | A vector of another length than its type says is refused on read and write | 1 | Not started |
 
 ## 1. Fields
@@ -20,17 +20,20 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-3245 and TML-3243.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
 - **Risk:** the ORM wrong-data project rewrites the include stages in `compile.ts`, and the contract-fields project the rules for embedded models. Merge `main` before starting and keep to the shape, not the stages.
+- **Framework:** two edits, agreed with Will on 2026-12-24. `relationLine` in `packages/1-framework/3-tooling/emitter/src/model-types-emission.ts` writes `| null` for a single embedded model, and `pnpm fixtures:check` shows that no SQL output changes. The comment on `resolveToOneRelationNullable` in `packages/1-framework/2-authoring/contract/src/relation-nullability.ts` is corrected: the function derives nullability from the fields, and a family without foreign keys may accept a relation declared optional.
 
 ## 3. Literal defaults
 
 - **Criteria:** 8.
 - **Note:** the reader project's slice that accepts literals must not merge before this one.
-- **Proposed shape, not fixed yet:** `onCreate: { kind: 'generator', id: 'literal', params: { value } }`, with `value` in the form the field's codec writes to `contract.json` (`projects/mongo-prisma6-reader/specs/literal-defaults.spec.md` on `wmadden-electric/mongo-prisma6-reader`). A read needs only the entry of a required field that is not a list: Prisma 6 reads a missing list as `[]` and an optional field as `null`, whatever the default. Don't build on it until neville-65 says it is fixed.
+- **Shape, fixed on 2026-12-24:** "What the contract stores" in `projects/mongo-prisma6-reader/specs/literal-defaults.spec.md` on `wmadden-electric/mongo-prisma6-reader`: `onCreate: { kind: 'generator', id: 'literal', params: { value } }`, with `value` in the contract form of the field's data type.
+- This slice adds the id `literal` and the functions that read it, in `@internal/mongo-contract`; the Prisma 6 reader and contract-fields projects call them. The lane puts the stored form into the result shape, and the runtime decodes it, a fresh value for each read, because a caller may change a returned `Date`.
+- It fills under the same condition as a list. A read needs only the entry of a required field that is not a list: Prisma 6 reads a missing list as `[]` and an optional field as `null`, whatever the default.
 
 ## 4. Vector length
 
 - **Criteria:** 1, for `Vector(n)`: a list of another length is refused on read and on write.
-- **Ticket:** TML-3793, which is in project 1.9, "No setting is accepted and then ignored". Built here unless the coordinator gives it to that project.
+- **Ticket:** TML-3793.
 - **Note:** needs a way for the runtime to get a codec with its type parameters. ADR 331 says that a MongoDB client does not use them, so the slice starts with a short spec and an architect's review. It changes which writes are accepted, so it comes before GA.
 
 ## Validation for every slice
