@@ -50,7 +50,7 @@ In a Prisma schema:
 @@textIndex([bio], collationLocale: "simple")
 ```
 
-Then run `contract emit`. In a project without migrations, that is all. With migrations, it depends on the one that creates the index:
+Then run `contract emit`. In a project without migrations, run `db update`. If the index already exists with the `simple` collation, this only records the new contract. With migrations, it depends on the one that creates the index:
 
 - **It has never applied,** because MongoDB refuses the index. Copy any code you wrote in its `migration.ts`, delete the migration's folder, and run `migration plan` again. Migrations that follow it have not applied either: delete them too, and `migration plan` writes one migration for all their changes. Changing only the collation in `migration.ts` is not enough, because the migration still leads to the old contract.
 - **It is recorded as applied,** because somebody created the index by hand with the `simple` collation. Run `migration plan`, which writes a `dropIndex` and a `createIndex`, and leave both. Drop the index by hand in that database, and run `db migrate`. A new database still cannot run the old migration, as before the upgrade.
@@ -74,7 +74,7 @@ For example, in a Prisma schema:
 First find out whether the database has both indexes, with the command in the next section. That is possible only when somebody created the collection by hand with a default collation that the contract does not set.
 
 - **The database does not have both.** Remove from the contract the index the database does not have, or either one if it has neither, and run `contract emit`. A migration that creates the second index has never applied: delete its folder, also when it creates both, and run `migration plan` again. Keep a migration that has applied.
-- **The database has both.** Keep both, and write the collection's collation on the index that has it, such as `@@index([email], map: "by_email", collationLocale: "en", collationStrength: 2)`. Run `contract emit`. With migrations, run `migration plan` and `db migrate`, which build that index again.
+- **The database has both.** Keep both, and write the collection's collation on the index that has it, such as `@@index([email], map: "by_email", collationLocale: "en", collationStrength: 2)`. Run `contract emit`. Without migrations, run `db sign`, which records the new contract; `db update` refuses such a collection, as before. With migrations, run `migration plan` and `db migrate`, which build that index again.
 
 ## `mongo-default-collation-indexes`
 
@@ -114,7 +114,7 @@ Do not change a `migration.ts` to fit the index somebody made by hand. The same 
 ### Keep `simple`
 
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
-2. Run `contract emit`. Without migrations, that is all.
+2. Run `contract emit`. Without migrations, run `db update`, which records the new contract and changes no index, and stop here. If it refuses because the contract does not set the collection's default collation, run `db sign` instead.
 3. With migrations, run `migration plan`. It writes a `dropIndex` and a `createIndex`. Leave both.
 4. In each database where the index is `simple`, drop it by hand: `db.people.dropIndex('email_1')`. Otherwise the migration stops with `MIGRATION.PRECHECK_FAILED`.
 5. Run `db migrate` right after that, which creates the index again. Until then nothing enforces a unique index.

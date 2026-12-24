@@ -109,7 +109,7 @@ The rules behind it:
 - A contract's index with a collation equals an index that has the fields it writes. `simple` equals an index reported without a collation.
 - An index of the database that equals no index of the contract is described as a contract would write it: without a collation when it has the collection's default, and with `{ locale: 'simple' }` when MongoDB reports none in a collection that has a default. A drop is written from this description.
 
-Two contracts are compared as written, without this step. So writing out the collection's default on an index makes `migration plan` drop and build it again, while `db update` finds nothing to do. Reading the collation by its meaning there would need MongoDB's defaults for each locale.
+Two contracts are compared as written, without this step. So writing out the collection's default on an index makes `migration plan` drop and build it again, while `db update` finds nothing to do. The rebuild is not needed; it is the price of comparing two contracts exactly.
 
 The rewritten forms are used for pairing only. Each create is built from the contract's own index, so `db init` and `db update` create exactly what `migration plan` writes.
 
