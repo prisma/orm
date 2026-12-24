@@ -36,6 +36,8 @@ The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a
 
 3. A team that signed with `8.0.1-ea.0` emits and signs again with the new release before step 7. The saved copy of its contract can be out of date, and step 7 plans from that copy: in a run it offered to rename a field dropped long before. *(1.1)*
 
+4. From now on don't run Prisma 6's `db pull` without looking at the result: it brings in Prisma 8's own collections (`prisma_signatures`, `prisma_config`, `prisma_ledger`) as models. `db push` leaves them alone (both run). *(2.1)*
+
 ## 4. Move the code, one call at a time
 
 1. **Reads first.** Compare results with Prisma 6 for a while. One document that does not fit fails the whole read, and the error names the first one. A `Json` field that holds a date, an ObjectId or a UUID can't be repaired before step 7: leave it out with `select`, and declare it `Bson` in the Prisma 8 schema. *(1.6)*
