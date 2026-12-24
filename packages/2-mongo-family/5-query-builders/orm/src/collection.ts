@@ -18,12 +18,14 @@ import {
 } from '@internal/framework-components/runtime';
 import {
   type AnyMongoTypeMaps,
+  DOCUMENT_ID,
   defaultMongoDomainNamespaceId,
   type ExtractMongoCodecTypes,
   type MongoContract,
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
   type MongoModelsMap,
+  mongoFillsDocumentId,
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
@@ -75,6 +77,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
+import { fixesDocumentId } from './document-id';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -276,6 +279,7 @@ export interface MongoCollection<
    * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
    * This means `update` values take precedence over `create` for overlapping fields on insert.
    * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
+   * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
@@ -692,7 +696,7 @@ export class MongoCollectionImpl<
       ),
       new Map(),
     );
-    const document = this.#toDocument(normalized);
+    const document = this.#requireDocumentId('create', this.#toDocument(normalized));
     const command = new InsertOneCommand(this.#collectionName, document);
     const results = await this.#drainPlan(command, this.#insertOneResultShape());
     return blindCast<
@@ -728,7 +732,7 @@ export class MongoCollectionImpl<
       );
       const command = new InsertManyCommand(
         self.#collectionName,
-        normalizedRows.map((d) => self.#toDocument(d)),
+        normalizedRows.map((d) => self.#requireDocumentId('createAll', self.#toDocument(d))),
       );
       const results = await self.#drainPlan(command, self.#insertManyResultShape());
       const { documents } = blindCast<
@@ -751,17 +755,20 @@ export class MongoCollectionImpl<
     this.#rejectIncludes('createAndCount');
     const defaultValueCache = new Map<string, unknown>();
     const documents = data.map((d) =>
-      this.#toDocument(
-        this.#withCreateDefaults(
-          this.#injectDiscriminator(
-            this.#stripUndefined(
-              blindCast<
-                Record<string, unknown>,
-                'resolved Mongo create-and-count input is a model-field value record'
-              >(d),
+      this.#requireDocumentId(
+        'createAndCount',
+        this.#toDocument(
+          this.#withCreateDefaults(
+            this.#injectDiscriminator(
+              this.#stripUndefined(
+                blindCast<
+                  Record<string, unknown>,
+                  'resolved Mongo create-and-count input is a model-field value record'
+                >(d),
+              ),
             ),
+            defaultValueCache,
           ),
-          defaultValueCache,
         ),
       ),
     );
@@ -905,9 +912,16 @@ export class MongoCollectionImpl<
         >(input.create),
       ),
     );
-    const allCreateFields = this.#toDocument(
-      this.#withCreateDefaults(explicitCreate, defaultValueCache),
+    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
+    const created = this.#requireDocumentId(
+      'upsert',
+      this.#toDocument(this.#withCreateDefaults(explicitCreate, defaultValueCache)),
     );
+    const { [DOCUMENT_ID]: _generatedId, ...createdWithoutId } = created;
+    const allCreateFields =
+      fixesDocumentId(filter) && !explicitCreateFields.has(DOCUMENT_ID)
+        ? createdWithoutId
+        : created;
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
@@ -949,7 +963,6 @@ export class MongoCollectionImpl<
 
     const explicitUpdateFields = topLevelUpdateFields(updateDoc);
     const withUpdateDefaults = this.#withUpdateDefaults(updateDoc, defaultValueCache);
-    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
     const generatedSetByCreate = Object.keys(withUpdateDefaults['$set'] ?? {}).filter(
       (field) => !explicitUpdateFields.has(field) && explicitCreateFields.has(field),
     );
@@ -1193,9 +1206,40 @@ export class MongoCollectionImpl<
         };
   }
 
-  #idFieldShape(): MongoFieldShape {
+  #documentIdField(): { readonly name: string; readonly field: ContractField } | undefined {
     const model = this.#modelWithVariantFields();
-    const idField = model === undefined ? undefined : ownDocumentIdFieldOf(model)?.field;
+    return model === undefined ? undefined : ownDocumentIdFieldOf(model);
+  }
+
+  /** Refuses a document to insert without an `_id` when MongoDB would fill it with a value the contract does not describe. */
+  #requireDocumentId(
+    method: 'create' | 'createAll' | 'createAndCount' | 'upsert',
+    document: Record<string, MongoValue>,
+  ): Record<string, MongoValue> {
+    if (Object.hasOwn(document, DOCUMENT_ID)) return document;
+    const id = this.#documentIdField();
+    if (id === undefined || mongoFillsDocumentId(id.field)) return document;
+    throw ormError(
+      'ORM.FIELD_REQUIRED',
+      `${method}() on model "${this.#modelName}" has no value for "${id.name}", the document id`,
+      {
+        why: `"${id.name}" is stored as _id. MongoDB fills a missing _id with an ObjectId, and "${id.name}" is not an ObjectId.`,
+        fix:
+          method === 'upsert'
+            ? `Give "${id.name}" a value in create, also when the filter names it.`
+            : `Give "${id.name}" a value.`,
+        meta: {
+          method,
+          model: this.#modelName,
+          field: id.name,
+          ...ifDefined('variant', this.#variantValue),
+        },
+      },
+    );
+  }
+
+  #idFieldShape(): MongoFieldShape {
+    const idField = this.#documentIdField()?.field;
     return idField
       ? contractFieldToMongoFieldShape(idField)
       : Object.freeze({ kind: 'unknown' as const });

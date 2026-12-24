@@ -1,0 +1,273 @@
+import { defineContract } from '@internal/mongo/contract-builder';
+import mongo from '@internal/mongo/runtime';
+import { MongoAndExpr, MongoFieldFilter, MongoOrExpr } from '@internal/mongo-query-ast/execution';
+import { timeouts } from '@repo/test-utils';
+import { MongoClient, ObjectId } from 'mongodb';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+const contract = defineContract({}, ({ field, model, type, gen }) => {
+  const Shape = model('Shape', {
+    collection: 'shapes',
+    fields: {
+      id: field.scalar(type.Int32()).mongo({ field: '_id' }),
+      kind: field.scalar(type.String()),
+    },
+    discriminator: { field: 'kind', variants: { Circle: { value: 'circle' } } },
+  });
+  return {
+    models: {
+      Counted: model('Counted', {
+        collection: 'counted',
+        fields: {
+          id: field.scalar(type.Int32()).mongo({ field: '_id' }),
+          label: field.scalar(type.String()),
+        },
+      }),
+      Dated: model('Dated', {
+        collection: 'dated',
+        fields: {
+          id: field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now()),
+          label: field.scalar(type.String()),
+          updatedAt: field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now()),
+        },
+      }),
+      Plain: model('Plain', {
+        collection: 'plain',
+        fields: {
+          id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+          label: field.scalar(type.String()),
+        },
+      }),
+      NoId: model('NoId', {
+        collection: 'no_id',
+        fields: { label: field.scalar(type.String()) },
+      }),
+      Shape,
+      Circle: model('Circle', {
+        collection: 'shapes',
+        base: Shape,
+        fields: { radius: field.scalar(type.Int32()) },
+      }),
+    },
+  };
+});
+
+const y2k = new Date('2000-01-01T00:00:00.000Z');
+const y3k = new Date('3000-01-01T00:00:00.000Z');
+
+describe('the document id of a MongoDB create', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  let replSet: MongoMemoryReplSet;
+  let client: MongoClient;
+  const dbName = 'document_id_on_create';
+  const commands: string[] = [];
+
+  beforeAll(async () => {
+    replSet = await MongoMemoryReplSet.create({
+      instanceOpts: [
+        { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
+      ],
+      replSet: { count: 1, storageEngine: 'wiredTiger' },
+    });
+    client = new MongoClient(replSet.getUri(), { monitorCommands: true });
+    client.on('commandStarted', ({ commandName }) => {
+      if (commandName === 'insert' || commandName === 'findAndModify') commands.push(commandName);
+    });
+    await client.connect();
+  }, timeouts.spinUpMongoMemoryServer);
+
+  beforeEach(async () => {
+    await client.db(dbName).dropDatabase();
+    commands.length = 0;
+  });
+
+  afterAll(async () => {
+    await client?.close();
+    await replSet?.stop();
+  }, timeouts.spinUpMongoMemoryServer);
+
+  const orm = () => mongo({ contract, mongoClient: client, dbName }).orm;
+  const stored = (collection: string) => client.db(dbName).collection(collection).find().toArray();
+
+  describe('when nothing fills it', () => {
+    const refusal = (method: string) => ({
+      code: 'ORM.FIELD_REQUIRED',
+      meta: { method, model: 'Counted', field: 'id' },
+    });
+
+    it('is required by every create method, before anything is sent', async () => {
+      const { counted } = orm();
+
+      // @ts-expect-error id is required
+      await expect(counted.create({ label: 'x' })).rejects.toMatchObject(refusal('create'));
+      await expect(
+        // @ts-expect-error id is required
+        counted.createAll([{ id: 1, label: 'x' }, { label: 'y' }]).toArray(),
+      ).rejects.toMatchObject(refusal('createAll'));
+      await expect(
+        // @ts-expect-error id is required
+        counted.createAndCount([{ id: 1, label: 'x' }, { label: 'y' }]),
+      ).rejects.toMatchObject(refusal('createAndCount'));
+      await expect(
+        // @ts-expect-error id is required
+        counted.where({ label: 'x' }).upsert({ create: { label: 'x' }, update: {} }),
+      ).rejects.toMatchObject(refusal('upsert'));
+      await expect(
+        // @ts-expect-error id is required, also when the filter names it
+        counted.where({ id: 1 }).upsert({ create: { label: 'x' }, update: {} }),
+      ).rejects.toMatchObject(refusal('upsert'));
+
+      expect(commands).toEqual([]);
+      expect(await stored('counted')).toEqual([]);
+    });
+
+    it('is required on a variant, and the refusal names the variant', async () => {
+      const circles = orm().shapes.variant('circle');
+
+      // @ts-expect-error id is required
+      await expect(circles.create({ radius: 2 })).rejects.toMatchObject({
+        code: 'ORM.FIELD_REQUIRED',
+        meta: { method: 'create', model: 'Shape', field: 'id', variant: 'circle' },
+      });
+      expect(await circles.create({ id: 1, radius: 2 })).toEqual({
+        id: 1,
+        kind: 'circle',
+        radius: 2,
+      });
+    });
+
+    it('is stored as given by an upsert, whether or not the filter names it', async () => {
+      const { counted } = orm();
+      const upsert = (id: number) => ({ create: { id, label: 'new' }, update: { label: 'old' } });
+
+      await counted.where({ id: 1 }).upsert(upsert(1));
+      await counted.where({ id: 1 }).upsert(upsert(1));
+      await counted.where({ label: 'none' }).upsert(upsert(2));
+
+      expect(await stored('counted')).toEqual([
+        { _id: 1, label: 'old' },
+        { _id: 2, label: 'old' },
+      ]);
+    });
+
+    it('cannot differ from the id the filter names', async () => {
+      await expect(
+        orm()
+          .counted.where({ id: 1 })
+          .upsert({ create: { id: 2, label: 'x' }, update: {} }),
+      ).rejects.toThrow('_id');
+      expect(await stored('counted')).toEqual([]);
+    });
+  });
+
+  describe('when the contract generates it', () => {
+    it('is generated by a create and by an upsert whose filter does not name it', async () => {
+      const { dated } = orm();
+      const start = Date.now();
+
+      const created = await dated.create({ label: 'created' });
+      const upserted = await dated
+        .where({ label: 'none' })
+        .upsert({ create: { label: 'upserted' }, update: {} });
+
+      expect(created.id.getTime()).toBeGreaterThanOrEqual(start);
+      expect(upserted.id.getTime()).toBeGreaterThanOrEqual(start);
+    });
+
+    it.each([
+      ['an object', { id: y2k }],
+      ['an equality expression', MongoFieldFilter.eq('id', y2k)],
+      [
+        'an equality inside nested ands',
+        MongoAndExpr.of([
+          MongoFieldFilter.eq('label', 'a'),
+          MongoAndExpr.of([MongoFieldFilter.eq('id', y2k)]),
+        ]),
+      ],
+    ])('is the one %s in the filter of an upsert names', async (_form, filter) => {
+      const upsert = () =>
+        orm()
+          .dated.where(filter)
+          .upsert({ create: { label: 'a' }, update: (u) => [u.updatedAt.set(y3k)] });
+
+      expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
+      expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
+      expect(await stored('dated')).toEqual([{ _id: y2k, label: 'a', updatedAt: y3k }]);
+    });
+
+    it('is the one the filter names when create sets a field that has an update default', async () => {
+      const upsert = () =>
+        orm()
+          .dated.where({ id: y2k })
+          .upsert({ create: { label: 'a', updatedAt: y3k }, update: { label: 'b' } });
+
+      expect(await upsert()).toEqual({ id: y2k, label: 'b', updatedAt: y3k });
+      const updated = await upsert();
+      expect(updated.id).toEqual(y2k);
+      expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
+    });
+
+    it.each([
+      ['a range', MongoFieldFilter.gt('id', y3k)],
+      ['a list of ids', MongoFieldFilter.in('id', [y2k, y3k])],
+      [
+        'a branch of an or',
+        MongoOrExpr.of([MongoFieldFilter.eq('id', y2k), MongoFieldFilter.eq('label', 'none')]),
+      ],
+    ])('is generated when the filter of an upsert has only %s', async (_form, filter) => {
+      const start = Date.now();
+      const { dated } = orm();
+
+      const plain = await dated.where(filter).upsert({ create: { label: 'a' }, update: {} });
+      const pipeline = await dated
+        .where(filter)
+        .upsert({ create: { label: 'b', updatedAt: y2k }, update: { label: 'c' } });
+
+      for (const { id } of [plain, pipeline]) {
+        expect(id.getTime()).toBeGreaterThanOrEqual(start);
+        expect(id.getTime()).toBeLessThan(y3k.getTime());
+      }
+    });
+
+    it('is the one create gives when it equals the one the filter names', async () => {
+      expect(
+        await orm()
+          .dated.where({ id: y2k })
+          .upsert({ create: { id: y2k, label: 'a' }, update: { updatedAt: y3k } }),
+      ).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
+    });
+  });
+
+  describe('when MongoDB fills it', () => {
+    it('may be left out of every create method', async () => {
+      const { plain, no_id: noId } = orm();
+
+      await plain.create({ label: 'a' });
+      await plain.createAll([{ label: 'b' }]);
+      await plain.createAndCount([{ label: 'c' }]);
+      await plain.where({ label: 'none' }).upsert({ create: { label: 'd' }, update: {} });
+      await noId.create({ label: 'e' });
+
+      const documents = [...(await stored('plain')), ...(await stored('no_id'))];
+      expect(documents.map(({ _id, label }) => [_id instanceof ObjectId, label])).toEqual([
+        [true, 'a'],
+        [true, 'b'],
+        [true, 'c'],
+        [true, 'd'],
+        [true, 'e'],
+      ]);
+    });
+
+    it('is the one the filter of an upsert names', async () => {
+      const id = new ObjectId().toHexString();
+
+      expect(
+        await orm()
+          .plain.where({ id })
+          .upsert({ create: { label: 'a' }, update: {} }),
+      ).toEqual({ id, label: 'a' });
+    });
+  });
+});

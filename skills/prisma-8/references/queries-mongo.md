@@ -180,6 +180,18 @@ await db.orm.users.where({ email: 'alice@example.com' }).upsert({
 });
 ```
 
+**The id of a new document.** `create`, `createAll`, `createAndCount` and the `create` half of `upsert` may leave out the field stored as `_id` when it is an `ObjectId`, which MongoDB fills, or when the schema generates it (`@onCreate(now())`). An id of any other type, such as `id String @id @map("_id")`, must be given: without it the call does not compile, and throws `ORM.FIELD_REQUIRED`. In an upsert whose filter is an equality on the id, `where({ id })`, the new document gets that id:
+
+```typescript
+// `id String @id @map("_id")`: name the id in the filter and in `create`.
+await db.orm.countries.where({ id: 'nl' }).upsert({
+  create: { id: 'nl', name: 'Netherlands' },
+  update: { name: 'Netherlands' },
+});
+```
+
+MongoDB refuses the write when `create` gives another id than the filter.
+
 **Changing every document on purpose.** Say so with `.where(all())`, importing `all` from `@prisma/orm-mongo/orm`. It lets `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every document the other filters match; a later `.where` narrows it:
 
 ```typescript

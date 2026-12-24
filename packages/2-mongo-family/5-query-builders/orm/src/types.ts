@@ -8,6 +8,7 @@ import type {
   MongoModelsMap,
   MongoUnboundFieldInputTypes,
   MongoUnboundFieldOutputTypes,
+  OBJECT_ID_CODEC_ID,
   OwnFieldStoredAs,
 } from '@internal/mongo-contract';
 import type { MongoPreparedParamRef } from '@internal/mongo-value';
@@ -368,11 +369,26 @@ type GeneratedOnCreateFields<
       : never
     : never;
 
-/** The field stored as `_id`, which MongoDB fills when a create leaves it out. */
+/** The field stored as `_id`. */
 type DocumentIdField<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
 > = OwnFieldStoredAs<TContract, ModelName, '_id'>;
+
+/** The field stored as `_id` when it is an ObjectId, which MongoDB fills when a create leaves it out. */
+type DocumentIdFieldMongoFills<
+  TContract extends MongoContract,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+> = {
+  [K in DocumentIdField<
+    TContract,
+    ModelName
+  >]: MongoModelsMap<TContract>[ModelName]['fields'][K] extends {
+    readonly type: { readonly kind: 'scalar'; readonly codecId: typeof OBJECT_ID_CODEC_ID };
+  }
+    ? K
+    : never;
+}[DocumentIdField<TContract, ModelName>];
 
 /**
  * Fields a document may leave out: nullable ones, which read back as `null`. The create input makes them optional, as the SQL ORM client does for nullable columns.
@@ -391,7 +407,7 @@ type OptionalOnCreate<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
 > =
-  | DocumentIdField<TContract, ModelName>
+  | DocumentIdFieldMongoFills<TContract, ModelName>
   | GeneratedOnCreateFields<TContract, ModelName>
   | NullableFields<TContract, ModelName>;
 
@@ -417,6 +433,37 @@ type VariantNullableFields<
     : never
   : never;
 
+/** The field stored as `_id` as `CreateInput` of the model takes it: optional or required, with its input type. */
+type DocumentIdInput<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+> = Pick<
+  CreateInput<TContract, ModelName>,
+  DocumentIdField<TContract, ModelName> & keyof CreateInput<TContract, ModelName>
+>;
+
+type VariantDocumentIdField<
+  TContract extends MongoContract,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  VariantValue extends string,
+> = VariantValue extends string
+  ? VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
+      keyof MongoModelsMap<TContract>
+    ? DocumentIdField<TContract, VK>
+    : never
+  : never;
+
+type VariantDocumentIdInput<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  VariantValue extends string,
+> = [VariantDocumentIdField<TContract, ModelName, VariantValue>] extends [never]
+  ? unknown
+  : VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
+        keyof MongoModelsMap<TContract>
+    ? DocumentIdInput<TContract, VK>
+    : unknown;
+
 type DiscriminatorField<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
@@ -436,24 +483,24 @@ export type VariantCreateInput<
   VariantValue extends string,
 > = Omit<
   VariantModelRow<TContract, ModelName, VariantValue>,
+  | DocumentIdField<TContract, ModelName>
+  | VariantDocumentIdField<TContract, ModelName, VariantValue>
   | OptionalOnCreate<TContract, ModelName>
   | VariantNullableFields<TContract, ModelName, VariantValue>
   | DiscriminatorField<TContract, ModelName>
 > &
-  Partial<
-    Pick<
-      ResolvedInputRow<TContract, ModelName>,
-      DocumentIdField<TContract, ModelName> & keyof ResolvedInputRow<TContract, ModelName>
-    >
-  > &
+  DocumentIdInput<TContract, ModelName> &
+  VariantDocumentIdInput<TContract, ModelName, VariantValue> &
   Partial<
     Pick<
       VariantModelRow<TContract, ModelName, VariantValue>,
-      (
+      Exclude<
         | GeneratedOnCreateFields<TContract, ModelName>
         | NullableFields<TContract, ModelName>
-        | VariantNullableFields<TContract, ModelName, VariantValue>
-      ) &
+        | VariantNullableFields<TContract, ModelName, VariantValue>,
+        | DocumentIdField<TContract, ModelName>
+        | VariantDocumentIdField<TContract, ModelName, VariantValue>
+      > &
         keyof VariantModelRow<TContract, ModelName, VariantValue>
     >
   >;

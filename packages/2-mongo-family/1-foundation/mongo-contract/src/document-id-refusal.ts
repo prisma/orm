@@ -2,6 +2,19 @@ import type { ContractField } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { bsonTypesOfCodec } from './mongo-data-type';
 
+/** The codec of an ObjectId, the only type of `_id` MongoDB generates. */
+export const OBJECT_ID_CODEC_ID = 'mongo/objectId@1';
+
+/**
+ * Whether MongoDB gives a document inserted without an `_id` one its contract describes. `idField` is the field stored as `_id`, or undefined when the model has none.
+ */
+export function mongoFillsDocumentId(idField: Pick<ContractField, 'type'> | undefined): boolean {
+  return (
+    idField === undefined ||
+    (idField.type.kind === 'scalar' && idField.type.codecId === OBJECT_ID_CODEC_ID)
+  );
+}
+
 /** The BSON types an `_id` cannot have: MongoDB refuses an array, a regular expression and undefined, and every document has an `_id`. */
 const FORBIDDEN_DOCUMENT_ID_BSON_TYPES: ReadonlySet<string> = new Set([
   'array',
