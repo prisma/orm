@@ -9,11 +9,10 @@ import {
 import type { SqlStorage } from './ir/sql-storage';
 
 /**
- * The SQL family's statically-named built-in entity kinds. `table` and
- * `valueSet` are promoted to top-level view accessors; pack-contributed kinds
+ * The SQL family's statically-named built-in entity kinds. They are promoted to top-level view accessors; pack-contributed kinds
  * (e.g. `policy`) stay under `.entries`.
  */
-export const SQL_BUILTIN_KINDS = ['table', 'valueSet', 'valueObject'] as const;
+export const SQL_BUILTIN_KINDS = ['table', 'view', 'valueSet', 'valueObject'] as const;
 export type SqlBuiltinKind = (typeof SQL_BUILTIN_KINDS)[number];
 
 type SqlEntries<TContract extends Contract<SqlStorage>> = DefaultNamespaceEntries<

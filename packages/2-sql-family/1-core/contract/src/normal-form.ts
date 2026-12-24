@@ -13,6 +13,10 @@ const sortTargets = [
     path: ['namespaces', '*', 'entries', 'table', '*'],
     arrayKeys: ['checks', 'foreignKeys', 'indexes', 'uniques'],
   },
+  {
+    path: ['namespaces', '*', 'entries', 'view', '*'],
+    arrayKeys: ['uniqueKeys'],
+  },
 ] as const satisfies readonly NamedArraySortTarget[];
 
 const nameOf = (entry: unknown): string =>
@@ -109,6 +113,13 @@ function normalTable(table: JsonRecord): JsonRecord {
   };
 }
 
+function normalView(view: JsonRecord): JsonRecord {
+  const kept = without(view, (key, value) => key === 'uniqueKeys' && isEmptyList(value));
+  return kept['columns'] === undefined
+    ? kept
+    : { ...kept, columns: mapValues(kept['columns'], normalColumn) };
+}
+
 function normalValueObject(valueObject: JsonRecord): JsonRecord {
   return valueObject['fields'] === undefined
     ? valueObject
@@ -120,6 +131,7 @@ function normalEntries(entries: JsonRecord): JsonRecord {
   return {
     ...kept,
     ...(kept['table'] !== undefined ? { table: mapValues(kept['table'], normalTable) } : {}),
+    ...(kept['view'] !== undefined ? { view: mapValues(kept['view'], normalView) } : {}),
     ...(kept['valueObject'] !== undefined
       ? { valueObject: mapValues(kept['valueObject'], normalValueObject) }
       : {}),
@@ -133,7 +145,7 @@ function normalNamespace(namespace: JsonRecord): JsonRecord {
 }
 
 /**
- * The SQL family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: `many: false` on a column or a value-object field, an empty `typeParams` on a column, a value-object field's type, a member of its union type or a storage type, an empty `checks` list, an index's empty `columns` and empty `options`, a foreign key's `true` or `false` `index` (the flag of contracts emitted before 0.16, which reads as absent) and its `onDelete`/`onUpdate` of `noAction`, and a namespace's empty entity-kind slot other than `table`. Every other value, including the contents of type parameters, index options and every entry a pack contributes, is kept as given. It then orders each table's `checks`, `foreignKeys`, `indexes` and `uniques` by name, and entries with no name, or the same name, by their content.
+ * The SQL family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: `many: false` on a column of a table or a view or on a value-object field, an empty `typeParams` on a column, a value-object field's type, a member of its union type or a storage type, a table's empty `checks` list, a view's empty `uniqueKeys` list, an index's empty `columns` and empty `options`, a foreign key's `true` or `false` `index` (the flag of contracts emitted before 0.16, which reads as absent) and its `onDelete`/`onUpdate` of `noAction`, and a namespace's empty entity-kind slot other than `table`. Every other value, including the contents of type parameters, index options and every entry a pack contributes, is kept as given. It then orders each table's `checks`, `foreignKeys`, `indexes` and `uniques` and each view's `uniqueKeys` by name, and entries with no name, or the same name, by their content. The columns of a key stay in the order given, on a view as on a table.
  */
 export const normalizeSqlStorage: NormalizeStorage = (storage) => {
   const plain: unknown = storage === undefined ? storage : JSON.parse(JSON.stringify(storage));

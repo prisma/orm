@@ -15,6 +15,8 @@ import type {
   ReferentialAction,
   SqlNamespaceBase,
   SqlNamespaceInput,
+  ViewControlPolicy,
+  ViewUniqueKey,
 } from '@internal/sql-contract/types';
 import type { EnumTypeHandle } from './enum-type';
 
@@ -181,7 +183,7 @@ export interface RelationNode {
   readonly fieldName: string;
   readonly toModel: string;
   /**
-   * Physical table of the related model. Undefined only for a cross-space
+   * Physical table or view of the related model. Undefined only for a cross-space
    * relation whose handle carries no static table name.
    */
   readonly toTable: string | undefined;
@@ -315,6 +317,29 @@ export interface ModelNode extends TableProperties {
   readonly base?: CrossReference;
 }
 
+/** A scalar field of a model read from a view. A view is not written, so the field has no default. */
+export type ViewFieldNode = Omit<FieldNode, 'default' | 'executionDefaults'>;
+
+/** A field of a model read from a view, typed by a value object. A view is not written, so the field has no default. */
+export type ViewValueObjectFieldNode = Omit<ValueObjectFieldNode, 'default' | 'executionDefaults'>;
+
+/**
+ * A model read from a view that someone else creates, plain or materialized. It states nothing Prisma would create, enforce or write.
+ */
+export interface ViewNode {
+  readonly modelName: string;
+  readonly viewName: string;
+  /** Namespace coordinate of the view. Omitted or empty means the target's default namespace. */
+  readonly namespaceId?: string;
+  readonly fields: readonly (ViewFieldNode | ViewValueObjectFieldNode)[];
+  /** The columns the author says identify a row. The database does not enforce it. */
+  readonly uniqueKeys?: readonly ViewUniqueKey[];
+  /** A relation with a view on either side has no foreign key. */
+  readonly relations?: readonly RelationNode[];
+  /** `external` when omitted. The contract's default policy does not apply to a view. */
+  readonly control?: ViewControlPolicy;
+}
+
 /**
  * A table's storage declared without a model. Naming a table a model maps adds columns to it and nothing else; naming any other table declares the whole table.
  */
@@ -357,6 +382,8 @@ export interface ContractDefinition {
   /** Target-supplied factory that materialises a `SqlNamespaceBase` concretion for a declared namespace coordinate. */
   readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
   readonly models: readonly ModelNode[];
+  /** Models read from a view. */
+  readonly views?: readonly ViewNode[];
   /** Storage no model maps: columns added to a model's table, and tables with no model. */
   readonly tables?: readonly TableNode[];
   readonly valueObjects?: readonly ValueObjectNode[];

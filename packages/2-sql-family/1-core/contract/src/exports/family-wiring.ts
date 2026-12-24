@@ -32,6 +32,8 @@ export type { AuthoredIndexInput } from '../index-naming';
 export { isAuthoredIndexInput, lowerAuthoredIndex } from '../index-naming';
 export type { IndexTypeRegistry } from '../index-types';
 export { indexTypeRegistryOf } from '../index-types';
+export type { ModelSource } from '../model-source';
+export { isSqlViewModelStorage, modelSourceName, modelSourceOf } from '../model-source';
 export { normalizeSqlDomain } from '../normal-form';
 export {
   findSqlDataTypeCollision,

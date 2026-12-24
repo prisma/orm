@@ -13,6 +13,7 @@ import {
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
+  isViewNode,
   type ModelLookups,
   modelNamespaceId,
 } from './model-references';
@@ -104,6 +105,20 @@ export function resolveForeignKey(
     'Foreign key',
   );
   assertTargetTableMatches(sourceTable.owner, targetModel, fk.references.table, 'Foreign key');
+  if (options.constraint && isViewNode(targetModel)) {
+    throw contractError(
+      'CONTRACT.FOREIGN_KEY_INVALID',
+      `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references model "${targetModel.modelName}", which is read from view "${targetModel.viewName}". A foreign key can only reference a table; remove it and keep the relation.`,
+      {
+        meta: {
+          ...referenceOwnerMeta(sourceTable.owner),
+          targetModel: targetModel.modelName,
+          view: targetModel.viewName,
+          reason: 'references-view',
+        },
+      },
+    );
+  }
   return {
     source,
     target: {

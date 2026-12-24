@@ -18,6 +18,7 @@ import {
 } from './storage-type-instance';
 import type { StorageValueObject } from './storage-value-object';
 import type { StorageValueSet } from './storage-value-set';
+import type { StorageView } from './storage-view';
 
 /**
  * Polymorphic value type for document-scoped `SqlStorage.types` entries
@@ -93,11 +94,12 @@ export interface SqlStorageInput<THash extends string = string> {
 /**
  * The typed `entries` shape for SQL family namespaces. The open dictionary
  * is intersected with optional known-kind maps so that `ns.entries.table`,
- * `ns.entries.valueSet` and `ns.entries.valueObject` resolve without a cast, while unknown pack-
+ * `ns.entries.view`, `ns.entries.valueSet` and `ns.entries.valueObject` resolve without a cast, while unknown pack-
  * contributed kinds remain valid (the `Record` part allows any string key).
  */
 export type SqlNamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>> & {
   readonly table?: Readonly<Record<string, StorageTable>>;
+  readonly view?: Readonly<Record<string, StorageView>>;
   readonly valueSet?: Readonly<Record<string, StorageValueSet>>;
   readonly valueObject?: Readonly<Record<string, StorageValueObject>>;
 };

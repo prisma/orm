@@ -6,18 +6,25 @@ import {
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
-import type { ModelNode, RelationNode } from './contract-definition';
+import type { RelationNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
+  isViewNode,
   type ModelLookups,
   modelNamespaceId,
+  sourceNameOf,
+  type TableOrViewModelNode,
 } from './model-references';
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
 
-function toOneRelationNullable(semanticModel: ModelNode, relation: RelationNode): boolean {
+/** The nullability a to-one relation states. An optional relation over required fields passes here: whether it has a foreign key, which rules it out, is known when the tables are built (`assertOptionalRelationsHaveNoForeignKey`). */
+function toOneRelationNullable(
+  semanticModel: TableOrViewModelNode,
+  relation: RelationNode,
+): boolean {
   const location = `Relation "${semanticModel.modelName}.${relation.fieldName}"`;
   if (relation.nullable === undefined) {
     throw contractError(
@@ -40,7 +47,7 @@ function toOneRelationNullable(semanticModel: ModelNode, relation: RelationNode)
       .map((field) => field.nullable),
     ownsReference: relation.cardinality === 'N:1',
   });
-  if (contradiction !== undefined) {
+  if (contradiction !== undefined && contradiction !== 'declared-optional') {
     throw contractError(
       'CONTRACT.RELATION_INVALID',
       relation.cardinality === 'N:1'
@@ -58,7 +65,8 @@ function toOneRelationNullable(semanticModel: ModelNode, relation: RelationNode)
   return relation.nullable;
 }
 
-function uniqueColumnSets(model: ModelNode): readonly (readonly string[])[] {
+function uniqueColumnSets(model: TableOrViewModelNode): readonly (readonly string[])[] {
+  if (isViewNode(model)) return (model.uniqueKeys ?? []).map((key) => key.columns);
   return [
     ...(model.id !== undefined ? [model.id.columns] : []),
     ...(model.uniques ?? []).map((unique) => unique.columns),
@@ -71,9 +79,9 @@ function uniqueColumnSets(model: ModelNode): readonly (readonly string[])[] {
 }
 
 function assertHasOneKeyUnique(
-  semanticModel: ModelNode,
+  semanticModel: TableOrViewModelNode,
   relation: RelationNode,
-  targetModel: ModelNode,
+  targetModel: TableOrViewModelNode,
   targetFields: readonly string[],
 ): void {
   const key = new Set(relation.on.childColumns);
@@ -98,12 +106,29 @@ function assertHasOneKeyUnique(
 
 function buildThroughDescriptor(
   through: NonNullable<RelationNode['through']>,
-  tableNamespaceByName: ReadonlyMap<string, string>,
-  targetModel: ModelNode,
+  { tableNamespaceByName, modelsByCoordinate, defaultNamespaceId }: ModelLookups,
+  targetModel: TableOrViewModelNode,
   modelName: string,
   fieldName: string,
-  defaultNamespaceId: string,
 ): ContractRelationThrough {
+  // Junction table names are unique per namespace, not globally. Prefer the
+  // junction's own declared namespace (carried on the through node); fall back to
+  // the target's default namespace. Resolving by bare table name would pick the
+  // wrong namespace when the same junction table name exists in two namespaces.
+  const junctionNamespaceId = through.namespaceId ?? defaultNamespaceId;
+  const junctionView = [...modelsByCoordinate.values()].find(
+    (model) =>
+      isViewNode(model) &&
+      model.viewName === through.table &&
+      modelNamespaceId(model, defaultNamespaceId) === junctionNamespaceId,
+  );
+  if (junctionView !== undefined) {
+    throw contractError(
+      'CONTRACT.RELATION_INVALID',
+      `Relation "${modelName}.${fieldName}" goes through model "${junctionView.modelName}", which is read from view "${through.table}". The junction of a many-to-many relation is a table.`,
+      { meta: { modelName, relationName: fieldName, reason: 'junction-is-view' } },
+    );
+  }
   if (!tableNamespaceByName.has(through.table)) {
     throw contractError(
       'CONTRACT.MODEL_UNKNOWN',
@@ -111,27 +136,25 @@ function buildThroughDescriptor(
       { meta: { sourceModel: modelName, relationName: fieldName, junctionTable: through.table } },
     );
   }
-  // Junction table names are unique per namespace, not globally. Prefer the
-  // junction's own declared namespace (carried on the through node); fall back to
-  // the target's default namespace. Resolving by bare table name would pick the
-  // wrong namespace when the same junction table name exists in two namespaces.
-  const namespaceId = through.namespaceId ?? defaultNamespaceId;
-
   return {
     table: through.table,
-    namespaceId,
+    namespaceId: junctionNamespaceId,
     parentColumns: through.parentColumns,
     childColumns: through.childColumns,
     targetColumns: targetColumnsForJunction(targetModel, fieldName),
   };
 }
 
-function targetColumnsForJunction(targetModel: ModelNode, fieldName: string): readonly string[] {
-  const primaryKeyColumns = targetModel.id?.columns;
+function targetColumnsForJunction(
+  targetModel: TableOrViewModelNode,
+  fieldName: string,
+): readonly string[] {
+  const primaryKeyColumns = isViewNode(targetModel) ? undefined : targetModel.id?.columns;
   if (primaryKeyColumns && primaryKeyColumns.length > 0) {
     return primaryKeyColumns;
   }
-  const firstUnique = targetModel.uniques?.find((u) => u.columns.length > 0);
+  const uniques = isViewNode(targetModel) ? targetModel.uniqueKeys : targetModel.uniques;
+  const firstUnique = uniques?.find((u) => u.columns.length > 0);
   if (firstUnique) {
     return firstUnique.columns;
   }
@@ -144,9 +167,9 @@ function targetColumnsForJunction(targetModel: ModelNode, fieldName: string): re
 
 /** The field of `model` that maps a relation's join column. A relation joins on fields, so a column no field maps is refused. */
 function joinFieldOf(
-  owner: ModelNode,
+  owner: TableOrViewModelNode,
   relation: RelationNode,
-  model: ModelNode,
+  model: TableOrViewModelNode,
   columnToField: ReadonlyMap<string, string>,
   column: string,
 ): string {
@@ -154,7 +177,7 @@ function joinFieldOf(
   if (field !== undefined) return field;
   throw contractError(
     'CONTRACT.RELATION_INVALID',
-    `Relation "${owner.modelName}.${relation.fieldName}" joins on column "${column}" of table "${model.tableName}", which no field of model "${model.modelName}" maps. A relation joins on fields; declare a field for the column.`,
+    `Relation "${owner.modelName}.${relation.fieldName}" joins on column "${column}" of ${isViewNode(model) ? 'view' : 'table'} "${sourceNameOf(model)}", which no field of model "${model.modelName}" maps. A relation joins on fields; declare a field for the column.`,
     {
       meta: {
         modelName: owner.modelName,
@@ -168,7 +191,7 @@ function joinFieldOf(
 
 /** Lowers a model's relations. `columnToField` maps the model's columns to the fields that hold them. */
 export function lowerRelations(
-  semanticModel: ModelNode,
+  semanticModel: TableOrViewModelNode,
   columnToField: ReadonlyMap<string, string>,
   lookups: ModelLookups,
 ): Record<string, ContractRelation> {
@@ -227,7 +250,7 @@ export function lowerRelations(
         : modelNamespaceId(targetModel, defaultNamespaceId),
     );
     const joinField = (
-      model: ModelNode,
+      model: TableOrViewModelNode,
       fields: ReadonlyMap<string, string>,
       column: string,
     ): string => joinFieldOf(semanticModel, relation, model, fields, column);
@@ -265,11 +288,10 @@ export function lowerRelations(
           on,
           through: buildThroughDescriptor(
             relation.through,
-            lookups.tableNamespaceByName,
+            lookups,
             targetModel,
             semanticModel.modelName,
             relation.fieldName,
-            defaultNamespaceId,
           ),
         },
         relationSite,

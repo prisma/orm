@@ -37,7 +37,18 @@ import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
 import { assertFormatVersionHolds } from './format-version';
 import { sameColumns, startsWithColumns } from './index-equivalence';
-import { resolveSqlToOneRelationStorage } from './relation-storage';
+import { nonEmptyTypeParams } from './ir/storage-type-instance';
+import {
+  isSqlViewModelStorage,
+  type ModelSource,
+  modelSourceName,
+  modelSourceOf,
+} from './model-source';
+import {
+  isOptionalOverRequiredColumns,
+  relationHasForeignKey,
+  resolveSqlToOneRelationStorage,
+} from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
 
 export { missingBaseKeyLink } from './base-key-link';
@@ -59,6 +70,7 @@ export {
   ReferentialActionSchema,
   StorageTableSchema,
   StorageValueSetSchema,
+  StorageViewSchema,
 } from './ir/storage-entry-schemas';
 export { validateSqlFieldsAndVariantStorage } from './variant-validation';
 
@@ -66,11 +78,12 @@ import type {
   CheckConstraint,
   ForeignKey,
   Index,
-  SqlModelStorage,
   SqlStorage,
+  SqlTableOrViewModelStorage,
   StorageColumn,
   StorageTable,
   StorageTypeInstanceInput,
+  StorageView,
 } from './types';
 
 const ControlPolicySchema = type("'managed' | 'tolerated' | 'external' | 'observed'");
@@ -401,6 +414,57 @@ function eachStorageTable(storage: NamespacedStorageWalk) {
   );
 }
 
+function eachStorageView(storage: NamespacedStorageWalk) {
+  return Object.entries(storage.namespaces).flatMap(([namespaceId, ns]) =>
+    Object.entries(ns.entries['view'] ?? {}).map(([viewName, view]) => ({
+      namespaceId,
+      viewName,
+      view: blindCast<StorageView, 'view entry in structurally validated SQL storage'>(view),
+      tables: ns.entries['table'] ?? {},
+    })),
+  );
+}
+
+/** What a view may not have in common with, or be named by, the rest of its namespace: a table of its name, and an entity of a table such as a row policy. */
+function validateViewNames(storage: SqlStorage, errors: string[]): void {
+  for (const { namespaceId, viewName, tables } of eachStorageView(storage)) {
+    if (Object.hasOwn(tables, viewName)) {
+      errors.push(
+        `Namespace "${namespaceId}" has a table and a view named "${viewName}"; a table and a view of one namespace cannot have the same name`,
+      );
+    }
+    const entries = storage.namespaces[namespaceId]?.entries ?? {};
+    for (const [entityKind, slot] of Object.entries(entries)) {
+      if (entityKind === 'table' || entityKind === 'view') continue;
+      for (const [entityName, entity] of Object.entries(slot ?? {})) {
+        if (typeof entity !== 'object' || entity === null) continue;
+        if (Reflect.get(entity, 'tableName') !== viewName) continue;
+        errors.push(
+          `Namespace "${namespaceId}" ${entityKind} "${entityName}" is declared on "${viewName}", which is a view; only a table can have it`,
+        );
+      }
+    }
+  }
+}
+
+function validateViewUniqueKeys(storage: SqlStorage, errors: string[]): void {
+  for (const { namespaceId, viewName, view } of eachStorageView(storage)) {
+    const seen = new Set<string>();
+    for (const { columns } of view.uniqueKeys ?? []) {
+      const coordinate = `Namespace "${namespaceId}" view "${viewName}"`;
+      const duplicateColumn = findDuplicateValue(columns);
+      if (duplicateColumn !== undefined) {
+        errors.push(`${coordinate}: unique key contains duplicate column "${duplicateColumn}"`);
+      }
+      const signature = JSON.stringify(columns);
+      if (seen.has(signature)) {
+        errors.push(`${coordinate}: duplicate unique key on columns [${columns.join(', ')}]`);
+      }
+      seen.add(signature);
+    }
+  }
+}
+
 function findDuplicateValue(values: readonly string[]): string | undefined {
   const seen = new Set<string>();
   for (const value of values) {
@@ -495,12 +559,21 @@ const ModelStorageFieldSchema = type({
   'nullable?': 'boolean',
 });
 
-const ModelStorageSchema = type({
+const TableModelStorageSchema = type({
   '+': 'reject',
   table: 'string',
   namespaceId: 'string',
   fields: type({ '[string]': ModelStorageFieldSchema }),
 });
+
+const ViewModelStorageSchema = type({
+  '+': 'reject',
+  view: 'string',
+  namespaceId: 'string',
+  fields: type({ '[string]': ModelStorageFieldSchema }),
+});
+
+const ModelStorageSchema = TableModelStorageSchema.or(ViewModelStorageSchema);
 
 const ContractRelationThroughSchema = type({
   '+': 'reject',
@@ -753,11 +826,15 @@ function foreignKeyBackingError(table: StorageTable, fk: ForeignKey): string | u
  * - `setNull` referential action on a non-nullable FK column (would fail at runtime)
  * - `setDefault` referential action on a non-nullable FK column without a DEFAULT (would fail at runtime)
  * - a foreign key whose `index` is an index, primary key or unique constraint its table does not have
+ * - a view with the name of a table of its namespace, or that a table's entity such as a row policy names
+ * - duplicate unique keys of a view, and duplicate columns within one
  */
 export function validateStorageSemantics(storage: SqlStorage): string[] {
   const errors: string[] = [];
 
   validateTableScopedEntryNames(storage, errors);
+  validateViewNames(storage, errors);
+  validateViewUniqueKeys(storage, errors);
 
   for (const { namespaceId, tableName, table: rawTable } of eachStorageTable(storage)) {
     const table = blindCast<StorageTable, 'table entry in structurally validated SQL storage'>(
@@ -893,13 +970,13 @@ export function validateStorageSemantics(storage: SqlStorage): string[] {
 }
 
 /**
- * SQL storage logical-consistency checks: every model.storage.table resolves to a real table, every domain field has a model.storage.fields entry, and every model.storage.fields[*].column resolves to a real column. Throws `ContractValidationError` on the first mismatch.
+ * SQL storage logical-consistency checks: every model's storage names a real table or view, every domain field has a model.storage.fields entry, and every model.storage.fields[*].column resolves to a real column. Throws `ContractValidationError` on the first mismatch.
  */
 export function validateModelStorageReferences(contract: Contract<SqlStorage>): void {
   for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
     for (const [modelName, model] of Object.entries(namespace.models)) {
       const modelStorage = blindCast<
-        SqlModelStorage,
+        SqlTableOrViewModelStorage,
         'model storage validated by ModelStorageSchema'
       >(model.storage);
       const qualifiedName = `${namespaceId}:${modelName}`;
@@ -911,19 +988,17 @@ export function validateModelStorageReferences(contract: Contract<SqlStorage>): 
         );
       }
 
-      const storageTable = modelStorage.table;
-      const storageNs = ownEntry(contract.storage.namespaces, storageNamespaceId);
-      const rawTable = ownEntry(storageNs?.entries.table, storageTable);
-      if (rawTable === undefined) {
+      const { entityKind, name: sourceName } = modelSourceName(modelStorage);
+      const source = modelSourceOf(contract.storage, modelStorage);
+      if (source === undefined) {
         throw new ContractValidationError(
-          `Model "${qualifiedName}" references non-existent table "${storageNamespaceId}.${storageTable}"`,
+          `Model "${qualifiedName}" references non-existent ${entityKind} "${storageNamespaceId}.${sourceName}"`,
           'storage',
         );
       }
-
-      const table = blindCast<StorageTable, 'table entry in structurally validated SQL storage'>(
-        rawTable,
-      );
+      if (isSqlViewModelStorage(modelStorage)) {
+        assertViewModelIsNotPolymorphic(qualifiedName, model);
+      }
 
       for (const fieldName of Object.keys(model.fields)) {
         if (!Object.hasOwn(modelStorage.fields, fieldName)) {
@@ -934,17 +1009,28 @@ export function validateModelStorageReferences(contract: Contract<SqlStorage>): 
         }
       }
 
-      const columnNames = new Set(Object.keys(table.columns));
+      const columnNames = new Set(Object.keys(source.columns));
       for (const [fieldName, field] of Object.entries(modelStorage.fields)) {
         if (!columnNames.has(field.column)) {
           throw new ContractValidationError(
-            `Model "${qualifiedName}" field "${fieldName}" references non-existent column "${field.column}" in table "${storageTable}"`,
+            `Model "${qualifiedName}" field "${fieldName}" references non-existent column "${field.column}" in ${entityKind} "${sourceName}"`,
             'storage',
           );
         }
       }
     }
   }
+}
+
+function assertViewModelIsNotPolymorphic(qualifiedName: string, model: ContractModel): void {
+  const key = (['base', 'discriminator', 'variants'] as const).find(
+    (candidate) => model[candidate] !== undefined,
+  );
+  if (key === undefined) return;
+  throw new ContractValidationError(
+    `Model "${qualifiedName}" is read from a view and has "${key}"; a model read from a view is neither a variant nor the base of one`,
+    'domain',
+  );
 }
 
 /** The names of a model's own fields and of the fields it inherits from its base models. */
@@ -992,6 +1078,12 @@ export function validateRelationJoinFields(contract: Contract<SqlStorage>): void
         }
         if (relation.cardinality === 'N:M') {
           const { namespaceId: junctionNamespaceId, table: junctionTable } = relation.through;
+          if (isView(contract, junctionNamespaceId, junctionTable)) {
+            throw new ContractValidationError(
+              `${location} goes through "${junctionNamespaceId}.${junctionTable}", which is a view; the junction of a many-to-many relation is a table`,
+              'domain',
+            );
+          }
           for (const column of relation.on.targetFields) {
             if (!lookupStorageColumn(contract, junctionNamespaceId, junctionTable, column)) {
               throw new ContractValidationError(
@@ -1029,9 +1121,10 @@ export function validateExecutionDefaultsTargetMappedColumns(contract: Contract<
   for (const namespace of Object.values(contract.domain.namespaces)) {
     for (const model of Object.values(namespace.models)) {
       const modelStorage = blindCast<
-        SqlModelStorage,
+        SqlTableOrViewModelStorage,
         'model storage validated by ModelStorageSchema'
       >(model.storage);
+      if (isSqlViewModelStorage(modelStorage)) continue;
       for (const field of Object.values(modelStorage.fields)) {
         mappedColumns.add(
           JSON.stringify([modelStorage.namespaceId, modelStorage.table, field.column]),
@@ -1041,6 +1134,12 @@ export function validateExecutionDefaultsTargetMappedColumns(contract: Contract<
   }
 
   for (const { ref } of contract.execution?.mutations.defaults ?? []) {
+    if (isView(contract, ref.namespace, ref.entry)) {
+      throw new ContractValidationError(
+        `Execution default for column "${ref.field}" targets view "${ref.namespace}.${ref.entry}"; a view is not written, so its columns have no defaults`,
+        'storage',
+      );
+    }
     if (!mappedColumns.has(JSON.stringify([ref.namespace, ref.entry, ref.field]))) {
       throw new ContractValidationError(
         `Execution default for column "${ref.field}" of table "${ref.namespace}.${ref.entry}" targets a column no field maps; execution defaults are declared on fields. Give the column a database default instead.`,
@@ -1127,6 +1226,12 @@ export function validateSqlStorageConsistency(contract: Contract<SqlStorage>): v
         const targetNamespace = ownEntry(contract.storage.namespaces, fk.target.namespaceId);
         const referencedRaw = ownEntry(targetNamespace?.entries.table, fk.target.tableName);
         if (referencedRaw === undefined) {
+          if (isView(contract, fk.target.namespaceId, fk.target.tableName)) {
+            throw new ContractValidationError(
+              `Namespace "${namespaceId}" table "${tableName}" foreignKey references view "${fk.target.namespaceId}.${fk.target.tableName}"; a foreign key can only reference a table`,
+              'storage',
+            );
+          }
           throw new ContractValidationError(
             `Namespace "${namespaceId}" table "${tableName}" foreignKey references non-existent table "${fk.target.namespaceId}.${fk.target.tableName}"`,
             'storage',
@@ -1153,6 +1258,19 @@ export function validateSqlStorageConsistency(contract: Contract<SqlStorage>): v
           'storage',
         );
       }
+    }
+  }
+}
+
+/** A unique key of a view names columns the view has. */
+function validateViewConsistency(contract: Contract<SqlStorage>): void {
+  for (const { namespaceId, viewName, view } of eachStorageView(contract.storage)) {
+    for (const column of (view.uniqueKeys ?? []).flatMap(({ columns }) => columns)) {
+      if (Object.hasOwn(view.columns, column)) continue;
+      throw new ContractValidationError(
+        `Namespace "${namespaceId}" view "${viewName}" unique key references non-existent column "${column}"`,
+        'storage',
+      );
     }
   }
 }
@@ -1214,6 +1332,7 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
     storage: validated.storage,
   });
   validateSqlStorageConsistency(validated);
+  validateViewConsistency(validated);
   const semanticErrors = validateStorageSemantics(validated.storage);
   if (semanticErrors.length > 0) {
     throw new ContractValidationError(
@@ -1230,14 +1349,18 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
 }
 
 /**
- * A same-space to-one relation that states `nullable` must agree with its local FK columns:
- * nullable exactly when one of them is nullable (a column that cannot be resolved counts as
- * nullable). A relation without the flag is left to hydration, which derives it the same way.
+ * A same-space to-one relation that states `nullable` must agree with its local columns: it is
+ * nullable when one of them is (a column that cannot be resolved counts as nullable). When none is,
+ * it is required, or nullable if the contract declares no foreign key for it, since then nothing
+ * guarantees the related row. A relation without the flag is left to hydration, which derives it
+ * from the columns.
  */
 function validateToOneRelationNullabilityAgainstStorage(contract: Contract<SqlStorage>): void {
   for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
     for (const [modelName, model] of Object.entries(namespace.models)) {
-      const storage = blindCast<SqlModelStorage, 'SQL contract model storage'>(model.storage);
+      const storage = blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(
+        model.storage,
+      );
       for (const [relationName, relation] of Object.entries(model.relations)) {
         const isSameSpaceToOne =
           'on' in relation &&
@@ -1259,19 +1382,30 @@ function validateToOneRelationNullabilityAgainstStorage(contract: Contract<SqlSt
         }
         const anyNullable = columns.some((column) => column.nullable);
         if (relation.nullable === anyNullable) continue;
+        if (
+          isOptionalOverRequiredColumns(contract, storage, relation) &&
+          !relationHasForeignKey(contract, storage, relation)
+        ) {
+          continue;
+        }
         const columnList = columns
           .filter((column) => column.nullable !== relation.nullable)
           .map((column) => `"${column.name}"`)
           .join(', ');
         throw new ContractValidationError(
           relation.nullable
-            ? `${location} is nullable but every local FK column is NOT NULL (columns ${columnList})`
+            ? `${location} is nullable but every local FK column is NOT NULL (columns ${columnList}), and its foreign key guarantees the related row`
             : `${location} is required but a local FK column is nullable (columns ${columnList})`,
           'storage',
         );
       }
     }
   }
+}
+
+function isView(contract: Contract<SqlStorage>, namespaceId: string, name: string): boolean {
+  const views = ownEntry(contract.storage.namespaces, namespaceId)?.entries.view;
+  return ownEntry(views, name) !== undefined;
 }
 
 function ownEntry<Entry>(
@@ -1305,6 +1439,20 @@ function describeColumnType(column: StorageColumn): string {
     : `${column.dataType} ${canonicalizeJson(column.typeParams)}`;
 }
 
+/** Whether a junction column has the type of the model column it joins. A view's column without type parameters states none, so the junction's are not compared with it. */
+function joinsSameType(
+  junctionColumn: StorageColumn,
+  modelColumn: StorageColumn,
+  modelSourceKind: ModelSource['entityKind'],
+  dataTypes: Pick<DataTypeLookup, 'get'>,
+): boolean {
+  if (modelSourceKind === 'view' && nonEmptyTypeParams(modelColumn.typeParams) === undefined) {
+    const { typeParams: _, ...withoutParams } = junctionColumn;
+    return sameSqlColumnType(withoutParams, modelColumn, dataTypes);
+  }
+  return sameSqlColumnType(junctionColumn, modelColumn, dataTypes);
+}
+
 /**
  * Validates one side of an N:M join: the junction columns and the model
  * columns they pair against positionally must be equal in number, exist in
@@ -1336,8 +1484,7 @@ function validateThroughJoinSide(input: {
    * column names (the `through.*Columns` arrays).
    */
   readonly model?: {
-    readonly namespaceId: string;
-    readonly table: string;
+    readonly storage: SqlTableOrViewModelStorage;
     readonly fieldToColumn?: Readonly<Record<string, { readonly column: string }>>;
   };
   readonly junctionColumns: readonly string[];
@@ -1379,30 +1526,30 @@ function validateThroughJoinSide(input: {
     if (model === undefined) {
       continue;
     }
+    const { entityKind, name } = modelSourceName(model.storage);
+    const modelSource = `${entityKind} "${model.storage.namespaceId}.${name}"`;
     let modelColumnName = modelColumnRef;
     if (model.fieldToColumn !== undefined) {
       const mapped = model.fieldToColumn[modelColumnRef];
       if (mapped === undefined) {
         throw fail(
-          `${input.modelColumnsLabel} references field "${modelColumnRef}" absent from model on table "${model.namespaceId}.${model.table}".`,
+          `${input.modelColumnsLabel} references field "${modelColumnRef}" absent from model on ${modelSource}.`,
         );
       }
       modelColumnName = mapped.column;
     }
-    const modelColumn = lookupStorageColumn(
-      input.contract,
-      model.namespaceId,
-      model.table,
+    const modelColumn = ownEntry(
+      modelSourceOf(input.contract.storage, model.storage)?.columns,
       modelColumnName,
     );
     if (modelColumn === undefined) {
       throw fail(
-        `${input.modelColumnsLabel} references column "${modelColumnName}" absent from table "${model.namespaceId}.${model.table}".`,
+        `${input.modelColumnsLabel} references column "${modelColumnName}" absent from ${modelSource}.`,
       );
     }
-    if (!sameSqlColumnType(junctionColumn, modelColumn, input.dataTypes)) {
+    if (!joinsSameType(junctionColumn, modelColumn, entityKind, input.dataTypes)) {
       throw fail(
-        `joins "${input.junctionTable}.${junctionColumnName}" (${describeColumnType(junctionColumn)}) with "${model.table}.${modelColumnName}" (${describeColumnType(modelColumn)}) of differing storage type; junction columns must match the type of the column they reference.`,
+        `joins "${input.junctionTable}.${junctionColumnName}" (${describeColumnType(junctionColumn)}) with "${name}.${modelColumnName}" (${describeColumnType(modelColumn)}) of differing storage type; junction columns must match the type of the column they reference.`,
       );
     }
   }
@@ -1425,9 +1572,10 @@ function validateRelationThroughConsistency(
         if (relation.cardinality !== 'N:M') continue;
         const qualifiedName = `${namespaceId}.${modelName}.${relationName}`;
         const { on, through } = relation;
-        const modelStorage = blindCast<SqlModelStorage, 'SQL contract model storage'>(
-          model.storage,
-        );
+        const modelStorage = blindCast<
+          SqlTableOrViewModelStorage,
+          'SQL contract model storage'
+        >(model.storage);
         // Parent side: the owning model's localFields (domain field names) join
         // the junction's parentColumns (storage columns).
         validateThroughJoinSide({
@@ -1436,11 +1584,7 @@ function validateRelationThroughConsistency(
           qualifiedName,
           modelColumns: on.localFields,
           modelColumnsLabel: 'on.localFields',
-          model: {
-            namespaceId,
-            table: modelStorage.table,
-            fieldToColumn: modelStorage.fields,
-          },
+          model: { storage: modelStorage, fieldToColumn: modelStorage.fields },
           junctionColumns: through.parentColumns,
           junctionColumnsLabel: 'through.parentColumns',
           junctionNamespaceId: through.namespaceId,
@@ -1458,9 +1602,9 @@ function validateRelationThroughConsistency(
           targetModel === undefined
             ? undefined
             : {
-                namespaceId: relation.to.namespace,
-                table: blindCast<SqlModelStorage, 'SQL contract model storage'>(targetModel.storage)
-                  .table,
+                storage: blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(
+                  targetModel.storage,
+                ),
               };
         validateThroughJoinSide({
           dataTypes,

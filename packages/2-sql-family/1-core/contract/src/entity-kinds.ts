@@ -10,10 +10,12 @@ import {
   SqlStorageValueObjectSchema,
   StorageTableSchema,
   StorageValueSetSchema,
+  StorageViewSchema,
 } from './ir/storage-entry-schemas';
 import { StorageTable, type StorageTableInput } from './ir/storage-table';
 import { StorageValueObject, type StorageValueObjectInput } from './ir/storage-value-object';
 import { StorageValueSet, type StorageValueSetInput } from './ir/storage-value-set';
+import { StorageView, type StorageViewInput } from './ir/storage-view';
 import {
   checkConstraintInputFromSerialized,
   type SerializedCheckConstraint,
@@ -46,6 +48,12 @@ export const tableEntityKind: EntityKindDescriptor<HydratableStorageTable, Stora
     }),
 };
 
+export const viewEntityKind: EntityKindDescriptor<StorageViewInput, StorageView> = {
+  kind: 'view',
+  schema: StorageViewSchema,
+  construct: (input) => new StorageView(input),
+};
+
 export const valueSetEntityKind: EntityKindDescriptor<StorageValueSetInput, StorageValueSet> = {
   kind: 'valueSet',
   schema: StorageValueSetSchema,
@@ -63,7 +71,7 @@ export const valueObjectEntityKind: EntityKindDescriptor<
 
 /**
  * Assembles the `kind → descriptor` registry for SQL namespaces: the built-in
- * `table`, `valueSet` and `valueObject` kinds plus any target `packKinds`. This builds the
+ * `table`, `view`, `valueSet` and `valueObject` kinds plus any target `packKinds`. This builds the
  * lookup table — it does not touch contract data. `hydrateNamespaceEntities`
  * later consumes this registry to turn a namespace's raw entries into IR
  * instances, and `createSqlContractSchema` derives validation from the same
@@ -74,6 +82,7 @@ export function composeSqlEntityKinds(
 ): ReadonlyMap<string, AnyEntityKindDescriptor> {
   const kinds = new Map<string, AnyEntityKindDescriptor>([
     ['table', tableEntityKind],
+    ['view', viewEntityKind],
     ['valueSet', valueSetEntityKind],
     ['valueObject', valueObjectEntityKind],
   ]);

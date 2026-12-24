@@ -4,13 +4,20 @@ import { blindCast } from '@internal/utils/casts';
 import { missingBaseKeyLink } from './base-key-link';
 import { describeSqlFieldType, type SqlFieldType, sameSqlFieldType } from './field-type';
 import { nonEmptyTypeParams } from './ir/storage-type-instance';
-import type { SqlModelStorage, SqlStorage, StorageColumn, StorageTable } from './types';
+import { isSqlViewModelStorage, modelSourceName, modelSourceOf } from './model-source';
+import type {
+  SqlModelStorage,
+  SqlStorage,
+  SqlTableOrViewModelStorage,
+  StorageColumn,
+  StorageTable,
+} from './types';
 
-interface ModelEntry {
+interface ModelEntry<Storage = SqlTableOrViewModelStorage> {
   readonly namespaceId: string;
   readonly modelName: string;
   readonly model: ContractModel;
-  readonly storage: SqlModelStorage;
+  readonly storage: Storage;
 }
 
 function ownEntry<Entry>(
@@ -26,9 +33,10 @@ function modelEntries(contract: Contract<SqlStorage>): readonly ModelEntry[] {
       namespaceId,
       modelName,
       model,
-      storage: blindCast<SqlModelStorage, 'model storage validated by ModelStorageSchema'>(
-        model.storage,
-      ),
+      storage: blindCast<
+        SqlTableOrViewModelStorage,
+        'model storage validated by ModelStorageSchema'
+      >(model.storage),
     })),
   );
 }
@@ -53,13 +61,21 @@ function columnOf(
 ): { readonly name: string; readonly column: StorageColumn } | undefined {
   const name = ownEntry(entry.storage.fields, fieldName)?.column;
   const column =
-    name === undefined ? undefined : ownEntry(tableOf(contract, entry.storage)?.columns, name);
+    name === undefined ? undefined : ownEntry(modelSourceOf(contract.storage, entry.storage)?.columns, name);
   return name === undefined || column === undefined ? undefined : { name, column };
 }
 
 const label = (entry: Pick<ModelEntry, 'namespaceId' | 'modelName'>) =>
   `"${entry.namespaceId}:${entry.modelName}"`;
 const tableLabel = (storage: SqlModelStorage) => `"${storage.namespaceId}.${storage.table}"`;
+
+function sourceLabel(storage: SqlTableOrViewModelStorage): string {
+  const { entityKind, name } = modelSourceName(storage);
+  return `${entityKind} "${storage.namespaceId}.${name}"`;
+}
+
+const storedInTable = (entry: ModelEntry): entry is ModelEntry<SqlModelStorage> =>
+  !isSqlViewModelStorage(entry.storage);
 
 /** A domain field's type, or `undefined` for a union field, which no column type describes. */
 function fieldTypeOf(model: ContractModel, fieldName: string): SqlFieldType | undefined {
@@ -105,7 +121,7 @@ function validateFieldTypesMatchColumns(contract: Contract<SqlStorage>): void {
       const columnType = columnTypeFor(type, mapped.column);
       if (sameSqlFieldType(type, columnType)) continue;
       throw new ContractValidationError(
-        `Model ${label(entry)} field "${fieldName}" has type ${describeSqlFieldType(type)}, but its column "${mapped.name}" of table ${tableLabel(entry.storage)} has type ${describeSqlFieldType(columnType)}. A field has the type of its column.`,
+        `Model ${label(entry)} field "${fieldName}" has type ${describeSqlFieldType(type)}, but its column "${mapped.name}" of ${sourceLabel(entry.storage)} has type ${describeSqlFieldType(columnType)}. A field has the type of its column.`,
         'storage',
         { modelName: entry.modelName, fieldName, columnName: mapped.name },
       );
@@ -117,7 +133,7 @@ function validateFieldTypesMatchColumns(contract: Contract<SqlStorage>): void {
  * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on, whose own table does not have that key as its primary key with a foreign key to the base's, or with a field in the column of that key. Throws `ContractValidationError` on the first.
  */
 function validateVariantStorage(contract: Contract<SqlStorage>): void {
-  const entries = modelEntries(contract);
+  const entries = modelEntries(contract).filter(storedInTable);
   const entryOf = (namespaceId: string, modelName: string) =>
     entries.find((entry) => entry.namespaceId === namespaceId && entry.modelName === modelName);
   const sharedColumnOwners = new Map<

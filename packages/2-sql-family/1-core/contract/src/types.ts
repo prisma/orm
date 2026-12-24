@@ -56,6 +56,13 @@ export {
   type StorageValueSetInput,
 } from './ir/storage-value-set';
 export {
+  StorageView,
+  type StorageViewColumnInput,
+  type StorageViewInput,
+  type ViewControlPolicy,
+  type ViewUniqueKey,
+} from './ir/storage-view';
+export {
   UniqueConstraint,
   type UniqueConstraintInput,
 } from './ir/unique-constraint';
@@ -78,11 +85,22 @@ export type SqlModelFieldStorage = {
   readonly nullable?: boolean;
 };
 
+/** The storage of a model that is stored in a table. A model read from a view has {@link SqlViewModelStorage}. */
 export type SqlModelStorage = {
   readonly table: string;
   readonly namespaceId: string;
   readonly fields: Record<string, SqlModelFieldStorage>;
 };
+
+/** The storage of a model that is read from a view. */
+export type SqlViewModelStorage = {
+  readonly view: string;
+  readonly namespaceId: string;
+  readonly fields: Record<string, SqlModelFieldStorage>;
+};
+
+/** The storage of any model of a SQL contract: a table's, or a view's. */
+export type SqlTableOrViewModelStorage = SqlModelStorage | SqlViewModelStorage;
 
 export const DEFAULT_FK_CONSTRAINT = true;
 export const DEFAULT_FK_INDEX = true;

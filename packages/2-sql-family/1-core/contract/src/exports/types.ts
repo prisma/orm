@@ -58,6 +58,8 @@ export type {
   SqlQueryOperationTypes,
   SqlStorageInput,
   SqlStorageTypeEntry,
+  SqlTableOrViewModelStorage,
+  SqlViewModelStorage,
   StorageColumnInput,
   StorageColumnInputTypesOf,
   StorageColumnTypesOf,
@@ -66,9 +68,13 @@ export type {
   StorageTypeInstanceInput,
   StorageValueObjectInput,
   StorageValueSetInput,
+  StorageViewColumnInput,
+  StorageViewInput,
   TypeMaps,
   TypeMapsPhantomKey,
   UniqueConstraintInput,
+  ViewControlPolicy,
+  ViewUniqueKey,
 } from '../types';
 export {
   applyFkDefaults,
@@ -94,6 +100,7 @@ export {
   StorageTable,
   StorageValueObject,
   StorageValueSet,
+  StorageView,
   toStorageTypeInstance,
   UniqueConstraint,
 } from '../types';
