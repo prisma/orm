@@ -1077,6 +1077,7 @@
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family/control-adapter: interface MongoRunnerDependencies
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
+./family/control-adapter: interface MongoRunnerDependencies, readonly required property databaseName: string
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
@@ -1259,6 +1260,7 @@
 ./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoRunnerDependencies
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
+./family: interface MongoRunnerDependencies, readonly required property databaseName: string
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
 ./family: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>

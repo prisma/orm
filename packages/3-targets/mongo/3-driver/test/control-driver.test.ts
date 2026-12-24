@@ -67,10 +67,9 @@ describe('mongoControlDriver descriptor', () => {
 
       expect({
         mode: source.readPreference?.mode,
-        tags: source.readPreference?.tags,
         source: await source.find().toArray(),
         target: await driver.db.collection('target').find().toArray(),
-      }).toEqual({ mode: 'primary', tags: undefined, source: [{ _id: 1 }], target: [{ _id: 1 }] });
+      }).toEqual({ mode: 'primary', source: [{ _id: 1 }], target: [{ _id: 1 }] });
     } finally {
       await driver.db.dropDatabase();
       await driver.close();

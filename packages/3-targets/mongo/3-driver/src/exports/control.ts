@@ -30,11 +30,12 @@ const mongoControlDriverDescriptor: ControlDriverDescriptor<'mongo', 'mongo', Mo
         serverSelectionTimeoutMS: 5000,
         connectTimeoutMS: 5000,
         driverInfo: DRIVER_INFO,
+        // A read preference in the URL would send checks, and a copy that ends in $out or $merge, to a secondary.
+        readPreference: ReadPreference.primary,
       });
       try {
         await client.connect();
-        // A read preference in the URL would send checks, and a copy that ends in $out or $merge, to a secondary.
-        const db = client.db(undefined, { readPreference: ReadPreference.primary });
+        const db = client.db();
         return new MongoControlDriver(db, client);
       } catch (error) {
         try {

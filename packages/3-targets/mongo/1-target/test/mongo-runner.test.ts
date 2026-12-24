@@ -1111,6 +1111,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       throw new Error('listCollections failed');
     };
     const runner = new MongoMigrationRunner({
+      databaseName: 'app',
       inspectionExecutor,
       adapter: new StubMongoAdapter(),
       driver: new StubMongoDriver(),
