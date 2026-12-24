@@ -2,7 +2,7 @@
 type: Plan
 title: "Plan: MongoDB GA"
 description: "The goal, the bar, every project in five streams, how they depend on each other, and the order of work."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:49:57Z" }
 ---
 
 # Plan: MongoDB GA
@@ -67,7 +67,8 @@ flowchart LR
 | Batch | Projects | Starts when |
 | --- | --- | --- |
 | 1 | 1.1, 1.2, 1.4, 1.8, 1.10, 2.1 | Started 2026-12-24 |
-| 2 | 1.6, 1.9, 2.2 | 1.1 has settled the format |
+| 2 | 1.6 | Started 2026-12-24, because 2.1 waits for it |
+| 2 | 1.9, 2.2 | 1.1 has settled the format, which it has. They wait for room on the build machine |
 | 2 | 1.3, 3.2 | 1.4 has settled the client API |
 | 2 | 1.5 | Both |
 | 3 | 1.7 | 1.3, 1.4 and 1.5 are designed |

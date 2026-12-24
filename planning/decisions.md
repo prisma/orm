@@ -2,7 +2,7 @@
 type: Decision
 title: "Decisions behind the MongoDB GA plan"
 description: "What we decided and why, who decided it, and what is still open."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:49:57Z" }
 ---
 
 # Decisions behind the MongoDB GA plan
@@ -18,7 +18,10 @@ Each entry is our best judgment when we made it, with its reason. All of them ca
 
 ## Principles
 
-- **PostgreSQL is the reference for the shape of the client.** MongoDB deviates only for a strong reason, such as an idiom that differs, and the spec says which.
+- **PostgreSQL is the reference for the shape of the client.** MongoDB deviates only for a strong reason, such as an idiom that differs, and the spec says which. PostgreSQL decides what a feature looks like, not whether it is in GA; the Must rule decides that.
+- **A documented, typed way that MongoDB users consider normal is not a workaround.**
+- **Accepting an old schema means its documents read as they did.** Where the old client filled a value on read, Prisma 8 gives the same value or fails. It never returns `undefined` against the type.
+- **When we accept something the old client did and we don't,** the command says so, the guide says so, and the skill says so where that code is written.
 - **The contract holds only what Prisma 8 honours.** It is a contract. When a feature has no equivalent, we build it on its own merits or lower the bar. We don't accept something and then ignore it.
 - **The bar does not justify weakening the framework.** If they conflict, the bar moves.
 - **A reader of an old schema translates or refuses.** It turns the old format into the current contract of the database the old version built. An old way of writing something is never a reason to add a concept to the framework. The Prisma 7 reader is the model: it turns an implicit many-to-many into an ordinary join model, and refuses `relationMode = "prisma"`. The decision record is ADR 252. It also calls the refusals "a standing list of Prisma 8 features to build", each "designed on its own terms". So a refusal can lead to a feature, when Prisma 8 users need it. It is not by itself a gap that GA has to close.
@@ -38,7 +41,7 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 
 | Topic | Decision | Reason |
 | --- | --- | --- |
-| Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation | The current contract holds it, and `include` over a list of ids works on `main` unchanged, in both directions (run by project 2.1 on 2026-12-24). Prisma 8 won't keep the two lists in step, as Prisma 6 did |
+| Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation, and warns that only the list you write is updated | The current contract holds it, and `include` over a list of ids works on `main` unchanged, in both directions (run by project 2.1 on 2026-12-24). Prisma 8 won't keep the two lists in step, as Prisma 6 did |
 | `uuid()`, `cuid()` defaults | Translated to `@onCreate(...)` once MongoDB registers those generators | It is the current form on SQL, and new users with text ids need it |
 | `@map` inside a composite type | Refused | The contract has no place for it |
 | Fields of every collection are part of `storage` | Yes, with the field shape value objects use. Any change to a stored field changes the storage hash, also where Prisma can change nothing in the database | A change the migration system can't see is worse than a migration with no operations (ADR 309). It amends a sentence in ADR 267. The spec still has to say what verify reports on a collection without a validator |
@@ -47,10 +50,10 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | BSON values in `ops.json` | An operation that holds them says so with a field of its own, and they are written as Extended JSON | Release `8.0.1` refuses an operation with an unknown field. Without the field it would store a date as a subdocument, with no error |
 | UUIDs and other binary subtypes | MongoDB gets a `Uuid` type that reads as a string, as on PostgreSQL. Then `Bytes` refuses to read a value that is not plain binary, and names what to use. Built by 1.10 | Today a UUID another service wrote comes back as plain bytes and is written back as something no longer equal, with no error. Our MongoDB types already refuse a stored value they can't hold (ADR 315) |
 | Id generators on MongoDB | The MongoDB target declares its own, beside `now`, with a test that both families resolve the same calls alike. No new framework export. Prisma 6's `cuid()` is read as CUID version 2, as the Prisma 7 reader does | The framework rule says that each family keeps its own when the only gain is shared code. ADR 256 rejects a second registry and apply loop, and this adds neither |
-| What a managed collection's validator says | It refuses fields the schema doesn't name, accepts exactly the number type in the schema, and requires every list. A migration first writes `[]` where Prisma 6 left a list out | The user promise says that writes which bypass Prisma 8 are checked. A team keeps its Prisma 6 schema as the source, which gives no validators, until Prisma 6 has stopped writing (ADR 252). Loosening can be added later, tightening could not |
+| What a managed collection's validator says | It refuses fields the schema doesn't name and requires every list. A `Float` field also accepts an `int`, and so does a `BigInt` field; `Int` and `Decimal` stay exact. A migration first writes `[]`, and a literal default, where Prisma 6 left them out. These defaults are final at GA | The user promise says that writes which bypass Prisma 8 are checked. A driver stores the number 5 as an `int` and 5.5 as a `double`, so an exact `Float` would refuse some values of a correct program. A team keeps its Prisma 6 schema, which gives no validators, until Prisma 6 has stopped writing (ADR 252) |
 | Names on the client | `db.orm.User` by model name, the builder at `db.mql.from('users')` by collection name, `db.query(plan)` and `db.execute(plan)` run a plan | PostgreSQL is the reference unless MongoDB's idioms give a strong reason to differ (agreed with Will on 2026-12-24). They don't: Mongoose queries through models too, and collection names stay in the builder. It also ends the disagreement between ADR 174 and ADR 238 |
-| Literal defaults, such as `active = false` on create | In GA, filled by the client (2.1). Agreed with Will on 2026-12-24. The syntax is open. `@default` stays a database default. `@onCreate` is the natural place, but on PostgreSQL it takes only functions such as `now()`, so a constant there is new | On PostgreSQL `@default(false)` works because the database fills it. MongoDB has no database defaults, and the client already fills `now()`. Mongoose does it, and MikroORM on every driver. 81 of 180 public Prisma schemas for MongoDB have one |
-| Indexes on a field inside an embedded document (TML-4397) | In GA (2.1) | The bar asks for no workarounds. Embedding is MongoDB's main pattern, and today `db update` drops an index made by hand, without asking. PostgreSQL can index into a document |
+| Literal defaults, such as `active = false` on create | In GA, filled by the client, written `@onCreate(false)` (2.1). Agreed with Will on 2026-12-24, the syntax by the coordinator and the product manager. `@default(false)` is refused with the replacement in the message. Not accepted before a read of an old document gives the default too (1.6) | On PostgreSQL the database fills it; MongoDB has no database defaults, and the client already fills `now()`. ADR 275: `@default` is the database's value, `@onCreate` the client's. 81 of 180 public Prisma schemas for MongoDB have one. Prisma 6 also fills it on read, by its documentation; 2.1 is running that |
+| Indexes on a field inside an embedded document (TML-4397) | In GA (2.1), fields inside lists and unique indexes included | Embedding is MongoDB's main pattern, Prisma 6 had these indexes, and no contract source can state one, while a strict verify tells the user to remove it. It only adds, so it must not hold GA up |
 | `upsert` on insert | Stores the `create` values. Built by 1.4, not 1.10 | PostgreSQL and Prisma 6 do so |
 
 ## Considered and rejected
@@ -58,12 +61,23 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 - **Extend the framework's many-to-many relation type to id lists.** That type requires a join table, so this would change what it means.
 - **A new definition of GA for MongoDB.** We already have one that worked.
 
+## Later
+
+Decided by the coordinator and the product manager on 2026-12-24. None of these breaks anyone when it is added in an 8.x release.
+
+| Feature | Before GA all the same |
+| --- | --- |
+| Nested writes (TML-4186) | Transactions ship, because the replacement needs them. The skill lists the gap and shows the replacement |
+| Relation filters | Project 3.2 leaves room for relation names in its callback. The builder decodes after `lookup` (1.3). The docs have a recipe |
+| Cursors | A recipe in the docs that handles a sort on a field that isn't unique |
+| `whereUnique` (TML-4100), query fragments | Nothing |
+| Cache support (TML-4213, TML-4216) | MongoDB refuses the cache middleware. Today it accepts it and caches nothing, and the package's README says it works (1.9) |
+| `contract infer` | The error stops advising a SQL database and names the page on describing an existing one |
+
 ## Still open
 
 | Question | Where it stands |
 | --- | --- |
-| Nested writes (TML-4186) | Not discussed. They need transactions to be atomic. PostgreSQL has them. They only add to the API |
-| `whereUnique` (TML-4100), relation filters, cursors, query fragments, cache support (TML-4213, TML-4216) | Not discussed. All only add something. PostgreSQL has them |
-| `contract infer`, for a database with no Prisma schema | Not discussed. It would have to sample documents |
+| Who builds transactions, and when | The project is Alexey Orlenko's and nothing is built. Nested writes and the advice on deletes depend on it |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |

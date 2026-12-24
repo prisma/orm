@@ -2,7 +2,7 @@
 type: Plan
 title: "Rollout checklist"
 description: "What has to happen for the release that makes MongoDB GA."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:49:57Z" }
 ---
 
 # Rollout of MongoDB GA: the checklist
@@ -27,6 +27,7 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | 8 | One runtime benchmark against the plain driver | 5.1 | Published numbers |
 | 9 | A real Prisma 6 application has been upgraded by the published guide, on the last version published before GA | 2.3 | No workaround needed |
 | 10 | An agent builds a MongoDB application from the docs | 4.1 | The nightly eval passes |
+| 9a | The finished Prisma 6 reader has run over the 180 public schemas of the scan, and each schema it still refuses has been looked at. The first point of the bar is met by any refusal, so this shows whether it means anything. 128 were refused on 2026-12-24 | 2.1 | The number and the reasons are in `decisions.md` |
 | 11 | The supported databases page claims only what was tested. Today it says any `mongodb://` address works | 5.1, 4.1 | Page and trials agree |
 | 11a | A Prisma schema can state a control policy for a MongoDB collection. Without it, a team whose collection another program writes to has no way out of the closed validator except a TypeScript contract | 2.2 | A `tolerated` collection in a Prisma schema gets no validator |
 
