@@ -1,6 +1,6 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
-import { type MongoCollationOptionsInput, MongoCollection } from '@internal/mongo-contract';
+import { MongoCollection, type MongoCollectionOptionsInput } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -149,17 +149,19 @@ describe('MongoMigrationPlanner and runner - statements', () => {
     timeouts.spinUpMongoMemoryServer,
   );
 
-  it.each<[string, MongoCollationOptionsInput]>([
-    ['a stated strength', { locale: 'en', strength: 2 }],
-    ['a locale with its own defaults', { locale: 'fr_CA' }],
-    ['the locale simple', { locale: 'simple' }],
+  it.each<[string, MongoCollectionOptionsInput]>([
+    ['a collation with a stated strength', { collation: { locale: 'en', strength: 2 } }],
+    ['a collation whose locale has its own defaults', { collation: { locale: 'fr_CA' } }],
+    ['the collation simple', { collation: { locale: 'simple' } }],
+    ['a capped size and no document limit', { capped: { size: 4096.5, max: 0 } }],
+    ['change stream images turned off', { changeStreamPreAndPostImages: { enabled: false } }],
   ])(
-    'plans nothing for an unchanged collection with a collation with %s',
-    async (_name, collation) => {
+    'plans nothing for an unchanged collection with %s',
+    async (_name, options) => {
       const to = contract(
         'to',
         { User: { collection: 'users', fields: ['_id', 'name'] } },
-        { users: new MongoCollection({ options: { collation } }) },
+        { users: new MongoCollection({ options }) },
       );
 
       const { result } = await live.planAndRun(contract('from', {}, {}), to);
