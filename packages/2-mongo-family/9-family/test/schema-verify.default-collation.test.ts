@@ -110,7 +110,12 @@ describe('an index of a collection with a default collation', () => {
 describe('an index of a collection whose default collation the contract does not have', () => {
   it.each([
     ['accepts an index with the live default', undefined, enReported, []],
-    ['reports a simple index', undefined, undefined, ['index:email_1']],
+    [
+      'reports a simple index as missing and as extra',
+      undefined,
+      undefined,
+      ['index:email_1', 'index:email_1'],
+    ],
     ['accepts a simple index the contract calls simple', simple, undefined, []],
   ])('%s', (_, written, reported, indexIssues) => {
     expect(
