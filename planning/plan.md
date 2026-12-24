@@ -61,7 +61,7 @@ Test: an existing Prisma 7 database can be signed by Prisma 8.
 | 7 | ✅ | Adopt a Prisma 7 database without changing it: the enum membership check | Must | Will | Done. |  |
 | 8 | ⏳ | Medium and low upgrade issues | Later | Will | Backlog | |
 | 9 | — | `money` codec | Later | Will | Moved into row 5. |  |
-| 10 | ⏳ | Views | Later | Will | Backlog | |
+| 10 | 🔄 | Views | Later | Will | Design agreed and spec being completed (TML-3269, isabella-33). | |
 | 11 | ⏳ | Prisma 8 syntax for columns and tables no model maps, so `contract print` can convert a Prisma 7 schema that uses `@ignore` | Later | Will | Backlog (TML-3469). Needs a syntax design. |  |
 
 ## Stream 3: Editor and tools
@@ -226,4 +226,4 @@ Query linting, building querying across contract spaces (the research into wheth
 
 ## Never
 
-`$extends`, the fluent relation API, `P2002`-style error codes, `Prisma.skip`, `omit` under that name, automatic batching, relation load strategy, `relationMode = "prisma"`, splitting large `IN` lists, soft delete, validation rules, lifecycle hooks, read replicas.
+`$extends`, the fluent relation API, `P2002`-style error codes, `Prisma.skip`, `omit` under that name, automatic batching, relation load strategy, imitating foreign keys in the client (`relationMode = "prisma"`), splitting large `IN` lists, soft delete, validation rules, lifecycle hooks, read replicas.
