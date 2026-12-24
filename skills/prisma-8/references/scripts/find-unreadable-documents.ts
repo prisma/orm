@@ -410,14 +410,12 @@ const NEEDS_EXTENSIONS: ReadonlySet<unknown> = new Set([
   'RUNTIME.CODEC_DESCRIPTOR_MISSING',
 ]);
 
-async function extensionsOf(path: string | undefined): Promise<readonly unknown[]> {
+/** The extensions `path` exports, or `undefined` when it exports no array of them. */
+async function extensionsOf(path: string | undefined): Promise<readonly unknown[] | undefined> {
   if (path === undefined) return [];
   const module = await import(pathToFileURL(resolve(path)).href);
   const extensions: unknown = module.extensions ?? module.default;
-  if (!Array.isArray(extensions)) {
-    throw new Error(`${path} exports no array of extensions, as its default or as "extensions".`);
-  }
-  return extensions;
+  return Array.isArray(extensions) ? extensions : undefined;
 }
 
 async function main(args: readonly string[]): Promise<number> {
@@ -451,6 +449,12 @@ async function main(args: readonly string[]): Promise<number> {
     import(pathToFileURL(application.resolve('mongodb')).href),
     extensionsOf(values.extensions),
   ]);
+  if (extensions === undefined) {
+    console.error(
+      `${values.extensions} exports no array of extensions, as its default or as "extensions".`,
+    );
+    return 2;
+  }
   const MongoClient = driver.MongoClient ?? driver.default.MongoClient;
   const client = await new MongoClient(url).connect();
   try {

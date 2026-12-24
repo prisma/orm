@@ -1,4 +1,5 @@
 // Reads 10,000 documents of ten fields, 25 times each, in turn. After a build in both: node projects/mongo-document-reads/read-cost/run.mjs <checkout before> <checkout after>
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -66,7 +67,7 @@ runs.push({
 for (let i = 0; i < 30; i++)
   for (const run of runs) {
     const t = performance.now();
-    if ((await run.read()) !== 10000) throw new Error('count');
+    assert.equal(await run.read(), 10000);
     if (i >= 5) run.times.push(performance.now() - t);
   }
 for (const { root, times } of runs) {
