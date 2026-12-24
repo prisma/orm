@@ -44,8 +44,8 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import type { NamedRef } from '@internal/migration-tools/refs';
 import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import type { Result } from '@internal/utils/result';
+import type { Diagnostic } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
-import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../utils/cli-errors';
 import type { DataProtectionKey } from '../utils/policy-settings';
 import type { CliInvocation } from '../utils/printed-command';
@@ -906,7 +906,7 @@ export interface MigrateSuccess {
   /** Such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
   readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
   /**
-   * What `db migrate` warns about after a success: a data-only migration the run did not run (`MIGRATION.DATA_CHANGE_NOT_RUN`), or one it applied whose contract snapshot it could not read (`MIGRATION.SNAPSHOT_UNRECORDED`). Later releases may report other codes. Present only when there is something to report.
+   * What `db migrate` warns about after a success: a data-only migration the run did not run (`MIGRATION.DATA_CHANGE_NOT_RUN`), or one it applied whose contract snapshot it could not read (`MIGRATION.SNAPSHOT_UNRECORDED`). Later releases may report other codes. Present only when there is something to report. A skipped migration is judged by the ref passed in `target`, not by the ref file of the same name.
    *
    * `severity` is `warn` or `info`, never `error`: a run that must stop returns a failure. Any text in an entry, not only `command`, may name the binary as `{bin}`; replace it before showing the entry.
    *
