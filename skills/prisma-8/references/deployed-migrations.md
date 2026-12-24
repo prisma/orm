@@ -2,7 +2,7 @@
 
 > **A deploy compares contracts, not files. Change a deployed migration only in ways that leave every database that ran it where it is.**
 
-This reference covers what to do once a migration has reached a deployed database: a deploy that refuses because someone changed the database by hand, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
+This reference covers what to do once a migration has reached a deployed database: a deploy that refuses because someone changed the database by hand, a `migration.ts` that was edited and not run again, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
 
 ## When to Use
 
@@ -10,6 +10,7 @@ This reference covers what to do once a migration has reached a deployed databas
 - Someone changed a deployed database by hand, or another tool did, and the next deploy refuses.
 - A column, table or stored value that a migration on `main` created has to be different.
 - Someone proposes editing a migration that is already on `main`.
+- `db migrate` refuses with `MIGRATION.OPS_OUT_OF_DATE`, or `migration check` reports `MIGRATION.CHECK_OPS_OUT_OF_DATE`.
 
 ## When Not to Use
 
@@ -75,6 +76,29 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
    - The rehearsal does not have the refused database's data. The deploy's check after the run, the one that raises `MIGRATION.SCHEMA_VERIFY_FAILED`, is what confirms the migration fits it, apart from extra objects, which that check accepts.
 6. Databases that ran the old version need nothing: they are already at the contract the migration ends at, which step 4.2 kept.
 7. Commit on the branch from step 4.1, and open a pull request, as the team ships changes to `main`. When it merges, the deploy runs the changed migration, then checks the database's schema against the contract.
+
+## Workflow — `ops.json` is out of date
+
+`MIGRATION.OPS_OUT_OF_DATE` means that `migration.ts` was edited after `ops.json` was last written from it, so `db migrate` would not run the edit. If no deployed database has passed the migration, run `node <package dir>/migration.ts` and commit the folder: that is all.
+
+If one may have passed it, go through these in order and stop at the first that fits:
+
+1. **The operations are the same.** Run `node <package dir>/migration.ts --dry-run`, which writes nothing. If it prints the `migrationHash` that is in `migration.json`, run the file without `--dry-run` and commit. It doesn't matter which databases have passed the migration.
+2. **The edit is a repair** (*Key Concepts*, "Two kinds of edit"). Run the file and commit.
+3. **Only databases whose policy includes `reconcile` have passed it.** Run the file and commit. Bring them along with `prisma db update`. When only rows change, `db update` has nothing to do: make the same change to the rows there.
+4. **Anything else.** The databases that passed the migration would never get the edit, so it moves to a new migration. Nothing is lost:
+   1. Save the edited file as `<package dir>/migration.edited.ts`.
+   2. Put the earlier text back into `migration.ts`:
+
+      ```bash
+      node -e 'const d=process.argv[1];fs.writeFileSync(d+"/migration.ts",JSON.parse(fs.readFileSync(d+"/ops.source.json","utf8")).migrationTs)' <package dir>
+      ```
+
+      If the file was already run after the edit, `ops.source.json` holds the edit too. First restore `migration.json`, `ops.json` and `ops.source.json` from the commit before that run. If that commit has no `ops.source.json`, restore `migration.ts` from it as well, delete `ops.source.json`, and leave out the command.
+   3. Make the change in a new migration (*Workflow — Change what a deployed migration did*), taking the steps from the saved file.
+   4. Delete the saved file when the new migration holds them.
+
+**When the edit has to stay and running it gives another hash,** for example because an upgrade renamed an import and the earlier source no longer compiles: if the operations in `ops.json` are the right ones, delete `ops.source.json` and commit that. Prisma then has nothing to compare and runs `ops.json`. Don't do this to get past the error in any other case: the edit would silently not run.
 
 ## Workflow — Change what a deployed migration did
 
