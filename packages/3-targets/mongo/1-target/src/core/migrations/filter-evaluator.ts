@@ -23,15 +23,46 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
 }
 
-/** A `DBRef`, which the driver makes of any `{ $ref, $id }`, as that document; any other value as it is. */
-function withoutDbRef(value: unknown): unknown {
-  return isRecord(value) && bsonClassTag(value) === 'DBRef'
-    ? Object.fromEntries(documentEntries(value))
-    : value;
+function isReference(value: unknown): value is object {
+  return isRecord(value) && bsonClassTag(value) === 'DBRef';
 }
 
-function isPlainDocument(value: unknown): boolean {
+/** A `DBRef`, which the driver makes of any `{ $ref, $id }`, as that document; any other value as it is. */
+function withoutDbRef(value: unknown): unknown {
+  return isReference(value) ? Object.fromEntries(documentEntries(value)) : value;
+}
+
+/**
+ * Refuses the collection or the database of a reference the driver reads alike for two documents: its `DBRef` splits a collection name with one dot, so `{ $ref: 'fs.files' }` and `{ $ref: 'files', $db: 'fs' }` become the same.
+ */
+function refuseAmbiguousReference(value: unknown): void {
+  if (!isReference(value)) return;
+  const db: unknown = Reflect.get(value, 'db');
+  const name = String(Reflect.get(value, 'collection'));
+  if (typeof db !== 'string' || name.includes('.')) return;
+  throw unsupported(
+    `Unsupported reference in migration check: the MongoDB driver reads a reference to the collection "${db}.${name}" and one to "${name}" in the database "${db}" alike, so the check cannot tell them apart`,
+    '$ref',
+  );
+}
+
+/** Refuses such a reference anywhere in a value that a check compares with a document or an array. */
+function refuseAmbiguousReferences(value: unknown): void {
+  refuseAmbiguousReference(value);
+  if (Array.isArray(value)) for (const entry of value) refuseAmbiguousReferences(entry);
+  else if (isPlainDocument(value) || isReference(value)) {
+    for (const [, entry] of documentEntries(value)) refuseAmbiguousReferences(entry);
+  }
+}
+
+function isPlainDocument(value: unknown): value is object {
   return isRecord(value) && isPlainObject(value);
+}
+
+/** What the member `part` of a value is looked up in. */
+function memberSource(value: unknown, part: string): unknown {
+  if (part === '$ref' || part === '$db') refuseAmbiguousReference(value);
+  return withoutDbRef(value);
 }
 
 /**
@@ -45,10 +76,12 @@ function valuesAt(
   let throughArray = false;
   for (const part of path.split('.')) {
     const next: unknown[] = [];
-    for (const value of current.map(withoutDbRef)) {
+    for (const found of current) {
+      const value = memberSource(found, part);
       if (Array.isArray(value) && !Object.hasOwn(value, part)) {
         throughArray = true;
-        for (const element of value.map(withoutDbRef)) {
+        for (const entry of value) {
+          const element = memberSource(entry, part);
           if (isRecord(element) && Object.hasOwn(element, part)) next.push(element[part]);
           else if (isPlainDocument(element)) next.push(undefined);
         }
@@ -79,12 +112,15 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
 const LET_MONGODB_COMPARE =
   "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
 
+function unsupported(message: string, operator: string) {
+  return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {
+    fix: LET_MONGODB_COMPARE,
+    meta: { operator },
+  });
+}
+
 function unsupportedOperator(op: string) {
-  return mongoTargetError(
-    'MIGRATION.OPERATION_UNSUPPORTED',
-    `Unsupported filter operator in migration check: ${op}`,
-    { fix: LET_MONGODB_COMPARE, meta: { operator: op } },
-  );
+  return unsupported(`Unsupported filter operator in migration check: ${op}`, op);
 }
 
 function isRegularExpression(value: unknown): boolean {
@@ -109,8 +145,24 @@ function assertComparable({ op, value }: MongoFieldFilter): void {
   }
 }
 
+/** Refuses to order a stored date that a JavaScript `Date` cannot hold, which the driver reads as an invalid date. MongoDB does order it. */
+function refuseDateOutOfRange(op: string, value: unknown): void {
+  if (value instanceof Date && Number.isNaN(value.getTime())) {
+    throw unsupported(
+      `Unsupported date in migration check: a document holds a date outside the range JavaScript can represent, so ${op} cannot compare it`,
+      op,
+    );
+  }
+}
+
 function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): boolean {
   const actual = found === undefined ? null : found;
+  const compared: readonly unknown[] =
+    op === '$in' && Array.isArray(expected) ? expected : [expected];
+  if (compared.some((value) => Array.isArray(value) || isPlainDocument(value))) {
+    refuseAmbiguousReferences(actual);
+  }
+  if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
   switch (op) {
     case '$eq':
       return deepEqual(actual, expected);
@@ -139,6 +191,8 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  * - A missing field equals `null`, as in MongoDB.
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
+ * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
+ * - The collection and the database of a reference are refused when the driver reads two different documents alike; see `refuseAmbiguousReference`.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};

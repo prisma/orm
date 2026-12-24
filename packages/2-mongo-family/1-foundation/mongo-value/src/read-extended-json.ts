@@ -4,7 +4,7 @@ import { bytesOfBase64 } from './bytes';
 import { checkExtendedJson, extendedJsonKeyOf, numberForm } from './extended-json-form';
 import type { ExtendedJsonRefusal } from './extended-json-refusal';
 
-/** What `fromExtendedJson` needs of the `bson` library, whose namespace fits it, and which `mongodb` exports as `BSON`. */
+/** What `fromExtendedJson` needs of the `bson` library. Pass the whole library (`import * as bson from 'bson'`, or `BSON` of `mongodb`) and not single members, so that a later release can use another one. */
 export interface BsonLibrary {
   readonly Binary: new (bytes: Uint8Array, subType: number) => object;
   readonly Code: new (code: string, scope: Record<string, unknown> | null) => object;
