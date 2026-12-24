@@ -10,7 +10,7 @@ import {
   defaultMongoIndexName,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
-  unrewritableKeyReason,
+  unaddressableKeyReason,
 } from '@internal/mongo-contract';
 import type {
   MongoDmlCheck,
@@ -199,7 +199,7 @@ function documentsHolding(fields: readonly string[], filter: Document | undefine
 export function unrewritableFieldNameReason(field: string): string | undefined {
   return field === '_id'
     ? 'MongoDB does not let a document change its _id'
-    : unrewritableKeyReason(field);
+    : unaddressableKeyReason(field);
 }
 
 /** The plan meta of the raw queries a migration's operations run and check with. */
@@ -543,7 +543,7 @@ function keyPlace(options: StoredKeyOptions, keyPath: StoredKeyPath): string {
 }
 
 function assertRewritableKey(options: StoredKeyOptions, keyPath: StoredKeyPath, key: string): void {
-  const reason = unrewritableKeyReason(key);
+  const reason = unaddressableKeyReason(key);
   if (reason === undefined) return;
   throw mongoTargetError(
     'MIGRATION.FIELD_NAME_UNSUPPORTED',

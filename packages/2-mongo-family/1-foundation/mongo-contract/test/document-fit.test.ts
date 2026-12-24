@@ -1,11 +1,31 @@
-import { Binary, Decimal128, Double, Int32, Long, ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { documentMisfitsOf } from '../src/document-misfits';
-import { storedDocumentOf } from '../src/stored-document';
+import { documentFitOf } from '../src/document-fit';
+import type { StoredDocument, TypedStoredValue } from '../src/stored-document';
+import { validatorShapesOf } from '../src/validator-shapes';
 
-const _id = new ObjectId('64b7f0c2a1b2c3d4e5f60718');
 const ID = { _id: { bsonType: 'objectId' } };
 const STRING = { bsonType: 'string' };
+
+const number = (type: string, value: number): TypedStoredValue => ({ type, value });
+const int = (value: number) => number('int', value);
+
+function typed(value: unknown): TypedStoredValue {
+  if (value === null) return { type: 'null', value };
+  if (typeof value === 'string') return { type: 'string', value };
+  if (Array.isArray(value)) return { type: 'array', elements: value.map(typed) };
+  if (isTyped(value)) return value;
+  return { type: 'object', fields: fieldsOf(Object(value)) };
+}
+
+function isTyped(value: unknown): value is TypedStoredValue {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'type') === 'string'
+  );
+}
+
+function fieldsOf(document: object): StoredDocument {
+  return new Map(Object.entries(document).map(([name, value]) => [name, typed(value)]));
+}
 
 function closed(properties: Record<string, unknown>, required = Object.keys(properties)) {
   return {
@@ -16,56 +36,22 @@ function closed(properties: Record<string, unknown>, required = Object.keys(prop
   };
 }
 
+function fitOf(document: object, jsonSchema: unknown) {
+  const _id: TypedStoredValue = { type: 'objectId', value: 'id' };
+  return documentFitOf(fieldsOf({ _id, ...document }), validatorShapesOf(jsonSchema));
+}
+
 function problemsOf(document: object, jsonSchema: unknown) {
-  return documentMisfitsOf(storedDocumentOf({ _id, ...document }), jsonSchema).map(
-    ({ problems }) => problems,
-  );
+  const fit = fitOf(document, jsonSchema);
+  return fit.kind === 'misfits' ? fit.misfits.map(({ problems }) => problems) : fit.kind;
 }
 
 const at = (...path: readonly string[]) => ({ path, inElement: false });
 const inListAt = (...path: readonly string[]) => ({ path, inElement: true });
 
-describe('storedDocumentOf', () => {
-  it('names the BSON type of each value the driver reads with promoteValues: false', () => {
-    const document = storedDocumentOf({
-      _id,
-      int: new Int32(1),
-      long: Long.fromNumber(2),
-      double: new Double(3),
-      decimal: Decimal128.fromString('4'),
-      text: 'x',
-      flag: true,
-      nothing: null,
-      date: new Date(0),
-      bytes: new Binary(new Uint8Array([1])),
-      list: [new Int32(1)],
-      object: { a: 'b' },
-    });
-
-    expect([...document].map(([name, { type }]) => [name, type])).toEqual([
-      ['_id', 'objectId'],
-      ['int', 'int'],
-      ['long', 'long'],
-      ['double', 'double'],
-      ['decimal', 'decimal'],
-      ['text', 'string'],
-      ['flag', 'bool'],
-      ['nothing', 'null'],
-      ['date', 'date'],
-      ['bytes', 'binData'],
-      ['list', 'array'],
-      ['object', 'object'],
-    ]);
-  });
-
-  it('refuses a JavaScript number, which does not say how it is stored', () => {
-    expect(() => storedDocumentOf({ age: 5 })).toThrow('promoteValues: false');
-  });
-});
-
-describe('documentMisfitsOf', () => {
+describe('documentFitOf', () => {
   it('finds nothing wrong with a document that fits', () => {
-    expect(problemsOf({ name: 'Ada' }, closed({ name: STRING }))).toEqual([]);
+    expect(problemsOf({ name: 'Ada' }, closed({ name: STRING }))).toEqual('fits');
   });
 
   it('gives each reason a document does not fit', () => {
@@ -76,13 +62,10 @@ describe('documentMisfitsOf', () => {
     });
 
     expect(
-      problemsOf(
-        { age: new Double(1.5), status: 'gone', legacy: Long.fromNumber(1), 'a.b': 'x' },
-        schema,
-      ),
+      problemsOf({ age: number('double', 1.5), status: 'gone', legacy: 'x', 'a.b': 'x' }, schema),
     ).toEqual([
       [
-        { ...at('a.b'), kind: 'unreadableName' },
+        { ...at('a.b'), kind: 'unaddressableName' },
         { ...at('plan'), kind: 'missing' },
         { ...at('age'), kind: 'type', type: 'double', allowed: ['int', 'long'] },
         { ...at('status'), kind: 'value', value: 'gone' },
@@ -94,10 +77,10 @@ describe('documentMisfitsOf', () => {
   it('compares a stored int with the numbers an enum lists', () => {
     const schema = closed({ rank: { bsonType: 'int', enum: [1, 2] } });
 
-    expect([
-      problemsOf({ rank: new Int32(2) }, schema),
-      problemsOf({ rank: new Int32(3) }, schema),
-    ]).toEqual([[], [[{ ...at('rank'), kind: 'value', value: 3 }]]]);
+    expect([problemsOf({ rank: int(2) }, schema), problemsOf({ rank: int(3) }, schema)]).toEqual([
+      'fits',
+      [[{ ...at('rank'), kind: 'value', value: 3 }]],
+    ]);
   });
 
   it('looks inside objects, lists and nullable objects, and gives a repeated reason once', () => {
@@ -115,10 +98,10 @@ describe('documentMisfitsOf', () => {
 
     expect([
       problemsOf({ home: null, others: [], tags: [] }, schema),
-      problemsOf({ home: {}, others: [{}, {}, 'x'], tags: ['a', new Int32(1)] }, schema),
+      problemsOf({ home: {}, others: [{}, {}, 'x'], tags: ['a', int(1)] }, schema),
       problemsOf({ home: 'x', others: [], tags: [] }, schema),
     ]).toEqual([
-      [],
+      'fits',
       [
         [
           { ...at('home', 'zip'), kind: 'missing' },
@@ -132,7 +115,52 @@ describe('documentMisfitsOf', () => {
   });
 });
 
-describe('documentMisfitsOf, a collection with several kinds of document', () => {
+describe('documentFitOf, what it could not compare', () => {
+  const nested = closed({ home: { bsonType: 'object', required: ['zip'], properties: {} } });
+
+  it('names the places the document was not read deep enough', () => {
+    const cut: TypedStoredValue = { type: 'object', value: { zip: '1' } };
+    const list = closed({ homes: { bsonType: 'array', items: STRING } });
+
+    expect([
+      fitOf({ home: cut }, nested),
+      fitOf({ homes: { type: 'array', value: [1] } }, list),
+    ]).toEqual([
+      expect.objectContaining({ kind: 'undecided', unread: [['home']] }),
+      expect.objectContaining({ kind: 'undecided', unread: [['homes']] }),
+    ]);
+  });
+
+  it('does not say that a document fits a validator with a rule the shapes do not hold', () => {
+    const schema = closed({ code: { ...STRING, pattern: '^a' } });
+
+    expect(fitOf({ code: 'b' }, schema)).toEqual(
+      expect.objectContaining({ kind: 'undecided', unread: [] }),
+    );
+  });
+
+  it('names the kind of document by the object of the validator that was given', () => {
+    const validator = validatorShapesOf(closed({ name: STRING }));
+
+    const fit = documentFitOf(fieldsOf({ _id: { type: 'objectId' }, name: 'Ada' }), validator);
+
+    expect(fit.kind === 'fits' && fit.shape === validator.documentShapes[0]).toBe(true);
+  });
+
+  it('compares an enum member that is an object or a list with its numbers', () => {
+    const schema = closed({
+      point: { bsonType: 'object', enum: [{ x: 1 }] },
+      range: { bsonType: 'array', enum: [[1, 2]] },
+    });
+
+    expect([
+      problemsOf({ point: { x: int(1) }, range: [int(1), number('double', 2)] }, schema),
+      problemsOf({ point: { x: int(2) }, range: [int(1), int(2)] }, schema),
+    ]).toEqual(['fits', [[{ ...at('point'), kind: 'value', value: { x: 2 } }]]]);
+  });
+});
+
+describe('documentFitOf, a collection with several kinds of document', () => {
   const user = closed({ email: STRING, plan: STRING, region: STRING, born: STRING });
   const note = closed({ text: STRING });
   const either = { bsonType: 'object', anyOf: [note, user] };

@@ -64,13 +64,13 @@ export {
   deriveContractValidators,
 } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
+export type { DocumentFit, DocumentMisfit, DocumentProblem } from '../document-fit';
+export { documentFitOf } from '../document-fit';
 export {
   documentIdRefusalReason,
   MONGO_OBJECTID_CODEC_ID,
   mongoFillsDocumentId,
 } from '../document-id-refusal';
-export type { DocumentMisfit, DocumentProblem } from '../document-misfits';
-export { documentMisfitsOf } from '../document-misfits';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
 export type { MongoIndexLookupInput, MongoIndexOptionKey } from '../index-lookup-key';
@@ -142,7 +142,7 @@ export { applyPolymorphicScopeToMongoIndex } from '../polymorphic-index-scope';
 export { modelKey, recursiveGroupsOf, valueObjectKey } from '../recursive-groups';
 export type { MongoToOneRelationFields } from '../relation-fields';
 export { isEmbedRelation, resolveMongoToOneRelationFields } from '../relation-fields';
-export type { StoredDocument, StoredValue } from '../stored-document';
+export type { StoredDocument, TypedStoredValue } from '../stored-document';
 export { storedDocumentOf } from '../stored-document';
 export {
   DOCUMENT_ID,
@@ -153,7 +153,7 @@ export {
   ownStoredNameOf,
   ownStoredNamesOf,
   storedNamesOf,
-  unrewritableKeyReason,
+  unaddressableKeyReason,
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
@@ -164,7 +164,7 @@ export {
 } from '../validator-enum-refusal';
 export type {
   PairedDocumentShape,
-  StoredRootModel,
+  PairedShapes,
   ValidatorPairing,
 } from '../validator-pairing';
 export {
@@ -177,10 +177,12 @@ export type {
   ValidatorDocumentShape,
   ValidatorRootShape,
   ValidatorShape,
+  ValidatorShapes,
 } from '../validator-shapes';
 export {
   propertyBsonTypesOf,
   validatorDocumentShapesOf,
   validatorFieldNamesOf,
   validatorRootShapesOf,
+  validatorShapesOf,
 } from '../validator-shapes';

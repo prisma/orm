@@ -76,28 +76,28 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
     ).toEqual({ labels: [], dataLoss: [] });
   });
 
-  it('claims no field change when one model is removed and another added', () => {
+  it('plans only the validator change when one model is removed and another added, and calls no field changed', () => {
     expect(
       planWithoutOrigin(
         { Member: member, Ticket: ticket },
         { Member: member, Audit: { level: 'long', at: 'string' } },
       ),
     ).toEqual({
-      labels: ['Update validator on items (changed: level; added: at; removed: title)'],
+      labels: ['Update validator on items (added: at; removed: title)'],
       dataLoss: [],
     });
   });
 
-  it('claims no field change of a model that is removed beside an unchanged one', () => {
+  it('plans only the validator change when a model is removed beside an unchanged one', () => {
     expect(planWithoutOrigin({ Member: member, Ticket: ticket }, { Member: member })).toEqual({
-      labels: ['Update validator on items (changed: level; removed: title)'],
+      labels: ['Update validator on items (removed: title)'],
       dataLoss: [],
     });
   });
 
   it('fills no field of a model it cannot find in the origin', () => {
     expect(planWithoutOrigin({ Member: member }, { Member: member, Ticket: ticket })).toEqual({
-      labels: ['Update validator on items (changed: level; added: title)'],
+      labels: ['Update validator on items (added: title)'],
       dataLoss: [],
     });
   });
@@ -116,7 +116,7 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
         { Small: small, Large: { ...large, note: 'string' } },
       ),
     ]).toEqual([
-      { labels: ['Update validator on items (changed: level)'], dataLoss: [] },
+      { labels: ['Update validator on items'], dataLoss: [] },
       { labels: ['Update validator on items (added: note)'], dataLoss: [] },
     ]);
   });
@@ -131,5 +131,152 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
       'Cast field level in collection items from int to long',
       'Update validator on items (changed: level; added: at)',
     ]);
+  });
+
+  it.each([
+    ['beside an added model', { Audit: { at: 'string' } }, '; added: at'],
+    ['beside a removed one', {}, '; removed: title'],
+    ['when only it changes', { Ticket: ticket }, ''],
+  ] as const)('leaves a type change to the document check %s', (_case, others, rest) => {
+    const from: Readonly<Record<string, Types>> = { Member: member, Ticket: ticket };
+    const kept = 'Audit' in others ? { Ticket: ticket, ...others } : others;
+
+    expect([
+      planWithoutOrigin(from, { ...kept, Member: { ...member, level: 'long' } }),
+      planWithoutOrigin(from, { ...kept, Member: { ...member, name: 'int' } }),
+    ]).toEqual([
+      { labels: [`Update validator on items (changed: level${rest})`], dataLoss: [] },
+      { labels: [`Update validator on items (changed: name${rest})`], dataLoss: [] },
+    ]);
+  });
+
+  it('removes no field when a collection with one model gains another in the same change', () => {
+    expect(
+      planWithoutOrigin(
+        { Member: member },
+        { Member: { name: 'string' }, Audit: { at: 'string' } },
+      ),
+    ).toEqual({
+      labels: ['Update validator on items (added: at; removed: level)'],
+      dataLoss: [],
+    });
+  });
+});
+
+describe('MongoMigrationPlanner, a new required field and no origin contract', () => {
+  const id = { codecId: 'mongo/objectId@1' };
+  const member = (validator: boolean) =>
+    contract(
+      'to',
+      { Member: { collection: 'items', fields: ['_id', 'name', 'plan'], types: { _id: id } } },
+      { items: validator ? { required: ['name', 'plan'] } : {} },
+    );
+  const schema = [schemaCollection('items', { required: ['name'] })];
+
+  it.each([
+    ['with', true],
+    ['without', false],
+  ])('fills it when the only model pairs, %s a validator in the contract', (_case, validator) => {
+    expect(planned(plan({ from: null, to: member(validator), schema })).labels[0]).toContain(
+      'field plan ',
+    );
+  });
+});
+
+describe('MongoMigrationPlanner, variants and no origin contract', () => {
+  type Properties = Record<string, unknown>;
+  const text = { bsonType: 'string' };
+  const home = (...keys: readonly string[]) => ({
+    bsonType: 'object',
+    properties: Object.fromEntries(keys.map((key) => [key, text])),
+    additionalProperties: false,
+  });
+  const tasks = (variants: Readonly<Record<string, Properties>>, base: Properties = {}) => {
+    const properties = { _id: { bsonType: 'objectId' }, type: text, ...base };
+    return {
+      bsonType: 'object',
+      required: ['_id', 'type'],
+      properties,
+      oneOf: Object.entries(variants).map(([value, own]) => ({
+        required: ['type', ...Object.keys(own)],
+        properties: { ...properties, type: { enum: [value] }, ...own },
+        additionalProperties: false,
+      })),
+    };
+  };
+  const planTasks = (from: Properties, to: Properties, models: Record<string, ModelSpec> = {}) =>
+    planned(
+      plan({
+        from: null,
+        to: contract(
+          'to',
+          {
+            Task: {
+              collection: 'items',
+              fields: ['_id', 'type'],
+              types: { _id: { codecId: 'mongo/objectId@1' } },
+            },
+            ...models,
+          },
+          { items: { jsonSchema: to } },
+        ),
+        schema: [schemaCollection('items', { jsonSchema: from })],
+      }),
+    ).labels;
+
+  it('removes a key a variant loses, and none that only a removed variant had', () => {
+    const before = tasks({ bug: { home: home('zip', 'city') }, story: { home: home('zip') } });
+
+    expect([
+      planTasks(before, tasks({ story: { home: home('zip') } })),
+      planTasks(before, tasks({ bug: { home: home('zip') }, story: { home: home('zip') } })),
+    ]).toEqual([
+      ['Update validator on items'],
+      [expect.stringContaining('city'), 'Update validator on items (changed: home)'],
+    ]);
+  });
+
+  it('casts a field only in the documents of the variants that stay', () => {
+    const level = (bsonType: string) => ({ level: { bsonType } });
+    const labels = planTasks(
+      tasks({ bug: {}, story: {} }, level('int')),
+      tasks({ story: {} }, level('long')),
+    );
+
+    expect(labels[0]).toBe(
+      'Cast field level in collection items from int to long in documents whose type is "story"',
+    );
+  });
+
+  it("fills a variant's new field although another root model has one of that name", () => {
+    const note = {
+      bsonType: 'object',
+      required: ['_id', 'severity'],
+      properties: { _id: { bsonType: 'objectId' }, severity: text },
+      additionalProperties: false,
+    };
+    const models: Record<string, ModelSpec> = {
+      Task: {
+        collection: 'items',
+        fields: ['_id', 'type'],
+        types: { _id: { codecId: 'mongo/objectId@1' } },
+        discriminator: 'type',
+        variants: { Bug: 'bug' },
+      },
+      Bug: { collection: 'items', fields: ['severity'], base: 'Task' },
+      Note: {
+        collection: 'items',
+        fields: ['_id', 'severity'],
+        types: { _id: { codecId: 'mongo/objectId@1' } },
+      },
+    };
+
+    expect(
+      planTasks(
+        { anyOf: [note, tasks({ bug: {} })] },
+        { anyOf: [note, tasks({ bug: { severity: text } })] },
+        models,
+      )[0],
+    ).toContain('field severity ');
   });
 });

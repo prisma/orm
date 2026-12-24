@@ -550,7 +550,6 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           contract,
           {
             timeSeries: schema.collection(rewrite.collection)?.options?.timeseries !== undefined,
-            validator: schema.collection(rewrite.collection)?.validator?.jsonSchema,
           },
           arrivals,
         ),

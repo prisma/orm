@@ -1,12 +1,13 @@
+import type { ContractModel } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
+import type { MongoModelStorage } from '../src/contract-types';
 import {
   isSameValidatorSchema,
   modelsOfShapes,
   pairValidators,
-  type StoredRootModel,
   type ValidatorPairing,
 } from '../src/validator-pairing';
-import { validatorRootShapesOf } from '../src/validator-shapes';
+import { validatorShapesOf } from '../src/validator-shapes';
 
 type Properties = Record<string, Record<string, unknown>>;
 
@@ -46,11 +47,15 @@ function shared(...roots: readonly object[]) {
   return { bsonType: 'object', anyOf: roots };
 }
 
+function pairSchemas(before: unknown, after: unknown): ValidatorPairing {
+  return pairValidators(validatorShapesOf(before), validatorShapesOf(after));
+}
+
 /** Each pair as the properties of its two root shapes, without `_id`. */
-function rootFields({ roots }: ValidatorPairing) {
+function rootFields({ rootShapes }: ValidatorPairing) {
   const fields = ({ properties: { _id, ...others } }: { properties: Record<string, unknown> }) =>
     others;
-  return roots.map(({ before, after }) => [fields(before), fields(after)]);
+  return rootShapes.map(({ before, after }) => [fields(before), fields(after)]);
 }
 
 describe('pairValidators, root models', () => {
@@ -58,7 +63,7 @@ describe('pairValidators, root models', () => {
   const task = root({ title: STRING, done: INT });
 
   it('pairs equal shapes whatever their order', () => {
-    expect(rootFields(pairValidators(shared(user, task), shared(task, user)))).toEqual([
+    expect(rootFields(pairSchemas(shared(user, task), shared(task, user)))).toEqual([
       [
         { title: STRING, done: INT },
         { title: STRING, done: INT },
@@ -68,7 +73,7 @@ describe('pairValidators, root models', () => {
   });
 
   it('pairs the only shape on each side, whatever its fields', () => {
-    expect(rootFields(pairValidators(user, task))).toEqual([
+    expect(rootFields(pairSchemas(user, task))).toEqual([
       [{ email: STRING }, { title: STRING, done: INT }],
     ]);
   });
@@ -76,7 +81,7 @@ describe('pairValidators, root models', () => {
   it('pairs a shape whose field changed type with the one that has the same field names', () => {
     const changed = root({ title: STRING, done: LONG });
 
-    expect(rootFields(pairValidators(shared(user, task), shared(changed, user)))).toEqual([
+    expect(rootFields(pairSchemas(shared(user, task), shared(changed, user)))).toEqual([
       [
         { title: STRING, done: INT },
         { title: STRING, done: LONG },
@@ -86,16 +91,16 @@ describe('pairValidators, root models', () => {
   });
 
   it('leaves a removed model and an added one unpaired', () => {
-    const { after, roots, unpaired } = pairValidators(
+    const { rootShapes, unpairedBefore, unpairedAfter } = pairSchemas(
       shared(user, task),
       shared(root({ text: STRING }), user),
     );
 
     expect([
-      after.length,
-      roots.length,
-      unpaired.map(({ properties }) => Object.keys(properties)),
-    ]).toEqual([2, 1, [['_id', 'title', 'done']]]);
+      rootShapes.length,
+      unpairedBefore.map(({ properties }) => Object.keys(properties)),
+      unpairedAfter.map(({ properties }) => Object.keys(properties)),
+    ]).toEqual([1, [['_id', 'title', 'done']], [['_id', 'text']]]);
   });
 
   it('leaves a shape unpaired when a field was added, also when another shape has those fields', () => {
@@ -103,7 +108,7 @@ describe('pairValidators, root models', () => {
     const large = root({ x: STRING, y: INT });
     const smallWithY = root({ x: STRING, y: STRING });
 
-    expect(rootFields(pairValidators(shared(small, large), shared(smallWithY, large)))).toEqual([
+    expect(rootFields(pairSchemas(shared(small, large), shared(smallWithY, large)))).toEqual([
       [
         { x: STRING, y: INT },
         { x: STRING, y: INT },
@@ -112,12 +117,12 @@ describe('pairValidators, root models', () => {
   });
 
   it('leaves two changed shapes with the same field names unpaired', () => {
-    const { roots } = pairValidators(
+    const { rootShapes } = pairSchemas(
       shared(root({ x: INT }), root({ x: STRING })),
       shared(root({ x: LONG }), root({ x: { bsonType: 'date' } })),
     );
 
-    expect(roots).toEqual([]);
+    expect(rootShapes).toEqual([]);
   });
 
   it('tells shapes with the same field names apart by their discriminator', () => {
@@ -125,13 +130,13 @@ describe('pairValidators, root models', () => {
     const byKind = (x: object) => polymorphic('kind', { a: { x: { ...x } } }, base);
     const byType = (x: object) => polymorphic('type', { a: { x: { ...x } } }, base);
 
-    const { documents } = pairValidators(
+    const { documentShapes } = pairSchemas(
       shared(byKind(INT), byType(STRING)),
       shared(byType(LONG), byKind(LONG)),
     );
 
     expect(
-      documents.map(({ before, after }) => [
+      documentShapes.map(({ before, after }) => [
         before.discriminator?.field,
         after.discriminator?.field,
         before.properties['x'],
@@ -143,19 +148,32 @@ describe('pairValidators, root models', () => {
   });
 
   it('reads a shape two models share as one', () => {
-    expect(rootFields(pairValidators(shared(user, user), user))).toEqual([
+    expect(rootFields(pairSchemas(shared(user, user), user))).toEqual([
       [{ email: STRING }, { email: STRING }],
     ]);
   });
 
-  it('pairs nothing with no validator', () => {
-    expect(pairValidators(undefined, user).documents).toEqual([]);
+  it('pairs every copy of a shape in the second validator, and leaves none over', () => {
+    const { rootShapes, unpairedBefore, unpairedAfter } = pairSchemas(user, shared(user, user));
+
+    expect([rootShapes.length, unpairedBefore, unpairedAfter]).toEqual([2, [], []]);
+  });
+
+  it('pairs nothing with no validator, and names the shapes by the objects that were read', () => {
+    const after = validatorShapesOf(shared(user, task));
+
+    const { documentShapes, unpairedAfter } = pairValidators(validatorShapesOf(undefined), after);
+
+    expect(documentShapes).toEqual([]);
+    expect(unpairedAfter.every((shape, index) => shape === after.documentShapes[index])).toBe(true);
   });
 });
 
 describe('pairValidators, variants', () => {
+  const selectedValueOf = ({ discriminator }: ValidatorPairing['unpairedBefore'][number]) =>
+    discriminator?.value;
   const matches = (pairing: ValidatorPairing) =>
-    pairing.documents.map(({ before, after, matchedBy }) => [
+    pairing.documentShapes.map(({ before, after, matchedBy }) => [
       before.discriminator?.value,
       after.discriminator?.value,
       matchedBy,
@@ -164,7 +182,7 @@ describe('pairValidators, variants', () => {
   it('pairs variants by discriminator value, whatever their order', () => {
     expect(
       matches(
-        pairValidators(
+        pairSchemas(
           polymorphic('type', { bug: { severity: INT }, story: {} }),
           polymorphic('type', { epic: {}, story: {}, bug: { severity: LONG } }),
         ),
@@ -176,27 +194,50 @@ describe('pairValidators, variants', () => {
   });
 
   it('pairs a new variant with its root when that had no variants', () => {
-    expect(
-      matches(pairValidators(root({ title: STRING }), polymorphic('type', { bug: {} }))),
-    ).toEqual([[undefined, 'bug', 'root']]);
+    expect(matches(pairSchemas(root({ title: STRING }), polymorphic('type', { bug: {} })))).toEqual(
+      [[undefined, 'bug', 'root']],
+    );
   });
 
   it('pairs a variant by its value when the discriminator field changes', () => {
     expect(
-      matches(pairValidators(polymorphic('type', { bug: {} }), polymorphic('kind', { bug: {} }))),
+      matches(pairSchemas(polymorphic('type', { bug: {} }), polymorphic('kind', { bug: {} }))),
     ).toEqual([['bug', 'bug', 'discriminatorValue']]);
+  });
+
+  it('leaves a removed variant and a new one unpaired', () => {
+    const { unpairedBefore, unpairedAfter } = pairSchemas(
+      polymorphic('type', { bug: {}, story: {} }),
+      polymorphic('type', { epic: {}, story: {} }),
+    );
+
+    expect([unpairedBefore, unpairedAfter].map((shapes) => shapes.map(selectedValueOf))).toEqual([
+      ['bug'],
+      ['epic'],
+    ]);
+  });
+
+  it('leaves no variant over when the root model gives up its variants', () => {
+    const { rootShapes, unpairedBefore, unpairedAfter } = pairSchemas(
+      polymorphic('type', { bug: {}, story: {} }),
+      root({ title: STRING }),
+    );
+
+    expect([rootShapes.length, unpairedBefore, unpairedAfter]).toEqual([1, [], []]);
   });
 
   it('pairs variant branches that select no value by their shapes', () => {
     const branch = (properties: Properties) => ({ required: [], properties });
     const withBranches = (...oneOf: readonly object[]) => ({ ...root({}), oneOf });
 
-    const { documents } = pairValidators(
+    const { documentShapes } = pairSchemas(
       withBranches(branch({ a: STRING }), branch({ b: STRING })),
       withBranches(branch({ b: STRING }), branch({ c: STRING })),
     );
 
-    expect(documents.map(({ after }) => Object.keys(after.properties))).toEqual([['_id', 'b']]);
+    expect(documentShapes.map(({ after }) => Object.keys(after.properties))).toEqual([
+      ['_id', 'b'],
+    ]);
   });
 });
 
@@ -233,7 +274,8 @@ describe('isSameValidatorSchema', () => {
 });
 
 describe('modelsOfShapes', () => {
-  const model = (...fields: readonly string[]): StoredRootModel => ({
+  type Model = ContractModel<MongoModelStorage>;
+  const model = (collection: string, ...fields: readonly string[]): Model => ({
     fields: Object.fromEntries(
       fields.map((name) => [
         name,
@@ -242,14 +284,17 @@ describe('modelsOfShapes', () => {
     ),
     relations: {},
     storage: {
-      collection: 'items',
+      collection,
       fields: Object.fromEntries(fields.map((name) => [name, { field: name }])),
     },
   });
-  const User = model('_id', 'email');
-  const Task = model('title');
-  const namesOf = (jsonSchema: unknown, models: Readonly<Record<string, StoredRootModel>>) =>
-    modelsOfShapes(validatorRootShapesOf(jsonSchema), models);
+  const User = model('items', '_id', 'email');
+  const Task = model('items', 'title');
+  const namesOf = (jsonSchema: unknown, models: Readonly<Record<string, Model>>) => {
+    const validator = validatorShapesOf(jsonSchema);
+    const names = modelsOfShapes(validator, models, 'items');
+    return validator.rootShapes.map((shape) => names.get(shape));
+  };
 
   it('names the model with exactly the fields of the shape, whatever the order', () => {
     expect(
@@ -257,16 +302,13 @@ describe('modelsOfShapes', () => {
     ).toEqual(['Task', 'User']);
   });
 
-  it('names the only model of a validator with one shape', () => {
-    expect(namesOf(root({}), { User })).toEqual(['User']);
+  it('names the only model the collection stores, for a validator with one shape', () => {
+    expect(namesOf(root({}), { User, Other: model('others', '_id') })).toEqual(['User']);
   });
 
   it('names no model for a shape two models could have', () => {
     expect(
-      namesOf(shared(root({ email: STRING }), root({ email: INT })), {
-        User,
-        Admin: User,
-      }),
+      namesOf(shared(root({ email: STRING }), root({ email: INT })), { User, Admin: User }),
     ).toEqual([undefined, undefined]);
   });
 });

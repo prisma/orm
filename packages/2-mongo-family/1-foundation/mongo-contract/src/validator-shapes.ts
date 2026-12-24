@@ -82,8 +82,7 @@ function discriminatorOf(
   return others.length === 0 ? only : undefined;
 }
 
-/** Each kind of document a root model's shape describes: itself, or its variants. */
-export function documentShapesOfRoot(root: ValidatorRootShape): readonly ValidatorDocumentShape[] {
+function documentShapesOfRoot(root: ValidatorRootShape): readonly ValidatorDocumentShape[] {
   const { properties, required, closed, variants } = root;
   if (variants.length === 0) {
     return [{ root, discriminator: undefined, required, properties, closed }];
@@ -100,6 +99,60 @@ export function documentShapesOfRoot(root: ValidatorRootShape): readonly Validat
 /** Each kind of document a collection validator's `$jsonSchema` describes. */
 export function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[] {
   return validatorRootShapesOf(jsonSchema).flatMap(documentShapesOfRoot);
+}
+
+/** What a collection validator describes, read once. Functions that compare validators or documents take it whole, and name the shapes in their results by these objects. */
+export interface ValidatorShapes {
+  /** The shape of each root model. */
+  readonly rootShapes: readonly ValidatorRootShape[];
+  /** The shape of each kind of document: a root model without variants, or a variant. */
+  readonly documentShapes: readonly ValidatorDocumentShape[];
+  /** Whether the shapes hold everything the validator says, which is so for every validator Prisma derives. */
+  readonly complete: boolean;
+}
+
+/** Whether a schema uses only the keywords the shapes hold. */
+function usesKnownKeywords(schema: unknown): boolean {
+  if (!isRecord(schema) || (Object.hasOwn(schema, 'oneOf') && Object.hasOwn(schema, 'anyOf'))) {
+    return false;
+  }
+  return Object.entries(schema).every(([keyword, value]) => {
+    switch (keyword) {
+      case 'bsonType':
+      case 'enum':
+      case 'required':
+      case 'title':
+      case 'description':
+        return true;
+      case 'additionalProperties':
+        return typeof value === 'boolean';
+      case 'properties':
+        return isRecord(value) && Object.values(value).every(usesKnownKeywords);
+      case 'items':
+        return usesKnownKeywords(value);
+      case 'oneOf':
+      case 'anyOf':
+        return Array.isArray(value) && value.every(usesKnownKeywords);
+      default:
+        return false;
+    }
+  });
+}
+
+/** Reads a collection validator's `$jsonSchema`. `undefined`, for a collection without one, gives no shapes. */
+export function validatorShapesOf(jsonSchema: unknown): ValidatorShapes {
+  const rootShapes = validatorRootShapesOf(jsonSchema);
+  const readsBesideBranches =
+    isRecord(jsonSchema) && Array.isArray(jsonSchema['anyOf'])
+      ? !['properties', 'required', 'additionalProperties'].some((keyword) =>
+          Object.hasOwn(jsonSchema, keyword),
+        )
+      : true;
+  return {
+    rootShapes,
+    documentShapes: rootShapes.flatMap(documentShapesOfRoot),
+    complete: readsBesideBranches && usesKnownKeywords(jsonSchema),
+  };
 }
 
 const NUMBER_TYPES = ['int', 'long', 'double', 'decimal'];

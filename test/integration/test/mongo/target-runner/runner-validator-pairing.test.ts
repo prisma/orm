@@ -130,4 +130,18 @@ describe('a plan without the origin contract, in a collection two root models sh
     },
     timeouts.spinUpMongoMemoryServer,
   );
+
+  it(
+    'applies a type change once the documents fit, though two models shared the collection',
+    async () => {
+      const from = items('from', { Member: member, Ticket: ticket });
+      const to = items('to', { Member: { name: 'string', level: 'string' }, Ticket: ticket });
+      await createItems(from, [{ title: 'Fix it', level: '7' }]);
+
+      const { result } = await live.planAndRun(from, to, [], [], WITHOUT_ORIGIN);
+
+      expect(result.ok).toBe(true);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
 });

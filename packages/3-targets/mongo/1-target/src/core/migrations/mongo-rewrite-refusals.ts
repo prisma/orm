@@ -3,11 +3,7 @@ import type {
   ModelCoordinate,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import {
-  otherModelsReached,
-  type SelectedVariant,
-  validatorRootShapesOf,
-} from '@internal/mongo-contract';
+import { otherModelsReached, type SelectedVariant } from '@internal/mongo-contract';
 import type { MongoFieldRewriteMeta } from '@internal/mongo-query-ast/control';
 import {
   changeInContractSource,
@@ -210,11 +206,9 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
 };
 
-/** What a rewrite's refusals read about its collection: whether it is a time-series collection, and its validator before the change. */
+/** What a rewrite's refusals read about its collection. */
 export interface RewriteCollection {
   readonly timeSeries: boolean;
-  /** The `$jsonSchema` of the collection's validator before the change; `undefined` when it has none. */
-  readonly validator: unknown;
 }
 
 /** What a rewrite does, as a refusal names it: the key it rewrites inside the field, when it names one. */
@@ -251,32 +245,16 @@ function timeSeriesRefusal(rewrite: PlannedRewrite): MongoPlannerConflict {
  * The refusal of a rewrite whose documents another model stored in the same collection shares:
  * another root model when no discriminator value selects the rewrite's documents, or another root
  * model's variant with the same discriminator field and value. A removal, cast or conversion reaches
- * the models that hold the field; a fill or backfill reaches every model its filter selects. Without
- * an origin contract, a cast in a collection whose validator describes several root models is
- * refused, since nothing tells their documents apart.
+ * the models that hold the field; a fill or backfill reaches every model its filter selects.
  */
 function sharedCollectionRefusal(
   rewrite: PlannedRewrite,
   contract: ContractWithDomain,
-  validator: unknown,
   arrivalOf: ArrivalOf | undefined,
 ): MongoPlannerConflict | undefined {
   const words = WORDS[rewrite.kind];
   const { collection, field, model } = rewrite;
-  if (model === undefined) {
-    if (
-      rewrite.kind === 'removal' ||
-      rewrite.kind === 'removeStoredKey' ||
-      validatorRootShapesOf(validator).length <= 1
-    ) {
-      return undefined;
-    }
-    return refusalOf(
-      rewrite,
-      `Cannot ${action(rewrite)} field ${JSON.stringify(field)} ${words.preposition} collection ${JSON.stringify(collection)}: the collection stores several root models`,
-      'No discriminator tells their documents apart, and without the origin contract the plan cannot tell which documents belong to the model that changed. Plan the change with migration plan --from <hash of the migration the database is at>.',
-    );
-  }
+  if (model === undefined) return undefined;
   const others = otherModelsReached(
     contract.domain,
     model,
@@ -319,7 +297,7 @@ export function rewriteRefusals(
   collection: RewriteCollection,
   arrivalOf: ArrivalOf | undefined,
 ): readonly MongoPlannerConflict[] {
-  const shared = sharedCollectionRefusal(rewrite, contract, collection.validator, arrivalOf);
+  const shared = sharedCollectionRefusal(rewrite, contract, arrivalOf);
   return [
     ...(collection.timeSeries ? [timeSeriesRefusal(rewrite)] : []),
     ...(shared === undefined ? [] : [shared]),

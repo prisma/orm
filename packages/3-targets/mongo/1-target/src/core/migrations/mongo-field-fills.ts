@@ -9,7 +9,6 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
-  collectionRootModelsOf,
   embeddingModelOf,
   type MongoContract,
   modelsOfShapes,
@@ -18,6 +17,8 @@ import {
   pairValidators,
   type SelectedVariant,
   selectedVariantOf,
+  validatorFieldNamesOf,
+  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -111,7 +112,8 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
 
 /**
  * Without an origin contract, whether a field of `model` may already be stored: its root model's
- * shape in the origin validator declares it, or no shape there is known to be that model's.
+ * shape in the origin validator declares it, or no shape there is known to be that model's. With no
+ * validator in the destination there is no shape to look for, and any model's field of that name counts.
  */
 function inOriginValidator(
   { contract, schema, destination }: FillInput,
@@ -121,18 +123,18 @@ function inOriginValidator(
 ): boolean {
   const before = schema.collection(collection)?.validator;
   if (before === undefined) return true;
-  const pairing = pairValidators(
-    before.jsonSchema,
-    destination.collection(collection)?.validator?.jsonSchema,
-  );
-  const models = mongoModelsOf(contract.domain, model.namespaceId);
+  const after = destination.collection(collection)?.validator;
+  if (after === undefined) return validatorFieldNamesOf(before.jsonSchema).has(storedName);
+  const shapes = validatorShapesOf(after.jsonSchema);
   const rootName = modelAt(contract, model)?.base?.model ?? model.model;
-  const rootNames = collectionRootModelsOf(models)[collection] ?? [];
-  const shapeIndex = modelsOfShapes(
-    pairing.after,
-    Object.fromEntries(Object.entries(models).filter(([name]) => rootNames.includes(name))),
-  ).indexOf(rootName);
-  const origin = pairing.roots.find(({ after }) => after === pairing.after[shapeIndex])?.before;
+  const names = modelsOfShapes(
+    shapes,
+    mongoModelsOf(contract.domain, model.namespaceId),
+    collection,
+  );
+  const origin = pairValidators(validatorShapesOf(before.jsonSchema), shapes).rootShapes.find(
+    (pair) => names.get(pair.after) === rootName,
+  )?.before;
   return (
     origin === undefined ||
     [origin, ...origin.variants].some(({ properties }) => Object.hasOwn(properties, storedName))

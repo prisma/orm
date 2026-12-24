@@ -8,8 +8,10 @@ import {
   indexLookupKey,
   isSameValidatorSchema,
   type MongoContract,
+  type PairedDocumentShape,
   pairValidators,
   validatorDocumentShapesOf,
+  validatorShapesOf,
 } from '@internal/mongo-contract';
 import type {
   MongoSchemaCollectionOptions,
@@ -90,12 +92,10 @@ function propertyChanges<Property>(
 
 /** The property changes of each kind of document both validators describe that the collection-wide changes do not name, each in the words of the documents it applies to. */
 function shapeChanges(
-  origin: MongoSchemaValidator,
-  dest: MongoSchemaValidator,
+  pairs: readonly PairedDocumentShape[],
   named: PropertyChanges,
 ): PropertyChanges {
-  const { documents } = pairValidators(origin.jsonSchema, dest.jsonSchema);
-  const changes = documents.flatMap(({ before, after, matchedBy }) => {
+  const changes = pairs.flatMap(({ before, after, matchedBy }) => {
     if (matchedBy !== 'kind' || after.discriminator === undefined) return [];
     const { field, value } = after.discriminator;
     const where = ` in documents whose ${field} is ${JSON.stringify(value)}`;
@@ -112,7 +112,7 @@ function shapeChanges(
 }
 
 /**
- * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents.
+ * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents. A field is only called changed in a kind of document that both validators are known to describe; one that is added or removed is in no kind of document of the other validator.
  */
 function validatorUpdateLabel(
   collName: string,
@@ -124,8 +124,19 @@ function validatorUpdateLabel(
     propertiesOf(dest.jsonSchema),
     sameSchemas,
   );
-  const ofVariants = shapeChanges(origin, dest, whole);
-  const changed = [...whole.changed, ...ofVariants.changed];
+  const { documentShapes: pairs } = pairValidators(
+    validatorShapesOf(origin.jsonSchema),
+    validatorShapesOf(dest.jsonSchema),
+  );
+  const isKnownToChange = (field: string) =>
+    pairs.some(({ before, after }) =>
+      propertyChanges(before.properties, after.properties, isSameValidatorSchema).changed.includes(
+        field,
+      ),
+    );
+  const known = { ...whole, changed: whole.changed.filter(isKnownToChange) };
+  const ofVariants = shapeChanges(pairs, known);
+  const changed = [...known.changed, ...ofVariants.changed];
   const added = [...whole.added, ...ofVariants.added];
   const removed = [...whole.removed, ...ofVariants.removed];
   const parts = [

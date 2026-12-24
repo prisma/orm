@@ -24,7 +24,7 @@ import {
   ownStoredNamesOf,
   type SelectedVariant,
   selectedVariantOf,
-  unrewritableKeyReason,
+  unaddressableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
@@ -862,14 +862,14 @@ function placeRefusals(
         }
         continue;
       }
-      const unrewritable = keys.find((key) => unrewritableKeyReason(key) !== undefined);
+      const unrewritable = keys.find((key) => unaddressableKeyReason(key) !== undefined);
       if (unrewritable !== undefined) {
         push(
           refused(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. ${capitalized(keepAdvice(enums, change))}.`,
+            `${unaddressableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. ${capitalized(keepAdvice(enums, change))}.`,
           ),
         );
         continue;

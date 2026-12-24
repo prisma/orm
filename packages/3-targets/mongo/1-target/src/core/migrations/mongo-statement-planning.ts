@@ -34,7 +34,7 @@ import {
   type SelectedVariant,
   selectedVariantOf,
   validatorFieldNamesOf,
-  validatorRootShapesOf,
+  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -1917,8 +1917,9 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
 /**
  * Without an origin contract, a field is known removed when the origin validator declares it for a
  * root model and the destination validator declares it nowhere. It is named by its storage name. A
- * field of a root model that pairs with none of the destination's is left alone: its documents may
- * belong to a model the destination no longer has, and the validator change checks them.
+ * field of a kind of document that pairs with none of the destination's is left alone: the documents
+ * may belong to a model or a variant the destination no longer has, and the validator change checks
+ * them.
  */
 export function planValidatorFieldRemovals(input: {
   readonly origin: MongoSchemaIR;
@@ -1930,17 +1931,14 @@ export function planValidatorFieldRemovals(input: {
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const kept = validatorFieldNamesOf(destination.validator.jsonSchema);
-    const { unpaired } = pairValidators(
-      originCollection.validator.jsonSchema,
-      destination.validator.jsonSchema,
+    const before = validatorShapesOf(originCollection.validator.jsonSchema);
+    const { unpairedBefore } = pairValidators(
+      before,
+      validatorShapesOf(destination.validator.jsonSchema),
     );
-    const declared = new Set(
-      validatorRootShapesOf(originCollection.validator.jsonSchema).flatMap((root) =>
-        Object.keys(root.properties),
-      ),
-    );
+    const declared = new Set(before.rootShapes.flatMap((root) => Object.keys(root.properties)));
     const isKnown = (field: string) =>
-      !unpaired.some(({ properties }) => Object.hasOwn(properties, field));
+      !unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field));
     return [...declared]
       .filter(
         (field) =>

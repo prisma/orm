@@ -15,6 +15,7 @@ import {
   type SelectedVariant,
   selectedVariantOf,
   type ValidatorRootShape,
+  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
@@ -181,7 +182,8 @@ export function planFieldTypeChanges(
 /**
  * Without an origin contract, each field whose new property schema does not take every value the old
  * one does, in the kinds of document `pairValidators` finds in both validators, named by its storage
- * name.
+ * name. In a collection that stored several root models nothing selects the documents a cast may
+ * change, so its type changes are left to the document check of the validator change.
  */
 export function planValidatorTypeChanges(input: {
   readonly origin: MongoSchemaIR;
@@ -193,11 +195,13 @@ export function planValidatorTypeChanges(input: {
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const { after: roots, documents } = pairValidators(
-      originCollection.validator.jsonSchema,
-      destination.validator.jsonSchema,
+    const before = validatorShapesOf(originCollection.validator.jsonSchema);
+    if (before.rootShapes.length > 1) return [];
+    const { documentShapes, unpairedBefore } = pairValidators(
+      before,
+      validatorShapesOf(destination.validator.jsonSchema),
     );
-    const changes = documents.flatMap(({ before, after, matchedBy }) => {
+    const changes = documentShapes.flatMap(({ before, after, matchedBy }) => {
       if (matchedBy !== 'kind') return [];
       return Object.keys(after.properties)
         .filter((field) => field !== '_id' && Object.hasOwn(before.properties, field))
@@ -223,9 +227,12 @@ export function planValidatorTypeChanges(input: {
     };
     const planned = new Map<string, TypeChange>();
     for (const { shape, field, from, to } of changes) {
-      const whole = shape.discriminator === undefined || sameEverywhere(field, shape.root);
+      const isOfUnpairedKind = unpairedBefore.some((each) => Object.hasOwn(each.properties, field));
+      const whole =
+        shape.discriminator === undefined ||
+        (!isOfUnpairedKind && sameEverywhere(field, shape.root));
       const variant = whole ? undefined : shape.discriminator;
-      const key = JSON.stringify([roots.indexOf(shape.root), field, variant ?? null]);
+      const key = JSON.stringify([field, variant ?? null]);
       if (planned.has(key)) continue;
       planned.set(
         key,

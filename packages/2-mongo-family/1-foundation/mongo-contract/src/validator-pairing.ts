@@ -1,14 +1,14 @@
 import type { ContractModel } from '@internal/contract/types';
 import type { NonExhaustive } from '@internal/utils/types';
 import { canonicalize } from './canonicalize';
+import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
 import { DOCUMENT_ID, ownEmbedStoredNamesOf, ownStoredNamesOf } from './stored-names';
-import {
-  documentShapesOfRoot,
-  type ValidatorDocumentShape,
-  type ValidatorRootShape,
-  type ValidatorShape,
-  validatorRootShapesOf,
+import type {
+  ValidatorDocumentShape,
+  ValidatorRootShape,
+  ValidatorShape,
+  ValidatorShapes,
 } from './validator-shapes';
 
 /** A validator's `$jsonSchema` as text that is the same for every order of its `oneOf` and `anyOf` branches, which means nothing to MongoDB. */
@@ -45,112 +45,115 @@ function rootText(root: ValidatorRootShape): string {
 }
 
 function likenessText(fieldNames: readonly string[], discriminators: readonly string[]): string {
-  return JSON.stringify([[...fieldNames].sort(), discriminators]);
+  return JSON.stringify([[...fieldNames].sort(), [...new Set(discriminators)].sort()]);
 }
 
-function discriminatorFieldsOf(root: ValidatorRootShape): readonly string[] {
-  const fields = documentShapesOfRoot(root).flatMap(({ discriminator }) =>
+function kindsOf(
+  { documentShapes }: ValidatorShapes,
+  root: ValidatorRootShape,
+): readonly ValidatorDocumentShape[] {
+  return documentShapes.filter((shape) => shape.root === root);
+}
+
+function rootLikeness(validator: ValidatorShapes, root: ValidatorRootShape): string {
+  const discriminators = kindsOf(validator, root).flatMap(({ discriminator }) =>
     discriminator === undefined ? [] : [discriminator.field],
   );
-  return [...new Set(fields)].sort();
+  return likenessText(Object.keys(root.properties), discriminators);
 }
 
-function rootLikeness(root: ValidatorRootShape): string {
-  return likenessText(Object.keys(root.properties), discriminatorFieldsOf(root));
+/** A shape with the text of all it says and the text of what it shares with a shape whose fields changed. */
+interface Candidate<Shape> {
+  readonly shape: Shape;
+  readonly text: string;
+  readonly likeness: string;
 }
 
-function distinct<Shape>(
-  shapes: readonly Shape[],
-  textOf: (shape: Shape) => string,
-): ReadonlyMap<string, Shape> {
-  const found = new Map<string, Shape>();
-  for (const shape of shapes) {
-    const text = textOf(shape);
-    if (!found.has(text)) found.set(text, shape);
-  }
-  return found;
+function distinctByText<Shape>(
+  candidates: readonly Candidate<Shape>[],
+): readonly Candidate<Shape>[] {
+  return candidates.filter(
+    ({ text }, index) => candidates.findIndex((each) => each.text === text) === index,
+  );
 }
 
-interface Paired<Shape> {
+/**
+ * The shape of `before` that each shape of `after` describes too, by what they say: the only one on each side, an equal one, or the one left over that alone has the same likeness.
+ */
+function counterparts<Shape>(
+  before: readonly Candidate<Shape>[],
+  after: readonly Candidate<Shape>[],
+): readonly (Shape | undefined)[] {
+  const was = distinctByText(before);
+  const is = distinctByText(after);
+  const [onlyBefore] = was;
+  if (was.length === 1 && is.length === 1) return after.map(() => onlyBefore?.shape);
+  const leftBefore = was.filter(({ text }) => !is.some((each) => each.text === text));
+  const leftAfter = is.filter(({ text }) => !was.some((each) => each.text === text));
+  return after.map(({ text, likeness }) => {
+    const equal = was.find((each) => each.text === text);
+    if (equal !== undefined) return equal.shape;
+    const [alike, ...others] = leftBefore.filter((each) => each.likeness === likeness);
+    const isOnlyOne = leftAfter.filter((each) => each.likeness === likeness).length === 1;
+    return others.length === 0 && isOnlyOne ? alike?.shape : undefined;
+  });
+}
+
+/** Two shapes, one of each validator, that describe the same documents. */
+export interface PairedShapes<Shape> {
   readonly before: Shape;
   readonly after: Shape;
 }
 
 /**
- * Pairs shapes by what they say: the only shape on each side, equal shapes, and then two shapes left over that alone have the same `likeness`. `textOf` is the whole of a shape.
- */
-function pairShapes<Shape>(
-  before: ReadonlyMap<string, Shape>,
-  after: ReadonlyMap<string, Shape>,
-  likenessOf: (shape: Shape) => string,
-): readonly Paired<Shape>[] {
-  const [onlyBefore, ...othersBefore] = before.values();
-  const [onlyAfter, ...othersAfter] = after.values();
-  if (onlyBefore === undefined || onlyAfter === undefined) return [];
-  if (othersBefore.length === 0 && othersAfter.length === 0) {
-    return [{ before: onlyBefore, after: onlyAfter }];
-  }
-  const leftBefore = [...before].filter(([text]) => !after.has(text)).map(([, shape]) => shape);
-  const leftAfter = [...after].filter(([text]) => !before.has(text)).map(([, shape]) => shape);
-  const alike = (shapes: readonly Shape[], likeness: string) =>
-    shapes.filter((shape) => likenessOf(shape) === likeness);
-  return [...after].flatMap(([text, shape]): Paired<Shape>[] => {
-    const equal = before.get(text);
-    if (equal !== undefined) return [{ before: equal, after: shape }];
-    const likeness = likenessOf(shape);
-    const [counterpart, ...others] = alike(leftBefore, likeness);
-    return counterpart === undefined || others.length > 0 || alike(leftAfter, likeness).length > 1
-      ? []
-      : [{ before: counterpart, after: shape }];
-  });
-}
-
-/**
  * One kind of document as two validators describe it. `matchedBy` is `kind` when both describe it as the same root model or the same variant, `root` when a variant is new and its root model had none, and `discriminatorValue` when a variant keeps its value and the discriminator field changes.
  */
-export interface PairedDocumentShape extends Paired<ValidatorDocumentShape> {
+export interface PairedDocumentShape extends PairedShapes<ValidatorDocumentShape> {
   readonly matchedBy: NonExhaustive<'kind' | 'root' | 'discriminatorValue'>;
 }
 
 /** Which shapes of two validators of one collection describe the same documents. */
 export interface ValidatorPairing {
-  /** The root model shapes of the second validator, each once. */
-  readonly after: readonly ValidatorRootShape[];
-  readonly roots: readonly Paired<ValidatorRootShape>[];
-  readonly documents: readonly PairedDocumentShape[];
-  /** The kinds of document of the first validator whose root model pairs with none of the second's. */
-  readonly unpaired: readonly ValidatorDocumentShape[];
+  /** The root models found in both validators. */
+  readonly rootShapes: readonly PairedShapes<ValidatorRootShape>[];
+  /** The kinds of document found in both validators. */
+  readonly documentShapes: readonly PairedDocumentShape[];
+  /**
+   * The kinds of document of the first validator not found in the second: documents of a model or a variant that may be gone. A variant is not among them when its root model has no variants any more, since the root model then describes its documents.
+   */
+  readonly unpairedBefore: readonly ValidatorDocumentShape[];
+  /** The kinds of document of the second validator not found in the first, with the same exception. */
+  readonly unpairedAfter: readonly ValidatorDocumentShape[];
 }
 
-function pairDocumentShapes({
-  before,
-  after,
-}: Paired<ValidatorRootShape>): readonly PairedDocumentShape[] {
-  const shapesBefore = documentShapesOfRoot(before);
+function pairKinds(
+  before: readonly ValidatorDocumentShape[],
+  after: readonly ValidatorDocumentShape[],
+): readonly PairedDocumentShape[] {
+  const hadVariants = before.some(({ root }) => root.variants.length > 0);
   const unnamed = (shapes: readonly ValidatorDocumentShape[]) =>
-    distinct(
-      shapes.filter(({ discriminator }) => discriminator === undefined),
-      shapeText,
-    );
-  const sameUnnamed =
-    (before.variants.length === 0) === (after.variants.length === 0)
-      ? pairShapes(unnamed(shapesBefore), unnamed(documentShapesOfRoot(after)), ({ properties }) =>
-          likenessText(Object.keys(properties), []),
-        )
-      : [];
-  return documentShapesOfRoot(after).flatMap((shape): PairedDocumentShape[] => {
-    const { discriminator } = shape;
+    shapes
+      .filter(({ discriminator }) => discriminator === undefined)
+      .map((shape) => ({
+        shape,
+        text: shapeText(shape),
+        likeness: likenessText(Object.keys(shape.properties), []),
+      }));
+  const unnamedAfter = unnamed(after);
+  const ofUnnamed = counterparts(unnamed(before), unnamedAfter);
+  return after.flatMap((shape): PairedDocumentShape[] => {
+    const { discriminator, root } = shape;
     if (discriminator === undefined) {
-      const text = shapeText(shape);
-      return sameUnnamed
-        .filter((pair) => shapeText(pair.after) === text)
-        .map((pair) => ({ ...pair, after: shape, matchedBy: 'kind' }));
+      const found =
+        hadVariants === root.variants.length > 0
+          ? ofUnnamed[unnamedAfter.findIndex((each) => each.shape === shape)]
+          : undefined;
+      return found === undefined ? [] : [{ before: found, after: shape, matchedBy: 'kind' }];
     }
-    if (before.variants.length === 0) {
-      return shapesBefore.map((root) => ({ before: root, after: shape, matchedBy: 'root' }));
-    }
+    if (!hadVariants)
+      return before.map((each) => ({ before: each, after: shape, matchedBy: 'root' }));
     const value = canonicalize(discriminator.value);
-    const sameValue = shapesBefore.filter(
+    const sameValue = before.filter(
       (each) =>
         each.discriminator !== undefined && canonicalize(each.discriminator.value) === value,
     );
@@ -164,29 +167,44 @@ function pairDocumentShapes({
 }
 
 /**
- * Pairs the kinds of document two validators of one collection describe, given each validator's `$jsonSchema`. A validator names no model, so root models pair by their shapes: equal shapes pair, and so does the only shape on each side. Two others pair when they alone have the same field names and the same discriminator field. A shape that does not pair may describe another model's documents, so nothing can be said about how its fields changed.
+ * Pairs the kinds of document two validators of one collection describe. A validator names no model, so root models pair by their shapes: equal shapes pair, and so does the only shape on each side. Two others pair when they alone have the same field names and the same discriminator field. A shape that does not pair may describe another model's documents, so nothing can be said about how its fields changed. When the collection had no validator, nothing pairs.
  */
-export function pairValidators(before: unknown, after: unknown): ValidatorPairing {
-  const rootsBefore = distinct(validatorRootShapesOf(before), rootText);
-  const rootsAfter = distinct(validatorRootShapesOf(after), rootText);
-  const roots = pairShapes(rootsBefore, rootsAfter, rootLikeness);
+export function pairValidators(before: ValidatorShapes, after: ValidatorShapes): ValidatorPairing {
+  const candidates = (validator: ValidatorShapes) =>
+    validator.rootShapes.map((shape) => ({
+      shape,
+      text: rootText(shape),
+      likeness: rootLikeness(validator, shape),
+    }));
+  const found = counterparts(candidates(before), candidates(after));
+  const rootShapes = after.rootShapes.flatMap((root, index) => {
+    const counterpart = found[index];
+    return counterpart === undefined ? [] : [{ before: counterpart, after: root }];
+  });
+  const documentShapes = rootShapes.flatMap((pair) =>
+    pairKinds(kindsOf(before, pair.before), kindsOf(after, pair.after)),
+  );
+  const kindText = (shape: ValidatorDocumentShape) => `${rootText(shape.root)}${shapeText(shape)}`;
+  const pairedBefore = new Set(documentShapes.map((pair) => kindText(pair.before)));
+  const pairedAfter = new Set(documentShapes.map((pair) => pair.after));
+  const withoutVariants = rootShapes.filter((pair) => pair.after.variants.length === 0);
+  const rootsWithoutVariants = new Set(
+    withoutVariants.flatMap((pair) => [rootText(pair.before), rootText(pair.after)]),
+  );
   return {
-    after: [...rootsAfter.values()],
-    roots,
-    documents: roots.flatMap(pairDocumentShapes),
-    unpaired: [...rootsBefore.values()]
-      .filter((root) => !roots.some(({ before: paired }) => paired === root))
-      .flatMap(documentShapesOfRoot),
+    rootShapes,
+    documentShapes,
+    unpairedBefore: before.documentShapes.filter(
+      (shape) =>
+        !pairedBefore.has(kindText(shape)) && !rootsWithoutVariants.has(rootText(shape.root)),
+    ),
+    unpairedAfter: after.documentShapes.filter(
+      (shape) => !pairedAfter.has(shape) && !rootsWithoutVariants.has(rootText(shape.root)),
+    ),
   };
 }
 
-/** A model as far as its shape in a validator tells it apart from others. */
-export type StoredRootModel = Pick<
-  ContractModel<MongoModelStorage>,
-  'fields' | 'relations' | 'storage' | 'discriminator' | 'variants'
->;
-
-function modelLikeness(model: StoredRootModel): string {
+function modelLikeness(model: ContractModel<MongoModelStorage>): string {
   const storedNames = ownStoredNamesOf(model);
   const discriminator =
     model.discriminator === undefined || Object.keys(model.variants ?? {}).length === 0
@@ -201,21 +219,30 @@ function modelLikeness(model: StoredRootModel): string {
 }
 
 /**
- * The name of the root model each of `shapes` describes, when its fields say so: the only model on a collection with one shape, or the only one with exactly its stored fields and discriminator, when no other shape has them. `undefined` for a shape that could be another model's.
+ * The name of the root model each root shape of `collection`'s validator describes, when its fields say so: the only root model of a collection with one shape, or the only one with exactly its stored fields and discriminator, when no other shape has them. A shape that could be another model's is absent.
  */
 export function modelsOfShapes(
-  shapes: readonly ValidatorRootShape[],
-  rootModels: Readonly<Record<string, StoredRootModel>>,
-): readonly (string | undefined)[] {
-  const names = Object.keys(rootModels);
-  if (shapes.length === 1 && names.length === 1) return names;
-  const ofShapes = shapes.map(rootLikeness);
-  const ofModels = Object.entries(rootModels).map(
-    ([name, model]) => [name, modelLikeness(model)] as const,
-  );
-  return ofShapes.map((likeness) => {
-    const [found, ...others] = ofModels.filter(([, each]) => each === likeness);
-    const isOnlyShape = ofShapes.filter((each) => each === likeness).length === 1;
-    return found !== undefined && others.length === 0 && isOnlyShape ? found[0] : undefined;
+  validator: ValidatorShapes,
+  models: Readonly<Record<string, ContractModel<MongoModelStorage>>>,
+  collection: string,
+): ReadonlyMap<ValidatorRootShape, string> {
+  const rootNames = new Map(Object.entries(collectionRootModelsOf(models))).get(collection) ?? [];
+  const [onlyName, ...otherNames] = rootNames;
+  const [onlyShape, ...otherShapes] = validator.rootShapes;
+  if (onlyShape === undefined || onlyName === undefined) return new Map();
+  if (otherShapes.length === 0 && otherNames.length === 0) return new Map([[onlyShape, onlyName]]);
+  const ofShapes = validator.rootShapes.map((shape) => rootLikeness(validator, shape));
+  const ofModels = rootNames.flatMap((name) => {
+    const model = models[name];
+    return model === undefined ? [] : [{ name, likeness: modelLikeness(model) }];
   });
+  return new Map(
+    validator.rootShapes.flatMap((shape, index) => {
+      const [found, ...others] = ofModels.filter(({ likeness }) => likeness === ofShapes[index]);
+      const isOnlyShape = ofShapes.filter((each) => each === ofShapes[index]).length === 1;
+      return found !== undefined && others.length === 0 && isOnlyShape
+        ? [[shape, found.name] as const]
+        : [];
+    }),
+  );
 }

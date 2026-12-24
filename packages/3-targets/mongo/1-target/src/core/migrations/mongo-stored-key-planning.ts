@@ -24,9 +24,9 @@ import {
   ownStoredNamesOf,
   pairValidators,
   type SelectedVariant,
-  unrewritableKeyReason,
+  unaddressableKeyReason,
   type ValidatorDocumentShape,
-  validatorDocumentShapesOf,
+  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -297,7 +297,7 @@ function unrewritableKeyRefusal(
   contracts: StoredKeyContracts,
 ): MongoPlannerConflict | undefined {
   for (const key of keys) {
-    const reason = unrewritableKeyReason(key);
+    const reason = unaddressableKeyReason(key);
     if (reason === undefined) continue;
     return refused(
       change,
@@ -307,7 +307,7 @@ function unrewritableKeyRefusal(
     );
   }
   if (change.to === undefined) return undefined;
-  const reason = unrewritableKeyReason(change.to);
+  const reason = unaddressableKeyReason(change.to);
   return reason === undefined
     ? undefined
     : refused(
@@ -382,7 +382,6 @@ export function rewriteCollectionOf(schema: MongoSchemaIR, name: string): Rewrit
   const collection = schema.collection(name);
   return {
     timeSeries: collection?.options?.timeseries !== undefined,
-    validator: collection?.validator?.jsonSchema,
   };
 }
 
@@ -605,7 +604,7 @@ function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. A field that a root model without a counterpart in the destination declares is left alone, as `planValidatorFieldRemovals` does.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. A field that a root model or a variant without a counterpart in the destination declares is left alone, as `planValidatorFieldRemovals` does.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -615,20 +614,22 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const kept = declaredKeysOf(validatorDocumentShapesOf(after));
-    const { unpaired } = pairValidators(origin.validator.jsonSchema, after);
-    const declared = declaredKeysOf(validatorDocumentShapesOf(origin.validator.jsonSchema));
+    const shapesBefore = validatorShapesOf(origin.validator.jsonSchema);
+    const shapesAfter = validatorShapesOf(after);
+    const kept = declaredKeysOf(shapesAfter.documentShapes);
+    const { unpairedBefore } = pairValidators(shapesBefore, shapesAfter);
+    const declared = declaredKeysOf(shapesBefore.documentShapes);
     return [...declared].flatMap(([field, objects]) => {
-      if (unpaired.some(({ properties }) => Object.hasOwn(properties, field))) return [];
+      if (unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field))) return [];
       const keptObjects = kept.get(field);
-      if (keptObjects === undefined || unrewritableKeyReason(field) !== undefined) return [];
+      if (keptObjects === undefined || unaddressableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {
         const keptKeys = keptObjects.get(text)?.keys;
         if (keptKeys === undefined) return [];
         const members = steps.flatMap((step) => (step.kind === 'member' ? [step.name] : []));
-        if (members.some((key) => unrewritableKeyReason(key) !== undefined)) return [];
+        if (members.some((key) => unaddressableKeyReason(key) !== undefined)) return [];
         return [...keys]
-          .filter((key) => !keptKeys.has(key) && unrewritableKeyReason(key) === undefined)
+          .filter((key) => !keptKeys.has(key) && unaddressableKeyReason(key) === undefined)
           .sort()
           .map((key) => ({
             call: new RemoveStoredKeyCall({

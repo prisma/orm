@@ -1,0 +1,18 @@
+---
+changes:
+  - id: mongo-validator-pairing
+    summary: |
+      On MongoDB, renaming a model that shares its collection with another, or swapping two variants, no longer changes the validator in the database. Prisma 8.0.1 compares the order of the validator's branches, so after such a rename with the new release its `db verify` reports `mismatch: <collection>/validator` and exits with 4. Upgrade everything that runs Prisma commands against one database together: every developer, CI and deploys. In a collection that stores several models, `db update` without a saved contract also no longer offers to remove a field that a model loses: it stops while documents still have the field, and says how to remove or rename it.
+    detection:
+      glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '@prisma/orm-mongo'
+---
+
+## `mongo-validator-pairing`
+
+This matters only when two or more models are stored in one MongoDB collection, or a model has variants. There is nothing to change in your code.
+
+**Upgrade together.** Give every place that runs Prisma commands against the same database the new release at the same time. If a place still on 8.0.1 reports `mismatch: <collection>/validator` after a rename, upgrade it. Don't run `db update` there to repair the mismatch: it only rewrites the validator in another order, and without the saved contract it refuses the change.
+
+**When a model loses a field and Prisma has no saved contract,** `db update` stops with `MIGRATION.PRECHECK_FAILED` while documents still have the field. The error gives the command that removes its values, and the `--rename` to use when the field was renamed.

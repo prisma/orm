@@ -1,4 +1,9 @@
-import { MongoCollection } from '@internal/mongo-contract';
+import {
+  documentFitOf,
+  MongoCollection,
+  storedDocumentOf,
+  validatorShapesOf,
+} from '@internal/mongo-contract';
 import { collMod, renameField } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { ObjectId } from 'mongodb';
@@ -146,11 +151,139 @@ describe('MongoMigrationRunner, the document check in a collection with several 
           anyOf: [closed({ text: STRING }, ['text']), closed({ title: STRING }, ['title'])],
         },
         {},
+        {
+          Task: { collection: 'items', fields: ['_id', 'title'] },
+          Note: { collection: 'items', fields: ['_id', 'text'] },
+        },
       );
 
       expect(why).toContain(
-        'The new validator describes several kinds of document, and that document does not say which of 2 it is. As one of them, it has no "text". As one of them, it has no "title".',
+        'The new validator describes several kinds of document, and that document does not say which it is. Read as "Note", it has no "text". Read as "Task", it has no "title".',
       );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'gives both ways on from a field the new validator has nowhere, and says the model may be gone',
+    async () => {
+      const member = closed({ name: STRING }, ['name']);
+      const ticket = (...fields: readonly string[]) =>
+        closed(Object.fromEntries(fields.map((field) => [field, STRING])), fields);
+
+      const why = await whyOf(
+        { bsonType: 'object', anyOf: [member, ticket('title', 'note')] },
+        { bsonType: 'object', anyOf: [member, ticket('title')] },
+        { title: 'Fix it', note: 'n' },
+      );
+
+      expect(why).toContain('That document has "note", a field the new validator does not name.');
+      expect(why).toContain(
+        'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.',
+      );
+      expect(why).toContain(
+        'No kind of document in the new validator has "note". If its values can go, this removes them from every document of the collection: db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true } }, u: { $unset: { "note": "" } }, multi: true }], bypassDocumentValidation: true }). If it was renamed, keep the values: plan the change with db update --rename <Model>.<old field>:<Model>.<new field>.',
+      );
+      await live.db().command({
+        update: 'items',
+        updates: [{ q: { note: { $exists: true } }, u: { $unset: { note: '' } }, multi: true }],
+        bypassDocumentValidation: true,
+      });
+      expect(
+        await live
+          .db()
+          .collection('items')
+          .findOne({}, { projection: { _id: 0 } }),
+      ).toEqual({
+        title: 'Fix it',
+      });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'keeps the count, the _id and the query when the document is too large to read with its types',
+    async () => {
+      const list = closed({ list: { bsonType: 'array', items: { bsonType: 'string' } } }, ['list']);
+
+      const why = await whyOf(closed({}, []), list, {
+        list: Array.from({ length: 600_000 }, (_, index) => index + 0.5),
+      });
+
+      expect(why).toMatch(/^It has _id ObjectId\("[0-9a-f]{24}"\)\. Find them all with /);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'names a problem five objects deep, and says where the reason lies when it is deeper',
+    async () => {
+      const nest = (depth: number, innermost: object): object =>
+        depth === 0
+          ? innermost
+          : {
+              bsonType: 'object',
+              properties: { n: nest(depth - 1, innermost) },
+              additionalProperties: false,
+            };
+      const stored = (depth: number, value: unknown): unknown =>
+        depth === 0 ? value : { n: stored(depth - 1, value) };
+      const schema = (depth: number) => closed({ n: nest(depth, STRING) }, ['n']);
+
+      const reachable = await whyOf(closed({}, []), schema(5), { n: stored(5, 5) });
+      await live.db().dropCollection('items');
+      const deeper = await whyOf(closed({}, []), schema(7), { n: stored(7, 5) });
+
+      expect([
+        reachable.includes('holds a value of type int in "n.n.n.n.n.n"'),
+        deeper.includes(
+          'The reason lies deeper in that document than Prisma reads, in "n.n.n.n.n.n".',
+        ),
+      ]).toEqual([true, true]);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'finds the same problems as documentFitOf does in the document the driver reads',
+    async () => {
+      const schema = closed(
+        {
+          point: { bsonType: 'object', enum: [{ x: 1 }] },
+          range: { bsonType: 'array', enum: [[1, 2]] },
+          lines: {
+            bsonType: 'array',
+            items: {
+              bsonType: 'object',
+              required: ['qty'],
+              properties: { qty: { bsonType: 'long' } },
+            },
+          },
+          total: { bsonType: 'double' },
+        },
+        ['point', 'range', 'lines', 'total'],
+      );
+      const why = await whyOf(closed({}, []), schema, {
+        point: { x: 1 },
+        range: [1, 2],
+        lines: [{ qty: 1 }, {}],
+        total: 5,
+      });
+      const document = await live.db().collection('items').findOne({}, { promoteValues: false });
+      const fit = documentFitOf(storedDocumentOf(document ?? {}), validatorShapesOf(schema));
+
+      expect({
+        script:
+          fit.kind === 'misfits' &&
+          fit.misfits.map(({ problems }) =>
+            problems.map(({ kind, path }) => `${String(kind)} ${path.join('.')}`),
+          ),
+        migration: why.match(/That document .*?\. /)?.[0],
+      }).toEqual({
+        script: [['type lines.qty', 'missing lines.qty', 'type total']],
+        migration:
+          'That document holds a value of type int in "lines.qty", which the new validator does not allow there, has no "lines.qty", and holds a value of type int in "total", which the new validator does not allow there. ',
+      });
     },
     timeouts.spinUpMongoMemoryServer,
   );

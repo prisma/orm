@@ -26,7 +26,7 @@ import {
   ownStoredNameOf,
   ownStoredNamesOf,
   type SelectedVariant,
-  unrewritableKeyReason,
+  unaddressableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
@@ -358,7 +358,7 @@ function fillPlaces(
       continue;
     }
     const unrewritable = namesOnPath(place, required.key).find(
-      (name) => unrewritableKeyReason(name) !== undefined,
+      (name) => unaddressableKeyReason(name) !== undefined,
     );
     if (unrewritable !== undefined) {
       if (required.statement !== undefined) {
@@ -368,7 +368,7 @@ function fillPlaces(
             contracts,
             `the stored name "${unrewritable}" cannot be rewritten`,
             (advice) =>
-              `${unrewritableKeyReason(unrewritable)}, so the plan cannot fill the key. Fill it in the database yourself, or ${advice}.`,
+              `${unaddressableKeyReason(unrewritable)}, so the plan cannot fill the key. Fill it in the database yourself, or ${advice}.`,
           ),
         );
       }

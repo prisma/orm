@@ -15,7 +15,7 @@ export function unsupportedStoredNameReason(storedName: string): string | undefi
     : undefined;
 }
 
-const UNREWRITABLE_KEYS: ReadonlyArray<{
+const UNADDRESSABLE_KEYS: ReadonlyArray<{
   readonly matches: (key: string) => boolean;
   readonly reason: string;
 }> = [
@@ -30,9 +30,9 @@ const UNREWRITABLE_KEYS: ReadonlyArray<{
   },
 ];
 
-/** Why MongoDB can neither rewrite nor check a key of a document or of an object inside one, if it cannot. */
-export function unrewritableKeyReason(key: string): string | undefined {
-  return UNREWRITABLE_KEYS.find((rule) => rule.matches(key))?.reason;
+/** Why MongoDB cannot address a key of a document, or of an object inside one, by its name, and so neither rewrite nor check it; `undefined` when it can. */
+export function unaddressableKeyReason(key: string): string | undefined {
+  return UNADDRESSABLE_KEYS.find((rule) => rule.matches(key))?.reason;
 }
 
 /** The stored name of each of `model`'s own fields, keyed by field name. */
