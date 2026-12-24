@@ -37,6 +37,8 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 19 | A Prisma schema can state a control policy for a MongoDB collection. Without it, a team whose collection another program writes to has no way out of the closed validator except a TypeScript contract | 2.2 | A `tolerated` collection in a Prisma schema gets no validator |
 | 20 | A relation gets an index, `@unique` on an optional field allows any number of documents without a value, and a relation between a `String` and an `ObjectId` is refused. All three break users if they come after GA, and close GitHub issues in part 4 | 1.11 (TML-4459, TML-4460), 2.1 (TML-4458) | Released, with upgrade instructions |
 | 21 | Every read by id, by `in`, by a unique field and through `include` uses an index, shown with `explain` on the oldest and newest server. This is what the speed issues in part 4 wait for | 5.1 | The tests are in CI |
+| 25 | No release contains the additions of 1.6 to a query plan's `resultShape` without the pull request of 1.2 that stops storing `resultShape` in `ops.json` (TML-4140). Otherwise running an unchanged `migration.ts` again gives a new hash. This holds for every release from now on, not only for GA | 1.2 lands it; whoever cuts a release checks the order | The pull request for TML-4140 is merged before the first one of 1.6 |
+| 26 | The guide for moving from Prisma 6 (prisma/web) says what changed, including the differences in reading, the script that finds documents a read would refuse, and the advice to write defaults early. It must not describe a release that isn't published | 2.1 (TML-4388), with text from 1.6 | Merged with the first MongoDB release that holds what it describes |
 
 ## 2. The release
 
