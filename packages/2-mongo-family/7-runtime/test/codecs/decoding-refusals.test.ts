@@ -157,14 +157,11 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
       mongoCodec({
         typeId: 'test/refuses@1',
         dataType: dataType('test/refuses', { read: (json) => json }),
-        toWire: (value) => value,
-        fromWire: () => {
+        toWire: (value: string) => value,
+        fromWire: (): string => {
           throw new Error('Not today.');
         },
-        toDataTypeValue: () => {
-          throw new Error('unused');
-        },
-        fromDataTypeValue: (value) => value.value,
+        fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
       }),
     );
     const f: MongoFieldShape = { kind: 'leaf', codecId: 'test/refuses@1', nullable: false };
