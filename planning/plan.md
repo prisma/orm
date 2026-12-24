@@ -2,7 +2,7 @@
 type: Plan
 title: "Plan: MongoDB GA"
 description: "The goal, the bar, every project in five streams, how they depend on each other, and the order of work."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:49:57Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:08:56Z" }
 ---
 
 # Plan: MongoDB GA
@@ -41,6 +41,7 @@ flowchart LR
   fields --> reads[1.6 Reads that differ]
   fields --> ignored[1.9 Nothing ignored]
   fields --> print[2.2 contract print]
+  fields -. same builder .- indexes[1.11 Implied indexes]
   fields -. storage format .- reader[2.1 Prisma 6 reader]
   api[1.4 Client API] --> builder[1.3 Pipeline builder]
   api --> poly
@@ -74,7 +75,7 @@ flowchart LR
 | 3 | 1.7 | 1.3, 1.4 and 1.5 are designed |
 | 3 | First trial of 2.3 | 2.1 has merged its first slices |
 | 4 | 4.1, 5.1, last run of 2.3 | The API has stopped changing. The trials on Atlas and a sharded cluster can start earlier |
-| Now | 3.1 | Started 2026-12-24 |
+| Now | 3.1, 1.11 | Started 2026-12-24 |
 
 Notes for writing the briefs of the projects that have not started are in [later-projects.md](later-projects.md). It also says which project owns each finding.
 
@@ -94,6 +95,7 @@ This stream decides the date.
 | 1.8 | [Driver and server versions](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Only version 7 of the `mongodb` driver is accepted, and 8 is already `latest`. A server older than our stated minimum is accepted in silence | Refusing a version later stops applications |
 | 1.9 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | `expireAfterSeconds` on a time-series collection is dropped, so documents are kept for ever | Refusing it later is breaking |
 | 1.10 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Two `push` calls on one field store only the last | Wrong data |
+| 1.11 | The indexes a schema implies are the ones it gets, in the [initiative](https://linear.app/prisma-company/initiative/3a7fd42e-8f59-4ec3-81d8-e27d820aced8) | A relation gets no index, so an include reads the whole collection. `@unique` on an optional field allows one document without a value | An index is in the storage hash |
 
 ## Stream 2: Upgrade path from Prisma 6
 

@@ -2,7 +2,7 @@
 type: Guide
 title: "Sessions"
 description: "Which session has which project, and its branch."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:08:56Z" }
 stale_after: "2026-12-26"
 ---
 
@@ -17,6 +17,7 @@ Who has what, last updated 2026-12-24. This file goes stale by itself: check it 
 | 1.1 Contract fields | kurtz-37 | `wmadden-electric/mongo-contract-fields` | [contract-fields.md](briefs/contract-fields.md) |
 | 1.2 Migration files | ceres-98 | `wmadden-electric/mongo-migration-values` | [migration-values.md](briefs/migration-values.md) |
 | 1.4 Client API | ragnar-94 | `wmadden-electric/mongo-client-api` | [client-api.md](briefs/client-api.md) |
+| 1.11 Implied indexes | see Orca | `wmadden-electric/mongo-implied-indexes` | [implied-indexes.md](briefs/implied-indexes.md) |
 | 3.1 Transactions | see Orca | `wmadden-electric/mongo-transactions` | [transactions.md](briefs/transactions.md) |
 | 1.6 Document reads | see Orca | `wmadden-electric/mongo-document-reads` | [document-reads.md](briefs/document-reads.md) |
 | 1.8 Driver and server versions | parmenides-35 | `wmadden-electric/mongo-server-versions` | [server-versions.md](briefs/server-versions.md) |
