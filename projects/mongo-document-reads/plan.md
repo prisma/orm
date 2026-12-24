@@ -53,3 +53,5 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 ## Validation for every slice
 
 The test files it touches, typecheck and lint of the packages it changes. CI runs the rest, with `integration.yml` started on the branch when the code is final.
+
+When both passes of `drive-review` are clean, and while the pull request is still a draft, comment `@coderabbitai review` on it, because the bot skips drafts by itself. Fix or answer what it finds and resolve its threads before telling the coordinator that the pull request is finished. If the comment starts no review, tell the coordinator.
