@@ -26,7 +26,7 @@ The fix changes every MongoDB storage hash. After general availability (GA) a re
 **What a team moving from Prisma 6 will notice**
 
 - Each change to a stored field needs `contract emit` and `db sign` on every database before `db verify` passes again, as the guide already asks. Running applications are not affected, because the MongoDB client does not compare signatures. So only `db verify` notices a database that was not signed again, and a deploy should run it.
-- The move to Prisma 8's schema language is the moment to stop writing with Prisma 6. From then on every managed collection has a closed validator, and MongoDB refuses a write that does not fit it, whichever program makes it. Prisma 6 leaves out a list the application did not set, so some of its writes would be refused. Another program that writes fields the schema does not name must be described in the schema, or its collection must not be `managed`. A control policy can be set only in a TypeScript contract until project 2.2 brings it to Prisma schemas.
+- The project keeps its Prisma 6 schema as the contract source until Prisma 6 has stopped writing. Only then does it move to Prisma 8's schema language. The guide says this before its first step. From then on every managed collection has a closed validator, and MongoDB refuses a write that does not fit it, whichever program makes it. Prisma 6 leaves out a list the application did not set, so some of its writes would be refused. Another program that writes fields the schema does not name must be described in the schema, or its collection must not be `managed`. A control policy can be set only in a TypeScript contract today. Setting one in a Prisma schema is a condition for the MongoDB GA release.
 - Documents that still hold a field the schema dropped long ago stop that migration before the validator is added. The error names the field and gives the query that finds the documents. The guide will say how to remove such fields first.
 - Nothing can be left "as it is" in a managed collection: a stored field is declared or removed.
 
@@ -99,7 +99,7 @@ Both are kept for all of Prisma 8, so they are complete from the start.
 2. `many` and `dict` are well formed and not both present;
 3. every entry has an `_id` that is required and not a list;
 4. `discriminator` names a required scalar field of the entry that is not a list, `variants` is not empty, and no variant repeats a base field. Commands also check that its type is text, when the configuration registers its codec; a client at startup has no codecs to check it with;
-5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting;
+5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting. The check stays inside one contract: it never follows a relation to another contract space, and an extension's contract is checked on its own;
 6. type parameters are ones their type accepts;
 7. no stored name is `__proto__`;
 8. embedded models follow the ownership rule above;
@@ -161,7 +161,7 @@ At the move to Prisma 8, a schema that leaves the field out gives a question bef
 
 ### What the derived validator says
 
-No record settles the first three rows. They are decisions made here, each with its cost, and a new decision record will hold them.
+The first three rows describe what the validator says today, and this work makes them final. Three documents support that. The user promise says validators exist so that "writes that bypass Prisma 8 are checked too". "10. MongoDB Family" describes them as closed at every level. ADR 252 expects a project "to convert its schema to Prisma 8's language when it stops running" the earlier version, and a Prisma 6 schema gives no validators, so a team that keeps it until Prisma 6 has stopped writing meets none of the cost below through Prisma 6. Loosening a default later changes no hash; tightening one would. A new decision record holds them.
 
 | Default | Decision | Reason | Cost |
 | --- | --- | --- | --- |
@@ -176,7 +176,7 @@ No record settles the first three rows. They are decisions made here, each with 
 
 Comparing two validators ignores the order of their branches, whether the other one comes from a database or from a contract. So a database or a saved contract with the old order is not reported as different. A validator that an old contract gives a time-series collection is ignored, since no database can hold it.
 
-**The first validator on an existing collection is announced.** The plan warns, and `migration.ts` says in a comment, that once it is applied MongoDB refuses writes that do not fit, from any program, a running Prisma 6 application included.
+**The first validator on an existing collection is announced.** The plan warns, and `migration.ts` says in a comment, that once it is applied MongoDB refuses writes that do not fit, from any program, and to go on only when Prisma 6 has stopped writing.
 
 **Lists that Prisma 6 left out.** Prisma 6 stores no key for a list the application did not set, and reads it as `[]`. The validator requires the key, so today the move to Prisma 8 stops on such documents. The plan will first write `[]` into them. This is an ordinary operation in the plan and in `migration.ts`, labelled with collection and field, such as "Write an empty list into documents of docs that have no tags". Its check counts the documents it will change. It changes only documents that lack the key, runs again safely, and writes what Prisma 6 already returns for them.
 
