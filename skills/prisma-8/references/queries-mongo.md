@@ -179,7 +179,7 @@ for await (const row of updated) { /* each modified doc */ }
 // Delete the first matching document.
 await db.orm.users.where({ id: user.id }).deleteFirst();
 
-// Upsert — filter via .where(), split create vs update branches.
+// Upsert — stores `create` when nothing matches the filter, applies `update` when a document does.
 await db.orm.users.where({ email: 'alice@example.com' }).upsert({
   create: { name: 'Alice', email: 'alice@example.com', bio: null, address: null },
   update: { bio: 'Editor' },
@@ -213,12 +213,19 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
-**Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+**What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command that returns the inserted or updated document. Filter on `id` or on fields with a unique index: without one, two simultaneous upserts can both insert.
+
+- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out, unless the schema generates it or it is an `id` that must be given: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
+- **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. To find or create, pass `update: {}`, which changes nothing. As in `updateFirst`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` fail on a stored `null`, so put 0 or `[]` in `create`, not `null`, for a field that `update` operates on. A `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED`; so does `pull` with a regular expression.
+
+With a unique index, an upsert that loses a race is sent once more, and updates the document if the filter still matches it, so do not add your own retry. A duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field, or that the filter has a further condition, such as `where({ id, count: 0 })`, which the document with that `id` does not meet.
+
+**Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 
 - **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
-- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`: see below. The two are then separate writes, and another client can read or change the document between them.
+- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`, because it would also change a document that the `upsert` has just inserted: see below. The two are then separate writes, and another client can read or change the document between them.
 - **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take a list as `{ $each: [...] }`:
 
 ```typescript

@@ -1,0 +1,45 @@
+# Plan
+
+Spec: [spec.md](./spec.md). Coordinator: ragnar-94.
+
+Merge policy: nothing merges before the product manager and the MongoDB GA coordinator have approved the design as a whole. The coordinator then judges each pull request and takes it to Will; it stays a draft until then. Anything left to do at the release goes to the coordinator for `planning/rollout.md` on the branch `planning/mongodb-ga`.
+
+| Order | Slice | Outcome | Spec | Documents it updates | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Upsert | `upsert` inserts what `create` says | 1 | ADR 359, MongoDB Family, error reference, skill, upgrade instructions | Merged, #31621 |
+| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; a count is the documents that matched; TML-4377 | 7, 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, Runtime & Middleware Framework, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Next |
+| 3 | Type trial | We know what the class types of ADR 265 cost on MongoDB. Thrown away | 5 | This plan | Not started |
+| 4 | Client | `runtime()` is direct and cannot be closed by its caller; one URL option; the client type's new name | 2, 3, 4 | MongoDB Family, Runtime & Middleware Framework, ADR 219, ADR 318, user promise, README | Not started |
+| 5 | Collection type | The class, its type state and row, writes that need a filter, and `/orm` becomes `/orm-client` | 5 | ADR 175, ADR 265, MongoDB Family, glossary | Not started |
+| 6 | Custom classes | The `collections` option | 5 | README, skill | Not started |
+| 7 | Value types | Embedded documents and unions are typed in `where`; updates and variant creates take input types | 6 | Skill, user promise | Not started |
+| 8 | Writes inside the filter | `create`, `createAll`, `createAndCount` and `upsert` through a filtered collection no longer store a document the filter does not find | To be written | MongoDB Family, ADR 259, skill | Design first |
+
+One slice is built at a time, because the machine is shared. The next starts while the previous one is in review. Slices 5 to 7 follow each other because they change the same signatures. Slice 2 edits every call in the docs and examples, so it starts from the upsert branch once that is in review, and nothing else is built beside it.
+
+**Type trial.** Convert `where`, `orderBy`, `limit`, `include` and one write, with a custom class and a contract with variants, and compare type instantiations with `main` on `examples/mongo-demo`. The limit is the one `test/type-perf` sets for SQL: 15% more, and no growth from 10 to 500 models. If it is exceeded, slice 5 is redesigned before it starts. Slice 5 adds the MongoDB cases to `test/type-perf`.
+
+**Every slice** runs the test files it touches, plus typecheck and lint for its packages. The integration suite runs in the merge queue and not on pull requests, so the slice also runs `gh workflow run integration.yml --ref <branch>` on its final commit. Existing tests whose expectations change are listed in the pull request. A fresh agent tries the changed skill text and upgrade instructions.
+
+**Upsert** starts with tests that compare each operation with `updateFirst` on the same stored document. If the change to `compileFieldOperations` from the project that fixes wrong data lands first, merge `main` and run them again. They run once on MongoDB 8.0 as well, the oldest server we support.
+
+**Names** starts with failing tests for two models in one collection. It also changes the counts, because it gives the client `db.execute(plan)`, which should not change its meaning a release later. The compiler has to find a collection's root model from the contract's types, so the slice measures type instantiations on `examples/mongo-demo` before and after. Fixtures are regenerated, never edited by hand.
+
+It lands before slice 4, so until then the skill and the error for a prepared handle given `db` say `await db.runtime()`, and `db.query` connects as the ORM does today. Its manual QA takes a project emitted by 8.0.1-ea.0 through the upgrade: run on the old `contract.json`, emit, `migration plan` finds nothing to do, `db verify` passes.
+
+It also finishes two tickets whose defect is gone, as a type probe on 2026-12-24 showed. TML-2400: `from()` already refuses an unknown name on emitted and TypeScript contracts, so the README and the test comment that deny it are corrected, and the test contract that hid it is typed like an emitted one. TML-2633: `test/integration/test/mongo-runtime/query-builder.test.ts` and `test/integration/test/mongo/fixtures/contract.ts` move to the package's own `defineContract`.
+
+**Collection type** builds a subclass directly to prove at run time that it survives the chain, because registration comes a slice later.
+
+**Value types** also closes TML-3573, with type tests for a contract that is not emitted.
+
+**Writes inside the filter** came out of the review of slice 1. `where({ tenantId: 7 }).create({ tenantId: 9 })` stores a document of tenant 9: MongoDB's `create` methods ignore the filter, and `upsert` lets `create` contradict it. ADR 259 says that such a call writes only rows inside the filter, and the SQL client checks that in a transaction. MongoDB cannot count on having transactions, so the design has to say which filters can be checked without one, and what happens with the others. A field that holds a list needs care: `where({ tags: 'x' })` finds a document whose `tags` are `['x', 'y']`. Refusing more calls after GA would break code, so this lands before it.
+
+**Releases.** `main` can be released after any slice, so each is complete: code, docs, skill and upgrade instructions. Holding a release for MongoDB would hold back PostgreSQL fixes. No line of a user's code should change twice for the same reason, which gives two rules:
+
+- The names come before the collection type, and every documented `(await db.runtime()).query(plan)` becomes `db.query(plan)` with them, before slice 4 changes `db.runtime()`.
+- `/orm` becomes `/orm-client` in the slice that renames what it exports.
+
+The names slice changes the names in `roots` in `contract.json`, though no hash and no format. So it merges when it has passed, without waiting for the contract-fields project. Whichever of the two merges second regenerates the fixtures.
+
+Close-out: manual QA of the examples on a real server, the upgrade instructions put in order with the changes that still compile first, this folder deleted, TML-3427 and PRS-153 closed, and a note on TML-2213 that types were matched without a shared base class.

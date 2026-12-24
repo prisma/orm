@@ -29,6 +29,7 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import { isDriverErrorOf } from '@internal/mongo-query-ast/driver-errors';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -78,6 +79,7 @@ import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
 import { fixesDocumentId, matchesNullDocumentId } from './document-id';
+import { isDuplicateKeyError } from './duplicate-key-error';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -86,7 +88,6 @@ import {
   type UpdateOperator,
 } from './field-accessor';
 import {
-  callerNameOfStoredName,
   documentRowMapper,
   includeAliasOf,
   type ModelStoredNames,
@@ -134,7 +135,7 @@ import {
   undefinedInside,
   undefinedItem,
 } from './undefined-values';
-import { fieldNamesIn, upsertPipeline } from './upsert-pipeline';
+import { upsertPipeline } from './upsert-pipeline';
 import { whereEquality } from './where-equality';
 
 type UpdateFieldAccessor<
@@ -278,18 +279,19 @@ export interface MongoCollection<
   /** Deletes all matching documents and returns the number deleted. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   deleteAndCount(): Promise<number>;
   /**
-   * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
-   * This means `update` values take precedence over `create` for overlapping fields on insert.
-   * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
+   * Finds one document by the `.where()` and updates it, or inserts one, in a single atomic command.
+   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out, unless the contract generates it or it is a document id that must be given: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
+   * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`.
    * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.
+   * When a simultaneous insert of the same unique key wins, the command is sent once more. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: UpdateInput<TContract, ModelName, TVariantValue>;
   }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Upsert using field operations callback for the update part. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
+  /** Upsert whose `update` is a callback of field operations. Dot paths are not supported yet: set the whole field, or use `updateFirst`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[];
@@ -968,9 +970,7 @@ export class MongoCollectionImpl<
       if (dotPathOp) {
         throw ormError(
           'ORM.OPERATION_UNSUPPORTED',
-          `upsert() does not support dot-path field operations (found "${dotPathOp.field}"). ` +
-            'Dot-path updates conflict with $setOnInsert on the insert path, producing incomplete documents. ' +
-            'Use top-level field operations instead.',
+          `upsert() does not support dot-path field operations yet (found "${dotPathOp.field}"). Set the whole field "${dotPathOp.field.split('.')[0]}" instead, or use updateFirst for this change.`,
           { meta: { method: 'upsert', field: dotPathOp.field } },
         );
       }
@@ -992,31 +992,13 @@ export class MongoCollectionImpl<
       }
     }
 
-    const explicitUpdateFields = topLevelUpdateFields(updateDoc);
-    const withUpdateDefaults = this.#withUpdateDefaults(updateDoc, defaultValueCache);
-    const generatedSetByCreate = Object.keys(withUpdateDefaults['$set'] ?? {}).filter(
-      (field) => !explicitUpdateFields.has(field) && explicitCreateFields.has(field),
-    );
-    if (generatedSetByCreate.length === 0) {
-      return this.#upsertCommand(filter, withUpdateDefaults, allCreateFields);
-    }
-    if (created !== allCreateFields && Object.hasOwn(created, DOCUMENT_ID)) {
-      this.#refuseAmbiguousInsert(filter, generatedSetByCreate);
-    }
-
-    const results = await this.#drainPlan(
-      new FindOneAndUpdateCommand(
-        this.#collectionName,
-        filter,
-        upsertPipeline({
-          filter,
-          update: withUpdateDefaults,
-          create: allCreateFields,
-          createWins: new Set(generatedSetByCreate),
-        }),
-        true,
-      ),
-      this.#modelResultShape(),
+    const update = this.#withUpdateDefaults(updateDoc, defaultValueCache);
+    const command =
+      Object.keys(update).length === 0
+        ? { filter, update: { $setOnInsert: allCreateFields } }
+        : upsertPipeline({ filter, update, create: allCreateFields });
+    const results = await this.#drainUpsert(
+      new FindOneAndUpdateCommand(this.#collectionName, command.filter, command.update, true),
     );
     return blindCast<
       SelectedRow<TContract, ModelName, TIncludes, TSelected>,
@@ -1024,31 +1006,15 @@ export class MongoCollectionImpl<
     >(this.#rowOf(results[0]));
   }
 
-  async #upsertCommand(
-    filter: MongoFilterExpr,
-    updateDoc: Record<string, Record<string, MongoValue>>,
-    allCreateFields: Record<string, MongoValue>,
-  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
-    const updatedFields = topLevelUpdateFields(updateDoc);
-    const insertOnlyFields: Record<string, MongoValue> = {};
-    for (const [key, value] of Object.entries(allCreateFields)) {
-      if (!updatedFields.has(key)) {
-        insertOnlyFields[key] = value;
-      }
+  /** Sends the command once more after the server refused it with a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. A duplicate-key error that middleware throws is not a refusal of this command, which may have been stored. */
+  async #drainUpsert(command: FindOneAndUpdateCommand): Promise<unknown[]> {
+    const plan = this.#wrapCommand(command, this.#modelResultShape());
+    try {
+      return await this.#drain(plan);
+    } catch (error) {
+      if (!isDuplicateKeyError(error) || !isDriverErrorOf(error, plan)) throw error;
+      return this.#drain(plan);
     }
-    const command = new FindOneAndUpdateCommand(
-      this.#collectionName,
-      filter,
-      Object.keys(insertOnlyFields).length > 0 || updatedFields.size === 0
-        ? { ...updateDoc, $setOnInsert: insertOnlyFields }
-        : updateDoc,
-      true,
-    );
-    const results = await this.#drainPlan(command, this.#modelResultShape());
-    return blindCast<
-      SelectedRow<TContract, ModelName, TIncludes, TSelected>,
-      'FindOneAndUpdateCommand upsert plan carries the model resultShape; the runtime decodes the returned document like a read'
-    >(this.#rowOf(results[0]));
   }
 
   async #readMatchingIds(): Promise<unknown[]> {
@@ -1234,10 +1200,12 @@ export class MongoCollectionImpl<
   }
 
   async #drainPlan(command: AnyMongoCommand, resultShape?: MongoResultShape): Promise<unknown[]> {
-    const plan = this.#wrapCommand(command, resultShape);
-    const result = this.#executor.query(plan);
+    return this.#drain(this.#wrapCommand(command, resultShape));
+  }
+
+  async #drain(plan: MongoQueryPlan): Promise<unknown[]> {
     const rows: unknown[] = [];
-    for await (const row of result) {
+    for await (const row of this.#executor.query(plan)) {
       rows.push(row);
     }
     return rows;
@@ -1271,43 +1239,6 @@ export class MongoCollectionImpl<
       this.#modelName
     ];
     return model === undefined ? undefined : ownDocumentIdFieldOf(model);
-  }
-
-  /** The pipeline takes a matched document that holds only fields the filter names for the one it inserts, and would write the `create` values over it. */
-  #refuseAmbiguousInsert(filter: MongoFilterExpr, setByCreate: readonly string[]): void {
-    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
-      this.#modelName
-    ];
-    const fixedByVariant =
-      this.#variantValue === undefined ? undefined : model?.discriminator?.field;
-    const allowed = new Set([
-      DOCUMENT_ID,
-      ...(fixedByVariant === undefined ? [] : [this.#storedPath(fixedByVariant)]),
-    ]);
-    const storage = this.#storedNames();
-    const callerNames = (stored: readonly string[]) =>
-      stored.map((name) => callerNameOfStoredName(storage, name));
-    const filterFields = callerNames(
-      [...new Set(fieldNamesIn(filter))].filter((name) => !allowed.has(name)),
-    );
-    if (filterFields.length === 0) return;
-    const createFields = callerNames(setByCreate);
-    const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
-    throw ormError(
-      'ORM.OPERATION_UNSUPPORTED',
-      `upsert() on model "${this.#modelName}" cannot filter on ${quoted(filterFields)} besides its generated document id when create sets ${quoted(createFields)}, which has an update default`,
-      {
-        why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
-        fix: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
-        meta: {
-          method: 'upsert',
-          reason: 'ambiguous-insert',
-          model: this.#modelName,
-          filterFields,
-          createFields,
-        },
-      },
-    );
   }
 
   #refuseNullDocumentId(): void {

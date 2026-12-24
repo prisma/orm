@@ -132,11 +132,13 @@ describe('the document id of a MongoDB create', {
       ['an and', MongoAndExpr.of([MongoFieldFilter.eq('label', 'a'), isNull])],
     ])('is refused in %s, before anything is sent', async (_form, filter) => {
       const { dated, plain } = orm();
-      const upsert = { create: { label: 'a' }, update: {} };
       const refusal = { code: 'RUNTIME.ENCODE_FAILED' };
 
-      await expect(dated.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
-      await expect(plain.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
+      for (const update of [{}, { label: 'b' }]) {
+        const upsert = { create: { label: 'a' }, update };
+        await expect(dated.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
+        await expect(plain.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
+      }
 
       expect(commands).toEqual([]);
     });
@@ -222,7 +224,7 @@ describe('the document id of a MongoDB create', {
 
       expect(await stored('counted')).toEqual([
         { _id: 1, label: 'old' },
-        { _id: 2, label: 'old' },
+        { _id: 2, label: 'new' },
       ]);
     });
 
@@ -245,9 +247,14 @@ describe('the document id of a MongoDB create', {
       const upserted = await dated
         .where({ label: 'none' })
         .upsert({ create: { label: 'upserted' }, update: {} });
+      const withUpdate = await dated
+        .where({ label: 'none' })
+        .upsert({ create: { label: 'with update' }, update: { label: 'updated' } });
 
-      expect(created.id.getTime()).toBeGreaterThanOrEqual(start);
-      expect(upserted.id.getTime()).toBeGreaterThanOrEqual(start);
+      expect(withUpdate.label).toBe('with update');
+      for (const { id } of [created, upserted, withUpdate]) {
+        expect(id.getTime()).toBeGreaterThanOrEqual(start);
+      }
     });
 
     it.each([
@@ -276,7 +283,9 @@ describe('the document id of a MongoDB create', {
           .dated.where(filter)
           .upsert({ create: { label: 'a' }, update: (u) => [u.updatedAt.set(y3k)] });
 
-      expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
+      const inserted = await upsert();
+      expect(inserted).toEqual({ id: y2k, label: 'a', updatedAt: expect.any(Date) });
+      expect(inserted.updatedAt.getTime()).toBeLessThan(y3k.getTime());
       expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
       expect(await stored('dated')).toEqual([{ _id: y2k, label: 'a', updated_at: y3k }]);
     });
@@ -293,9 +302,9 @@ describe('the document id of a MongoDB create', {
             .dated.where(filter)
             .upsert({ create: { label: 'a', updatedAt: y3k }, update: { label: 'b' } });
 
-        expect(await upsert()).toEqual({ id: y2k, label: 'b', updatedAt: y3k });
+        expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
         const updated = await upsert();
-        expect(updated.id).toEqual(y2k);
+        expect(updated).toEqual({ id: y2k, label: 'b', updatedAt: expect.any(Date) });
         expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
       },
     );
@@ -323,6 +332,24 @@ describe('the document id of a MongoDB create', {
       }
     });
 
+    it.each([
+      ['another field', MongoFieldFilter.eq('label', 'a')],
+      ['two ids', MongoFieldFilter.in('id', [y2k, y3k])],
+      ['a range of ids', MongoFieldFilter.lte('id', y2k)],
+    ])('stays the stored one when an upsert by %s matches', async (_form, filter) => {
+      const document = { _id: y2k, label: 'a', updated_at: y2k };
+      await client.db(dbName).collection<{ _id: Date }>('dated').insertOne(document);
+
+      const updated = await orm()
+        .dated.where(filter)
+        .upsert({ create: { label: 'new' }, update: { label: 'b' } });
+
+      expect(updated).toEqual({ id: y2k, label: 'b', updatedAt: expect.any(Date) });
+      expect(await stored('dated')).toEqual([
+        { _id: y2k, label: 'b', updated_at: updated.updatedAt },
+      ]);
+    });
+
     it('is the only field an upsert stores when create and update are empty', async () => {
       const upsert = () => orm().moments.where({ id: y2k }).upsert({ create: {}, update: {} });
 
@@ -331,28 +358,32 @@ describe('the document id of a MongoDB create', {
       expect(await stored('moments')).toEqual([{ _id: y2k }]);
     });
 
-    it('refuses an upsert that could take a matched document for a new one', async () => {
+    it('does not stop an upsert from updating a document that holds only what the filter names', async () => {
       const document = { _id: y2k, label: 'a', updated_at: y2k };
       await client.db(dbName).collection<{ _id: Date }>('dated').insertOne(document);
-      commands.length = 0;
 
-      await expect(
-        orm()
-          .dated.where({ id: y2k, label: 'a', updatedAt: y2k })
-          .upsert({ create: { label: 'new', updatedAt: y3k }, update: { label: 'b' } }),
-      ).rejects.toMatchObject({
-        code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: {
-          method: 'upsert',
-          reason: 'ambiguous-insert',
-          model: 'Dated',
-          filterFields: ['label', 'updatedAt'],
-          createFields: ['updatedAt'],
-        },
-      });
+      const updated = await orm()
+        .dated.where({ id: y2k, label: 'a', updatedAt: y2k })
+        .upsert({ create: { label: 'new', updatedAt: y3k }, update: { label: 'b' } });
 
-      expect(commands).toEqual([]);
-      expect(await stored('dated')).toEqual([document]);
+      expect(updated).toEqual({ id: y2k, label: 'b', updatedAt: expect.any(Date) });
+      expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
+    });
+
+    it('is the one the filter names when simultaneous upserts insert it and some are sent again', async () => {
+      const days = Array.from({ length: 50 }, (_, day) => new Date(y2k.getTime() + day));
+      for (const id of days) {
+        const upsert = () =>
+          orm()
+            .dated.where({ id })
+            .upsert({ create: { label: 'new' }, update: { label: 'old' } });
+        await Promise.all([upsert(), upsert(), upsert(), upsert()]);
+      }
+
+      expect((await stored('dated')).map(({ _id, label }) => ({ _id, label }))).toEqual(
+        days.map((_id) => ({ _id, label: 'old' })),
+      );
+      expect(commands.length).toBeGreaterThan(days.length * 4);
     });
 
     it('is the one the filter names on a variant whose create sets a field with an update default', async () => {
@@ -362,15 +393,17 @@ describe('the document id of a MongoDB create', {
           .where({ id: y2k })
           .upsert({ create: { town: 'a', updatedAt: y3k }, update: { town: 'b' } });
 
-      expect(await upsert()).toEqual({ id: y2k, kind: 'post', town: 'b', updatedAt: y3k });
-      expect((await upsert()).updatedAt.getTime()).toBeLessThan(y3k.getTime());
+      expect(await upsert()).toEqual({ id: y2k, kind: 'post', town: 'a', updatedAt: y3k });
+      const updated = await upsert();
+      expect(updated).toEqual({ id: y2k, kind: 'post', town: 'b', updatedAt: expect.any(Date) });
+      expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
     });
 
     it('is the one create gives when it equals the one the filter names', async () => {
       expect(
         await orm()
           .dated.where({ id: y2k })
-          .upsert({ create: { id: y2k, label: 'a' }, update: { updatedAt: y3k } }),
+          .upsert({ create: { id: y2k, label: 'a', updatedAt: y3k }, update: { label: 'b' } }),
       ).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
     });
   });

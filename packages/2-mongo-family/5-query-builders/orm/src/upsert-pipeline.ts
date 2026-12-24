@@ -1,162 +1,337 @@
+import { DOCUMENT_ID } from '@internal/mongo-contract';
+import { UPSERT_INSERTING_FIELD } from '@internal/mongo-contract/reserved-names';
 import {
   MongoAddFieldsStage,
   MongoAggArrayFilter,
   MongoAggCond,
   type MongoAggExpr,
   MongoAggFieldRef,
+  MongoAggLet,
   MongoAggLiteral,
-  MongoAggMap,
   MongoAggOperator,
+  MongoAndExpr,
+  MongoFieldFilter,
   type MongoFilterExpr,
   type MongoUpdatePipelineStage,
 } from '@internal/mongo-query-ast/execution';
 import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 import { ormError } from './orm-errors';
 
-/** The top-level stored fields a filter names. */
-export function fieldNamesIn(filter: MongoFilterExpr): string[] {
+const REMOVE = MongoAggFieldRef.of('$REMOVE');
+
+function namesDocumentId(filter: MongoFilterExpr): boolean {
   switch (filter.kind) {
     case 'field':
     case 'exists':
-      return [filter.field.split('.')[0] ?? filter.field];
+      return filter.field.split('.')[0] === DOCUMENT_ID;
     case 'and':
     case 'or':
-      return filter.exprs.flatMap(fieldNamesIn);
+      return filter.exprs.some(namesDocumentId);
     case 'not':
-      return fieldNamesIn(filter.expr);
+      return namesDocumentId(filter.expr);
     case 'expr':
-      return [];
+      return false;
   }
 }
 
-/**
- * True while the pipeline runs on the document an upsert is inserting. That document starts with only the equality fields the server copies from the filter, so every one of its keys is a field the filter names; a matched document always has an `_id` the filter does not name, or, when the filter names `_id`, fields besides the filter's.
- */
-function isInsert(filter: MongoFilterExpr): MongoAggExpr {
-  const keys = new MongoAggMap(
-    MongoAggOperator.of('$objectToArray', MongoAggFieldRef.of('$ROOT')),
-    MongoAggFieldRef.of('$this.k'),
-    'this',
+function equal(left: MongoAggExpr, right: MongoAggExpr): MongoAggExpr {
+  return MongoAggOperator.of('$eq', [left, right]);
+}
+
+function not(expr: MongoAggExpr): MongoAggExpr {
+  return MongoAggOperator.of('$not', [expr]);
+}
+
+function both(...exprs: MongoAggExpr[]): MongoAggExpr {
+  return MongoAggOperator.of('$and', exprs);
+}
+
+function either(...exprs: MongoAggExpr[]): MongoAggExpr {
+  return MongoAggOperator.of('$or', exprs);
+}
+
+function hasType(expr: MongoAggExpr, bsonType: string): MongoAggExpr {
+  return equal(MongoAggOperator.of('$type', expr), MongoAggLiteral.of(bsonType));
+}
+
+function isAbsentOrNull(expr: MongoAggExpr): MongoAggExpr {
+  return equal(
+    MongoAggOperator.of('$ifNull', [expr, MongoAggLiteral.of(null)]),
+    MongoAggLiteral.of(null),
   );
-  return MongoAggOperator.of('$setIsSubset', [
-    keys,
-    MongoAggLiteral.of([...new Set(fieldNamesIn(filter))]),
-  ]);
 }
 
-function orEmptyList(field: string): MongoAggExpr {
-  return MongoAggOperator.of('$ifNull', [MongoAggFieldRef.of(field), MongoAggLiteral.of([])]);
+/** Makes the server refuse the update with `text` and `detail` in its message. A pipeline cannot raise an error, but converting a text that is not a number fails. `detail` has to depend on the stored document, or MongoDB may evaluate it, and fail, while it optimises the pipeline. */
+function refuseUpdate(text: string, detail: MongoAggExpr): MongoAggExpr {
+  return MongoAggOperator.of(
+    '$toLong',
+    MongoAggOperator.concat(MongoAggLiteral.of(text), MongoAggOperator.of('$toString', detail)),
+  );
 }
 
-function whenList(field: string, expr: MongoAggExpr): MongoAggExpr {
+/** `whenPresent` for a field that holds a value, and `whenAbsent` for one that is absent. A stored `null` fails, as it does in the update operator. */
+function onStoredValue(
+  operator: string,
+  field: string,
+  whenAbsent: MongoAggExpr,
+  whenPresent: MongoAggExpr,
+): MongoAggExpr {
+  const current = MongoAggFieldRef.of(field);
   return MongoAggCond.of(
-    MongoAggOperator.of('$isArray', MongoAggFieldRef.of(field)),
-    expr,
-    MongoAggFieldRef.of(field),
-  );
-}
-
-function popped(field: string, end: unknown): MongoAggExpr {
-  const size = MongoAggOperator.size(MongoAggFieldRef.of(field));
-  const rest = MongoAggOperator.subtract(size, MongoAggLiteral.of(1));
-  const kept = MongoAggOperator.of('$slice', [
-    MongoAggFieldRef.of(field),
-    MongoAggLiteral.of(end === -1 ? 1 : 0),
-    rest,
-  ]);
-  return whenList(
-    field,
+    hasType(current, 'missing'),
+    whenAbsent,
     MongoAggCond.of(
-      MongoAggOperator.of('$lte', [size, MongoAggLiteral.of(1)]),
-      MongoAggLiteral.of([]),
-      kept,
+      isAbsentOrNull(current),
+      refuseUpdate(
+        `upsert: ${operator} cannot change "${field}", because the stored value is `,
+        MongoAggOperator.of('$type', current),
+      ),
+      whenPresent,
     ),
   );
 }
 
-function operatorExpression(operator: string, field: string, value: MongoValue): MongoAggExpr {
+/** The stored value of `field`, or `fallback` while the field is absent. */
+function storedValueOr(operator: string, field: string, fallback: unknown): MongoAggExpr {
+  return onStoredValue(operator, field, MongoAggLiteral.of(fallback), MongoAggFieldRef.of(field));
+}
+
+/** Binds `value` once, so it is sent and encoded once however often `use` refers to it. */
+function withValue(value: MongoValue, use: (bound: MongoAggExpr) => MongoAggExpr): MongoAggExpr {
+  return MongoAggLet.of({ value: MongoAggLiteral.of(value) }, use(MongoAggFieldRef.of('$value')));
+}
+
+/**
+ * `$inc` and `$mul`. Where those fail, `$add` and `$multiply` answer with another type: a double, rounded, for an integer past the 64-bit range, and a date for a stored date. The update is refused instead.
+ */
+function arithmetic(
+  operator: '$inc' | '$mul',
+  field: string,
+  compute: (current: MongoAggExpr, operand: MongoAggExpr) => MongoAggExpr,
+  operand: MongoValue,
+): MongoAggExpr {
+  const current = MongoAggFieldRef.of(field);
+  const result = MongoAggFieldRef.of('$result');
+  return withValue(operand, (value) =>
+    MongoAggLet.of(
+      { result: compute(storedValueOr(operator, field, 0), value) },
+      MongoAggCond.of(
+        either(
+          hasType(result, 'date'),
+          both(
+            hasType(result, 'double'),
+            not(hasType(current, 'double')),
+            not(hasType(value, 'double')),
+          ),
+        ),
+        refuseUpdate(`upsert: the result of ${operator} on "${field}" is out of range: `, result),
+        result,
+      ),
+    ),
+  );
+}
+
+function popped(field: string, end: unknown): MongoAggExpr {
+  const list = MongoAggFieldRef.of(field);
+  const size = MongoAggOperator.size(list);
+  return onStoredValue(
+    '$pop',
+    field,
+    list,
+    MongoAggCond.of(
+      MongoAggOperator.of('$lte', [size, MongoAggLiteral.of(1)]),
+      MongoAggLiteral.of([]),
+      MongoAggOperator.of('$slice', [
+        list,
+        MongoAggLiteral.of(end === -1 ? 1 : 0),
+        MongoAggOperator.subtract(size, MongoAggLiteral.of(1)),
+      ]),
+    ),
+  );
+}
+
+function pushed(field: string, value: MongoValue): MongoAggExpr {
+  return MongoAggOperator.of('$concatArrays', [
+    storedValueOr('$push', field, []),
+    MongoAggLiteral.of([value]),
+  ]);
+}
+
+function addedToSet(field: string, value: MongoValue): MongoAggExpr {
+  const [added, list] = [MongoAggFieldRef.of('$added'), MongoAggFieldRef.of('$list')];
+  return MongoAggLet.of(
+    { added: MongoAggLiteral.of([value]), list: storedValueOr('$addToSet', field, []) },
+    MongoAggCond.of(
+      MongoAggOperator.of('$setIsSubset', [added, list]),
+      list,
+      MongoAggOperator.of('$concatArrays', [list, added]),
+    ),
+  );
+}
+
+function plainValueOf(value: MongoValue): unknown {
+  return value instanceof MongoParamRef ? value.value : value;
+}
+
+function isPlainDocument(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasOperatorKey(value: unknown): boolean {
+  return isPlainDocument(value) && Object.keys(value).some((key) => key.startsWith('$'));
+}
+
+function refuseOperand(method: string, field: string, reason: string): never {
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `upsert() cannot apply ${method} to "${field}": ${reason}. Use updateFirst for this change, or set the whole field.`,
+    { meta: { method: 'upsert', field } },
+  );
+}
+
+function refuseOperators(method: string, field: string, value: MongoValue): void {
+  if (hasOperatorKey(plainValueOf(value))) {
+    refuseOperand(method, field, 'its value has a key that starts with "$", a MongoDB operator');
+  }
+}
+
+/** A JavaScript `RegExp` or the `BSONRegExp` of the `bson` package, recognised by its tag because the driver loads its own copy of `bson`. A plain object with a `_bsontype` key is a document. */
+function isRegularExpression(value: unknown): boolean {
+  return (
+    value instanceof RegExp ||
+    (typeof value === 'object' &&
+      value !== null &&
+      !isPlainDocument(value) &&
+      '_bsontype' in value &&
+      value._bsontype === 'BSONRegExp')
+  );
+}
+
+function refusePattern(field: string, value: MongoValue): void {
+  if (isRegularExpression(plainValueOf(value))) {
+    refuseOperand('pull', field, 'it cannot match a regular expression');
+  }
+}
+
+/** A member of a list item compared as a MongoDB query compares it: `null` also matches an absent member, and any value matches a list that contains it. */
+function memberMatches(member: MongoAggExpr, value: MongoValue): MongoAggExpr {
+  const isListWith = (item: MongoAggExpr) =>
+    both(MongoAggOperator.of('$isArray', member), MongoAggOperator.of('$in', [item, member]));
+  if (value === null) return either(isAbsentOrNull(member), isListWith(MongoAggLiteral.of(null)));
+  return withValue(value, (bound) => either(equal(member, bound), isListWith(bound)));
+}
+
+function pullMatch(field: string, item: MongoAggExpr, value: MongoValue): MongoAggExpr {
+  refuseOperators('pull', field, value);
+  refusePattern(field, value);
+  if (!isPlainDocument(plainValueOf(value))) return equal(item, MongoAggLiteral.of(value));
+  if (!isPlainDocument(value)) {
+    return refuseOperand(
+      'pull',
+      field,
+      'it cannot match a document in a list of JSON or BSON values',
+    );
+  }
+  return both(
+    hasType(item, 'object'),
+    ...Object.entries(value).map(([key, member]) => {
+      const path = `${field}.${key}`;
+      if (key.includes('.')) refuseOperand('pull', path, 'it cannot match a member by a dot path');
+      refuseOperators('pull', path, member);
+      refusePattern(path, member);
+      return memberMatches(MongoAggFieldRef.of(`$item.${key}`), member);
+    }),
+  );
+}
+
+function pulled(field: string, value: MongoValue): MongoAggExpr {
+  return onStoredValue(
+    '$pull',
+    field,
+    MongoAggFieldRef.of(field),
+    MongoAggArrayFilter.of(
+      MongoAggFieldRef.of(field),
+      not(pullMatch(field, MongoAggFieldRef.of('$item'), value)),
+      'item',
+    ),
+  );
+}
+
+/** What the update operator leaves in the field of a matched document. The update fails where the operator does, such as on a stored `null`. */
+function updatedValue(operator: string, field: string, value: MongoValue): MongoAggExpr {
   switch (operator) {
     case '$set':
       return MongoAggLiteral.of(value);
     case '$unset':
-      return MongoAggFieldRef.of('$REMOVE');
+      return REMOVE;
     case '$inc':
-      return MongoAggOperator.add(
-        MongoAggOperator.of('$ifNull', [MongoAggFieldRef.of(field), MongoAggLiteral.of(0)]),
-        MongoAggLiteral.of(value),
-      );
+      return arithmetic(operator, field, (a, b) => MongoAggOperator.add(a, b), value);
     case '$mul':
-      return MongoAggOperator.multiply(
-        MongoAggOperator.of('$ifNull', [MongoAggFieldRef.of(field), MongoAggLiteral.of(0)]),
-        MongoAggLiteral.of(value),
-      );
+      return arithmetic(operator, field, (a, b) => MongoAggOperator.multiply(a, b), value);
     case '$push':
-      return MongoAggOperator.of('$concatArrays', [
-        orEmptyList(field),
-        MongoAggLiteral.of([value]),
-      ]);
+      refuseOperators('push', field, value);
+      return pushed(field, value);
     case '$addToSet':
-      return MongoAggCond.of(
-        MongoAggOperator.of('$in', [MongoAggLiteral.of(value), orEmptyList(field)]),
-        orEmptyList(field),
-        MongoAggOperator.of('$concatArrays', [orEmptyList(field), MongoAggLiteral.of([value])]),
-      );
+      refuseOperators('addToSet', field, value);
+      return addedToSet(field, value);
     case '$pull':
-      if (typeof value === 'object' && value !== null && !(value instanceof MongoParamRef)) {
-        throw ormError(
-          'ORM.OPERATION_UNSUPPORTED',
-          `upsert() cannot pull by a match document from "${field}" when create sets a field that has an update default. Pull a single value, or leave that field out of create.`,
-          { meta: { method: 'upsert', field } },
-        );
-      }
-      return whenList(
-        field,
-        MongoAggArrayFilter.of(
-          MongoAggFieldRef.of(field),
-          MongoAggOperator.of('$ne', [MongoAggFieldRef.of('$this'), MongoAggLiteral.of(value)]),
-          'this',
-        ),
-      );
+      return pulled(field, value);
     case '$pop':
-      return popped(field, value instanceof MongoParamRef ? value.value : value);
+      return popped(field, plainValueOf(value));
     default:
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `upsert() cannot apply ${operator} to "${field}" when create sets a field that has an update default.`,
+        `upsert() cannot apply ${operator} to "${field}".`,
         { meta: { method: 'upsert', field, operator } },
       );
   }
 }
 
+function updatedValues(
+  update: Readonly<Record<string, Readonly<Record<string, MongoValue>>>>,
+): ReadonlyMap<string, MongoAggExpr> {
+  const values = new Map<string, MongoAggExpr>();
+  for (const [operator, group] of Object.entries(update)) {
+    for (const [field, value] of Object.entries(group)) {
+      values.set(field, updatedValue(operator, field, value));
+    }
+  }
+  return values;
+}
+
 /**
- * The one-command form of an upsert whose `create` sets a field that also has an update default: an update pipeline that, on insert, writes every `create` value, including those fields, and on update applies the update and its defaults. Every value is a `$literal`, so a string such as `'$x'` is not read as a field path.
+ * The filter and update pipeline of an upsert that stores `create` when it inserts and applies `update` when a document matches. MongoDB runs the same pipeline for both, on an insert over a document that holds only what it copies from the filter. That document has no `_id` unless the filter names it; then a reserved field, which the pipeline removes, tells the two apart.
  */
 export function upsertPipeline(input: {
   readonly filter: MongoFilterExpr;
   readonly update: Readonly<Record<string, Readonly<Record<string, MongoValue>>>>;
   readonly create: Readonly<Record<string, MongoValue>>;
-  readonly createWins: ReadonlySet<string>;
-}): ReadonlyArray<MongoUpdatePipelineStage> {
-  const inserting = isInsert(input.filter);
-  const fields: Record<string, MongoAggExpr> = {};
-  for (const [operator, group] of Object.entries(input.update)) {
-    for (const [field, value] of Object.entries(group)) {
-      const onUpdate = operatorExpression(operator, field, value);
-      const created = input.create[field];
-      fields[field] =
-        operator === '$set' && input.createWins.has(field) && created !== undefined
-          ? MongoAggCond.of(inserting, MongoAggLiteral.of(created), onUpdate)
-          : onUpdate;
-    }
-  }
-  for (const [field, value] of Object.entries(input.create)) {
-    if (!Object.hasOwn(fields, field)) {
-      fields[field] = MongoAggCond.of(
-        inserting,
-        MongoAggLiteral.of(value),
-        MongoAggFieldRef.of(field),
-      );
-    }
-  }
-  return [new MongoAddFieldsStage(fields)];
+}): { readonly filter: MongoFilterExpr; readonly update: ReadonlyArray<MongoUpdatePipelineStage> } {
+  const { filter, create } = input;
+  const marked = namesDocumentId(filter);
+  const missing = (field: string) => hasType(MongoAggFieldRef.of(field), 'missing');
+  const inserting = marked ? not(missing(UPSERT_INSERTING_FIELD)) : missing(DOCUMENT_ID);
+  const updated = updatedValues(input.update);
+  const fields = Object.fromEntries(
+    [...new Set([...Object.keys(create), ...updated.keys()])].map((field) => {
+      const current = MongoAggFieldRef.of(field);
+      const created = Object.hasOwn(create, field) ? create[field] : undefined;
+      return [
+        field,
+        MongoAggCond.of(
+          inserting,
+          created === undefined ? current : MongoAggLiteral.of(created),
+          updated.get(field) ?? current,
+        ),
+      ];
+    }),
+  );
+  return marked
+    ? {
+        filter: MongoAndExpr.of([filter, MongoFieldFilter.eq(UPSERT_INSERTING_FIELD, null)]),
+        update: [new MongoAddFieldsStage({ ...fields, [UPSERT_INSERTING_FIELD]: REMOVE })],
+      }
+    : { filter, update: [new MongoAddFieldsStage(fields)] };
 }
