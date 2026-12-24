@@ -95,7 +95,7 @@ describe('from()', () => {
       C extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
       M extends keyof MongoModelsMap<C> & string,
     >(handle: CollectionHandle<C, M>) {
-      return handle.count('total').build();
+      return handle.limit(1).build();
     }
     counts(testQuery.from('orders'));
     counts(query.from('owners'));
