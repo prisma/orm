@@ -300,6 +300,7 @@ describe('executeMigrateShowPlan', () => {
     expect(planThenApplyCommands(result)).toEqual([
       `{bin} migration plan --from ${HASH_B}`,
       'node <migration directory>/migration.ts',
+      '{bin} migration ref set <ref> <new migration>',
       '{bin} db migrate',
     ]);
   });
@@ -313,6 +314,7 @@ describe('executeMigrateShowPlan', () => {
     expect(planThenApplyCommands(result)).toEqual([
       `{bin} migration plan --from ${HASH_B}`,
       'node <migration directory>/migration.ts',
+      '{bin} migration ref set <ref> <new migration>',
       '{bin} db migrate',
     ]);
   });

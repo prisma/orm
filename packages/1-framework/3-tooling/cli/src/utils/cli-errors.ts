@@ -1444,6 +1444,8 @@ const RENAMES_AND_DATA_NEED_MORE =
 
 const CARRY_DATA_CHANGES =
   'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file';
+const MOVE_THE_DEPLOYED_REF =
+  'If your deploy goes to a ref, such as `production`, point it at the new migration';
 
 /**
  * The `meta` of `MIGRATION.PATH_UNREACHABLE`: no path joins the two hashes in the space's graph
@@ -1476,7 +1478,7 @@ export interface PathUnreachableAdvice {
  * The advice to plan the missing migration in the app space and apply it, or, when no `migration
  * plan` can author it, why not. The apply step is the `db migrate` the user ran, when its flags are
  * known. `mayBePlannedBefore` adds how to keep the data changes of an earlier plan of the same change,
- * as after a merge.
+ * as after a merge, and to move the ref a deploy goes to, which a run without `--to` does not name.
  */
 export function planThenApply(
   plan: MigrationPlanArguments,
@@ -1489,8 +1491,11 @@ export function planThenApply(
   const planStep =
     printed.kind === 'runs' ? printed.command : `${printed.command}\n     ${printed.fill}.`;
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
-  const carryDataChanges = options.mayBePlannedBefore
-    ? [runCommandAction(CARRY_DATA_CHANGES, writtenMigrationRunCommand(invocation))]
+  const beforeApplying = options.mayBePlannedBefore
+    ? [
+        runCommandAction(CARRY_DATA_CHANGES, writtenMigrationRunCommand(invocation)),
+        runCommandAction(MOVE_THE_DEPLOYED_REF, refSetToNewMigration(invocation)),
+      ]
     : [];
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
@@ -1504,16 +1509,19 @@ export function planThenApply(
         : 'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
       ...(options.mayBePlannedBefore
-        ? [`  2. ${CARRY_DATA_CHANGES}: ${writtenMigrationRunCommand(invocation)}`]
+        ? [
+            `  2. ${CARRY_DATA_CHANGES}: ${writtenMigrationRunCommand(invocation)}`,
+            `  3. ${MOVE_THE_DEPLOYED_REF}: ${refSetToNewMigration(invocation)}`,
+          ]
         : []),
-      `  ${options.mayBePlannedBefore ? 3 : 2}. ${applyCommand}`,
+      `  ${options.mayBePlannedBefore ? 4 : 2}. ${applyCommand}`,
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
       `${RENAMES_AND_DATA_NEED_MORE}.`,
       `Inspect the on-disk graph with \`${listCommand}\`, or \`${showCommand}\` for any bundle in the path you expected.`,
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
-      ...carryDataChanges,
+      ...beforeApplying,
       ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
@@ -1582,7 +1590,12 @@ export function planAgainThenApply(
       writtenMigrationRunCommand(invocation),
     ),
     ...(ref === undefined
-      ? [runCommandAction('Apply it', dbMigrateToEmitted(invocation))]
+      ? [
+          ...(plans.refName === undefined
+            ? [runCommandAction(MOVE_THE_DEPLOYED_REF, refSetToNewMigration(invocation))]
+            : []),
+          runCommandAction('Apply it', dbMigrateToEmitted(invocation)),
+        ]
       : [
           runCommandAction(
             plans.reason === 'separate'

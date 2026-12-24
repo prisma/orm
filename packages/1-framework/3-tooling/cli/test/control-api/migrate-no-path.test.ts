@@ -619,6 +619,13 @@ describe('executeMigrate with no path to the target', () => {
       label: CARRY,
       command: 'node <migration directory>/migration.ts',
     };
+    const MOVE_REF =
+      'If your deploy goes to a ref, such as `production`, point it at the new migration';
+    const MOVE_REF_ACTION = {
+      kind: 'run-command',
+      label: MOVE_REF,
+      command: '{bin} migration ref set <ref> <new migration>',
+    };
     const envelopeOf = (
       signatureHash: string | undefined,
       change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
@@ -646,20 +653,22 @@ describe('executeMigrate with no path to the target', () => {
       const envelope = envelopeOf(undefined, ['migrate']);
       const refused =
         "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
-      expect(envelope.fix?.split('\n').slice(0, 5)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 6)).toEqual([
         `${refused}.`,
         'On an empty database, plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
         `  2. ${CARRY}: node <migration directory>/migration.ts`,
-        '  3. {bin} db migrate --db <url>',
+        `  3. ${MOVE_REF}: {bin} migration ref set <ref> <new migration>`,
+        '  4. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 4)).toEqual([
+      expect(envelope.nextActions?.slice(0, 5)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
         CARRY_ACTION,
+        MOVE_REF_ACTION,
         { kind: 'user-choice', label: `${refused}.` },
         {
           kind: 'run-command',
@@ -672,20 +681,22 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says a database with no signature that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
-      expect(envelope.fix?.split('\n').slice(0, 5)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 6)).toEqual([
         `${ADOPT_FIRST}.`,
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
         `  2. ${CARRY}: node <migration directory>/migration.ts`,
-        '  3. {bin} db migrate --db <url>',
+        `  3. ${MOVE_REF}: {bin} migration ref set <ref> <new migration>`,
+        '  4. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 4)).toEqual([
+      expect(envelope.nextActions?.slice(0, 5)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
         CARRY_ACTION,
+        MOVE_REF_ACTION,
         { kind: 'user-choice', label: `${ADOPT_FIRST}.` },
         { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
       ]);
@@ -808,6 +819,7 @@ describe('executeMigrate with no path to the target', () => {
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         'node <migration directory>/migration.ts',
+        '{bin} migration ref set <ref> <new migration>',
         '{bin} db migrate --db <url>',
         `{bin} migration plan --from ${WAITING_LIST} --to ${OWN}`,
       ]);
@@ -821,6 +833,7 @@ describe('executeMigrate with no path to the target', () => {
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         'node <migration directory>/migration.ts',
+        '{bin} migration ref set <ref> <new migration>',
         '{bin} db migrate --db <url>',
       ]);
     });
