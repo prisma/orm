@@ -174,7 +174,7 @@ describe('templates', () => {
           '## Requirements',
           '',
           '- **Example DB 15 or newer.** Older servers are not supported. Run `SELECT version()` against your server to verify.',
-          '- The CLI never connects to your database without explicit consent. Pass `--probe-db` to `pnpm prisma orm init` if you want `init` to verify the server version itself.',
+          "- `pnpm prisma orm init` doesn't connect to your database unless you pass `--probe-db`, which checks the server's version. Commands that work on a database, such as `db update` and `db migrate`, do connect.",
         ].join('\n'),
       );
     });

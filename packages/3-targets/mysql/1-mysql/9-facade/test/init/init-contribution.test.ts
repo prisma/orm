@@ -10,6 +10,28 @@ function moduleSpecifiers(source: string): string[] {
   );
 }
 
+interface Field {
+  readonly name: string;
+  readonly nullable: boolean;
+}
+
+function sampleFields(sample: string): Field[] {
+  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)(.*)$/gm)].map(
+    ([, name = '', rest = '']) => ({
+      name,
+      nullable: rest.startsWith('?') || rest.includes('.optional()'),
+    }),
+  );
+}
+
+function resultFields(reference: string): Field[] {
+  const type = reference.match(/^\/\/ \{ (.*) \} \| null$/m)?.[1] ?? '';
+  return type.split('; ').map((field) => ({
+    name: field.split(':')[0] ?? '',
+    nullable: field.endsWith(' | null'),
+  }));
+}
+
 describe('the MySQL init contribution', () => {
   it('names the package, its config module and no drivers to install', () => {
     expect(contribution).toMatchObject({
@@ -57,20 +79,6 @@ describe('the MySQL init contribution', () => {
 
   it('writes the contract path alone into the config, so the schema’s block is its only list', () => {
     expect(contribution.contractEntry).toBeUndefined();
-
-    const text = contribution.quickReference({
-      mode: 'psl',
-      schemaPath: 'src/prisma/contract.prisma',
-      cliCommand: 'pnpm prisma',
-      requirements: '',
-    });
-
-    expect(text).toContain('\n    contract: "./src/prisma/contract.prisma",\n');
-    expect(text).toContain("import { defineConfig as ormConfig } from '@internal/mysql/config';");
-    expect(text).toContain(
-      '```prisma\ncapabilities {\n  +mysql8_4\n  +mysqlDriver\n}\n\nmodel User',
-    );
-    expect(text).not.toContain('requiredCapabilities');
   });
 
   it.each(MODES)('fills every placeholder of the %s quick reference', (mode) => {
@@ -84,26 +92,85 @@ describe('the MySQL init contribution', () => {
     expect(text).not.toMatch(/\{\{\w+\}\}/);
     expect(text).toContain('This project is set up for MySQL.');
     expect(text).toContain('DATABASE_URL="mysql://user:password@localhost:3306/mydb"');
-    expect(text).toContain("import { definePrismaConfig } from 'prisma/config';");
-    expect(text).not.toContain('cli-engine');
     expect(text).toContain("import { db } from './src/prisma/db';");
     expect(text).toContain('db.orm.User');
     expect(text).toContain(contribution.contractSample(mode));
   });
-  it.each([
-    ['psl', 'number'],
-    ['typescript', 'string'],
+
+  describe.each([
+    ['psl', 'src/prisma/contract.prisma', 'number'],
+    ['typescript', 'src/prisma/contract.ts', 'string'],
   ] as const)(
-    'names the id type the %s starter contract gives in the quick reference',
-    (mode, idType) => {
-      const text = contribution.quickReference({
+    'the %s quick reference holds for any contract and config',
+    (mode, schemaPath, idType) => {
+      const reference = contribution.quickReference({
         mode,
-        schemaPath: 'src/prisma/contract.prisma',
+        schemaPath,
         cliCommand: 'pnpm prisma',
         requirements: '',
       });
 
-      expect(text).toContain(`// { id: ${idType}; email: string;`);
+      it('links to the contract and the config, and prints neither', () => {
+        expect(reference).toContain(`[\`${schemaPath}\`](${schemaPath})`);
+        expect(reference).toContain('[`prisma.config.ts`](prisma.config.ts)');
+        expect(reference).not.toContain('definePrismaConfig');
+        expect(reference).toContain('This is an example of a model');
+      });
+
+      it('names no required capabilities, whose server version the project can change', () => {
+        expect(contribution.contractSample(mode)).not.toMatch(/capabilities/i);
+        expect(reference).not.toMatch(/capabilities/i);
+      });
+
+      it('gives the query result the fields of the example model', () => {
+        expect(resultFields(reference)).toEqual([
+          { name: 'id', nullable: false },
+          { name: 'email', nullable: false },
+          { name: 'username', nullable: true },
+          { name: 'name', nullable: true },
+        ]);
+        if (mode === 'typescript') {
+          expect(reference).toContain('return it in `models`');
+        }
+        expect(sampleFields(contribution.contractSample(mode))).toEqual(resultFields(reference));
+        expect(reference).toContain(`// { id: ${idType}; email: string;`);
+      });
+
+      it('offers the Vite plugin only for a Prisma schema, because it emits a TypeScript contract once', () => {
+        expect(reference).toContain(
+          'If you use Vite and your contract is a Prisma schema, `prismaVitePlugin`',
+        );
+      });
+
+      it('names the emitted files by the contract file, whose name the project chooses', () => {
+        expect(reference).toContain('take its name');
+        expect(reference).not.toMatch(/contract\.(json|d\.ts)/);
+      });
+
+      it('leads to the help for planning a migration, whose flags depend on the project', () => {
+        expect(reference).toContain('`pnpm prisma db update`');
+        expect(reference).toContain('`pnpm prisma migration plan --help`');
+        expect(reference.slice(reference.indexOf('### Workflow'))).not.toContain('db migrate');
+      });
+
+      it('gives the import path that `nodenext` and `node16` need', () => {
+        expect(reference).toContain('`./src/prisma/db.js`');
+      });
+
+      it('says nothing about how a package manager picks versions', () => {
+        expect(reference).not.toMatch(/pnpm-workspace|catalog/);
+      });
+
+      it('claims no `.env` file, plugin or output folder that the project may not have', () => {
+        expect(reference).toContain('Set `DATABASE_URL` in the environment or in a `.env` file.');
+        expect(reference).not.toContain('](./.env)');
+        expect(reference).not.toContain('Next.js');
+        expect(reference).toContain('unless `output` in `prisma.config.ts` names another folder');
+      });
+
+      it('names no skill, because `prisma skills sync` installs none for MySQL', () => {
+        expect(reference).not.toMatch(/skill/i);
+      });
     },
   );
 });

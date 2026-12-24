@@ -17,7 +17,7 @@ const REQUIREMENTS = [
   '## Requirements',
   '',
   '- **MongoDB 8.0 or newer.** Older servers are not supported. Run `db.runCommand({ buildInfo: 1 })` against your server to verify.',
-  '- The CLI never connects to your database without explicit consent. Pass `--probe-db` to `pnpm prisma orm init` if you want `init` to verify the server version itself.',
+  "- `pnpm prisma orm init` doesn't connect to your database unless you pass `--probe-db`, which checks the server's version. Commands that work on a database, such as `db update` and `db migrate`, do connect.",
 ].join('\n');
 
 function quickReferenceFor(mode: ContractSourceFormat, schemaPath: string): string {
@@ -34,6 +34,28 @@ function readme(input: ReadmeInput): string {
     throw new Error('the contribution writes no README');
   }
   return contribution.readme(input);
+}
+
+interface Field {
+  readonly name: string;
+  readonly nullable: boolean;
+}
+
+function sampleFields(sample: string): Field[] {
+  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)(.*)$/gm)].map(
+    ([, name = '', rest = '']) => ({
+      name,
+      nullable: rest.startsWith('?') || rest.includes('.optional()'),
+    }),
+  );
+}
+
+function resultFields(reference: string): Field[] {
+  const type = reference.match(/^\/\/ \{ (.*) \} \| null$/m)?.[1] ?? '';
+  return type.split('; ').map((field) => ({
+    name: field.split(':')[0] ?? '',
+    nullable: field.endsWith(' | null'),
+  }));
 }
 
 describe('templates', () => {
@@ -172,11 +194,10 @@ describe('templates', () => {
       expect(quickReferenceFor('psl', 'src/prisma/contract.prisma')).toContain(REQUIREMENTS);
     });
 
-    it('documents the replica-set requirement for transactions and change streams', () => {
+    it('says nothing about features that a later release can add', () => {
       const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
-      expect(md).toContain('replica set');
-      expect(md).toContain('TML-2313');
+      expect(md).not.toMatch(/linear\.app|TML-|roadmap|transaction|\byet\b/i);
     });
 
     it('documents the escape hatches and steers users away from db.runtime()', () => {
@@ -209,6 +230,83 @@ describe('templates', () => {
       });
     });
   });
+
+  describe.each([
+    ['psl', 'src/prisma/contract.prisma', 'string'],
+    ['typescript', 'src/prisma/contract.ts', 'string'],
+  ] as const)(
+    'the %s quick reference holds for any contract and config',
+    (mode, schemaPath, idType) => {
+      const reference = quickReferenceFor(mode, schemaPath);
+
+      it('links to the contract and the config, and prints neither', () => {
+        expect(reference).toContain(`[\`${schemaPath}\`](${schemaPath})`);
+        expect(reference).toContain('[`prisma.config.ts`](prisma.config.ts)');
+        expect(reference).not.toContain('definePrismaConfig');
+        expect(reference).toContain('This is an example of a model');
+      });
+
+      it('names no required capabilities, whose server version the project can change', () => {
+        expect(contribution.contractSample(mode)).not.toMatch(/capabilities/i);
+        expect(reference).not.toMatch(/capabilities/i);
+      });
+
+      it('gives the query result the fields of the example model', () => {
+        expect(resultFields(reference)).toEqual([
+          { name: 'id', nullable: false },
+          { name: 'email', nullable: false },
+          { name: 'username', nullable: true },
+          { name: 'name', nullable: true },
+        ]);
+        expect(sampleFields(contribution.contractSample(mode))).toEqual(resultFields(reference));
+        expect(reference).toContain(`// { id: ${idType}; email: string;`);
+      });
+
+      it('offers the Vite plugin only for a Prisma schema, because it emits a TypeScript contract once', () => {
+        expect(reference).toContain(
+          'If you use Vite and your contract is a Prisma schema, `prismaVitePlugin`',
+        );
+      });
+
+      it('names the emitted files by the contract file, whose name the project chooses', () => {
+        expect(reference).toContain('take its name');
+        expect(reference).not.toMatch(/contract\.(json|d\.ts)/);
+      });
+
+      it('leads to the help for planning a migration, whose flags depend on the project', () => {
+        expect(reference).toContain('`pnpm prisma db update`');
+        expect(reference).toContain('`pnpm prisma migration plan --help`');
+        expect(reference.slice(reference.indexOf('### Workflow'))).not.toContain('db migrate');
+      });
+
+      it('gives the import path that `nodenext` and `node16` need', () => {
+        expect(reference).toContain('`./src/prisma/db.js`');
+      });
+
+      it('says nothing about how a package manager picks versions', () => {
+        expect(reference).not.toMatch(/pnpm-workspace|catalog/);
+      });
+
+      it('claims no `.env` file, plugin or output folder that the project may not have', () => {
+        expect(reference).toContain('Set `DATABASE_URL` in the environment or in a `.env` file.');
+        expect(reference).not.toContain('](./.env)');
+        expect(reference).not.toContain('Next.js');
+        expect(reference).toContain('unless `output` in `prisma.config.ts` names another folder');
+      });
+
+      it('sends coding agents to the skill before the first section', () => {
+        const start = reference.slice(0, reference.indexOf('\n## '));
+
+        expect(start).toContain(
+          '**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill',
+        );
+        expect(start).toContain('here or at the workspace root');
+        expect(start).toContain(
+          '`pnpm prisma skills sync` installs it, unless `prisma.config.ts` turns skills off',
+        );
+      });
+    },
+  );
 
   describe('rendering', () => {
     it('inserts values as they are, even ones that look like placeholders or patterns', () => {
@@ -250,7 +348,6 @@ describe('templates', () => {
           'dbImportPath',
           'pkgRun',
           'pkg',
-          'configEntrypoint',
           'schemaSample',
           'requirements',
         ]),
