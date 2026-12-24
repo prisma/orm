@@ -10,13 +10,13 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 1. Fields
 
-- **Criteria:** 1 to 4, 9, 10 and 11 as far as they concern fields, `Vector(n)`, the script that finds documents a read refuses, the measurement, and TML-3384.
+- **Criteria:** 1 to 4, 9 to 14 as far as they concern fields, `Vector(n)`, the script that finds documents a read refuses, the measurement, and TML-3384.
 - **Files:** codecs in `packages/3-targets/mongo/1-target/src/core/`, `7-runtime/src/codecs/decoding.ts`, `query-ast/src/result-shape.ts`, `query-builder/src/result-shape.ts` (all under `packages/2-mongo-family/` where not stated), the condition in `mongo-contract`.
 - **Risk:** the ORM wrong-data project changes the `Binary` codec's `fromWire` at the same time. Leave binary subtypes to it.
 
 ## 2. Relations
 
-- **Criteria:** 5, 6, 7 and the rest of 10 and 11; TML-3245 and TML-3243.
+- **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-3245 and TML-3243.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
 - **Risk:** the ORM wrong-data project rewrites the include stages in `compile.ts`, and the contract-fields project the rules for embedded models. Merge `main` before starting and keep to the shape, not the stages.
 

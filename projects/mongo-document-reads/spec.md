@@ -50,7 +50,9 @@ What settles it:
 | a collection an earlier Prisma laid out | `null` | `[]` | the default | fails |
 | any other collection | `null` | fails | fails | fails |
 
-**"A collection an earlier Prisma laid out"** is one that is `managed`, has no validator in the contract, and is not a time series. Only the Prisma 6 reader writes such a contract. The contract-fields project uses the same condition to decide where its migration writes `[]`. It becomes one function in `@internal/mongo-contract` that both projects call.
+**"A collection an earlier Prisma laid out"** is one that is `managed`, has no validator in the contract, and is not a time series. Only the Prisma 6 reader writes such a contract. The contract-fields project uses the same condition to decide where its migration writes `[]`. It becomes one function in `@internal/mongo-contract` that both projects call, named after what it promises: a missing list means an empty one.
+
+The condition is an inference, so it is guarded. A test shows that no contract from PSL or TypeScript meets it, whatever the policy or options. The decision record says that a later setting which leaves out a validator must also say what a missing list means. *Considered:* writing "this key may be absent, meaning empty" into the contract. It would let a collection shared with Mongoose fill its lists too, but it adds a key to a format that becomes final at GA, for a case nobody has asked for. It can be added later without breaking anyone.
 
 Why not fill everywhere:
 
@@ -68,13 +70,19 @@ The same rules hold inside a value object and inside each member of a list of th
 
 A literal default reaches the contract as an execution default whose generator holds the value. The Prisma 6 reader project settles that shape, so this part is a slice of its own and starts when it has.
 
+### Several models in one collection
+
+Root models may share a collection without a discriminator, and each then reads every document in it (ADR 324). Reading `Customer` fails as soon as the collection holds a `Person` without a `company`, although that document is correct. The type is untrue there today, so failing is right, and Prisma 6 fails in the same case. The advice differs: nothing is wrong with the document. For such a collection the message says which other models it stores, and names the ways out: a filter that only this model's documents match, a discriminator, or separate collections.
+
 ### What each type accepts
 
 Each codec's `fromWire` checks the BSON type it is given, as the SQL codecs do. It names what it expected and what is stored. The walk around the codecs checks what no codec sees: that a list is an array, that an embedded document is a document, that a required value is there.
 
 - `Int` takes a whole number in the 32-bit range, as its write does; SQLite's integer codec has the same rule in both directions. An `$inc` past the range makes MongoDB store a `long`, which a validator refuses and a read of an unvalidated collection now does too. The message names `BigInt(as: number)`. The driver hands over `int`, a small `long` and a whole `double` alike as a number, so they cannot be told apart, and they are the same number.
-- `Float` takes any number a `double` holds exactly. A `long` beyond 2^53 is refused.
-- A field typed by an enum refuses a value that is not a member, because its type is the union of the members. Prisma 6 refuses it too.
+- `Float` takes any stored `double` or `int`, and a `long` in the safe integer range, as `Int64Number` does.
+- A codec accepts every form the driver can give for a BSON type it accepts. An application may pass its own client with `promoteValues`, `promoteLongs` or `useBigInt64` set, and then gets `Int32`, `Double`, `Long` or `bigint` objects.
+- A codec the runtime does not know is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING`, as in a prepared statement. Today the raw value comes through.
+- A field typed by an enum refuses a value that is not a member, because its type is the union of the members. Prisma 6 refuses it too. The contract keeps members in the form the codec stores in JSON, so the walk compares the decoded value through the codec's own conversion to that form. A discriminator is left to project 1.5, also when an enum types it.
 - `Vector(n)` refuses a list of another length, on read and on write, because its type is `Vector<n>`.
 - `Bson` takes anything; `Json` stays as it is.
 
@@ -83,7 +91,9 @@ Each codec's `fromWire` checks the BSON type it is given, as the SQL codecs do. 
 An embedded model is decoded like an included document. The ORM creates documents without their embedded models, and the contract cannot say that one is required, so its absence is not a difference from the contract:
 
 - An embedded single model is typed `Cover | null` and reads as `null` when it is absent.
-- An embedded list reads as `[]` when it is absent, on every collection.
+- An embedded list reads as `[]` when it is absent or `null`, on every collection.
+- An embedded model that a variant declares is read through `variant(...)`. Today the row lacks it, though the type says it is there.
+- The pipeline builder's rows stay as they are: their type names a model's fields only.
 
 ADR 250 leaves embedded relations out of its nullability rule, so this extends it. The always nullable `rel.hasOne` over a reference is the nearest case. The contract format does not change. A required embedded model can be added later.
 
@@ -111,17 +121,42 @@ Today that schema is refused in every family, because on SQL the foreign key, wh
 
 Every read that knows its fields: ORM reads, includes, prepared reads, the documents that `create`, `updateFirst`, `updateAll`, `deleteFirst`, `deleteAll` and `upsert` return, and pipeline builder stages that keep a field's shape. `db.raw` stays as it is. A pipeline stage after which the builder no longer knows the fields returns raw values as today; project 1.3 owns that. The fields of a variant read through its base, and a discriminator value no variant declares, belong to project 1.5.
 
-A write that returns documents fails after it has been applied, as with every decode error today. `updateAndCount` and `deleteAndCount` return no documents, and a `select` that leaves the field out avoids it. The error reference and the skill say this, because repairing a damaged document through the ORM is when it matters.
+`create`, `updateFirst`, `updateAll`, `deleteFirst` and `upsert` fail after the write has been applied, as with every decode error today. `deleteAll` reads first, so a document that does not fit stops it and nothing is deleted. `updateAndCount` and `deleteAndCount` return no documents, and a `select` that leaves the field out avoids it. The error reference and the skill say this, because repairing a damaged document through the ORM is when it matters.
 
 ### The error
 
-`RUNTIME.DECODE_FAILED`, the code every such failure has today, so an application catches one code. It keeps its payload (`collection`, `path`, `documentId`, `codec`, `wirePreview`). A value that no codec saw has no `codec`, so a `problem` tells the cases apart: a missing value, a `null`, a wrong type, a value outside the enum, a missing related document. The message ends with what to do.
+`RUNTIME.DECODE_FAILED`, the code every such failure has today, so an application catches one code. It keeps its payload: `collection`, `path`, `documentId`, `codec`, `wirePreview`. On MongoDB it gains `problem`, and the message ends with what to do:
+
+| `problem` | When | Also in the payload |
+| --- | --- | --- |
+| `missing-value` | A required field has no key | No `wirePreview` |
+| `null-value` | A required field, or a member of a list, is `null` | |
+| `not-a-list`, `not-a-document` | The structure differs | No `codec` |
+| `value-refused` | The codec refused the value | What the codec reports, as today |
+| `not-an-enum-member` | | `members` |
+| `related-document-missing` | A required relation matched nothing | `relation`, `relatedModel`, `relatedField`, `key`; no `codec` |
+
+A write that was applied before the read of its result failed adds `writeApplied: true`, and the message says so.
+
+The document is named also when `select` leaves out the id: the ORM keeps `_id` in the projection, and a relation's local key for an include, and removes them from the row again. When the local key itself is missing or `null`, the error is about the key, not the related document.
 
 One document that does not fit fails the whole read, as in Prisma 6, and the error names the first one. The error reference says so, and shows the two ways to go on: leave the field out with `select`, or read the document with `db.raw` and repair it. For a write, the payload says that the write was applied, so that code that retries can tell.
 
 ### The plan's result shape
 
-`resultShape` (ADR 209) tells the runtime how to decode, and the runtime never reads the contract. It gains what the runtime now needs: whether a list is filled, an enum's members, and a named definition for a value object that contains itself. The migration writer stores the shape in `ops.json` for a hand-written transform, so it stays finite plain JSON, and a shape that needs none of the additions stays byte for byte as it is.
+`resultShape` (ADR 209) tells the runtime how to decode, and the runtime never reads the contract. A position in it gains, where it applies:
+
+- what a missing value becomes: an empty list, or a literal default;
+- an enum's members, and a codec's type parameters, for `Vector(n)`;
+- that it is a relation, with its name, model and key;
+- the other models of a shared collection, on the root;
+- a label on the document node where a value object that contains itself starts, and a node that refers back to the nearest enclosing label. Each subtree is then complete in itself and survives being copied into another shape, which a table of definitions at the root would not.
+
+It stays finite plain JSON. A position that needs none of these stays byte for byte as it is.
+
+The migration writer stores the shape of a hand-written transform's query in `ops.json`, where nothing reads it. The additions must not reach it, or running an unchanged `migration.ts` again would give a new hash. The migration-values project owns that file and decides whether the writer strips them or stops storing the shape.
+
+A dotted key in a builder's `addFields` or `project`, such as `'address.label'`, is recorded today as a field of that literal name. MongoDB writes a nested field, so a correct document would fail. The first segment becomes unknown instead.
 
 ## What changes for a team moving from Prisma 6
 
@@ -163,9 +198,12 @@ Integration tests run against a real server. Documents are written with the plai
 6. A value object that contains itself decodes four levels deep.
 7. `include` of a required relation whose document is gone fails and names it; of an optional one, over a required or an optional key, reads `null`. PSL, TypeScript and the Prisma 6 reader accept `author User?` over a required key with the same contract; SQL still refuses it.
 8. A literal default is read as Prisma 6 reads it, for each type a literal can have, for a missing key and for `null`.
-9. The migration files in the repository's stored-format tests keep their bytes and hashes.
+9. The migration files in the repository's stored-format tests keep their bytes and hashes, and running an unchanged `migration.ts` whose transform reads an enum and a list gives the same `ops.json`.
 10. Each new refusal's test fails when the check is removed.
-11. A decision record states the policy. "10. MongoDB Family", ADR 209, ADR 250, the error reference, the scalar types page, the `prisma-8` skill, the package READMEs and the upgrade instructions agree with it.
+11. Two models share a collection: reading one fails on the other's document with the message above, and a filter that separates them reads correctly.
+12. With `promoteValues: false`, `promoteLongs: false` and `useBigInt64: true`, the values of criterion 1 are accepted and refused alike.
+13. A failure after `select('name')` names the document, and the returned rows hold only `name`.
+14. A decision record states the policy. "10. MongoDB Family", ADR 209 (with an example of each addition), ADR 250, the error reference, the scalar types page, the `prisma-8` skill, the package READMEs and the upgrade instructions agree with it.
 
 ## Constraints and assumptions
 
