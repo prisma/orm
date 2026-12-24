@@ -226,6 +226,48 @@ describe('the documents an operation factory is given', () => {
     );
   });
 
+  it('keeps a filter that the options inherit from a class', () => {
+    class Tenant {
+      readonly #filter = { at };
+      constructor(readonly members: Readonly<Record<string, unknown>>) {}
+      get filter() {
+        return this.#filter;
+      }
+      get collection() {
+        return collection;
+      }
+      get field() {
+        return 'a';
+      }
+      get path() {
+        return this.members['path'];
+      }
+      get value() {
+        return 'x';
+      }
+      get from() {
+        return this.members['from'];
+      }
+      get to() {
+        return this.members['to'];
+      }
+    }
+    const given = { filter: { at }, collection, field: 'a', value: 'x' };
+    for (const [build, members] of [
+      [(options: never) => unsetField(collection, 'a', options), {}],
+      [castField, { from: [], to: 'int' }],
+      [fillField, {}],
+      [renameStoredKey, { path: '$.b', to: 'c' }],
+      [removeStoredKey, { path: '$.b' }],
+      [fillStoredKey, { path: '$.b' }],
+      [replaceStoredValue, { from: 'x', to: 'y' }],
+      [removeStoredValue, {}],
+      [deleteDocuments, {}],
+    ] as const) {
+      expect(build(new Tenant(members) as never)).toEqual(build({ ...given, ...members } as never));
+    }
+  });
+
   it('refuses a field named like a key of Extended JSON, and points at the contract', () => {
     expect(() => setValidation(collection, { properties: { $date: {} } })).toThrow(
       expect.objectContaining({

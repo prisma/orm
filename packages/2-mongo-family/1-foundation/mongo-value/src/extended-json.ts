@@ -235,9 +235,10 @@ function writeMembers(value: object, path: string, writing: Writing): unknown {
   };
   let written: unknown;
   if (Array.isArray(value)) {
-    written = Array.from(value, (entry: unknown, index) =>
+    // By index and not by iterator, since `JSON.stringify` reads an array that way.
+    written = Array.from({ length: value.length }, (_, index) =>
       index in value
-        ? member(index, entry)
+        ? member(index, value[index])
         : refuse(child(path, index), 'a hole in a sparse array', 'write null instead'),
     );
   } else {
