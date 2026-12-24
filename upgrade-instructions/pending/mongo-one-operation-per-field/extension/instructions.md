@@ -22,14 +22,14 @@ changes:
 
 ## `mongo-one-operation-per-field`
 
-This applies only to MongoDB. Look at each callback passed to the ORM's `updateFirst`, `updateAll` or `updateAndCount`, or as `update` to `upsert`, also when it is a function defined elsewhere or builds its list in a loop or with conditions. Find the ones that can return two operations on one field. `u('address.city')` and `u('address.zip')` are two fields. Query builder callbacks (`db.query`) are not affected.
+This applies only to MongoDB. Look at each callback passed to the ORM's `updateFirst`, `updateAll` or `updateAndCount`, or as `update` to `upsert`, also when it is a function defined elsewhere or builds its list in a loop or with conditions. Find the ones that can return two operations on one field. `u('address.city')` and `u('address.zip')` are two fields. Query builder callbacks (`db.query`) have not changed: they already refused one operator twice on a field.
 
 With the same operator twice, the old code did only the last operation, with no error. So a fix that does what the code says, such as `inc(3)` below, changes what is stored from now on, and existing documents may lack the others. Tell the user which updates these were. With two different operators on one field, MongoDB already refused the update, except in some `upsert` calls, where only one of them took effect.
 
 - **Numbers.** Return one operation with the combined value: `[u.count.inc(1), u.count.inc(2)]` becomes `[u.count.inc(3)]`.
 - **`set` twice.** Keep the last one, which is what was stored.
 - **Two different changes, such as `push` and `pull`.** Send two updates, one after the other. They are separate writes, so another client can read or change the document between them. If you know the whole new list, one `set` does it in one write, but it overwrites what another client added since you read the list.
-- **Several items added to a list.** Use the query builder, which adds them in one write, as below.
+- **Several items added to a list.** Use the query builder, whose `push` and `addToSet` take `{ $each: [...] }` and add them in one write, as below. Keep `addToSet` where the old code used it.
 
 ```ts
 // Before
@@ -51,9 +51,14 @@ await runtime.execute(
 );
 ```
 
-In place of an `upsert` that adds several items, add them first, and create the document when there was none to change:
+In place of an `upsert` that adds several items, add them first, and create the document when there was none to change. Give `create` what the `upsert` had in `create`:
 
 ```ts
+// ORM, refused: upsert({
+//   create: { email, tags: ['new'] },
+//   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
+// })
+const runtime = await db.runtime();
 const [existing] = await runtime.query(
   db.query
     .from('users')
@@ -63,15 +68,15 @@ const [existing] = await runtime.query(
 if (existing === undefined) await db.orm.users.create({ email, tags: ['new'] });
 ```
 
-If two callers can do this for the same key at once, put a unique index on it: the second `create` then fails with a duplicate key error, and running the whole step again adds the items.
+Without a unique index on the key, two callers at once can each create a document. With one, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to add the items. For two different changes, such as `push` and `pull`, make the first one this way, and send the second only when there was a document.
 
 The query builder differs from the ORM:
 
-- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]` and `Int32[]` need neither. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
+- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
-- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount`, or an `updateAll` whose rows you do not use, run `updateMany`.
+- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
 An extension that uses `@prisma/orm-family-mongo` instead of `@prisma/orm-mongo` imports `MongoParamRef` from `@prisma/orm-family-mongo/value` and `ObjectId` from the `mongodb` package.
 

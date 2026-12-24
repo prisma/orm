@@ -224,9 +224,14 @@ await runtime.execute(
 );
 ```
 
-In place of an `upsert` that adds several items, add them first, and create the document when there was none to change:
+In place of an `upsert` that adds several items, add them first, and create the document when there was none to change. Give `create` what the `upsert` had in `create`:
 
 ```typescript
+// ORM, refused: upsert({
+//   create: { email, tags: ['new'] },
+//   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
+// })
+const runtime = await db.runtime();
 const [existing] = await runtime.query(
   db.query
     .from('users')
@@ -236,27 +241,28 @@ const [existing] = await runtime.query(
 if (existing === undefined) await db.orm.users.create({ email, tags: ['new'] });
 ```
 
-If two callers can do this for the same key at once, put a unique index on it: the second `create` then fails with a duplicate key error, and running the whole step again adds the items.
+Without a unique index on the key, two callers at once can each create a document. With one, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to add the items. For two different changes, such as `push` and `pull`, make the first one this way, and send the second only when there was a document.
 
 The query builder differs from the ORM:
 
-- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]` and `Int32[]` need neither. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
+- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
-- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount`, or an `updateAll` whose rows you do not use, run `updateMany`.
+- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
 ## Workflow — Aggregates
 
 The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
 
 ```typescript
+import { ObjectId } from '@prisma/orm-mongo/bson';
 import { acc } from '@prisma/orm-mongo/query-builder';
 
 const runtime = await db.runtime();
 const plan = db.query
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.authorId.eq(new ObjectId(authorId)))
   .group((f) => ({
     _id: f.kind,
     postCount: acc.count(),
@@ -276,6 +282,7 @@ The concept: `db.query.from('<root>')` starts a typed aggregation-pipeline chain
 
 ```typescript
 // src/queries/analytics.ts
+import { ObjectId } from '@prisma/orm-mongo/bson';
 import { acc, fn } from '@prisma/orm-mongo/query-builder';
 import { db } from '../prisma/db';
 
@@ -284,7 +291,7 @@ const runtime = await db.runtime();
 // Read pipeline — match, project, sort, limit.
 const plan = db.query
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.authorId.eq(new ObjectId(authorId)))
   .sort({ createdAt: -1 })
   .limit(10)
   .project('title', 'authorId', 'createdAt')
