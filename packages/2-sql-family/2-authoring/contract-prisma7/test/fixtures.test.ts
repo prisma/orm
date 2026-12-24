@@ -131,6 +131,8 @@ describe('Prisma 7 fixtures', () => {
       'relation-name-in-two-schemas',
       'relation-name-shared',
       'relation-nullability',
+      'relation-references-not-unique',
+      'relation-references-refused-key',
       'relation-unresolved',
       'relations-ignored',
       'scalars',

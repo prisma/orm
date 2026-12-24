@@ -163,11 +163,13 @@ import {
 } from './psl-named-type-resolution';
 import {
   applyBackrelationCandidates,
+  columnsAreUnique,
   type FkRelationMetadata,
   type InvalidModelFkPairing,
   indexFkRelations,
   interpretRelationAttribute,
   type ModelBackrelationCandidate,
+  nonUniqueReferencesMessage,
   normalizeReferentialAction,
   validateBackrelationFieldAttributes,
 } from './psl-relation-resolution';
@@ -568,6 +570,16 @@ interface RelationIndexLocation {
   readonly location: ReturnType<DiagnosticSource['at']>;
 }
 
+/** The fields a relation's foreign key references, checked once the keys of every model are known. */
+interface RelationReference {
+  /** The relation field, as `Model.field`. */
+  readonly relationField: string;
+  readonly targetModel: ModelSymbol;
+  readonly fieldNames: readonly string[];
+  readonly columns: readonly string[];
+  readonly location: ReturnType<DiagnosticSource['at']>;
+}
+
 /** Where a unique, index or foreign key of a model is written, and the arguments it is written with. */
 interface ConstraintSite {
   readonly label: string;
@@ -580,6 +592,7 @@ interface BuildModelNodeResult {
   readonly modelNode: ModelNode;
   readonly constraintSites: ReadonlyMap<object, ConstraintSite>;
   readonly relationIndexLocations: readonly RelationIndexLocation[];
+  readonly relationReferences: readonly RelationReference[];
   readonly fkRelationMetadata: FkRelationMetadata<ModelSymbol>[];
   readonly invalidFkPairings: InvalidModelFkPairing<ModelSymbol>[];
   readonly backrelationCandidates: ModelBackrelationCandidate<ModelSymbol>[];
@@ -636,6 +649,21 @@ function relationNullabilityMismatchDiagnostic(
     code: 'PSL_RELATION_NULLABILITY_MISMATCH',
     message,
     ...source.at(relationAttribute.field.span),
+  };
+}
+
+function nonUniqueReferencesDiagnostic(reference: RelationReference): PslDiagnostic {
+  const { relationField, fieldNames, location } = reference;
+  const targetModelName = reference.targetModel.name;
+  const [onlyField, ...otherFields] = fieldNames;
+  const [pronoun, fix] =
+    otherFields.length === 0
+      ? ['it', `Add @unique to "${targetModelName}.${onlyField}"`]
+      : ['them', `Add @@unique([${fieldNames.join(', ')}]) to "${targetModelName}"`];
+  return {
+    code: 'PSL_NON_UNIQUE_REFERENCES',
+    message: `${nonUniqueReferencesMessage({ relationField, targetModelName, fieldNames })}, so no foreign key can reference ${pronoun}. ${fix}, or reference the primary key or a unique key of "${targetModelName}".`,
+    ...location,
   };
 }
 
@@ -1181,6 +1209,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
 
   const resultFkRelationMetadata: FkRelationMetadata<ModelSymbol>[] = [];
   const relationIndexLocations: RelationIndexLocation[] = [];
+  const relationReferences: RelationReference[] = [];
   const resultInvalidFkPairings: InvalidModelFkPairing<ModelSymbol>[] = [];
   const resultCrossSpaceRelations: RelationNode[] = [];
   for (const relationAttribute of relationAttributes) {
@@ -1505,6 +1534,13 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       });
     }
 
+    relationReferences.push({
+      relationField: `${model.name}.${relationAttribute.field.name}`,
+      targetModel,
+      fieldNames: parsedRelation.references,
+      columns: referencedColumns,
+      location: source.at(relationAttribute.relation.span),
+    });
     resultFkRelationMetadata.push({
       declaringModelName: model,
       declaringFieldName: relationAttribute.field.name,
@@ -1556,6 +1592,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     fkRelationMetadata: resultFkRelationMetadata,
     constraintSites,
     relationIndexLocations,
+    relationReferences,
     invalidFkPairings: resultInvalidFkPairings,
     crossSpaceRelations: resultCrossSpaceRelations,
     backrelationCandidates: resultBackrelationCandidates,
@@ -2797,6 +2834,8 @@ export function interpretPslDocumentToSqlContract(
   const modelNodes = new Map<ModelSymbol, ModelNode>();
   const fkRelationMetadata: FkRelationMetadata<ModelSymbol>[] = [];
   const relationIndexLocations: RelationIndexLocation[] = [];
+  const relationReferences: RelationReference[] = [];
+  const incompleteModels = new Set<ModelSymbol>();
   const constraintSites = new Map<object, ConstraintSite>();
   const invalidFkPairings: InvalidModelFkPairing<ModelSymbol>[] = [];
   const backrelationCandidates: ModelBackrelationCandidate<ModelSymbol>[] = [];
@@ -2836,6 +2875,7 @@ export function interpretPslDocumentToSqlContract(
   };
 
   for (const { model, namespaceId } of modelEntries) {
+    const reported = diagnostics.length;
     const result = buildModelNodeFromPsl({
       model,
       droppedFields,
@@ -2865,9 +2905,16 @@ export function interpretPslDocumentToSqlContract(
       contributedModelAttributeSpecs: contributedModelSpecs,
       parsedBlocks,
     });
+    if (
+      diagnostics.length > reported ||
+      Object.values(model.fields).some((field) => droppedFields.has(field))
+    ) {
+      incompleteModels.add(model);
+    }
     modelNodes.set(model, { ...result.modelNode, namespaceId });
     fkRelationMetadata.push(...result.fkRelationMetadata);
     relationIndexLocations.push(...result.relationIndexLocations);
+    relationReferences.push(...result.relationReferences);
     for (const [node, site] of result.constraintSites) constraintSites.set(node, site);
     invalidFkPairings.push(...result.invalidFkPairings);
     backrelationCandidates.push(...result.backrelationCandidates);
@@ -2908,6 +2955,13 @@ export function interpretPslDocumentToSqlContract(
       }
     }
     modelUniqueColumnSets.set(model, uniqueColumnSets);
+  }
+  for (const reference of relationReferences) {
+    // Part of this model was refused, so it may be missing a key its schema declares.
+    if (incompleteModels.has(reference.targetModel)) continue;
+    const uniqueColumnSets = modelUniqueColumnSets.get(reference.targetModel) ?? [];
+    if (columnsAreUnique(reference.columns, uniqueColumnSets)) continue;
+    diagnostics.push(nonUniqueReferencesDiagnostic(reference));
   }
   applyBackrelationCandidates({
     backrelationCandidates,

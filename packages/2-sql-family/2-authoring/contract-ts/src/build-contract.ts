@@ -85,6 +85,7 @@ import {
   resolveCheckExpressionRenderer,
   resolveColumnTypeQualifier,
 } from './target-authoring-hooks';
+import { uniqueColumnSets } from './unique-column-sets';
 import { requiredUnmappedColumnWarnings } from './unmapped-column-warnings';
 import { modelsWithoutRestatedBaseFields } from './variant-refusals';
 
@@ -209,16 +210,20 @@ function ensureUnboundNamespaceSlot(
   };
 }
 
-function declaredTableKeys(definition: ContractDefinition): ReadonlySet<string> {
+/** Every table a model or a table node declares, by {@link tableKey}, with the unique column sets all of its declarations give it. */
+function declaredTablesOf(
+  definition: ContractDefinition,
+): ReadonlyMap<string, readonly (readonly string[])[]> {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
-  return new Set([
-    ...definition.models.map((model) =>
-      tableKey(modelNamespaceId(model, defaultNamespaceId), model.tableName),
-    ),
-    ...(definition.tables ?? []).map((table) =>
-      tableKey(namespaceIdOrDefault(table.namespaceId, defaultNamespaceId), table.tableName),
-    ),
-  ]);
+  const tables = new Map<string, readonly (readonly string[])[]>();
+  for (const table of [...definition.models, ...(definition.tables ?? [])]) {
+    const key = tableKey(
+      namespaceIdOrDefault(table.namespaceId, defaultNamespaceId),
+      table.tableName,
+    );
+    tables.set(key, [...(tables.get(key) ?? []), ...uniqueColumnSets(table)]);
+  }
+  return tables;
 }
 
 /**
@@ -575,7 +580,7 @@ export function buildSqlContractFromDefinition(
   const models = modelsWithoutRestatedBaseFields(definition);
   const modelDescriptionContext = {
     ...modelLookupsOf(definition),
-    declaredTables: declaredTableKeys(definition),
+    declaredTables: declaredTablesOf(definition),
     foreignKeyDefaults: definition.foreignKeyDefaults,
     qualifyColumnType,
   };

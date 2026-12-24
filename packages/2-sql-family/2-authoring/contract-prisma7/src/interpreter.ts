@@ -192,6 +192,8 @@ interface ModelDeclaration {
   readonly ignored: boolean;
   readonly id: IndexAttribute | undefined;
   readonly uniqueIndexes: readonly IndexAttribute[];
+  /** An `@@id` or `@@unique` of the model was reported, so the model is missing a key its schema declares. */
+  readonly keyRejected: boolean;
   readonly indexes: readonly IndexAttribute[];
   /** The context a default function's arguments are parsed in, built for the model's document when first asked for. */
   readonly argumentContext: () => AttributeCtx;
@@ -220,6 +222,8 @@ interface ModelBuild {
   /** The `map` name of the model's `@id` or `@@id`. */
   idMap: string | undefined;
   readonly uniqueIndexes: IndexAttribute[];
+  /** A key of the model or of one of its fields was reported, so the model is missing a key its schema declares. */
+  keyRejected: boolean;
   readonly relationFields: RelationField[];
 }
 
@@ -492,6 +496,7 @@ export function interpretPrisma7Documents(
       idFields: declaration.id?.fields ?? [],
       idMap: declaration.id?.map,
       uniqueIndexes: [...declaration.uniqueIndexes],
+      keyRejected: declaration.keyRejected,
       relationFields: [],
     };
     for (const field of Object.values(declaration.symbol.fields)) {
@@ -539,6 +544,7 @@ export function interpretPrisma7Documents(
       uniqueFieldSets: build.uniqueIndexes.flatMap((index) =>
         index.fields === undefined ? [] : [index.fields],
       ),
+      keyRejected: build.keyRejected,
       relationFields: build.relationFields,
     });
   }
@@ -808,6 +814,7 @@ function readModelDeclaration(
   let namespaceId = defaultNamespaceId;
   let id: IndexAttribute | undefined;
   const uniqueIndexes: IndexAttribute[] = [];
+  let keyRejected = false;
   const indexes: IndexAttribute[] = [];
   for (const attribute of symbol.attributes) {
     if (['id', 'unique', 'index'].includes(attribute.name)) {
@@ -830,12 +837,14 @@ function readModelDeclaration(
         break;
       case 'id': {
         const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
-        if (parsed?.fields !== undefined) id = parsed;
+        if (parsed === undefined) keyRejected = true;
+        else if (parsed.fields !== undefined) id = parsed;
         break;
       }
       case 'unique': {
         const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
-        if (parsed?.fields !== undefined) uniqueIndexes.push(parsed);
+        if (parsed === undefined) keyRejected = true;
+        else if (parsed.fields !== undefined) uniqueIndexes.push(parsed);
         break;
       }
       case 'index': {
@@ -866,6 +875,7 @@ function readModelDeclaration(
     ignored,
     id,
     uniqueIndexes,
+    keyRejected,
     indexes,
     argumentContext,
   };
@@ -1199,7 +1209,9 @@ function readField(args: ReadFieldArgs): void {
       nativeType = { name: attribute.name.slice('db.'.length), attribute };
     } else if (attribute.name === 'id' && !isRelationField) {
       const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
-      if (parsed !== undefined) {
+      if (parsed === undefined) {
+        build.keyRejected = true;
+      } else {
         build.idFields = [field.name];
         build.idMap = parsed.map;
       }
@@ -1217,7 +1229,8 @@ function readField(args: ReadFieldArgs): void {
       }
     } else if (attribute.name === 'unique' && !isRelationField) {
       const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
-      if (parsed !== undefined) build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
+      if (parsed === undefined) build.keyRejected = true;
+      else build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
     } else if (attribute.name === 'default' && !isRelationField) {
       defaultAttribute = attribute;
     } else if (attribute.name === 'updatedAt' && !isRelationField) {
