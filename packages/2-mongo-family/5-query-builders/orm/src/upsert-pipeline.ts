@@ -13,7 +13,8 @@ import {
 import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 import { ormError } from './orm-errors';
 
-function fieldNamesIn(filter: MongoFilterExpr): string[] {
+/** The top-level stored fields a filter names. */
+export function fieldNamesIn(filter: MongoFilterExpr): string[] {
   switch (filter.kind) {
     case 'field':
     case 'exists':
