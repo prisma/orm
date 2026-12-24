@@ -823,7 +823,11 @@ export class PipelineChain<
     const modelName = this.#state.modelName;
     return modelName === undefined
       ? undefined
-      : modelDocumentResultShape(this.#contract as MongoContract, modelName);
+      : modelDocumentResultShape(
+          this.#contract as MongoContract,
+          modelName,
+          this.#state.collection,
+        );
   }
 
   // --- Read terminals ---

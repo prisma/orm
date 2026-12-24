@@ -26,6 +26,7 @@ export {
   UpdateManyCommand,
   UpdateOneCommand,
 } from '../commands';
+export { decodeFailureAfterWrite } from '../decode-failure-after-write';
 export type { MongoCodecLookup, MongoExecutionContext } from '../execution-context';
 export { enumMemberCodecFor } from '../execution-context';
 export type { MongoFilterExpr } from '../filter-expressions';
@@ -52,7 +53,7 @@ export {
   RawUpdateManyCommand,
   RawUpdateOneCommand,
 } from '../raw-commands';
-export type { MongoFieldShape, MongoResultShape } from '../result-shape';
+export type { MongoFieldShape, MongoMissingValue, MongoResultShape } from '../result-shape';
 export { freezeMongoFieldShape, freezeMongoResultShape } from '../result-shape';
 export type {
   DeleteManyResult,

@@ -17,7 +17,7 @@ const textType = dataType('test/text', { read: (json) => readJsonString('test/te
 
 const meta: PlanMeta = { target: 'mongo', targetFamily: 'mongo', storageHash: 'test', lane: 'orm' };
 
-const adapterInstance = {
+const adapterInstance = (command: { readonly kind: string }) => ({
   familyId: 'mongo',
   targetId: 'mongo',
   lower: vi.fn(),
@@ -28,10 +28,12 @@ const adapterInstance = {
       pipeline: [],
     }),
   ),
-  resolveParams: vi.fn(async () => ({}) as unknown as AnyMongoWireCommand),
-} as unknown as MongoRuntimeAdapterInstance<'mongo'>;
+  resolveParams: vi.fn(
+    async () => ({ ...command, collection: 'users' }) as unknown as AnyMongoWireCommand,
+  ),
+}) as unknown as MongoRuntimeAdapterInstance<'mongo'>;
 
-function runtimeOver(driver: MongoDriver) {
+function runtimeOver(driver: MongoDriver, commandKind = 'aggregate') {
   const stack = createMongoExecutionStack({
     target: {
       kind: 'target',
@@ -63,7 +65,7 @@ function runtimeOver(driver: MongoDriver) {
       familyId: 'mongo',
       targetId: 'mongo',
       version: '0.0.1',
-      create: () => adapterInstance,
+      create: () => adapterInstance({ kind: commandKind }),
     },
   });
   const context = createMongoExecutionContext({ contract: testContract, stack });
@@ -77,6 +79,18 @@ function driverYielding(rows: readonly Record<string, unknown>[]): MongoDriver {
     }),
     close: vi.fn(async () => {}),
   } as unknown as MongoDriver;
+}
+
+function planReading(codecId: string): MongoQueryPlan {
+  return {
+    collection: 'users',
+    command: { kind: 'find', filter: {} },
+    meta,
+    resultShape: {
+      kind: 'document',
+      fields: { name: { kind: 'leaf', codecId, nullable: false } },
+    },
+  } as unknown as MongoQueryPlan;
 }
 
 describe('MongoRuntime', () => {
@@ -94,6 +108,43 @@ describe('MongoRuntime', () => {
       } as unknown as MongoQueryPlan)
       .toArray();
     expect(rows).toEqual([{ name: 'ALICE' }]);
+  });
+
+  it('refuses a plan that names a codec it does not have before it sends the command', async () => {
+    const driver = driverYielding([{ name: 'alice' }]);
+    await expect(
+      runtimeOver(driver, 'insertOne').query(planReading('no/such@1')).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+      details: { codecId: 'no/such@1', collection: 'users', path: 'name' },
+    });
+    expect(driver.execute).not.toHaveBeenCalled();
+  });
+
+  it.each(['insertOne', 'insertMany', 'findOneAndUpdate', 'findOneAndDelete'])(
+    'says that the write was applied when the document %s returns cannot be read',
+    async (kind) => {
+      await expect(
+        runtimeOver(driverYielding([{ _id: 1 }]), kind)
+          .query(planReading('test/upper@1'))
+          .toArray(),
+      ).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+        message: expect.stringMatching(
+          / The write was applied before its result was read, so do not repeat it\.$/,
+        ),
+        details: { problem: 'missing-value', path: 'name', documentId: '1', writeApplied: true },
+      });
+    },
+  );
+
+  it('says nothing about a write when a read fails', async () => {
+    const error: unknown = await runtimeOver(driverYielding([{ _id: 1 }]))
+      .query(planReading('test/upper@1'))
+      .toArray()
+      .then(undefined, (failure: unknown) => failure);
+    expect(error).toMatchObject({ details: { problem: 'missing-value' } });
+    expect(error).not.toMatchObject({ details: { writeApplied: true } });
   });
 
   it('closes the driver', async () => {

@@ -9,6 +9,7 @@ import {
 } from '@internal/type-implementations/temporal-text';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
+import { wireText } from './bson-scalar-helpers';
 import {
   errorDateTimeUnreadable,
   errorDateTimeUnwritable,
@@ -54,7 +55,8 @@ export function storedTextFromWire(
   wire: unknown,
   stored: (text: string) => string,
 ): string {
-  if (typeof wire !== 'string') {
+  const text = wireText(wire);
+  if (text === undefined) {
     throw errorDateTimeUnreadable({
       codecId,
       value: String(wire),
@@ -62,11 +64,11 @@ export function storedTextFromWire(
     });
   }
   try {
-    return stored(wire);
+    return stored(text);
   } catch (cause) {
     throw errorDateTimeUnreadable({
       codecId,
-      value: JSON.stringify(wire),
+      value: JSON.stringify(text),
       detail: messageOf(cause),
       cause,
     });

@@ -80,14 +80,17 @@ The full type is small and intentionally orthogonal to the codec interface:
 
 ```ts
 export type MongoResultShape =
-  | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
+  | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>>;
+                                 readonly otherModels?: readonly string[] }
   | { readonly kind: 'unknown' };
 
 export type MongoFieldShape =
-  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean }
+  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean;
+                                 readonly members?: readonly JsonValue[] }
   | { readonly kind: 'document'; readonly nullable: boolean;
                                  readonly fields: Readonly<Record<string, MongoFieldShape>> }
-  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape }
+  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape;
+                                 readonly whenMissing?: { readonly kind: 'empty-list' } }
   | { readonly kind: 'unknown' };
 ```
 
@@ -99,6 +102,29 @@ Walking through the example one variant at a time:
 - **`kind: 'unknown'`** — a position the lane decides not to describe. The runtime returns the value unchanged. `address` and `posts` in the example.
 
 A row field that the shape *doesn't mention at all* also passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
+
+### What a position can add
+
+*Added December 24, 2026, with [ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md).* A read fails when a value does not fit the shape, so the shape says everything the check needs, and the runtime still never reads the contract. Each addition is there only where it applies, and the shape stays plain JSON.
+
+- **`members`** on a leaf: the field is typed by an enum, and these are its members in the form `contract.json` holds them. The runtime compares the decoded value, through the codec's own conversion to that form.
+- **`whenMissing: { kind: 'empty-list' }`** on an array: the document may lack the list, or hold `null`, and it then reads as `[]`. Without it such a document fails.
+- **`otherModels`** on the root document: other models whose documents the collection stores with nothing to tell them apart. The failure names them, because the document may be one of theirs.
+
+```ts
+// model User { name String  role Role  tags String[] }, read from a Prisma 6 schema,
+// in a collection that also stores the model Robot
+{
+  kind: 'document',
+  otherModels: ['Robot'],
+  fields: {
+    name: { kind: 'leaf',  codecId: 'mongo/string@1', nullable: false },
+    role: { kind: 'leaf',  codecId: 'mongo/string@1', nullable: false, members: ['USER', 'ADMIN'] },
+    tags: { kind: 'array', nullable: false, whenMissing: { kind: 'empty-list' },
+            element: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+  },
+}
+```
 
 ### `undefined` vs. `kind: 'unknown'` — distinct on purpose
 
@@ -123,15 +149,16 @@ for await (const rawRow of stream) {
 }
 ```
 
-`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). Three short-circuits at the leaf level honour the natural escape hatches: `null` and `undefined` cells skip the codec call; an unknown `codecId` (no entry in the registry) returns the wire value unchanged; a `kind: 'unknown'` slot anywhere in the tree is pass-through.
+`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). A nullable position that is missing or `null` reads as `null` without a codec call, and a `kind: 'unknown'` slot anywhere in the tree is pass-through. Everything else that does not fit the shape fails ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md)). A `codecId` with no entry in the registry is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent.
 
-When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
+A failure is a `RUNTIME.DECODE_FAILED` whose `problem` says what does not fit. When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
 
 ```ts
 RuntimeError {
   code: 'RUNTIME.DECODE_FAILED',
-  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom",
+  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom. …",
   details: {
+    problem: 'value-refused',
     collection: 'users',
     path: 'address.city',          // dot-joined; arrays use numeric indices, e.g. tags.0
     codec: 'mongo/string@1',
@@ -141,7 +168,7 @@ RuntimeError {
 }
 ```
 
-The envelope code, fields, and `cause` chain are unchanged from ADR 027.
+The envelope code and `cause` chain are unchanged from ADR 027.
 
 ## Layer responsibilities
 

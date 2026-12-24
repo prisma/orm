@@ -45,6 +45,7 @@ import {
   enumMemberCodecFor,
   FindOneAndDeleteCommand,
   FindOneAndUpdateCommand,
+  decodeFailureAfterWrite,
   freezeMongoResultShape,
   InsertManyCommand,
   InsertOneCommand,
@@ -59,6 +60,7 @@ import {
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
+  rootModelsStoredWith,
   type PagingCount,
 } from '@internal/mongo-query-builder';
 import type { MongoValue } from '@internal/mongo-value';
@@ -817,7 +819,11 @@ export class MongoCollectionImpl<
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      yield* self.#clone({ filters: [idFilter] }).#query();
+      try {
+        yield* self.#clone({ filters: [idFilter] }).#query();
+      } catch (error) {
+        throw decodeFailureAfterWrite(error);
+      }
     }
     return new AsyncIterableResult(gen());
   }
@@ -1040,6 +1046,7 @@ export class MongoCollectionImpl<
   > {
     const plan = this.#compile();
     const rowOf = this.#rowMapper();
+    const kept = keptStoredKeys(this.#state);
     return {
       plan,
       consume: (documents) => {
@@ -1050,7 +1057,7 @@ export class MongoCollectionImpl<
             yield blindCast<
               SelectedRow<TContract, ModelName, TIncludes, TSelected>,
               'a document of the model read as its fields is a row of the model'
-            >(rowOf(document));
+            >(rowOf(projectDocument(document, kept)));
           }
         }
         return new AsyncIterableResult(rows());
@@ -1143,7 +1150,8 @@ export class MongoCollectionImpl<
       this.#state,
       this.#contract.storage.storageHash,
       model,
-      this.#contract.storage,
+      this.#contract,
+      rootModelsStoredWith(this.#contract, this.#modelName),
     );
   }
 
@@ -1234,7 +1242,8 @@ export class MongoCollectionImpl<
     const kept = keptStoredKeys(this.#state);
     return contractModelToMongoResultShape(model, {
       ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
-      storage: this.#contract.storage,
+      source: { contract: this.#contract, collection: this.#collectionName },
+      otherModels: rootModelsStoredWith(this.#contract, this.#modelName),
     });
   }
 

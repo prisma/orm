@@ -19,7 +19,25 @@ function fieldShapeAtPath(shape: MongoResultShape, path: string): MongoFieldShap
   if (shape.kind !== 'document' || path.includes('.')) {
     return unknownShape;
   }
-  return shape.fields[path] ?? unknownShape;
+  return ownField(shape.fields, path);
+}
+
+function ownField(
+  fields: Readonly<Record<string, MongoFieldShape>>,
+  name: string,
+): MongoFieldShape {
+  return (Object.hasOwn(fields, name) ? fields[name] : undefined) ?? unknownShape;
+}
+
+/** Records what a stage does to `key`. MongoDB writes a dotted key into the document its first segment holds, or a new one, so the shape no longer vouches for that segment. */
+function setField(
+  fields: Record<string, MongoFieldShape>,
+  key: string,
+  shape: MongoFieldShape,
+): void {
+  const dot = key.indexOf('.');
+  if (dot === -1) fields[key] = shape;
+  else fields[key.slice(0, dot)] = unknownShape;
 }
 
 function shapeForExpr(currentShape: MongoResultShape, expr: MongoAggExpr): MongoFieldShape {
@@ -42,15 +60,15 @@ function resultShapeAfterProject(
       continue;
     }
     if (value === 1) {
-      fields[key] = currentShape.fields[key] ?? unknownShape;
+      setField(fields, key, ownField(currentShape.fields, key));
       continue;
     }
-    fields[key] = shapeForExpr(currentShape, value);
+    setField(fields, key, shapeForExpr(currentShape, value));
   }
   if (!Object.hasOwn(stage.projection, '_id') && currentShape.fields['_id']) {
     fields['_id'] = currentShape.fields['_id'];
   }
-  return freezeMongoResultShape({ kind: 'document' as const, fields });
+  return freezeMongoResultShape({ ...currentShape, fields });
 }
 
 function resultShapeAfterAddFields(
@@ -62,9 +80,9 @@ function resultShapeAfterAddFields(
   }
   const fields: Record<string, MongoFieldShape> = { ...currentShape.fields };
   for (const [key, expr] of Object.entries(stage.fields)) {
-    fields[key] = shapeForExpr(currentShape, expr);
+    setField(fields, key, shapeForExpr(currentShape, expr));
   }
-  return freezeMongoResultShape({ kind: 'document' as const, fields });
+  return freezeMongoResultShape({ ...currentShape, fields });
 }
 
 export function computePipelineResultShape(

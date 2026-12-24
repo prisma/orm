@@ -8,6 +8,9 @@ import { ObjectId } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
 import { decodeMongoRow } from '../../src/codecs/decoding';
 
+const REPAIR =
+  'Repair the stored value, change the type of the field to one that holds it, or leave the field out of the read. db.raw reads the document as it is stored.';
+
 const textType = dataType('test/text', { read: (json) => readJsonString('test/text', json) });
 
 function deferred<T>(): {
@@ -117,7 +120,6 @@ describe('decodeMongoRow', () => {
           nullable: false,
           fields: { city: { kind: 'leaf', codecId: 'mongo/string@1', nullable: true } },
         },
-        title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
       },
     };
     const out = await decodeMongoRow({ home: {} }, shape, registry, 'c');
@@ -126,7 +128,6 @@ describe('decodeMongoRow', () => {
       tags: null,
       address: null,
       home: { city: null },
-      title: undefined,
     });
   });
 
@@ -242,30 +243,6 @@ describe('decodeMongoRow', () => {
     expect(out).toBe(sentinel);
   });
 
-  it('document field whose driver value is not an object is yielded as-is', async () => {
-    const registry = registryWithDefaults();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        addr: {
-          kind: 'document',
-          nullable: false,
-          fields: {
-            city: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
-          },
-        },
-      },
-    };
-    // A driver row where `addr` came back as an array (e.g. an unexpanded `$lookup` pre-`$unwind`) is yielded verbatim rather than walked into.
-    const arrayRow = { addr: [{ city: 'X' }] };
-    const arrayOut = await decodeMongoRow(arrayRow, shape, registry, 'c');
-    expect(arrayOut).toEqual({ addr: [{ city: 'X' }] });
-    // A primitive value at a `document`-shaped slot is yielded as-is too.
-    const stringRow = { addr: 'inline-string' };
-    const stringOut = await decodeMongoRow(stringRow, shape, registry, 'c');
-    expect(stringOut).toEqual({ addr: 'inline-string' });
-  });
-
   it('null and undefined at array-shaped slots short-circuit without iteration', async () => {
     const registry = registryWithDefaults();
     const shape: MongoResultShape = {
@@ -302,23 +279,6 @@ describe('decodeMongoRow', () => {
     expect(nullOut).toEqual({ addr: null });
     const undefOut = await decodeMongoRow({ addr: undefined }, shape, registry, 'c');
     expect(undefOut).toStrictEqual({ addr: null });
-  });
-
-  it('array field whose driver value is not an array is yielded as-is', async () => {
-    const registry = registryWithDefaults();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        tags: {
-          kind: 'array',
-          nullable: false,
-          element: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
-        },
-      },
-    };
-    const row = { tags: 'not-actually-an-array' };
-    const out = await decodeMongoRow(row, shape, registry, 'c');
-    expect(out).toEqual({ tags: 'not-actually-an-array' });
   });
 
   it('coerces non-Error throw values into the wrapper message', async () => {
@@ -413,7 +373,7 @@ describe('decodeMongoRow', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom",
+          `Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: {
           documentId: '65f0000000000000000000a1',
           wirePreview: '{"owner":"65f0000000000000000000a1","at":"1970-01-01T00:00:00.000Z"}',
@@ -445,7 +405,7 @@ describe('decodeMongoRow', () => {
         ),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom",
+          `Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { path: 'f', documentId: '65f0000000000000000000a2' },
       });
     });
@@ -455,7 +415,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 7, f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom",
+          `Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { documentId: '7' },
       });
     });
@@ -486,7 +446,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 'order-7', f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': boom",
+          `Failed to decode field f of the document with _id "order-7" in collection 'items' with codec 'throws@1': boom. ${REPAIR}`,
         details: { documentId: '"order-7"' },
       });
     });
@@ -583,19 +543,6 @@ describe('decodeMongoRow', () => {
     expect((out as { raw: object }).raw).toBe(sentinel);
   });
 
-  it('passes through when registry has no entry for codecId', async () => {
-    const registry = newMongoCodecRegistry();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        mystery: { kind: 'leaf', codecId: 'no/such@1', nullable: false },
-      },
-    };
-    const row = { mystery: { keep: true } };
-    const out = await decodeMongoRow(row, shape, registry, 'c');
-    expect(out).toEqual(row);
-  });
-
   it('wraps codec errors in RUNTIME.DECODE_FAILED with details and cause', async () => {
     const registry = newMongoCodecRegistry();
     registry.register(
@@ -688,10 +635,11 @@ describe('decodeMongoRow', () => {
       expect({ code: e.code, message: e.message, details: e.details }).toEqual({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128",
+          `Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. ${REPAIR}`,
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',
+          problem: 'value-refused',
           collection: 'posts',
           path: 'price',
           codec: 'mongo/decimal128@1',

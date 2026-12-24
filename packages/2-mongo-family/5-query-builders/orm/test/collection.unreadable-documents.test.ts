@@ -1,0 +1,90 @@
+import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
+import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import { describe, expect, it } from 'vitest';
+import { createMongoCollection } from '../src/collection';
+import { collectionContext } from './collection-context';
+import type { Contract } from './fixtures/stored-names-contract';
+import storedNamesContractJson from './fixtures/stored-names-contract.json';
+
+const contract = storedNamesContractJson as unknown as Contract;
+
+type Response = readonly unknown[] | Error;
+
+function executorReturning(...responses: Response[]): MongoQueryExecutor {
+  let index = 0;
+  return {
+    query<Row>(_plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
+      const response = responses[index++] ?? [];
+      async function* rows(): AsyncGenerator<Row> {
+        if (response instanceof Error) throw response;
+        yield* response as Row[];
+      }
+      return new AsyncIterableResult(rows());
+    },
+    execute: async () => ({ affectedRows: 0 }),
+  };
+}
+
+function users(...responses: Response[]) {
+  return createMongoCollection(
+    collectionContext(contract, executorReturning(...responses)),
+    'User',
+  ).where({ id: 'u1' });
+}
+
+function decodeFailed(): Error {
+  const cause = new Error('refused');
+  const error = runtimeError('RUNTIME.DECODE_FAILED', 'Cannot read it.', { path: 'email' });
+  error.cause = cause;
+  return error;
+}
+
+describe('a read whose select leaves out the id', () => {
+  const document = { _id: 'u1', display_name: 'Ada' };
+
+  it('drops the _id that the database returned to name the document', async () => {
+    expect(await users([document]).select('displayName').all()).toEqual([{ displayName: 'Ada' }]);
+    expect(await users([document]).select('displayName').first()).toEqual({ displayName: 'Ada' });
+  });
+
+  it('drops it from the rows of a prepared read', async () => {
+    const read = users().select('displayName').prepared.all();
+    const { query } = executorReturning([document]);
+    expect(await read.consume(query(read.plan))).toEqual([{ displayName: 'Ada' }]);
+  });
+
+  it('keeps it when the id is selected', async () => {
+    expect(await users([document]).select('id', 'displayName').all()).toEqual([
+      { id: 'u1', displayName: 'Ada' },
+    ]);
+  });
+});
+
+describe('updateAll()', () => {
+  it('says that the write was applied when a document it changed cannot be read', async () => {
+    const failure = decodeFailed();
+    await expect(
+      users([{ _id: 'u1' }], [], failure).updateAll({ displayName: 'Eve' }).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      message:
+        'Cannot read it. The write was applied before its result was read, so do not repeat it.',
+      details: { path: 'email', writeApplied: true },
+      cause: failure.cause,
+    });
+  });
+
+  it('passes any other failure through unchanged', async () => {
+    const lost = new Error('connection lost');
+    await expect(
+      users([{ _id: 'u1' }], [], lost).updateAll({ displayName: 'Eve' }).toArray(),
+    ).rejects.toBe(lost);
+  });
+});
+
+describe('deleteAll()', () => {
+  it('deletes nothing when a document cannot be read, and says nothing about a write', async () => {
+    const failure = decodeFailed();
+    await expect(users(failure).deleteAll().toArray()).rejects.toBe(failure);
+  });
+});

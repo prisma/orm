@@ -2,6 +2,7 @@ import type { JsonValue } from '@internal/contract/types';
 import { findNonJsonValue } from '@internal/type-implementations/json';
 import { blindCast } from '@internal/utils/casts';
 import {
+  BSON_TYPE_BY_TAG,
   bsonClassTag,
   bsonTypeTag,
   child,
@@ -12,18 +13,6 @@ import {
 } from './bson-walk';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
-
-const BSON_TYPE_BY_TAG: Readonly<Record<string, string>> = {
-  ObjectId: 'objectId',
-  Decimal128: 'decimal',
-  Binary: 'binData',
-  BSONRegExp: 'regex',
-  Timestamp: 'timestamp',
-  BSONSymbol: 'symbol',
-  Code: 'javascript',
-  MinKey: 'minKey',
-  MaxKey: 'maxKey',
-};
 
 const NOT_FINITE_FIX =
   'JSON has no NaN or Infinity; store null or a string, or declare the field Bson.';
@@ -125,6 +114,8 @@ function decodeTagged(value: object, tag: string, path: string): JsonValue {
     case 'Int32':
     case 'Double':
       return finiteDouble(Number(value.valueOf()), path);
+    case 'BSONSymbol':
+      return String(value.valueOf());
   }
   return decodeRefused(BSON_TYPE_BY_TAG[tag] ?? tag, path);
 }
@@ -154,7 +145,7 @@ function decodeValue(value: unknown, path: string): JsonValue {
 }
 
 /**
- * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type and path of the first value that is not JSON.
+ * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers, and its `BSONSymbol` the string the driver reads a symbol as by default. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type and path of the first value that is not JSON.
  */
 export function decodeJsonValue(wire: unknown): JsonValue {
   return decodeValue(wire, '');

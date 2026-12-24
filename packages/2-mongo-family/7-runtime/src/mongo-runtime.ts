@@ -24,10 +24,11 @@ import type {
   MongoQueryPlan,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
+import { decodeFailureAfterWrite } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
-import { decodeMongoRow } from './codecs/decoding';
+import { assertShapeCodecs, decodeMongoRow } from './codecs/decoding';
 import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
@@ -59,6 +60,13 @@ type MongoStatementActivityRun = StatementActivityRun<
   MongoParamRefMutator,
   MongoMiddlewareContext
 >;
+
+const WRITES_THAT_RETURN_DOCUMENTS: ReadonlySet<string> = new Set([
+  'insertOne',
+  'insertMany',
+  'findOneAndUpdate',
+  'findOneAndDelete',
+]);
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -381,6 +389,9 @@ class MongoRuntimeImpl
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
   ): AsyncGenerator<Row, void, unknown> {
+    if (exec.resultShape !== undefined) {
+      assertShapeCodecs(exec.resultShape, this.#codecs, exec.command.collection);
+    }
     const stream = run.runQuery(exec, () => this.runDriver(exec));
     for await (const rawRow of stream) {
       checkAborted(codecCtx, 'stream');
@@ -389,13 +400,20 @@ class MongoRuntimeImpl
           rawRow,
         );
       } else {
-        const decoded = await decodeMongoRow(
-          rawRow,
-          exec.resultShape,
-          this.#codecs,
-          exec.command.collection,
-          codecCtx,
-        );
+        let decoded: unknown;
+        try {
+          decoded = await decodeMongoRow(
+            rawRow,
+            exec.resultShape,
+            this.#codecs,
+            exec.command.collection,
+            codecCtx,
+          );
+        } catch (error) {
+          throw WRITES_THAT_RETURN_DOCUMENTS.has(exec.command.kind)
+            ? decodeFailureAfterWrite(error)
+            : error;
+        }
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
       }
     }

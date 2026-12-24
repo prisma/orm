@@ -20,6 +20,7 @@ import {
 } from '@internal/type-implementations/decimal';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
+import { BSON_TYPE_BY_TAG, bsonClassTag } from './bson-walk';
 import { mongoTargetError } from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -29,7 +30,7 @@ const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3
  */
 function hasBsonTypeTag(
   value: unknown,
-  tag: 'Long' | 'Decimal128' | 'Binary' | 'ObjectId',
+  tag: 'Long' | 'Decimal128' | 'Binary' | 'ObjectId' | 'Int32' | 'Double' | 'BSONSymbol',
 ): boolean {
   return (
     typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === tag
@@ -72,6 +73,61 @@ function describeReceived(value: unknown): string {
   if (isDate(value)) return isValidDate(value) ? 'a Date' : 'an invalid Date';
   if (Array.isArray(value)) return 'an array';
   return typeof value;
+}
+
+/** What the driver handed over, as a decode error names it: a number or text by its value, any other value by its BSON type. */
+function describeWire(wire: unknown): string {
+  const number = wireNumber(wire);
+  if (number !== undefined) return String(number);
+  if (typeof wire !== 'object' || wire === null || isDate(wire) || Array.isArray(wire)) {
+    return describeReceived(wire);
+  }
+  if (wire instanceof RegExp) return 'a regex';
+  if (wire instanceof Uint8Array) return 'binData';
+  const tag = bsonClassTag(wire);
+  if (tag === undefined || tag === 'DBRef') return 'a document';
+  const type = BSON_TYPE_BY_TAG[tag] ?? tag;
+  return `${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`;
+}
+
+function refuseWire(codecId: string, expected: string, wire: unknown): never {
+  return decodeFailed(
+    codecId,
+    `wire value must be ${expected}; received ${describeWire(wire)}`,
+    wire,
+  );
+}
+
+/**
+ * A stored `int`, `long` or `double` in any form the driver hands over: a `number` by default, an `Int32`, `Double` or `Long` with `promoteValues: false` or `promoteLongs: false`, a `Long` past 53 bits, and a `bigint` with `useBigInt64`. `undefined` for a value of another type.
+ */
+function wireNumber(wire: unknown): number | bigint | undefined {
+  if (typeof wire === 'number' || typeof wire === 'bigint') return wire;
+  if (isLong(wire)) return wire.toBigInt();
+  if (hasBsonTypeTag(wire, 'Int32') || hasBsonTypeTag(wire, 'Double')) return Number(wire);
+  return undefined;
+}
+
+/** A stored `string` or `symbol`, which the driver hands over as a string, or as a `BSONSymbol` with `promoteValues: false`. */
+export function wireText(wire: unknown): string | undefined {
+  if (typeof wire === 'string') return wire;
+  return hasBsonTypeTag(wire, 'BSONSymbol') ? String(wire) : undefined;
+}
+
+export function stringDecode(codecId: string, wire: unknown): string {
+  return wireText(wire) ?? refuseWire(codecId, 'a string', wire);
+}
+
+export function booleanDecode(codecId: string, wire: unknown): boolean {
+  return typeof wire === 'boolean' ? wire : refuseWire(codecId, 'a boolean', wire);
+}
+
+export function objectIdDecode(codecId: string, wire: unknown): string {
+  const hex =
+    typeof wire === 'object' && wire !== null && hasBsonTypeTag(wire, 'ObjectId')
+      ? hexStringOf(wire)
+      : undefined;
+  return hex ?? refuseWire(codecId, 'an ObjectId', wire);
 }
 
 function refuseType(
@@ -154,6 +210,49 @@ export function doubleEncode(codecId: string, value: number): Double {
     encodeFailed(codecId, `value must be a number; received ${describeReceived(value)}`, value);
   }
   return new Double(value);
+}
+
+/** A `long` is read when a `number` holds it exactly: MongoDB compares numbers by value, so a filter finds it by the number read. */
+export function doubleDecode(codecId: string, wire: unknown): number {
+  const number = wireNumber(wire);
+  if (typeof number === 'number') return number;
+  if (number !== undefined && isSafeIntegerBigint(number)) return Number(number);
+  return refuseWire(codecId, 'a number a double holds exactly', wire);
+}
+
+export function int32Decode(codecId: string, wire: unknown): number {
+  const stored = wireNumber(wire);
+  const number =
+    typeof stored === 'bigint' && isSafeIntegerBigint(stored) ? Number(stored) : stored;
+  if (typeof number === 'number' && isIntegerIn(number, INT32_RANGE)) return number;
+  if (typeof number === 'number' && isFraction(number)) {
+    return refuseFractionalDouble(codecId, number, INT32_REPAIR);
+  }
+  const range = `a whole number from ${INT32_RANGE.min} to ${INT32_RANGE.max}`;
+  return number === undefined
+    ? refuseWire(codecId, range, wire)
+    : decodeFailed(
+        codecId,
+        `wire value must be ${range}; received ${describeWire(wire)}. A field of type BigInt(as: number) reads whole numbers up to ${SAFE_INTEGER_RANGE.max}`,
+        wire,
+      );
+}
+
+/** The list the driver returned, or one with each `Int32`, `Double`, `Long` and `bigint` in it as the number it holds. */
+export function vectorDecode(codecId: string, wire: unknown): readonly number[] {
+  if (!Array.isArray(wire)) return refuseWire(codecId, 'an array of numbers', wire);
+  const elements: readonly unknown[] = wire;
+  if (elements.every((element) => typeof element === 'number')) return elements;
+  return elements.map((element, index) => {
+    const number = wireNumber(element);
+    if (typeof number === 'number') return number;
+    if (number !== undefined && isSafeIntegerBigint(number)) return Number(number);
+    return decodeFailed(
+      codecId,
+      `wire value must be an array of numbers; received one whose element ${index} is ${describeWire(element)}`,
+      wire,
+    );
+  });
 }
 
 export function int32Encode(codecId: string, value: number): number {
@@ -257,28 +356,51 @@ export function int64Encode(codecId: string, value: bigint): Long {
   return Long.fromBigInt(requireInt64(codecId, value));
 }
 
-/**
- * A stored double with a fraction, which a 64-bit integer codec cannot read. Such values were written through a Prisma 6 `Int` while its contract used the 32-bit codec, which took any number.
- */
-function refuseFractionalDouble(codecId: string, wire: number): never {
+interface FractionRepair {
+  readonly integer: string;
+  readonly bsonType: string;
+  readonly conversion: string;
+  readonly guide: string;
+}
+
+const INT32_REPAIR: FractionRepair = {
+  integer: '32-bit',
+  bsonType: 'an int',
+  conversion: '$toInt',
+  guide: '',
+};
+
+/** Such values were written through a Prisma 6 `Int` while its contract used the 32-bit codec, which took any number. */
+const INT64_REPAIR: FractionRepair = {
+  integer: '64-bit',
+  bsonType: 'a long',
+  conversion: '$toLong',
+  guide:
+    ' The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.',
+};
+
+function isFraction(value: number): boolean {
+  return Number.isFinite(value) && !Number.isInteger(value);
+}
+
+/** Refuses a stored double with a fraction, which an integer codec cannot read, saying how to repair it. */
+function refuseFractionalDouble(codecId: string, wire: number, repair: FractionRepair): never {
+  const { integer, bsonType, conversion, guide } = repair;
   return decodeFailed(
     codecId,
-    `wire value is the fractional double ${wire}, and a 64-bit integer holds whole numbers only. Rewrite each such stored value as a long, rounded or cut off ({ $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round), mapping over the list when the value sits in one. The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.`,
+    `wire value is the fractional double ${wire}, and a ${integer} integer holds whole numbers only. Rewrite each such stored value as ${bsonType}, rounded or cut off ({ ${conversion}: { $round: [<value>, 0] } }, or $trunc in place of $round), mapping over the list when the value sits in one.${guide}`,
     wire,
   );
 }
 
-/**
- * The driver promotes a stored `long` that fits in 53 bits to a `number`, and hands larger ones over as `Long`, so both arrive here.
- */
-export function int64Decode(codecId: string, wire: Long | number | bigint): bigint {
-  if (typeof wire === 'bigint') return wire;
-  if (isLong(wire)) return wire.toBigInt();
-  if (typeof wire === 'number' && Number.isSafeInteger(wire)) return BigInt(wire);
-  if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
-    return refuseFractionalDouble(codecId, wire);
+export function int64Decode(codecId: string, wire: unknown): bigint {
+  const number = wireNumber(wire);
+  if (typeof number === 'bigint') return number;
+  if (number !== undefined && Number.isSafeInteger(number)) return BigInt(number);
+  if (number !== undefined && isFraction(number)) {
+    return refuseFractionalDouble(codecId, number, INT64_REPAIR);
   }
-  return decodeFailed(codecId, 'wire value must be a Long or a safe integer', wire);
+  return refuseWire(codecId, 'a Long or a safe integer', wire);
 }
 
 /**
@@ -308,32 +430,18 @@ export function int64NumberEncode(codecId: string, value: number): Long {
   return Long.fromNumber(value);
 }
 
-function safeIntegerOf(codecId: string, value: bigint): number {
-  if (value < SAFE_INTEGER_BIGINT_RANGE.min || value > SAFE_INTEGER_BIGINT_RANGE.max) {
-    decodeFailed(
-      codecId,
-      `wire value must be a whole number ${SAFE_INTEGERS}; received ${value}`,
-      value,
-    );
-  }
-  return Number(value);
+function isSafeIntegerBigint(value: bigint): boolean {
+  return value >= SAFE_INTEGER_BIGINT_RANGE.min && value <= SAFE_INTEGER_BIGINT_RANGE.max;
 }
 
-/**
- * The driver hands a stored `long` over as a `number` when it fits in 53 bits (the default `promoteLongs`), as a `Long` otherwise or with `promoteLongs: false`, and as a `bigint` with `useBigInt64`.
- */
-export function int64NumberDecode(codecId: string, wire: Long | number | bigint): number {
-  if (typeof wire === 'bigint') return safeIntegerOf(codecId, wire);
-  if (isLong(wire)) return safeIntegerOf(codecId, wire.toBigInt());
-  if (isIntegerIn(wire, SAFE_INTEGER_RANGE)) return wire;
-  if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
-    return refuseFractionalDouble(codecId, wire);
+export function int64NumberDecode(codecId: string, wire: unknown): number {
+  const number = wireNumber(wire);
+  if (typeof number === 'bigint' && isSafeIntegerBigint(number)) return Number(number);
+  if (typeof number === 'number' && isIntegerIn(number, SAFE_INTEGER_RANGE)) return number;
+  if (typeof number === 'number' && isFraction(number)) {
+    return refuseFractionalDouble(codecId, number, INT64_REPAIR);
   }
-  return decodeFailed(
-    codecId,
-    `wire value must be a whole number ${SAFE_INTEGERS}; received ${describeReceived(wire)}`,
-    wire,
-  );
+  return refuseWire(codecId, `a whole number ${SAFE_INTEGERS}`, wire);
 }
 
 export function int64NumberToJson(codecId: string, value: number): string {

@@ -34,9 +34,11 @@ export type {
   ResolvePath,
   ValidPaths,
 } from '../resolve-path';
+export type { MongoShapeSource } from '../result-shape';
 export {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
+  rootModelsStoredWith,
 } from '../result-shape';
 export { CollectionHandle, FilteredCollection } from '../state-classes';
 export type {

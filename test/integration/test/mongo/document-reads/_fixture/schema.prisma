@@ -1,0 +1,34 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+type Point {
+  x Int
+  s String[]
+}
+
+model T {
+  id     Int       @id @map("_id")
+  s      String
+  so     String?
+  i      Int
+  i32    Int       @db.Int
+  f      Float
+  b      Boolean
+  big    BigInt
+  dt     DateTime
+  oid    String    @db.ObjectId
+  bytes  Bytes
+  role   Role
+  json   Json
+  tags   String[]
+  point  Point
+  pointo Point?
+  points Point[]
+}

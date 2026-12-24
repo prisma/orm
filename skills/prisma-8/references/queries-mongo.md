@@ -129,6 +129,14 @@ const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all
 
 Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `await db.orm.users.all()` yields an array; see *Consuming the result* in [`queries.md`](./queries.md).
 
+**A stored document that does not fit the contract fails the read.** MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. The read then throws `RUNTIME.DECODE_FAILED`, with `details.problem`, `details.path` and `details.documentId`, instead of returning a value the type does not allow. One such document fails the whole query. An optional field that is missing reads as `null`.
+
+- To read the rest, leave the field out: `.select('title')`.
+- To repair it, look at the stored document with `db.raw`, then write the field with `updateAndCount`, which returns no document.
+- `details.writeApplied: true` means that a write ran and only its result could not be read. Do not repeat the write.
+- When you add a required field to a collection that has documents, backfill it before you deploy the new contract.
+- With a Prisma 6 schema, a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it.
+
 ## Workflow — Eager-loading relations (`.include`)
 
 Mongo reference relations eager-load through the same `.include('<relation>')` surface; the ORM lowers to `$lookup`:

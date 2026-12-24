@@ -115,6 +115,7 @@ export type { MongoValueObjectInput } from '../ir/mongo-value-object';
 export { MongoValueObject } from '../ir/mongo-value-object';
 export type { MongoValueSetInput } from '../ir/mongo-value-set';
 export { MongoValueSet } from '../ir/mongo-value-set';
+export { missingListMeansEmpty } from '../missing-list-means-empty';
 export type { MongoModelReference } from '../model-collections';
 export { collectionOfModel, embeddingModelOf, modelFieldStoredAs } from '../model-collections';
 export type { SelectedVariant } from '../model-documents';
