@@ -126,6 +126,10 @@ A control policy says how much of a collection Prisma manages. A TypeScript cont
 
 Tell the user what `index: false` costs: where no index serves the relation, an include reads the whole collection. Offer the other way: they build `authorId_1` by hand in each database, with `db.posts.createIndex({ authorId: 1 }, { name: 'authorId_1' })`, and the relation says `index: true`.
 
+If a database has another index with the name `authorId_1`, such as a sparse one, MongoDB refuses that command. Keep that index. The user then builds the new one under a free name in each database, `db.posts.createIndex({ authorId: 1 }, { name: 'authorId_lookup' })`, and you write it in the schema, `index({ authorId: 1 }, { name: 'authorId_lookup' })`, in place of `index: true` or `index: false`.
+
+Emit again, then go on.
+
 **Validators.** Do this only if you moved `defaultControlPolicy` into the contract. A validator is the schema by which MongoDB checks each document a collection takes. Prisma derives one only for a managed collection. The old contract had validators for the others too, because the policy came too late, and the new one does not. Compare the two `contract.json` files, tell the user which collections lost theirs, and say what that means:
 
 - The database keeps its validators, and MongoDB goes on applying them.
