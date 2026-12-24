@@ -37,7 +37,7 @@ In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/
 
 | Prisma 6 | Contract |
 | --- | --- |
-| `@id @map("_id")` of any type the MongoDB builder accepts for `_id`: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum | The field with its ordinary codec, stored as `_id` |
+| `@id @map("_id")` of any type the MongoDB builder accepts for `_id`: `String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, an enum, a composite type | The field with its ordinary codec, stored as `_id` |
 | `@id DateTime @default(now())`, and `@default(now())` or `@updatedAt` on an optional field | The `now` generator, as on a required field. MongoDB PSL and TypeScript already accept it |
 | An `Unsupported("...")` field, on a model or in a composite type | A field of type `Bson` |
 
@@ -101,9 +101,9 @@ The Prisma 6 reader then reads `@default(uuid())`, `uuid(4)`, `uuid(7)`, `cuid()
 
 ### Referential actions are read, and one warning lists them
 
-`onDelete` and `onUpdate`, `NoAction` included, are accepted and add nothing to the contract. A reader describes the database the old version built. MongoDB has no foreign keys, so that database holds no action: Prisma 6 performs them in its client. The contract therefore makes no promise it does not keep, and Prisma 8 does not imitate foreign keys in the client ([ADR 301](../../docs/architecture%20docs/adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)). One-to-many self-relations, on which Prisma 6 requires `NoAction`, are then read too.
+`onDelete` and `onUpdate`, `NoAction` included, are accepted and add nothing to the contract. A reader describes the database the old version built. MongoDB has no foreign keys, so that database holds no action: Prisma 6 performs them in its client. The contract therefore makes no promise it does not keep, and Prisma 8 does not imitate foreign keys in the client ([ADR 301](../../docs/architecture%20docs/adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)). One-to-many self-relations, on which Prisma 6 requires `NoAction`, are then read too. `NoAction` protects as well: on MongoDB the Prisma 6 client refuses the delete or key change with P2014, exactly as for `Restrict`, on every kind of relation (run with 6.19.3). So the warning lists it, on self-relations too.
 
-The loss must not be silent, so `contract emit` gives one warning that lists every relation Prisma 6 protects and Prisma 8 does not, with what Prisma 6 does for it. Relations with no action written are in the list, because Prisma 6 applies `Restrict` when the key is required and `SetNull` when it is optional. Many-to-many relations are not in it, because Prisma 6 allows no action on them.
+The loss must not be silent, so `contract emit` gives one warning that lists every relation Prisma 6 protects and Prisma 8 does not, with what Prisma 6 does for it. Relations with no action written are in the list, because Prisma 6 applies `Restrict` when the key is required and `SetNull` when it is optional. Relation fields and models marked `@ignore` are in it, because the Prisma 6 client performs their actions too (run), although the contract leaves them out. Two things are not in it. Many-to-many relations, because Prisma 6 allows no action on them. And `onUpdate` on a relation to an `_id`, even when written, because an `_id` can never change, so nothing is lost.
 
 For the default action, the key's fields decide, not the `?` on the relation: with `author Author?` over a required `authorId`, Prisma 6.19.3 still refuses to delete an author who has posts (run by the project on document reads). The reader's comment and the error reference say otherwise today and get corrected.
 
@@ -123,7 +123,7 @@ Prisma 6 also fills a literal default when it **reads** a document that lacks th
 
 | Construct | Why |
 | --- | --- |
-| `@default(null)`, `map` on a relation, two models with one `@@map` | Prisma 6 refuses them too (checked) |
+| `@default(null)`, `map` on a relation | Prisma 6 refuses them too (checked) |
 | `dbgenerated()` | It names an expression of the database, and MongoDB has none |
 | Any default on a field of a composite type | A generated value is recorded for a collection's field, not for one inside a value object. The message says to write the values into old documents first: without the default, Prisma 6 fails on a document that lacks the field |
 | A generated default on a list field | A list cannot generate a value, on SQL or MongoDB |
@@ -131,6 +131,8 @@ Prisma 6 also fills a literal default when it **reads** a document that lacks th
 | `@ignore` on an id that is not an ObjectId | Prisma 8 would create documents with an ObjectId `_id`. An ignored ObjectId id is read, as a model without an id field |
 | `Json @id` | MongoDB refuses an array as `_id`, and `Json` can hold one |
 | `@map` on an id list | Prisma 6 stores the ids under two keys |
+
+**Two models with one `@@map`** are refused by Prisma 6, so no database has them. The reader doesn't look for them. It refuses only what the builder can't put in one collection, and the message then gives the edit Prisma 6 needs too, another `@@map`.
 
 A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 allows no referential action on it.
 
