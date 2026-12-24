@@ -73,19 +73,22 @@ export interface Tools {
   readonly documentsOf: (collection: string) => AsyncIterable<Document>;
 }
 
+/** `refused`: a read fails on the documents. `missing-list`: a read gives `[]` for a list they lack. */
+export type FindingKind = 'refused' | 'missing-list';
+
 export interface FieldFinding {
+  readonly kind: FindingKind;
   readonly root: string;
   readonly collection: string;
   readonly field: string;
-  /** Why a read refuses the documents, or `missing-list` when it reads `[]` for them. */
-  readonly problem: string;
+  /** Why a read refuses the documents. */
+  readonly problem?: string;
   /** The message of the first refusal. */
   readonly message?: string;
   readonly documents: number;
   readonly ids: readonly string[];
 }
 
-const MISSING_LIST = 'missing-list';
 
 const BATCH = 500;
 
@@ -147,11 +150,11 @@ export async function findUnreadableDocuments(
 
   const found = new Map<string, FieldFinding>();
   const add = (
-    place: Pick<FieldFinding, 'root' | 'collection' | 'field' | 'problem'>,
+    place: Pick<FieldFinding, 'kind' | 'root' | 'collection' | 'field' | 'problem'>,
     id: string,
     message?: string,
   ): void => {
-    const key = JSON.stringify([place.root, place.field, place.problem]);
+    const key = JSON.stringify([place.kind, place.root, place.field, place.problem]);
     const earlier = found.get(key) ?? {
       ...place,
       ...(message === undefined ? {} : { message }),
@@ -196,7 +199,11 @@ export async function findUnreadableDocuments(
         if (refusal === undefined) continue;
         const path = refusal.path.replace(/\.\d+(?=\.|$)/g, '[]');
         const problem = refusal.problem ?? 'value-refused';
-        add({ root, collection, field: path, problem }, idOf(document), refusal.message);
+        add(
+          { kind: 'refused', root, collection, field: path, problem },
+          idOf(document),
+          refusal.message,
+        );
       }
     };
 
@@ -212,7 +219,7 @@ export async function findUnreadableDocuments(
     const checkBatch = async (batch: readonly Document[]): Promise<void> => {
       for (const document of batch) {
         for (const field of missingLists(document, shapeOf(document))) {
-          add({ root, collection, field, problem: MISSING_LIST }, idOf(document));
+          add({ kind: 'missing-list', root, collection, field }, idOf(document));
         }
       }
       if (discriminator === undefined) {
@@ -235,15 +242,15 @@ export async function findUnreadableDocuments(
   return [...found.values()];
 }
 
-function isRefused({ problem }: FieldFinding): boolean {
-  return problem !== MISSING_LIST;
+function isRefused({ kind }: FieldFinding): boolean {
+  return kind === 'refused';
 }
 
 function describe(finding: FieldFinding): string {
-  const { root, collection, field, problem, message, documents, ids } = finding;
+  const { kind, root, collection, field, problem, message, documents, ids } = finding;
   const count = `${documents} document${documents === 1 ? '' : 's'}`;
   const lines = [
-    `${root}: ${field} (collection ${collection}): ${problem} in ${count}`,
+    `${root}: ${field} (collection ${collection}): ${problem ?? kind} in ${count}`,
     `  _id: ${ids.join(', ')}${documents > ids.length ? ', …' : ''}`,
     ...(message === undefined ? [] : [`  first: ${message}`]),
   ];
@@ -252,7 +259,7 @@ function describe(finding: FieldFinding): string {
 
 export function report(findings: readonly FieldFinding[]): string {
   const refused = findings.filter(isRefused);
-  const filled = findings.filter((finding) => !isRefused(finding));
+  const filled = findings.filter(({ kind }) => kind === 'missing-list');
   return [
     refused.length === 0
       ? 'Every document can be read with this contract.'

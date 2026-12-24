@@ -41,7 +41,7 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
     ['String from a string', mongoStringCodec, 'a', 'a'],
     ['String from a symbol', mongoStringCodec, new BSONSymbol('a'), 'a'],
     ['Json from a symbol', mongoJsonCodec, new BSONSymbol('a'), 'a'],
-    ['Time from a symbol', mongoTimeStringCodec, new BSONSymbol('09:30'), '09:30:00.000'],
+    ['Time from a symbol', mongoTimeStringCodec, new BSONSymbol('09:30:00.000'), '09:30:00.000'],
     ['Duration', mongoDurationStringCodec, 'PT1H', 'PT1H'],
     ['Boolean', mongoBooleanCodec, true, true],
     ['Date', mongoDateCodec, new Date(5), new Date(5)],

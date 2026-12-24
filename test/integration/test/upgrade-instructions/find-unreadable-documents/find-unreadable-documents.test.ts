@@ -112,11 +112,11 @@ describe('find-unreadable-documents', () => {
       2,
     );
     expect(found.map(({ message: _message, ...rest }: { message: string }) => rest)).toEqual([
-      { root: 'users', collection: 'users', field: 'full_name', problem: 'missing-value', documents: 1, ids: [hex(1)] },
-      { root: 'users', collection: 'users', field: 'hits', problem: 'value-refused', documents: 1, ids: [hex(1)] },
-      { root: 'users', collection: 'users', field: 'homes[].city', problem: 'value-refused', documents: 3, ids: [hex(3), hex(4)] },
-      { root: 'users', collection: 'users', field: 'full_name', problem: 'null-value', documents: 1, ids: [hex(6)] },
-      { root: 'tasks', collection: 'tasks', field: 'severity', problem: 'missing-value', documents: 1, ids: [hex(7)] },
+      { kind: 'refused', root: 'users', collection: 'users', field: 'full_name', problem: 'missing-value', documents: 1, ids: [hex(1)] },
+      { kind: 'refused', root: 'users', collection: 'users', field: 'hits', problem: 'value-refused', documents: 1, ids: [hex(1)] },
+      { kind: 'refused', root: 'users', collection: 'users', field: 'homes[].city', problem: 'value-refused', documents: 3, ids: [hex(3), hex(4)] },
+      { kind: 'refused', root: 'users', collection: 'users', field: 'full_name', problem: 'null-value', documents: 1, ids: [hex(6)] },
+      { kind: 'refused', root: 'tasks', collection: 'tasks', field: 'severity', problem: 'missing-value', documents: 1, ids: [hex(7)] },
     ]);
     expect(report(found)).toContain(
       `users: homes[].city (collection users): value-refused in 3 documents\n  _id: ${hex(3)}, ${hex(4)}, …\n  first: Failed to decode field homes.1.city of the document with _id ${hex(3)} in collection 'users'`,
@@ -125,7 +125,7 @@ describe('find-unreadable-documents', () => {
 
   it('reports a relation key stored in another type, whose include would find nothing', async () => {
     const found = await find({ posts: [{ _id: oid(1), authorId: hex(2) }] });
-    expect(found).toMatchObject([{ root: 'posts', field: 'authorId', problem: 'value-refused' }]);
+    expect(found).toMatchObject([{ kind: 'refused', root: 'posts', field: 'authorId', problem: 'value-refused' }]);
   });
 
   it('counts the lists Prisma 6 left out, which a read fills, apart from what it refuses', async () => {
@@ -142,7 +142,7 @@ describe('find-unreadable-documents', () => {
       5,
       prisma6ContractJson,
     );
-    const list = { root: 'T', collection: 'T', problem: 'missing-list' };
+    const list = { kind: 'missing-list', root: 'T', collection: 'T' };
     expect(found).toEqual([
       { ...list, field: 'tags', documents: 2, ids: ['1', '2'] },
       { ...list, field: 'point.s', documents: 1, ids: ['1'] },
