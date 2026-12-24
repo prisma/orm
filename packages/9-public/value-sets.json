@@ -152,6 +152,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "Dialect",
+      "status": "input",
+      "reason": "Our own packages pass it to bsonScalarText() to say which language the text is for; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "EmbedRelationNode.cardinality",
       "status": "closed",
       "reason": "Fixed by its meaning: one-to-one, one-to-many and many-to-one are all the cardinalities a MongoDB relation has."
