@@ -81,6 +81,7 @@ Something is ready for approval, a question needs Will, or Will asks. No progres
 
 ## Mistakes already made here
 
+- **Questions taken to Will that the plan already answered.** Whether GA includes nested indexes, and whether a reader may accept `onDelete`, both followed from the bar and from a principle he had just explained. Try the principles, the bar and PostgreSQL's design first. If they should have answered a question and didn't, improve them.
 - **Designs proposed without reading the docs.** The coordinator suggested keeping `onDelete` in the contract with a warning, called `NoAction` harmless, and suggested changing the framework's relation type. The Data Contract doc, a ticket and a repository rule each said otherwise.
 - **Old features treated as gaps.** Every construct the Prisma 6 reader refuses looked like something Prisma 8 had to gain. The reader translates or refuses.
 - **A new process invented.** The first proposal had its own definition of GA, when the one for PostgreSQL existed and worked.
