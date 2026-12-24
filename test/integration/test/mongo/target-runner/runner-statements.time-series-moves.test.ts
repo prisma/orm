@@ -53,7 +53,7 @@ const UNSURE = (source: string) =>
 const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
-const COPY_ENDED = `check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, ["runner_statements_time_series_moves_test"]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }]). It lists the copy while it runs, at times as a write to a temporary collection. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.PRECHECK_FAILED.`;
+const COPY_ENDED = `check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, ["runner_statements_time_series_moves_test"]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" }). It lists the copy while it runs, at times as a write to a temporary collection. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.PRECHECK_FAILED.`;
 const NEVER_EMPTY =
   'Never empty a collection the copy reads because the query lists nothing: do that only when the count shows that the copy finished.';
 const failing = dataTransform('an operation that fails', {
@@ -213,7 +213,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
     }
   }
 
-  const counts = `Before the copy, collection measurements held 1 document, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh. ${NEVER_EMPTY} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 3, and ${UNCHANGED}, the copy finished. Before you run the command again, run that delete yourself`;
+  const counts = `Before the copy, collection measurements held 1 document, and the copy was to add 2 documents of collection events. To tell whether it finished, ${COPY_ENDED} Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getSiblingDB("runner_statements_time_series_moves_test").getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" }, readPreference: "primary" }) in mongosh. ${NEVER_EMPTY} The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${SETTLE_BY_HAND('events')} If it holds 3, and ${UNCHANGED}, the copy finished. Before you run the command again, run that delete yourself`;
 
   it(
     'says to delete nothing when the copy stopped before its $out committed, though the target already holds an _id of the source',
@@ -374,9 +374,8 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
   };
   /** What the server lists for the query the advice prints. */
   const runningCopies = async (): Promise<readonly unknown[]> => {
-    const pipeline = printedQueryOf(COPY_ENDED);
-    return (await live.db().admin().command({ aggregate: 1, pipeline, cursor: {} }))['cursor']
-      .firstBatch;
+    const { pipeline, options } = printedQueryOf(COPY_ENDED);
+    return live.db().client.db('admin').aggregate(pipeline, options).toArray();
   };
 
   it(

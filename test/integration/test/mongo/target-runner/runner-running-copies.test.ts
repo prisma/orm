@@ -5,7 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import type { Document } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { INTERRUPTED_APP, outInterruptingClient } from './out-interruption-proxy';
-import { printedQueryOf } from './printed-query';
+import { type PrintedQuery, printedQueryOf } from './printed-query';
 import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
 const DATABASE = 'runner_running_copies_test';
@@ -42,20 +42,24 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       await live.initSignature(from);
       const documents = Array.from({ length: DOCUMENTS }, (_, name) => ({ name }));
       await live.db().collection('items').insertMany(documents);
+      await target.drop();
       await target.insertMany(documents);
-      const list = async (pipeline: Document[]): Promise<Document[]> =>
-        (await admin.command({ aggregate: 1, pipeline, cursor: {} }))['cursor'].firstBatch;
+      const list = ({ pipeline, options }: PrintedQuery): Promise<Document[]> =>
+        live.db().client.db('admin').aggregate(pipeline, options).toArray();
       const copies = () =>
-        list([
-          { $currentOp: { allUsers: true } },
-          {
-            $match: {
-              active: true,
-              appName: INTERRUPTED_APP,
-              'command.hello': { $exists: false },
+        list({
+          pipeline: [
+            { $currentOp: { allUsers: true } },
+            {
+              $match: {
+                active: true,
+                appName: INTERRUPTED_APP,
+                'command.hello': { $exists: false },
+              },
             },
-          },
-        ]);
+          ],
+          options: undefined,
+        });
 
       let writesHeld = false;
       const holdWrites = async () => {
@@ -63,7 +67,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
         writesHeld = true;
       };
       const proxy = await outInterruptingClient(live.uri(), 'whileRunning', holdWrites);
-      let printed: Document[] = [];
+      let printed: PrintedQuery = { pipeline: [], options: undefined };
       let missed = 0;
       let listed = 0;
       let held: Document[] = [];
@@ -90,15 +94,16 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       while ((await poll()).length > 0);
 
       const copied = await target.countDocuments({ copied: true });
-      if (database !== DATABASE) await target.drop();
 
       expect({
+        options: printed.options,
         held: held.map(({ op, command }) => ({ op, pipeline: command.pipeline })),
         listedWhileHeld,
         missed,
         listedOnceEnded: await list(printed),
         copied,
       }).toEqual({
+        options: { readPreference: 'primary' },
         held: [{ op: 'update', pipeline: undefined }],
         listedWhileHeld: POLLS_WHILE_HELD,
         missed: 0,
@@ -140,7 +145,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
     await operations.insertMany(
       Object.entries(shapes).map(([shape, operation]) => ({ shape, active: true, ...operation })),
     );
-    const listed = await operations.aggregate(printed.slice(1)).toArray();
+    const listed = await operations.aggregate(printed.pipeline.slice(1)).toArray();
 
     expect(listed.map(({ shape }) => shape)).toEqual([
       'aggregate',
