@@ -186,11 +186,11 @@ So a MySQL-compatible server is judged by the MySQL version it reports:
 
 A setting that makes a server report 8.4 is right only when the server behaves as MySQL 8.4 does for the features in its table.
 
-A server that imitates MongoDB is judged by the version it reports, too. The versions below are the ones their makers document; we have not run Prisma on any of them. A service that is not refused is still not supported.
+A server that imitates MongoDB is judged by the version it reports, too. We have not run Prisma on any of the services below. For those of Amazon and Azure we infer the version from the MongoDB version their makers say they are compatible with. FerretDB's is from one report. To know what a server reports, run `db.runCommand({ buildInfo: 1 })`. A service that is not refused is still not supported.
 
-| Service | Reports | Refused | Source |
+| Service | Version we expect it to report | Refused | Source |
 | --- | --- | --- | --- |
-| Amazon DocumentDB 3.6, 4.0 and 5.0 | Its own version, below 7.0 | Yes | [Its versions](https://docs.aws.amazon.com/documentdb/latest/devguide/release-notes.html) |
+| Amazon DocumentDB 3.6, 4.0 and 5.0 | 3.6, 4.0 or 5.0 | Yes | [Its versions](https://docs.aws.amazon.com/documentdb/latest/devguide/release-notes.html) |
 | Amazon DocumentDB 8.0 | 8.0 | No | [Its versions](https://docs.aws.amazon.com/documentdb/latest/devguide/release-notes.html) |
 | Azure DocumentDB, formerly Azure Cosmos DB for MongoDB vCore | The version chosen for the cluster, from 5.0 to 8.0 | Below 7.0 | [Its FAQ](https://learn.microsoft.com/en-us/azure/documentdb/faq) |
 | Azure Cosmos DB for MongoDB (RU) | The version chosen for the account, up to 7.0 | Below 7.0 | [Its features at 7.0](https://learn.microsoft.com/en-us/azure/cosmos-db/mongodb/feature-support-70) |

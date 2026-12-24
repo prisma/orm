@@ -46,7 +46,7 @@ A prioritized inventory of MongoDB features and their support in Prisma ORM 6, b
 | Bulk Operations       | `createMany`, `updateMany`, `deleteMany`. Limitation: `createMany` returns count only, not records.                                |       |
 | `$lookup` (joins)     | Native relation queries via `include` execute joins similar to `$lookup`                                                           |       |
 | API Docs              | Fully type-safe, auto-generated reference                                                                                          |       |
-| Compatibility         | MongoDB 4.2+ including Atlas                                                                                                       |       |
+| Compatibility         | MongoDB 4.2+ including Atlas                                                                                                       | Prisma 8 supports [MongoDB 7.0 and later](../Supported%20Versions.md#database-servers) |
 | Getting Started Guide | Comprehensive guides available                                                                                                     |       |
 | Logging               | Configurable levels (query, info) and event-based logging                                                                          |       |
 | Query Builder         | Fluent, type-safe CRUD (`findMany`, `findFirst`, etc.)                                                                             |       |

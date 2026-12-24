@@ -200,17 +200,21 @@ describe(`commands on MongoDB ${UNSUPPORTED_VERSION}`, {
 
     await emitContract(ctx, 'contract-additive.ts');
     expectSuccess(await runMigrationPlan(ctx, ['--name', 'second', '--from', initial]));
+    expectSuccess(await runMigrate(ctx, ['--dry-run', '--json']));
     expectRunRefused(await runMigrate(ctx, ['--json']));
 
     expect(await contentOf(db)).toEqual(before);
   });
 
   it('commands that only read are not refused', async () => {
-    const { ctx } = await migratedDatabase('unsupported_reads');
+    const { ctx, db } = await migratedDatabase('unsupported_reads');
+    const before = await contentOf(db);
 
     expectSuccess(await runDbSchema(ctx, ['--json']));
     expectSuccess(await runDbVerify(ctx, ['--signature-only', '--json']));
     expectSuccess(await runDbInit(ctx, ['--dry-run', '--json']));
     expectSuccess(await runDbUpdate(ctx, ['--dry-run', '--json']));
+
+    expect(await contentOf(db)).toEqual(before);
   });
 });

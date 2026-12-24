@@ -26,12 +26,22 @@ describe('readDatabaseVersionText', () => {
     expect(await readDatabaseVersionText(dbAnswering(command))).toBeUndefined();
   });
 
-  it('throws when the connection fails', async () => {
-    const dropped = new MongoNetworkError('connection closed');
+  it.each([
+    ['the connection fails', new MongoNetworkError('connection closed')],
+    ['the server shuts down', new MongoServerError({ message: 'shutting down', code: 11600 })],
+    [
+      'the server changes its primary',
+      new MongoServerError({ message: 'primary stepped down', code: 189 }),
+    ],
+    [
+      'the server is overloaded',
+      new MongoServerError({ message: 'overloaded', code: 462, errorLabels: ['RetryableError'] }),
+    ],
+  ])('throws the error when %s', async (_name, error) => {
     const db = dbAnswering(async () => {
-      throw dropped;
+      throw error;
     });
 
-    await expect(readDatabaseVersionText(db)).rejects.toBe(dropped);
+    await expect(readDatabaseVersionText(db)).rejects.toBe(error);
   });
 });
