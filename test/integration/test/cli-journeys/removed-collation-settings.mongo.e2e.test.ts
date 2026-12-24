@@ -4,7 +4,7 @@
  * `db update` knows that the user removed it from the contract the database was signed with, and refuses. Without that contract it cannot tell the value from MongoDB's default, and plans nothing.
  */
 
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -18,20 +18,15 @@ import {
   useMongoJourneys,
 } from '../utils/mongo-stored-name-journeys';
 
+const SHIFTED = `{ locale: 'en', alternate: 'shifted' }`;
+
+/** Emits the fixture's contract with `collation` in place of its own. */
 async function useCollation(journey: MongoJourney, collation: string, label: string) {
-  writeFileSync(
-    join(journey.ctx.testDir, 'contract.ts'),
-    `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
-
-const Word = model('Word', {
-  collection: 'words',
-  fields: { _id: field.scalar(type.ObjectId()), text: field.scalar(type.String()) },
-  collectionOptions: { collation: ${collation} },
-});
-
-export const contract = defineContract({ models: { Word } });
-`,
-  );
+  await useFixture(journey, 'contract-with-collation.ts', `${label} fixture`);
+  const path = join(journey.ctx.testDir, 'contract.ts');
+  const source = readFileSync(path, 'utf-8');
+  expect(source, 'the fixture states the collation').toContain(SHIFTED);
+  writeFileSync(path, source.replace(SHIFTED, collation));
   const emitted = await runContractEmit(journey.ctx);
   expect(emitted.exitCode, `${label}: emit: ${emitted.stdout}\n${emitted.stderr}`).toBe(0);
 }
@@ -43,15 +38,13 @@ describe('Journeys (MongoDB): db update after a collation setting is removed fro
 
   async function begun(dbName: string, collation: string) {
     const journey = project(dbName);
-    await useFixture(journey, 'contract-with-events.ts', `${dbName} fixture`);
     await useCollation(journey, collation, `${dbName} start`);
     await update(journey, [], `${dbName} start`);
     return journey;
   }
 
   it('refuses a setting that the signed contract states, and accepts it put back', async () => {
-    const shifted = `{ locale: 'en', alternate: 'shifted' }`;
-    const journey = await begun('removed_setting', shifted);
+    const journey = await begun('removed_setting', SHIFTED);
     await useCollation(journey, `{ locale: 'en' }`, 'removed');
 
     expect(await refused(journey, 'db update', [], 'removed')).toMatchObject({
@@ -67,12 +60,12 @@ describe('Journeys (MongoDB): db update after a collation setting is removed fro
       },
     });
 
-    await useCollation(journey, shifted, 'put back');
+    await useCollation(journey, SHIFTED, 'put back');
     await expectSettled(journey, 'put back');
   });
 
   it('plans nothing without the signed contract', async () => {
-    const journey = await begun('unknown_origin', `{ locale: 'en', alternate: 'shifted' }`);
+    const journey = await begun('unknown_origin', SHIFTED);
     rmSync(join(journey.ctx.testDir, 'migrations/snapshots'), { recursive: true });
     await useCollation(journey, `{ locale: 'en' }`, 'removed');
 
