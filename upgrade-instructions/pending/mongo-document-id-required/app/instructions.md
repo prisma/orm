@@ -53,8 +53,8 @@ They have an ObjectId as `_id`, which the contract does not describe: an id type
 Find them in each such collection with `db.countries.find({ _id: { $type: 'objectId' } })` in `mongosh`. MongoDB cannot change the `_id` of a document, so each has to be replaced by a copy with the right `_id`.
 
 1. **Get the right ids.** Usually the document does not hold its id. Ask the user for it, or take it from the system the data came from. Do not make one up, and do not take it from another field unless the user confirms that the field holds it.
-2. **Find the fields that refer to these documents.** Such a field may be declared without a relation, so look for every field that holds an id of this model. It can hold the old id as an ObjectId or as its 24-character text.
-3. **Replace each document in one transaction**, which reads it, deletes it, inserts the copy and corrects the references. Delete before you insert: while the old document exists, a unique index on another field, such as `email`, refuses the copy. Make every read and write through the session's database, because one through `db` is not part of the transaction:
+2. **Find the fields that refer to these documents.** Such a field may be declared without a relation, so look for every field that holds an id of this model. It can hold the old id as an ObjectId or as its 24-character text. Note which of them hold a list of ids, such as `countryIds String[]`: they need another update than a field with a single id, whose `$set` would replace the whole list with the one new id, without an error.
+3. **Replace each document in one transaction**, which reads it, deletes it, inserts the copy and corrects the references. Delete before you insert: while the old document exists, a unique index on another field, such as `email`, refuses the copy. Make every read and write through the session's database, because one through `db` is not part of the transaction. Here `cities.countryId` holds one id and `trips.countryIds` a list:
 
 ```js
 const session = db.getMongo().startSession();
@@ -62,12 +62,20 @@ session.withTransaction(() => {
   const tx = session.getDatabase(db.getName());
   const { _id, ...fields } = tx.countries.findOneAndDelete({ _id: oldId });
   tx.countries.insertOne({ _id: 'nl', ...fields });
-  tx.cities.updateMany(
-    { countryId: { $in: [oldId, oldId.toHexString()] } },
-    { $set: { countryId: 'nl' } },
+  const old = { $in: [oldId, oldId.toHexString()] };
+  tx.cities.updateMany({ countryId: old }, { $set: { countryId: 'nl' } });
+  tx.trips.updateMany({ countryIds: 'nl' }, { $pull: { countryIds: old } });
+  tx.trips.updateMany(
+    { countryIds: old },
+    { $set: { 'countryIds.$[ref]': 'nl' } },
+    { arrayFilters: [{ ref: old }] },
   );
 });
 ```
+
+The `$pull` keeps a list that already holds the new id from holding it twice.
+
+For a reference inside an embedded document, write its path, such as `'address.countryId'`, in both the filter and the `$set`. Inside a list of embedded documents, filter on `'stops.countryId'`, set `'stops.$[stop].countryId'`, and pass `arrayFilters: [{ 'stop.countryId': old }]`.
 
 If another document already has the right id, the insert fails with `E11000` and nothing changes. Ask the user which of the two is right.
 
@@ -104,6 +112,7 @@ model Circle {
 ```
 
 - Emit the contract again and migrate the database, because the collection's validator changes.
+- First repair the documents that were stored under an ObjectId by mistake, as [Documents already stored without their id](#documents-already-stored-without-their-id) describes. Until then a collection of `Int` ids, for example, can hold an ObjectId too, and no type seems to fit.
 - When the variants declare ids of different types, or some declare none, the base has to have one type that fits every stored `_id`. If there is none, give a variant a model and a collection of its own, and move its documents there. Ask the user before you move data.
 
 ## `mongo-document-id-on-update`
