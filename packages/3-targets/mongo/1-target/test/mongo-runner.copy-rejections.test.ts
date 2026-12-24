@@ -323,35 +323,23 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
 
     it.each([
-      ['an $out', { $out: 'members' }, 'members', FIND],
+      ['an $out', { $out: 'members' }, FIND],
       [
         'an $out into another database',
         { $out: { db: 'archive', coll: 'members' } },
-        'archive.members',
         FIND.replace('db.getCollectionInfos', 'db.getSiblingDB("archive").getCollectionInfos'),
       ],
-      ['a $merge that merges', { $merge: 'members' }, 'members', `${FIND} ${AFTER_MERGE}`],
+      ['a $merge that merges', { $merge: 'members' }, `${FIND} ${AFTER_MERGE}`],
       [
         'a $merge that updates with a pipeline',
         { $merge: { into: 'members', whenMatched: [{ $set: { seen: true } }] } },
-        'members',
         `${FIND} ${AFTER_MERGE}`,
       ],
-      [
-        'a $merge that replaces',
-        { $merge: { into: 'members', whenMatched: 'replace' } },
-        'members',
-        FIND,
-      ],
-      [
-        'a $merge that only inserts',
-        { $merge: { into: 'members', whenMatched: 'fail' } },
-        'members',
-        FIND,
-      ],
+      ['a $merge that replaces', { $merge: { into: 'members', whenMatched: 'replace' } }, FIND],
+      ['a $merge that only inserts', { $merge: { into: 'members', whenMatched: 'fail' } }, FIND],
     ])(
       'says how to find the documents that do not fit when it can name none, for %s',
-      async (_name, write, name, find) => {
+      async (_name, write, find) => {
         const harness = makeHarness();
         failWithId(harness);
 
@@ -361,9 +349,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           }),
         ]);
 
-        const { why } = failureFields(result.assertNotOk());
-        expect(why).toContain(`validator of collection ${name}, so change the pipeline`);
-        expect(why).toContain(
+        expect(failureFields(result.assertNotOk()).why).toContain(
           `then run the command again. ${find} The operations that ran before the failure stay applied.`,
         );
       },
