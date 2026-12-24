@@ -1,5 +1,6 @@
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Prisma7TargetBinding } from '../src/target-binding';
 import { interpretSchemaText, interpretSchemaTextResult, serializedTable } from './support';
 
 afterEach(() => {
@@ -197,7 +198,7 @@ model Child {
   });
 
   describe('a predicate the binding states no text for', () => {
-    const messagesFor = (where: string) => {
+    const messagesFor = (where: string, binding?: Prisma7TargetBinding) => {
       const result = interpretSchemaTextResult(
         schema(`model Item {
   id     Int      @id
@@ -213,11 +214,12 @@ enum Status {
   ACTIVE
   OLD    @map("old one")
 }`),
+        binding,
       );
       return result.ok ? [] : result.failure.diagnostics.map(({ message }) => message);
     };
     const edit =
-      'Copy the `where: raw("...")` that Prisma 7\'s `prisma db pull --print` shows for the index; it is already escaped. Prisma 7 plans no migration for this edit.';
+      'Once Prisma 7 has migrated the index, copy the `where: raw("...")` that its `prisma db pull --print` shows; it is already escaped. Prisma 7 plans no migration for this edit.';
 
     it('names the one field it is about', () => {
       expect(messagesFor('{ live: true, at: "2020-01-01T00:00:00Z" }')).toEqual([
@@ -228,6 +230,16 @@ enum Status {
     it('names every field it is about', () => {
       expect(messagesFor('{ at: { not: "2020-01-01T00:00:00Z" }, live: true, ref: "x" }')).toEqual([
         `Model "Item": Prisma 8 cannot work out the text the database stores for index argument "where" on fields "at", "ref". ${edit}`,
+      ]);
+    });
+
+    it('names every field when the binding states each comparison but not the whole', () => {
+      const binding: Prisma7TargetBinding = {
+        ...prisma7PostgresBinding,
+        indexPredicate: (comparisons) => (comparisons.length === 1 ? 'stated' : undefined),
+      };
+      expect(messagesFor('{ live: true, ref: null }', binding)).toEqual([
+        `Model "Item": Prisma 8 cannot work out the text the database stores for index argument "where" on fields "live", "ref". ${edit}`,
       ]);
     });
 

@@ -866,13 +866,12 @@ function lowerIndexWhere(
   const { indexPredicate } = input.binding;
   const predicate = indexPredicate?.(comparisons);
   if (predicate !== undefined) return predicate;
-  const fields = where.entries
-    .filter(
-      (_, position) => indexPredicate?.(comparisons.slice(position, position + 1)) === undefined,
-    )
-    .map(({ field }) => `"${field}"`);
+  const unstated = where.entries.filter(
+    (_, position) => indexPredicate?.(comparisons.slice(position, position + 1)) === undefined,
+  );
+  const fields = (unstated.length > 0 ? unstated : where.entries).map(({ field }) => `"${field}"`);
   return refuse(
-    `Prisma 8 cannot work out the text the database stores for index argument "where" on ${fields.length === 1 ? 'field' : 'fields'} ${fields.join(', ')}. Copy the \`where: raw("...")\` that Prisma 7's \`prisma db pull --print\` shows for the index; it is already escaped. Prisma 7 plans no migration for this edit.`,
+    `Prisma 8 cannot work out the text the database stores for index argument "where" on ${fields.length === 1 ? 'field' : 'fields'} ${fields.join(', ')}. Once Prisma 7 has migrated the index, copy the \`where: raw("...")\` that its \`prisma db pull --print\` shows; it is already escaped. Prisma 7 plans no migration for this edit.`,
   );
 }
 
