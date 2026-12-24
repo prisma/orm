@@ -55,6 +55,8 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 40 | The advice after an interrupted copy never says that the copy has ended while it still runs. On MongoDB 8.0 our query mostly lists nothing during a `$merge`, so somebody could empty the source too early | 1.8 (TML-4481) | Run on 7.0, 8.0, 8.2 and 9.0 |
 | 41 | An `upsert` whose `create` contradicts its filter is refused, as on SQL. Refusing it after GA would break users | 1.4 (TML-4475) | Released |
 | 42 | The release's upgrade text begins with the changes that still compile and store or return something else, such as `upsert` storing `create` | Whoever writes the notes | The published text |
+| 43 | Running `db migrate` again never signs a database whose index is still being built. If a unique build then fails, the database stays signed for an index it doesn't have | 1.11 (TML-4483), before TML-4477 and TML-4460 | Run on 7.0, 8.x and 9.0 |
+| 44 | The upgrade guide says, among the steps before an upgrade, how to find documents that hold `null` where an `upsert` would increment or push | 1.4, in the upgrade instructions of prisma/orm#31621 | The published text |
 
 ## 2. The release
 

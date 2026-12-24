@@ -80,7 +80,7 @@ Will asked on 2026-12-24 that you and the product manager both approve each proj
 
 ## Judging a pull request
 
-Each pull request stays a draft until it has passed. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then a reviewer who didn't build it (Opus, medium effort) answers:
+Each pull request stays a draft until it has passed. The review bot CodeRabbit skips drafts, so the session asks it for a review on the draft; on the first day it found defects in two pull requests just after they were marked ready, one of them already approved. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then a reviewer who didn't build it (Opus, medium effort) answers:
 
 1. What is the feature for, and does it still have a place?
 2. Is it in line with the project's direction, design and architecture?
@@ -94,7 +94,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 
 | Pull request | Verdict | Will's decision |
 | --- | --- | --- |
-| prisma/orm#31623 create requires an id MongoDB can't fill | Send. The strongest argument against: it breaks `where({ sku }).upsert({ create: { name } })`, which stored the right document. SQL requires the whole record too, and only the strict choice can be loosened later | |
+| prisma/orm#31623 create requires an id MongoDB can't fill | Send. The strongest argument against: it breaks `where({ sku }).upsert({ create: { name } })`, which stored the right document. SQL requires the whole record too, and only the strict choice can be loosened later | Approved, 2026-12-24 |
 | prisma/orm#31621 `upsert` stores `create` on insert | The reader: send. The coordinator: send back once, because `inc` on a stored `null` would succeed in `upsert` and fail in `updateFirst`, which could not be tightened after GA | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
