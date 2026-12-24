@@ -21,6 +21,8 @@ import { convertDriverError } from './errors'
 
 const debug = Debug('prisma:driver-adapter:mssql')
 
+const MAX_SIZED_NVARCHAR_LENGTH = 4000
+
 class MssqlQueryable implements SqlQueryable {
   readonly provider = 'sqlserver'
   readonly adapterName = packageName
@@ -64,7 +66,13 @@ class MssqlQueryable implements SqlQueryable {
         } else if (isFloatArg(arg, argType)) {
           req.input(`P${i + 1}`, sql.Float, arg)
         } else {
-          req.input(`P${i + 1}`, mapArg(arg, argType))
+          const value = mapArg(arg, argType)
+          if (value === null || typeof value === 'string') {
+            const isOversized = value !== null && value.length > MAX_SIZED_NVARCHAR_LENGTH
+            req.input(`P${i + 1}`, sql.NVarChar(isOversized ? sql.MAX : MAX_SIZED_NVARCHAR_LENGTH), value)
+          } else {
+            req.input(`P${i + 1}`, value)
+          }
         }
       }
       const res = (await req.query(query.sql)) as unknown as ArrayModeResult
