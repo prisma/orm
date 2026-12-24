@@ -7,6 +7,10 @@ const status = { namespaceId: 'public', typeName: 'status', members: [{ value: '
 const text = { columnName: 'title', dataType: 'pg/text', value: string('x') };
 
 describe('the Prisma 7 binding states no predicate for', () => {
+  it('no comparisons', () => {
+    expect(prisma7PostgresBinding.indexPredicate([])).toBeUndefined();
+  });
+
   it.each([
     ['a date and time', { ...text, dataType: 'pg/timestamp', value: string('2020-01-01') }],
     ['a uuid', { ...text, dataType: 'pg/uuid' }],

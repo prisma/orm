@@ -89,9 +89,9 @@ function printedComparison(comparison: IndexComparison): string | undefined {
   return `(${operand} ${not ? '<>' : '='} ${printed})`;
 }
 
-/** The predicate as `pg_get_expr` prints it, for the forms measured on PostgreSQL 15 to 18; `undefined` when a comparison has another form. */
+/** The predicate as `pg_get_expr` prints it, for the forms measured on PostgreSQL 15 to 18; `undefined` when a comparison has another form or there is none. */
 export function prisma7IndexPredicate(comparisons: readonly IndexComparison[]): string | undefined {
   const printed = comparisons.map(printedComparison);
-  if (printed.includes(undefined)) return undefined;
+  if (printed.length === 0 || printed.includes(undefined)) return undefined;
   return printed.length === 1 ? printed[0] : `(${printed.join(' AND ')})`;
 }
