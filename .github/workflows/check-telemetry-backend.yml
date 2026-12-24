@@ -1,0 +1,51 @@
+name: Check telemetry-backend
+
+# Sends an event to the address released CLIs use. The service answers 202 only
+# once the event is stored. A failure posts to the Slack webhook in the
+# NIGHTLY_SLACK_WEBHOOK_URL repository secret.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_run:
+    workflows: ["Deploy telemetry-backend"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Store an event
+    # A deploy that a newer one replaced ends as cancelled.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send an event and wait as long as a released CLI does
+        env:
+          # Compiled into every published CLI.
+          TELEMETRY_URL: https://cmpbfbsdp09hr3jf7pojjs5qs.ewr.prisma.build/events
+        run: |
+          answer="$(curl --silent --show-error --max-time 1.5 --output /dev/null --write-out '%{http_code} after %{time_total}s' \
+            -H 'content-type: application/json' "$TELEMETRY_URL" \
+            -d '{"installationId":"telemetry-check","version":"0.0.0","command":"telemetry-check","runtimeName":"node","runtimeVersion":"0","os":"linux","arch":"x64"}' || true)"
+          echo "The service answered $answer"
+          test "${answer%% *}" = 202
+
+      - name: The last deploy succeeded
+        if: always() && github.event_name == 'workflow_run'
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: test "$CONCLUSION" = success
+      - name: Report failure to Slack
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.NIGHTLY_SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::warning::The NIGHTLY_SLACK_WEBHOOK_URL secret is not set, so this failure was not posted to Slack."
+            exit 0
+          fi
+          jq -n --arg text "CLI telemetry is not being stored, or its deploy failed: $RUN_URL" '{text: $text}' |
+            curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
