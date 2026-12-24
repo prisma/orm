@@ -94,7 +94,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 
 | Pull request | Verdict | Will's decision |
 | --- | --- | --- |
-| None yet | | |
+| prisma/orm#31623 create requires an id MongoDB can't fill | Send. The strongest argument against: it breaks `where({ sku }).upsert({ create: { name } })`, which stored the right document. SQL requires the whole record too, and only the strict choice can be loosened later | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
