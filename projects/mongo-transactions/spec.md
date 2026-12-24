@@ -180,7 +180,7 @@ What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): 
 
 ### 10. Closing
 
-`db.close()` refuses new work and waits for transactions that are open, whose callbacks can still send statements and commit. PostgreSQL's client does this when it was built from a URL. We do it for the application's own `mongoClient` too, which stays open afterwards. `db.transaction()` after `db.close()` rejects with `DRIVER.NOT_CONNECTED`. Sessions always end.
+`db.close()` refuses new work and waits for transactions that are open, whose callbacks can still send statements and commit. PostgreSQL's client waits in the same way. An application's own `mongoClient` stays open afterwards. `db.transaction()` after `db.close()` rejects with `DRIVER.NOT_CONNECTED`. Sessions always end.
 
 ### How the layers divide it
 
