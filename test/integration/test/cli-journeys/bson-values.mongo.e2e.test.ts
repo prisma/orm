@@ -23,6 +23,11 @@ import {
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
+interface NumberedDocument {
+  _id: number;
+  [field: string]: unknown;
+}
+
 const contract = (fields: string) => `// use prisma-8
 
 model User {
@@ -230,7 +235,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
   }
 
   /** The documents by their `_id`, with the BSON type of each value kept. */
-  async function documentsOf(events: Collection<Document>): Promise<unknown> {
+  async function documentsOf(events: Collection<NumberedDocument>): Promise<unknown> {
     const documents = await events
       .find({}, { promoteValues: false, bsonRegExp: true })
       .sort({ _id: 1 })
@@ -241,7 +246,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
   it('matches and stores a value of each BSON type', async () => {
     const project = await initializedProject('bson_values');
     for (const [name, , value, other] of VALUES) {
-      await project.db.collection<Document>(`e_${name}`).insertMany([
+      await project.db.collection<NumberedDocument>(`e_${name}`).insertMany([
         { _id: 1, v: value },
         { _id: 2, v: other },
       ]);
@@ -253,7 +258,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     await expectApplied(project, transforms.join(',\n'));
 
     for (const [name, , value, other] of VALUES) {
-      expect(await documentsOf(project.db.collection(`e_${name}`)), name).toEqual(
+      expect(await documentsOf(project.db.collection<NumberedDocument>(`e_${name}`)), name).toEqual(
         BSON.EJSON.serialize(
           [
             { _id: 1, v: value, stored: value },
@@ -267,7 +272,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
 
   it('matches by a regular expression, and stores one with its options', async () => {
     const project = await initializedProject('bson_regular_expressions');
-    const events = project.db.collection<Document>('events');
+    const events = project.db.collection<NumberedDocument>('events');
     await events.insertMany([
       { _id: 1, name: 'ann\nb', at: new Date('2021-01-01T00:00:00Z') },
       { _id: 2, name: 'bo', at: new Date('2021-01-01T00:00:00Z') },
@@ -361,7 +366,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
 
   it('finishes a transform that stopped half way', async () => {
     const project = await initializedProject('bson_half_way');
-    const events = project.db.collection<Document>('events');
+    const events = project.db.collection<NumberedDocument>('events');
     const old = new Date('2019-01-01T00:00:00Z');
     await events.insertMany([
       { _id: 1, at: new Date('2020-01-01T00:00:00Z'), changes: 1 },
