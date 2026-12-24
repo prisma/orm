@@ -1,0 +1,54 @@
+# Decisions behind the MongoDB GA plan
+
+Each entry is our best judgment when we made it, with its reason. All of them can be reopened with evidence. Unless it says otherwise, a decision was made with Will on 2026-12-24.
+
+## How we work
+
+- **We reuse the PostgreSQL GA process and quality bar.** We did it once and it worked. The plan for it is on the branch `planning/prisma-8-ga`, and what its coordinator would do differently is in [research/lessons-from-postgres-ga.md](research/lessons-from-postgres-ga.md).
+- **Linear holds the work; this branch holds the context.** Linear is good for following tickets, projects and streams, but not for how they are linked or why. The branch must be enough for another agent or a teammate to take over.
+- **One session per project.** Each settles its own design, builds it and follows its own pull requests. The coordinator holds the plan and doesn't build.
+- **The coordinator is Will's one contact.** Sessions bring their questions to the coordinator, which mediates. See [for-agents.md](for-agents.md).
+
+## Principles
+
+- **The contract holds only what Prisma 8 honours.** It is a contract. When a feature has no equivalent, we build it on its own merits or lower the bar. We don't accept something and then ignore it.
+- **The bar does not justify weakening the framework.** If they conflict, the bar moves.
+- **A reader of an old schema translates or refuses.** It turns the old format into the current contract of the database the old version built. An old way of writing something is never a reason to add a concept to the framework. The Prisma 7 reader is the model: it turns an implicit many-to-many into an ordinary join model, and refuses `relationMode = "prisma"`. The decision record is ADR 252.
+- **The framework domain doesn't change for this work** (`.agents/rules/never-change-the-framework-domain.mdc`).
+- **Breaking changes come first.** GA is the last chance to make them.
+
+## Scope
+
+| Topic | Decision | Reason |
+| --- | --- | --- |
+| Transactions | In GA | Prisma 6 had them |
+| Typed filters and refinable includes | In GA | Everyday queries need them |
+| `contract print` | In GA | Without it users port their schema by hand |
+| Referential actions (`onDelete`, `onUpdate`) | Not in GA; the reader keeps refusing them | Prisma 8 doesn't imitate foreign keys in the client (ADR 301), and MongoDB has none, so it could not honour the action. The guide explains how to move the work into application code first |
+| `NoAction` | Refused too | Prisma 6 treats it like `Restrict` on MongoDB, so accepting it would silently drop a protection. A fix that did so was reverted (TML-3339). Prisma 6 requires it on self-relations, so those schemas can't be read until the relation fields are removed |
+
+Decided by the coordinator from the principles above, and told to Will, who has not discussed each one:
+
+| Topic | Decision | Reason |
+| --- | --- | --- |
+| Many-to-many by id lists | The reader translates it to the id list and an ordinary to-many relation | The current contract seems able to hold it, and `include` compiles to a `$lookup` that matches each id. From reading the code; project 2.1 proves it by running. Prisma 8 won't keep the two lists in step, as Prisma 6 did |
+| `uuid()`, `cuid()` defaults | Translated to `@onCreate(...)` once MongoDB registers those generators | It is the current form on SQL, and new users with text ids need it |
+| Literal defaults such as `@default(false)` | Refused | In Prisma 8 `@default` means a database default, and MongoDB has none |
+| `@map` inside a composite type | Refused | The contract has no place for it |
+
+## Considered and rejected
+
+- **Accept `onDelete` with a warning and leave the cascade to the user.** It keeps the Prisma 6 application running unchanged, but puts a promise in the contract that nothing keeps.
+- **Extend the framework's many-to-many relation type to id lists.** That type requires a join table, so this would change what it means.
+- **A new definition of GA for MongoDB.** We already have one that worked.
+
+## Still open
+
+| Question | Where it stands |
+| --- | --- |
+| Nested writes (TML-4186) | Not discussed. They need transactions to be atomic. PostgreSQL has them. They only add to the API |
+| `whereUnique` (TML-4100), relation filters, cursors, query fragments, cache support (TML-4213, TML-4216) | Not discussed. All only add something. PostgreSQL has them |
+| `contract infer`, for a database with no Prisma schema | Not discussed. It would have to sample documents |
+| Indexes on a field inside an embedded document | Not discussed. Common in MongoDB, and Prisma 8 cannot describe one from any source. A user who has one can't pass a strict verify |
+| Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
+| Which application is the real upgrade | Nobody has proposed one |

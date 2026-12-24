@@ -1,0 +1,2 @@
+for n in 10 500; do (cd m$n && time node /home/dev/orca/workspaces/orm/old-records-backslashes/test/prisma-bin/bin/prisma.mjs contract emit 2>&1 | tail -4; ls -la contract.json contract.d.ts
+for c in client where include create update pipeline lookup; do echo "m$n $c $(/home/dev/orca/workspaces/orm/old-records-backslashes/test/type-perf/node_modules/.bin/tsc -p $c.tsconfig.json --extendedDiagnostics 2>&1 | grep -E 'error|Instantiations|Check time|Memory used' | tr -s ' ' | cut -c1-260 | head -6 | tr '\n' ';')"; done); done

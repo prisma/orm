@@ -1,0 +1,123 @@
+# Plan: MongoDB GA
+
+**Goal:** move `@prisma/orm-mongo`, `@prisma/orm-family-mongo` and `@prisma/orm-target-mongo` from Early Access to GA, together. PostgreSQL went GA with release `8.0.1` on 2026-12-22; MongoDB shipped in it as `8.0.1-ea.0`.
+
+**Why it needs care:** after GA, no release of Prisma 8 may break a MongoDB user, and a package that is GA cannot go back below GA within Prisma 8. So GA is the last chance to change an API, a type, a stored file or a hash.
+
+**Who it is for:** a new user building with AI, and an existing Prisma 6 user. Prisma 7 never supported MongoDB, so nobody upgrades from 7.
+
+The reasons behind each decision are in [decisions.md](decisions.md), and the evidence is in [research/](research/README.md).
+
+## The bar
+
+Agreed on 2026-12-24. It is the bar PostgreSQL went through, written down for MongoDB.
+
+1. **Upgrade.** Prisma 6 schemas that use only what Prisma 8 can describe are read and signed without changing the running application, and we have upgraded a real one. Anything else is refused, and the upgrade guide says what to change.
+2. **Correct data.** No known defect loses data or silently returns wrong data.
+3. **Safe to promise.** Every change that would break users later is done, and the public API is reduced to what we mean to keep.
+4. **New user.** An agent can build a MongoDB application from the docs, with no workarounds.
+5. **Proven.** It is tested on the oldest server version we support, on Atlas and on a sharded cluster.
+
+There is no date. Don't give a public one before the breaking changes are done.
+
+## Must or Later
+
+**Must** means doing it after GA would break users, or we chose it. Work that only adds something is **Later**, and can ship in any 8.x. All 17 projects below are Must.
+
+Chosen although they only add something: transactions, typed filters with refinable includes, and `contract print`.
+
+## How the projects depend on each other
+
+```mermaid
+flowchart LR
+  fields[1.1 Contract fields] --> poly[1.5 Polymorphic models]
+  fields --> reads[1.6 Reads that differ]
+  fields --> ignored[1.9 Nothing ignored]
+  fields --> print[2.2 contract print]
+  fields -. storage format .- reader[2.1 Prisma 6 reader]
+  api[1.4 Client API] --> builder[1.3 Pipeline builder]
+  api --> publish[1.7 Published names]
+  api --> filters[3.2 Typed filters, includes]
+  builder --> publish
+  poly --> publish
+  tx[3.1 Transactions] --> nested[Nested writes, if chosen]
+  reader --> upgrade[2.3 Real upgrade]
+  reads --> upgrade
+  print --> upgrade
+  upgrade --> proof[5.1 Proof]
+  filters --> docs[4.1 Docs]
+  docs --> proof
+```
+
+- **The contract format comes first.** Recording each collection's fields changes every MongoDB storage hash, and so every signature, migration and ref. Users should go through that once, so every other change to a hash or stored file ships in the same release or before it.
+- **The client API comes first on the query side.** What `db.query`, `db.runtime()` and the collection type mean decides how filters, includes and the pipeline builder look.
+- **Reducing the published names comes last in stream 1,** when the other projects have settled what they need.
+- **A first real upgrade starts early** and is repeated at the end. On PostgreSQL, real applications came late and so did the problems they found.
+
+## Order of work
+
+| Batch | Projects | Starts when |
+| --- | --- | --- |
+| 1 | 1.1, 1.2, 1.4, 1.8, 1.10, 2.1 | Started 2026-12-24 |
+| 2 | 1.5, 1.6, 1.9, 2.2 | 1.1 has settled the format |
+| 2 | 1.3, 3.2 | 1.4 has settled the client API |
+| 3 | 1.7 | 1.3, 1.4 and 1.5 are designed |
+| 3 | First trial of 2.3 | 2.1 has merged its first slices |
+| 4 | 4.1, 5.1, last run of 2.3 | The API has stopped changing. The trials on Atlas and a sharded cluster can start earlier |
+| Any | 3.1 | Owned by Alexey Orlenko |
+
+## Stream 1: Foundations and breaking changes
+
+This stream decides the date.
+
+| # | Project | What a user meets today | Why before GA |
+| --- | --- | --- | --- |
+| 1.1 | [The contract records each collection's fields](https://linear.app/prisma-company/project/mongodb-ga-the-contract-records-each-collections-fields-6435286e24fd) | Without a validator, as in every Prisma 6 project, changing a field's stored name or type leaves the storage hash the same. `db verify` passes and documents read as missing the field | Changes every storage hash |
+| 1.2 | [Migration files hold every BSON value](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | A data transform with an `ObjectId` or `Date` is written as plain text, and `db migrate` then refuses it for ever | Changes the format of `ops.json` |
+| 1.3 | [The pipeline builder encodes and decodes](https://linear.app/prisma-company/project/mongodb-ga-the-pipeline-builder-encodes-what-it-sends-and-decodes-what-e02e35693d0e) | `match((f) => f._id.ne(id)).updateMany(...)` with a text id changes every document | Changes operand types and results |
+| 1.4 | [The client's API agrees with PostgreSQL's](https://linear.app/prisma-company/project/mongodb-ga-the-clients-api-agrees-with-postgresqls-2ffc6c9beb9f) | `db.query` builds a query on MongoDB and runs one on PostgreSQL; `upsert` stores the `update` values on insert | Public names, types and behaviour |
+| 1.5 | [Polymorphic models are production-ready](https://linear.app/prisma-company/project/mongodb-ga-polymorphic-models-are-production-ready-469a7a83e6de) | A variant's fields come back undecoded through the base model | Refuses code that compiles today |
+| 1.6 | [Reads tell the truth when a document differs from the contract](https://linear.app/prisma-company/project/mongodb-ga-reads-tell-the-truth-when-a-document-differs-from-the-b5d119db74fb) | A list Prisma 6 left out reads as `undefined`, though its type is an array | Changes types, or makes reads fail |
+| 1.7 | [The packages publish only what we mean to keep](https://linear.app/prisma-company/project/mongodb-ga-the-packages-publish-only-what-we-mean-to-keep-82b9a2b6ba11) | `@prisma/orm-family-mongo` publishes 829 names, and its syntax tree has no room for new pipeline stages | Exports stay until Prisma 9 |
+| 1.8 | [Driver and server versions](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Only version 7 of the `mongodb` driver is accepted, and 8 is already `latest`. A server older than our stated minimum is accepted in silence | Refusing a version later stops applications |
+| 1.9 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | `expireAfterSeconds` on a time-series collection is dropped, so documents are kept for ever | Refusing it later is breaking |
+| 1.10 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Two `push` calls on one field store only the last | Wrong data |
+
+## Stream 2: Upgrade path from Prisma 6
+
+| # | Project | What a user meets today | Note |
+| --- | --- | --- | --- |
+| 2.1 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | The reader refuses constructs the contract can already hold, such as many-to-many by id lists | It translates or refuses. It never adds a concept to the framework |
+| 2.2 | [`contract print` for MongoDB](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | The schema is ported by hand, every index name included | Chosen. Includes writing control policies and collection options in a Prisma schema |
+| 2.3 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Signing works on test schemas; no real application has been tried | The application is not chosen yet |
+
+## Stream 3: Query features
+
+| # | Project | What a user meets today | Note |
+| --- | --- | --- | --- |
+| 3.1 | [Transactions](https://linear.app/prisma-company/project/sqlite-and-mongodb-transactions-860f63d3d786) | There is no `db.transaction()`; Prisma 6 had one | Chosen. The project is Alexey Orlenko's and existed before this plan. The design is a comment on TML-2875; no code. Findings it has to handle are in [research/inventory/queries.md](research/inventory/queries.md), section 5 |
+| 3.2 | [Typed filters and refinable includes](https://linear.app/prisma-company/project/mongodb-ga-typed-filters-and-refinable-includes-a8847df2d4e7) | "More than 100 views" needs a helper class and an unchecked field name; an include can't filter, sort or limit | Chosen. After 1.4 |
+
+## Stream 4: Docs and the new user's first hour
+
+| # | Project | What a user meets today |
+| --- | --- | --- |
+| 4.1 | [A new user or agent builds an app from the docs](https://linear.app/prisma-company/project/mongodb-ga-a-new-user-or-agent-builds-an-app-from-the-docs-with-no-078edf5899af) | The quickstart passes nightly, but no agent run builds a MongoDB application. The docs set up a standalone server, where transactions cannot work |
+
+## Stream 5: Proof and release
+
+| # | Project | What a user meets today |
+| --- | --- | --- |
+| 5.1 | [Proven on the deployments we claim to support](https://linear.app/prisma-company/project/mongodb-ga-proven-on-the-deployments-we-claim-to-support-65edeb996e8f) | Every database test runs on a one-member replica set at version 8.2.6. Atlas, sharded clusters, standalone and serverless are untested |
+
+The release itself is in [rollout.md](rollout.md).
+
+## Work outside the projects
+
+- **Tickets to close.** 25 Linear tickets and 8 GitHub issues look done or duplicated, with evidence in [research/inventory/tickets.md](research/inventory/tickets.md), "Ready to close". It was established by reading; those marked "try first" need a run. None has been closed.
+- **Shared tickets.** Some tickets touch MongoDB but belong to work on other databases, and stayed in their own projects: TML-3392, 3887, 2320, 2213, 4120, 4125, 3169 and 4288. The project that needs one names it in Linear. TML-2506 also stayed where it was.
+- **The architecture doc for MongoDB** says that referential integrity "is enforced in application code", which reads as if Prisma 8 did it. It contradicts the user promise and our decision. Project 2.1 corrects it.
+
+## Later
+
+Change streams, field-level encryption, typed Atlas Search, time series beyond what works, GridFS, Prisma Studio for MongoDB. `Json` fields storing what `JSON.stringify` would (TML-3778) is agreed for every database and can ship in any 8.x.

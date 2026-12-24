@@ -1,0 +1,5 @@
+// use prisma-8
+model Doc {
+  id ObjectId @id @map("_id")
+  headline String
+}

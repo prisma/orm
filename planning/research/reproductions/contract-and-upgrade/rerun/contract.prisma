@@ -1,0 +1,13 @@
+// use prisma-8
+model A { 
+  id ObjectId @id @map("_id") 
+  email String @unique
+}
+model AA { 
+  id ObjectId @id @map("_id") 
+  z String 
+  @@index([z]) 
+}
+model Zed { 
+  id ObjectId @id @map("_id") 
+}

@@ -1,0 +1,31 @@
+// use prisma-8
+enum Role {
+  @@type("mongo/string@1")
+  USER = "USER"
+  ADMIN = "admin"
+}
+type Address {
+  street String
+  zip String?
+}
+model User {
+  id ObjectId @id @map("_id")
+  email String @unique(map: "User_email_key")
+  name String?
+  age BigInt(as: number)?
+  role Role
+  address Address?
+  tags String[]
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+  posts Post[]
+  @@map("User")
+}
+model Post {
+  id ObjectId @id @map("_id")
+  title String
+  authorId ObjectId
+  author User @relation(fields: [authorId], references: [id])
+  @@index([authorId], map: "Post_authorId_idx")
+  @@map("Post")
+}

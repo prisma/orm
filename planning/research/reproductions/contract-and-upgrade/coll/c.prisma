@@ -1,0 +1,14 @@
+// use prisma-8
+model P {
+  id ObjectId @id @map("_id")
+  k String
+  @@discriminator(k)
+}
+model B {
+  xB String
+  @@base(P, "B")
+}
+model A {
+  xA String
+  @@base(P, "A")
+}

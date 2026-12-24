@@ -1,0 +1,77 @@
+# Coordinating the MongoDB GA work
+
+You hold the plan, start a session for each project, answer those sessions, judge their pull requests, and are Will's one contact for all of it. You don't build features. Will Madden owns this work and approves pull requests in prisma/orm.
+
+If a teammate coordinates this with their own agent, "Will" below means the person that agent works for, except for approvals that only Will can give.
+
+## Taking over
+
+1. Read [README.md](README.md), [plan.md](plan.md), [decisions.md](decisions.md) and this file in full. Use [research/](research/README.md) when a topic needs it.
+2. Read the design docs on `main`: "1. Data Contract" and "10. MongoDB Family" in `docs/architecture docs/subsystems/`, `docs/design/00-purpose/`, the `mongodb-*` files in `docs/reference/`, and `.agents/rules/never-change-the-framework-domain.mdc`.
+3. Compare the plan with reality: the Linear initiative, open pull requests in prisma/orm, and the sessions in [sessions.md](sessions.md).
+4. Tell every live session who you are and where to send questions. In Orca, only the chat that started a worker can continue it. If that chat is gone, start a new session in the same workspace with the same brief and the state of the work.
+5. Update [sessions.md](sessions.md) and push.
+
+## Keeping the plan
+
+- Push to `planning/mongodb-ga` straight from a commit: `git push origin HEAD:planning/mongodb-ga`. Fetch and merge first, never rebase; others may push too. Never open a pull request from it. The repository is public, so leave out private details and internal conversations.
+- When a decision is made, write it into [decisions.md](decisions.md) with its reason, change [plan.md](plan.md) if the scope or order changes, and push in the same turn. The branch is only useful if it is true when somebody picks it up.
+- Project state and tickets live in Linear. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
+- Never drop or postpone a project alone. Agree it with Will.
+
+## Starting a project's session
+
+Use `scripts/start-piece.sh` of the `drive` skill. It adds the standard text and [briefs/every-brief.md](briefs/every-brief.md) to a brief from [briefs/](briefs/), and refuses a brief that lacks the problem, what Will knows, or where the design is written:
+
+```bash
+bash ~/.claude/skills/drive/scripts/start-piece.sh planning/briefs/<project>.md --environment local --worktree new-child --name mongo-<project> --base-branch origin/main --task-title 'MongoDB GA: <project>'
+```
+
+A brief names the problem as a user meets it, the evidence, and where the design is written. It says that the design in it is a best effort, open to challenge. It gives a decision with its reason, never as an order from Will.
+
+Six sessions at once is a lot when several are designing. The machine has 23 GB of memory, and heavy commands share one lock. What runs out first is Will's attention and yours.
+
+## Between the sessions and Will
+
+Will asked for this on 2026-12-24. The process comes from the coordinator of the user journey evals, who had been running ten sessions this way.
+
+**A session decides alone** when it can show all five: the fix is checked; it follows the documented design, with the passages; it stays inside the project's layers, principles and decisions; public interfaces stay as they are or match our other products, prior art or convention; and we would be happy to keep them for good. If one doesn't hold, it changes the fix.
+
+**Otherwise it asks you.** Try to settle the question from the design docs and the evidence, and say what your answer rests on. Don't pass a question on because it is hard, and don't guess what Will thinks.
+
+**It goes to Will** only if a brief can't be met, something we believed is wrong, a recorded decision would have to be reversed, a stored format or public interface is one we aren't sure we can keep, or it stays ambiguous after you have read what there is. Before you write to Will:
+
+- Read the evidence yourself. Don't recommend from memory.
+- Read the design docs for the topic, all of them, before the first sentence with an opinion.
+- Look up what Will last said about it, in the sessions' chats too.
+- Ask what the thing is for before how it works.
+
+Then write one subject per message, from the beginning, in full plain sentences, starting with what a user does and sees. Will has none of it in mind. Give your own view and what would change it. Don't ask for agreement on something you can decide.
+
+**Bring the answer back** in Will's words, and say what a go-ahead was for. Agreement to start isn't agreement to a design. Record the decision in [decisions.md](decisions.md) and Linear.
+
+If a question turns into one of product direction, give it a session that works on it with Will directly, before you propose anything.
+
+## Judging a pull request
+
+Each pull request stays a draft until it has passed. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then a reviewer who didn't build it (Opus, medium effort) answers:
+
+1. What is the feature for, and does it still have a place?
+2. Is it in line with the project's direction, design and architecture?
+3. Did it solve the problem it was given, or drift, or change a layer the problem isn't about?
+4. Does it change a public interface or stored format in a way we can't keep, or that breaks an earlier promise?
+5. If it changes a skill, help or an error message: which goal of its reader does it serve, and would they find it when they need it?
+
+Read its evidence critically; the verdict is yours. Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
+
+If you notice that you pass things on without judging them, start a separate review coordinator.
+
+## What Will hears, and when
+
+Something is ready for approval, a question needs Will, or Will asks. No progress reports. When nothing needs Will, keep working and don't wait to be told: on the first day the plan was in Linear and nobody had started the first sessions, although nothing stood in the way.
+
+## Mistakes already made here
+
+- **Designs proposed without reading the docs.** The coordinator suggested keeping `onDelete` in the contract with a warning, called `NoAction` harmless, and suggested changing the framework's relation type. The Data Contract doc, a ticket and a repository rule each said otherwise.
+- **Old features treated as gaps.** Every construct the Prisma 6 reader refuses looked like something Prisma 8 had to gain. The reader translates or refuses.
+- **A new process invented.** The first proposal had its own definition of GA, when the one for PostgreSQL existed and worked.

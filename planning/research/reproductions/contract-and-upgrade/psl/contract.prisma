@@ -1,0 +1,6 @@
+// use prisma-8
+model A { 
+ id ObjectId @id @map("_id") 
+ d Json 
+ @@map("m") 
+}

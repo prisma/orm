@@ -1,0 +1,7 @@
+// use prisma-8
+model Item {
+  id ObjectId @id @map("_id")
+  qty Int
+  @@index([qty])
+  @@map("Item")
+}

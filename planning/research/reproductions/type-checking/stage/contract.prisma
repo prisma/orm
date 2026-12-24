@@ -1,0 +1,10 @@
+// use prisma-8
+model Deal {
+  id ObjectId @id @map("_id")
+  stage String
+  rawPath String
+  tags String[]
+  amount Decimal
+  big BigInt
+  @@map("deals")
+}

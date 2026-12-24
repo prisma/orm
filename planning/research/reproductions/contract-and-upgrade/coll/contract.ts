@@ -1,0 +1,2 @@
+import { defineContract, field, index, model, type, rel, valueObject } from '/home/dev/orca/workspaces/orm/missing-migration-error/packages/9-public/@prisma/orm-mongo/dist/contract-builder.mjs';
+const V = valueObject('V', { fields: { city: field.scalar(type.String()) } }); export default defineContract({ valueObjects: { V }, models: { M: model('M', { collection: 'm', fields: { id: field.scalar(type.ObjectId()).mongo({ field: '_id' }), v: field.valueObject(V) }, indexes: [index({ 'v.city': 1 })] }) } });

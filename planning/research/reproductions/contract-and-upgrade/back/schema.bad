@@ -1,0 +1,51 @@
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  USER
+  ADMIN
+}
+type Address {
+  street String @map("st")
+  country String @default("US")
+}
+model A {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  b Boolean @default(false)
+  n Int @default(0)
+  s String @default("x")
+  r Role @default(USER)
+  l String[] @default([])
+  u String @default(uuid())
+  c String @default(cuid())
+  x String @default(dbgenerated("x"))
+  oid String @default(auto()) @db.ObjectId
+  d DateTime? @default(now())
+  up DateTime? @updatedAt
+  ts DateTime @db.Timestamp
+  dt DateTime @db.Date
+  addr Address
+  dec Int @db.Int
+  p String? @db.ObjectId
+  parent A? @relation("t", fields: [p], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  kids A[] @relation("t")
+  tagIds String[] @db.ObjectId
+  tags T[] @relation(fields: [tagIds], references: [id])
+  @@index([addr.country])
+}
+model T {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  aIds String[] @db.ObjectId
+  as A[] @relation(fields: [aIds], references: [id])
+}
+model StrId {
+  id String @id @default(uuid()) @map("_id")
+  v Unsupported("minKey")
+}
+model StrId2 {
+  id String @id @map("_id")
+}
+model IntId {
+  id Int @id @map("_id")
+}

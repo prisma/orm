@@ -1,0 +1,1 @@
+{"name":"p6","private":true,"type":"module","dependencies":{"@prisma/orm-mongo":"8.0.1-ea.0","prisma":"8.0.1"}}

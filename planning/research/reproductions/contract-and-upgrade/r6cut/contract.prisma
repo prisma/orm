@@ -1,0 +1,19 @@
+// use prisma-8
+type Address {
+  city String
+}
+model Doc {
+  id ObjectId @id @map("_id")
+  n BigInt(as: number)
+  n32 Int
+  big BigInt
+  f Float
+  j Json
+  addr Address
+  opt String?
+  list Int64Number[]
+  flag Boolean
+  fk ObjectId?
+  @@index([n, sort(f, Desc)], map: "Doc_n_f_idx")
+  @@map("Doc")
+}

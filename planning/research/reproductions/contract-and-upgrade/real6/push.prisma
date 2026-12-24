@@ -1,0 +1,29 @@
+generator client { 
+  provider = "prisma-client-js" 
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+type Address {
+  city String
+}
+model Doc {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  n Int
+  n32 Int @db.Int
+  big BigInt
+  f Float
+  j Json
+  addr Address
+  opt String?
+  list Int[]
+  flag Boolean @default(false)
+  fk String? @db.ObjectId
+  @@index([addr.city])
+  @@index([n, f(sort: Desc)])
+}
+model Str {
+  id String @id @default(cuid()) @map("_id")
+  v String @unique
+}

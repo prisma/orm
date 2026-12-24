@@ -1,0 +1,8 @@
+// use prisma-8
+model A { 
+  id ObjectId @id @map("_id") 
+  email String 
+  at DateTime?
+  n BigInt?
+  extra String?
+}

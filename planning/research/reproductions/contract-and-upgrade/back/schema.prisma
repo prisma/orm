@@ -1,0 +1,34 @@
+generator client { 
+  provider = "prisma-client-js" 
+}
+datasource db { 
+  provider = "mongodb" 
+  url = env("DATABASE_URL") 
+}
+enum Role { 
+  USER 
+  ADMIN @map("admin") 
+}
+type Address { 
+  street String 
+  zip String? 
+}
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  email String @unique
+  name String?
+  age Int?
+  role Role
+  address Address?
+  tags String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  posts Post[]
+}
+model Post {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  title String
+  authorId String @db.ObjectId
+  author User @relation(fields: [authorId], references: [id])
+  @@index([authorId])
+}

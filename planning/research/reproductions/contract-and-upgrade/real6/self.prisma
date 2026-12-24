@@ -1,0 +1,10 @@
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+model A {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  p String? @db.ObjectId
+  parent A? @relation("t", fields: [p], references: [id])
+  kids A[] @relation("t")
+}
