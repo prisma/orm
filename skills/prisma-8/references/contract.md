@@ -133,7 +133,7 @@ If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: 
 
 ## Workflow — Edit a model / field / relation (PSL)
 
-The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`. On Mongo, both joined fields need the same type (number types can be mixed): a `String` key to an `ObjectId` id would never match, so emit refuses it. For many-to-many, a SQL target needs a join model; on Mongo, keep a list of ids, see *Many-to-many on Mongo* below.
 
 ```prisma
 model User {
@@ -271,6 +271,41 @@ Values the client generates are written `@onCreate(fn())` and `@onUpdate(fn())`:
 In the TS builder, an alias is a constant passed as the field, because field builders are immutable: `const Slug = field.column(type.String({ storage: 'varchar', length: 64 }))`, `const UpdatedAt = field.column(type.TimestampString(3)).onCreate(gen.now()).onUpdate(gen.now())`, then `slug: Slug, updatedAt: UpdatedAt.default(now())`. `type.*` has a helper for every PSL type constructor, and the contributed aliases are `type.temporal.CreatedAt()`, `type.temporal.UpdatedAt()` and the identifier aliases such as `type.Ulid()` (`type.sql.Ulid()` on every SQL target), used as `field.column(type.temporal.UpdatedAt())` and `field.column(type.Ulid()).id().onCreate(gen.ulid())`. A definition has no `types` key (`CONTRACT.TYPES_KEY_REMOVED`), and `field.namedType(...)` takes only an enum handle.
 
 Note: scalar lists (e.g. `String[]`) are gated on the contract requiring `db.scalarList`, which `postgres15` to `postgres18` include, so `tags String[]` lowers to an array column (with a generated no-NULL-elements check; write `tags String?[]` for a list whose elements may be null, which gets no such check); SQLite's list does not, and SQLite rejects the field with `PSL_SCALAR_LIST_UNSUPPORTED_TARGET`. Implicit Prisma-ORM many-to-many (list navigation on both sides without a join model) is rejected by the SQL interpreter — declare the join model explicitly and the ORM traverses it for you (`references/queries.md`). Composite/embeddable types (`type Address { ... }` with `address Address` on a model) are supported: the interpreter lowers them to storage value objects, at `storage.namespaces.<ns>.entries.valueObject`, and stores them as `jsonb` columns. See *Workflow — Value objects* below.
+
+### Many-to-many on Mongo
+
+Keep the related ids in a list on one model, and write the relation on that model with `fields` and `references`. A bare list on the other model is the back-reference:
+
+```prisma
+model Post {
+  id     ObjectId   @id @map("_id")
+  tagIDs ObjectId[]
+  tags   Tag[]      @relation(fields: [tagIDs], references: [id])
+
+  @@index([tagIDs])
+}
+
+model Tag {
+  id    ObjectId @id @map("_id")
+  posts Post[]
+}
+```
+
+```typescript
+// contract.ts: rel.hasMany on both sides, and `index` from the same contract-builder entry
+Post: {
+  relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }) },
+  indexes: [index({ tagIDs: 1 })],
+}
+Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } }
+```
+
+- **Prefer one list.** Put it on the side whose list stays short, because a document is limited to 16 MB and is read whole. With one list nothing can disagree. Both `Post.include('tags')` and `Tag.include('posts')` work.
+- **Index the list.** `Tag.include('posts')` searches `Post.tagIDs`, and without `@@index([tagIDs])` (TypeScript: `index({ tagIDs: 1 })`) MongoDB reads the whole `posts` collection for it.
+- **For a tag with many posts, query the list instead of including:** `db.orm.Post.where({ tagIDs: tag.id }).limit(20).all()`. An include cannot be limited, and loads every post into one document.
+- **A list on each model** (`Tag.postIDs` too, with its own `@relation(fields: [postIDs], ...)`) is what a Prisma 6 schema has. These are two relations, and Prisma 8 does not keep them in step: write both lists, as in `references/queries-mongo.md`.
+- **Use a model of its own for the link** when it has data (who added the tag, when) or when both lists would grow without limit: `PostTag` with `postId` and `tagId`, an ordinary relation to each, and `@@unique([postId, tagId])`, without which a link can be stored twice. An include then loads one step at a time.
+- The list has the type of the id, and is the only field in `fields`.
 
 ## Workflow — Edit a model / field / relation (TS builder)
 
@@ -457,7 +492,7 @@ model Feature {
 
 On SQL, only a Prisma schema can declare polymorphism. The SQL TypeScript builder's `model()` refuses `discriminator`, `variants` and `base` with `CONTRACT.VALIDATION_FAILED`.
 
-A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing.
+A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing. On Mongo there is one reason to repeat a field: a relation that joins on it, on either side, needs it listed in the variant. Repeat it with the same type and stored name, but without `@onCreate` and `@onUpdate`. If other models refer to it, pointing their relation at the base is simpler.
 
 **A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to the base table, when Prisma manages that table (see *Workflow — `@@control`*; it does by default):
 
@@ -509,7 +544,7 @@ model Bug {
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.
 
-Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
+Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants (unless a relation joins on it, as above). The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
 
 To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
 
@@ -740,7 +775,7 @@ Infer captures indexes at full fidelity — expression, partial (`where:`), uniq
 - **Soft delete / `paranoid: true`.** No built-in soft-delete column. Add a nullable `deletedAt DateTime?` and filter explicitly in queries (or in middleware). The maintainers decided it stays out of the core; an extension may provide it (prisma/orm ADR 293).
 - **Scopes / default filters.** No ActiveRecord-style scopes. Compose query helpers yourself. To request scopes, file via `references/feedback.md`.
 - **Derived back-references.** A model has a relation back only when it declares the field itself (`posts Post[]`); nothing adds it for you, and it is optional. The maintainers decided this (prisma/orm ADR 319). `prisma contract infer` writes both sides when it reads an existing database.
-- **Implicit Prisma-ORM many-to-many.** List navigation on both sides without an explicit join model is rejected. Author the join model explicitly. To request implicit M2M, file via `references/feedback.md`.
+- **Implicit Prisma-ORM many-to-many.** On SQL, list navigation on both sides without an explicit join model is rejected. Author the join model explicitly. On Mongo, use a list of ids (*Many-to-many on Mongo*). To request implicit M2M, file via `references/feedback.md`.
 
 ## Reference
 

@@ -371,13 +371,13 @@ describe('buildMongoContractFromDefinition refusals', () => {
       'a required to-one relation on an optional field',
       {
         models: [
-          user([scalar('orgId', { nullable: true })], {
+          user([scalar('orgId', { nullable: true }), scalar('code')], {
             relations: [
               {
                 relationName: 'org',
                 toModel: 'User',
                 cardinality: 'N:1',
-                on: { localFields: ['orgId'], targetFields: ['_id'] },
+                on: { localFields: ['orgId'], targetFields: ['code'] },
                 nullable: false,
               },
             ],

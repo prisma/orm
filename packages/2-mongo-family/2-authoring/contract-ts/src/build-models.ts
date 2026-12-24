@@ -16,6 +16,7 @@ import {
 } from '@internal/mongo-contract';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
+import { baseDeclaring } from './build-joins';
 import {
   type BuildRefusal,
   modelFieldKey,
@@ -138,10 +139,22 @@ function refuseUnsupportedStorageRelations(model: ModelNode, refusals: BuildRefu
   }
 }
 
+/** Whether the relation is already refused because it has to be a list, which has no nullability to correct. */
+function isRefusedOverList(key: RelationKey, refusals: readonly BuildRefusal[]): boolean {
+  return refusals.some(
+    (refusal) =>
+      refusal.kind === 'relationJoin' &&
+      refusal.problem.kind === 'toOneOverList' &&
+      refusal.key.model === key.model &&
+      refusal.key.relation === key.relation,
+  );
+}
+
 function toOneRelationNullable(
   key: RelationKey,
   relation: ReferenceRelationNode,
   fields: readonly FieldNode[],
+  models: readonly ModelNode[],
   refusals: BuildRefusal[],
 ): boolean {
   const ownsForeignKey = relation.cardinality !== '1:1';
@@ -150,7 +163,9 @@ function toOneRelationNullable(
     for (const fieldName of relation.on.localFields) {
       const localField = fields.find((field) => field.fieldName === fieldName);
       if (localField === undefined) {
-        refusals.push({ kind: 'relationLocalFieldUnknown', key, fieldName });
+        if (baseDeclaring(models, key.model, fieldName) === undefined) {
+          refusals.push({ kind: 'relationLocalFieldUnknown', key, fieldName });
+        }
         return relation.nullable ?? false;
       }
       localFields.push(localField);
@@ -161,7 +176,7 @@ function toOneRelationNullable(
     localFieldNullability: localFields.map((localField) => localField.nullable === true),
     ownsReference: ownsForeignKey,
   });
-  if (contradiction !== undefined) {
+  if (contradiction !== undefined && !isRefusedOverList(key, refusals)) {
     refusals.push({ kind: 'relationNullability', key, ownsForeignKey, contradiction });
   }
   return nullable;
@@ -170,6 +185,7 @@ function toOneRelationNullable(
 function buildRelation(
   model: ModelNode,
   relation: RelationNode,
+  models: readonly ModelNode[],
   namespaceId: string,
   refusals: BuildRefusal[],
 ): ContractEmbedRelation | ContractReferenceRelation {
@@ -188,7 +204,7 @@ function buildRelation(
   return {
     to,
     cardinality: relation.cardinality,
-    nullable: toOneRelationNullable(key, relation, model.fields, refusals),
+    nullable: toOneRelationNullable(key, relation, model.fields, models, refusals),
     on: relation.on,
   };
 }
@@ -330,7 +346,7 @@ export function buildModels(input: {
       relations: Object.fromEntries(
         (model.relations ?? []).map((relation) => [
           relation.relationName,
-          buildRelation(model, relation, namespaceId, refusals),
+          buildRelation(model, relation, models, namespaceId, refusals),
         ]),
       ),
       storage,

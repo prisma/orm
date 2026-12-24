@@ -14,7 +14,7 @@
  *
  * A second schema has an id of each type, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
- * through the Prisma 8 client.
+ * through the Prisma 8 client. A third has lists of ids, whose documents come from Prisma 6.19.3 too.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -23,6 +23,9 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import idListsContractJson from '../mongo/prisma6-source/id-lists/_fixture/generated/contract.json' with {
+  type: 'json',
+};
 import idsContractJson from '../mongo/prisma6-source/ids/_fixture/generated/contract.json' with {
   type: 'json',
 };
@@ -42,6 +45,17 @@ const JOURNEY_FIXTURES = join(
 );
 
 const IDS_FIXTURE = join(__dirname, '../mongo/prisma6-source/ids/_fixture');
+const ID_LISTS_FIXTURE = join(__dirname, '../mongo/prisma6-source/id-lists/_fixture');
+
+async function insertDocuments(db: Db, fixture: string): Promise<void> {
+  const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
+    readFileSync(join(fixture, 'documents.json'), 'utf-8'),
+    { relaxed: false },
+  );
+  for (const [collection, stored] of Object.entries(documents)) {
+    await db.collection(collection).insertMany(stored);
+  }
+}
 
 /** Splices the database name into the replica set URI, keeping its query. */
 function buildMongoUri(baseUri: string, dbName: string): string {
@@ -344,18 +358,47 @@ withTempDir(({ createTempDir }) => {
       });
     });
 
+    it('a schema with id lists, and a relation that never matches, emits with a warning for each, and its database verifies', async () => {
+      await client.db(dbName).dropDatabase();
+      await insertDocuments(client.db(dbName), ID_LISTS_FIXTURE);
+      const ctx = setupPrisma6Project(
+        createTempDir,
+        buildMongoUri(replSet.getUri(), dbName),
+        join(ID_LISTS_FIXTURE, 'schema.prisma'),
+      );
+
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit --json\n${output(emit)}`).toBe(0);
+      expect(emit.envelope).toMatchObject({
+        ok: true,
+        diagnostics: [
+          { code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT', severity: 'warn' },
+          { code: 'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED', severity: 'warn' },
+          { code: 'PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED', severity: 'warn' },
+        ],
+      });
+      expect(JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))).toEqual(
+        idListsContractJson,
+      );
+
+      const sign = await runDbSign(ctx, ['--json']);
+      expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
+      const verify = await runDbVerify(ctx, ['--json', '--strict']);
+      expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
+      expect(verify.presented?.data).toMatchObject({
+        outcome: 'match',
+        strict: true,
+        spaces: [{ spaceId: 'app', warnings: [] }],
+        unclaimed: [],
+      });
+    });
+
     describe('with ids of every type, optional generated fields and Unsupported fields', () => {
       const db = () => client.db(dbName);
 
       beforeEach(async () => {
         await db().dropDatabase();
-        const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
-          readFileSync(join(IDS_FIXTURE, 'documents.json'), 'utf-8'),
-          { relaxed: false },
-        );
-        for (const [collection, stored] of Object.entries(documents)) {
-          await db().collection(collection).insertMany(stored);
-        }
+        await insertDocuments(db(), IDS_FIXTURE);
         await db()
           .collection('Session')
           .createIndex({ token: 1 }, { name: 'Session_token_key', unique: true });

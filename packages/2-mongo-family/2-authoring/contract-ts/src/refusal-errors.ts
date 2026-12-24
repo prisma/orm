@@ -1,6 +1,6 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
-import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { DOCUMENT_ID, type MongoContractRefusal } from '@internal/mongo-contract';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -9,6 +9,9 @@ import type {
   BuildWarning,
   FieldKey,
   IndexShapeRule,
+  JoinedFieldName,
+  RelationJoinProblem,
+  RelationKey,
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
@@ -185,6 +188,56 @@ function discriminatorFieldError(
   }
 }
 
+function joinedFieldText({ model, field }: JoinedFieldName): string {
+  return `"${model}.${field}"`;
+}
+
+function relationJoinWording(problem: RelationJoinProblem): {
+  readonly reason: string;
+  readonly message: string;
+} {
+  switch (problem.kind) {
+    case 'toOneOverList':
+      return {
+        reason: 'to-one-over-list',
+        message: `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. Use rel.hasMany.`,
+      };
+    case 'inheritedField':
+      return {
+        reason: 'joined-field-inherited',
+        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name. If the base generates it, leave out .onCreate() and .onUpdate().`,
+      };
+    case 'twoLists':
+      return {
+        reason: 'two-lists',
+        message: `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`,
+      };
+    case 'listBesideOtherField':
+      return {
+        reason: 'list-beside-other-field',
+        message: `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`,
+      };
+    case 'typesNeverEqual':
+      return {
+        reason: 'types-never-equal',
+        message: `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`,
+      };
+    default: {
+      const later: FutureCase = problem.kind;
+      throw new InvariantError(`A join problem of kind "${later}" has no wording.`);
+    }
+  }
+}
+
+function relationJoinError(key: RelationKey, problem: RelationJoinProblem): StructuredError {
+  const { reason, message } = relationJoinWording(problem);
+  return contractError(
+    'CONTRACT.RELATION_INVALID',
+    `Relation "${key.model}.${key.relation}" ${message}`,
+    { meta: { modelName: key.model, relationName: key.relation, reason } },
+  );
+}
+
 function unsupportedNameSubject(
   refusal: Extract<BuildRefusal, { kind: 'nameUnsupported' }>,
 ): string {
@@ -300,7 +353,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'storedNameSharedWithBase':
       return contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as "${refusal.storedName}", which its base "${refusal.baseModel}" stores field "${refusal.baseField}" under. A variant's documents hold its base's fields too, so give the field another stored name.`,
+        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as "${refusal.storedName}", which its base "${refusal.baseModel}" stores field "${refusal.baseField}" under. A variant's documents hold its base's fields too, so ${refusal.storedName === DOCUMENT_ID ? 'the variant already has the id: remove the field from it' : 'give the field another stored name'}.`,
         {
           meta: {
             kind: 'field',
@@ -366,6 +419,8 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
+    case 'relationJoin':
+      return relationJoinError(refusal.key, refusal.problem);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';
@@ -530,7 +585,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       return defaultError(
         refusal.key,
         'executionDefaults-on-variant',
-        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
+        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove .onCreate() and .onUpdate() from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
       );
     case 'documentIdGeneratedOnUpdate':
       return defaultError(

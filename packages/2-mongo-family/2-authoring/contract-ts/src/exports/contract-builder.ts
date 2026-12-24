@@ -5,7 +5,9 @@ export type {
   BuildWarning,
   FieldKey,
   IndexShapeRule,
+  JoinedFieldName,
   RefusalKey,
+  RelationJoinProblem,
   RestatedFieldDifference,
 } from '../build-refusals';
 export type {

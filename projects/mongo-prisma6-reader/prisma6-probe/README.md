@@ -12,6 +12,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `key-type-actions/` holds what the client does when a document is deleted that others refer to with a text key, whether a `Bytes` key works, and the repair of a mapped id list in two passes. Run it the same way.
 
+`key-directions/` holds an ObjectId key to a text and to a `Bytes` id, a relation whose other side is `@ignore`, a key that is not the text of an ObjectId among others, and a mapped id list whose other side is `@ignore`.
+
 `nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
 
 ## How common each construct is

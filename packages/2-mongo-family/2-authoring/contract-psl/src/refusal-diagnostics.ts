@@ -4,12 +4,14 @@ import {
   describeDiscriminatorRefusal,
   enumMemberProblemDiagnostic,
 } from '@internal/framework-components/authoring';
-import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { DOCUMENT_ID, type MongoContractRefusal } from '@internal/mongo-contract';
 import type {
   BuildRefusal,
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  JoinedFieldName,
+  RelationJoinProblem,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -122,6 +124,34 @@ function generatedListDiagnostic(field: FieldSite, label: string): PslDiagnostic
     'PSL_LIST_EXECUTION_DEFAULT_UNSUPPORTED',
     `${label} is a list, and its type alias "${field.typeAlias?.name}" generates a value. ${perElement} remove "[]" or type the field without the alias.`,
   );
+}
+
+function joinedFieldText({ model, field }: JoinedFieldName): string {
+  return `"${model}.${field}"`;
+}
+
+/** Why a relation field's join is refused; the subject is the relation field. */
+export function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
+  switch (problem.kind) {
+    case 'toOneOverList':
+      return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. ${
+        problem.listSide === 'local'
+          ? `Make it a list: "${relation.name} ${relation.typeName}[]".`
+          : `Make it a list without fields and references, "${relation.name} ${relation.typeName}[]", and state the relation on "${problem.list.model}": a list relation field there with @relation(fields: [${problem.list.field}], references: [...]).`
+      }`;
+    case 'inheritedField':
+      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.`;
+    case 'twoLists':
+      return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
+    case 'listBesideOtherField':
+      return `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`;
+    case 'typesNeverEqual':
+      return `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`;
+    default: {
+      const later: FutureCase = problem.kind;
+      throw new InvariantError(`A join problem of kind "${later}" has no wording.`);
+    }
+  }
 }
 
 function documentIdOnUpdateDiagnostic(field: FieldSite, label: string): PslDiagnostic {
@@ -333,7 +363,7 @@ export function refusalDiagnostic(
       return atField(
         fieldSiteOf(sites, refusal.key),
         'PSL_DUPLICATE_STORED_NAME',
-        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
+        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. ${refusal.storedName === DOCUMENT_ID ? `"${refusal.key.owner.name}" already has the id: remove "${refusal.key.field}" from it.` : 'Give each field its own stored name with @map.'}`,
       );
     case 'documentIdOnVariant':
       return atField(
@@ -372,6 +402,19 @@ export function refusalDiagnostic(
         }),
         model,
         refusal.ownsForeignKey,
+      );
+    }
+    case 'relationJoin': {
+      const { model, relation } = refusal.key;
+      const field = fieldSiteOf(sites, {
+        kind: 'field',
+        owner: { kind: 'model', name: model },
+        field: relation,
+      });
+      return atField(
+        field,
+        'PSL_INVALID_RELATION_ATTRIBUTE',
+        `Relation field "${model}.${relation}" ${relationJoinWording(refusal.problem, field.symbol)}`,
       );
     }
     case 'variantCollectionDiffers': {
@@ -459,7 +502,7 @@ export function refusalDiagnostic(
       return atField(
         field,
         'PSL_GENERATOR_ON_VARIANT_FIELD',
-        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
+        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove @onCreate and @onUpdate from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
       );
     }
     case 'generatedConflict': {

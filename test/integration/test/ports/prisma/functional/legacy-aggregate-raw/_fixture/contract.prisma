@@ -20,7 +20,7 @@ model Post {
   published Bool
   title     String
   content   String?
-  authorId  String?
+  authorId  ObjectId?
   author    User?    @relation(fields: [authorId], references: [id])
 
   @@map("Post")

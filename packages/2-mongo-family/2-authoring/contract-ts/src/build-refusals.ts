@@ -6,7 +6,7 @@ import type {
 } from '@internal/framework-components/authoring';
 import type { DataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { GeneratorPhase } from '@internal/framework-components/components';
-import type { FieldOwner, MongoContractRefusal } from '@internal/mongo-contract';
+import type { FieldOwner, JoinTypeMismatch, MongoContractRefusal } from '@internal/mongo-contract';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 
 /** The part of a definition a refusal is about, by names and positions the definition carries. */
@@ -63,6 +63,40 @@ export type IndexShapeRule = NonExhaustive<
   | 'second-text-index'
 >;
 
+export interface JoinedFieldName {
+  readonly model: string;
+  readonly field: string;
+}
+
+/** Why a relation's join cannot load the documents the relation promises. */
+export type RelationJoinProblem = NonExhaustive<
+  /** A relation to one document, joined on a list, which can match several. */
+  | {
+      readonly kind: 'toOneOverList';
+      readonly list: JoinedFieldName;
+      readonly listSide: 'local' | 'target';
+    }
+  | {
+      readonly kind: 'twoLists';
+      readonly local: JoinedFieldName;
+      readonly target: JoinedFieldName;
+    }
+  /** A joined field the model inherits. A relation joins on fields its two models declare themselves. */
+  | {
+      readonly kind: 'inheritedField';
+      readonly field: JoinedFieldName;
+      readonly side: 'local' | 'target';
+      readonly baseModel: string;
+    }
+  | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName }
+  | ({
+      readonly kind: 'typesNeverEqual';
+      readonly local: JoinedFieldName;
+      readonly target: JoinedFieldName;
+    } & JoinTypeMismatch),
+  'kind'
+>;
+
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
 export type BuildRefusal = NonExhaustive<
   | { readonly kind: 'duplicateModel'; readonly key: ModelKey }
@@ -116,6 +150,11 @@ export type BuildRefusal = NonExhaustive<
       readonly key: RelationKey;
       readonly ownsForeignKey: boolean;
       readonly contradiction: 'declared-optional' | 'declared-required';
+    }
+  | {
+      readonly kind: 'relationJoin';
+      readonly key: RelationKey;
+      readonly problem: RelationJoinProblem;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';
@@ -198,6 +237,8 @@ export type BuildRefusal = NonExhaustive<
       readonly key: FieldKey;
       readonly baseModel: string;
       readonly collection: string | undefined;
+      /** Whether the base's own field already generates a value. */
+      readonly generatedOnBase: boolean;
     }
   | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey }
   /** A field stored as `_id` that generates a value on update. */

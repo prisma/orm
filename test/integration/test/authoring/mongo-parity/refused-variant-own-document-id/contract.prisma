@@ -1,0 +1,15 @@
+// use prisma-8
+
+model Task {
+  id   DateTime @id @onCreate(now()) @map("_id")
+  type String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  key String @map("_id")
+
+  @@base(Task, "bug")
+}

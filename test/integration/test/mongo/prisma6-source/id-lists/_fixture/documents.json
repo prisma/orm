@@ -1,0 +1,129 @@
+{
+  "Post": [
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633ad"
+      },
+      "title": "two",
+      "tagIDs": [
+        {
+          "$oid": "6b2d1ffa5a036882678633ab"
+        },
+        {
+          "$oid": "6b2d1ffa5a036882678633ac"
+        }
+      ]
+    },
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633ae"
+      },
+      "title": "dangling",
+      "tagIDs": [
+        {
+          "$oid": "6b2d1ffa5a036882678633aa"
+        },
+        {
+          "$oid": "6b2d1ffa5a036882678633ab"
+        }
+      ]
+    },
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633af"
+      },
+      "title": "empty",
+      "tagIDs": []
+    },
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633b0"
+      },
+      "title": "no key"
+    }
+  ],
+  "Tag": [
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633ab"
+      },
+      "name": "b",
+      "postIDs": [
+        {
+          "$oid": "6b2d1ffa5a036882678633ad"
+        },
+        {
+          "$oid": "6b2d1ffa5a036882678633ae"
+        }
+      ]
+    },
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633ac"
+      },
+      "name": "a",
+      "postIDs": [
+        {
+          "$oid": "6b2d1ffa5a036882678633ad"
+        }
+      ]
+    }
+  ],
+  "Person": [
+    {
+      "_id": "ann",
+      "followingIDs": ["bob", "cat"],
+      "followerIDs": ["bob"]
+    },
+    {
+      "_id": "bob",
+      "followerIDs": ["ann"],
+      "followingIDs": ["ann"]
+    },
+    {
+      "_id": "cat",
+      "followerIDs": ["ann"]
+    }
+  ],
+  "Level": [
+    {
+      "_id": {
+        "$oid": "6b2d1ffa5a036882678633b1"
+      },
+      "name": "one"
+    }
+  ],
+  "Game": [
+    {
+      "_id": {
+        "$numberInt": "1"
+      },
+      "levelId": "6b2d1ffa5a036882678633b1"
+    },
+    {
+      "_id": {
+        "$numberInt": "2"
+      }
+    }
+  ],
+  "Blob": [
+    {
+      "_id": {
+        "$oid": "6b2d3a8064f4b426e3658517"
+      }
+    }
+  ],
+  "Part": [
+    {
+      "_id": {
+        "$numberLong": "1"
+      },
+      "blobId": {
+        "$binary": {
+          "base64": "ay06gGT0tCbjZYUX",
+          "subType": "00"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  name     String
+  sessions Session[]
+  profile  Profile?
+  posts    Post[]
+
+  @@map("users")
+}
+
+model Session {
+  id     String @id @map("_id")
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("auth-sessions")
+}
+
+model Profile {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model Post {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   User   @relation(fields: [authorId], references: [id])
+}
+
+model Blob {
+  id    Bytes  @id @default(auto()) @map("_id") @db.ObjectId
+  parts Part[]
+}
+
+model Part {
+  id     Int   @id @map("_id")
+  blobId Bytes
+  blob   Blob  @relation(fields: [blobId], references: [id])
+}

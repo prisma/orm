@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tag\" loads one document, but it joins on \"Post.tagIDs\", which is a list, so several documents can match. Use rel.hasMany."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tag\" loads one document, but it joins on \"Post.tagIDs\", which is a list, so several documents can match. Make it a list: \"tag Tag[]\".",
+      "spanText": "tag Tag @relation(fields: [tagIDs], references: [id])"
+    }
+  ]
+}

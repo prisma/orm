@@ -852,7 +852,7 @@ The MongoDB runtime does not read the contract signature. The SQL runtime's cont
 
 ### CONTRACT.RELATION_INVALID
 
-A relation's shape is wrong: `.sql(...)` on a non-belongsTo relation, mismatched field counts between the two sides, an N:M relation without `through` metadata, a relation target referencing a field of another model, or a join column that no field of its model maps (`reason: 'join-column-not-a-field'`; the target side of an N:M relation names junction columns and is exempt). The Mongo builder also refuses an embed relation to a model with variants (`reason: 'embedded-model-has-variants'`), because the ORM reads and writes only the base fields of an embedded model. The SQL builder also refuses a relation whose state this version does not read, which only a `RelationBuilder` built by hand can have: a kind other than `belongsTo`, `hasMany`, `hasOne` and `manyToMany`, or a target or through model named in a form it does not know (`reason: 'relation-state-unreadable'`). Raised while authoring/building a contract (SQL and Mongo). Payload: `modelName`, `relationName`, `reason`, and `column` for an unmapped join column.
+A relation's shape is wrong: `.sql(...)` on a non-belongsTo relation, mismatched field counts between the two sides, an N:M relation without `through` metadata, a relation target referencing a field of another model, or a join column that no field of its model maps (`reason: 'join-column-not-a-field'`; the target side of an N:M relation names junction columns and is exempt). The Mongo builder also refuses an embed relation to a model with variants (`reason: 'embedded-model-has-variants'`), because the ORM reads and writes only the base fields of an embedded model, and a relation whose join cannot load the right documents: a relation to one document over a list (`to-one-over-list`), a list on both sides (`two-lists`), a list beside another joined field (`list-beside-other-field`), a joined field that a variant only inherits from its base (`joined-field-inherited`), and two fields whose values can never be equal, such as text and an ObjectId (`types-never-equal`). The SQL builder also refuses a relation whose state this version does not read, which only a `RelationBuilder` built by hand can have: a kind other than `belongsTo`, `hasMany`, `hasOne` and `manyToMany`, or a target or through model named in a form it does not know (`reason: 'relation-state-unreadable'`). Raised while authoring/building a contract (SQL and Mongo). Payload: `modelName`, `relationName`, `reason`, and `column` for an unmapped join column.
 
 ### CONTRACT.ROLE_INVALID
 
@@ -1084,6 +1084,26 @@ The model's `@id` cannot be the `_id` of a MongoDB document. An id may have any 
 
 Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
+### PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED
+
+A warning, not an error: `contract emit` still writes the contract. The schema has a many-to-many relation, in which each model stores a list of the other's ids. The Prisma 6 client updates both lists on `connect` and `disconnect`. Prisma 8 updates only the list you write. `include` works on both sides, and each side loads what its own list says.
+
+Where you move such a write to Prisma 8, write both lists:
+
+```ts
+// connect
+await db.orm.Post.where({ id: postId }).updateFirst((p) => [p.tagIDs.addToSet(tagId)]);
+await db.orm.Tag.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)]);
+
+// disconnect
+await db.orm.Post.where({ id: postId }).updateFirst((p) => [p.tagIDs.pull(tagId)]);
+await db.orm.Tag.where({ id: tagId }).updateFirst((t) => [t.postIDs.pull(postId)]);
+```
+
+If you write only one list, Prisma 6 code that reads the other side misses the link, and no error says so. Deleting a document leaves its id in the other model's lists, as it does in Prisma 6; an include leaves such an id out.
+
+The message has one line for each relation, with the lists on both sides. A relation with a relation field or model marked `@ignore` is not listed, because the Prisma 6 client then has neither side of it. Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each relation, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+
 ### PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED
 
 An `@ignore`d field is used by `@unique`, `@@unique`, `@@index`, `@@fulltext`, or a relation's `fields:` or `references:`, and Prisma 6 still creates that index or reads that key. Remove `@ignore` from the field, which adds it to the Prisma 6 client, or remove what uses it: removing an index makes Prisma 6 `db push` drop it, and removing a relation field removes that relation from the Prisma 6 client. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
@@ -1111,9 +1131,41 @@ Two indexes of one Prisma 6 model get one name, which Prisma 6 refuses: "The giv
 
 A `map:` that Prisma 6 refuses: an empty string, or a name longer than 127 bytes, the longest index name Prisma 6 accepts on MongoDB. Give the index a name Prisma 6 accepts. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
-### PSL.PRISMA6_MONGO_LIST_RELATION_UNSUPPORTED
+### PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED
 
-A list relation whose keys live in a list field (a many-to-many relation on MongoDB), which Prisma 8 does not support yet. Remove the relation fields and keep the key list as a plain field; the Prisma 6 client then loses the relation fields too, so Prisma 6 code that uses them has to use the key list. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+The list of ids of a many-to-many relation has `@map`, as in `tagIDs String[] @map("tag_ids")` with `tags Tag[] @relation(fields: [tagIDs], references: [id])`. Prisma 6 then uses two keys: `connect`, `disconnect` and `include` use `tagIDs`, and reading or writing the field `tagIDs` itself uses `tag_ids`. One document can hold both, so no contract describes the relation.
+
+When the relation field on the other model is marked `@ignore`, the Prisma 6 client has neither side of the relation, the ids are only ever under `tag_ids`, and the list is accepted.
+
+Otherwise, remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over, in two passes.
+
+**First pass.** Before you deploy the change, run this in `mongosh`. It adds the ids to `tagIDs` and notes in `tag_ids_copied` which ones it copied. The old application goes on using `tag_ids`. Its relation shows the added links at once, because it already reads them from `tagIDs`:
+
+```js
+db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+  { $set: {
+    tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] },
+    tag_ids_copied: '$tag_ids',
+  } },
+]);
+```
+
+**Second pass.** Deploy the change. As soon as the last instance of the old application has stopped, run this. It applies only what the old application changed under `tag_ids` since the first pass: it adds the ids that are new there, and takes out those that are gone. So a link the new application removed does not come back. It then removes both helper fields:
+
+```js
+db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+  { $set: {
+    tagIDs: { $filter: { input: { $ifNull: ['$tagIDs', []] }, cond: { $or: [{ $in: ['$$this', '$tag_ids'] }, { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } }] } } },
+    tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } },
+  } },
+  { $set: { tagIDs: { $concatArrays: ['$tagIDs', { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', '$tagIDs'] } } } }] } } },
+  { $unset: ['tag_ids', 'tag_ids_copied'] },
+]);
+```
+
+Run each pass once. Until the second one, the relation does not show what the old application changes under `tag_ids`. Added ids come after those already in `tagIDs`, so the order can change. The passes don't touch the list on the other model, so a query from there still misses the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
+
+Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_NATIVE_TYPE_UNSUPPORTED
 
@@ -1155,6 +1207,28 @@ If you wrote an `onUpdate` on a relation that refers to the field stored as `_id
 Prisma 6 also acts for relation fields and models marked `@ignore`, so they are listed too. When only the relation field is ignored, the contract still has its model and key, so change its documents like any others. A model marked `@@ignore` is not in the contract: change its documents with `db.query.rawCommand(new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) }))` or `RawUpdateManyCommand`, and look for one with `RawAggregateCommand`. They take the names and values as MongoDB stores them. The `prisma-8` skill shows a delete that uses them. A `Cascade` can delete documents of such a model, so the relations that refer to it are listed as well.
 
 Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+
+### PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT
+
+A warning, not an error: `contract emit` still writes the contract. A relation joins two fields that are stored as different BSON types, most often a text key and an ObjectId id:
+
+```prisma
+model Session {
+  id     String @id @map("_id")
+  userId String // stored as text
+  user   User   @relation(fields: [userId], references: [id]) // User.id has @db.ObjectId
+}
+```
+
+The Prisma 6 client converts the key to the type of the id, so the relation works there. MongoDB never matches text with an ObjectId, so an include in Prisma 8 would find nothing and give no error. The contract therefore leaves the relation out on both models, and keeps the fields. `include('user')` does not compile.
+
+For each relation, the message gives the types and the two queries that replace the include. They load the related documents of one document. For a list of documents, don't send one query for each. Collect the keys and load all related documents with one `in` query, as the `prisma-8` skill shows in `references/queries-mongo.md`. For an optional key, leave out `null`.
+
+A query fails when a key in it is not the text of an ObjectId, and so does an `in` query with one such key among others. An include in Prisma 6 fails in the same way. The warning leaves out a relation whose other side is marked `@ignore`, because the Prisma 6 client has neither side of it. A `Bytes` key works in Prisma 6 too; Prisma 8 reads such a key as bytes and the id as hexadecimal text, so the queries convert between the two.
+
+Do not convert the stored keys while Prisma 6 still writes them: its lookups would miss some documents until every value is converted. Once Prisma 6 is gone, give the key the type of the id, convert the stored values, and declare the relation in the Prisma 8 schema.
+
+Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each relation and one for each query, `where` carries `path` and `line`, and `meta` carries the source's `span`.
 
 ### PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED
 
@@ -1421,7 +1495,7 @@ A composite type carries a block attribute, as in `@@map("addresses")` inside a 
 
 ### PSL_GENERATOR_ON_VARIANT_FIELD
 
-A Mongo field that generates a value, through `@onCreate(...)`, `@onUpdate(...)` or a type alias such as `temporal.CreatedAt`, is declared on a polymorphic variant model (one with `@@base`): `Generated value on variant "<Model>" field "<field>": execution defaults apply to every document in collection "<collection>", so declare them on the base model.` Execution defaults are keyed by collection and field, so a default on one variant would also fill that field on the base model and every sibling variant. Declare the field on the base model; variants inherit it. Reported at the field.
+A Mongo field that generates a value, through `@onCreate(...)`, `@onUpdate(...)` or a type alias such as `temporal.CreatedAt`, is declared on a polymorphic variant model (one with `@@base`): `Generated value on variant "<Model>" field "<field>": execution defaults apply to every document in collection "<collection>", so declare them on the base model.` Execution defaults are keyed by collection and field, so a default on one variant would also fill that field on the base model and every sibling variant. Declare the field on the base model; variants inherit it. When the base already generates the field, the message ends `and "<Base>.<field>" already declares them, so remove @onCreate and @onUpdate from "<Model>.<field>", or the whole field when no relation joins on it.` Reported at the field.
 
 ### PSL_VARIANT_FIELD_DIFFERS_FROM_BASE
 
@@ -1436,7 +1510,7 @@ A SQL variant with `@@map`, which has a table of its own, restates a field of it
 Two fields are stored under one name, so they would hold one value. Reported at the second field. The cases:
 
 - In a MongoDB schema, two fields of one model: `Fields "<Model>.<a>" and "<Model>.<b>" are both stored as "<name>". Give each field its own stored name with @map.`
-- In a MongoDB schema, a variant field stored under the name a different field of its base model is stored under: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored as "<name>", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`
+- In a MongoDB schema, a variant field stored under the name a different field of its base model is stored under: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored as "<name>", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.` For the field stored as `_id` the message ends `"<Variant>" already has the id: remove "<field>" from it.`
 - In a SQL schema, a field of a variant without `@@map`, which shares its base's table, stored in the column of a different base field: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored in column "<column>", and "<Variant>" shares the table of its base model "<Base>" (single-table inheritance), so its rows hold the base's fields too. Give each field its own column with @map.`
 - In a SQL schema, a field of a variant with `@@map`, which has a table of its own, stored in the column of the base's key under another name, whatever its type: `Fields "<Base>.<keyField>" and "<Variant>.<field>" are both stored in column "<column>". "<Variant>" inherits "<keyField>", the key of its base model "<Base>", and its table gets that column to join on. Remove "<field>" from "<Variant>", or give it its own column with @map.` Before, such a schema was accepted, but the variant's table got no foreign key to the base's table, and without `@id` on the field no primary key.
 
@@ -1489,6 +1563,23 @@ A type alias in a `types {}` block has no base, or its base is not a type constr
 An argument of an attribute or a type constructor is invalid. One case is a contributed type alias written with arguments, as in `temporal.CreatedAt(3)`: `temporal.CreatedAt is a type alias and takes no arguments.` Write it bare, `temporal.CreatedAt`, or write the type with the attributes, as in `TimestamptzTemporal(3) @onCreate(now())`. Reported at the call, in SQL and Mongo schemas. In a Mongo schema, a `types {}` alias written with arguments is `PSL_UNSUPPORTED_FIELD_TYPE`: `Field "<Model>.<field>" calls "<Alias>", which is a type alias, not a type constructor. Remove the arguments.`
 
 The same code reports a discriminator the discriminator rule refuses, in SQL and Mongo schemas alike. At the `@@discriminator` attribute: `Discriminator field "<field>" on model "<Model>" must be required, but it is optional. Remove the "?"`, `... must hold one value, but it is a list. Remove the "[]"`, and `... must be text, such as String, but is "<type>"` for a field whose data type is not one of the stack's text data types; a field is text by its data type, so a type alias of `String` is a discriminator. At the `@@base` value, for a discriminator typed by an enum: `Model "<Variant>" declares @@base value "<value>", which is not a member of enum "<Enum>", the type of discriminator field "<Model>.<field>". Write one of: "<member>", ...`. A refused discriminator or value gets no second diagnostic about an orphaned `@@base` or `@@discriminator`, and neither does a `@@discriminator` or `@@base` attribute that does not parse, such as `@@discriminator(nope)` or `@@base(Asset, 1)`.
+
+### PSL_INVALID_RELATION_ATTRIBUTE
+
+A relation field states a join that does not work. In a MongoDB schema, a list relation has `fields` and `references` when its field is a list of ids, as in `tags Tag[] @relation(fields: [tagIDs], references: [id])`. Otherwise it has neither, and pairs with the relation field on the other model. The cases, each reported once, at the field or its `@relation`:
+
+- a list relation whose `fields` names no list, such as `posts Post[] @relation(fields: [id], references: [authorId])`: remove `fields` and `references`;
+- a list relation with only one of `fields` and `references`;
+- a relation to one document over a list: make the relation field a list. When the list is on the other model, make it a list without `fields` and `references`, and state the relation on the model with the list;
+- a joined field that the model only inherits from its base: repeat the field in the variant with the same type and stored name. If the base generates it, leave out `@onCreate` and `@onUpdate`. When another model refers to the variant's inherited field, you can also point that relation at the base. `PSL_UNRESOLVED_REFERENCE` is reported at the field's name as well;
+- a list on both sides, or a list together with another field: join the list alone to a field that holds one value. Without the other field, such as `orgId`, the relation no longer checks it, so it also loads documents of another organisation when the list holds their ids;
+- two fields whose values can never be equal, such as `String` and `ObjectId`: give both the same type. If documents already hold values of the other type, convert them too: `prisma migration plan --delete Post.authorId` casts text to ObjectIds and keeps the field. MongoDB compares its number types with each other, so `Int32` and `Int64` are accepted.
+
+In a SQL schema, `fields` and `references` on a list relation field, a missing one of the two on a single field, and a different number of fields on the two sides.
+
+### PSL_NON_UNIQUE_BACKRELATION
+
+A relation field without `fields` holds one record, but several can refer to its model. In a SQL schema, the foreign key on the other model is not unique: add `@unique` to it, or make the field a list. In a MongoDB schema, the other model stores a list of ids, so make the field a list: `posts Post[]`. Reported at the field.
 
 ### PSL_UNSUPPORTED_FIELD_ATTRIBUTE
 
