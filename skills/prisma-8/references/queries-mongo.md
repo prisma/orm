@@ -227,14 +227,19 @@ MongoDB does not enforce the contract, so a document can lack a required field, 
   const [stored] = await runtime.query(
     db.raw.collection('users').aggregate([{ $match: { _id } }]).build(),
   );
-  // Keep a copy first; `keepExisting` never replaces an earlier one. JSON text would lose the BSON types.
+  // Keep a copy first, here of the database `shop`. JSON text would lose the BSON types.
   await runtime
     .query(
       db.raw
         .collection('users')
         .aggregate([
           { $match: { _id } },
-          { $merge: { into: 'users_before_repair', whenMatched: 'keepExisting' } },
+          {
+            $merge: {
+              into: { db: 'shop_before_repair', coll: 'users' },
+              whenMatched: 'keepExisting',
+            },
+          },
         ])
         .build(),
     )
@@ -245,8 +250,10 @@ MongoDB does not enforce the contract, so a document can lack a required field, 
   ```
 
   - `documentId` is the hex text of an ObjectId. An id that is text has quotes around it: use `JSON.parse(documentId)`. Check that the update returned 1.
+  - To undo the repair, run the same `$merge` the other way with the `mongodb` driver, with `whenMatched: 'replace'` and the option `{ bypassDocumentValidation: true }`. Drop the copy once the user has confirmed the repair, because it can hold personal data. If you may not write to a second database, copy into a collection of the same one, and do not accept the `--delete` that `prisma db update` then asks for.
+  - **A wrong `_id`** can't be repaired this way: the ORM can't address the document when the id is of another type than the contract's, and MongoDB can't change an `_id`. It takes a new document in place of the old one, and other collections may refer to the old id. Ask the user first.
   - For a field inside an embedded document, set only its path, as above. An object, as in `updateAndCount({ address: { city: 'Rome' } })`, replaces the whole embedded document.
-  - If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error of the read names one field, so look for others in `stored`. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
+  - If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error of the read names one field, so look for others in `stored`. A key the contract does not name causes error 121 too: never delete it to satisfy the validator, but ask the user whether to add it to the contract or to remove it. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
 - **To delete it,** use `deleteAndCount`. `deleteAll` reads the documents first, and deletes nothing when one does not fit.
 - **To find every such document,** from the root of the application:
 

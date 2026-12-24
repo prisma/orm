@@ -507,6 +507,15 @@ const NEEDS_EXTENSIONS: ReadonlySet<unknown> = new Set([
   'RUNTIME.CODEC_DESCRIPTOR_MISSING',
 ]);
 
+function isContract(json: unknown): json is ContractJson {
+  return (
+    isRecord(json) &&
+    isRecord(json['roots']) &&
+    isRecord(json['domain']) &&
+    isRecord(json['domain']['namespaces'])
+  );
+}
+
 /** The database a MongoDB URL names. Without a name the driver would read the database `test`. */
 export function databaseOf(url: string): string | undefined {
   const name = /^mongodb(?:\+srv)?:\/\/[^/?]+\/([^/?]+)/.exec(url)?.[1];
@@ -566,7 +575,12 @@ async function main(args: readonly string[]): Promise<number> {
       'DATABASE_URL names no database. Add it to the end of the URL, before any options: mongodb://host:27017/<database>. If the login then fails, add authSource=admin to the options: the driver looks for the user in the database the URL names.',
     );
   }
-  const json: ContractJson = JSON.parse(readFileSync(resolve(contractPath), 'utf8'));
+  const json: unknown = JSON.parse(readFileSync(resolve(contractPath), 'utf8'));
+  if (!isContract(json)) {
+    return stop(
+      `${contractPath} is not a contract. Pass the contract.json that \`prisma contract emit\` writes.`,
+    );
+  }
   const collections = Object.values(json.roots).map(
     ({ namespace, model }) =>
       own(json.domain.namespaces[namespace]?.models, model)?.storage.collection,
@@ -643,7 +657,9 @@ async function main(args: readonly string[]): Promise<number> {
     const relations = relationSection(result.findings);
     if (relations.length > 0) console.log(relations.join('\n\n'));
     return stop(
-      `No documents were found in the database "${database}". Check the name in DATABASE_URL, and that the contract is of this database.`,
+      values.collection === undefined
+        ? `No documents were found in the database "${database}". Check the name in DATABASE_URL, and that the contract is of this database.`
+        : `No documents were found in the collection "${values.collection}" of the database "${database}".`,
     );
   }
   console.log(`Database: ${database}\n\n${report(result)}`);

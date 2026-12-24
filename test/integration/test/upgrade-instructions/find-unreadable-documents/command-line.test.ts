@@ -20,6 +20,7 @@ const script = join(
 const extensionModule = join(here, 'shout-extension.ts');
 /** A folder whose packages include `@prisma/orm-mongo`, as an application's do. */
 const application = join(here, '../../cli-journeys');
+const packageJson = join(here, '../../../package.json');
 const id = '65f0000000000000000000a1';
 
 const files = mkdtempSync(join(tmpdir(), 'find-unreadable-documents-'));
@@ -174,6 +175,13 @@ Not checked: embedded models, the length of a vector, and relations whose docume
       'no collection "x"',
     ],
     ['no contract', 'damaged', [], 'Usage: '],
+    ['a file that is no contract', 'damaged', [packageJson], 'package.json is not a contract'],
+    [
+      'an empty collection',
+      'damaged',
+      [shop, '--collection', 'visits'],
+      'No documents were found in the collection "visits" of the database "damaged".',
+    ],
     ['a contract file that is not there', 'damaged', [join(files, 'none.json')], 'none.json'],
     ['an unknown option', 'damaged', [shop, '--limit', '5'], '--limit'],
     ['a missing module', 'damaged', [shop, '--extensions', join(files, 'none.ts')], 'none.ts'],

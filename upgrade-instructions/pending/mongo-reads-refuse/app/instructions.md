@@ -51,19 +51,37 @@ For each finding:
 
 1. Read some of the documents the script names, as they are stored, and show them to the user.
 2. Let the user choose: which value to write, or a change to the contract. Do not make one up.
-3. Copy every document you are about to change into another collection, so that the change can be undone: `db.users.aggregate([{ $match: <the filter> }, { $merge: { into: 'users_before_repair', whenMatched: 'keepExisting' } }])`. `keepExisting` keeps the original when you copy a document again after a first repair. A JSON file loses the BSON types.
-4. Write by `_id`, all the broken fields of a document in one update, and run the script again. For a field inside an embedded document, set only its path: `updateAndCount((u) => [u('home.city').set('Rome')])`, or `{ $set: { 'home.city': 'Rome' } }`. `updateAndCount({ home: { city: 'Rome' } })` replaces the whole embedded document, with keys the contract does not name. The script and the errors name fields as they are stored; `select` and the ORM's writes take the name in the contract, so `full_name` in an error is `name` for `name String @map("full_name")`. It reports the first problem in each field, so another can follow. Once the user has confirmed the repair, drop the copy, because it can hold personal data: `db.users_before_repair.drop()`.
+3. Copy every document you are about to change into a database of its own, here for the database `shop`. A JSON file would lose the BSON types.
+
+   ```js
+   db.users.aggregate([
+     { $match: <the filter> },
+     { $merge: { into: { db: 'shop_before_repair', coll: 'users' }, whenMatched: 'keepExisting' } },
+   ])
+   ```
+
+   `keepExisting` keeps the original when you copy a document again after a first repair. This undoes a repair; without `bypassDocumentValidation`, a validator refuses the old document:
+
+   ```js
+   db.getSiblingDB('shop_before_repair').users.aggregate(
+     [{ $match: <the filter> }, { $merge: { into: { db: 'shop', coll: 'users' }, whenMatched: 'replace' } }],
+     { bypassDocumentValidation: true },
+   )
+   ```
+
+   A user without rights on a second database can copy into a collection of the same one, such as `users_before_repair`. `prisma db update` then plans to drop it, so do not accept `--delete` while it exists.
+4. Write by `_id`, all the broken fields of a document in one update, and run the script again. For a field inside an embedded document, set only its path: `updateAndCount((u) => [u('home.city').set('Rome')])`, or `{ $set: { 'home.city': 'Rome' } }`. `updateAndCount({ home: { city: 'Rome' } })` replaces the whole embedded document, with keys the contract does not name. The script and the errors name fields as they are stored; `select` and the ORM's writes take the name in the contract, so `full_name` in an error is `name` for `name String @map("full_name")`. It reports the first problem in each field, so another can follow. Once the user has confirmed the repair, drop the copy, because it can hold personal data.
 
 When there are too many documents to write one by one, write an update for them, try it on a copy of the database, and follow these rules:
 
-- Filter on the stored type of the wrong value, such as `{ age: { $type: 'string' } }`. `{ age: null }` also matches documents that lack the field, and lists that hold a `null`.
+- Filter on the stored type of the wrong value, such as `{ age: { $type: 'string' } }`. `{ age: null }` also matches documents that lack the field, and lists that hold a `null`. `$type` looks at the elements of a list too, so for a field that should be a list and is not, add `$not`: `{ tags: { $type: 'string', $not: { $type: 'array' } } }`.
 - Compare `countDocuments` of the filter with the number the script printed. If it finds more, it catches documents the script did not name: stop. If it finds fewer, the rest differ in some way, and need an update of their own; do not widen the filter to reach them.
 - For a field of a variant, add the discriminator to the filter, or the update writes the field into other variants. Use the stored names of fields.
 - For a field of an embedded document, require that the document is there, such as `home: { $type: 'object' }`, or the update creates it.
-- For a path with `[]`, rebuild the list with `$map`.
+- For a path with `[]`, change elements with `$map`, and remove them with `$filter`: `db.users.updateMany({ tags: { $elemMatch: { $eq: null } } }, [{ $set: { tags: { $filter: { input: '$tags', cond: { $ne: ['$$this', null] } } } } }])`.
 - Convert with `$convert`, and give the field itself as `onError`, so that a value that cannot be converted stays: `{ $convert: { input: '$age', to: 'int', onError: '$age' } }`. With `onError: null` it would be lost. `to: 'int'` also cuts off a fraction without an error. `$toInt` and the like stop the update halfway.
-- If the collection has a validator, write all the broken fields of a document in one update. Otherwise MongoDB refuses it with error 121, `Document failed validation`, `updateAndCount` included, and an `updateMany` stops at that document with the ones before it changed. Only when one update can't repair them all, pass `{ bypassDocumentValidation: true }` to the driver's command.
-- MongoDB cannot change an `_id`; ask the user.
+- If the collection has a validator, write all the broken fields of a document in one update. Otherwise MongoDB refuses it with error 121, `Document failed validation`, `updateAndCount` included, and an `updateMany` stops at that document with the ones before it changed. Only when one update can't repair them all, pass `{ bypassDocumentValidation: true }` to the driver's command. A key the contract does not name causes error 121 too, and neither the script nor a read reports it. Never delete such a key to satisfy the validator: ask the user whether to add it to the contract or to remove it.
+- MongoDB cannot change an `_id`, so repairing one means a new document in place of the old one, and other collections may refer to the old id. Ask the user first.
 
 If a collection stores several models without a discriminator, the script also reports each model's documents under the other models. Nothing is wrong with those documents; do not change them. Reading one of the models now fails on them, so give the models a discriminator, or store them in separate collections. Until then, add a filter to each query on a field that only its own documents have: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. Do so even where a read succeeds, because a document of the other model that happens to have every required field comes back as a row.
 
