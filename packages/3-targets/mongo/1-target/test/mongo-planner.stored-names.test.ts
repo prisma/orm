@@ -391,7 +391,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename collection "readings" to "measurements": collection "readings" is a time-series collection',
-          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Store the models in "readings" again (with collection: "readings" on the model); then run `prisma contract emit`; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
+          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Store the models in "readings" again (with collection: "readings" on the model in TypeScript, or @@map("readings") in PSL); then run `prisma contract emit`; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
         },
       ],
     });
@@ -411,7 +411,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
-          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Give the field its stored name "value" again (with .mongo({ field: "value" }) on the field); then run `prisma contract emit`; then run the command again.',
+          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Give the field its stored name "value" again (with .mongo({ field: "value" }) in TypeScript, or @map("value") in PSL); then run `prisma contract emit`; then run the command again.',
         },
       ],
     });
