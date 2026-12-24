@@ -52,11 +52,11 @@ In a Prisma schema:
 
 Then run `contract emit`.
 
-**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, run `db sign`, which records the new contract.
+**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
 
 **With migrations,** first run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
 
-- **Pending in every database,** because MongoDB refuses the index. Delete that migration's folder and the folders of all migrations after it, which cannot have applied either. First copy any code you wrote in the `migration.ts` of each. Run `migration plan`, which writes one migration for all their changes, and put your code back into it. Changing only the collation in the old `migration.ts` is not enough, because that migration still leads to the old contract.
+- **Pending in every database,** because MongoDB refuses the index. Delete that migration's folder and the folders of all migrations after it, which cannot have applied either. First copy any code you wrote in the `migration.ts` of each. Run `migration plan`, which writes one migration for all their changes, and put your code back into it. Then run that file with `node migrations/app/<folder>/migration.ts`, because `db migrate` applies the `ops.json` beside it, which only that run writes. Changing only the collation in the old `migration.ts` is not enough, because that migration still leads to the old contract.
 - **Applied in at least one,** because somebody created the index there by hand. Do not delete a migration. Run `migration plan` and then `db migrate`. Where that stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand in that database and run `db migrate` again. A new database still cannot run the old migration, as before the upgrade.
 
 ## `mongo-equal-indexes-by-collation`
@@ -77,7 +77,7 @@ For example, in a Prisma schema:
 
 First find out whether a database has both indexes, with the command in the next section. That is possible only when somebody created the collection by hand with a default collation that the contract does not set.
 
-- **No database has both.** Remove one from the contract: the one that no database has, or either if none has any. Run `contract emit`. Without migrations, run `db update`, or `db sign` if that refuses. With migrations, the one that creates the second index is pending in every database: replace it as the first case of the section above describes.
+- **No database has both.** Remove one from the contract: the one that no database has, or either if none has any. Run `contract emit`. Without migrations, run `db update`. If that refuses, create the remaining index by hand, unless it exists, and run `db sign`. With migrations, the one that creates the second index is pending in every database: replace it as the first case of the section above describes.
 - **A database has both.** Keep both, and write the collection's collation on the index that has it, with every field that the command prints except `version`: in TypeScript in `collation`, in a Prisma schema in arguments such as `collationLocale: "en", collationStrength: 2`. Run `contract emit`. Without migrations, run `db sign`, because `db update` refuses such a collection, as before. With migrations, run `migration plan` and `db migrate`, which build that index again.
 
 `contract emit` compares collations as they are written. It accepts an index without a collation beside one that writes only part of a collation, such as `{ locale: 'en' }`, and creating the two can then fail. Look at what MongoDB fills in for the fields left out, such as `strength: 3`. If that gives the collection's default collation, the two are one index: remove one. If not, write the field in which they differ. Otherwise the command that creates them can stop with `MIGRATION.PRECHECK_FAILED`. If its message suggests `db sign`, that does not help here.
@@ -114,19 +114,21 @@ This is the safe choice, and the only one for a text or 2d index. It changes not
 
 So before you start, tell the owner of the application in which databases the index would change, and what that means for a unique index. If it would change in none, go on.
 
+If Prisma does not manage the collection (its control policy is not `managed`), `migration plan` and `db update` write nothing for the index. Then, in a database where the index is not `simple` yet, replace it by hand before you run `db migrate` or `db update` there. Otherwise they can stop with `MIGRATION.SCHEMA_VERIFY_FAILED`.
+
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
 2. Run `contract emit`.
-3. Without migrations, run `db update` on each database, and stop here. If it refuses because the contract does not set the collection's default collation, run `db sign` instead.
+3. Without migrations, run `db update` on each database, and stop here. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
 4. With migrations, run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
 5. Run `db migrate` on each database. Where it stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand, for example `db.people.dropIndex('email_1')`, and run `db migrate` again at once: it creates the index. Do not drop the index where `db migrate` does not stop at it, because then nothing creates it again.
-
-If Prisma does not manage the collection (its control policy is not `managed`), `migration plan` and `db update` write nothing for the index. In a database where it is not `simple` yet, replace it by hand.
 
 ### Use the collection's collation, if the owner wants it
 
 Never do this for a text or 2d index: MongoDB does not create one with another collation than `simple`.
 
 The contract and the migrations stay as they are. In each database where the index is `simple`, replace it by hand. Give the new index the same keys and options, such as `unique`, `sparse` or a filter, and no collation. Build it under another name first. If that fails, the old index is still there and nothing is lost.
+
+Stop writes to the collection before step 1, and allow them again when step 2 has finished. A write in between can add an equal value, and then the last build fails and the collection has no index. If that happens, resolve the equal values and run the last `createIndex` again.
 
 ```js
 // 1. Build it beside the old one. If this fails, stop here.
@@ -166,6 +168,8 @@ A migration written before the upgrade can hold a `dropIndex` for the index. In 
 MongoDB creates an index on the `metaField` and `timeField` of a time-series collection by itself, such as `team_1_at_1`. In a collection with a default collation, MongoDB 7.0 makes it `simple`, and MongoDB 8 gives it the collection's collation. This matters only when the contract lists that index.
 
 Do not drop it. Remove it from the contract and run `contract emit`. Then run `db update`, or `migration plan` and `db migrate`. None of them drops the index: MongoDB allows no validator on a time-series collection, so its control policy is not `managed`, and Prisma leaves its indexes alone. Only `db verify --strict` reports it.
+
+With migrations, an old migration that creates this index now stops with `MIGRATION.PRECHECK_FAILED` on a new MongoDB 7.0 database: drop the index by hand in that new database, and run `db migrate` again.
 
 ### A run that stopped before the upgrade
 
