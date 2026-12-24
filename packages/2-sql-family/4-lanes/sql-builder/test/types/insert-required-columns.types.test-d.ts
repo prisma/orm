@@ -80,6 +80,38 @@ const contract = defineContract({
 declare const db: Db<typeof contract>;
 declare const widened: Db<Contract<SqlStorage>>;
 
+test('insert from a select checks destination columns and the remaining bound inputs', () => {
+  const source = db.public.thing;
+  source.insert(source.select('code', 'id'));
+  source.insert(source.select('id'), { code: 'copy' });
+  source.insert(
+    source.select((f) => ({ code: f.code })),
+    { id: 2 },
+  );
+  // @ts-expect-error an execution-time generator cannot supply one value per selected row
+  db.shadow.thing.insert(source.select('id'));
+  db.public.account.insert(
+    source.select((f) => ({ email: f.code })),
+    {
+      token: 'token',
+      revision: 'revision',
+    },
+  );
+  // @ts-expect-error missing required code
+  source.insert(source.select('id'));
+  // @ts-expect-error code needs a string
+  source.insert(source.select('id'), { code: 1 });
+  // @ts-expect-error selected columns cannot also be bound
+  source.insert(source.select('id'), { id: 1, code: 'copy' });
+  // @ts-expect-error wrong column codec
+  source.insert(source.select((f) => ({ code: f.id, id: f.id })));
+  // @ts-expect-error misspelled destination alias
+  source.insert(source.select((f) => ({ id: f.id, code: f.code, typo: f.id })));
+  const nullable = db.public.account.select((f) => ({ code: f.nickname }));
+  // @ts-expect-error a nullable field cannot supply a required column
+  source.insert(nullable, { id: 1 });
+});
+
 type AccountRow = Parameters<typeof db.public.account.insert>[0][number];
 type StampRow = Parameters<typeof db.public.stamp.insert>[0][number];
 

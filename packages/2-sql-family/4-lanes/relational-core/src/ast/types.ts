@@ -2077,18 +2077,29 @@ export class InsertAst extends QueryAst {
   readonly kind = 'insert' as const;
   readonly table: TableSource;
   readonly rows: ReadonlyArray<Readonly<Record<string, InsertValue>>>;
+  readonly select: SelectAst | undefined;
   readonly onConflict: InsertOnConflict | undefined;
   readonly returning: ReadonlyArray<ProjectionItem> | undefined;
 
   constructor(
     table: TableSource,
-    rows: ReadonlyArray<Record<string, InsertValue>> = [{}],
+    source: ReadonlyArray<Record<string, InsertValue>> | SelectAst = [{}],
     onConflict?: InsertOnConflict,
     returning?: ReadonlyArray<ProjectionItem>,
   ) {
     super();
     this.table = table;
-    this.rows = freezeRows(rows);
+    if (source instanceof SelectAst) {
+      if (source.projection.length === 0) {
+        throw structuredError('RUNTIME.AST_INVALID', 'INSERT from SELECT requires a projection', {
+          meta: { node: 'insert' },
+        });
+      }
+      this.select = source;
+      this.rows = Object.freeze([]);
+    } else {
+      this.rows = freezeRows(source);
+    }
     this.onConflict = onConflict;
     this.returning = returning && returning.length > 0 ? frozenArrayCopy(returning) : undefined;
     this.freeze();
@@ -2107,35 +2118,29 @@ export class InsertAst extends QueryAst {
     );
   }
 
+  withSelect(select: SelectAst): InsertAst {
+    return new InsertAst(this.table, select, this.onConflict, this.returning);
+  }
+
   withReturning(returning: ReadonlyArray<ProjectionItem> | undefined): InsertAst {
-    return new InsertAst(
-      this.table,
-      this.rows.map((row) => ({ ...row })),
-      this.onConflict,
-      returning,
-    );
+    return new InsertAst(this.table, this.select ?? this.rows, this.onConflict, returning);
   }
 
   withOnConflict(onConflict: InsertOnConflict | undefined): InsertAst {
-    return new InsertAst(
-      this.table,
-      this.rows.map((row) => ({ ...row })),
-      onConflict,
-      this.returning,
-    );
+    return new InsertAst(this.table, this.select ?? this.rows, onConflict, this.returning);
   }
 
   rewrite(rewriter: AstRewriter): InsertAst {
     return new InsertAst(
       rewriteTableSource(this.table, rewriter),
-      this.rows.map((row) => rewriteInsertRow(row, rewriter)),
+      this.select?.rewrite(rewriter) ?? this.rows.map((row) => rewriteInsertRow(row, rewriter)),
       this.onConflict ? rewriteOnConflict(this.onConflict, rewriter) : undefined,
       this.returning?.map((item) => rewriteProjectionItem(item, rewriter)),
     );
   }
 
   override collectParamRefs(): AnyParamRef[] {
-    const refs: AnyParamRef[] = [];
+    const refs: AnyParamRef[] = this.select?.collectParamRefs() ?? [];
     for (const row of this.rows) {
       for (const value of Object.values(row)) {
         if (value.kind === 'param-ref' || value.kind === 'prepared-param-ref') {

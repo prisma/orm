@@ -170,9 +170,9 @@ test('sql-builder: a nullable native-enum column (pg.enum(E)?) types as union | 
 test('sql-builder insert: a native-enum column rejects an out-of-set literal', () => {
   const db = null as unknown as NativeEnumDb;
 
+  // @ts-expect-error 'nope' is not in the 'aal1' | 'aal2' | 'aal3' union
   db.auth.AuthSession.insert([
     {
-      // @ts-expect-error 'nope' is not in the 'aal1' | 'aal2' | 'aal3' union
       aal: 'nope',
     },
   ]);

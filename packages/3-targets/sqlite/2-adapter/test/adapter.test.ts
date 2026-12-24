@@ -398,6 +398,34 @@ describe('SQLite adapter', () => {
   });
 
   describe('INSERT', () => {
+    it('disambiguates ON CONFLICT after an unfiltered select', () => {
+      const source = SelectAst.from(TableSource.named('post')).withProjection([
+        ProjectionItem.of('id', ColumnRef.of('post', 'userId')),
+      ]);
+      const ast = InsertAst.into(TableSource.named('user'))
+        .withSelect(source)
+        .withOnConflict(InsertOnConflict.on([ColumnRef.of('user', 'id')]).doNothing());
+      expect(adapter.lower(ast, { contract }).sql).toContain(
+        'FROM "post" WHERE TRUE ON CONFLICT ("id") DO NOTHING',
+      );
+    });
+
+    it('numbers the projection and predicate parameters in an insert from a select', () => {
+      const source = SelectAst.from(TableSource.named('post'))
+        .withProjection([
+          ProjectionItem.of('id', ColumnRef.of('post', 'userId')),
+          ProjectionItem.of('email', ParamRef.of('a@example.com')),
+        ])
+        .withWhere(BinaryExpr.eq(ColumnRef.of('post', 'id'), ParamRef.of(7)));
+      const ast = InsertAst.into(TableSource.named('user')).withSelect(source);
+
+      const lowered = adapter.lower(ast, { contract });
+      expect(lowered.sql).toBe(
+        'INSERT INTO "user" ("id", "email") SELECT "post"."userId" AS "id", ?1 AS "email" FROM "post" WHERE "post"."id" = ?2',
+      );
+      expect(lowered.params).toEqual(litParams('a@example.com', 7));
+    });
+
     it('renders insert with numbered params', () => {
       const ast = InsertAst.into(TableSource.named('user')).withRows([
         {

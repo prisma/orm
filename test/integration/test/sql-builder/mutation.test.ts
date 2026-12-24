@@ -4,6 +4,23 @@ import { setupIntegrationTest, timeouts } from './setup';
 describe('integration: mutations', { timeout: timeouts.databaseOperation }, () => {
   const { db, runtime } = setupIntegrationTest();
 
+  it('inserts a row only when its source matches, binding constants alongside columns', async () => {
+    const { users, posts } = db().public;
+    const insert = (userId: number) =>
+      posts
+        .insert(
+          users.select((f) => ({ user_id: f.id })).where((f, fn) => fn.eq(f.id, userId)),
+          { id: 505, title: "Alice's post", views: 0 },
+        )
+        .returning('id', 'title', 'user_id')
+        .build();
+
+    expect(await runtime().query(insert(999))).toEqual([]);
+    expect(await runtime().query(insert(1))).toEqual([
+      { id: 505, title: "Alice's post", user_id: 1 },
+    ]);
+  });
+
   it('INSERT returns inserted row via returning', async () => {
     const row = await runtime()
       .query(
