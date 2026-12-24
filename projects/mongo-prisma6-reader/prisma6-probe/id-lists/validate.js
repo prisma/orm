@@ -76,7 +76,10 @@ for (const [name, schema] of Object.entries(cases)) {
     { encoding: 'utf8' },
   );
   const text = stripVTControlCharacters(`${stdout}${stderr}`);
-  if (!/^error:|is valid/m.test(text)) throw new Error(`No verdict for "${name}":\n${text}`);
+  if (!/^error:|is valid/m.test(text)) {
+    console.error(`No verdict for "${name}":\n${text}`);
+    process.exit(1);
+  }
   const said = text.split('\n').filter((line) => /^error:|^- Warning|is valid/.test(line));
   console.log(`--- ${name}\n${said.join('\n')}`);
 }
