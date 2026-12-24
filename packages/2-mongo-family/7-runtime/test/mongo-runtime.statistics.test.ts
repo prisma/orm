@@ -119,7 +119,7 @@ describe('MongoRuntime statement statistics', () => {
 
     await expect(runtime.execute(createPlan())).rejects.toMatchObject({
       code: 'RUNTIME.MONGO_STATISTICS_RESULT_INVALID',
-      meta: { countField: 'matchedCount' },
+      details: { countField: 'matchedCount' },
     });
   });
 });

@@ -35,7 +35,9 @@ describe('mongoRaw', () => {
         ...ormContractJson,
         roots: { users: crossRef('Task') },
       });
-      const plan = mongoRaw({ context: contextOf(ownRoots) }).collection('users').aggregate([]);
+      const plan = mongoRaw({ context: contextOf(ownRoots) })
+        .collection('users')
+        .aggregate([]);
       expect(plan.build().collection).toBe('users');
     });
 

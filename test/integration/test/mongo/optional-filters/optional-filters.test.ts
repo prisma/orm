@@ -197,9 +197,7 @@ describe('optional filters on the MongoDB ORM', () => {
           await mongoDb.collection('articles').countDocuments({ stock: 9, status: 'archived' }),
         ).toBe(documents.length);
 
-        expect((await db.Article.where(all()).deleteAll().toArray()).length).toBe(
-          documents.length,
-        );
+        expect((await db.Article.where(all()).deleteAll().toArray()).length).toBe(documents.length);
         expect(await mongoDb.collection('articles').countDocuments()).toBe(0);
       }),
     timeouts.spinUpMongoMemoryServer,

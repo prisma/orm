@@ -4,31 +4,31 @@
   "target": "mongo",
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
-    "carts": {
+    "Cart": {
       "model": "Cart",
       "namespace": "unbound"
     },
-    "events": {
+    "Event": {
       "model": "Event",
       "namespace": "unbound"
     },
-    "invoices": {
+    "Invoice": {
       "model": "Invoice",
       "namespace": "unbound"
     },
-    "locations": {
+    "Location": {
       "model": "Location",
       "namespace": "unbound"
     },
-    "orders": {
+    "Order": {
       "model": "Order",
       "namespace": "unbound"
     },
-    "products": {
+    "Product": {
       "model": "Product",
       "namespace": "unbound"
     },
-    "users": {
+    "User": {
       "model": "User",
       "namespace": "unbound"
     }

@@ -52,7 +52,7 @@ describe('the compile error for a collection that stores several root models', (
     'names the models first, in from() and inside lookup()',
     () => {
       const refusal =
-        "Argument of type '\"animals\"' is not assignable to parameter of type '\"animals\" & CollectionStoresSeveralModels<\"Cat\" | \"Dog\">'.";
+        'Argument of type \'"animals"\' is not assignable to parameter of type \'"animals" & CollectionStoresSeveralModels<"Cat" | "Dog">\'.';
       expect(firstMessageOfEachLine()).toEqual([refusal, refusal]);
     },
     timeouts.typeScriptCompilation,

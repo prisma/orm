@@ -46,12 +46,14 @@ export type CollectionRootModelName<
 
 type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : true) : never;
 
-type SharedCollection<TContract extends MongoContract, Collection extends string> =
-  Collection extends string
-    ? true extends IsUnion<CollectionRootModelName<TContract, Collection>>
-      ? Collection
-      : never
-    : never;
+type SharedCollection<
+  TContract extends MongoContract,
+  Collection extends string,
+> = Collection extends string
+  ? true extends IsUnion<CollectionRootModelName<TContract, Collection>>
+    ? Collection
+    : never
+  : never;
 
 /** What the compiler reports for a collection that stores the root models `Models`: no document says which of them it belongs to, so its fields have no one type. */
 export interface CollectionStoresSeveralModels<Models extends string> {

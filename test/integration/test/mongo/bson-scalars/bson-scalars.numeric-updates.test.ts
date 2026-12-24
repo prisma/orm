@@ -19,12 +19,16 @@ describe('Mongo nullable Int32, Double and Int64 fields', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const tally = await db.Tally.create({ hits: 2, ratio: 1.5, total: 4n });
 
-        await db.Tally
-          .where({ id: tally.id })
-          .updateFirst((t) => [t.hits.inc(3), t.ratio.mul(2), t.total.inc(1n)]);
-        const updated = await db.Tally
-          .where({ id: tally.id })
-          .updateFirst((t) => [t.hits.mul(2), t.ratio.inc(0.5), t.total.mul(3n)]);
+        await db.Tally.where({ id: tally.id }).updateFirst((t) => [
+          t.hits.inc(3),
+          t.ratio.mul(2),
+          t.total.inc(1n),
+        ]);
+        const updated = await db.Tally.where({ id: tally.id }).updateFirst((t) => [
+          t.hits.mul(2),
+          t.ratio.inc(0.5),
+          t.total.mul(3n),
+        ]);
 
         expect(updated).toEqual({ id: tally.id, hits: 10, ratio: 3.5, total: 15n });
       }),
@@ -38,9 +42,10 @@ describe('Mongo nullable Int32, Double and Int64 fields', () => {
         const _id = new ObjectId();
         await mongoDb.collection('tallies').insertOne({ _id });
 
-        const updated = await db.Tally
-          .where({ id: _id.toHexString() })
-          .updateFirst((t) => [t.hits.inc(3), t.ratio.mul(2)]);
+        const updated = await db.Tally.where({ id: _id.toHexString() }).updateFirst((t) => [
+          t.hits.inc(3),
+          t.ratio.mul(2),
+        ]);
 
         expect(updated).toEqual({ id: _id.toHexString(), hits: 3, ratio: 0, total: null });
       }),

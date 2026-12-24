@@ -5,6 +5,7 @@ import type {
   OneRootModel,
   RootCollectionName,
 } from '@internal/mongo-contract';
+import { blindCast } from '@internal/utils/casts';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
 import { ormError } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
@@ -124,19 +125,15 @@ export function createLookupFrom<
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
 >(contract: TContract): LookupFrom<TContract, Shape, Nested> {
-  return <Collection extends RootCollectionName<TContract>>(
-    collection: Collection & OneRootModel<TContract, Collection>,
-  ) =>
-    createLookupBuilder<
-      TContract,
-      Shape,
-      Nested,
-      Collection,
-      ModelOf<TContract, Collection>
-    >({
+  return blindCast<
+    LookupFrom<TContract, Shape, Nested>,
+    'the checker cannot compare parameter types that depend on their own type parameter; rootModelStoredIn refuses what the type refuses'
+  >((collection: string) =>
+    createLookupBuilder<TContract, Shape, Nested, string, string>({
       collection,
       modelName: rootModelStoredIn(contract, collection, 'lookup() from()'),
-    });
+    }),
+  );
 }
 
 interface LookupBuilderRuntimeState {
@@ -150,7 +147,9 @@ function createLookupBuilder<
   Nested extends Record<string, DocField>,
   Collection extends string,
   ModelName extends string,
->(state: LookupBuilderRuntimeState): LookupBuilder<TContract, Shape, Nested, Collection, ModelName> {
+>(
+  state: LookupBuilderRuntimeState,
+): LookupBuilder<TContract, Shape, Nested, Collection, ModelName> {
   return {
     on(cb) {
       const localAccessor = createFieldAccessor<Shape, Nested>();
@@ -226,9 +225,7 @@ function assertLeafExpression(
  * intentionally underscore-prefixed and brand-checked here so user code
  * cannot synthesise a fake spec; this is the single ingress point.
  */
-export function extractLookupResult(
-  result: LookupResult<string, string, string>,
-): {
+export function extractLookupResult(result: LookupResult<string, string, string>): {
   readonly foreignCollection: string;
   readonly localField: string;
   readonly foreignField: string;

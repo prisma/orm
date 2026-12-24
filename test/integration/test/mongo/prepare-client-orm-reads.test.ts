@@ -75,8 +75,7 @@ describe('db.prepare with ORM reads through mongo()', {
     const page = await db.prepare(
       { tag: 'mongo/string@1', skip: 'mongo/int32@1', take: 'mongo/int32@1' },
       (p) =>
-        db.orm.Member
-          .where({ tags: p.tag })
+        db.orm.Member.where({ tags: p.tag })
           .select('name')
           .orderBy({ name: 1 })
           .offset(p.skip)
@@ -132,8 +131,7 @@ describe('db.prepare with ORM reads through mongo()', {
     const byNickname = await db.prepare(
       { nickname: { codecId: 'mongo/string@1', nullable: true } },
       (p) =>
-        db.orm.Member
-          .where({ nickname: p.nickname })
+        db.orm.Member.where({ nickname: p.nickname })
           .select('name')
           .orderBy({ name: 1 })
           .prepared.all(),
@@ -153,8 +151,7 @@ describe('db.prepare with ORM reads through mongo()', {
       db.orm.Member.where({ _id: p.id }).select('name').prepared.first(),
     );
     const byTeam = await db.prepare({ teamId: 'mongo/objectId@1' }, (p) =>
-      db.orm.Member
-        .where(MongoFieldFilter.eq('teamId', p.teamId))
+      db.orm.Member.where(MongoFieldFilter.eq('teamId', p.teamId))
         .select('name')
         .orderBy({ name: 1 })
         .prepared.all(),

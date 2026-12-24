@@ -107,9 +107,9 @@ describe('ports/prisma/functional/composites/list/updateMany', () => {
         const id = new ObjectId().toHexString();
         await db.CommentRequiredList.create(seedA(id));
 
-        const count = await db.CommentRequiredList
-          .where({ id })
-          .updateAndCount((u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })]);
+        const count = await db.CommentRequiredList.where({ id }).updateAndCount((u) => [
+          u.contents.push({ text: 'Goodbye World', upvotes: [] }),
+        ]);
 
         expect(count).toBe(1);
       }),

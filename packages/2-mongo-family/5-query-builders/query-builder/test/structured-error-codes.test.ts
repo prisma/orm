@@ -6,7 +6,7 @@ import { mongoQuery } from '../src/query';
 import type { ModelToDocShape } from '../src/types';
 import { contextOf } from './fixtures/test-context';
 import type { TContract } from './fixtures/test-contract';
-import { testContract, testContractJson } from './fixtures/test-contract';
+import { testContract } from './fixtures/test-contract';
 
 const orders = () => mongoQuery({ context: contextOf(testContract) }).from('orders');
 

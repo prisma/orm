@@ -377,5 +377,4 @@ describe('mongoQuery()', () => {
     const plan = builder.build();
     expect(plan.collection).toBe('orders');
   });
-
 });

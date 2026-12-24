@@ -12,6 +12,7 @@ import type {
   MongoExecutionContext,
   MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
+import { blindCast } from '@internal/utils/casts';
 import { contractError } from './contract-errors';
 import { asMongoContract, type CollectionHandle, createCollectionHandle } from './state-classes';
 
@@ -46,9 +47,10 @@ export function mongoQuery<
 >(options: { readonly context: MongoExecutionContext<TContract> }): QueryRoot<TContract> {
   const { contract } = options.context;
   return {
-    from<K extends RootCollectionName<TContract>>(collection: K & OneRootModel<TContract, K>) {
-      return createCollectionHandle<TContract, K>(contract, collection);
-    },
+    from: blindCast<
+      QueryRoot<TContract>['from'],
+      'the checker cannot compare parameter types that depend on their own type parameter; createCollectionHandle refuses what the type refuses'
+    >((collection: string) => createCollectionHandle(contract, collection)),
     rawCommand<C extends AnyMongoCommand>(command: C): MongoQueryPlan<unknown, C> {
       const c = asMongoContract(contract);
       const storageHash = c.storage?.storageHash;

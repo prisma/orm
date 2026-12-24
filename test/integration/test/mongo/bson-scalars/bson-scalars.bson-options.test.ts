@@ -45,22 +45,20 @@ describe('Mongo Binary fields under the client`s BSON options', {
         thumbnail: bytes,
         meta: { a: 'b' },
       });
-      const [listed] = await db.orm.Series
-        .createAll([
-          {
-            ints: [],
-            doubles: [],
-            longs: [],
-            ids: [],
-            decimals: [],
-            bytes: [bytes],
-            words: [],
-            flags: [],
-            dates: [],
-            points: [],
-          },
-        ])
-        .toArray();
+      const [listed] = await db.orm.Series.createAll([
+        {
+          ints: [],
+          doubles: [],
+          longs: [],
+          ids: [],
+          decimals: [],
+          bytes: [bytes],
+          words: [],
+          flags: [],
+          dates: [],
+          points: [],
+        },
+      ]).toArray();
       const read = await db.orm.Post.where({ id: created.id }).first();
 
       for (const value of [created.thumbnail, listed?.bytes[0], read?.thumbnail]) {

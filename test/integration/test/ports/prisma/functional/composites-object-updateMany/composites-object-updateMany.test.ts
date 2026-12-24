@@ -192,9 +192,9 @@ describe('ports/prisma/functional/composites/object/updateMany', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const count = await db.CommentOptional
-            .where({ id })
-            .updateAndCount((u) => [u.content.unset()]);
+          const count = await db.CommentOptional.where({ id }).updateAndCount((u) => [
+            u.content.unset(),
+          ]);
 
           expect(count).toBe(1);
         }),

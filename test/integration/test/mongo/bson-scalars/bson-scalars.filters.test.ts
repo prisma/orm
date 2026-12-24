@@ -26,8 +26,7 @@ describe('Mongo where filters on a Bson field', () => {
         }
         await db.Post.create({ ...post, raw: 'other' });
 
-        const count = async (filter: MongoFilterExpr) =>
-          (await db.Post.where(filter).all()).length;
+        const count = async (filter: MongoFilterExpr) => (await db.Post.where(filter).all()).length;
 
         expect({
           objectId: await count(MongoFieldFilter.eq('raw', objectId as never)),
@@ -62,8 +61,7 @@ describe('Mongo where filters on a Bson field', () => {
         try {
           const runtime = await facade.runtime();
           const matched = async (filter: MongoFilterExpr) =>
-            (await runtime.query(facade.mql.from('posts').match(filter).build()).toArray())
-              .length;
+            (await runtime.query(facade.mql.from('posts').match(filter).build()).toArray()).length;
 
           expect({
             ormSubPath: (

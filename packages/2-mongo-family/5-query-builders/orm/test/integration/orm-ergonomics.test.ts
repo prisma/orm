@@ -93,9 +93,9 @@ describe('ORM ergonomics integration', {
     it('updateFirst() returns the document decoded like a read', async () => {
       const orm = mongoOrm({ context, runtime });
       const created = await orm.User.create(defaultUserData);
-      const updated = await orm.User
-        .where({ _id: created._id as string })
-        .updateFirst({ name: 'Renamed' });
+      const updated = await orm.User.where({ _id: created._id as string }).updateFirst({
+        name: 'Renamed',
+      });
       expect(updated).not.toBeNull();
       expect((updated as Record<string, unknown>)['_id']).toBe(created._id);
     });
@@ -155,9 +155,9 @@ describe('ORM ergonomics integration', {
     it('$push adds element to array field', async () => {
       const orm = mongoOrm({ context, runtime });
       const user = await orm.User.create(defaultUserData);
-      const updated = await orm.User
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u.tags.push('admin')]);
+      const updated = await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u.tags.push('admin'),
+      ]);
       expect(updated).not.toBeNull();
 
       const oid = getUserId(user as Record<string, unknown>);
@@ -191,9 +191,9 @@ describe('ORM ergonomics integration', {
         ...defaultUserData,
         homeAddress: { city: 'SF', country: 'US' },
       });
-      await orm.User
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u('homeAddress.city').set('NYC')]);
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u('homeAddress.city').set('NYC'),
+      ]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -203,9 +203,10 @@ describe('ORM ergonomics integration', {
     it('multiple operations in one callback are applied together', async () => {
       const orm = mongoOrm({ context, runtime });
       const user = await orm.User.create(defaultUserData);
-      await orm.User
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u.tags.push('admin'), u.loginCount.inc(5)]);
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u.tags.push('admin'),
+        u.loginCount.inc(5),
+      ]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -219,9 +220,9 @@ describe('ORM ergonomics integration', {
       await orm.User.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
 
       const rows: unknown[] = [];
-      for await (const row of orm.User
-        .where({ loginCount: 0 })
-        .updateAll((u: FieldAccessor<Contract, 'User'>) => [u.loginCount.inc(1)])) {
+      for await (const row of orm.User.where({ loginCount: 0 }).updateAll(
+        (u: FieldAccessor<Contract, 'User'>) => [u.loginCount.inc(1)],
+      )) {
         rows.push(row);
       }
       expect(rows).toHaveLength(2);
@@ -262,8 +263,7 @@ describe('ORM ergonomics integration', {
         assigneeId: user._id as string,
       } as never);
 
-      const result = await orm.User
-        .include('tasks')
+      const result = await orm.User.include('tasks')
         .where({ _id: user._id as string })
         .first();
       expect(result).not.toBeNull();
@@ -277,8 +277,7 @@ describe('ORM ergonomics integration', {
       const orm = mongoOrm({ context, runtime });
       const user = await orm.User.create(defaultUserData);
 
-      const result = await orm.User
-        .include('tasks')
+      const result = await orm.User.include('tasks')
         .where({ _id: user._id as string })
         .first();
       expect(result).not.toBeNull();
@@ -295,8 +294,7 @@ describe('ORM ergonomics integration', {
         assigneeId: user._id as string,
       } as never);
 
-      const result = await orm.User
-        .select('name')
+      const result = await orm.User.select('name')
         .include('tasks')
         .where({ _id: user._id as string })
         .first();

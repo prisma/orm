@@ -2613,6 +2613,9 @@ importers:
         specifier: workspace:8.0.1
         version: link:../../../1-framework/0-foundation/utils
     devDependencies:
+      '@repo/test-utils':
+        specifier: workspace:8.0.1
+        version: link:../../../../test/utils
       '@repo/tsconfig':
         specifier: workspace:8.0.1
         version: link:../../../0-config/tsconfig

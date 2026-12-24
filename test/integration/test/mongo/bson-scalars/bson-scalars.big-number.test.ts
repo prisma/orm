@@ -93,9 +93,9 @@ describe('a bare Decimal on MongoDB', () => {
           db.Purse.where({ code: new BigNumber('2.40') }).first(),
           db.Purse.where({ code: new BigNumber('7') }).first(),
         ]);
-        const greater = await db.Purse
-          .where(MongoFieldFilter.gt('amount', new BigNumber('1.5') as never))
-          .all();
+        const greater = await db.Purse.where(
+          MongoFieldFilter.gt('amount', new BigNumber('1.5') as never),
+        ).all();
         expect({
           found: found.map((row) => (row === null ? null : described(row.code))),
           greater: greater.map((row) => described(row.amount)),
@@ -133,12 +133,12 @@ describe('a bare Decimal on MongoDB', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         await db.Purse.create(purse('1.25', '1'));
-        await db.Purse
-          .where({ code: new BigNumber('1') })
-          .updateFirst((u) => [u.amount.mul(new BigNumber('2'))]);
-        await db.Purse
-          .where({ code: new BigNumber('1') })
-          .updateFirst((u) => [u.amount.inc(new BigNumber('0.5'))]);
+        await db.Purse.where({ code: new BigNumber('1') }).updateFirst((u) => [
+          u.amount.mul(new BigNumber('2')),
+        ]);
+        await db.Purse.where({ code: new BigNumber('1') }).updateFirst((u) => [
+          u.amount.inc(new BigNumber('0.5')),
+        ]);
         const row = await db.Purse.where({ code: new BigNumber('1') }).first();
         expect(described(row?.amount)).toEqual({ bigNumber: '3' });
       }),

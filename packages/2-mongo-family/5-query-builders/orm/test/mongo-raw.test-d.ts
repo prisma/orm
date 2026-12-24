@@ -20,7 +20,7 @@ test('collection accepts collection names', () => {
   expectTypeOf<Raw['collection']>().toBeCallableWith('users');
 });
 
-test('collection rejects a name that is no collection, such as a model's', () => {
+test('collection rejects a name that is no collection, such as the name of a model', () => {
   // @ts-expect-error - 'nonexistent' is not a collection
   expectTypeOf<Raw['collection']>().toBeCallableWith('nonexistent');
   // @ts-expect-error - 'User' is a model

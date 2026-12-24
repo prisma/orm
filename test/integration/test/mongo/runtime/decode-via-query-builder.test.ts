@@ -26,7 +26,7 @@ import { withMongod } from './setup';
 
 const q = mongoStatic({
   contract: contractFromJson<TDecodeFixtureContract>(decodeFixtureContractJson),
-}).query;
+}).mql;
 
 describe('Mongo runtime decode integration via query-builder', {
   timeout: timeouts.spinUpMongoMemoryServer,

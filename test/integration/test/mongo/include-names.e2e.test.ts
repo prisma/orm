@@ -175,8 +175,7 @@ describe('include() of a relation whose name a stored field has', () => {
       withPosts(async ({ db }) => {
         const titles = async (direction: 1 | -1) =>
           (
-            await db.Post
-              .select('title')
+            await db.Post.select('title')
               .orderBy({ editorId: direction })
               .include('editor')
               .all()

@@ -212,14 +212,10 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         const id = String((await db.User.create(ada as never)).id);
-        const updated = await db.User
-          .where({ id })
-          .updateFirst((u) => [
-            u.visits.inc(2),
-            (u as never as (path: string) => typeof u.displayName)('addresses.0.street').set(
-              'Side',
-            ),
-          ]);
+        const updated = await db.User.where({ id }).updateFirst((u) => [
+          u.visits.inc(2),
+          (u as never as (path: string) => typeof u.displayName)('addresses.0.street').set('Side'),
+        ]);
         const inserted = await db.User.where({ displayName: 'Cy' }).upsert({
           create: { ...ada, displayName: 'Cy' } as never,
           update: { visits: 5 },

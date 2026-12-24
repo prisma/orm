@@ -61,12 +61,14 @@ describe('Mongo Int64 and Decimal128 fields', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await db.Author.create({ karma: 2n ** 60n, balance: '1.25', role: 'USER' });
 
-        await db.Author
-          .where({ role: 'USER' })
-          .updateFirst((u) => [u.karma.inc(3n), u.balance.mul('2')]);
-        await db.Author
-          .where({ role: 'USER' })
-          .updateFirst((u) => [u.karma.mul(2n), u.balance.inc('0.5')]);
+        await db.Author.where({ role: 'USER' }).updateFirst((u) => [
+          u.karma.inc(3n),
+          u.balance.mul('2'),
+        ]);
+        await db.Author.where({ role: 'USER' }).updateFirst((u) => [
+          u.karma.mul(2n),
+          u.balance.inc('0.5'),
+        ]);
 
         expect(await db.Author.where({ role: 'USER' }).first()).toMatchObject({
           karma: (2n ** 60n + 3n) * 2n,

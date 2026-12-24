@@ -81,18 +81,15 @@ describe('Mongo list fields', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await db.Series.create(empty);
 
-        await db.Series
-          .where(MongoFieldFilter.eq('ints', []))
-          .updateFirst({ ints: [3, 4], longs: [1n], ids: [idA] });
+        await db.Series.where(MongoFieldFilter.eq('ints', [])).updateFirst({
+          ints: [3, 4],
+          longs: [1n],
+          ids: [idA],
+        });
         expect(await db.Series.where(MongoFieldFilter.eq('ints', [3, 4])).all()).toHaveLength(1);
-        await db.Series
-          .where(MongoFieldFilter.eq('longs', [new MongoParamRef(1n)]))
-          .updateFirst((u) => [
-            u.longs.push(2n),
-            u.ids.addToSet(idB),
-            u.doubles.push(2),
-            u.ints.pop(1),
-          ]);
+        await db.Series.where(MongoFieldFilter.eq('longs', [new MongoParamRef(1n)])).updateFirst(
+          (u) => [u.longs.push(2n), u.ids.addToSet(idB), u.doubles.push(2), u.ints.pop(1)],
+        );
 
         const [stored] = await mongoDb
           .collection('series')

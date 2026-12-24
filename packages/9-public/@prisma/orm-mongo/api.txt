@@ -132,12 +132,14 @@
 ./runtime: interface MongoClient, readonly required property context: MongoExecutionContext<TContract>
 ./runtime: interface MongoClient, readonly required property contract: TContract
 ./runtime: interface MongoClient, readonly required property enums: UnboundEnums<TContract>
+./runtime: interface MongoClient, readonly required property mql: MongoStaticContext<TContract>['mql']
 ./runtime: interface MongoClient, readonly required property orm: MongoOrmClient<TContract>
-./runtime: interface MongoClient, readonly required property query: MongoStaticContext<TContract>['query']
 ./runtime: interface MongoClient, readonly required property raw: MongoRawClient<TContract>
 ./runtime: interface MongoClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface MongoClient, required method close(): Promise<void>
 ./runtime: interface MongoClient, required method connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>
+./runtime: interface MongoClient, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
+./runtime: interface MongoClient, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface MongoClient, required method runtime(): Promise<MongoRuntime>
 ./runtime: interface MongoClient<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> extends MongoPrepareMember<TContract>
 ./runtime: interface MongoPrepareMember, required method prepare<D extends MongoDeclaration<CT>, Q extends MongoPreparable<unknown, unknown> | MongoQueryPlan, CT extends MongoCodecTypesBase = ExtractMongoCodecTypes<TContract>>(declaration: D, callback: (placeholders: MongoPlaceholders<D>) => Q): Promise<MongoPreparedFrom<MongoParamsFromDeclaration<D, CT>, Q>>
@@ -155,7 +157,7 @@
 ./static: interface MongoStaticContext, readonly required property context: MongoExecutionContext<TContract>
 ./static: interface MongoStaticContext, readonly required property contract: TContract
 ./static: interface MongoStaticContext, readonly required property enums: UnboundEnums_2<TContract>
-./static: interface MongoStaticContext, readonly required property query: ReturnType<typeof mongoQuery<TContract>>
+./static: interface MongoStaticContext, readonly required property mql: ReturnType<typeof mongoQuery<TContract>>
 ./static: interface MongoStaticContext, readonly required property raw: MongoRawClient<TContract>
 ./static: interface MongoStaticContext<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>
 ./target/codec-ids: everything from @prisma/orm-target-mongo/target/codec-ids

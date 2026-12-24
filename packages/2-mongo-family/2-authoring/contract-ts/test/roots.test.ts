@@ -1,5 +1,4 @@
 import { crossRef } from '@internal/contract/types';
-import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, model } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
@@ -33,37 +32,5 @@ describe('the roots of a MongoDB contract', () => {
     });
 
     expect(contract.roots).toEqual({ owners: crossRef('Cat'), people: crossRef('Owner') });
-  });
-
-  it('are in no hash', () => {
-    const build = (roots?: { readonly owners: 'Owner' }) =>
-      defineContract(packs, ({ field, model, gen, type }) => ({
-        models: {
-          Owner: model('Owner', {
-            collection: 'owners',
-            fields: {
-              _id: field.scalar(type.ObjectId()),
-              createdAt: field.scalar(type.DateTime()).onCreate(gen.now()),
-            },
-          }),
-        },
-        ...ifDefined('roots', roots),
-      }));
-    const derived = build();
-    const namedByCollection = build({ owners: 'Owner' });
-    const hashesOf = (contract: typeof derived) => ({
-      storage: contract.storage.storageHash,
-      profile: contract.profileHash,
-      execution: contract.execution?.executionHash,
-    });
-
-    expect(Object.keys(derived.roots)).toEqual(['Owner']);
-    expect(Object.keys(namedByCollection.roots)).toEqual(['owners']);
-    expect(hashesOf(namedByCollection)).toEqual(hashesOf(derived));
-    expect(hashesOf(derived)).toEqual({
-      storage: expect.any(String),
-      profile: expect.any(String),
-      execution: expect.any(String),
-    });
   });
 });

@@ -171,7 +171,7 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly lists: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Lists' };
+    readonly Lists: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Lists' };
   };
   readonly domain: {
     readonly namespaces: {

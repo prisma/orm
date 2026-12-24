@@ -131,9 +131,9 @@ describe('ports/prisma/functional/composites/list/update', () => {
   it(
     'push',
     run(async () => {
-      const comment = await db.CommentRequiredList
-        .where({ id })
-        .updateFirst((u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })]);
+      const comment = await db.CommentRequiredList.where({ id }).updateFirst((u) => [
+        u.contents.push({ text: 'Goodbye World', upvotes: [] }),
+      ]);
 
       expect(comment).toMatchObject({
         country: 'France',

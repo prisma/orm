@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID, type PlanMeta } from '@internal/contract/types';
+import { type PlanMeta, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { CollectionName, MongoContract } from '@internal/mongo-contract';
 import type { MongoExecutionContext } from '@internal/mongo-query-ast/execution';
 import { ormError } from './orm-errors';

@@ -285,9 +285,9 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.CommentOptional
-            .where({ id })
-            .updateFirst((u) => [u.content.unset()]);
+          const comment = await db.CommentOptional.where({ id }).updateFirst((u) => [
+            u.content.unset(),
+          ]);
 
           expect(comment).toMatchObject({
             content: null,

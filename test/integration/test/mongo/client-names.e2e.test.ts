@@ -17,10 +17,10 @@ const Owner = model('Owner', {
 });
 
 const contract = defineContract({ models: { Cat, Dog, Owner } });
-const rootsNamedContract = defineContract({
+const rootsNamedContract = defineContract({}, () => ({
   models: { Cat, Dog, Owner },
-  roots: { owners: Cat, people: Owner },
-});
+  roots: { owners: 'Cat', people: 'Owner' },
+}));
 
 const dbName = 'client_names';
 

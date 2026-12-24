@@ -63,7 +63,7 @@ describe('from() inside lookup()', () => {
   it('takes any string for a plain MongoContract', () => {
     plainQuery.from('anything').lookup((from) =>
       from('other')
-        .on((local, foreign) => ({ local: local['_id']!, foreign: foreign['_id']! }))
+        .on((local, foreign) => ({ local: local.rawPath('_id'), foreign: foreign.rawPath('_id') }))
         .as('joined'),
     );
   });

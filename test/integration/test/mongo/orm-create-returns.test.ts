@@ -79,9 +79,9 @@ describe('Mongo create return values', { timeout: timeouts.spinUpMongoMemoryServ
         }),
       );
     }
-    const many = await db.orm.Note
-      .createAll(Array.from({ length: 2000 }, (_, i) => ({ title: `m${i}`, size: 1n, raw: i })))
-      .toArray();
+    const many = await db.orm.Note.createAll(
+      Array.from({ length: 2000 }, (_, i) => ({ title: `m${i}`, size: 1n, raw: i })),
+    ).toArray();
 
     expect(reads).toEqual([]);
     expect(created.map(({ title, size, raw }) => ({ title, size, raw }))).toEqual(

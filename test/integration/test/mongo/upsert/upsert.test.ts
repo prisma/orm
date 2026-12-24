@@ -10,8 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
 type Orm = ReturnType<typeof ormOver>['orm'];
-type DocUpdate = Parameters<Orm['docs']['updateFirst']>[0];
-type DocCreate = Parameters<Orm['docs']['create']>[0];
+type DocUpdate = Parameters<Orm['Doc']['updateFirst']>[0];
+type DocCreate = Parameters<Orm['Doc']['create']>[0];
 
 const MAX = 9223372036854775807n;
 const MIN = -9223372036854775808n;
@@ -171,12 +171,14 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     it.each(Object.entries(operations))('%s inserts what create says', async (_name, update) => {
       const { orm, read } = setup(dbName);
       const [byId, byKey] = [uniqueId(), uniqueId()];
-      await orm.Doc
-        .where({ id: byId })
-        .upsert({ create: { ...create, id: byId, key: byId }, update });
-      await orm.Doc
-        .where({ key: byKey })
-        .upsert({ create: { ...create, id: byKey, key: byKey }, update });
+      await orm.Doc.where({ id: byId }).upsert({
+        create: { ...create, id: byId, key: byId },
+        update,
+      });
+      await orm.Doc.where({ key: byKey }).upsert({
+        create: { ...create, id: byKey, key: byKey },
+        update,
+      });
       expect([JSON.parse((await read(byId)) ?? ''), JSON.parse((await read(byKey)) ?? '')]).toEqual(
         [JSON.parse(text(inserted)), JSON.parse(text(inserted))],
       );
@@ -186,9 +188,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       const { orm } = setup(dbName);
       const id = uniqueId();
       const upsert = () =>
-        orm.Doc
-          .where({ id })
-          .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int32.inc(5)] });
+        orm.Doc.where({ id }).upsert({
+          create: { ...create, id, key: id },
+          update: (u) => [u.int32.inc(5)],
+        });
       const first = await upsert();
       expect(first).toEqual(await orm.Doc.where({ id }).first());
       const second = await upsert();
@@ -294,8 +297,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('adds the equality values of the filter, and create wins over them', async () => {
     const { orm, read } = setup('plain');
     const id = uniqueId();
-    await orm.Doc
-      .where({ id })
+    await orm.Doc.where({ id })
       .where({ note: 'from where', int32: 99 })
       .upsert({ create: { ...create, id, key: id }, update: { double: 0 } });
     expect(JSON.parse((await read(id)) ?? '')).toEqual(
@@ -308,8 +310,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const id = uniqueId();
     const place = { city: 'Lima', zip: '1' };
     const upsert = (given: { place?: typeof place }, key: string) =>
-      orm.Doc
-        .where({ key })
+      orm.Doc.where({ key })
         .where({ note: key })
         .upsert({ create: { ...create, ...given, id: key, key }, update: { place: null } });
     await upsert({ place }, id);
@@ -322,9 +323,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       const { docs, orm } = setup('plain');
       const id = uniqueId();
       await docs.insertOne({ _id: id, ...(field === 'key' ? { key: id } : {}) });
-      await orm.Doc
-        .where({ [field]: id })
-        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      await orm.Doc.where({ [field]: id }).upsert({
+        create: { ...create, id, key: id },
+        update: { int32: 7 },
+      });
       expect(await docs.findOne({ _id: id }, { promoteValues: true })).toEqual({
         _id: id,
         ...(field === 'key' ? { key: id } : {}),
@@ -392,9 +394,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const id = uniqueId();
     await docs.insertOne({ _id: id, key: id, int64: long(MAX) });
     await expect(
-      orm.Doc
-        .where({ id })
-        .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int64.inc(1n)] }),
+      orm.Doc.where({ id }).upsert({
+        create: { ...create, id, key: id },
+        update: (u) => [u.int64.inc(1n)],
+      }),
     ).rejects.toThrow('the result of $inc on "int64" is out of range');
   });
 });

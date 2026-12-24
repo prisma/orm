@@ -3,7 +3,7 @@
   "target": "mongo",
   "targetFamily": "mongo",
   "roots": {
-    "posts": {
+    "Post": {
       "namespace": "unbound",
       "model": "Post"
     },
