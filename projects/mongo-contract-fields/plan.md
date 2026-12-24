@@ -57,6 +57,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 7, 16.
 - **Where:** `mongo-field-fills.ts`, `mongo-stored-key-fills.ts`, the renderer of `migration.ts`, `docs/reference/error-reference.md`, the skill and its guide text.
 - **Notes:** today's fills skip a field the origin has, are reported as temporary values the user must replace, and refuse a type that contains itself. This fill does none of that. Like them, it writes where the value is missing or `null`. Its operations use the rewrite kinds `ops.json` already has, tested through the unchanged reader; a new kind would move the slice to group B. What Prisma 6 reads for a missing field is in the reader project's `prisma6-probe/missing-fields/`. The operation takes the value to write, so that it serves lists and, once the Prisma 6 reader project records them, literal defaults; criterion 16 may land after the rest of this slice. Writing a warning into `migration.ts` is new; it has to work for a migration with no operations too, because B4 needs it.
+- **Which documents:** a filter of `{ tags: null }` also matches a list that holds a `null`, so it would turn `['a', null]` into `[]`. A run on 7.0 showed it. `{ tags: { $eq: null, $not: { $type: 'array' } } }` matches only a missing field and a stored `null`. Test it with `['a', null]`, at the top level and inside composite types.
+- **Which collections:** `missingListMeansEmpty(contract, collection)` in `mongo-contract` (#31620) decides, for reads and for this fill alike.
+- **Texts to change when it lands:** #31620 tells users to write missing lists by hand before they move to a Prisma 8 schema. This slice makes that unnecessary: "With a Prisma 6 schema" in `upgrade-instructions/pending/mongo-reads-refuse/app/instructions.md`, or a new instruction if a release has shipped that one by then, and the sentence about lists in ADR 356.
 
 ### A5. A field whose data type changes is a retyped field
 
@@ -91,6 +94,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
+- **Also:** `documentFitOf` and `usesKnownKeywords` (A3) learn the patterns, so that the advice for a document that does not fit still names the reason. And once a `Float` accepts `double` and `int`, a plan without contracts finds no cast from `String` to `Float` and refuses; it has to go by the type Prisma writes.
 
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
