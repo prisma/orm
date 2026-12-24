@@ -157,9 +157,13 @@ export function refusalDiagnostic(
       const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
       const first = sites.indexes.get(refusal.firstModel)?.[refusal.firstPosition];
       if (site === undefined || first === undefined) break;
+      const edit =
+        refusal.firstModel === refusal.key.model
+          ? "Prisma 6's `db push` fails on them too. Remove one of them."
+          : SHARED_COLLECTION_EDIT;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
-        `${site.label} and ${first.label} are the same index, with the same keys and options, in collection "${refusal.collection}". MongoDB cannot hold two identical indexes in one collection, so Prisma 6's \`db push\` fails on them too. Remove one of them.`,
+        `${site.label} and ${first.label} are the same index, with the same keys and options, in collection "${refusal.collection}". MongoDB cannot hold two identical indexes in one collection. ${edit}`,
         site.sourceId,
         site.span,
       );
@@ -182,7 +186,7 @@ export function refusalDiagnostic(
       if (site === undefined) break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_ID_INVALID',
-        `Field "${problem.modelName}.${problem.fieldName}" is the model's @id, but its type can hold a value MongoDB refuses as "_id", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them: this model cannot use this contract source until they are rewritten, along with every field that refers to them.`,
+        `Field "${problem.modelName}.${problem.fieldName}" is the model's @id, but its type can hold a value MongoDB refuses as "_id", such as an array. Declare the id with the type its stored values have, such as String or Int, or a composite type when they are all objects with the same fields. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids have more than one type, or are objects with different fields, no other Prisma 6 type reads them all: this model cannot use this contract source until they are rewritten, along with every field that refers to them.`,
         site.sourceId,
         site.span,
       );

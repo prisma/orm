@@ -67,3 +67,7 @@ type Key {
   tenant String
   number Int
 }
+
+model BytesObjectIdKey {
+  id Bytes @id @default(auto()) @map("_id") @db.ObjectId
+}

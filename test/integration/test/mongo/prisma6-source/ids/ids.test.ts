@@ -29,6 +29,7 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
     'the client reads each id the Prisma 6 client stored, and finds a document by it',
     () =>
       withPrisma6Documents(async ({ db }) => {
+        const nowId: Date = documents['NowId']?.[0]?.['_id'];
         expect({
           StringId: await db.StringId.where({ id: 'a' }).all().toArray(),
           IntId: await db.IntId.where({ id: 1 }).all().toArray(),
@@ -37,21 +38,23 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           DateId: await db.DateId.where({ id: new Date('2020-01-02T03:04:05.678Z') })
             .all()
             .toArray(),
-          NowId: await db.NowId.all().toArray(),
+          NowId: await db.NowId.where({ id: nowId }).all().toArray(),
           BytesId: await db.BytesId.where({ id: new Uint8Array([97, 98]) })
             .all()
             .toArray(),
           FloatId: await db.FloatId.where({ id: 2 }).all().toArray(),
           BooleanId: await db.BooleanId.where({ id: true }).all().toArray(),
           EnumId: await db.EnumId.where({ id: 'eu' }).all().toArray(),
-          CompositeId: await db.CompositeId.all().toArray(),
+          CompositeId: await db.CompositeId.where({ id: { tenant: 't', number: 1 } })
+            .all()
+            .toArray(),
         }).toEqual({
           StringId: [{ id: 'a', label: 'x' }],
           IntId: [{ id: 1, label: 'x' }],
           SmallId: [{ id: 1, label: 'x' }],
           BigIntId: [{ id: 9007199254740993n, label: 'x' }],
           DateId: [{ id: new Date('2020-01-02T03:04:05.678Z'), label: 'x' }],
-          NowId: [{ id: expect.any(Date), label: 'x' }],
+          NowId: [{ id: nowId, label: 'x' }],
           BytesId: [{ id: new Uint8Array([97, 98]), label: 'x' }],
           FloatId: [{ id: 2, label: 'whole' }],
           BooleanId: [{ id: true, label: 'x' }],
@@ -149,6 +152,28 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
         const [updated] = await mongoDb.collection('Event').find({ name: 'renamed' }).toArray();
         expect(updated).toMatchObject({ seenAt, legacy: Decimal128.fromString('1.5') });
         expect(updated?.['changedAt'].getTime()).toBeGreaterThan(seenAt.getTime());
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'the client reads and creates documents of a model whose ObjectId id is ignored',
+    () =>
+      withPrisma6Documents(async ({ db, mongoDb }) => {
+        expect(await db.Session.where({ token: 's' }).all().toArray()).toEqual([{ token: 's' }]);
+
+        await db.Session.create({ token: 'new' });
+        const types = await mongoDb
+          .collection('Session')
+          .aggregate([
+            { $project: { _id: 0, token: 1, id: { $type: '$_id' } } },
+            { $sort: { token: 1 } },
+          ])
+          .toArray();
+        expect(types).toEqual([
+          { token: 'new', id: 'objectId' },
+          { token: 's', id: 'objectId' },
+        ]);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

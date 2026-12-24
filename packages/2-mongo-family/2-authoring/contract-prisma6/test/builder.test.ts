@@ -145,7 +145,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection, so Prisma 6\'s `db push` fails on them too. Remove one of them.',
+          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection. Prisma 6\'s `db push` fails on them too. Remove one of them.',
         line: 10,
       },
     ]);
@@ -156,7 +156,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection, so Prisma 6\'s `db push` fails on them too. Remove one of them.',
+          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 18,
       },
     ]);

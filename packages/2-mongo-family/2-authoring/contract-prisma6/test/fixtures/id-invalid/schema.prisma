@@ -35,3 +35,16 @@ model IgnoredKey {
   id    Int    @id @map("_id") @ignore
   token String @unique
 }
+
+model AutoInt {
+  id Int @id @default(auto()) @map("_id")
+}
+
+model IgnoredAutoText {
+  id    String @id @default(auto()) @map("_id") @ignore
+  token String @unique
+}
+
+model TimestampKey {
+  id DateTime @id @map("_id") @db.Timestamp
+}
