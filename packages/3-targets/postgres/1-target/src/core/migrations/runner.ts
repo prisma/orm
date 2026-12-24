@@ -205,6 +205,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   async executeOnConnection(
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
   ): Promise<SqlMigrationRunnerResult> {
+    refuseContractWithView(options.destinationContract);
     const driver = options.driver;
     if (options.space !== undefined && options.space !== options.plan.spaceId) {
       throw postgresError(

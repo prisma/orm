@@ -137,8 +137,12 @@ export interface JoinedColumns {
 export function joinsSameColumns(left: JoinedColumns, right: JoinedColumns): boolean {
   const pairs = ({ local, target }: JoinedColumns) =>
     local.map((column, index) => JSON.stringify([column, target[index]]));
-  const inRight = new Set(pairs(right));
-  return left.local.length === right.local.length && pairs(left).every((pair) => inRight.has(pair));
+  const sortedLeft = pairs(left).sort();
+  const sortedRight = pairs(right).sort();
+  return (
+    sortedLeft.length === sortedRight.length &&
+    sortedLeft.every((pair, index) => pair === sortedRight[index])
+  );
 }
 
 /**
