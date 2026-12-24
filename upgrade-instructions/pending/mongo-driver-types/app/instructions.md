@@ -13,8 +13,8 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '[cC]ollation!?\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
-        - '\bCollationOptions\b[\s\S]*\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\s*=(?!=)'
+        - '^(?=[\s\S]*@prisma/orm-)[\s\S]*(?:\.\s*(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\b|\[[''"](?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)[''"]\])\s*(?:\?\?|\|\||&&)?=(?![=>])'
+        - '^(?=[\s\S]*@prisma/orm-)[\s\S]*\bdelete\s[^;\n]*(?:\.(?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)\b|\[[''"](?:locale|caseLevel|caseFirst|strength|numericOrdering|alternate|maxVariable|backwards|normalization)[''"]\])'
   - id: mongo-control-driver-instance-without-db
     summary: |
       `MongoControlDriverInstance` from `@prisma/orm-family-mongo/lowering` no longer has `db`. Read the database with `extractDb(driver)` from `@prisma/orm-target-mongo/adapter/control`, and type a control driver you write as `MongoControlDriverWithDb` from the same path. `isMongoControlDriver` from the same path now returns `false` for a driver that has no `db`.
@@ -59,7 +59,15 @@ import type { MongoCollation } from '@prisma/orm-family-mongo/value';
 const collation: MongoCollation = { locale: 'fr', ...(ignoreCase ? { strength: 2 } : {}) };
 ```
 
-To change a collation you have, copy it: `{ ...collation, strength: 2 }`.
+The property that holds a collation is `readonly` too, so a changed copy goes into a new `MongoIndex` or schema node:
+
+```ts
+if (index.collation) {
+  index = new MongoIndex({ ...index, collation: { ...index.collation, strength: 2 } });
+}
+```
+
+A search can't find every form of such an assignment. The type check after the upgrade does: it reports each one with `TS2540`, or `TS2704` for a `delete`.
 
 ## `mongo-control-driver-instance-without-db`
 
