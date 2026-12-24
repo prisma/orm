@@ -18,6 +18,7 @@ changes:
         - '\bMongoLookupStage\b'
         - '\bMongoMiddleware\b'
         - '\$lookup\b'
+        - '\.pipeline\b'
 ---
 
 ## `mongo-one-operation-per-field`
@@ -67,6 +68,8 @@ const [existing] = await runtime.query(
 );
 if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new'] });
 ```
+
+A new document then holds what `create` says for the field. The old `upsert` left that value out when it inserted, and stored the result of the update instead.
 
 `_id` is always unique. When the filter is on another field without a unique index, two callers at once can each create a document. With a unique key, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to make the update. Two operations that cannot share one update, such as `inc` and `mul`, need a second update: send it only when there was a document.
 
