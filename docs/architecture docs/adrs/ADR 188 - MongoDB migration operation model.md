@@ -360,7 +360,7 @@ A stage of the typed query builder holds BSON values in its literals and field f
 
 When an extension's own `OpFactoryCall` takes part in a plan, the target converts the operation it returns.
 
-**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`, and a missing field equals `null`. A comparison the evaluator does not make is refused: `$in` with a regular expression, and ordering against a document, an array, a regular expression, `MinKey`, `MaxKey` or `NaN`. A check that never holds would skip its operation, and the migration would count as applied.
+**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`, and a missing field equals `null`. A comparison the evaluator does not make is refused: `$in` with a regular expression, and ordering against a document, an array, a regular expression, `MinKey`, `MaxKey` or `NaN`. A check that never holds would skip its operation, and the migration would count as applied. These rules hold for every operation the runner reads, also one that an earlier release wrote. `8.0.1` compared differently, but no check that Prisma writes makes a comparison the rules change.
 
 ## Composability
 

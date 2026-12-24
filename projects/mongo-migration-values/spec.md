@@ -123,7 +123,7 @@ Files that are not written again keep their content and their hash. Running an u
 7. Moved to the implied indexes project with TML-3612, and so is 8.
 8. See 7.
 9. `db verify` warns and `db verify --strict` fails on a validator with an extra condition, with or without a `$jsonSchema`; `db update` restores the contract's validator, or removes it when the contract has none, and prints the whole of what it removes, so that pasting it into `mongosh` puts back a condition with an ObjectId and a date in it; a new `collMod` is not skipped over such a validator.
-10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
+10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key. The exception is a check someone wrote by hand that compares with `null`, or orders values of different types or without an order: it now follows MongoDB, or is refused.
 11. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB) refuse a file with the marker, and one with `upsert`, before they run any operation of the application. Tested on a database already set up and on a new one, where 8.0.1 creates Prisma's own collections first.
 12. This release reads the operations of every contract space of a run before it runs the first. Prisma's own collections are applied before, in a run of their own.
 13. No file in `packages/1-framework` changes.

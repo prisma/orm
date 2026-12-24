@@ -177,7 +177,8 @@ function refuseValuesElsewhere(operation: unknown, owner: string): void {
           fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), which take a BSON value anywhere',
         }
       : {
-          found: 'a value JSON cannot hold, outside the documents of the operation',
+          found:
+            'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
           fix: 'leave it out, or write it as text',
         }),
   });
