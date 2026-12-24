@@ -77,6 +77,7 @@ describe('requiredGitattributesLines (FR3.4)', () => {
   it('includes forward-looking artifacts (Decision 5)', () => {
     const lines = requiredGitattributesLines('prisma');
     expect(lines).toContain('prisma/ops.json linguist-generated');
+    expect(lines).toContain('prisma/ops.source.json linguist-generated');
     expect(lines).toContain('prisma/migration.json linguist-generated');
   });
 

@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { join, relative } from 'pathe';
-import { advisesDbFlag, type CliInvocation, cliCommand } from './printed-command';
+import { advisesDbFlag, type CliInvocation, cliCommand, selfEmitCommand } from './printed-command';
 
 /**
  * The typed remediation the CLI attaches to its own errors and findings.
@@ -73,6 +73,36 @@ export function migrationPackageRepairActions(place: MigrationPackagePlace): Nex
 
 const MIGRATION_TS_WITH_NEW_HASH =
   'Or, if no database has applied this migration, delete its migration.json if there is one and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash';
+
+/** What is wrong with a migration whose `migration.ts` changed since its `ops.json` was written from it. */
+export const OPS_OUT_OF_DATE = 'migration.ts has changed since ops.json was written from it';
+
+export function opsOutOfDateReason(packageDir: string, cwd: string): string {
+  return `db migrate runs ${relative(cwd, join(packageDir, 'ops.json'))}, so a change to the operations in migration.ts would not run.`;
+}
+
+/** How an out-of-date `ops.json` is written again. The condition comes first, because running the file can give the migration a new hash, which a database that applied it would not have. */
+export function writeOpsAgainActions(packageDir: string, invocation: CliInvocation): NextAction[] {
+  return [
+    chooseAction(
+      'If a deployed database has already passed this migration, stop: it would never get a change made here, so the change may belong in a new migration. The prisma-8 skill\'s "ops.json is out of date" says how to tell',
+    ),
+    runCommandAction(
+      'Otherwise write ops.json again',
+      selfEmitCommand(invocation, join(packageDir, 'migration.ts')),
+    ),
+  ];
+}
+
+/** What to do about an out-of-date `ops.json` that came with an installed package, whose files nobody can commit. */
+export const INSTALL_UP_TO_DATE_OPS: NextAction = chooseAction(
+  'This migration comes with an installed package. Install a version of the package whose ops.json is up to date, or report it to the author of the package',
+);
+
+/** Whether `directory` is inside `node_modules`. A workspace package, which is only linked there, is not. */
+export function isInstalledPackageFolder(directory: string): boolean {
+  return realpathSync(directory).split(/[\\/]/).includes('node_modules');
+}
 
 /** A contract snapshot in the migrations directory, the space it belongs to, and that space's head: the emitted contract's hash for the application, the installed extension's for an extension. */
 export interface SnapshotPlace {

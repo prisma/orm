@@ -27,7 +27,7 @@
  *      fixed import bindings rather than on whatever hex is currently there
  *      — a no-op when the hash hasn't changed since the last regen.
  *   4. Runs `tsx migration.ts` from the example package root to regenerate
- *      `ops.json` + `migration.json`. NOTE: `migration.ts` carries its
+ *      `ops.json`, `migration.json` and `ops.source.json`. NOTE: `migration.ts` carries its
  *      operations as a static `override get operations()` getter; this step
  *      SERIALIZES that getter — it does NOT call `MigrationPlanner.plan()`.
  *      So this regen (and `fixtures:check`) does not re-derive or gate planner
@@ -491,7 +491,7 @@ async function processMigration(
     writeFileSync(migrationTsPath, rewrittenMigrationTs, 'utf8');
   }
 
-  // Re-run tsx migration.ts to regenerate ops.json + migration.json
+  // Re-run tsx migration.ts to regenerate ops.json, migration.json and ops.source.json
   const tsx = join(exampleDir, 'node_modules', '.bin', 'tsx');
   if (!existsSync(tsx)) {
     throw new Error(`regen-example-migrations: tsx not found at ${tsx}; run pnpm install`);

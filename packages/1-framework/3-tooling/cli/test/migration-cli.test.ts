@@ -195,6 +195,48 @@ describe('MigrationCLI.run', () => {
     expect(ops).toEqual([]);
     const manifest = JSON.parse(readFileSync(join(workDir, 'migration.json'), 'utf-8'));
     expect(manifest).toMatchObject({ from: 'from', to: 'to' });
+    expect(stdout.text).toBe(`Wrote ops.json + migration.json + ops.source.json to ${workDir}\n`);
+  });
+
+  it('writes ops.source.json with the text the file had when the run started', async () => {
+    writeFileSync(migrationFile, 'before();\n');
+    loadConfigMock.mockImplementation(async () => {
+      writeFileSync(migrationFile, 'saved(during, the, run);\n');
+      return ok(okConfig);
+    });
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+
+    const exitCode = await MigrationCLI.run(pathToFileURL(migrationFile).href, FakeMigration, {
+      argv: entrypointArgv(),
+      stdout: new BufferStream(),
+      stderr: new BufferStream(),
+    });
+
+    expect(exitCode).toBe(0);
+    const { migrationHash } = JSON.parse(readFileSync(join(workDir, 'migration.json'), 'utf-8'));
+    expect(JSON.parse(readFileSync(join(workDir, 'ops.source.json'), 'utf-8'))).toEqual({
+      formatVersion: 1,
+      migrationHash,
+      migrationTs: 'before();\n',
+    });
+  });
+
+  it('writes no ops.source.json when the file that runs is not migration.ts', async () => {
+    const compiled = join(workDir, 'migration.js');
+    writeFileSync(compiled, '');
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const stdout = new BufferStream();
+
+    const exitCode = await MigrationCLI.run(pathToFileURL(compiled).href, FakeMigration, {
+      argv: ['node', compiled],
+      stdout,
+      stderr: new BufferStream(),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(stdout.text).toBe(`Wrote ops.json + migration.json to ${workDir}\n`);
+    expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
   });
 
   it('prints artifacts to stdout in --dry-run mode without writing files', async () => {
@@ -211,6 +253,7 @@ describe('MigrationCLI.run', () => {
 
     expect(exitCode).toBe(0);
     expect(() => readFileSync(join(workDir, 'ops.json'))).toThrow();
+    expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
     expect(stdout.text).toContain('--- migration.json ---');
     expect(stdout.text).toContain('--- ops.json ---');
   });
@@ -261,6 +304,7 @@ describe('MigrationCLI.run', () => {
     expect(exitCode).toBe(0);
     expect(loadConfigMock).not.toHaveBeenCalled();
     expect(() => readFileSync(join(workDir, 'ops.json'))).toThrow();
+    expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
     expect(stdout.text).toBe('');
     expect(stderr.text).toBe('');
   });
@@ -450,6 +494,7 @@ describe('MigrationCLI.run', () => {
     expect(stderr.text).toContain(join(workDir, 'migration.json'));
 
     expect(() => readFileSync(join(workDir, 'ops.json'))).toThrow();
+    expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
 
     const onDisk = readFileSync(join(workDir, 'migration.json'), 'utf-8');
     expect(onDisk).toBe(malformed);
@@ -492,6 +537,7 @@ describe('MigrationCLI.run', () => {
       expect(stderr.text).toContain(code);
       expect(stderr.text).toContain(metadataPath);
       expect(() => readFileSync(join(workDir, 'ops.json'))).toThrow();
+      expect(() => readFileSync(join(workDir, 'ops.source.json'))).toThrow();
       expect(readFileSync(metadataPath, 'utf-8')).toBe(written);
     },
   );

@@ -21,6 +21,7 @@ const ARTIFACT_FILENAMES: readonly string[] = [
   'contract.json',
   'contract.d.ts',
   'ops.json',
+  'ops.source.json',
   'migration.json',
 ];
 

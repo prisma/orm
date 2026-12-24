@@ -28,7 +28,9 @@
  * 6. Reads any previously-scaffolded `migration.json`, then calls
  *    `buildMigrationArtifacts` from `@internal/migration-tools` to
  *    produce in-memory `ops.json` + `migration.json` content. Persists
- *    the result to disk (or prints in dry-run mode).
+ *    the result to disk (or prints in dry-run mode), then writes
+ *    `ops.source.json` with the text the file had when the run started,
+ *    so that an edit saved during the run is noticed later.
  *
  * File I/O lives here, in `@internal/cli`: this is the only place
  * that legitimately combines config loading, stack assembly, and
@@ -58,11 +60,14 @@ import {
   parseMigrationMetadataDocument,
 } from '@internal/migration-tools/metadata';
 import type { Migration } from '@internal/migration-tools/migration';
-import { buildMigrationArtifacts } from '@internal/migration-tools/migration-writing';
+import {
+  buildMigrationArtifacts,
+  writeOpsSource,
+} from '@internal/migration-tools/migration-writing';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { Cli, Command, Option, UsageError } from 'clipanion';
-import { dirname, join } from 'pathe';
+import { basename, dirname, join } from 'pathe';
 import { errorFromCaught } from './control-api/operations/caught-errors';
 import { loadMigrationFileConfig } from './utils/migration-file-config';
 
@@ -121,14 +126,15 @@ class MigrationFileCommand extends Command {
   static override paths = [Command.Default];
 
   static override usage = Command.Usage({
-    description: 'Self-emit ops.json and migration.json from a class-flow migration',
+    description:
+      'Self-emit ops.json, migration.json and ops.source.json from a class-flow migration',
     details: `
       Loads the project's prisma.config.ts, assembles a ControlStack
       from the configured target/adapter/extensions, and serializes the
       migration's operations + metadata next to this file.
     `,
     examples: [
-      ['Self-emit ops.json + migration.json next to migration.ts', '$0'],
+      ['Self-emit ops.json, migration.json and ops.source.json next to migration.ts', '$0'],
       ['Preview without writing files', '$0 --dry-run'],
       ['Use a non-default config path', '$0 --config ./custom.config.ts'],
     ],
@@ -510,8 +516,10 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
  * `dryRun` mode the artifacts are printed to stdout (with the same
  * `--- migration.json --- / --- ops.json ---` framing the legacy
  * `serializeMigration` helper used) and no files are written. Otherwise
- * `ops.json` and `migration.json` are written next to `migration.ts` and
- * a confirmation line is printed.
+ * `ops.json` and `migration.json` are written next to `migration.ts`, then
+ * `ops.source.json` with `migrationTs`, and a confirmation line is printed.
+ * `migrationTs` is undefined when the file that runs has another name, such as
+ * a compiled `migration.js`: its text cannot be compared with `migration.ts`.
  *
  * File I/O lives in the CLI rather than `@internal/migration-tools`
  * so the migration-tools package stays focused on the pure
@@ -522,12 +530,13 @@ function readExistingMetadata(metadataPath: string): Partial<MigrationMetadata> 
 async function serializeMigrationToDisk(
   instance: Migration,
   migrationDir: string,
+  migrationTs: string | undefined,
   dryRun: boolean,
   stdout: MigrationCliWritable,
 ): Promise<void> {
   const metadataPath = join(migrationDir, 'migration.json');
   const existing = readExistingMetadata(metadataPath);
-  const { opsJson, metadataJson } = await buildMigrationArtifacts(instance, existing);
+  const { opsJson, metadata, metadataJson } = await buildMigrationArtifacts(instance, existing);
 
   if (dryRun) {
     stdout.write(`--- migration.json ---\n${metadataJson}\n`);
@@ -539,7 +548,12 @@ async function serializeMigrationToDisk(
   writeFileSync(join(migrationDir, 'ops.json'), opsJson);
   writeFileSync(metadataPath, metadataJson);
 
-  stdout.write(`Wrote ops.json + migration.json to ${migrationDir}\n`);
+  if (migrationTs === undefined) {
+    stdout.write(`Wrote ops.json + migration.json to ${migrationDir}\n`);
+    return;
+  }
+  await writeOpsSource(migrationDir, { migrationHash: metadata.migrationHash, migrationTs });
+  stdout.write(`Wrote ops.json + migration.json + ops.source.json to ${migrationDir}\n`);
 }
 
 /**
@@ -560,6 +574,8 @@ async function runMigration(
   },
 ): Promise<void> {
   const migrationFile = fileURLToPath(importMetaUrl);
+  const migrationTs =
+    basename(migrationFile) === 'migration.ts' ? readFileSync(migrationFile, 'utf-8') : undefined;
   const migrationDir = dirname(migrationFile);
 
   const configResult = await loadMigrationFileConfig({
@@ -595,6 +611,6 @@ async function runMigration(
   const stack = createControlStack(config);
   const instance = new MigrationClass(stack);
 
-  await serializeMigrationToDisk(instance, migrationDir, parsed.dryRun, ctx.stdout);
+  await serializeMigrationToDisk(instance, migrationDir, migrationTs, parsed.dryRun, ctx.stdout);
   void ctx.stderr;
 }

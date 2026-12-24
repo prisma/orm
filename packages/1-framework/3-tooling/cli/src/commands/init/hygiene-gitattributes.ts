@@ -7,7 +7,7 @@
  *   `prisma contract emit`. Marking them `linguist-generated`
  *   keeps GitHub's diff stats honest and collapses the file in code
  *   review by default.
- * - **Forward-looking**: `ops.json`, `migration.json` are not yet emitted
+ * - **Forward-looking**: `ops.json`, `ops.source.json`, `migration.json` are not yet emitted
  *   by `init` flows but will be produced by adjacent commands (lower /
  *   migration tooling). Adding them now matches Decision 5
  *   (forward-looking subset) so the file does not need to be amended
@@ -32,6 +32,7 @@ const ARTIFACT_FILENAMES: readonly string[] = [
   'contract.json',
   'contract.d.ts',
   'ops.json',
+  'ops.source.json',
   'migration.json',
 ];
 

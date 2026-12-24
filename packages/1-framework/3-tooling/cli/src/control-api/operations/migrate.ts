@@ -57,6 +57,7 @@ import { withEditsAsWritten } from '../../utils/calls-as-written';
 import {
   type CliStructuredError,
   errorMigrationHasUnfilledPlaceholders,
+  errorOpsOutOfDate,
   errorPathUnreachable,
   type PathUnreachable,
   type PathUnreachableMeta,
@@ -105,6 +106,7 @@ import {
   refuseForbiddenChanges,
 } from './database-policies';
 import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
+import { migrationWithOpsOutOfDate } from './ops-out-of-date';
 import {
   appSpaceOf,
   type DatabasePosition,
@@ -585,7 +587,7 @@ export function runnerScheduleOf(
 }
 
 /**
- * Refuses migrations the run would apply but cannot: one whose `migration.ts` still has placeholders, or, under `db.ledgerContracts: true`, one whose contract cannot be stored. `db migrate` and its dry run both call it once they know which migrations the run applies.
+ * Refuses migrations the run would apply but cannot: one whose `migration.ts` still has placeholders, one whose `migration.ts` changed since its `ops.json` was written, or, under `db.ledgerContracts: true`, one whose contract cannot be stored. `db migrate` and its dry run both call it once they know which migrations the run applies.
  */
 export async function refuseMigrationsThatCannotApply(args: {
   readonly storing: ContractStoring;
@@ -602,6 +604,10 @@ export async function refuseMigrationsThatCannotApply(args: {
   );
   if (unfilled !== undefined) {
     return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, args.invocation));
+  }
+  const outOfDate = await migrationWithOpsOutOfDate(args.resolutions, args.migrationsDir);
+  if (outOfDate !== undefined) {
+    return notOk(errorOpsOutOfDate(outOfDate, args.invocation));
   }
   return checkContractsToStore(args);
 }

@@ -56,7 +56,7 @@ function newPresentations(inputs: {
     next: (): readonly NextAction[] => [
       { kind: 'edit-file', label: `Write the migration body in ${migrationTs}` },
       runCommandAction(
-        'Run it to self-emit ops.json and attest the package',
+        'Run it to self-emit ops.json and ops.source.json, and attest the package',
         selfEmitCommand(inputs.invocation, resolve(inputs.invocation.cwd, migrationTs)),
       ),
     ],
@@ -70,7 +70,7 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
       description:
         'Creates a migration package with a migration.ts file for manual authoring.\n' +
         'Write the migration body in migration.ts, then run the file with Node, as this\n' +
-        'command prints, to self-emit ops.json and attest the package.\n' +
+        'command prints, to self-emit ops.json and ops.source.json, and attest the package.\n' +
         'Offline — does not consult the database.',
       examples: [
         'migration new --name split-name',
