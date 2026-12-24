@@ -14,9 +14,10 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 ## 2. Prepare the data while Prisma 6 runs
 
-1. Run the script that finds documents that do not fit, and repair what a read would refuse. It also reports fields the schema does not name, which only step 6 needs gone. *(1.6, with checks from 1.1)*
-2. Write missing lists and literal defaults into old documents, where the key is missing or `null`. Prisma 6 reads them the same before and after, and filters start to find them. Prisma 6 keeps leaving out lists that your code doesn't set, so step 6 repeats this for lists. *(1.6, 1.1)*
-3. Add `@@index` to the Prisma 6 schema for each relation the warning names, and run Prisma 6's `db push`. Without it, an include in Prisma 8 can read a whole collection for each parent. *(1.11)*
+1. Run the script that finds documents that do not fit, and repair what a read would refuse. It also reports fields the schema does not name, which only step 6 needs gone. For an id of the wrong type, convert the stored values to the declared type. Add `@db.ObjectId` instead only when every stored value is an ObjectId, because it also changes what Prisma 6 writes. *(1.6, with checks from 1.1; the script is being built, and its later slice adds the cutover checks)*
+2. Write missing lists and literal defaults into old documents, where the key is missing or `null`. Prisma 6 reads them the same before and after, and filters start to find them. One exception reads better after: Prisma 6 fails today on a document without a required enum whose default member has `@map`. Prisma 6 keeps leaving out lists that your code doesn't set, so step 6 repeats this for lists. *(1.6, 1.1)*
+3. For each required relation whose document may be gone, clean up the documents that point at nothing, or write `author User?` in the Prisma 6 schema and keep the key required. An include fails otherwise. The `?` changes the relation's type in the Prisma 6 client too, so its code may need a check for `null`. *(1.6)*
+4. Add `@@index` to the Prisma 6 schema for each relation the warning names, and run Prisma 6's `db push`. Without it, an include in Prisma 8 can read a whole collection for each parent. Building an index on a large collection takes time and load. `db push` is reported to delete indexes made by hand (prisma/orm#12751, read), so check what it will do first if you have any. *(1.11)*
 
 ## 3. Sign
 
@@ -25,7 +26,7 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 ## 4. Move the code, one call at a time
 
-1. **Reads first.** Compare results with Prisma 6 for a while. A read fails on a document that does not fit, and names it. *(1.6)*
+1. **Reads first.** Compare results with Prisma 6 for a while. One document that does not fit fails the whole read, and the error names the first one. A `Json` field that holds a date, an ObjectId or a UUID can't be repaired before step 7: leave it out with `select`, and declare it `Bson` in the Prisma 8 schema. *(1.6)*
 2. **Then writes.**
    - A delete moves only when its referential action has a replacement in your code: delete or update the related documents yourself, in a transaction. *(2.1)*
    - A `connect` or `disconnect` on a list of ids becomes a write on both sides, in a transaction, as long as any Prisma 6 code reads the other side. *(2.1)*
@@ -35,24 +36,27 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 1. Deploy the application without the Prisma 6 client everywhere, and check that no old instance, job or script still writes with it.
 2. Stop using Prisma 6's `db push`: after step 7 it would change the indexes back. *(1.11)*
-3. For each other program that writes to a collection, either describe every field it writes, or make the collection `tolerated`, so that it gets no validator. *(1.1, 2.2)*
+3. For each other program that writes to a collection, either describe every field it writes, or make the collection `tolerated`, so that it gets no validator. The migration then writes nothing there, so write its lists and defaults by hand in step 6. If the other program goes on leaving them out, declare those fields optional in the Prisma 8 schema, or reads fail after step 7. *(1.1, 1.6, 2.2)*
 
 ## 6. Clear what would stop the validators
 
-1. Run the script again. Now also act on the fields the schema does not name, such as Mongoose's `__v` and fields dropped years ago: remove or declare them. *(1.1, 1.6)*
-2. Write missing lists again. The migration does it too, but only on collections Prisma manages. *(1.1)*
-3. Decide about each `@ignore` field: delete its values, declare it, or make the collection `tolerated` because another program uses it. *(1.1)*
+1. Write missing lists again, where the key is missing or `null`. The migration does it too, but only on collections Prisma manages. *(1.1)*
+2. Decide about each `@ignore` field: delete its values, declare it, or make the collection `tolerated` because another program uses it. *(1.1)*
+3. Run the script last, and close to step 7.3 if another program still writes. Now also act on the fields the schema does not name, such as Mongoose's `__v` and fields dropped years ago: remove or declare them. *(1.6, 1.1)*
 
 ## 7. Hand the schema to Prisma 8
 
-1. `contract print` writes the Prisma 8 schema from the Prisma 6 one. *(2.2; until it exists, port by hand, with every index's name in `map:`)*
+1. `contract print` writes the Prisma 8 schema from the Prisma 6 one. *(2.2; until it exists, port by hand, with `map:` on every index, `index: false` on every relation that no index serves, and `nullsDistinct: false` on every unique index with an optional field)*
 2. Point the config at it, then `contract emit` and `migration plan`. The plan has no index changes. It writes missing lists and defaults, and adds a validator to each managed collection. Anything else means the new schema does not describe the database, so correct the schema and plan again. *(1.1, 1.11)*
-3. `db migrate` on each database, **then** deploy the application with the new contract. In the other order, reads of documents without a list or a default fail. *(1.6)*
+3. `db migrate` on each database, **then** deploy the application with the new contract. In this order no read fails, because the old contract still reads the migrated documents. In the other order, reads of documents without a list or a default fail. *(1.6)*
 4. `db verify`, and remove Prisma 6.
 
-## 8. Take the new behaviour, one step at a time
+## 8. Take the new indexes, one at a time
 
-Remove `index: false` from one relation and `nullsDistinct: false` from one unique index at a time, plan, and migrate. *(1.11)*
+On a large collection, do this in a quiet period. *(1.11)*
+
+1. **Relations.** Remove `index: false` from one relation, plan and migrate. It builds an index such as `authorId_1`.
+2. **Unique indexes on optional fields.** First look for queries that lose their index: sorting by the field, `<`, "is not null", `where({ email: null })`, and for `@@unique([orgId, email])` a query on `orgId` alone. An `@@index` keeps them fast. Then remove `nullsDistinct: false` **and** `map:` in the same edit. The new index, such as `email_1_not_null`, is built before the old one is dropped. With the old name kept, MongoDB can't hold both, so the old one goes first and nothing enforces uniqueness in between.
 
 ## 9. Repair the relations that were left out
 
@@ -68,5 +72,7 @@ Between the migration and the deploy, the running application fails to read a co
 
 | Question | Who |
 | --- | --- |
-| What Prisma 6's `db push` does after step 7, run | 1.11 |
+| What Prisma 6's `db push` does after step 7, run | 1.11, in the manual QA of its second slice |
+| Whether converting ids in step 2.1 leaves Prisma 6's results the same, run | 1.6 |
+| Whether the migration in step 7 also fills a stored `null` | 1.1; agreed, to be put in its spec |
 | The whole list, run once from start to end | the trial upgrade, 2.3 |
