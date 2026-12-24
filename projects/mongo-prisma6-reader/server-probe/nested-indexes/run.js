@@ -183,3 +183,74 @@ for (const [keys, options] of [
     db.c.createIndex(keys, options);
     return db.c.getIndexes().map((i) => i.name);
   });
+
+print('-- a unique sparse index on a path, without a filter: which second document is refused');
+const sparseCases = {
+  'second.city': [{}, { second: null }, { second: {} }, { second: { city: null } }],
+  'items.sku': [{}, { items: [] }, { items: [{}] }, { items: [{ sku: null }] }],
+  'orders.items.sku': [{ orders: [] }, { orders: [{ items: [] }] }],
+  'items.tags': [{ items: [{ tags: [] }] }],
+  tags: [{}, { tags: [] }],
+};
+for (const [path, docs] of Object.entries(sparseCases)) {
+  for (const doc of docs) {
+    step(`sparse ${path}, ${EJSON.stringify(doc)}`, () => {
+      fresh({ [path]: 1 }, { unique: true, sparse: true });
+      return insertAll([{ ...doc }, { ...doc }]);
+    });
+  }
+}
+step('sparse items.sku, one item without a sku beside a different one', () => {
+  fresh({ 'items.sku': 1 }, { unique: true, sparse: true });
+  return insertAll([{ items: [{ sku: 'a' }, {}] }, { items: [{ sku: 'b' }, {}] }]);
+});
+step('sparse name and items.sku, one name and no items', () => {
+  fresh({ name: 1, 'items.sku': 1 }, { unique: true, sparse: true });
+  return insertAll([
+    { name: 'a', items: [] },
+    { name: 'a', items: [] },
+  ]);
+});
+
+print('-- an index on _id alone in a time-series and a clustered collection');
+const kinds = {
+  'time-series': { timeseries: { timeField: 'at' } },
+  clustered: { clusteredIndex: { key: { _id: 1 }, unique: true } },
+};
+for (const [kind, options] of Object.entries(kinds)) {
+  for (const [keys, indexOptions] of [
+    [undefined, undefined],
+    [{ _id: 1 }, {}],
+    [{ _id: -1 }, {}],
+    [{ _id: 1 }, { unique: true }],
+    [{ _id: 1 }, { sparse: true }],
+  ]) {
+    const label = keys ? `${EJSON.stringify(keys)} ${EJSON.stringify(indexOptions)}` : 'no index';
+    step(`${kind}, ${label}`, () => {
+      db.c.drop();
+      db.createCollection('c', options);
+      if (keys) db.c.createIndex(keys, indexOptions);
+      return db.c.getIndexes();
+    });
+  }
+}
+
+print('-- a hashed index on a list, or on a path through one');
+const hashedCases = {
+  tags: [{}, { tags: null }, { tags: [] }, { tags: ['a'] }],
+  'items.sku': [{}, { items: null }, { items: [] }, { items: [{ sku: 'a' }] }],
+  'address.tags': [{ address: null }, { address: { tags: [] } }],
+};
+for (const [path, docs] of Object.entries(hashedCases)) {
+  step(`hashed ${path}, ${docs.map((doc) => EJSON.stringify(doc)).join(' | ')}`, () => {
+    fresh({ [path]: 'hashed' }, {});
+    return insertAll(docs.map((doc) => ({ ...doc })));
+  });
+}
+step('hashed tags with a filter that leaves the document out', () => {
+  fresh({ tags: 'hashed' }, { partialFilterExpression: { kind: 'a' } });
+  return insertAll([
+    { kind: 'b', tags: [] },
+    { kind: 'a', tags: [] },
+  ]);
+});

@@ -1,0 +1,12 @@
+{"v":2,"key":{"_id":1},"name":"_id_"}
+{"v":2,"key":{"addr.city":1},"name":"Shop_addr_city_idx"}
+{"v":2,"key":{"addr.city":-1,"name":1},"name":"Shop_addr_city_name_idx"}
+{"v":2,"key":{"addr.geo":1},"name":"Shop_addr_geo_idx"}
+{"v":2,"key":{"second.city":1},"name":"Shop_second_city_idx"}
+{"v":2,"key":{"items.sku":1,"items.note":1},"name":"Shop_items_sku_items_note_idx"}
+{"v":2,"key":{"items.sku":1},"name":"mine"}
+{"v":2,"key":{"_id":1,"name":1},"name":"Shop__id_name_idx"}
+{"v":2,"key":{"addr.geo.lng":1},"name":"Shop_addr_geo_lng_key","unique":true}
+{"v":2,"key":{"second.city":1,"name":1},"name":"Shop_second_city_name_key","unique":true}
+{"v":2,"key":{"items.note":1},"name":"Shop_items_note_key","unique":true}
+{"v":2,"key":{"_fts":"text","_ftsx":1},"name":"Shop_items_note_name_idx","weights":{"items.note":1,"name":1},"default_language":"english","language_override":"language","textIndexVersion":3}

@@ -53,3 +53,35 @@ names: ["address.city_1","items.sku_-1_tags_1"]
 {"_id":"hashed"} {}: ["_id_","_id_hashed"]
 {"_id":1} {"partialFilterExpression":{"a":1},"name":"p"}: ERROR 197 The field 'partialFilterExpression' is not valid for an _id index specification. Specification: { partialFilterExpression: { a: 1 }, name: "p", key: {
 {"_id":1,"a":1} {}: ["_id_","_id_1_a_1"]
+-- a unique sparse index on a path, without a filter: which second document is refused
+sparse second.city, {}: ["stored","stored"]
+sparse second.city, {"second":null}: ["stored","stored"]
+sparse second.city, {"second":{}}: ["stored","stored"]
+sparse second.city, {"second":{"city":null}}: ["stored","refused 11000"]
+sparse items.sku, {}: ["stored","stored"]
+sparse items.sku, {"items":[]}: ["stored","stored"]
+sparse items.sku, {"items":[{}]}: ["stored","stored"]
+sparse items.sku, {"items":[{"sku":null}]}: ["stored","refused 11000"]
+sparse orders.items.sku, {"orders":[]}: ["stored","stored"]
+sparse orders.items.sku, {"orders":[{"items":[]}]}: ["stored","stored"]
+sparse items.tags, {"items":[{"tags":[]}]}: ["stored","refused 11000"]
+sparse tags, {}: ["stored","stored"]
+sparse tags, {"tags":[]}: ["stored","refused 11000"]
+sparse items.sku, one item without a sku beside a different one: ["stored","stored"]
+sparse name and items.sku, one name and no items: ["stored","refused 11000"]
+-- an index on _id alone in a time-series and a clustered collection
+time-series, no index: []
+time-series, {"_id":1} {}: [{"v":2,"key":{"_id":1},"name":"_id_1"}]
+time-series, {"_id":-1} {}: [{"v":2,"key":{"_id":-1},"name":"_id_-1"}]
+time-series, {"_id":1} {"unique":true}: ERROR 72 Unique indexes are not supported on time-series collections
+time-series, {"_id":1} {"sparse":true}: ERROR 72 Sparse indexes are not supported on time-series measurements
+clustered, no index: [{"v":2,"key":{"_id":1},"name":"_id_","unique":true,"clustered":true}]
+clustered, {"_id":1} {}: [{"v":2,"key":{"_id":1},"name":"_id_","unique":true,"clustered":true}]
+clustered, {"_id":-1} {}: ERROR 2 The field 'key' for an _id index must be {_id: 1}, but got { _id: -1 }
+clustered, {"_id":1} {"unique":true}: ERROR 197 The field 'unique' is not valid for an _id index specification. Specification: { unique: true, name: "_id_1", key: { _id: 1 }, v: 2 }
+clustered, {"_id":1} {"sparse":true}: ERROR 197 The field 'sparse' is not valid for an _id index specification. Specification: { sparse: true, name: "_id_1", key: { _id: 1 }, v: 2 }
+-- a hashed index on a list, or on a path through one
+hashed tags, {} | {"tags":null} | {"tags":[]} | {"tags":["a"]}: ["stored","stored","refused 16766","refused 16766"]
+hashed items.sku, {} | {"items":null} | {"items":[]} | {"items":[{"sku":"a"}]}: ["stored","stored","refused 16766","refused 16766"]
+hashed address.tags, {"address":null} | {"address":{"tags":[]}}: ["stored","refused 16766"]
+hashed tags with a filter that leaves the document out: ["stored","refused 16766"]

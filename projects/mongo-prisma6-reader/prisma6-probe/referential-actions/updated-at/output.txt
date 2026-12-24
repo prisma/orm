@@ -1,0 +1,10 @@
+=== run
+after a key change, with onUpdate Cascade on Login
+  Comment {"authorId":"6b2d5ca7a6956a52235da7a0","updatedAt":"2020-01-01T00:00:00.000Z"}
+  Login {"userEmail":"new","updatedAt":"2020-01-01T00:00:00.000Z"}
+after a delete, with onDelete SetNull on both
+  Comment {"authorId":null,"updatedAt":"2020-01-01T00:00:00.000Z"}
+  Login {"userEmail":null,"updatedAt":"2020-01-01T00:00:00.000Z"}
+after an ordinary updateMany of Comment, for comparison
+  Comment {"authorId":null,"updatedAt":"2026-12-24T17:55:51.953Z"}
+  Login {"userEmail":null,"updatedAt":"2020-01-01T00:00:00.000Z"}
