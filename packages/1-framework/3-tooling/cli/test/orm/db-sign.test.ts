@@ -298,7 +298,8 @@ describe('db sign', () => {
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
-          label: 'Change the database to match the contract, then sign again',
+          label:
+            "Change the database to match the contract, then sign again. db update drops what this contract does not have, which may be another branch's work",
           command: 'prisma-test db update',
         },
         {
@@ -324,7 +325,8 @@ describe('db sign', () => {
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
-          label: 'Change the database to match the contract, then sign again',
+          label:
+            "Change the database to match the contract, then sign again. db update drops what this contract does not have, which may be another branch's work",
           command: 'prisma-test db update --to "staging"',
         },
         {
@@ -376,7 +378,8 @@ describe('db sign', () => {
 
       expect(diagnosticsOf(run)[0]?.nextActions?.[0]).toEqual({
         kind: 'run-command',
-        label: 'Change the database to match the contract, then sign again',
+        label:
+          "Change the database to match the contract, then sign again. db update drops what this contract does not have, which may be another branch's work",
         command: 'prisma-test db update',
       });
     });

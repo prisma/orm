@@ -123,7 +123,8 @@ describe('sign a database this toolchain has never seen, then transition to wire
       expect(refused.envelope?.diagnostics[0]?.nextActions, '2.0: next actions').toEqual([
         {
           kind: 'run-command',
-          label: 'Change the database to match the contract, then sign again',
+          label:
+            "Change the database to match the contract, then sign again. db update drops what this contract does not have, which may be another branch's work",
           command: 'prisma-test db update',
         },
         {

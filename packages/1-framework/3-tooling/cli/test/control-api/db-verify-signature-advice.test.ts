@@ -79,7 +79,7 @@ describe('executeDbVerify signature advice', () => {
         ok: true,
         value: {
           signatureDrift: {
-            fix: `Run \`${update}\` to advance the contract signature, or roll the database back to the recorded hash.`,
+            fix: `Run \`${update}\` to advance the contract signature, or roll the database back to the recorded hash. db update drops what this contract does not have, which may be another branch's work.`,
           },
         },
       });

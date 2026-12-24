@@ -648,7 +648,8 @@ describe('db verify', () => {
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
-          label: 'Change the database to match the contract, then verify again',
+          label:
+            "Change the database to match the contract, then verify again. db update drops what this contract does not have, which may be another branch's work",
           command: 'prisma-test db update',
         },
         {
@@ -690,7 +691,8 @@ describe('db verify', () => {
         expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
           {
             kind: 'run-command',
-            label: 'Change the database to match the contract, then verify again',
+            label:
+              "Change the database to match the contract, then verify again. db update drops what this contract does not have, which may be another branch's work",
             command: 'prisma-test db update',
           },
           {
