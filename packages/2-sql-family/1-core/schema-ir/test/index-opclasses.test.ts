@@ -12,13 +12,17 @@ function index(
   columns: readonly IndexColumn[],
   opclasses?: IndexOpclasses,
   liveOpclasses?: readonly (string | undefined)[],
+  rest: { readonly where?: string; readonly prefix?: string } = {},
 ): SqlIndexIR {
   return new SqlIndexIR({
-    naming: { kind: 'exact', name: 'item_idx' },
+    naming:
+      rest.prefix === undefined
+        ? { kind: 'exact', name: 'item_idx' }
+        : { kind: 'wire', prefix: rest.prefix, hash: '0123abcd' },
     columns,
     opclasses,
     liveOpclasses,
-    where: undefined,
+    where: rest.where,
     unique: false,
     type: undefined,
     options: undefined,
@@ -116,6 +120,40 @@ describe('SqlIndexIR operator classes', () => {
   ])('explains a different class by naming both', (actual, end) => {
     expect(index(['a'], { a: 'x_ops' }).explainMismatch?.(actual)).toEqual({
       text: `Column "a" of the index has the operator class "x_ops" in the contract, ${end}`,
+      cause: 'differs',
+    });
+  });
+
+  it('explains no class when the columns differ, because the column order is what is wrong', () => {
+    const expected = index(['a', 'b'], { a: 'x_ops' });
+    expect(expected.explainMismatch?.(index(['b', 'a'], undefined, ['y_ops', 'x_ops']))).toBe(
+      undefined,
+    );
+    expect(index(['a', 'b'], { b: 'x_ops' }).explainMismatch?.(live('y_ops'))).toBeUndefined();
+  });
+
+  it('says that an INCLUDE column has no class in the database', () => {
+    const actual = index(['a', 'b'], undefined, ['y_ops', undefined]);
+    expect(index(['a', 'b'], { b: 'x_ops' }).explainMismatch?.(actual)).toEqual({
+      text: 'Column "b" of the index has the operator class "x_ops" in the contract, but none in the database, where it is an INCLUDE column.',
+      cause: 'differs',
+    });
+  });
+
+  it('gives both the classes and the predicates when both differ, and never calls them equivalent', () => {
+    const expected = index(['a'], { a: 'x_ops' }, undefined, { where: 'a IS NULL' });
+    const actual = index(['a'], undefined, ['y_ops'], { where: '(a IS NULL)' });
+    expect(expected.explainMismatch?.(actual)).toEqual({
+      text: `Column "a" of the index has the operator class "x_ops" in the contract, but "y_ops" in the database. The contract's index has the predicate "a IS NULL", and the database's index has the predicate "(a IS NULL)".`,
+      cause: 'differs',
+    });
+  });
+
+  it('gives the class alone for a wire-named index, whose name commits to its predicate', () => {
+    const expected = index(['a'], { a: 'x_ops' }, undefined, { where: 'a > 1', prefix: 'item' });
+    const actual = index(['a'], undefined, ['y_ops'], { where: '(a > 1)' });
+    expect(expected.explainMismatch?.(actual)).toEqual({
+      text: 'Column "a" of the index has the operator class "x_ops" in the contract, but "y_ops" in the database.',
       cause: 'differs',
     });
   });

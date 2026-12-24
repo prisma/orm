@@ -61,6 +61,16 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map([
   ['ignored-relation-back-relations', storageWithNoModel],
   ['ignored-relation-field', storageWithNoModel],
   [
+    'index-opclass',
+    {
+      reason: 'an operator class has no Prisma 8 syntax yet',
+      error: expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message: expect.stringContaining('15 indexes give a column an operator class'),
+      }),
+    },
+  ],
+  [
     'junction-name-in-other-schema',
     modelInTwoNamespaces({ modelName: 'PostToTag', namespaces: ['one', 'two'] }),
   ],

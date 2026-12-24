@@ -198,6 +198,7 @@ describe('SQLite planner with a unique ordered index', () => {
       expect.objectContaining({
         code: 'CONTRACT.INDEX_INVALID',
         message: 'Index "item_a_idx" on table "item" states operator classes, but SQLite has none.',
+        meta: { index: 'item_a_idx', opclasses: { a: 'text_pattern_ops' } },
       }),
     );
   });

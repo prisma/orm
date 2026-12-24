@@ -198,7 +198,7 @@ function operatorClassOf(
       return ok(read.name);
     case 'schemaQualified':
       return notOk(
-        `names the operator class with its schema, "${sql}", which Prisma 8 cannot describe. Write ops: raw(${JSON.stringify(read.unqualified)}). Prisma 7 plans no change for that edit when the class is the one the database uses.`,
+        `names the operator class with its schema, "${sql}", which Prisma 8 cannot describe. Write ops: raw(${JSON.stringify(read.unqualified)}). Prisma 7 plans no change for that edit when the class is the one the database uses. On a new database, the class's schema must then be on the search path when the index is created.`,
       );
     case 'parameterized':
       return notOk(

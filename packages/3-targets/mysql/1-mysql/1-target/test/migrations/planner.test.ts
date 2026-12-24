@@ -393,7 +393,12 @@ describe('MysqlMigrationPlanner', () => {
       },
     });
     expect(() => plan(contractOf('from', { User: user }), to)).toThrow(
-      'Index "User_email_idx" on table "User" states operator classes, but MySQL and MariaDB have none.',
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message:
+          'Index "User_email_idx" on table "User" states operator classes, but MySQL and MariaDB have none.',
+        meta: { index: 'User_email_idx', opclasses: { email: 'text_pattern_ops' } },
+      }),
     );
   });
 

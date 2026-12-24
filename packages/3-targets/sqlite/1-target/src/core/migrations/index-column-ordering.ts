@@ -29,7 +29,7 @@ export function refuseOperatorClasses(schema: SqlSchemaIR): void {
         {
           why: 'An operator class says which operators a PostgreSQL index serves for a column.',
           fix: `Remove \`opclasses\` from index "${name}".`,
-          meta: { indexName: name, opclasses },
+          meta: { index: name, opclasses },
         },
       );
     }

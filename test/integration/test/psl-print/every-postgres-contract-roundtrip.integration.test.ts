@@ -203,6 +203,31 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/index-opclass/expected-contract.json',
+    {
+      reason: 'operator class',
+      meta: {
+        indexes: [
+          'Doc_tags_idx',
+          'Doc_tags_default',
+          'Doc_tags_raw',
+          'Doc_tags_raw_upper',
+          'Doc_labels_idx',
+          'Doc_title_idx',
+          'Doc_title_sorted',
+          'Doc_title_default',
+          'Doc_slug_code_idx',
+          'Doc_address_idx',
+          'Doc_title_spgist',
+          'Doc_views_idx',
+          'Doc_views_bloom',
+          'Doc_views_hash',
+          'Doc_authorId_idx',
+        ].map((index) => ({ namespaceId: 'public', table: 'Doc', index })),
+      },
+    },
+  ],
+  [
     'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/ignored-relation-field/expected-contract.json',
     {
       reason: 'that no relation of model "Post" travels',

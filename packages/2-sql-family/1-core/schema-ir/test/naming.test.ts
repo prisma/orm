@@ -550,6 +550,19 @@ describe('pinned wire hashes (stability commitment)', () => {
     [{ expression: 'lower(email)', unique: false }, '17273133'],
     [{ columns: ['email'], unique: false, where: '(email IS NOT NULL)' }, '26557448'],
     [{ columns: ['email'], unique: false, type: 'btree', options: { fillfactor: 70 } }, '72bcb92e'],
+    [
+      { columns: ['tags'], opclasses: { tags: 'jsonb_path_ops' }, unique: false, type: 'gin' },
+      'd0d998cd',
+    ],
+    [{ columns: ['b', 'a'], opclasses: { b: 'y_ops', a: 'x_ops' }, unique: false }, 'e892e1c4'],
+    [
+      {
+        columns: [{ name: 'title', direction: 'desc' }],
+        opclasses: { title: 'text_pattern_ops' },
+        unique: false,
+      },
+      'd4964f72',
+    ],
   ] as const)('%j pins to %s', (parts, expected) => {
     expect(computeIndexContentHash(parts)).toBe(expected);
   });
