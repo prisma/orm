@@ -3,10 +3,12 @@ import type {
   CollectionName,
   MongoContract,
   MongoContractWithTypeMaps,
+  MongoModelsMap,
 } from '@internal/mongo-contract';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { expectTypeOf } from 'vitest';
 import type { QueryRoot } from '../src/query';
+import type { CollectionHandle } from '../src/state-classes';
 import type {
   SharedCollectionContract,
   SharedOnlyContract,
@@ -80,7 +82,7 @@ describe('from()', () => {
     plainQuery.from('anything' as string);
   });
 
-  it('refuses a name in a function generic over the contract, which takes a plain MongoContract instead', () => {
+  it('refuses a name in a function generic over the contract, which takes what from() returns instead', () => {
     function generic<C extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
       q: QueryRoot<C>,
       name: CollectionName<C>,
@@ -89,11 +91,14 @@ describe('from()', () => {
       return q.from(name);
     }
     generic(testQuery, 'orders');
-    function plain(q: QueryRoot<MongoContract>, name: string) {
-      return q.from(name);
+    function counts<
+      C extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+      M extends keyof MongoModelsMap<C> & string,
+    >(handle: CollectionHandle<C, M>) {
+      return handle.count('total').build();
     }
-    plain(testQuery, 'orders');
-    plain(query, 'owners');
+    counts(testQuery.from('orders'));
+    counts(query.from('owners'));
   });
 });
 
