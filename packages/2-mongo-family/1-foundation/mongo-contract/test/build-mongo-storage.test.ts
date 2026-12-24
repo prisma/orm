@@ -16,7 +16,10 @@ describe('buildMongoStorage', () => {
   it('builds the unbound namespace from collections and value sets', () => {
     const storage = buildMongoStorage({
       namespaceId: UNBOUND_NAMESPACE_ID,
-      collections: { users: { indexes: [userIndex] }, posts: {} },
+      collections: {
+        users: { documentShapes: [], indexes: [userIndex] },
+        posts: { documentShapes: [] },
+      },
       valueSets: { Role: { kind: 'valueSet', values: ['admin'] } },
     });
     expect(storage).toBeInstanceOf(MongoStorage);
@@ -28,7 +31,7 @@ describe('buildMongoStorage', () => {
   it('leaves out the value set entry when there are no value sets', () => {
     const storage = buildMongoStorage({
       namespaceId: UNBOUND_NAMESPACE_ID,
-      collections: { posts: {} },
+      collections: { posts: { documentShapes: [] } },
       valueSets: {},
     });
     expect(storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries).not.toHaveProperty('valueSet');
@@ -37,7 +40,7 @@ describe('buildMongoStorage', () => {
   it('hashes the constructed entries with the MongoDB normal form of storage', () => {
     const storage = buildMongoStorage({
       namespaceId: UNBOUND_NAMESPACE_ID,
-      collections: { users: { indexes: [userIndex] } },
+      collections: { users: { documentShapes: [], indexes: [userIndex] } },
       valueSets: { Role: { kind: 'valueSet', values: ['admin'] } },
     });
     const entries = storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries;
@@ -59,12 +62,12 @@ describe('buildMongoStorage', () => {
   it('gives a different hash when an index changes', () => {
     const withIndex = buildMongoStorage({
       namespaceId: UNBOUND_NAMESPACE_ID,
-      collections: { users: { indexes: [userIndex] } },
+      collections: { users: { documentShapes: [], indexes: [userIndex] } },
       valueSets: {},
     });
     const withoutIndex = buildMongoStorage({
       namespaceId: UNBOUND_NAMESPACE_ID,
-      collections: { users: {} },
+      collections: { users: { documentShapes: [] } },
       valueSets: {},
     });
     expect(withIndex.storageHash).not.toBe(withoutIndex.storageHash);
