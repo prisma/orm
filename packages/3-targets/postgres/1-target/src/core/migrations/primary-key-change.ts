@@ -33,7 +33,7 @@ import {
 } from './op-factory-call';
 import type { CallMigrationStrategy, StrategyContext } from './planner-strategies';
 
-export interface ForeignKeyAt {
+interface ForeignKeyAt {
   readonly ddlSchemaName: string;
   readonly tableName: string;
   readonly foreignKey: SqlForeignKeyIR;
@@ -68,7 +68,7 @@ function sameColumnSet(left: readonly string[], right: readonly string[]): boole
   return left.length === right.length && left.every((column) => right.includes(column));
 }
 
-export function foreignKeysOf(tree: PostgresDatabaseSchemaNode): readonly ForeignKeyAt[] {
+function foreignKeysOf(tree: PostgresDatabaseSchemaNode): readonly ForeignKeyAt[] {
   return Object.values(tree.namespaces).flatMap((namespace) =>
     Object.values(namespace.tables).flatMap((table) =>
       table.foreignKeys.map((foreignKey) => ({
@@ -123,7 +123,7 @@ function endForeignKey(
   );
 }
 
-export function foreignKeyName(at: ForeignKeyAt): string {
+function foreignKeyName(at: ForeignKeyAt): string {
   return at.foreignKey.name ?? defaultForeignKeyName(at.tableName, at.foreignKey.columns);
 }
 

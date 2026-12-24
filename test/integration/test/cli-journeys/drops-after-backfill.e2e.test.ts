@@ -1,11 +1,12 @@
 /**
- * What a plan drops stays until the step the user fills in has run, on a real Postgres with rows.
+ * Where a plan with a `--backfill` drops columns and tables, on Postgres with rows.
  *
- * A backfill reads a dropped column, and a dropped table of a removed namespace that references a
- * unique constraint the same plan drops. A conversion runs while a dropped table still references
- * the converted column, and before its old enum type goes. A dropped table whose primary key name a
- * new table takes still goes first, and the plan says its rows are gone by then. After each journey
- * a further plan has nothing to do and `db verify --schema-only` is clean.
+ * A backfill reads a dropped column, and a dropped table of a removed namespace beside an enum column
+ * whose type goes. A plan in which another step needs a drop first (a new table that takes a dropped
+ * key's name, a dropped table that references a dropped unique index) keeps the drops first, says the
+ * backfill cannot read what is dropped, and applies. A backfill of a variant's or a value object's
+ * field takes one constant, so it moves nothing and prints no warning. After each journey a further
+ * plan has nothing to do and `db verify --schema-only` is clean.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  engineDiagnostics,
   type JourneyContext,
   latestMigrationDirName,
   parseJsonOutput,
@@ -53,12 +55,8 @@ function scaffoldPath(ctx: JourneyContext): string {
   return join(ctx.testDir, 'migrations', 'app', latestMigrationDirName(ctx), 'migration.ts');
 }
 
-/** Plans the change from the last migration and returns what the command printed. */
-async function plan(
-  ctx: JourneyContext,
-  psl: string,
-  statements: readonly string[],
-): Promise<string> {
+/** Plans the change from the last migration and returns the warnings about its drops. */
+async function plan(ctx: JourneyContext, psl: string, statements: readonly string[]) {
   await emit(ctx, psl);
   const planned = await runMigrationPlan(ctx, [
     '--name',
@@ -66,9 +64,10 @@ async function plan(
     '--from',
     latestMigrationDirName(ctx),
     ...statements,
+    '--json',
   ]);
   expect(planned.exitCode, `plan: ${planned.stdout}\n${planned.stderr}`).toBe(0);
-  return `${planned.stdout}${planned.stderr}`.replace(/\s+/g, ' ');
+  return engineDiagnostics(planned).filter(({ code }) => code.startsWith('MIGRATION.DROP_'));
 }
 
 /** Fills a backfill's slots with raw queries: the builder cannot name what the end contract lacks. */
@@ -119,14 +118,22 @@ withTempDir(({ createTempDir }) => {
         await migrated(ctx, 'model Room {\n  id   Int @id\n  size Int\n  @@map("room")\n}\n');
         await sql(db.connectionString, 'INSERT INTO "room" (id, size) VALUES (1, 10), (2, 20)');
 
-        const printed = await plan(
+        const warnings = await plan(
           ctx,
           'model Room {\n  id    Int @id\n  width Int\n  @@map("room")\n}\n',
           ['--delete', 'Room.size', '--backfill', 'Room.width'],
         );
-        expect(printed).toContain(
-          'This plan drops column "size" of "room" after the step you fill in.',
-        );
+        expect(warnings).toEqual([
+          {
+            code: 'MIGRATION.DROP_AFTER_BACKFILL',
+            severity: 'warn',
+            summary:
+              'If the new values come from column "size" of "room", prefer two migrations: this plan drops it right after the backfill.',
+            why: expect.stringContaining('only raw SQL can read it'),
+            nextActions: [],
+            meta: {},
+          },
+        ]);
 
         fillBackfill(
           ctx,
@@ -187,11 +194,14 @@ namespace billing {
           `INSERT INTO "billing"."note" (id, text, "userCode") VALUES (1, 'first', 'a'), (2, 'second', 'b')`,
         );
 
-        await plan(
+        const warnings = await plan(
           ctx,
-          'model User {\n  id      Int    @id\n  code    String\n  summary String\n  @@map("user")\n}\n',
+          'model User {\n  id      Int    @id\n  code    String @unique\n  summary String\n  @@map("user")\n}\n',
           ['--delete', 'public.User.status', '--delete', 'billing', '--backfill', 'User.summary'],
         );
+        expect(warnings.map(({ summary }) => summary)).toEqual([
+          'If the new values come from table "billing"."note" or column "status" of "user", prefer two migrations: this plan drops them right after the backfill.',
+        ]);
         fillBackfill(
           ctx,
           'User.summary',
@@ -209,89 +219,132 @@ namespace billing {
     );
   });
 
-  describe('Postgres: conversions in a plan that drops what depends on the old types', () => {
-    const db = useDevDatabase();
+  describe('Postgres: a backfill beside a drop another step needs first', () => {
+    const named = useDevDatabase();
+    const referenced = useDevDatabase();
+    const backfillName = ['--backfill', 'User.name'];
+    const user = (fields: string) => `model User {\n  id Int @id\n${fields}  @@map("user")\n}\n\n`;
+    const fillName = (ctx: JourneyContext) =>
+      fillBackfill(
+        ctx,
+        'User.name',
+        'SELECT id FROM "user" WHERE "name" IS NULL LIMIT 1',
+        `UPDATE "user" SET "name" = 'x' WHERE "name" IS NULL`,
+      );
 
     it(
-      'converts a column a dropped table references, and one whose enum type goes',
+      'drops a table whose key name a new table takes first, says so, and applies',
       async () => {
-        const ctx = journey(db.connectionString);
+        const ctx = journey(named.connectionString);
+        const table = (name: string) =>
+          `model ${name} {\n  id Int @id(map: "entry_pkey")\n  @@map("${name.toLowerCase()}")\n}\n`;
+        await migrated(ctx, `${user('')}${table('Entry')}`);
+        await sql(named.connectionString, 'INSERT INTO "user" (id) VALUES (1)');
+
+        const warnings = await plan(ctx, `${user('  name String\n')}${table('Item')}`, [
+          '--delete',
+          'Entry',
+          ...backfillName,
+        ]);
+        expect(warnings.map(({ code, summary }) => ({ code, summary }))).toEqual([
+          {
+            code: 'MIGRATION.DROP_BEFORE_BACKFILL',
+            summary:
+              'If the new values come from table "entry", use two migrations: this plan drops it before the backfill, which cannot read it.',
+          },
+        ]);
+
+        fillName(ctx);
+        await applyAndSettle(ctx);
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'drops a table that references a dropped unique index first, says so, and applies',
+      async () => {
+        const ctx = journey(referenced.connectionString);
         await migrated(
           ctx,
-          `native_enum Status {
-  active = "active"
-  closed = "closed"
-}
-
-model User {
-  id     String          @id
-  status pg.enum(Status)
-  notes  Note[]
-  @@map("user")
-}
-
-model Note {
-  id     Int    @id
-  userId String
-  user   User   @relation(fields: [userId], references: [id])
+          `${user('  code String\n  notes Note[]\n  @@index([code], map: "user_code_uidx", unique: true)\n')}model Note {
+  id       Int    @id
+  userCode String
+  user     User   @relation(fields: [userCode], references: [code])
   @@map("note")
 }
 `,
         );
-        await sql(db.connectionString, `INSERT INTO "user" (id, status) VALUES ('7', 'active')`);
-        await sql(db.connectionString, `INSERT INTO "note" (id, "userId") VALUES (1, '7')`);
+        await sql(referenced.connectionString, `INSERT INTO "user" (id, code) VALUES (1, 'a')`);
+        await sql(
+          referenced.connectionString,
+          `INSERT INTO "note" (id, "userCode") VALUES (1, 'a')`,
+        );
 
-        await plan(
-          ctx,
-          'model User {\n  id     Int    @id\n  status String\n  @@map("user")\n}\n',
-          ['--delete', 'Note', '--convert', 'User.id', '--convert', 'User.status'],
-        );
-        const scaffold = readFileSync(scaffoldPath(ctx), 'utf-8');
-        writeFileSync(
-          scaffoldPath(ctx),
-          scaffold
-            .replace(/placeholder\((['"])User\.id:convert\1\)/, `'"id"::integer'`)
-            .replace(/placeholder\((['"])User\.status:convert\1\)/, `'"status"::text'`),
-        );
+        const warnings = await plan(ctx, user('  code String\n  name String\n'), [
+          '--delete',
+          'Note',
+          ...backfillName,
+        ]);
+        expect(warnings.map(({ code }) => code)).toEqual(['MIGRATION.DROP_BEFORE_BACKFILL']);
+
+        fillName(ctx);
         await applyAndSettle(ctx);
-        const rows = await sql(db.connectionString, 'SELECT * FROM "user"');
-        expect(rows.rows).toEqual([{ id: 7, status: 'active' }]);
       },
       timeouts.spinUpPpgDev,
     );
   });
 
-  describe('Postgres: a new table that takes a name of a dropped one', () => {
+  describe('Postgres: backfills that take one constant', () => {
     const db = useDevDatabase();
 
     it(
-      'drops the old table first, says so, and applies',
+      'keep the order, print no warning about the drops, and store what is written as it is',
       async () => {
         const ctx = journey(db.connectionString);
-        const user = (fields: string) =>
-          `model User {\n  id Int @id\n${fields}  @@map("user")\n}\n\n`;
-        const table = (name: string) =>
-          `model ${name} {\n  id Int @id(map: "entry_pkey")\n  @@map("${name.toLowerCase()}")\n}\n`;
-        await migrated(ctx, `${user('')}${table('Entry')}`);
-        await sql(db.connectionString, 'INSERT INTO "user" (id) VALUES (1)');
+        const tasks = (place: string, bug: string) => `type Place {
+${place}}
 
-        const printed = await plan(ctx, `${user('  name String\n')}${table('Item')}`, [
-          '--delete',
-          'Entry',
-          '--backfill',
-          'User.name',
-        ]);
-        expect(printed).toContain(
-          'This plan drops table "entry" before the step you fill in, so the step cannot read it.',
+model Task {
+  id    Int   @id
+  type  String
+  place Place
+  @@discriminator(type)
+  @@map("task")
+}
+
+model Bug {
+${bug}  @@base(Task, "bug")
+}
+`;
+        await migrated(ctx, tasks('  city String\n', '  size String\n'));
+        await sql(
+          db.connectionString,
+          `INSERT INTO "task" (id, type, place, size) VALUES (1, 'bug', '{"city": "Rome"}', 'big')`,
         );
 
-        fillBackfill(
-          ctx,
-          'User.name',
-          'SELECT id FROM "user" WHERE "name" IS NULL LIMIT 1',
-          `UPDATE "user" SET "name" = 'x' WHERE "name" IS NULL`,
+        expect(
+          await plan(ctx, tasks('  city String\n  country String\n', '  width String\n'), [
+            '--delete',
+            'Bug.size',
+            '--backfill',
+            'Bug.width',
+            '--backfill',
+            'Place.country',
+          ]),
+        ).toEqual([]);
+        const scaffold = readFileSync(scaffoldPath(ctx), 'utf-8');
+        writeFileSync(
+          scaffoldPath(ctx),
+          scaffold.replace(
+            /placeholder\((['"])(?:Bug\.width|Place\.country):value\1\)/g,
+            `'"size"'`,
+          ),
         );
         await applyAndSettle(ctx);
+        const rows = await sql(db.connectionString, 'SELECT * FROM "task"');
+        expect(rows.rows).toEqual([
+          { id: 1, type: 'bug', place: { city: 'Rome', country: '"size"' }, width: '"size"' },
+        ]);
       },
       timeouts.spinUpPpgDev,
     );

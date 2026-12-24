@@ -76,7 +76,7 @@ import {
   renderColumnDdl,
 } from './column-ddl-rendering';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
-import { type DropPlacement, dropNotices, isDataStep, placeDrops } from './drops-after-data-steps';
+import { dropOrder, isDataDrop } from './drops-after-backfill';
 import {
   AddCheckConstraintCall,
   AddColumnCall,
@@ -137,7 +137,7 @@ function issueConflict(
 
 export interface IssuePlannerValue {
   readonly calls: readonly PostgresOpFactoryCall[];
-  /** What the plan tells the user about its drops and the steps they fill in. */
+  /** What the plan tells the user about the order of its drops and its backfill. */
   readonly notices: readonly SqlPlannerConflict[];
 }
 
@@ -1120,9 +1120,8 @@ export interface IssuePlannerOptions {
  * leftover issues via {@link mapNodeIssueToCall}, applies operation-class
  * policy gating, and buckets calls into the fixed DDL emission order (dep →
  * drop → table → column → recipe → alter → primaryKey → unique → index →
- * foreignKey). In a plan with a step the user fills in, column and table drops,
- * and the type, extension and schema drops that wait for them, follow the
- * recipe instead (see `placeDrops`).
+ * foreignKey). Column and table drops, and the type and schema drops that
+ * follow them, come after the recipe when {@link dropOrder} says so.
  */
 export function planIssues(
   options: IssuePlannerOptions,
@@ -1219,35 +1218,27 @@ export function planIssues(
   const byCategory = (cat: CallCategory) =>
     combinedBucketable.filter((c) => classifyCall(c) === cat);
 
-  const planned = [...combinedBucketable, ...gatedRecipe];
-  const drops: DropPlacement | undefined = planned.some(isDataStep)
-    ? placeDrops({
-        calls: planned,
-        startTree: options.startTree,
-        endTree: options.endTree,
-        callSchemaName: (ddlSchemaName) => emissionSchemaName(context, ddlSchemaName),
-      })
-    : undefined;
-  const waits = new Set<PostgresOpFactoryCall>(drops?.after);
-  const early = (cat: CallCategory) => byCategory(cat).filter((call) => !waits.has(call));
-  const late = (cat: CallCategory) => byCategory(cat).filter((call) => waits.has(call));
+  const { afterBackfill, notices } = dropOrder({
+    calls: [...combinedBucketable, ...gatedRecipe],
+    startTree: options.startTree,
+    endTree: options.endTree,
+    callSchemaName: (ddlSchemaName) => emissionSchemaName(context, ddlSchemaName),
+  });
+  const drops = byCategory('drop').sort((a, b) => dropRank(a) - dropRank(b));
+  // DROP TYPE after every table drop — a managed enum type can only go once
+  // no live column still uses it.
+  const typeDrops = byCategory('dropType');
+  // DROP SCHEMA after the tables it held are dropped or moved out.
+  const schemaDrops = byCategory('dropSchema');
 
   const calls: PostgresOpFactoryCall[] = [
     ...byCategory('dep').sort((a, b) => depRank(a) - depRank(b)),
-    ...[...(drops?.foreignKeyDrops ?? []), ...early('drop')].sort(
-      (a, b) => dropRank(a) - dropRank(b),
-    ),
-    // DROP TYPE after every table drop — a managed enum type can only go once
-    // no live column still uses it.
-    ...early('dropType'),
+    ...(afterBackfill ? drops.filter((call) => !isDataDrop(call)) : [...drops, ...typeDrops]),
     ...byCategory('table'),
-    // DROP SCHEMA after the tables it held are dropped or moved out.
-    ...early('dropSchema'),
+    ...(afterBackfill ? [] : schemaDrops),
     ...byCategory('column'),
     ...gatedRecipe,
-    ...late('drop'),
-    ...late('dropType'),
-    ...late('dropSchema'),
+    ...(afterBackfill ? [...drops.filter(isDataDrop), ...typeDrops, ...schemaDrops] : []),
     ...byCategory('alter'),
     ...byCategory('primaryKey'),
     ...byCategory('unique'),
@@ -1259,5 +1250,5 @@ export function planIssues(
     ...byCategory('rlsEnable'),
   ];
 
-  return ok({ calls, notices: drops === undefined ? [] : dropNotices(calls, drops) });
+  return ok({ calls, notices });
 }
