@@ -1,6 +1,7 @@
 import type { MongoQueryable, MongoTransaction } from '@internal/mongo-lowering';
 import type {
   AnyMongoDdlWireCommand,
+  AnyMongoDmlWireCommand,
   CollModWireCommand,
   CreateCollectionWireCommand,
   CreateIndexWireCommand,
@@ -9,16 +10,20 @@ import type {
   RenameCollectionWireCommand,
 } from '@internal/mongo-wire';
 import { assertNever } from '@internal/utils/invariant-error';
-import { type AbstractCursor, type Db, type Document, MongoClient } from 'mongodb';
+import { type Db, MongoClient } from 'mongodb';
 import { DRIVER_INFO } from './core/driver-info';
-import { MongoDmlQueryable, type SessionOption, unreachableKind } from './core/mongo-dml-queryable';
+import { DirectDmlQueryable, unreachableKind } from './core/mongo-dml-queryable';
 import { MongoTransactionImpl } from './core/mongo-transaction';
 
-export class MongoDriverImpl extends MongoDmlQueryable implements MongoQueryable {
+export class MongoDriverImpl implements MongoQueryable {
+  /** Private, because this class is published through the control driver, and the published types name no other type of `mongodb` than the client, the database and the document. */
+  readonly #dml: DirectDmlQueryable;
+  protected readonly db: Db;
   protected readonly client: MongoClient | undefined;
 
   protected constructor(db: Db, client: MongoClient | undefined) {
-    super(db);
+    this.#dml = new DirectDmlQueryable(db);
+    this.db = db;
     this.client = client;
   }
 
@@ -41,18 +46,8 @@ export class MongoDriverImpl extends MongoDmlQueryable implements MongoQueryable
     return MongoTransactionImpl.begin(this.db);
   }
 
-  protected override send<T>(
-    _documents: readonly Document[],
-    request: (options: SessionOption) => Promise<T>,
-  ): Promise<T> {
-    return request({});
-  }
-
-  protected override stream(
-    _documents: readonly Document[],
-    open: (options: SessionOption) => AbstractCursor<Document>,
-  ): AsyncIterable<Document> {
-    return open({});
+  execute<Row = Record<string, unknown>>(wireCommand: AnyMongoDmlWireCommand): AsyncIterable<Row> {
+    return this.#dml.execute<Row>(wireCommand);
   }
 
   async run(wireCommand: AnyMongoDdlWireCommand): Promise<void> {

@@ -53,7 +53,7 @@ function collationIn(
 export abstract class MongoDmlQueryable {
   protected readonly db: Db;
 
-  protected constructor(db: Db) {
+  constructor(db: Db) {
     this.db = db;
   }
 
@@ -227,5 +227,22 @@ export abstract class MongoDmlQueryable {
         ...session,
       }),
     ) as AsyncIterable<Row>;
+  }
+}
+
+/** Sends each request at once, outside a transaction. */
+export class DirectDmlQueryable extends MongoDmlQueryable {
+  protected override send<T>(
+    _documents: readonly Document[],
+    request: (options: SessionOption) => Promise<T>,
+  ): Promise<T> {
+    return request({});
+  }
+
+  protected override stream(
+    _documents: readonly Document[],
+    open: (options: SessionOption) => AbstractCursor<Document>,
+  ): AsyncIterable<Document> {
+    return open({});
   }
 }
