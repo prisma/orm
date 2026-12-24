@@ -1,6 +1,11 @@
 import { defineContract } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
-import { MongoAndExpr, MongoFieldFilter, MongoOrExpr } from '@internal/mongo-query-ast/execution';
+import {
+  MongoAndExpr,
+  MongoFieldFilter,
+  MongoNotExpr,
+  MongoOrExpr,
+} from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -44,8 +49,16 @@ const contract = defineContract({}, ({ field, model, type, gen }) => {
         fields: {
           id: field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now()),
           label: field.scalar(type.String()),
-          updatedAt: field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now()),
+          updatedAt: field
+            .scalar(type.DateTime())
+            .mongo({ field: 'updated_at' })
+            .onCreate(gen.now())
+            .onUpdate(gen.now()),
         },
+      }),
+      Moment: model('Moment', {
+        collection: 'moments',
+        fields: { id: field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now()) },
       }),
       Plain: model('Plain', {
         collection: 'plain',
@@ -105,6 +118,50 @@ describe('the document id of a MongoDB create', {
 
   const orm = () => mongo({ contract, mongoClient: client, dbName }).orm;
   const stored = (collection: string) => client.db(dbName).collection(collection).find().toArray();
+
+  describe('when the filter of an upsert compares it with null', () => {
+    const isNull = MongoFieldFilter.eq('id', null);
+
+    it.each([
+      ['an equality', isNull],
+      ['a list of one null', MongoFieldFilter.in('id', [null])],
+      ['a list of several nulls', MongoFieldFilter.in('id', [null, null])],
+      ['an $all of one null', MongoFieldFilter.of('id', '$all', [null])],
+      ['an or with one branch', MongoOrExpr.of([isNull])],
+      ['an or with two null branches', MongoOrExpr.of([isNull, isNull])],
+      ['an and', MongoAndExpr.of([MongoFieldFilter.eq('label', 'a'), isNull])],
+    ])('is refused in %s, before anything is sent', async (_form, filter) => {
+      const { dated, plain } = orm();
+      const upsert = { create: { label: 'a' }, update: {} };
+      const refusal = { code: 'RUNTIME.ENCODE_FAILED' };
+
+      await expect(dated.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
+      await expect(plain.where(filter).upsert(upsert)).rejects.toMatchObject(refusal);
+
+      expect(commands).toEqual([]);
+    });
+
+    it('is refused beside another id, and when create gives the id', async () => {
+      const { counted } = orm();
+      const upsert = { create: { id: 1, label: 'a' }, update: {} };
+
+      for (const filter of [MongoFieldFilter.in('id', [null, 1]), isNull]) {
+        await expect(counted.where(filter).upsert(upsert)).rejects.toMatchObject({
+          code: 'RUNTIME.ENCODE_FAILED',
+        });
+      }
+
+      expect(commands).toEqual([]);
+    });
+
+    it('is accepted in a negation', async () => {
+      const upserted = await orm()
+        .counted.where(new MongoNotExpr(isNull))
+        .upsert({ create: { id: 1, label: 'a' }, update: {} });
+
+      expect(upserted).toEqual({ id: 1, label: 'a' });
+    });
+  });
 
   describe('when nothing fills it', () => {
     const refusal = (method: string) => ({
@@ -204,6 +261,7 @@ describe('the document id of a MongoDB create', {
         ]),
       ],
       ['a list of one id', MongoFieldFilter.in('id', [y2k])],
+      ['an $all of one id', MongoFieldFilter.of('id', '$all', [y2k])],
       ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', y2k)])],
       [
         'one id nested in an and and an or',
@@ -220,7 +278,7 @@ describe('the document id of a MongoDB create', {
 
       expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
       expect(await upsert()).toEqual({ id: y2k, label: 'a', updatedAt: y3k });
-      expect(await stored('dated')).toEqual([{ _id: y2k, label: 'a', updatedAt: y3k }]);
+      expect(await stored('dated')).toEqual([{ _id: y2k, label: 'a', updated_at: y3k }]);
     });
 
     it.each([
@@ -244,6 +302,7 @@ describe('the document id of a MongoDB create', {
 
     it.each([
       ['a range', MongoFieldFilter.gt('id', y3k)],
+      ['an $elemMatch', MongoFieldFilter.of('id', '$all', [{ $elemMatch: { $gt: 0 } }])],
       ['a list of several ids', MongoFieldFilter.in('id', [y2k, y3k])],
       [
         'a branch of an or',
@@ -264,30 +323,16 @@ describe('the document id of a MongoDB create', {
       }
     });
 
-    it.each([
-      ['an equality', MongoFieldFilter.eq('id', null)],
-      ['a list of one id', MongoFieldFilter.in('id', [null])],
-      ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', null)])],
-      [
-        'an equality inside an and',
-        MongoAndExpr.of([MongoFieldFilter.eq('label', 'a'), MongoFieldFilter.eq('id', null)]),
-      ],
-    ])(
-      'is not replaced by a null that %s in the filter of an upsert names',
-      async (_form, filter) => {
-        await expect(
-          orm()
-            .dated.where(filter)
-            .upsert({ create: { label: 'a' }, update: {} }),
-        ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
+    it('is the only field an upsert stores when create and update are empty', async () => {
+      const upsert = () => orm().moments.where({ id: y2k }).upsert({ create: {}, update: {} });
 
-        expect(commands).toEqual([]);
-        expect(await stored('dated')).toEqual([]);
-      },
-    );
+      expect(await upsert()).toEqual({ id: y2k });
+      expect(await upsert()).toEqual({ id: y2k });
+      expect(await stored('moments')).toEqual([{ _id: y2k }]);
+    });
 
     it('refuses an upsert that could take a matched document for a new one', async () => {
-      const document = { _id: y2k, label: 'a', updatedAt: y2k };
+      const document = { _id: y2k, label: 'a', updated_at: y2k };
       await client.db(dbName).collection<{ _id: Date }>('dated').insertOne(document);
       commands.length = 0;
 
@@ -348,17 +393,6 @@ describe('the document id of a MongoDB create', {
         [true, 'd'],
         [true, 'e'],
       ]);
-    });
-
-    it('is not a null the filter of an upsert names', async () => {
-      await expect(
-        orm()
-          .plain.where(MongoFieldFilter.eq('id', null))
-          .upsert({ create: { label: 'a' }, update: {} }),
-      ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
-
-      expect(commands).toEqual([]);
-      expect(await stored('plain')).toEqual([]);
     });
 
     it('is the one the filter of an upsert names', async () => {

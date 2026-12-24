@@ -49,7 +49,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 5. `id-generators`
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
-- **First,** the values of `$all` in a filter: they are not encoded, unlike those of `$eq` and `$in`. An upsert whose filter fixes the id with a one-value `$all` counts as giving the id, and MongoDB copies that value into the new document. With `uuid()` on the `Uuid` type it would store text instead of the binary value. Encode them as `$in` does, with a test that reads the stored id back (found by reading in slice 1's design review, not yet run).
+- **First,** stop counting `$all` as giving the id in an upsert's filter (`document-id.ts`), and keep it in the check for a null id. Its values are not encoded, unlike those of `$eq` and `$in`, so with `uuid()` on the `Uuid` type MongoDB would copy text into `_id` instead of the binary value. It can also hold a pattern: a `BSONRegExp`, or a pattern inside a parameter, is still taken for an id. Without it, MongoDB refuses a filter and a generated id that disagree, and two helper functions go. Test a pattern in `$in` with a text id as well (found by reading in slice 1's reviews).
 - **Also here,** a relation with `@ignore` only on the side that holds the key. Prisma 6 accepts it, and the reader refuses the other side with `PSL_ORPHANED_BACKRELATION`. The reader knows the pair from the Prisma 6 schema, so look first at giving the other side its relation; otherwise the message must say what is wrong and give an edit that Prisma 6 accepts (found while building slice 3).
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
