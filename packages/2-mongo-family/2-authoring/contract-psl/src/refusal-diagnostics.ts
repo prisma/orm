@@ -10,6 +10,7 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  RelationIndexRefusal,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -275,6 +276,34 @@ function unsupportedNameDiagnostic(
         `A relation of model "${key.model}" is named "${name}", ${UNSUPPORTED_NAME_REASON}`,
       );
   }
+}
+
+/** The diagnostic for a relation whose index has a name another index already has, at the relation. `sites` lists each index at the position the schema writes it, also those merged away. */
+export function relationIndexDiagnostic(
+  refusal: RelationIndexRefusal,
+  sites: SchemaSites,
+): PslDiagnostic {
+  const { key, collection, name, takenBy } = refusal;
+  const label = `${key.model}.${key.relation}`;
+  const [holder, rename] =
+    takenBy.kind === 'index'
+      ? [
+          indexSiteOf(sites, takenBy.model, takenBy.position).label,
+          'Give that index another name with `map`',
+        ]
+      : [
+          `the index of relation "${takenBy.model}.${takenBy.relation}"`,
+          'Write an @@index with `map` for one of the two relations',
+        ];
+  return atField(
+    fieldSiteOf(sites, {
+      kind: 'field',
+      owner: { kind: 'model', name: key.model },
+      field: key.relation,
+    }),
+    'PSL_INVALID_INDEX',
+    `Relation field "${label}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${rename}, or add \`index: false\` to @relation to do without its index.`,
+  );
 }
 
 /**
