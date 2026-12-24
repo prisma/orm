@@ -33,7 +33,7 @@ catalog:
   pg: 8.22.0
   tinyglobby: ^0.2.17
   tsdown: 0.22.14
-  tsx: ^4.23.15
+  tsx: ^4.23.16
   typescript: 5.9.3
   vite: 8.1.7
   vitest: 5.0.0-rc.2

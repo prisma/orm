@@ -23,7 +23,7 @@
     "@internal/target-mysql": "workspace:8.0.1",
     "@internal/utils": "workspace:8.0.1",
     "arktype": "^2.2.9",
-    "mariadb": "3.5.5"
+    "mariadb": "3.5.6"
   },
   "devDependencies": {
     "@repo/test-utils": "workspace:8.0.1",

@@ -24,7 +24,7 @@
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
-    "mariadb": "3.5.5",
+    "mariadb": "3.5.6",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

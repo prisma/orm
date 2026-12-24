@@ -28,7 +28,7 @@
     "@prisma/orm-toolchain": "workspace:*",
     "arktype": "catalog:",
     "pg": "catalog:",
-    "temporal-polyfill": "^1.0.8"
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.20.3",
