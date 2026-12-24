@@ -2095,7 +2095,7 @@ interface SpaceApply {
   readonly progress: ApplyProgress;
   /** The space's signature as this run last read or wrote it. */
   signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
-  /** Migrations of a database without a signature whose every operation was found done, to be recorded with the first one that runs an operation. */
+  /** Migrations of a database without a signature whose every operation was found done, to be recorded with the first one that runs an operation. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
   foundDone: readonly MigrationStep[];
 }
 
@@ -2232,7 +2232,11 @@ export class MongoMigrationRunner {
       if (verified !== undefined) return verified;
     }
 
-    const foundDone = !last && run.signature === null && ran.value.operationsExecuted === 0;
+    const foundDone =
+      !last &&
+      run.signature === null &&
+      ran.value.operationsExecuted === 0 &&
+      !isPrismaContractSpace(space);
     if (foundDone) {
       run.foundDone = [...run.foundDone, migration];
     } else if (!isNoOp) {

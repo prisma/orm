@@ -1,0 +1,45 @@
+---
+changes:
+  - id: mongo-recorded-migrations
+    summary: |
+      On MongoDB, `prisma db migrate` records each migration as soon as it has finished, so after a stop the next run starts at the migration that stopped. 8.0.1 started at the first migration of the run again and could stop there on every later run. A database that 8.0.1 left in that state needs one correction by hand.
+    detection:
+      glob: "**/migration.ts"
+      matches:
+        - '@prisma/orm-mongo/(?:target/)?migration'
+---
+
+## `mongo-recorded-migrations`
+
+This applies to a project with MongoDB migrations. Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it.
+
+If no database is waiting for a `prisma db migrate` that stopped part way, there is nothing to do. Ask the user whether one is, and run `prisma migration status --db <url>` for each database they name.
+
+### Free a database that 8.0.1 stopped in a later migration
+
+8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. The new release reads the same signature, so it starts at the first of them again too. That can fail on every run, for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`, and a data transform without a `check` changes the data a second time. So do this before `prisma db migrate` runs there again.
+
+1. **Find the migration in which the first failed run stopped.** Its output, for example in the deploy log, names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations `prisma migration status` lists as pending. A later run may have stopped earlier than the first, so use the first one's output. If you don't have it, or the `id` is in several pending migrations, stop and ask the user: naming a migration too late means that an earlier one is never applied.
+2. **If it is the first pending migration, this database needs no correction.** Fix what stopped it and run `prisma db migrate`.
+3. **Otherwise collect three values:**
+   - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
+   - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
+   - `invariants`: every entry of `providedInvariants` in the `migration.json` of each pending migration before the one that stopped. Often there are none.
+4. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database:
+
+   ```js
+   db.prisma_signatures.updateOne(
+     { _id: 'app' },
+     {
+       $set: { storageHash: '<storageHash>', profileHash: '<profileHash>', updatedAt: new Date() },
+       $addToSet: { invariants: { $each: [/* '<invariant>', … */] } },
+     },
+     { upsert: true },
+   );
+   ```
+
+   For the migrations of an extension, `_id` is the name of its folder under `migrations/`.
+5. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. If it doesn't, compare the values again before you go on.
+6. **Finish.** Fix what stopped that migration, then run `prisma db migrate --db <url>`. Operations whose check shows they already ran are skipped. In this one migration, a data transform without a `check` that had finished runs again: if that would change the data twice, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`.
+
+`prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied". `prisma db sign` can't replace step 4: it refuses a database that already holds part of the next migration.
